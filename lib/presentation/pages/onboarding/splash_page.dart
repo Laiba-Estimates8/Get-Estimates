@@ -41,43 +41,49 @@ class _SplashPageState extends State<SplashPage> {
         final height = constraints.maxHeight;
         final scaleX = width / _designWidth;
         final scaleY = height / _designHeight;
+        final safePadding = MediaQuery.viewPaddingOf(context);
 
         double sx(double value) => value * scaleX;
         double sy(double value) => value * scaleY;
+        final topOffset = (safePadding.top - sy(44)).clamp(0.0, 24.0);
+        final bottomOffset = safePadding.bottom.clamp(0.0, 20.0);
 
         return Scaffold(
           backgroundColor: Colors.white,
-          body: Stack(
-            children: [
-              Positioned(
-                top: sy(254),
-                left: sx(30),
-                child: Container(
-                  width: sx(315),
-                  height: sy(303),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: const LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0xFFFFFFFF), Color(0xFFF0F5F3)],
+          body: Padding(
+            padding: EdgeInsets.only(top: topOffset, bottom: bottomOffset),
+            child: Stack(
+              children: [
+                Positioned(
+                  top: sy(254),
+                  left: sx(30),
+                  child: Container(
+                    width: sx(315),
+                    height: sy(303),
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: const LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0xFFFFFFFF), Color(0xFFF0F5F3)],
+                      ),
                     ),
                   ),
                 ),
-              ),
-              Positioned(
-                top: sy(335),
-                left: sx(93),
-                child: SizedBox(
-                  width: sx(188),
-                  height: sy(141),
-                  child: Image.asset(
-                    'assets/images/logo_page1.png',
-                    fit: BoxFit.contain,
+                Positioned(
+                  top: sy(335),
+                  left: sx(93),
+                  child: SizedBox(
+                    width: sx(188),
+                    height: sy(141),
+                    child: Image.asset(
+                      'assets/images/logo_page1.png',
+                      fit: BoxFit.contain,
+                    ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           ),
         );
       },
