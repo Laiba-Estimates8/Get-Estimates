@@ -1,5 +1,7 @@
 import 'package:app/core/l10n/app_locale_controller.dart';
+import 'package:app/app/router/app_router.dart';
 import 'package:flutter/material.dart';
+import 'package:app/presentation/widgets/responsive_page.dart';
 
 class OnboardingPageFour extends StatelessWidget {
   const OnboardingPageFour({super.key});
@@ -9,134 +11,134 @@ class OnboardingPageFour extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final width = constraints.maxWidth;
-        final height = constraints.maxHeight;
-        final scaleX = width / _designWidth;
-        final scaleY = height / _designHeight;
-        final safePadding = MediaQuery.viewPaddingOf(context);
-
-        double sx(double value) => value * scaleX;
-        double sy(double value) => value * scaleY;
-        final topOffset = (safePadding.top - sy(44)).clamp(0.0, 24.0);
-        final bottomOffset = safePadding.bottom.clamp(0.0, 20.0);
-        final blockHeight = sy(270).clamp(230.0, 290.0);
-        final blockTop = sy(271).clamp(
-          sy(190),
-          (height - topOffset - bottomOffset - blockHeight).clamp(
-            sy(170),
-            sy(360),
-          ),
-        );
-
-        return Scaffold(
-          body: Container(
-            width: width,
-            height: height,
-            decoration: const BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.centerLeft,
-                end: Alignment.centerRight,
-                colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+    return ResponsivePage(
+      designWidth: _designWidth,
+      designHeight: _designHeight,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+        ),
+      ),
+      builder: (context, data) {
+        final blockHeight = data.sy(270).clamp(220.0, 300.0);
+        final blockTop = data
+            .sy(271)
+            .clamp(
+              data.sy(190),
+              (data.height - data.topOffset - data.bottomOffset - blockHeight)
+                  .clamp(data.sy(170), data.sy(360)),
+            );
+        final blockViewportHeight =
+            (data.height - data.topOffset - data.bottomOffset - blockTop).clamp(
+              data.sy(200),
+              data.sy(330),
+            );
+        return Stack(
+          children: [
+            Positioned(
+              top: data.sy(-28),
+              left: data.sx(-190),
+              child: SizedBox(
+                width: data.sx(649),
+                height: data.sy(840),
+                child: IgnorePointer(
+                  child: Image.asset(
+                    'assets/images/onboarding_page_2_bg_effect.png',
+                    fit: BoxFit.fill,
+                  ),
+                ),
               ),
             ),
-            child: Padding(
-              padding: EdgeInsets.only(top: topOffset, bottom: bottomOffset),
-              child: Stack(
-                children: [
-                  Positioned(
-                    top: sy(-28),
-                    left: sx(-190),
-                    child: SizedBox(
-                      width: sx(649),
-                      height: sy(840),
-                      child: IgnorePointer(
-                        child: Image.asset(
-                          'assets/images/onboarding_page_2_bg_effect.png',
-                          fit: BoxFit.fill,
-                        ),
-                      ),
-                    ),
+            Positioned(
+              top: data.sy(-8),
+              left: 0,
+              child: Container(
+                width: data.width,
+                height: data.sy(445),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    stops: [0.1105, 1],
+                    colors: [
+                      Color.fromRGBO(0, 0, 0, 0.5),
+                      Color.fromRGBO(0, 0, 0, 0),
+                    ],
                   ),
-                  Positioned(
-                    top: sy(-8),
-                    left: 0,
-                    child: Container(
-                      width: width,
-                      height: sy(445),
-                      decoration: const BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topCenter,
-                          end: Alignment.bottomCenter,
-                          stops: [0.1105, 1],
-                          colors: [
-                            Color.fromRGBO(0, 0, 0, 0.5),
-                            Color.fromRGBO(0, 0, 0, 0),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: blockTop,
-                    left: sx(22),
-                    child: SizedBox(
-                      width: sx(331),
-                      height: blockHeight,
-                      child: Column(
+                ),
+              ),
+            ),
+            Positioned(
+              top: blockTop,
+              left: data.sx(22),
+              child: SizedBox(
+                width: data.sx(331),
+                height: blockViewportHeight,
+                child: SingleChildScrollView(
+                  physics: const BouncingScrollPhysics(),
+                  child: Column(
+                    children: [
+                      Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Column(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                'Choose Language',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: sy(34).clamp(20.0, 34.0),
-                                  height: 1.12,
-                                  color: Colors.white,
-                                ),
-                              ),
-                              SizedBox(height: sy(6)),
-                              Text(
-                                'زبان منتخب کریں',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w400,
-                                  fontSize: sy(23).clamp(16.0, 23.0),
-                                  color: Colors.white.withValues(alpha: 0.9),
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: sy(38).clamp(16.0, 38.0)),
-                          _LanguageCard(
-                            width: sx(331),
-                            height: sy(80).clamp(64.0, 80.0),
-                            title: 'English',
-                            subtitle: 'English',
-                            onTap: () => AppLocaleController.instance.setLocale(
-                              const Locale('en'),
+                          Text(
+                            'Choose Language',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w600,
+                              fontSize: data.sp(34).clamp(20.0, 34.0),
+                              height: 1.12,
+                              color: Colors.white,
                             ),
                           ),
-                          SizedBox(height: sy(12).clamp(8.0, 12.0)),
-                          _LanguageCard(
-                            width: sx(331),
-                            height: sy(80).clamp(64.0, 80.0),
-                            title: 'Urdu',
-                            subtitle: 'اردو',
-                            onTap: () => AppLocaleController.instance.setLocale(
-                              const Locale('ur'),
+                          SizedBox(height: data.sy(6)),
+                          Text(
+                            'زبان منتخب کریں',
+                            style: TextStyle(
+                              fontWeight: FontWeight.w400,
+                              fontSize: data.sp(23).clamp(16.0, 23.0),
+                              color: Colors.white.withValues(alpha: 0.9),
                             ),
                           ),
                         ],
                       ),
-                    ),
+                      SizedBox(height: data.sy(38).clamp(16.0, 38.0)),
+                      _LanguageCard(
+                        width: data.sx(331),
+                        height: data.sy(80).clamp(64.0, 80.0),
+                        title: 'English',
+                        subtitle: 'English',
+                        onTap: () {
+                          AppLocaleController.instance.setLocale(
+                            const Locale('en'),
+                          );
+                          Navigator.of(
+                            context,
+                          ).pushReplacementNamed(AppRouter.loginSignupOne);
+                        },
+                      ),
+                      SizedBox(height: data.sy(12).clamp(8.0, 12.0)),
+                      _LanguageCard(
+                        width: data.sx(331),
+                        height: data.sy(80).clamp(64.0, 80.0),
+                        title: 'Urdu',
+                        subtitle: 'اردو',
+                        onTap: () {
+                          AppLocaleController.instance.setLocale(
+                            const Locale('ur'),
+                          );
+                          Navigator.of(
+                            context,
+                          ).pushReplacementNamed(AppRouter.loginSignupOne);
+                        },
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
-          ),
+          ],
         );
       },
     );
@@ -160,28 +162,30 @@ class _LanguageCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final radius = (height * 0.1).clamp(6.0, 10.0);
     return Material(
       color: const Color(0xFFEDEDED),
-      borderRadius: BorderRadius.circular(6),
+      borderRadius: BorderRadius.circular(radius),
       child: InkWell(
-        borderRadius: BorderRadius.circular(6),
+        borderRadius: BorderRadius.circular(radius),
         onTap: onTap,
         child: SizedBox(
           width: width,
           height: height,
           child: LayoutBuilder(
             builder: (context, constraints) {
-              final vPad = (constraints.maxHeight * 0.13).clamp(6.0, 10.0);
-              final titleSize = (constraints.maxHeight * 0.23).clamp(
-                13.0,
-                16.0,
-              );
-              final subtitleSize = (constraints.maxHeight * 0.17).clamp(
-                10.0,
+              final vPad = (constraints.maxHeight * 0.13).clamp(6.0, 12.0);
+              final hPad = (constraints.maxWidth * 0.04).clamp(10.0, 16.0);
+              final titleSize = (constraints.maxHeight * 0.24).clamp(
                 12.0,
+                18.0,
+              );
+              final subtitleSize = (constraints.maxHeight * 0.18).clamp(
+                9.0,
+                13.0,
               );
               return Padding(
-                padding: EdgeInsets.symmetric(horizontal: 12, vertical: vPad),
+                padding: EdgeInsets.symmetric(horizontal: hPad, vertical: vPad),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisAlignment: MainAxisAlignment.center,

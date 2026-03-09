@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 typedef ResponsivePageBuilder =
     Widget Function(BuildContext context, ResponsivePageData data);
@@ -22,6 +23,8 @@ class ResponsivePageData {
 
   double sx(double value) => value * scaleX;
   double sy(double value) => value * scaleY;
+  double sr(double value) => value * (scaleX < scaleY ? scaleX : scaleY);
+  double sp(double value) => value.sp;
 }
 
 class ResponsivePage extends StatelessWidget {
@@ -61,16 +64,16 @@ class ResponsivePage extends StatelessWidget {
 
         return Scaffold(
           backgroundColor: backgroundColor,
-          body: Container(
-            width: width,
-            height: height,
-            decoration: decoration,
-            child: Padding(
-              padding: EdgeInsets.only(
-                top: data.topOffset,
-                bottom: data.bottomOffset,
+          body: SizedBox.expand(
+            child: Container(
+              decoration: decoration,
+              child: Padding(
+                padding: EdgeInsets.only(
+                  top: data.topOffset,
+                  bottom: data.bottomOffset,
+                ),
+                child: builder(context, data),
               ),
-              child: builder(context, data),
             ),
           ),
         );
