@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -25,6 +26,7 @@ class LoginSignupPageOne extends StatelessWidget {
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
+      statusBarForegroundColor: Colors.white,
       builder: (context, data) {
         final cardHeight = data.sy(390).clamp(280.0, 410.0);
         final minTop = data.sy(290);
@@ -40,12 +42,21 @@ class LoginSignupPageOne extends StatelessWidget {
               child: Image.asset(
                 'assets/images/ls_page_1_bg.png',
                 fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return Image.asset(
+                    'assets/images/ls_page_4_bg.png',
+                    fit: BoxFit.cover,
+                  );
+                },
               ),
             ),
             Positioned.fill(
               child: Image.asset(
                 'assets/images/ls_page_1_overlay.png',
                 fit: BoxFit.cover,
+                errorBuilder: (context, error, stackTrace) {
+                  return Container(color: Colors.black.withValues(alpha: 0.28));
+                },
               ),
             ),
             Positioned.fill(
@@ -139,10 +150,13 @@ class LoginSignupPageOne extends StatelessWidget {
                                   color: Colors.transparent,
                                   child: InkWell(
                                     onTap: () {
+                                      SignUpFlow.instance.setRole(
+                                        UserRole.homeOwner,
+                                      );
                                       Navigator.of(
                                         context,
                                       ).pushReplacementNamed(
-                                        AppRouter.loginSignupTwoChooseRole,
+                                        AppRouter.loginSignupThreeSignUpForm,
                                       );
                                     },
                                     borderRadius: BorderRadius.circular(
@@ -168,7 +182,11 @@ class LoginSignupPageOne extends StatelessWidget {
                             SizedBox(
                               height: data.sy(50).clamp(44.0, 50.0),
                               child: OutlinedButton(
-                                onPressed: () {},
+                                onPressed: () {
+                                  Navigator.of(context).pushReplacementNamed(
+                                    AppRouter.loginSignupSixSignIn,
+                                  );
+                                },
                                 style: OutlinedButton.styleFrom(
                                   backgroundColor: const Color(0xFFF7F7F7),
                                   side: const BorderSide(

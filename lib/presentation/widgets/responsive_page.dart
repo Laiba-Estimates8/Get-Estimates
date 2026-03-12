@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 typedef ResponsivePageBuilder =
@@ -25,6 +26,33 @@ class ResponsivePageData {
   double sy(double value) => value * scaleY;
   double sr(double value) => value * (scaleX < scaleY ? scaleX : scaleY);
   double sp(double value) => value.sp;
+
+  /// Height available for positioned content after safe-area adjustments.
+  double get availableHeight => height - topOffset - bottomOffset;
+
+  /// Keeps a preferred box height inside the visible viewport on short screens.
+  double fitHeight({
+    required double preferredHeight,
+    required double top,
+    required double minHeight,
+    double bottomSpacing = 0,
+  }) {
+    final maxHeight = availableHeight - top - bottomSpacing;
+    if (maxHeight <= minHeight) return maxHeight.clamp(0.0, minHeight);
+    return preferredHeight <= maxHeight ? preferredHeight : maxHeight;
+  }
+
+  /// Clamps top position so the child never gets cut off at the bottom.
+  double fitTop({
+    required double preferredTop,
+    required double childHeight,
+    double minTop = 0,
+    double bottomSpacing = 0,
+  }) {
+    final maxTop = availableHeight - childHeight - bottomSpacing;
+    if (maxTop <= minTop) return maxTop;
+    return preferredTop.clamp(minTop, maxTop);
+  }
 }
 
 class ResponsivePage extends StatelessWidget {
@@ -35,6 +63,8 @@ class ResponsivePage extends StatelessWidget {
     required this.builder,
     this.backgroundColor,
     this.decoration,
+    this.statusBarBackgroundColor,
+    this.statusBarForegroundColor,
   });
 
   final double designWidth;
@@ -42,9 +72,16 @@ class ResponsivePage extends StatelessWidget {
   final ResponsivePageBuilder builder;
   final Color? backgroundColor;
   final Decoration? decoration;
+  final Color? statusBarBackgroundColor;
+  final Color? statusBarForegroundColor;
 
   @override
   Widget build(BuildContext context) {
+    final shouldShowMockStatusBar =
+        kIsWeb ||
+        (defaultTargetPlatform != TargetPlatform.android &&
+            defaultTargetPlatform != TargetPlatform.iOS);
+
     return LayoutBuilder(
       builder: (context, constraints) {
         final width = constraints.maxWidth;
@@ -65,19 +102,78 @@ class ResponsivePage extends StatelessWidget {
         return Scaffold(
           backgroundColor: backgroundColor,
           body: SizedBox.expand(
-            child: Container(
-              decoration: decoration,
-              child: Padding(
-                padding: EdgeInsets.only(
-                  top: data.topOffset,
-                  bottom: data.bottomOffset,
+            child: Stack(
+              children: [
+                Container(
+                  decoration: decoration,
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      top: data.topOffset,
+                      bottom: data.bottomOffset,
+                    ),
+                    child: builder(context, data),
+                  ),
                 ),
-                child: builder(context, data),
-              ),
+                if (shouldShowMockStatusBar)
+                  Positioned(
+                    top: 0,
+                    left: 0,
+                    right: 0,
+                    child: _GlobalStatusBar(
+                      height: (44 * scaleY).clamp(38.0, 48.0),
+                      backgroundColor:
+                          statusBarBackgroundColor ?? Colors.transparent,
+                      foregroundColor:
+                          statusBarForegroundColor ?? const Color(0xFF1A1A1A),
+                    ),
+                  ),
+              ],
             ),
           ),
         );
       },
+    );
+  }
+}
+
+class _GlobalStatusBar extends StatelessWidget {
+  const _GlobalStatusBar({
+    required this.height,
+    required this.backgroundColor,
+    required this.foregroundColor,
+  });
+
+  final double height;
+  final Color backgroundColor;
+  final Color foregroundColor;
+
+  @override
+  Widget build(BuildContext context) {
+    return IgnorePointer(
+      child: Container(
+        height: height,
+        padding: const EdgeInsets.symmetric(horizontal: 16),
+        color: backgroundColor,
+        child: Row(
+          children: [
+            Text(
+              '9:41',
+              style: TextStyle(
+                color: foregroundColor,
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                height: 1.0,
+              ),
+            ),
+            Spacer(),
+            Icon(Icons.signal_cellular_alt, color: foregroundColor, size: 14),
+            SizedBox(width: 4),
+            Icon(Icons.wifi, color: foregroundColor, size: 14),
+            SizedBox(width: 4),
+            Icon(Icons.battery_full, color: foregroundColor, size: 16),
+          ],
+        ),
+      ),
     );
   }
 }

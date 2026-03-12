@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
@@ -14,7 +15,7 @@ class SplashPage extends StatefulWidget {
 class _SplashPageState extends State<SplashPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
-  static const _redirectDelay = Duration(seconds: 5);
+  static const _redirectDelay = Duration(seconds: 2);
   Timer? _redirectTimer;
 
   @override
@@ -41,37 +42,34 @@ class _SplashPageState extends State<SplashPage> {
       designHeight: _designHeight,
       backgroundColor: Colors.white,
       builder: (context, data) {
-        return Stack(
-          children: [
-            Positioned(
-              top: data.sy(254),
-              left: data.sx(30),
-              child: Container(
-                width: data.sx(315),
-                height: data.sy(303),
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0xFFFFFFFF), Color(0xFFF0F5F3)],
+        return Center(
+          child: SizedBox(
+            width: data.sx(152).clamp(118.0, 170.0),
+            height: data.sy(118).clamp(96.0, 132.0),
+            child: Image.asset(
+              'assets/images/ls_page_3_logo.png',
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) {
+                return DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: AppColors.primaryGrStart,
+                    borderRadius: BorderRadius.circular(data.sr(16)),
                   ),
-                ),
-              ),
+                  child: Center(
+                    child: Text(
+                      'ESTIMATES',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
-            Positioned(
-              top: data.sy(335),
-              left: data.sx(93),
-              child: SizedBox(
-                width: data.sx(188),
-                height: data.sy(141),
-                child: Image.asset(
-                  'assets/images/logo_page1.png',
-                  fit: BoxFit.contain,
-                ),
-              ),
-            ),
-          ],
+          ),
         );
       },
     );

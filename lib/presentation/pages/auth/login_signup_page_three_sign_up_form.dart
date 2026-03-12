@@ -65,8 +65,7 @@ class _LoginSignupPageThreeSignUpFormState
       _passwordController.text == _confirmPasswordController.text;
 
   void _onSignInTap() {
-    // Placeholder: route will be connected when target screen is finalized.
-    debugPrint('Sign In tapped');
+    Navigator.of(context).pushReplacementNamed(AppRouter.loginSignupSixSignIn);
   }
 
   @override
@@ -82,6 +81,7 @@ class _LoginSignupPageThreeSignUpFormState
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
+      statusBarForegroundColor: Colors.white,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.centerLeft,
@@ -90,9 +90,14 @@ class _LoginSignupPageThreeSignUpFormState
         ),
       ),
       builder: (context, data) {
-        final topBlockTop = data.sy(89).clamp(60.0, 110.0);
+        final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+        final keyboardShift = (keyboardInset * 0.35).clamp(0.0, data.sy(120));
+        final topBlockTop = (data.sy(89) - (keyboardShift * 0.25)).clamp(
+          48.0,
+          110.0,
+        );
         final topBlockHeight = data.sy(193).clamp(150.0, 193.0);
-        final desiredFormHeight = data.sy(480.0).clamp(320.0, 480.0);
+        final desiredFormHeight = data.sy(512.0).clamp(460.0, 530.0);
         final availableFormHeight =
             data.height -
             data.topOffset -
@@ -107,7 +112,7 @@ class _LoginSignupPageThreeSignUpFormState
         final formTopMax =
             data.height - data.topOffset - data.bottomOffset - formHeight;
         final formTop = formTopMax >= formTopMin
-            ? data.sy(326.96).clamp(formTopMin, formTopMax)
+            ? (data.sy(326.96) - keyboardShift).clamp(formTopMin, formTopMax)
             : math.max(formTopMax, formTopMin);
         final canProceed = _hasAcceptedTerms;
 
@@ -149,7 +154,9 @@ class _LoginSignupPageThreeSignUpFormState
                 ),
               ),
             ),
-            Positioned(
+            AnimatedPositioned(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
               top: topBlockTop,
               left: data.sx(32),
               child: SizedBox(
@@ -189,21 +196,23 @@ class _LoginSignupPageThreeSignUpFormState
                 ),
               ),
             ),
-            Positioned(
+            AnimatedPositioned(
+              duration: const Duration(milliseconds: 180),
+              curve: Curves.easeOutCubic,
               top: formTop,
-              left: data.sx(16),
+              left: data.sx(10),
               child: Container(
-                width: data.sx(343),
+                width: data.sx(353),
                 height: formHeight,
                 padding: EdgeInsets.fromLTRB(
-                  data.sx(14),
-                  data.sy(12),
-                  data.sx(14),
-                  data.sy(2).clamp(0.0, 4.0),
+                  data.sx(21),
+                  data.sy(15),
+                  data.sx(21),
+                  data.sy(6).clamp(4.0, 8.0),
                 ),
                 decoration: BoxDecoration(
                   color: Colors.white,
-                  borderRadius: BorderRadius.circular(data.sy(16)),
+                  borderRadius: BorderRadius.circular(data.sy(25)),
                   border: Border.all(color: const Color(0xFFD7D7D7)),
                 ),
                 child: LayoutBuilder(
@@ -227,8 +236,8 @@ class _LoginSignupPageThreeSignUpFormState
                                           color: const Color(0xFF9C9C9C),
                                           fontWeight: FontWeight.w400,
                                           fontSize: data
-                                              .sy(14)
-                                              .clamp(12.0, 14.0),
+                                              .sy(11)
+                                              .clamp(10.0, 11.5),
                                         ),
                                       ),
                                       GestureDetector(
@@ -239,22 +248,20 @@ class _LoginSignupPageThreeSignUpFormState
                                             color: const Color(0xFF2F7C5C),
                                             fontWeight: FontWeight.w600,
                                             fontSize: data
-                                                .sy(14)
-                                                .clamp(12.0, 14.0),
+                                                .sy(11)
+                                                .clamp(10.0, 11.5),
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
-                                SizedBox(
-                                  height: data.sy(10).clamp(6.0, 14.0) + 10.0,
-                                ),
+                                SizedBox(height: data.sy(25).clamp(20.0, 28.0)),
                                 _NameInputField(
                                   data: data,
                                   controller: _fullNameController,
                                 ),
-                                SizedBox(height: data.sy(9).clamp(6.0, 10.0)),
+                                SizedBox(height: data.sy(25).clamp(20.0, 28.0)),
                                 _CityDropdownField(
                                   data: data,
                                   selectedCity: _selectedCity,
@@ -265,7 +272,7 @@ class _LoginSignupPageThreeSignUpFormState
                                     });
                                   },
                                 ),
-                                SizedBox(height: data.sy(9).clamp(6.0, 10.0)),
+                                SizedBox(height: data.sy(25).clamp(20.0, 28.0)),
                                 _PasswordInputField(
                                   data: data,
                                   label: 'Password',
@@ -281,7 +288,7 @@ class _LoginSignupPageThreeSignUpFormState
                                     setState(() {});
                                   },
                                 ),
-                                SizedBox(height: data.sy(9).clamp(6.0, 10.0)),
+                                SizedBox(height: data.sy(25).clamp(20.0, 28.0)),
                                 _PasswordInputField(
                                   data: data,
                                   label: 'Confirm Password',
@@ -312,7 +319,7 @@ class _LoginSignupPageThreeSignUpFormState
                                     ),
                                   ),
                                 ],
-                                SizedBox(height: data.sy(10).clamp(8.0, 12.0)),
+                                SizedBox(height: data.sy(25).clamp(20.0, 28.0)),
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
@@ -334,7 +341,7 @@ class _LoginSignupPageThreeSignUpFormState
                                             fontWeight: FontWeight.w400,
                                             fontSize: data
                                                 .sy(12)
-                                                .clamp(10.0, 12.0),
+                                                .clamp(9.0, 10.5),
                                             height: 1.25,
                                           ),
                                           children: const [
@@ -365,9 +372,9 @@ class _LoginSignupPageThreeSignUpFormState
                             ),
                           ),
                         ),
-                        SizedBox(height: data.sy(10).clamp(8.0, 12.0)),
+                        SizedBox(height: data.sy(25).clamp(20.0, 28.0)),
                         SizedBox(
-                          height: data.sy(42).clamp(38.0, 44.0),
+                          height: data.sy(50).clamp(44.0, 50.0),
                           child: DecoratedBox(
                             decoration: BoxDecoration(
                               gradient: LinearGradient(
@@ -383,13 +390,13 @@ class _LoginSignupPageThreeSignUpFormState
                                         Color(0xFFA9B7B1),
                                       ],
                               ),
-                              borderRadius: BorderRadius.circular(data.sy(10)),
+                              borderRadius: BorderRadius.circular(data.sy(14)),
                             ),
                             child: Material(
                               color: Colors.transparent,
                               child: InkWell(
                                 borderRadius: BorderRadius.circular(
-                                  data.sy(10),
+                                  data.sy(14),
                                 ),
                                 onTap: canProceed
                                     ? () {
@@ -411,7 +418,7 @@ class _LoginSignupPageThreeSignUpFormState
                                           ? Colors.white
                                           : const Color(0xFFF1F4F2),
                                       fontWeight: FontWeight.w600,
-                                      fontSize: data.sy(16).clamp(13.0, 16.0),
+                                      fontSize: data.sy(14).clamp(12.0, 14.0),
                                     ),
                                   ),
                                 ),
@@ -463,7 +470,7 @@ class _PasswordInputField extends StatelessWidget {
           style: TextStyle(
             color: const Color(0xFF252233),
             fontWeight: FontWeight.w600,
-            fontSize: data.sy(13).clamp(11.0, 13.0),
+            fontSize: data.sy(11).clamp(10.0, 11.5),
           ),
         ),
         SizedBox(height: data.sy(4)),
@@ -489,7 +496,7 @@ class _PasswordInputField extends StatelessWidget {
                   style: TextStyle(
                     color: const Color(0xFF6B6B6B),
                     fontWeight: FontWeight.w400,
-                    fontSize: data.sy(14).clamp(12.0, 14.0),
+                    fontSize: data.sy(12).clamp(11.0, 12.5),
                   ),
                   decoration: InputDecoration(
                     isDense: true,
@@ -497,7 +504,7 @@ class _PasswordInputField extends StatelessWidget {
                     hintStyle: TextStyle(
                       color: const Color(0xFF6B6B6B),
                       fontWeight: FontWeight.w400,
-                      fontSize: data.sy(14).clamp(12.0, 14.0),
+                      fontSize: data.sy(12).clamp(11.0, 12.5),
                     ),
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
@@ -540,7 +547,7 @@ class _NameInputField extends StatelessWidget {
           style: TextStyle(
             color: const Color(0xFF252233),
             fontWeight: FontWeight.w600,
-            fontSize: data.sy(13).clamp(11.0, 13.0),
+            fontSize: data.sy(11).clamp(10.0, 11.5),
           ),
         ),
         SizedBox(height: data.sy(4)),
@@ -565,7 +572,7 @@ class _NameInputField extends StatelessWidget {
                   style: TextStyle(
                     color: const Color(0xFF6B6B6B),
                     fontWeight: FontWeight.w400,
-                    fontSize: data.sy(14).clamp(12.0, 14.0),
+                    fontSize: data.sy(12).clamp(11.0, 12.5),
                   ),
                   decoration: InputDecoration(
                     isDense: true,
@@ -573,7 +580,7 @@ class _NameInputField extends StatelessWidget {
                     hintStyle: TextStyle(
                       color: const Color(0xFFC8C8C8),
                       fontWeight: FontWeight.w400,
-                      fontSize: data.sy(14).clamp(12.0, 14.0),
+                      fontSize: data.sy(12).clamp(11.0, 12.5),
                     ),
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
@@ -603,9 +610,9 @@ class _TermsToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = data.sx(34).clamp(30.0, 34.0);
-    final height = data.sy(18).clamp(16.0, 18.0);
-    final knobSize = data.sy(14).clamp(12.0, 14.0);
+    final width = data.sx(30).clamp(26.0, 30.0);
+    final height = data.sy(16).clamp(14.0, 16.0);
+    final knobSize = data.sy(11).clamp(9.0, 11.0);
     final horizontalPadding = (height - knobSize) / 2;
 
     return GestureDetector(
@@ -663,7 +670,7 @@ class _CityDropdownField extends StatelessWidget {
           style: TextStyle(
             color: const Color(0xFF252233),
             fontWeight: FontWeight.w600,
-            fontSize: data.sy(13).clamp(11.0, 13.0),
+            fontSize: data.sy(11).clamp(10.0, 11.5),
           ),
         ),
         SizedBox(height: data.sy(4)),
@@ -697,13 +704,13 @@ class _CityDropdownField extends StatelessWidget {
                       style: TextStyle(
                         color: const Color(0xFFC8C8C8),
                         fontWeight: FontWeight.w400,
-                        fontSize: data.sy(14).clamp(12.0, 14.0),
+                        fontSize: data.sy(12).clamp(11.0, 12.5),
                       ),
                     ),
                     style: TextStyle(
                       color: const Color(0xFF6B6B6B),
                       fontWeight: FontWeight.w400,
-                      fontSize: data.sy(14).clamp(12.0, 14.0),
+                      fontSize: data.sy(12).clamp(11.0, 12.5),
                     ),
                     items: cities
                         .map(

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/app/router/app_router.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -86,9 +87,13 @@ class _LoginSignupPageFiveOtpVerificationState
 
   @override
   Widget build(BuildContext context) {
+    final routeArgs = ModalRoute.of(context)?.settings.arguments;
+    final isResetFlow =
+        routeArgs is Map && routeArgs['flow'] == 'reset-password';
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
+      statusBarForegroundColor: Colors.white,
       decoration: const BoxDecoration(
         image: DecorationImage(
           image: AssetImage('assets/images/ls_page_4_bg.png'),
@@ -283,7 +288,23 @@ class _LoginSignupPageFiveOtpVerificationState
                           color: Colors.transparent,
                           child: InkWell(
                             borderRadius: BorderRadius.circular(data.sr(8)),
-                            onTap: canConfirm ? () {} : null,
+                            onTap: canConfirm
+                                ? () {
+                                    if (isResetFlow) {
+                                      Navigator.of(
+                                        context,
+                                      ).pushReplacementNamed(
+                                        AppRouter.changePassword,
+                                      );
+                                    } else {
+                                      Navigator.of(
+                                        context,
+                                      ).pushReplacementNamed(
+                                        AppRouter.loginSignupSixSignIn,
+                                      );
+                                    }
+                                  }
+                                : null,
                             child: Center(
                               child: Text(
                                 'Confirm',

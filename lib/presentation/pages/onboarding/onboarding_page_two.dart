@@ -31,6 +31,7 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
+      statusBarForegroundColor: Colors.white,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.centerLeft,

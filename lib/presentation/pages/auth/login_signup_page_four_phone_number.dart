@@ -35,6 +35,7 @@ class _LoginSignupPageFourPhoneNumberState
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
+      statusBarForegroundColor: Colors.white,
       decoration: const BoxDecoration(
         image: DecorationImage(
           image: AssetImage('assets/images/ls_page_4_bg.png'),
@@ -278,13 +279,25 @@ class _LoginSignupPageFourPhoneNumberState
                             fontWeight: FontWeight.w400,
                             fontSize: data.sp(11).clamp(9.0, 11.0),
                           ),
-                          children: const [
-                            TextSpan(text: 'You Already have Account ? '),
-                            TextSpan(
-                              text: 'Log in',
-                              style: TextStyle(
-                                color: Color(0xFF2F7C5C),
-                                fontWeight: FontWeight.w500,
+                          children: [
+                            const TextSpan(text: 'You Already have Account ? '),
+                            WidgetSpan(
+                              alignment: PlaceholderAlignment.baseline,
+                              baseline: TextBaseline.alphabetic,
+                              child: GestureDetector(
+                                onTap: () {
+                                  Navigator.of(context).pushReplacementNamed(
+                                    AppRouter.loginSignupSixSignIn,
+                                  );
+                                },
+                                child: Text(
+                                  'Log in',
+                                  style: TextStyle(
+                                    color: const Color(0xFF2F7C5C),
+                                    fontWeight: FontWeight.w500,
+                                    fontSize: data.sp(11).clamp(9.0, 11.0),
+                                  ),
+                                ),
                               ),
                             ),
                           ],

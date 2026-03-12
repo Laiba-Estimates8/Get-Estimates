@@ -1,0 +1,201 @@
+import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
+
+class HomeOwnerWardrobePanelsPage extends StatefulWidget {
+  const HomeOwnerWardrobePanelsPage({super.key});
+
+  static const _designWidth = 375.0;
+  static const _designHeight = 812.0;
+
+  @override
+  State<HomeOwnerWardrobePanelsPage> createState() =>
+      _HomeOwnerWardrobePanelsPageState();
+}
+
+class _HomeOwnerWardrobePanelsPageState
+    extends State<HomeOwnerWardrobePanelsPage> {
+  int _selectedIndex = 1;
+
+  static const _items = [
+    _PanelTypeItem(
+      label: 'Kitchen Wardrobe',
+      svgAsset: 'assets/images/home_owner_kitchen_wardrobe_icon.svg',
+      fallbackIcon: Icons.kitchen_outlined,
+    ),
+    _PanelTypeItem(
+      label: 'Clothing Wardrobe',
+      svgAsset: 'assets/images/home_owner_clothing_wardrobe_icon.svg',
+      fallbackIcon: Icons.checkroom_outlined,
+    ),
+    _PanelTypeItem(
+      label: 'Aluminum Panel',
+      svgAsset: 'assets/images/home_owner_aluminium_panel_icon.svg',
+      fallbackIcon: Icons.meeting_room_outlined,
+    ),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return ResponsivePage(
+      designWidth: HomeOwnerWardrobePanelsPage._designWidth,
+      designHeight: HomeOwnerWardrobePanelsPage._designHeight,
+      backgroundColor: const Color(0xFFF0F5F3),
+      statusBarForegroundColor: Colors.black,
+      builder: (context, data) {
+        return SingleChildScrollView(
+          padding: EdgeInsets.fromLTRB(0, 0, 0, data.sy(24)),
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: data.sx(24)),
+            child: Column(
+              children: [
+                SizedBox(height: data.sy(59)),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: InkWell(
+                    onTap: () => Navigator.of(context).maybePop(),
+                    borderRadius: BorderRadius.circular(data.sr(10)),
+                    child: Container(
+                      width: data.sr(27).clamp(24.0, 27.0),
+                      height: data.sr(27).clamp(24.0, 27.0),
+                      decoration: BoxDecoration(
+                        border: Border.all(color: Colors.black),
+                        borderRadius: BorderRadius.circular(data.sr(10)),
+                      ),
+                      child: Icon(
+                        Icons.arrow_back_ios_new_rounded,
+                        size: data.sr(13).clamp(11.0, 13.0),
+                        color: Colors.black,
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(height: data.sy(24)),
+                Text(
+                  'Wardrobe & Panels',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: data.sp(40).clamp(26.0, 40.0),
+                    color: Colors.black,
+                  ),
+                ),
+                SizedBox(height: data.sy(8)),
+                Text(
+                  'What You Need To Estimate',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w500,
+                    fontSize: data.sp(16).clamp(13.0, 16.0),
+                    color: const Color(0xFF646464),
+                  ),
+                ),
+                SizedBox(height: data.sy(26)),
+                for (int i = 0; i < _items.length; i++) ...[
+                  _PanelTypeCard(
+                    data: data,
+                    item: _items[i],
+                    selected: i == _selectedIndex,
+                    onTap: () => setState(() => _selectedIndex = i),
+                  ),
+                  if (i != _items.length - 1) SizedBox(height: data.sy(16)),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _PanelTypeCard extends StatelessWidget {
+  const _PanelTypeCard({
+    required this.data,
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final ResponsivePageData data;
+  final _PanelTypeItem item;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Align(
+      child: SizedBox(
+        width: data.sx(269).clamp(240.0, 269.0),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(data.sr(8)),
+          child: Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: data.sx(16),
+              vertical: data.sy(16),
+            ),
+            decoration: BoxDecoration(
+              color: selected ? null : Colors.white,
+              gradient: selected ? AppColors.primaryGrGradient : null,
+              borderRadius: BorderRadius.circular(data.sr(8)),
+              border: selected ? Border.all(color: Colors.white, width: 2) : null,
+            ),
+            child: Column(
+              children: [
+                SizedBox(
+                  height: data.sy(56).clamp(52.0, 56.0),
+                  child: Center(
+                    child: SizedBox(
+                      width: data.sr(48).clamp(42.0, 48.0),
+                      height: data.sr(48).clamp(42.0, 48.0),
+                      child: SvgPicture.asset(
+                        item.svgAsset,
+                        fit: BoxFit.contain,
+                        colorFilter: ColorFilter.mode(
+                          selected ? Colors.white : Colors.black,
+                          BlendMode.srcIn,
+                        ),
+                        placeholderBuilder: (context) => Center(
+                          child: Icon(
+                            item.fallbackIcon,
+                            color: selected ? Colors.white : Colors.black,
+                            size: data.sr(34).clamp(28.0, 34.0),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+                SizedBox(height: data.sy(4)),
+                Text(
+                  item.label,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w500,
+                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                    color: selected
+                        ? const Color(0xFFE6E6E6)
+                        : const Color(0xFF161A1D),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _PanelTypeItem {
+  const _PanelTypeItem({
+    required this.label,
+    required this.svgAsset,
+    required this.fallbackIcon,
+  });
+
+  final String label;
+  final String svgAsset;
+  final IconData fallbackIcon;
+}
+

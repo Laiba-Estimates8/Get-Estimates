@@ -16,6 +16,7 @@ class LoginSignupPageTwoChooseRole extends StatelessWidget {
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
+      statusBarForegroundColor: Colors.white,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.centerLeft,
@@ -108,9 +109,9 @@ class LoginSignupPageTwoChooseRole extends StatelessWidget {
                       iconColor: const Color(0xFF2F7C5C),
                       onTap: () {
                         SignUpFlow.instance.setRole(UserRole.homeOwner);
-                        Navigator.of(context).pushReplacementNamed(
-                          AppRouter.loginSignupThreeSignUpForm,
-                        );
+                        Navigator.of(
+                          context,
+                        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
                       },
                     ),
                     SizedBox(height: cardGap),

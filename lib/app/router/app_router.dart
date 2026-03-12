@@ -7,6 +7,14 @@ import 'package:app/presentation/pages/auth/login_signup_page_two_choose_role.da
 import 'package:app/presentation/pages/auth/login_signup_page_three_sign_up_form.dart';
 import 'package:app/presentation/pages/auth/login_signup_page_four_phone_number.dart';
 import 'package:app/presentation/pages/auth/login_signup_page_five_otp_verification.dart';
+import 'package:app/presentation/pages/auth/login_signup_page_six_sign_in.dart';
+import 'package:app/presentation/pages/auth/reset_password_page.dart';
+import 'package:app/presentation/pages/auth/change_password_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_interface_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_lets_calculate_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_lets_calculate_doors_gate_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_wardrobe_panels_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_notification_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_interface_page.dart';
 import 'package:app/presentation/pages/roles/architect_interface_page.dart';
 import 'package:flutter/material.dart';
@@ -22,7 +30,16 @@ class AppRouter {
   static const loginSignupFourPhoneNumber = '/login-signup-4-phone-number';
   static const loginSignupFiveOtpVerification =
       '/login-signup-5-otp-verification';
+  static const loginSignupSixSignIn = '/login-signup-6-sign-in';
+  static const resetPassword = '/reset-password';
+  static const changePassword = '/change-password';
   static const homeOwnerInterface = '/role/home-owner';
+  static const homeOwnerLetsCalculate = '/role/home-owner/page-2';
+  static const homeOwnerLetsCalculateDoorsGate =
+      '/role/home-owner/page-2-doors-gate';
+  static const homeOwnerWardrobePanels =
+      '/role/home-owner/page-2-wardrobe-panels';
+  static const homeOwnerNotification = '/role/home-owner/notification';
   static const fabricatorInterface = '/role/fabricator';
   static const architectInterface = '/role/architect';
 
@@ -99,9 +116,44 @@ class AppRouter {
           child: const LoginSignupPageFiveOtpVerification(),
           settings: settings,
         );
+      case loginSignupSixSignIn:
+        return _buildRoute(
+          child: const LoginSignupPageSixSignIn(),
+          settings: settings,
+        );
+      case resetPassword:
+        return _buildRoute(
+          child: const ResetPasswordPage(),
+          settings: settings,
+        );
+      case changePassword:
+        return _buildRoute(
+          child: const ChangePasswordPage(),
+          settings: settings,
+        );
       case homeOwnerInterface:
         return _buildRoute(
-          child: const LoginSignupPageThreeSignUpForm(),
+          child: const HomeOwnerInterfacePage(),
+          settings: settings,
+        );
+      case homeOwnerLetsCalculate:
+        return _buildRoute(
+          child: const HomeOwnerLetsCalculatePage(),
+          settings: settings,
+        );
+      case homeOwnerLetsCalculateDoorsGate:
+        return _buildRoute(
+          child: const HomeOwnerLetsCalculateDoorsGatePage(),
+          settings: settings,
+        );
+      case homeOwnerWardrobePanels:
+        return _buildRoute(
+          child: const HomeOwnerWardrobePanelsPage(),
+          settings: settings,
+        );
+      case homeOwnerNotification:
+        return _buildRoute(
+          child: const HomeOwnerNotificationPage(),
           settings: settings,
         );
       case fabricatorInterface:
