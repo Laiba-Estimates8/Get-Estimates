@@ -1,7 +1,6 @@
 import 'package:app/presentation/pages/onboarding/splash_page.dart';
 import 'package:app/presentation/pages/onboarding/onboarding_page_two.dart';
 import 'package:app/presentation/pages/onboarding/onboarding_page_three.dart';
-import 'package:app/presentation/pages/onboarding/onboarding_page_four.dart';
 import 'package:app/presentation/pages/auth/login_signup_page_one.dart';
 import 'package:app/presentation/pages/auth/login_signup_page_two_choose_role.dart';
 import 'package:app/presentation/pages/auth/login_signup_page_three_sign_up_form.dart';
@@ -15,6 +14,12 @@ import 'package:app/presentation/pages/roles/home_owner_lets_calculate_page.dart
 import 'package:app/presentation/pages/roles/home_owner_lets_calculate_doors_gate_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_wardrobe_panels_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_notification_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_estimates_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_projects_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_profile_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_edit_profile_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_help_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_live_chat_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_interface_page.dart';
 import 'package:app/presentation/pages/roles/architect_interface_page.dart';
 import 'package:flutter/material.dart';
@@ -23,7 +28,6 @@ class AppRouter {
   static const splash = '/';
   static const onboardingTwo = '/onboarding-2';
   static const onboardingThree = '/onboarding-3';
-  static const onboardingFour = '/onboarding-4';
   static const loginSignupOne = '/login-signup-1';
   static const loginSignupTwoChooseRole = '/login-signup-2-choose-role';
   static const loginSignupThreeSignUpForm = '/login-signup-3-sign-up-form';
@@ -40,6 +44,12 @@ class AppRouter {
   static const homeOwnerWardrobePanels =
       '/role/home-owner/page-2-wardrobe-panels';
   static const homeOwnerNotification = '/role/home-owner/notification';
+  static const homeOwnerEstimates = '/role/home-owner/estimates';
+  static const homeOwnerProjects = '/role/home-owner/projects';
+  static const homeOwnerProfile = '/role/home-owner/profile';
+  static const homeOwnerEditProfile = '/role/home-owner/profile/edit';
+  static const homeOwnerHelp = '/role/home-owner/help';
+  static const homeOwnerLiveChat = '/role/home-owner/help/live-chat';
   static const fabricatorInterface = '/role/fabricator';
   static const architectInterface = '/role/architect';
 
@@ -84,11 +94,6 @@ class AppRouter {
       case onboardingThree:
         return _buildRoute(
           child: const OnboardingPageThree(),
-          settings: settings,
-        );
-      case onboardingFour:
-        return _buildRoute(
-          child: const OnboardingPageFour(),
           settings: settings,
         );
       case loginSignupOne:
@@ -154,6 +159,36 @@ class AppRouter {
       case homeOwnerNotification:
         return _buildRoute(
           child: const HomeOwnerNotificationPage(),
+          settings: settings,
+        );
+      case homeOwnerEstimates:
+        return _buildRoute(
+          child: const HomeOwnerEstimatesPage(),
+          settings: settings,
+        );
+      case homeOwnerProjects:
+        return _buildRoute(
+          child: const HomeOwnerProjectsPage(),
+          settings: settings,
+        );
+      case homeOwnerProfile:
+        return _buildRoute(
+          child: const HomeOwnerProfilePage(),
+          settings: settings,
+        );
+      case homeOwnerEditProfile:
+        return _buildRoute(
+          child: const HomeOwnerEditProfilePage(),
+          settings: settings,
+        );
+      case homeOwnerHelp:
+        return _buildRoute(
+          child: const HomeOwnerHelpPage(),
+          settings: settings,
+        );
+      case homeOwnerLiveChat:
+        return _buildRoute(
+          child: const HomeOwnerLiveChatPage(),
           settings: settings,
         );
       case fabricatorInterface:

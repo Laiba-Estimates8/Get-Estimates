@@ -230,11 +230,17 @@ class _NotificationBottomNav extends StatelessWidget {
             label: 'Estimates',
             svgAsset: 'assets/images/bottom_nav_estimates_icon.svg',
             active: false,
+            onTap: () => Navigator.of(context).pushReplacementNamed(
+              AppRouter.homeOwnerEstimates,
+            ),
           ),
           _NotificationNavItem(
             label: 'Projects',
             svgAsset: 'assets/images/bottom_nav_projects_icon.svg',
             active: false,
+            onTap: () => Navigator.of(context).pushReplacementNamed(
+              AppRouter.homeOwnerProjects,
+            ),
           ),
           _NotificationNavItem(
             label: 'Notification',
@@ -245,6 +251,9 @@ class _NotificationBottomNav extends StatelessWidget {
             label: 'Profile',
             svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
             active: false,
+            onTap: () => Navigator.of(context).pushReplacementNamed(
+              AppRouter.homeOwnerProfile,
+            ),
           ),
         ],
       ),
@@ -276,7 +285,13 @@ class _NotificationNavItem extends StatelessWidget {
           SizedBox(
             width: 20,
             height: 20,
-            child: label == 'Notification'
+            child: label == 'Profile'
+                ? Icon(
+                    active ? Icons.person : Icons.person_outline,
+                    size: 20,
+                    color: active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
+                  )
+                : label == 'Notification'
                 ? Icon(
                     active
                         ? Icons.notifications

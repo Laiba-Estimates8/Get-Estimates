@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:flutter/material.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:flutter/material.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -41,33 +41,49 @@ class _SplashPageState extends State<SplashPage> {
       designWidth: _designWidth,
       designHeight: _designHeight,
       backgroundColor: Colors.white,
+      statusBarForegroundColor: Colors.black,
       builder: (context, data) {
         return Center(
           child: SizedBox(
-            width: data.sx(152).clamp(118.0, 170.0),
-            height: data.sy(118).clamp(96.0, 132.0),
-            child: Image.asset(
-              'assets/images/ls_page_3_logo.png',
-              fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) {
-                return DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: AppColors.primaryGrStart,
-                    borderRadius: BorderRadius.circular(data.sr(16)),
+            width: data.sr(315).clamp(280.0, 330.0),
+            height: data.sr(315).clamp(280.0, 330.0),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                Image.asset(
+                  'assets/images/Ellipse 12.png',
+                  width: double.infinity,
+                  height: double.infinity,
+                  fit: BoxFit.contain,
+                ),
+                SizedBox(
+                  width: data.sx(118).clamp(104.0, 124.0),
+                  height: data.sy(118).clamp(104.0, 124.0),
+                  child: Image.asset(
+                    'assets/images/logo_page1.png',
+                    fit: BoxFit.contain,
+                    errorBuilder: (context, error, stackTrace) {
+                      return DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: AppColors.primaryGrStart,
+                          borderRadius: BorderRadius.circular(data.sr(16)),
+                        ),
+                        child: Center(
+                          child: Text(
+                            'ESTIMATES',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: data.sp(14).clamp(12.0, 14.0),
+                              fontWeight: FontWeight.w700,
+                              letterSpacing: 0.4,
+                            ),
+                          ),
+                        ),
+                      );
+                    },
                   ),
-                  child: Center(
-                    child: Text(
-                      'ESTIMATES',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                        fontWeight: FontWeight.w700,
-                        letterSpacing: 0.4,
-                      ),
-                    ),
-                  ),
-                );
-              },
+                ),
+              ],
             ),
           ),
         );

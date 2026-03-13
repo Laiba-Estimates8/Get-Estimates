@@ -84,22 +84,42 @@ class OnboardingPageFour extends StatelessWidget {
                       Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            'Choose Language',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w600,
-                              fontSize: data.sp(34).clamp(20.0, 34.0),
-                              height: 1.12,
-                              color: Colors.white,
+                          SizedBox(
+                            width: double.infinity,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.center,
+                              child: Text(
+                                'Choose Language',
+                                maxLines: 1,
+                                softWrap: false,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: data.sp(34).clamp(20.0, 34.0),
+                                  height: 1.12,
+                                  color: Colors.white,
+                                ),
+                              ),
                             ),
                           ),
                           SizedBox(height: data.sy(6)),
-                          Text(
-                            'زبان منتخب کریں',
-                            style: TextStyle(
-                              fontWeight: FontWeight.w400,
-                              fontSize: data.sp(23).clamp(16.0, 23.0),
-                              color: Colors.white.withValues(alpha: 0.9),
+                          SizedBox(
+                            width: double.infinity,
+                            child: FittedBox(
+                              fit: BoxFit.scaleDown,
+                              alignment: Alignment.center,
+                              child: Text(
+                                'زبان منتخب کریں',
+                                maxLines: 1,
+                                softWrap: false,
+                                textAlign: TextAlign.center,
+                                textDirection: TextDirection.rtl,
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w400,
+                                  fontSize: data.sp(23).clamp(16.0, 23.0),
+                                  color: Colors.white.withValues(alpha: 0.9),
+                                ),
+                              ),
                             ),
                           ),
                         ],

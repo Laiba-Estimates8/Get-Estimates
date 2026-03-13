@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
@@ -105,8 +106,9 @@ class LoginSignupPageTwoChooseRole extends StatelessWidget {
                       height: cardHeight,
                       title: 'Home Owner',
                       subtitle: 'I need window estimates for my home',
-                      icon: Icons.person_outline_rounded,
-                      iconColor: const Color(0xFF2F7C5C),
+                      icon: Icons.person_rounded,
+                      iconColor: Colors.white,
+                      isPrimary: true,
                       onTap: () {
                         SignUpFlow.instance.setRole(UserRole.homeOwner);
                         Navigator.of(
@@ -164,6 +166,7 @@ class _RoleCard extends StatelessWidget {
     required this.icon,
     required this.iconColor,
     required this.onTap,
+    this.isPrimary = false,
   });
 
   final ResponsivePageData data;
@@ -173,21 +176,25 @@ class _RoleCard extends StatelessWidget {
   final IconData icon;
   final Color iconColor;
   final VoidCallback onTap;
+  final bool isPrimary;
 
   @override
   Widget build(BuildContext context) {
     return SizedBox(
       height: height,
       child: Material(
-        color: const Color(0xFFF0F5F3),
+        color: isPrimary ? Colors.transparent : const Color(0xFFF0F5F3),
         borderRadius: BorderRadius.circular(data.sy(8)),
         child: InkWell(
           borderRadius: BorderRadius.circular(data.sy(8)),
           onTap: onTap,
           child: Container(
             decoration: BoxDecoration(
+              gradient: isPrimary ? AppColors.primaryGrGradient : null,
               borderRadius: BorderRadius.circular(data.sy(8)),
-              border: Border.all(color: const Color(0xFFECEBF0)),
+              border: Border.all(
+                color: isPrimary ? Colors.transparent : const Color(0xFFECEBF0),
+              ),
             ),
             padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
             child: Row(
@@ -204,7 +211,7 @@ class _RoleCard extends StatelessWidget {
                         style: TextStyle(
                           fontWeight: FontWeight.w600,
                           fontSize: data.sy(16).clamp(13.0, 16.0),
-                          color: const Color(0xFF111111),
+                          color: isPrimary ? Colors.white : const Color(0xFF111111),
                         ),
                       ),
                       SizedBox(height: data.sy(3)),
@@ -213,7 +220,9 @@ class _RoleCard extends StatelessWidget {
                         style: TextStyle(
                           fontWeight: FontWeight.w400,
                           fontSize: data.sy(13).clamp(10.0, 13.0),
-                          color: const Color(0xFF707070),
+                          color: isPrimary
+                              ? Colors.white.withValues(alpha: 0.92)
+                              : const Color(0xFF707070),
                         ),
                       ),
                     ],

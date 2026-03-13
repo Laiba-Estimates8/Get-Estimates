@@ -18,7 +18,7 @@ class _LoginSignupPageFiveOtpVerificationState
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
   static const _otpLength = 5;
-  static const _initialResendSeconds = 25;
+  static const _initialResendSeconds = 30;
 
   late final List<TextEditingController> _otpControllers = List.generate(
     _otpLength,
@@ -105,12 +105,12 @@ class _LoginSignupPageFiveOtpVerificationState
           (controller) => controller.text.isNotEmpty,
         );
         final bottomSafeInset = data.bottomOffset;
-        final otpBoxSize = data.sx(42).clamp(34.0, 48.0);
+        final otpBoxSize = data.sr(52).clamp(42.0, 58.0);
         final buttonHeight = data.sy(44).clamp(38.0, 44.0);
         final buttonBottomGap = 10.0;
         final contentTopInset = data.sy(34).clamp(24.0, 44.0);
         final reservedBottomSpace =
-            buttonHeight + buttonBottomGap + bottomSafeInset + data.sy(16);
+            buttonHeight + buttonBottomGap + bottomSafeInset + data.sy(28);
 
         return GestureDetector(
           onTap: () => FocusScope.of(context).unfocus(),
@@ -150,8 +150,16 @@ class _LoginSignupPageFiveOtpVerificationState
                                   color: Colors.white,
                                   size: data.sr(14).clamp(12.0, 14.0),
                                 ),
-                                onPressed: () =>
-                                    Navigator.of(context).maybePop(),
+                                onPressed: () {
+                                  final navigator = Navigator.of(context);
+                                  if (navigator.canPop()) {
+                                    navigator.pop();
+                                  } else {
+                                    navigator.pushReplacementNamed(
+                                      AppRouter.loginSignupFourPhoneNumber,
+                                    );
+                                  }
+                                },
                               ),
                             ),
                           ),
@@ -175,63 +183,61 @@ class _LoginSignupPageFiveOtpVerificationState
                             ),
                           ),
                           SizedBox(height: data.sy(18)),
-                          Row(
-                            children: List.generate(_otpLength, (index) {
-                              return Expanded(
-                                child: Padding(
+                          Center(
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: List.generate(_otpLength, (index) {
+                                return Padding(
                                   padding: EdgeInsets.only(
                                     right: index == _otpLength - 1
                                         ? 0
-                                        : data.sx(8),
+                                        : data.sx(8).clamp(6.0, 10.0),
                                   ),
-                                  child: Container(
+                                  child: SizedBox(
                                     width: otpBoxSize,
                                     height: otpBoxSize,
-                                    decoration: BoxDecoration(
-                                      color: Colors.white.withValues(
-                                        alpha: 0.1,
+                                    child: Container(
+                                      decoration: BoxDecoration(
+                                        color: Colors.white.withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(
+                                          data.sr(8),
+                                        ),
+                                        border: Border.all(
+                                          color: _otpControllers[index].text.isNotEmpty
+                                              ? const Color(0xFFCFD6D2)
+                                              : const Color(0xFFE5E8EC),
+                                        ),
                                       ),
-                                      borderRadius: BorderRadius.circular(
-                                        data.sr(8),
-                                      ),
-                                      border: Border.all(
-                                        color:
-                                            _otpControllers[index]
-                                                .text
-                                                .isNotEmpty
-                                            ? const Color(0xFFCFD6D2)
-                                            : const Color(0xFFE5E8EC),
-                                      ),
-                                    ),
-                                    alignment: Alignment.center,
-                                    child: TextField(
-                                      controller: _otpControllers[index],
-                                      focusNode: _otpFocusNodes[index],
-                                      keyboardType: TextInputType.number,
-                                      textAlign: TextAlign.center,
-                                      textInputAction: index == _otpLength - 1
-                                          ? TextInputAction.done
-                                          : TextInputAction.next,
-                                      inputFormatters: [
-                                        FilteringTextInputFormatter.digitsOnly,
-                                        LengthLimitingTextInputFormatter(1),
-                                      ],
-                                      onChanged: (value) =>
-                                          _onOtpChanged(index, value),
-                                      style: TextStyle(
-                                        color: const Color(0xFF3D444F),
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: data.sp(20).clamp(16.0, 20.0),
-                                      ),
-                                      decoration: const InputDecoration(
-                                        isCollapsed: true,
-                                        border: InputBorder.none,
+                                      alignment: Alignment.center,
+                                      child: TextField(
+                                        controller: _otpControllers[index],
+                                        focusNode: _otpFocusNodes[index],
+                                        keyboardType: TextInputType.number,
+                                        textAlign: TextAlign.center,
+                                        textInputAction: index == _otpLength - 1
+                                            ? TextInputAction.done
+                                            : TextInputAction.next,
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter.digitsOnly,
+                                          LengthLimitingTextInputFormatter(1),
+                                        ],
+                                        onChanged: (value) =>
+                                            _onOtpChanged(index, value),
+                                        style: TextStyle(
+                                          color: const Color(0xFF3D444F),
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: data.sp(20).clamp(16.0, 20.0),
+                                        ),
+                                        decoration: const InputDecoration(
+                                          isCollapsed: true,
+                                          border: InputBorder.none,
+                                        ),
                                       ),
                                     ),
                                   ),
-                                ),
-                              );
-                            }),
+                                );
+                              }),
+                            ),
                           ),
                           SizedBox(height: data.sy(14).clamp(10.0, 16.0)),
                           Align(

@@ -674,58 +674,68 @@ class _CityDropdownField extends StatelessWidget {
           ),
         ),
         SizedBox(height: data.sy(4)),
-        Container(
-          padding: EdgeInsets.only(bottom: data.sy(2)),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Color(0xFFD7D7D7))),
+        DropdownButtonFormField<String>(
+          value: selectedCity,
+          isExpanded: true,
+          isDense: true,
+          menuMaxHeight: data.sy(240).clamp(180.0, 280.0),
+          borderRadius: BorderRadius.circular(data.sy(12).clamp(10.0, 12.0)),
+          dropdownColor: Colors.white,
+          icon: Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: Colors.black,
+            size: data.sy(16).clamp(12.0, 16.0),
           ),
-          child: Row(
-            children: [
-              Icon(
-                Icons.location_city_outlined,
-                color: const Color(0xFFA2A8B7),
-                size: data.sy(16).clamp(12.0, 16.0),
-              ),
-              SizedBox(width: data.sx(10)),
-              Expanded(
-                child: DropdownButtonHideUnderline(
-                  child: DropdownButton<String>(
-                    value: selectedCity,
-                    isExpanded: true,
-                    isDense: true,
-                    menuMaxHeight: data.sy(240).clamp(180.0, 280.0),
-                    icon: Icon(
-                      Icons.keyboard_arrow_down,
-                      color: const Color(0xFFA2A8B7),
-                      size: data.sy(16).clamp(12.0, 16.0),
-                    ),
-                    hint: Text(
-                      'Enter your city',
-                      style: TextStyle(
-                        color: const Color(0xFFC8C8C8),
-                        fontWeight: FontWeight.w400,
-                        fontSize: data.sy(12).clamp(11.0, 12.5),
-                      ),
-                    ),
+          hint: Text(
+            'Enter your city',
+            style: TextStyle(
+              color: const Color(0xFF9CA3AF),
+              fontWeight: FontWeight.w400,
+              fontSize: data.sy(12).clamp(11.0, 12.5),
+            ),
+          ),
+          style: TextStyle(
+            color: const Color(0xFF6B6B6B),
+            fontWeight: FontWeight.w400,
+            fontSize: data.sy(12).clamp(11.0, 12.5),
+          ),
+          decoration: InputDecoration(
+            isDense: true,
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: data.sx(0),
+              vertical: data.sy(10),
+            ),
+            prefixIcon: Icon(
+              Icons.location_city_outlined,
+              color: const Color(0xFFA2A8B7),
+              size: data.sy(16).clamp(12.0, 16.0),
+            ),
+            border: const UnderlineInputBorder(
+              borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+            ),
+            enabledBorder: const UnderlineInputBorder(
+              borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+            ),
+            focusedBorder: const UnderlineInputBorder(
+              borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+            ),
+          ),
+          items: cities
+              .map(
+                (city) => DropdownMenuItem<String>(
+                  value: city,
+                  child: Text(
+                    city,
                     style: TextStyle(
                       color: const Color(0xFF6B6B6B),
                       fontWeight: FontWeight.w400,
                       fontSize: data.sy(12).clamp(11.0, 12.5),
                     ),
-                    items: cities
-                        .map(
-                          (city) => DropdownMenuItem<String>(
-                            value: city,
-                            child: Text(city),
-                          ),
-                        )
-                        .toList(),
-                    onChanged: onChanged,
                   ),
                 ),
-              ),
-            ],
-          ),
+              )
+              .toList(),
+          onChanged: onChanged,
         ),
       ],
     );

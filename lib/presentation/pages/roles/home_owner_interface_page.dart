@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -37,15 +38,27 @@ class HomeOwnerInterfacePage extends StatelessWidget {
         const estimates = [
           _EstimateItemData(
             title: 'Residential Project',
-            dateText: 'Jun 14, 2024',
-          ),
-          _EstimateItemData(
-            title: 'Commercial Building',
-            dateText: 'Jun 7, 2024',
+            dateText: 'Jan 15, 2024',
           ),
           _EstimateItemData(
             title: 'Villa Windows',
-            dateText: 'May 27, 2024',
+            dateText: 'Jan 15, 2024',
+          ),
+          _EstimateItemData(
+            title: 'Office Renovation',
+            dateText: 'Jan 20, 2024',
+          ),
+          _EstimateItemData(
+            title: 'Park Landscaping',
+            dateText: 'Jan 22, 2024',
+          ),
+          _EstimateItemData(
+            title: 'Shopping Mall',
+            dateText: 'Jan 25, 2024',
+          ),
+          _EstimateItemData(
+            title: 'Commercial Building',
+            dateText: 'Jan 15, 2024',
           ),
         ];
         return Stack(
@@ -108,7 +121,7 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                             ),
                             const Spacer(),
                             Text(
-                              '5 Folders',
+                              '6 Folders',
                               style: TextStyle(
                                 fontWeight: FontWeight.w400,
                                 fontSize: data.sp(11).clamp(9.0, 11.0),
@@ -126,7 +139,7 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                             crossAxisCount: isTablet ? 3 : 1,
                             crossAxisSpacing: data.sx(10).clamp(8.0, 16.0),
                             mainAxisSpacing: data.sy(10).clamp(8.0, 14.0),
-                            childAspectRatio: isTablet ? 2.95 : 2.35,
+                            childAspectRatio: isTablet ? 2.95 : 2.75,
                           ),
                           itemBuilder: (context, index) {
                             final item = estimates[index];
@@ -151,33 +164,37 @@ class HomeOwnerInterfacePage extends StatelessWidget {
             ),
             Positioned(
               right: data.sx(22),
-              bottom: bottomNavHeight - data.sy(10),
-              child: Container(
-                width: data.sx(56).clamp(48.0, 56.0),
-                height: data.sy(56).clamp(48.0, 56.0),
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGrGradient,
-                  borderRadius: BorderRadius.only(
-                    topLeft: Radius.circular(data.sr(14)),
-                    topRight: Radius.circular(data.sr(36)),
-                    bottomLeft: Radius.circular(data.sr(36)),
-                    bottomRight: Radius.circular(data.sr(42)),
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x22000000),
-                      blurRadius: 14,
-                      offset: Offset(0, 6),
+              bottom: bottomNavHeight + data.sy(10),
+              child: InkWell(
+                onTap: () => _showVettingPopup(context, data),
+                borderRadius: BorderRadius.circular(data.sr(30)),
+                child: Container(
+                  width: data.sx(56).clamp(48.0, 56.0),
+                  height: data.sy(56).clamp(48.0, 56.0),
+                  decoration: BoxDecoration(
+                    gradient: AppColors.primaryGrGradient,
+                    borderRadius: BorderRadius.only(
+                      topLeft: Radius.circular(data.sr(14)),
+                      topRight: Radius.circular(data.sr(36)),
+                      bottomLeft: Radius.circular(data.sr(36)),
+                      bottomRight: Radius.circular(data.sr(42)),
                     ),
-                  ],
-                ),
-                child: Center(
-                  child: SizedBox(
-                    width: data.sr(20).clamp(16.0, 20.0),
-                    height: data.sr(20).clamp(16.0, 20.0),
-                    child: SvgPicture.asset(
-                      'assets/images/home_owner_floating_icon.svg',
-                      fit: BoxFit.contain,
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x22000000),
+                        blurRadius: 14,
+                        offset: Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: SizedBox(
+                      width: data.sr(20).clamp(16.0, 20.0),
+                      height: data.sr(20).clamp(16.0, 20.0),
+                      child: SvgPicture.asset(
+                        'assets/images/home_owner_floating_icon.svg',
+                        fit: BoxFit.contain,
+                      ),
                     ),
                   ),
                 ),
@@ -188,6 +205,303 @@ class HomeOwnerInterfacePage extends StatelessWidget {
       },
     );
   }
+}
+
+void _showVettingPopup(BuildContext context, ResponsivePageData data) {
+  final siteAddressController = TextEditingController();
+  final noteController = TextEditingController();
+  final allowDropdownInteraction = ValueNotifier<bool>(false);
+  String selectedType = 'Main Gate';
+
+  Future<void>.delayed(const Duration(milliseconds: 250), () {
+    if (!context.mounted) return;
+    allowDropdownInteraction.value = true;
+  });
+
+  showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    barrierLabel: 'Vetting',
+    barrierColor: Colors.transparent,
+    transitionDuration: const Duration(milliseconds: 180),
+    pageBuilder: (context, animation, secondaryAnimation) {
+      return StatefulBuilder(
+        builder: (context, setModalState) {
+          return Material(
+            type: MaterialType.transparency,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => Navigator.of(context).pop(),
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
+                      child: Container(color: const Color(0x8C404040)),
+                    ),
+                  ),
+                ),
+                Center(
+                  child: GestureDetector(
+                    onTap: () {},
+                    child: Container(
+                      width: data.sx(320).clamp(300.0, 340.0),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(data.sr(25)),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x1A000000),
+                            blurRadius: 15,
+                            offset: Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Container(
+                            width: double.infinity,
+                            padding: EdgeInsets.fromLTRB(
+                              data.sx(24),
+                              data.sy(16),
+                              data.sx(24),
+                              data.sy(12),
+                            ),
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: const Color(0xFFE5E5E5),
+                                  width: data.sx(1.3).clamp(1.0, 1.4),
+                                ),
+                              ),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Vetting Information',
+                                  style: TextStyle(
+                                    color: const Color(0xFF4A5565),
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: data.sp(24).clamp(18.0, 24.0),
+                                  ),
+                                ),
+                                SizedBox(height: data.sy(2)),
+                                Text(
+                                  'Share your experience with this product',
+                                  style: TextStyle(
+                                    color: const Color(0xFF6A7282),
+                                    fontWeight: FontWeight.w400,
+                                    fontSize: data.sp(10).clamp(9.0, 10.0),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              data.sx(24),
+                              data.sy(16),
+                              data.sx(24),
+                              data.sy(16),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  'Site Address',
+                                  style: TextStyle(
+                                    color: const Color(0xFF7A8391),
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: data.sp(10.5).clamp(10.0, 11.0),
+                                  ),
+                                ),
+                                SizedBox(height: data.sy(8)),
+                                TextField(
+                                  controller: siteAddressController,
+                                  decoration: InputDecoration(
+                                    isDense: true,
+                                    contentPadding: EdgeInsets.only(bottom: data.sy(10)),
+                                    hintText: 'What’s your site address?',
+                                    hintStyle: TextStyle(
+                                      color: const Color(0xFF9CA3AF),
+                                      fontSize: data.sp(12.2).clamp(11.0, 13.0),
+                                      fontWeight: FontWeight.w400,
+                                    ),
+                                    enabledBorder: const UnderlineInputBorder(
+                                      borderSide: BorderSide(color: Colors.transparent),
+                                    ),
+                                    focusedBorder: const UnderlineInputBorder(
+                                      borderSide: BorderSide(color: Colors.transparent),
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(height: data.sy(18)),
+                                Text(
+                                  'Category',
+                                  style: TextStyle(
+                                    color: const Color(0xFF7A8391),
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: data.sp(10.5).clamp(10.0, 11.0),
+                                  ),
+                                ),
+                                SizedBox(height: data.sy(2)),
+                                ValueListenableBuilder<bool>(
+                                  valueListenable: allowDropdownInteraction,
+                                  builder: (context, canInteract, _) {
+                                    return IgnorePointer(
+                                      ignoring: !canInteract,
+                                      child: DropdownButtonFormField<String>(
+                                        value: selectedType,
+                                        autofocus: false,
+                                        items: [
+                                          'Main Gate',
+                                          'Windows',
+                                          'Safety Grills',
+                                          'Wardrobe & Panels',
+                                        ]
+                                            .map(
+                                              (label) => DropdownMenuItem<String>(
+                                                value: label,
+                                                child: Text(
+                                                  label,
+                                                  style: TextStyle(
+                                                    color: const Color(0xFF646464),
+                                                    fontSize: data.sp(14).clamp(13.0, 14.0),
+                                                    fontWeight: FontWeight.w400,
+                                                  ),
+                                                ),
+                                              ),
+                                            )
+                                            .toList(),
+                                        onChanged: (value) {
+                                          if (value == null) return;
+                                          setModalState(() => selectedType = value);
+                                        },
+                                        borderRadius: BorderRadius.circular(data.sr(14)),
+                                        dropdownColor: Colors.white,
+                                        menuMaxHeight: data.sy(240).clamp(180.0, 260.0),
+                                        style: TextStyle(
+                                          color: const Color(0xFF646464),
+                                          fontSize: data.sp(14).clamp(13.0, 14.0),
+                                          fontWeight: FontWeight.w400,
+                                        ),
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          filled: true,
+                                          fillColor: Colors.white,
+                                          contentPadding: EdgeInsets.symmetric(
+                                            horizontal: data.sx(14),
+                                            vertical: data.sy(11),
+                                          ),
+                                          border: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(data.sr(12)),
+                                            borderSide: const BorderSide(
+                                              color: Colors.transparent,
+                                            ),
+                                          ),
+                                          enabledBorder: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(data.sr(12)),
+                                            borderSide: const BorderSide(
+                                              color: Colors.transparent,
+                                            ),
+                                          ),
+                                          focusedBorder: OutlineInputBorder(
+                                            borderRadius: BorderRadius.circular(data.sr(12)),
+                                            borderSide: const BorderSide(
+                                              color: Colors.transparent,
+                                            ),
+                                          ),
+                                        ),
+                                        icon: const Icon(
+                                          Icons.keyboard_arrow_down_rounded,
+                                          color: Colors.black,
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                ),
+                                SizedBox(height: data.sy(18)),
+                                Text(
+                                  'Note:',
+                                  style: TextStyle(
+                                    color: const Color(0xFF1F1F39),
+                                    fontWeight: FontWeight.w400,
+                                    fontSize: data.sp(12).clamp(11.0, 12.0),
+                                  ),
+                                ),
+                                SizedBox(height: data.sy(8)),
+                                Container(
+                                  height: data.sy(98).clamp(92.0, 106.0),
+                                  decoration: BoxDecoration(
+                                    border: Border.all(color: Colors.transparent),
+                                    borderRadius: BorderRadius.circular(data.sr(16)),
+                                  ),
+                                  child: TextField(
+                                    controller: noteController,
+                                    maxLines: null,
+                                    expands: true,
+                                    style: TextStyle(
+                                      color: const Color(0xFF1F1F39),
+                                      fontSize: data.sp(12).clamp(11.0, 12.0),
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                    decoration: InputDecoration(
+                                      border: InputBorder.none,
+                                      contentPadding: EdgeInsets.all(data.sx(20)),
+                                      hintText: 'Anything you want to say to our team',
+                                      hintStyle: TextStyle(
+                                        color: const Color(0xFF9CA3AF),
+                                        fontSize: data.sp(12).clamp(11.0, 12.0),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                SizedBox(height: data.sy(20)),
+                                SizedBox(
+                                  width: double.infinity,
+                                  height: data.sy(48).clamp(45.0, 50.0),
+                                  child: DecoratedBox(
+                                    decoration: BoxDecoration(
+                                      gradient: AppColors.primaryGrGradient,
+                                      borderRadius: BorderRadius.circular(data.sr(12)),
+                                    ),
+                                    child: Material(
+                                      color: Colors.transparent,
+                                      child: InkWell(
+                                        borderRadius: BorderRadius.circular(data.sr(12)),
+                                        onTap: () => Navigator.of(context).pop(),
+                                        child: Center(
+                                          child: Text(
+                                            'Submit',
+                                            style: TextStyle(
+                                              color: Colors.white,
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: data.sp(14).clamp(13.0, 14.0),
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+        },
+      );
+    },
+  ).whenComplete(allowDropdownInteraction.dispose);
 }
 
 class _HeroSection extends StatelessWidget {
@@ -328,7 +642,7 @@ class _HeroSection extends StatelessWidget {
           Positioned(
             left: 0,
             right: 0,
-            top: sliderTop + data.sy(6),
+            top: sliderTop + data.sy(14),
             child: SizedBox(
               height: isTablet
                   ? data.sy(128).clamp(112.0, 150.0)
@@ -1006,7 +1320,12 @@ class _EstimateListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      padding: EdgeInsets.all(data.sx(10).clamp(8.0, 12.0)),
+      padding: EdgeInsets.fromLTRB(
+        data.sx(10).clamp(8.0, 12.0),
+        data.sy(8).clamp(6.0, 10.0),
+        data.sx(10).clamp(8.0, 12.0),
+        data.sy(8).clamp(6.0, 10.0),
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(data.sr(12)),
@@ -1049,7 +1368,7 @@ class _EstimateListTile extends StatelessWidget {
               ),
             ],
           ),
-          SizedBox(height: data.sy(6).clamp(4.0, 8.0)),
+          const Spacer(),
           Row(
             children: [
               Expanded(
@@ -1135,10 +1454,16 @@ class _BottomNavBar extends StatelessWidget {
           _NavItem(
             svgAsset: 'assets/images/bottom_nav_estimates_icon.svg',
             label: 'Estimates',
+            onTap: () => Navigator.of(context).pushNamed(
+              AppRouter.homeOwnerEstimates,
+            ),
           ),
           _NavItem(
             svgAsset: 'assets/images/bottom_nav_projects_icon.svg',
             label: 'Projects',
+            onTap: () => Navigator.of(context).pushNamed(
+              AppRouter.homeOwnerProjects,
+            ),
           ),
           _NavItem(
             svgAsset: 'assets/images/bottom_nav_notification_icon.svg',
@@ -1150,6 +1475,9 @@ class _BottomNavBar extends StatelessWidget {
           _NavItem(
             svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
             label: 'Profile',
+            onTap: () => Navigator.of(context).pushNamed(
+              AppRouter.homeOwnerProfile,
+            ),
           ),
         ],
       ),
@@ -1181,7 +1509,13 @@ class _NavItem extends StatelessWidget {
           SizedBox(
             width: 20,
             height: 20,
-            child: label == 'Notification'
+            child: label == 'Profile'
+                ? Icon(
+                    active ? Icons.person : Icons.person_outline,
+                    size: 20,
+                    color: active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
+                  )
+                : label == 'Notification'
                 ? Icon(
                     active
                         ? Icons.notifications

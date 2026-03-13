@@ -147,7 +147,7 @@ class OnboardingPageThree extends StatelessWidget {
                   onPressed: () {
                     Navigator.of(
                       context,
-                    ).pushReplacementNamed(AppRouter.onboardingFour);
+                    ).pushReplacementNamed(AppRouter.loginSignupOne);
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white,
