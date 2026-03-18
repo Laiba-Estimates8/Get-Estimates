@@ -2,7 +2,6 @@ import 'package:app/presentation/pages/onboarding/splash_page.dart';
 import 'package:app/presentation/pages/onboarding/onboarding_page_two.dart';
 import 'package:app/presentation/pages/onboarding/onboarding_page_three.dart';
 import 'package:app/presentation/pages/auth/login_signup_page_one.dart';
-import 'package:app/presentation/pages/auth/login_signup_page_two_choose_role.dart';
 import 'package:app/presentation/pages/auth/login_signup_page_three_sign_up_form.dart';
 import 'package:app/presentation/pages/auth/login_signup_page_four_phone_number.dart';
 import 'package:app/presentation/pages/auth/login_signup_page_five_otp_verification.dart';
@@ -13,6 +12,22 @@ import 'package:app/presentation/pages/roles/home_owner_interface_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_lets_calculate_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_lets_calculate_doors_gate_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_wardrobe_panels_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_details_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_design_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_summary_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_space_designer_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_safety_grills_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_safety_grills_style_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_safety_grills_dimensions_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_safety_grills_estimate_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_inspiration_gallery_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_inspiration_product_details_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_visualize_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_window_estimate_details_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_window_estimate_type_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_window_estimate_summary_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_estimate_preview_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_notification_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_estimates_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_projects_page.dart';
@@ -20,8 +35,9 @@ import 'package:app/presentation/pages/roles/home_owner_profile_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_edit_profile_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_help_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_live_chat_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_interface_page.dart';
-import 'package:app/presentation/pages/roles/architect_interface_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_project_bids_page.dart';
+import 'package:app/core/navigation/route_args.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class AppRouter {
@@ -29,7 +45,6 @@ class AppRouter {
   static const onboardingTwo = '/onboarding-2';
   static const onboardingThree = '/onboarding-3';
   static const loginSignupOne = '/login-signup-1';
-  static const loginSignupTwoChooseRole = '/login-signup-2-choose-role';
   static const loginSignupThreeSignUpForm = '/login-signup-3-sign-up-form';
   static const loginSignupFourPhoneNumber = '/login-signup-4-phone-number';
   static const loginSignupFiveOtpVerification =
@@ -43,6 +58,36 @@ class AppRouter {
       '/role/home-owner/page-2-doors-gate';
   static const homeOwnerWardrobePanels =
       '/role/home-owner/page-2-wardrobe-panels';
+  static const homeOwnerAluminumPanels =
+      '/role/home-owner/page-2-aluminum-panels';
+  static const homeOwnerAluminumPanelsDetails =
+      '/role/home-owner/page-2-aluminum-panels-details';
+  static const homeOwnerAluminumPanelsDesign =
+      '/role/home-owner/page-2-aluminum-panels-design';
+  static const homeOwnerAluminumPanelsSummary =
+      '/role/home-owner/page-2-aluminum-panels-summary';
+  static const homeOwnerSpaceDesigner =
+      '/role/home-owner/page-2-space-designer';
+  static const homeOwnerSafetyGrills = '/role/home-owner/page-2-safety-grills';
+  static const homeOwnerSafetyGrillsStyle =
+      '/role/home-owner/page-2-safety-grills-style';
+  static const homeOwnerSafetyGrillsDimensions =
+      '/role/home-owner/page-2-safety-grills-dimensions';
+  static const homeOwnerSafetyGrillsEstimate =
+      '/role/home-owner/page-2-safety-grills-estimate';
+  static const homeOwnerInspirationGallery =
+      '/role/home-owner/page-2-inspiration-gallery';
+  static const homeOwnerInspirationProductDetails =
+      '/role/home-owner/page-2-inspiration-product-details';
+  static const homeOwnerWindowEstimate =
+      '/role/home-owner/page-2-window-estimate';
+  static const homeOwnerWindowEstimateDetails =
+      '/role/home-owner/page-2-window-estimate-details';
+  static const homeOwnerWindowEstimateType =
+      '/role/home-owner/page-2-window-estimate-type';
+  static const homeOwnerWindowEstimateSummary =
+      '/role/home-owner/page-2-window-estimate-summary';
+  static const homeOwnerEstimatePreview = '/role/home-owner/estimates/preview';
   static const homeOwnerNotification = '/role/home-owner/notification';
   static const homeOwnerEstimates = '/role/home-owner/estimates';
   static const homeOwnerProjects = '/role/home-owner/projects';
@@ -50,16 +95,15 @@ class AppRouter {
   static const homeOwnerEditProfile = '/role/home-owner/profile/edit';
   static const homeOwnerHelp = '/role/home-owner/help';
   static const homeOwnerLiveChat = '/role/home-owner/help/live-chat';
-  static const fabricatorInterface = '/role/fabricator';
-  static const architectInterface = '/role/architect';
+  static const homeOwnerProjectBids = '/role/home-owner/projects/bids';
 
   static const _transitionDuration = Duration(milliseconds: 180);
 
-  static PageRouteBuilder<void> _buildRoute({
+  static PageRouteBuilder<T> _buildRoute<T>({
     required Widget child,
     required RouteSettings settings,
   }) {
-    return PageRouteBuilder<void>(
+    return PageRouteBuilder<T>(
       settings: settings,
       transitionDuration: _transitionDuration,
       reverseTransitionDuration: _transitionDuration,
@@ -82,10 +126,25 @@ class AppRouter {
     );
   }
 
+  static PageRouteBuilder<T> buildDefaultRoute<T>({
+    required Widget child,
+    RouteSettings? settings,
+  }) {
+    return _buildRoute<T>(
+      child: child,
+      settings: settings ?? const RouteSettings(),
+    );
+  }
+
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
     switch (settings.name) {
       case splash:
-        return _buildRoute(child: const SplashPage(), settings: settings);
+        return _buildRoute(
+          child: kDebugMode
+              ? const HomeOwnerInterfacePage()
+              : const SplashPage(),
+          settings: settings,
+        );
       case onboardingTwo:
         return _buildRoute(
           child: const OnboardingPageTwo(),
@@ -99,11 +158,6 @@ class AppRouter {
       case loginSignupOne:
         return _buildRoute(
           child: const LoginSignupPageOne(),
-          settings: settings,
-        );
-      case loginSignupTwoChooseRole:
-        return _buildRoute(
-          child: const LoginSignupPageTwoChooseRole(),
           settings: settings,
         );
       case loginSignupThreeSignUpForm:
@@ -156,6 +210,130 @@ class AppRouter {
           child: const HomeOwnerWardrobePanelsPage(),
           settings: settings,
         );
+      case homeOwnerAluminumPanels:
+        return _buildRoute(
+          child: const HomeOwnerAluminumPanelsPage(),
+          settings: settings,
+        );
+      case homeOwnerAluminumPanelsDetails:
+        return _buildRoute(
+          child: const HomeOwnerAluminumPanelsDetailsPage(),
+          settings: settings,
+        );
+      case homeOwnerAluminumPanelsDesign:
+        return _buildRoute(
+          child: const HomeOwnerAluminumPanelsDesignPage(),
+          settings: settings,
+        );
+      case homeOwnerAluminumPanelsSummary:
+        final args = RouteArgs.fromObject(settings.arguments);
+        return _buildRoute(
+          child: HomeOwnerAluminumPanelsSummaryPage(
+            designId:
+                RouteArgs.string(args, 'designId') ?? 'aluminum-panel-design',
+            title: RouteArgs.string(args, 'title') ?? 'Aluminum Panel Design',
+            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            flowLabel: RouteArgs.string(args, 'flowLabel') ?? 'Aluminum Panels',
+          ),
+          settings: settings,
+        );
+      case homeOwnerSpaceDesigner:
+        return _buildRoute(
+          child: const HomeOwnerSpaceDesignerPage(),
+          settings: settings,
+        );
+      case homeOwnerSafetyGrills:
+        return _buildRoute(
+          child: const HomeOwnerSafetyGrillsPage(),
+          settings: settings,
+        );
+      case homeOwnerSafetyGrillsStyle:
+        return _buildRoute(
+          child: const HomeOwnerSafetyGrillsStylePage(),
+          settings: settings,
+        );
+      case homeOwnerSafetyGrillsDimensions:
+        return _buildRoute(
+          child: const HomeOwnerSafetyGrillsDimensionsPage(),
+          settings: settings,
+        );
+      case homeOwnerSafetyGrillsEstimate:
+        final args = RouteArgs.fromObject(settings.arguments);
+        return _buildRoute(
+          child: HomeOwnerSafetyGrillsEstimatePage(
+            estimateName:
+                RouteArgs.string(args, 'estimateName') ?? 'Safety Grills',
+            lengthText: RouteArgs.string(args, 'length') ?? '0',
+            heightText: RouteArgs.string(args, 'height') ?? '0',
+            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            flowLabel: RouteArgs.string(args, 'flowLabel'),
+          ),
+          settings: settings,
+        );
+      case homeOwnerInspirationGallery:
+        return _buildRoute(
+          child: const HomeOwnerInspirationGalleryPage(),
+          settings: settings,
+        );
+      case homeOwnerInspirationProductDetails:
+        final args = RouteArgs.fromObject(settings.arguments);
+        return _buildRoute(
+          child: HomeOwnerInspirationProductDetailsPage(
+            designId:
+                RouteArgs.string(args, 'designId') ?? 'metallic-silver-gate',
+            title: RouteArgs.string(args, 'title') ?? 'Metallic Silver Gate',
+            windowEstimates: RouteArgs.list(args, 'windowEstimates'),
+            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
+            isSafetyGrillsFlow:
+                RouteArgs.boolValue(args, 'isSafetyGrillsFlow') ?? false,
+            isMainGateFlow:
+                RouteArgs.boolValue(args, 'isMainGateFlow') ?? false,
+            flowKind: RouteArgs.string(args, 'flowKind'),
+            flowLabel: RouteArgs.string(args, 'flowLabel'),
+            hideActionButtons:
+                RouteArgs.boolValue(args, 'hideProductActions') ?? false,
+          ),
+          settings: settings,
+        );
+      case homeOwnerWindowEstimate:
+        return _buildRoute(
+          child: const HomeOwnerWindowEstimatePage(),
+          settings: settings,
+        );
+      case homeOwnerWindowEstimateDetails:
+        return _buildRoute(
+          child: const HomeOwnerWindowEstimateDetailsPage(),
+          settings: settings,
+        );
+      case homeOwnerWindowEstimateType:
+        return _buildRoute(
+          child: const HomeOwnerWindowEstimateTypePage(),
+          settings: settings,
+        );
+      case homeOwnerWindowEstimateSummary:
+        final args = RouteArgs.fromObject(settings.arguments);
+        return _buildRoute(
+          child: HomeOwnerWindowEstimateSummaryPage(
+            designId: RouteArgs.string(args, 'designId') ?? 'window-design',
+            title: RouteArgs.string(args, 'title') ?? 'Window Design',
+            windowEstimates: RouteArgs.list(args, 'windowEstimates'),
+            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
+          ),
+          settings: settings,
+        );
+      case homeOwnerEstimatePreview:
+        final args = RouteArgs.fromObject(settings.arguments);
+        return _buildRoute(
+          child: HomeOwnerEstimatePreviewPage(
+            designId: RouteArgs.string(args, 'designId') ?? 'window-design',
+            title: RouteArgs.string(args, 'title') ?? 'Window Estimate',
+            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            dateText: RouteArgs.string(args, 'dateText'),
+          ),
+          settings: settings,
+        );
       case homeOwnerNotification:
         return _buildRoute(
           child: const HomeOwnerNotificationPage(),
@@ -191,14 +369,9 @@ class AppRouter {
           child: const HomeOwnerLiveChatPage(),
           settings: settings,
         );
-      case fabricatorInterface:
+      case homeOwnerProjectBids:
         return _buildRoute(
-          child: const FabricatorInterfacePage(),
-          settings: settings,
-        );
-      case architectInterface:
-        return _buildRoute(
-          child: const ArchitectInterfacePage(),
+          child: const HomeOwnerProjectBidsPage(),
           settings: settings,
         );
       default:

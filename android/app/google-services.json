@@ -1,21 +1,21 @@
 {
   "project_info": {
-    "project_number": "704772540359",
-    "project_id": "crm-system-ke",
-    "storage_bucket": "crm-system-ke.firebasestorage.app"
+    "project_number": "420021739984",
+    "project_id": "get-estimates-pk",
+    "storage_bucket": "get-estimates-pk.firebasestorage.app"
   },
   "client": [
     {
       "client_info": {
-        "mobilesdk_app_id": "1:704772540359:android:141037c507d526d4957be2",
+        "mobilesdk_app_id": "1:420021739984:android:1d43ca7340efb16a1a99d5",
         "android_client_info": {
-          "package_name": "com.example.app"
+          "package_name": "app.getestimates.hw"
         }
       },
       "oauth_client": [],
       "api_key": [
         {
-          "current_key": "AIzaSyDgbvKwVMNp_GLBlyZD_v-GaLDWCj8r1w0"
+          "current_key": "AIzaSyBaxQyAxrcZSpvvB0m9o8Kt-EpeZa1rdgw"
         }
       ],
       "services": {

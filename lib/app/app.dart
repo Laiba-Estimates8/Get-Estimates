@@ -2,8 +2,27 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/l10n/app_locale_controller.dart';
 import 'package:app/core/l10n/app_localizations.dart';
 import 'package:app/core/theme/app_theme.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
+
+class _NoStretchScrollBehavior extends MaterialScrollBehavior {
+  const _NoStretchScrollBehavior();
+
+  @override
+  ScrollPhysics getScrollPhysics(BuildContext context) {
+    return const ClampingScrollPhysics();
+  }
+
+  @override
+  Widget buildOverscrollIndicator(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    return child;
+  }
+}
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -16,6 +35,7 @@ class MyApp extends StatelessWidget {
         return MaterialApp(
           debugShowCheckedModeBanner: false,
           locale: selectedLocale,
+          scrollBehavior: const _NoStretchScrollBehavior(),
           onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
           theme: AppTheme.lightTheme,
           localizationsDelegates: const [
@@ -25,7 +45,10 @@ class MyApp extends StatelessWidget {
             GlobalCupertinoLocalizations.delegate,
           ],
           supportedLocales: AppLocalizations.supportedLocales,
-          initialRoute: AppRouter.splash,
+          // Keep debug builds on the working flow for faster QA.
+          initialRoute: kDebugMode
+              ? AppRouter.homeOwnerInterface
+              : AppRouter.splash,
           onGenerateRoute: AppRouter.onGenerateRoute,
         );
       },

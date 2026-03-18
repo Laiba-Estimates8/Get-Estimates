@@ -1,3 +1,4 @@
+import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -16,7 +17,43 @@ class HomeOwnerWardrobePanelsPage extends StatefulWidget {
 
 class _HomeOwnerWardrobePanelsPageState
     extends State<HomeOwnerWardrobePanelsPage> {
-  int _selectedIndex = 1;
+  int _selectedIndex = -1;
+
+  Future<void> _handleItemTap(int i) async {
+    setState(() => _selectedIndex = i);
+    // Show selected (primary gradient) state briefly before navigation.
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    if (!mounted) return;
+
+    if (i == 0) {
+      await Navigator.of(context).pushNamed(
+        AppRouter.homeOwnerSafetyGrillsStyle,
+        arguments: const {
+          'flowKind': 'kitchenWardrobe',
+          'flowLabel': 'Kitchen Wardrobe',
+        },
+      );
+    } else if (i == 1) {
+      await Navigator.of(context).pushNamed(
+        AppRouter.homeOwnerSafetyGrillsStyle,
+        arguments: const {
+          'flowKind': 'clothingWardrobe',
+          'flowLabel': 'Clothing Wardrobe',
+        },
+      );
+    } else if (i == 2) {
+      await Navigator.of(context).pushNamed(
+        AppRouter.homeOwnerAluminumPanels,
+        arguments: const {
+          'flowKind': 'aluminumPanel',
+          'flowLabel': 'Aluminum Panel',
+        },
+      );
+    }
+
+    if (!mounted) return;
+    setState(() => _selectedIndex = -1);
+  }
 
   static const _items = [
     _PanelTypeItem(
@@ -74,6 +111,7 @@ class _HomeOwnerWardrobePanelsPageState
                 SizedBox(height: data.sy(24)),
                 Text(
                   'Wardrobe & Panels',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: data.sp(40).clamp(26.0, 40.0),
@@ -83,6 +121,7 @@ class _HomeOwnerWardrobePanelsPageState
                 SizedBox(height: data.sy(8)),
                 Text(
                   'What You Need To Estimate',
+                  textAlign: TextAlign.center,
                   style: TextStyle(
                     fontWeight: FontWeight.w500,
                     fontSize: data.sp(16).clamp(13.0, 16.0),
@@ -95,7 +134,7 @@ class _HomeOwnerWardrobePanelsPageState
                     data: data,
                     item: _items[i],
                     selected: i == _selectedIndex,
-                    onTap: () => setState(() => _selectedIndex = i),
+                    onTap: () => _handleItemTap(i),
                   ),
                   if (i != _items.length - 1) SizedBox(height: data.sy(16)),
                 ],
@@ -138,7 +177,9 @@ class _PanelTypeCard extends StatelessWidget {
               color: selected ? null : Colors.white,
               gradient: selected ? AppColors.primaryGrGradient : null,
               borderRadius: BorderRadius.circular(data.sr(8)),
-              border: selected ? Border.all(color: Colors.white, width: 2) : null,
+              border: selected
+                  ? Border.all(color: Colors.white, width: 2)
+                  : null,
             ),
             child: Column(
               children: [
@@ -198,4 +239,3 @@ class _PanelTypeItem {
   final String svgAsset;
   final IconData fallbackIcon;
 }
-

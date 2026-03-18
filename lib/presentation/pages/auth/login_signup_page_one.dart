@@ -103,7 +103,7 @@ class LoginSignupPageOne extends StatelessWidget {
                 child: LayoutBuilder(
                   builder: (context, constraints) {
                     return SingleChildScrollView(
-                      physics: const BouncingScrollPhysics(),
+                      physics: const ClampingScrollPhysics(),
                       child: ConstrainedBox(
                         constraints: BoxConstraints(
                           minHeight: constraints.maxHeight,
@@ -291,6 +291,7 @@ class LoginSignupPageOne extends StatelessWidget {
                                 softWrap: true,
                               ),
                             ),
+                            SizedBox(height: data.sy(10).clamp(8.0, 14.0)),
                           ],
                         ),
                       ),

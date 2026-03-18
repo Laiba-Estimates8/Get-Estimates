@@ -1,14 +1,13 @@
-import 'package:app/app/router/app_router.dart';
-import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 class HomeOwnerEditProfilePage extends StatefulWidget {
   const HomeOwnerEditProfilePage({super.key});
 
   @override
-  State<HomeOwnerEditProfilePage> createState() => _HomeOwnerEditProfilePageState();
+  State<HomeOwnerEditProfilePage> createState() =>
+      _HomeOwnerEditProfilePageState();
 }
 
 class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
@@ -84,9 +83,9 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
             ),
             SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
-                data.sx(24),
-                data.sy(82),
-                data.sx(24),
+                data.sx(16),
+                data.sy(59),
+                data.sx(16),
                 isKeyboardOpen
                     ? data.sy(24)
                     : bottomNavHeight + data.bottomOffset + data.sy(88),
@@ -136,7 +135,9 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                               obscureText: _obscureCurrent,
                               suffix: IconButton(
                                 onPressed: () {
-                                  setState(() => _obscureCurrent = !_obscureCurrent);
+                                  setState(
+                                    () => _obscureCurrent = !_obscureCurrent,
+                                  );
                                 },
                                 padding: EdgeInsets.zero,
                                 icon: Icon(
@@ -180,7 +181,9 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                               obscureText: _obscureRetype,
                               suffix: IconButton(
                                 onPressed: () {
-                                  setState(() => _obscureRetype = !_obscureRetype);
+                                  setState(
+                                    () => _obscureRetype = !_obscureRetype,
+                                  );
                                 },
                                 padding: EdgeInsets.zero,
                                 icon: Icon(
@@ -262,7 +265,10 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: _EditProfileBottomNav(data: data),
+                child: HomeOwnerBottomNav(
+                  data: data,
+                  activeTab: HomeOwnerNavTab.profile,
+                ),
               ),
           ],
         );
@@ -271,38 +277,51 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
   }
 
   Widget _buildTopBar(BuildContext context, ResponsivePageData data) {
-    return Row(
-      children: [
-        InkWell(
-          onTap: () => Navigator.of(context).maybePop(),
-          borderRadius: BorderRadius.circular(data.sr(10)),
-          child: Container(
-            width: data.sr(27).clamp(24.0, 27.0),
-            height: data.sr(27).clamp(24.0, 27.0),
-            decoration: BoxDecoration(
-              border: Border.all(color: Colors.white),
-              borderRadius: BorderRadius.circular(data.sr(10)),
-            ),
-            child: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              size: data.sr(13).clamp(11.0, 13.0),
-              color: Colors.white,
-            ),
-          ),
-        ),
-        SizedBox(width: data.sx(12)),
-        Expanded(
-          child: Text(
-            'Your Profile',
-            textAlign: TextAlign.right,
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-              fontSize: data.sp(28).clamp(22.0, 28.0),
+    return SizedBox(
+      height: data.sy(32).clamp(30.0, 36.0),
+      child: Row(
+        children: [
+          InkWell(
+            onTap: () => Navigator.of(context).maybePop(),
+            borderRadius: BorderRadius.circular(data.sr(10)),
+            child: Container(
+              width: data.sr(27).clamp(24.0, 27.0),
+              height: data.sr(27).clamp(24.0, 27.0),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.white),
+                borderRadius: BorderRadius.circular(data.sr(10)),
+              ),
+              child: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: data.sr(13).clamp(11.0, 13.0),
+                color: Colors.white,
+              ),
             ),
           ),
-        ),
-      ],
+          SizedBox(width: data.sx(12)),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  'Your Profile',
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: data.sp(28).clamp(22.0, 28.0),
+                    height: 24 / 28,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -366,145 +385,14 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
               bottom: data.sy(5),
             ),
             enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(
-                color: Colors.black.withOpacity(0.35),
-              ),
+              borderSide: BorderSide(color: Colors.black.withOpacity(0.35)),
             ),
             focusedBorder: UnderlineInputBorder(
-              borderSide: BorderSide(
-                color: Colors.black.withOpacity(0.45),
-              ),
+              borderSide: BorderSide(color: Colors.black.withOpacity(0.45)),
             ),
           ),
         ),
       ],
-    );
-  }
-}
-
-class _EditProfileBottomNav extends StatelessWidget {
-  const _EditProfileBottomNav({required this.data});
-
-  final ResponsivePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: data.sy(64).clamp(58.0, 68.0),
-      padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(data.sr(16))),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _EditProfileNavItem(
-            label: 'Home',
-            svgAsset: 'assets/images/bottom_nav_home_icon.svg',
-            onTap: () => Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.homeOwnerInterface),
-          ),
-          _EditProfileNavItem(
-            label: 'Estimates',
-            svgAsset: 'assets/images/bottom_nav_estimates_icon.svg',
-            onTap: () => Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.homeOwnerEstimates),
-          ),
-          _EditProfileNavItem(
-            label: 'Projects',
-            svgAsset: 'assets/images/bottom_nav_projects_icon.svg',
-            onTap: () => Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.homeOwnerProjects),
-          ),
-          _EditProfileNavItem(
-            label: 'Notification',
-            svgAsset: 'assets/images/bottom_nav_notification_icon.svg',
-            onTap: () => Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.homeOwnerNotification),
-          ),
-          _EditProfileNavItem(
-            label: 'Profile',
-            svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
-            active: true,
-            onTap: () => Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.homeOwnerProfile),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EditProfileNavItem extends StatelessWidget {
-  const _EditProfileNavItem({
-    required this.label,
-    required this.svgAsset,
-    this.active = false,
-    this.onTap,
-  });
-
-  final String label;
-  final String svgAsset;
-  final bool active;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 20,
-            height: 20,
-            child: label == 'Profile'
-                ? Icon(
-                    active ? Icons.person : Icons.person_outline,
-                    size: 20,
-                    color: active
-                        ? AppColors.primaryGrStart
-                        : const Color(0xFF9A9A9A),
-                  )
-                : label == 'Notification'
-                ? Icon(
-                    active
-                        ? Icons.notifications
-                        : Icons.notifications_none_outlined,
-                    size: 20,
-                    color: active
-                        ? AppColors.primaryGrStart
-                        : const Color(0xFF9A9A9A),
-                  )
-                : SvgPicture.asset(
-                    svgAsset,
-                    fit: BoxFit.contain,
-                    colorFilter: ColorFilter.mode(
-                      active
-                          ? AppColors.primaryGrStart
-                          : const Color(0xFF9A9A9A),
-                      BlendMode.srcIn,
-                    ),
-                  ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 9,
-              color: active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }

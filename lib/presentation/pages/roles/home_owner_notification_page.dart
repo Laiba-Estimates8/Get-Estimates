@@ -1,8 +1,7 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 class HomeOwnerNotificationPage extends StatelessWidget {
   const HomeOwnerNotificationPage({super.key});
@@ -62,9 +61,9 @@ class HomeOwnerNotificationPage extends StatelessWidget {
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(
-                data.sx(32),
+                data.sx(16),
                 data.sy(59),
-                data.sx(32),
+                data.sx(16),
                 bottomNavHeight + data.sy(14),
               ),
               child: Column(
@@ -73,13 +72,12 @@ class HomeOwnerNotificationPage extends StatelessWidget {
                   SizedBox(height: data.sy(30)),
                   Expanded(
                     child: ListView.separated(
-                      physics: const BouncingScrollPhysics(),
+                      physics: const ClampingScrollPhysics(),
                       itemCount: _items.length,
-                      separatorBuilder: (_, __) => SizedBox(height: data.sy(20)),
-                      itemBuilder: (context, index) => _NotificationCard(
-                        data: data,
-                        item: _items[index],
-                      ),
+                      separatorBuilder: (_, __) =>
+                          SizedBox(height: data.sy(20)),
+                      itemBuilder: (context, index) =>
+                          _NotificationCard(data: data, item: _items[index]),
                     ),
                   ),
                 ],
@@ -89,7 +87,10 @@ class HomeOwnerNotificationPage extends StatelessWidget {
               left: 0,
               right: 0,
               bottom: 0,
-              child: _NotificationBottomNav(data: data),
+              child: HomeOwnerBottomNav(
+                data: data,
+                activeTab: HomeOwnerNavTab.notification,
+              ),
             ),
           ],
         );
@@ -99,35 +100,52 @@ class HomeOwnerNotificationPage extends StatelessWidget {
 
   Widget _buildTopBar(BuildContext context, ResponsivePageData data) {
     return SizedBox(
-      height: data.sy(30).clamp(28.0, 34.0),
-      child: Stack(
-        alignment: Alignment.center,
+      height: data.sy(32).clamp(30.0, 36.0),
+      child: Row(
         children: [
-          Text(
-            'Notification',
-            style: TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: data.sp(16).clamp(14.0, 18.0),
-              height: 1.0,
-              color: const Color(0xFF4A5565),
+          InkWell(
+            onTap: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+                return;
+              }
+              Navigator.of(
+                context,
+              ).pushReplacementNamed(AppRouter.homeOwnerInterface);
+            },
+            borderRadius: BorderRadius.circular(data.sr(10)),
+            child: Container(
+              width: data.sr(27).clamp(24.0, 27.0),
+              height: data.sr(27).clamp(24.0, 27.0),
+              decoration: BoxDecoration(
+                border: Border.all(color: const Color(0xFF1F1F39)),
+                borderRadius: BorderRadius.circular(data.sr(10)),
+              ),
+              child: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: data.sr(13).clamp(11.0, 13.0),
+                color: const Color(0xFF1F1F39),
+              ),
             ),
           ),
-          Align(
-            alignment: Alignment.centerLeft,
-            child: InkWell(
-              onTap: () => Navigator.of(context).maybePop(),
-              borderRadius: BorderRadius.circular(data.sr(10)),
-              child: Container(
-                width: data.sr(27).clamp(24.0, 27.0),
-                height: data.sr(27).clamp(24.0, 27.0),
-                decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFF4A5565)),
-                  borderRadius: BorderRadius.circular(data.sr(10)),
-                ),
-                child: Icon(
-                  Icons.arrow_back_ios_new_rounded,
-                  size: data.sr(13).clamp(11.0, 13.0),
-                  color: const Color(0xFF4A5565),
+          SizedBox(width: data.sx(12)),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  'Notification',
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: data.sp(28).clamp(22.0, 28.0),
+                    height: 24 / 28,
+                    color: const Color(0xFF0A0A0A),
+                  ),
                 ),
               ),
             ),
@@ -193,128 +211,6 @@ class _NotificationCard extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NotificationBottomNav extends StatelessWidget {
-  const _NotificationBottomNav({required this.data});
-
-  final ResponsivePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: data.sy(64).clamp(58.0, 68.0),
-      padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(data.sr(16))),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _NotificationNavItem(
-            label: 'Home',
-            svgAsset: 'assets/images/bottom_nav_home_icon.svg',
-            active: false,
-            onTap: () => Navigator.of(context).pushReplacementNamed(
-              AppRouter.homeOwnerInterface,
-            ),
-          ),
-          _NotificationNavItem(
-            label: 'Estimates',
-            svgAsset: 'assets/images/bottom_nav_estimates_icon.svg',
-            active: false,
-            onTap: () => Navigator.of(context).pushReplacementNamed(
-              AppRouter.homeOwnerEstimates,
-            ),
-          ),
-          _NotificationNavItem(
-            label: 'Projects',
-            svgAsset: 'assets/images/bottom_nav_projects_icon.svg',
-            active: false,
-            onTap: () => Navigator.of(context).pushReplacementNamed(
-              AppRouter.homeOwnerProjects,
-            ),
-          ),
-          _NotificationNavItem(
-            label: 'Notification',
-            svgAsset: 'assets/images/bottom_nav_notification_icon.svg',
-            active: true,
-          ),
-          _NotificationNavItem(
-            label: 'Profile',
-            svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
-            active: false,
-            onTap: () => Navigator.of(context).pushReplacementNamed(
-              AppRouter.homeOwnerProfile,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NotificationNavItem extends StatelessWidget {
-  const _NotificationNavItem({
-    required this.label,
-    required this.svgAsset,
-    this.active = false,
-    this.onTap,
-  });
-
-  final String label;
-  final String svgAsset;
-  final bool active;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 20,
-            height: 20,
-            child: label == 'Profile'
-                ? Icon(
-                    active ? Icons.person : Icons.person_outline,
-                    size: 20,
-                    color: active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-                  )
-                : label == 'Notification'
-                ? Icon(
-                    active
-                        ? Icons.notifications
-                        : Icons.notifications_none_outlined,
-                    size: 20,
-                    color: active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-                  )
-                : SvgPicture.asset(
-                    svgAsset,
-                    fit: BoxFit.contain,
-                    colorFilter: ColorFilter.mode(
-                      active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-                      BlendMode.srcIn,
-                    ),
-                  ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 9,
-              color: active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
             ),
           ),
         ],

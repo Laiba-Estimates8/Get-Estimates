@@ -1,3 +1,4 @@
+import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -16,7 +17,7 @@ class HomeOwnerLetsCalculateDoorsGatePage extends StatefulWidget {
 
 class _HomeOwnerLetsCalculateDoorsGatePageState
     extends State<HomeOwnerLetsCalculateDoorsGatePage> {
-  int _selectedIndex = 1;
+  int _selectedIndex = -1;
 
   static const _items = [
     _NeedEstimateItem(
@@ -24,6 +25,8 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
       svgAsset: 'assets/images/home_owner_main_gate_icon.svg',
       pngAsset: 'assets/images/home_owner_main_gate_icon.png',
       fallbackIcon: Icons.garage_outlined,
+      useFallbackOnly: false,
+      disableSvgFallback: false,
     ),
     _NeedEstimateItem(
       label: 'Entrance Door',
@@ -48,12 +51,7 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
         return Stack(
           children: [
             SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                0,
-                0,
-                0,
-                data.sy(24),
-              ),
+              padding: EdgeInsets.fromLTRB(0, 0, 0, data.sy(24)),
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: data.sx(24)),
                 child: Column(
@@ -103,7 +101,39 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
                         data: data,
                         item: _items[i],
                         selected: i == _selectedIndex,
-                        onTap: () => setState(() => _selectedIndex = i),
+                        onTap: () {
+                          if (i == 0) {
+                            Navigator.of(context).pushNamed(
+                              AppRouter.homeOwnerSafetyGrills,
+                              arguments: const {
+                                'flowKind': 'mainGate',
+                                'flowLabel': 'Main Gate',
+                              },
+                            );
+                            return;
+                          }
+                          if (i == 1) {
+                            Navigator.of(context).pushNamed(
+                              AppRouter.homeOwnerSafetyGrills,
+                              arguments: const {
+                                'flowKind': 'entranceDoor',
+                                'flowLabel': 'Entrance Door',
+                              },
+                            );
+                            return;
+                          }
+                          if (i == 2) {
+                            Navigator.of(context).pushNamed(
+                              AppRouter.homeOwnerSafetyGrillsStyle,
+                              arguments: const {
+                                'flowKind': 'roomDoor',
+                                'flowLabel': 'Room Door',
+                              },
+                            );
+                            return;
+                          }
+                          setState(() => _selectedIndex = i);
+                        },
                       ),
                       if (i != _items.length - 1) SizedBox(height: data.sy(16)),
                     ],
@@ -148,7 +178,9 @@ class _NeedEstimateCard extends StatelessWidget {
               color: selected ? null : Colors.white,
               gradient: selected ? AppColors.primaryGrGradient : null,
               borderRadius: BorderRadius.circular(data.sr(8)),
-              border: selected ? Border.all(color: Colors.white, width: 2) : null,
+              border: selected
+                  ? Border.all(color: Colors.white, width: 2)
+                  : null,
             ),
             child: Column(
               children: [
@@ -174,7 +206,9 @@ class _NeedEstimateCard extends StatelessWidget {
                                 if (item.disableSvgFallback) {
                                   return Icon(
                                     item.fallbackIcon,
-                                    color: selected ? Colors.white : Colors.black,
+                                    color: selected
+                                        ? Colors.white
+                                        : Colors.black,
                                     size: data.sr(36).clamp(30.0, 36.0),
                                   );
                                 }
@@ -244,4 +278,3 @@ class _NeedEstimateItem {
   final bool useFallbackOnly;
   final bool disableSvgFallback;
 }
-

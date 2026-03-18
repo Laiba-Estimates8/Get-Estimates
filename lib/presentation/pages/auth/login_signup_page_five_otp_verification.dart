@@ -118,7 +118,7 @@ class _LoginSignupPageFiveOtpVerificationState
             child: Stack(
               children: [
                 SingleChildScrollView(
-                  physics: const BouncingScrollPhysics(),
+                  physics: const ClampingScrollPhysics(),
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
                       minHeight: data.height - data.topOffset - bottomSafeInset,

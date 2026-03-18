@@ -1,8 +1,8 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 class HomeOwnerProfilePage extends StatelessWidget {
   const HomeOwnerProfilePage({super.key});
@@ -48,9 +48,9 @@ class HomeOwnerProfilePage extends StatelessWidget {
             ),
             SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
-                data.sx(24),
-                data.sy(82),
-                data.sx(24),
+                data.sx(16),
+                data.sy(59),
+                data.sx(16),
                 bottomNavHeight + data.sy(20),
               ),
               child: Column(
@@ -63,7 +63,7 @@ class HomeOwnerProfilePage extends StatelessWidget {
                   SizedBox(height: data.sy(24)),
                   _buildHelpCard(context, data),
                   SizedBox(height: data.sy(24)),
-                  _buildAccountCard(data),
+                  _buildAccountCard(context, data),
                   SizedBox(height: data.sy(60)),
                   Text(
                     'Get Estimates v1.0.0ia',
@@ -88,7 +88,10 @@ class HomeOwnerProfilePage extends StatelessWidget {
               left: 0,
               right: 0,
               bottom: 0,
-              child: _ProfileBottomNav(data: data),
+              child: HomeOwnerBottomNav(
+                data: data,
+                activeTab: HomeOwnerNavTab.profile,
+              ),
             ),
           ],
         );
@@ -97,42 +100,51 @@ class HomeOwnerProfilePage extends StatelessWidget {
   }
 
   Widget _buildTopBar(BuildContext context, ResponsivePageData data) {
-    return Row(
-      children: [
-        InkWell(
-          onTap: () => Navigator.of(context).maybePop(),
-          borderRadius: BorderRadius.circular(data.sr(10)),
-          child: Container(
-            width: data.sr(27).clamp(24.0, 27.0),
-            height: data.sr(27).clamp(24.0, 27.0),
-            decoration: BoxDecoration(
-              border: Border.all(color: Colors.white),
-              borderRadius: BorderRadius.circular(data.sr(10)),
-            ),
-            child: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              size: data.sr(13).clamp(11.0, 13.0),
-              color: Colors.white,
-            ),
-          ),
-        ),
-        SizedBox(width: data.sx(12)),
-        Expanded(
-          child: FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerRight,
-            child: Text(
-              'Profile Settings',
-              maxLines: 1,
-              style: TextStyle(
+    return SizedBox(
+      height: data.sy(32).clamp(30.0, 36.0),
+      child: Row(
+        children: [
+          InkWell(
+            onTap: () => Navigator.of(context).maybePop(),
+            borderRadius: BorderRadius.circular(data.sr(10)),
+            child: Container(
+              width: data.sr(27).clamp(24.0, 27.0),
+              height: data.sr(27).clamp(24.0, 27.0),
+              decoration: BoxDecoration(
+                border: Border.all(color: Colors.white),
+                borderRadius: BorderRadius.circular(data.sr(10)),
+              ),
+              child: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: data.sr(13).clamp(11.0, 13.0),
                 color: Colors.white,
-                fontWeight: FontWeight.w600,
-                fontSize: data.sp(20).clamp(17.0, 22.0),
               ),
             ),
           ),
-        ),
-      ],
+          SizedBox(width: data.sx(12)),
+          Expanded(
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  'Profile Settings',
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: data.sp(28).clamp(22.0, 28.0),
+                    height: 24 / 28,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -204,8 +216,9 @@ class HomeOwnerProfilePage extends StatelessWidget {
                 ),
               ),
               InkWell(
-                onTap: () =>
-                    Navigator.of(context).pushNamed(AppRouter.homeOwnerEditProfile),
+                onTap: () => Navigator.of(
+                  context,
+                ).pushNamed(AppRouter.homeOwnerEditProfile),
                 borderRadius: BorderRadius.circular(data.sr(8)),
                 child: Padding(
                   padding: EdgeInsets.all(data.sr(2)),
@@ -221,7 +234,11 @@ class HomeOwnerProfilePage extends StatelessWidget {
           SizedBox(height: data.sy(16)),
           Row(
             children: [
-              Icon(Icons.phone_outlined, color: Colors.black, size: data.sr(16)),
+              Icon(
+                Icons.phone_outlined,
+                color: Colors.black,
+                size: data.sr(16),
+              ),
               SizedBox(width: data.sx(12)),
               Text(
                 '+92 300 1234567',
@@ -241,7 +258,12 @@ class HomeOwnerProfilePage extends StatelessWidget {
   Widget _buildSettingsCard(ResponsivePageData data) {
     return _glassCard(
       data: data,
-      padding: EdgeInsets.fromLTRB(data.sx(20), data.sy(24), data.sx(20), data.sy(12)),
+      padding: EdgeInsets.fromLTRB(
+        data.sx(20),
+        data.sy(24),
+        data.sx(20),
+        data.sy(12),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -262,7 +284,12 @@ class HomeOwnerProfilePage extends StatelessWidget {
   Widget _buildHelpCard(BuildContext context, ResponsivePageData data) {
     return _glassCard(
       data: data,
-      padding: EdgeInsets.fromLTRB(data.sx(20), data.sy(24), data.sx(20), data.sy(12)),
+      padding: EdgeInsets.fromLTRB(
+        data.sx(20),
+        data.sy(24),
+        data.sx(20),
+        data.sy(12),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -274,7 +301,8 @@ class HomeOwnerProfilePage extends StatelessWidget {
             title: 'FAQ',
             subtitle: 'Frequently asked questions',
             trailing: Icons.chevron_right,
-            onTap: () => Navigator.of(context).pushNamed(AppRouter.homeOwnerHelp),
+            onTap: () =>
+                Navigator.of(context).pushNamed(AppRouter.homeOwnerHelp),
           ),
           Divider(color: Colors.white.withOpacity(0.7), height: data.sy(14)),
           _rowItem(
@@ -283,14 +311,15 @@ class HomeOwnerProfilePage extends StatelessWidget {
             title: 'Contact Support',
             subtitle: 'Get help from our team',
             trailing: Icons.chevron_right,
-            onTap: () => Navigator.of(context).pushNamed(AppRouter.homeOwnerLiveChat),
+            onTap: () =>
+                Navigator.of(context).pushNamed(AppRouter.homeOwnerLiveChat),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildAccountCard(ResponsivePageData data) {
+  Widget _buildAccountCard(BuildContext context, ResponsivePageData data) {
     return _glassCard(
       data: data,
       radius: data.sr(18),
@@ -302,6 +331,9 @@ class HomeOwnerProfilePage extends StatelessWidget {
             icon: Icons.logout,
             label: 'Logout',
             labelColor: Colors.black,
+            onTap: () => Navigator.of(
+              context,
+            ).pushNamedAndRemoveUntil(AppRouter.splash, (route) => false),
           ),
           _simpleActionRow(
             data: data,
@@ -395,144 +427,30 @@ class HomeOwnerProfilePage extends StatelessWidget {
     required IconData icon,
     required String label,
     required Color labelColor,
+    VoidCallback? onTap,
   }) {
     return SizedBox(
       width: double.infinity,
       height: data.sy(52).clamp(48.0, 54.0),
-      child: Padding(
-        padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
-        child: Row(
-          children: [
-            Icon(icon, color: labelColor, size: data.sr(16)),
-            SizedBox(width: data.sx(20)),
-            Text(
-              label,
-              style: TextStyle(
-                color: labelColor,
-                fontSize: data.sp(14).clamp(12.0, 14.0),
-                fontWeight: FontWeight.w500,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
+          child: Row(
+            children: [
+              Icon(icon, color: labelColor, size: data.sr(16)),
+              SizedBox(width: data.sx(20)),
+              Text(
+                label,
+                style: TextStyle(
+                  color: labelColor,
+                  fontSize: data.sp(14).clamp(12.0, 14.0),
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    );
-  }
-}
-
-class _ProfileBottomNav extends StatelessWidget {
-  const _ProfileBottomNav({required this.data});
-
-  final ResponsivePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: data.sy(64).clamp(58.0, 68.0),
-      padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(data.sr(16))),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _ProfileNavItem(
-            label: 'Home',
-            svgAsset: 'assets/images/bottom_nav_home_icon.svg',
-            onTap: () => Navigator.of(context).pushReplacementNamed(
-              AppRouter.homeOwnerInterface,
-            ),
-          ),
-          _ProfileNavItem(
-            label: 'Estimates',
-            svgAsset: 'assets/images/bottom_nav_estimates_icon.svg',
-            onTap: () => Navigator.of(context).pushReplacementNamed(
-              AppRouter.homeOwnerEstimates,
-            ),
-          ),
-          _ProfileNavItem(
-            label: 'Projects',
-            svgAsset: 'assets/images/bottom_nav_projects_icon.svg',
-            onTap: () => Navigator.of(context).pushReplacementNamed(
-              AppRouter.homeOwnerProjects,
-            ),
-          ),
-          _ProfileNavItem(
-            label: 'Notification',
-            svgAsset: 'assets/images/bottom_nav_notification_icon.svg',
-            onTap: () => Navigator.of(context).pushReplacementNamed(
-              AppRouter.homeOwnerNotification,
-            ),
-          ),
-          const _ProfileNavItem(
-            label: 'Profile',
-            svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
-            active: true,
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _ProfileNavItem extends StatelessWidget {
-  const _ProfileNavItem({
-    required this.label,
-    required this.svgAsset,
-    this.active = false,
-    this.onTap,
-  });
-
-  final String label;
-  final String svgAsset;
-  final bool active;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 20,
-            height: 20,
-            child: label == 'Profile'
-                ? Icon(
-                    active ? Icons.person : Icons.person_outline,
-                    size: 20,
-                    color: active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-                  )
-                : label == 'Notification'
-                ? Icon(
-                    active
-                        ? Icons.notifications
-                        : Icons.notifications_none_outlined,
-                    size: 20,
-                    color: active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-                  )
-                : SvgPicture.asset(
-                    svgAsset,
-                    fit: BoxFit.contain,
-                    colorFilter: ColorFilter.mode(
-                      active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-                      BlendMode.srcIn,
-                    ),
-                  ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 9,
-              color: active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-        ],
       ),
     );
   }

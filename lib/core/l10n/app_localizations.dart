@@ -40,8 +40,10 @@ class AppLocalizations {
     final languageCode = _localizedValues.containsKey(locale.languageCode)
         ? locale.languageCode
         : 'en';
-    return _localizedValues[languageCode]![key] ??
-        _localizedValues['en']![key]!;
+    final localizedMap = _localizedValues[languageCode];
+    final englishMap = _localizedValues['en'];
+    if (localizedMap == null || englishMap == null) return key;
+    return localizedMap[key] ?? englishMap[key] ?? key;
   }
 
   String get appTitle => _text('appTitle');

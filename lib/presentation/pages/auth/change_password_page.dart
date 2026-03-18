@@ -16,17 +16,34 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
   final TextEditingController _newPasswordController = TextEditingController();
   final TextEditingController _confirmPasswordController =
       TextEditingController();
+  late final ValueNotifier<bool> _canConfirmNotifier;
   bool _obscureNewPassword = true;
   bool _obscureConfirmPassword = true;
 
-  bool get _canConfirm =>
-      _newPasswordController.text.isNotEmpty &&
-      _confirmPasswordController.text.isNotEmpty;
+  @override
+  void initState() {
+    super.initState();
+    _canConfirmNotifier = ValueNotifier<bool>(false);
+    _newPasswordController.addListener(_updateCanConfirm);
+    _confirmPasswordController.addListener(_updateCanConfirm);
+  }
+
+  void _updateCanConfirm() {
+    final canConfirm =
+        _newPasswordController.text.isNotEmpty &&
+        _confirmPasswordController.text.isNotEmpty;
+    if (_canConfirmNotifier.value != canConfirm) {
+      _canConfirmNotifier.value = canConfirm;
+    }
+  }
 
   @override
   void dispose() {
+    _newPasswordController.removeListener(_updateCanConfirm);
+    _confirmPasswordController.removeListener(_updateCanConfirm);
     _newPasswordController.dispose();
     _confirmPasswordController.dispose();
+    _canConfirmNotifier.dispose();
     super.dispose();
   }
 
@@ -168,7 +185,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                         Flexible(
                           fit: FlexFit.loose,
                           child: SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(),
+                            physics: const ClampingScrollPhysics(),
                             child: Column(
                               children: [
                                 _PasswordField(
@@ -177,7 +194,6 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                                   hint: '***********',
                                   controller: _newPasswordController,
                                   obscureText: _obscureNewPassword,
-                                  onChanged: (_) => setState(() {}),
                                   onToggle: () {
                                     setState(() {
                                       _obscureNewPassword =
@@ -192,7 +208,6 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                                   hint: '***********',
                                   controller: _confirmPasswordController,
                                   obscureText: _obscureConfirmPassword,
-                                  onChanged: (_) => setState(() {}),
                                   onToggle: () {
                                     setState(() {
                                       _obscureConfirmPassword =
@@ -205,56 +220,61 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                           ),
                         ),
                         SizedBox(height: data.sy(18).clamp(12.0, 18.0)),
-                        SizedBox(
-                          width: constraints.maxWidth,
-                          height: data.sy(50).clamp(44.0, 50.0),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                                colors: _canConfirm
-                                    ? const [
-                                        Color(0xFF4C8F70),
-                                        Color(0xFF3A7057),
-                                      ]
-                                    : const [
-                                        Color(0xFFB6C2BD),
-                                        Color(0xFFA9B7B1),
-                                      ],
-                              ),
-                              borderRadius: BorderRadius.circular(data.sy(14)),
-                            ),
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(
-                                  data.sy(14),
+                        ValueListenableBuilder<bool>(
+                          valueListenable: _canConfirmNotifier,
+                          builder: (context, canConfirm, _) {
+                            return SizedBox(
+                              width: constraints.maxWidth,
+                              height: data.sy(50).clamp(44.0, 50.0),
+                              child: DecoratedBox(
+                                decoration: BoxDecoration(
+                                  gradient: LinearGradient(
+                                    begin: Alignment.centerLeft,
+                                    end: Alignment.centerRight,
+                                    colors: canConfirm
+                                        ? const [
+                                            Color(0xFF4C8F70),
+                                            Color(0xFF3A7057),
+                                          ]
+                                        : const [
+                                            Color(0xFFB6C2BD),
+                                            Color(0xFFA9B7B1),
+                                          ],
+                                  ),
+                                  borderRadius: BorderRadius.circular(data.sy(14)),
                                 ),
-                                onTap: _canConfirm
-                                    ? () {
-                                        Navigator.of(
-                                          context,
-                                        ).pushReplacementNamed(
-                                          AppRouter.loginSignupSixSignIn,
-                                        );
-                                      }
-                                    : null,
-                                child: Center(
-                                  child: Text(
-                                    'Confirm',
-                                    style: TextStyle(
-                                      color: _canConfirm
-                                          ? const Color(0xFFF0F5F3)
-                                          : const Color(0xFFDCE5E1),
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: data.sy(14).clamp(12.0, 14.0),
+                                child: Material(
+                                  color: Colors.transparent,
+                                  child: InkWell(
+                                    borderRadius: BorderRadius.circular(
+                                      data.sy(14),
+                                    ),
+                                    onTap: canConfirm
+                                        ? () {
+                                            Navigator.of(
+                                              context,
+                                            ).pushReplacementNamed(
+                                              AppRouter.loginSignupSixSignIn,
+                                            );
+                                          }
+                                        : null,
+                                    child: Center(
+                                      child: Text(
+                                        'Confirm',
+                                        style: TextStyle(
+                                          color: canConfirm
+                                              ? const Color(0xFFF0F5F3)
+                                              : const Color(0xFFDCE5E1),
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: data.sy(14).clamp(12.0, 14.0),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
-                            ),
-                          ),
+                            );
+                          },
                         ),
                       ],
                     );
@@ -276,7 +296,6 @@ class _PasswordField extends StatelessWidget {
     required this.hint,
     required this.controller,
     required this.obscureText,
-    required this.onChanged,
     required this.onToggle,
   });
 
@@ -285,7 +304,6 @@ class _PasswordField extends StatelessWidget {
   final String hint;
   final TextEditingController controller;
   final bool obscureText;
-  final ValueChanged<String> onChanged;
   final VoidCallback onToggle;
 
   static const String _passwordSvg =
@@ -322,7 +340,6 @@ class _PasswordField extends StatelessWidget {
                   controller: controller,
                   obscureText: obscureText,
                   obscuringCharacter: '*',
-                  onChanged: onChanged,
                   style: TextStyle(
                     color: const Color(0xFF646464),
                     fontWeight: FontWeight.w400,

@@ -16,7 +16,7 @@ class LoginSignupPageThreeSignUpForm extends StatefulWidget {
 
 class _LoginSignupPageThreeSignUpFormState
     extends State<LoginSignupPageThreeSignUpForm> {
-  bool _hasAcceptedTerms = false;
+  bool _hasAcceptedTerms = true;
   String? _selectedCity;
   final TextEditingController _fullNameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -222,7 +222,7 @@ class _LoginSignupPageThreeSignUpFormState
                         Flexible(
                           fit: FlexFit.loose,
                           child: SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(),
+                            physics: const ClampingScrollPhysics(),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [

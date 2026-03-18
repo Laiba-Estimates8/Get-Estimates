@@ -5,11 +5,15 @@ import 'package:flutter/foundation.dart';
 
 class FirebaseInitializer {
   static bool get _firebaseFeatureEnabled {
-    const enabledFromEnv = bool.fromEnvironment(
+    const enabledInRelease = bool.fromEnvironment(
       'ENABLE_FIREBASE',
       defaultValue: false,
     );
-    return enabledFromEnv && kReleaseMode;
+    const enabledInDebug = bool.fromEnvironment(
+      'ENABLE_FIREBASE_IN_DEBUG',
+      defaultValue: false,
+    );
+    return kReleaseMode ? enabledInRelease : enabledInDebug;
   }
 
   static bool get isSupportedPlatform =>

@@ -13,23 +13,33 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
   late final TextEditingController _messageController;
+  late final ValueNotifier<bool> _hasInputNotifier;
 
   @override
   void initState() {
     super.initState();
     _messageController = TextEditingController();
-    _messageController.addListener(() => setState(() {}));
+    _hasInputNotifier = ValueNotifier<bool>(false);
+    _messageController.addListener(_onMessageChanged);
+  }
+
+  void _onMessageChanged() {
+    final hasInput = _messageController.text.trim().isNotEmpty;
+    if (_hasInputNotifier.value != hasInput) {
+      _hasInputNotifier.value = hasInput;
+    }
   }
 
   @override
   void dispose() {
+    _messageController.removeListener(_onMessageChanged);
     _messageController.dispose();
+    _hasInputNotifier.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final hasInput = _messageController.text.trim().isNotEmpty;
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
@@ -196,10 +206,17 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                         ),
                       ),
                     ),
-                    Icon(
-                      Icons.send_outlined,
-                      color: hasInput ? AppColors.primaryGrStart : const Color(0xFF797C7B),
-                      size: data.sr(20),
+                    ValueListenableBuilder<bool>(
+                      valueListenable: _hasInputNotifier,
+                      builder: (context, hasInput, _) {
+                        return Icon(
+                          Icons.send_outlined,
+                          color: hasInput
+                              ? AppColors.primaryGrStart
+                              : const Color(0xFF797C7B),
+                          size: data.sr(20),
+                        );
+                      },
                     ),
                   ],
                 ),

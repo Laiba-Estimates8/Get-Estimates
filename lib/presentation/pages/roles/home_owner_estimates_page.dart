@@ -1,8 +1,10 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/design_wishlist.dart';
+import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 class HomeOwnerEstimatesPage extends StatefulWidget {
   const HomeOwnerEstimatesPage({super.key});
@@ -19,34 +21,40 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
-  static const _items = [
+  static const _baseItems = [
     _EstimateData(
+      designId: 'residential-project',
       title: 'Residential Project',
       dateText: 'Jan 15, 2024',
       icon: Icons.home_work_outlined,
       isPrimaryTitle: true,
     ),
     _EstimateData(
+      designId: 'villa-windows',
       title: 'Villa Windows',
       dateText: 'Jan 15, 2024',
       icon: Icons.folder_rounded,
     ),
     _EstimateData(
+      designId: 'office-renovation',
       title: 'Office Renovation',
       dateText: 'Jan 20, 2024',
       icon: Icons.folder_rounded,
     ),
     _EstimateData(
+      designId: 'park-landscaping',
       title: 'Park Landscaping',
       dateText: 'Jan 22, 2024',
       icon: Icons.folder_rounded,
     ),
     _EstimateData(
+      designId: 'shopping-mall',
       title: 'Shopping Mall',
       dateText: 'Jan 25, 2024',
       icon: Icons.folder_rounded,
     ),
     _EstimateData(
+      designId: 'commercial-building',
       title: 'Commercial Building',
       dateText: 'Jan 15, 2024',
       icon: Icons.apartment_rounded,
@@ -61,8 +69,38 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
     _DesignData(title: 'Park Landscaping'),
   ];
 
+  void _onWishlistChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _onSavedEstimatesChanged() {
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    DesignWishlist.instance.savedDesignsListenable.addListener(
+      _onWishlistChanged,
+    );
+    SavedEstimatesStore.instance.estimatesListenable.addListener(
+      _onSavedEstimatesChanged,
+    );
+    SavedEstimatesStore.instance.clearGlow();
+  }
+
   @override
   void dispose() {
+    DesignWishlist.instance.savedDesignsListenable.removeListener(
+      _onWishlistChanged,
+    );
+    SavedEstimatesStore.instance.estimatesListenable.removeListener(
+      _onSavedEstimatesChanged,
+    );
     _searchController.dispose();
     super.dispose();
   }
@@ -77,10 +115,38 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
       builder: (context, data) {
         final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         final normalizedQuery = _searchQuery.trim().toLowerCase();
-        final filteredEstimates = _items
+        final savedEstimates = SavedEstimatesStore
+            .instance
+            .estimatesListenable
+            .value
+            .map(
+              (item) => _EstimateData(
+                designId: item.designId,
+                title: item.title,
+                dateText: item.dateText,
+                icon: Icons.folder_rounded,
+              ),
+            )
+            .toList();
+        final allEstimates = <_EstimateData>[...savedEstimates, ..._baseItems];
+        final filteredEstimates = allEstimates
             .where((item) => item.title.toLowerCase().contains(normalizedQuery))
             .toList();
-        final filteredDesigns = _designItems
+        final wishlistDesigns = DesignWishlist
+            .instance
+            .savedDesignsListenable
+            .value
+            .entries
+            .map((entry) => _DesignData(title: entry.value))
+            .toList();
+        final allDesigns = [
+          ...wishlistDesigns,
+          ..._designItems.where(
+            (baseItem) =>
+                !wishlistDesigns.any((w) => w.title == baseItem.title),
+          ),
+        ];
+        final filteredDesigns = allDesigns
             .where((item) => item.title.toLowerCase().contains(normalizedQuery))
             .toList();
         return Stack(
@@ -113,12 +179,19 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                             child: Container(
                               height: data.sy(42).clamp(38.0, 44.0),
                               decoration: BoxDecoration(
-                                gradient: _showDesigns ? null : AppColors.primaryGrGradient,
-                                borderRadius: BorderRadius.circular(data.sr(12)),
+                                gradient: _showDesigns
+                                    ? null
+                                    : AppColors.primaryGrGradient,
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(12),
+                                ),
                               ),
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(data.sr(12)),
-                                onTap: () => setState(() => _showDesigns = false),
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(12),
+                                ),
+                                onTap: () =>
+                                    setState(() => _showDesigns = false),
                                 child: Center(
                                   child: Text(
                                     'My Estimates',
@@ -138,12 +211,19 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                             child: Container(
                               height: data.sy(42).clamp(38.0, 44.0),
                               decoration: BoxDecoration(
-                                gradient: _showDesigns ? AppColors.primaryGrGradient : null,
-                                borderRadius: BorderRadius.circular(data.sr(12)),
+                                gradient: _showDesigns
+                                    ? AppColors.primaryGrGradient
+                                    : null,
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(12),
+                                ),
                               ),
                               child: InkWell(
-                                borderRadius: BorderRadius.circular(data.sr(12)),
-                                onTap: () => setState(() => _showDesigns = true),
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(12),
+                                ),
+                                onTap: () =>
+                                    setState(() => _showDesigns = true),
                                 child: Center(
                                   child: Text(
                                     'My Designs',
@@ -185,7 +265,8 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                           Expanded(
                             child: TextField(
                               controller: _searchController,
-                              onChanged: (value) => setState(() => _searchQuery = value),
+                              onChanged: (value) =>
+                                  setState(() => _searchQuery = value),
                               decoration: InputDecoration(
                                 hintText: 'Search Estimates...',
                                 hintStyle: TextStyle(
@@ -217,11 +298,14 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                     child: _showDesigns
                         ? (filteredDesigns.isEmpty
                               ? _EmptySearchState(data: data)
-                              : _DesignsGrid(data: data, items: filteredDesigns))
+                              : _DesignsGrid(
+                                  data: data,
+                                  items: filteredDesigns,
+                                ))
                         : (filteredEstimates.isEmpty
                               ? _EmptySearchState(data: data)
                               : ListView.separated(
-                                  physics: const BouncingScrollPhysics(),
+                                  physics: const ClampingScrollPhysics(),
                                   padding: EdgeInsets.fromLTRB(
                                     data.sx(16),
                                     data.sy(2),
@@ -229,11 +313,29 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                     data.sy(10),
                                   ),
                                   itemCount: filteredEstimates.length,
-                                  separatorBuilder: (_, __) => SizedBox(height: data.sy(12)),
-                                  itemBuilder: (context, index) => _EstimateCard(
-                                    data: data,
-                                    item: filteredEstimates[index],
-                                  ),
+                                  separatorBuilder: (_, __) =>
+                                      SizedBox(height: data.sy(12)),
+                                  itemBuilder: (context, index) =>
+                                      _EstimateCard(
+                                        data: data,
+                                        item: filteredEstimates[index],
+                                        onView: () =>
+                                            Navigator.of(context).pushNamed(
+                                              AppRouter
+                                                  .homeOwnerEstimatePreview,
+                                              arguments: {
+                                                'designId':
+                                                    filteredEstimates[index]
+                                                        .designId,
+                                                'title':
+                                                    filteredEstimates[index]
+                                                        .title,
+                                                'dateText':
+                                                    filteredEstimates[index]
+                                                        .dateText,
+                                              },
+                                            ),
+                                      ),
                                 )),
                   ),
                 ],
@@ -243,7 +345,10 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
               left: 0,
               right: 0,
               bottom: 0,
-              child: _EstimatesBottomNav(data: data),
+              child: HomeOwnerBottomNav(
+                data: data,
+                activeTab: HomeOwnerNavTab.estimates,
+              ),
             ),
           ],
         );
@@ -253,11 +358,19 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
 
   Widget _buildTopBar(BuildContext context, ResponsivePageData data) {
     return SizedBox(
-      height: data.sy(30).clamp(28.0, 34.0),
+      height: data.sy(32).clamp(30.0, 36.0),
       child: Row(
         children: [
           InkWell(
-            onTap: () => Navigator.of(context).maybePop(),
+            onTap: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+                return;
+              }
+              Navigator.of(
+                context,
+              ).pushReplacementNamed(AppRouter.homeOwnerInterface);
+            },
             borderRadius: BorderRadius.circular(data.sr(10)),
             child: Container(
               width: data.sr(27).clamp(24.0, 27.0),
@@ -273,15 +386,25 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
               ),
             ),
           ),
-          SizedBox(width: data.sx(12)),
+          SizedBox(width: data.sx(10)),
           Expanded(
-            child: Text(
-              _showDesigns ? 'My Designs' : 'My Estimates',
-              textAlign: TextAlign.right,
-              style: TextStyle(
-                fontWeight: FontWeight.w600,
-                fontSize: data.sp(16).clamp(14.0, 18.0),
-                color: const Color(0xFF0A0A0A),
+            child: Align(
+              alignment: Alignment.centerRight,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerRight,
+                child: Text(
+                  _showDesigns ? 'My Designs' : 'My Estimates',
+                  maxLines: 1,
+                  softWrap: false,
+                  textAlign: TextAlign.right,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: data.sp(28).clamp(22.0, 28.0),
+                    height: 24 / 28,
+                    color: const Color(0xFF0A0A0A),
+                  ),
+                ),
               ),
             ),
           ),
@@ -309,8 +432,13 @@ class _DesignsGrid extends StatelessWidget {
       }
     }
     return SingleChildScrollView(
-      physics: const BouncingScrollPhysics(),
-      padding: EdgeInsets.fromLTRB(data.sx(16), data.sy(4), data.sx(16), data.sy(10)),
+      physics: const ClampingScrollPhysics(),
+      padding: EdgeInsets.fromLTRB(
+        data.sx(16),
+        data.sy(4),
+        data.sx(16),
+        data.sy(10),
+      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -318,7 +446,9 @@ class _DesignsGrid extends StatelessWidget {
             child: Column(
               children: List.generate(leftItems.length, (index) {
                 return Padding(
-                  padding: EdgeInsets.only(bottom: index == leftItems.length - 1 ? 0 : data.sy(16)),
+                  padding: EdgeInsets.only(
+                    bottom: index == leftItems.length - 1 ? 0 : data.sy(16),
+                  ),
                   child: _DesignCard(
                     data: data,
                     height: index == 0
@@ -334,7 +464,9 @@ class _DesignsGrid extends StatelessWidget {
             child: Column(
               children: List.generate(rightItems.length, (index) {
                 return Padding(
-                  padding: EdgeInsets.only(bottom: index == rightItems.length - 1 ? 0 : data.sy(16)),
+                  padding: EdgeInsets.only(
+                    bottom: index == rightItems.length - 1 ? 0 : data.sy(16),
+                  ),
                   child: _DesignCard(
                     data: data,
                     height: index == 0
@@ -400,11 +532,7 @@ class _DesignCard extends StatelessWidget {
               child: Stack(
                 alignment: Alignment.center,
                 children: [
-                  Icon(
-                    Icons.favorite,
-                    color: Colors.white,
-                    size: data.sr(22),
-                  ),
+                  Icon(Icons.favorite, color: Colors.white, size: data.sr(22)),
                   Icon(
                     Icons.favorite,
                     color: const Color(0xFFD86A7A),
@@ -421,10 +549,15 @@ class _DesignCard extends StatelessWidget {
 }
 
 class _EstimateCard extends StatelessWidget {
-  const _EstimateCard({required this.data, required this.item});
+  const _EstimateCard({
+    required this.data,
+    required this.item,
+    required this.onView,
+  });
 
   final ResponsivePageData data;
   final _EstimateData item;
+  final VoidCallback onView;
 
   @override
   Widget build(BuildContext context) {
@@ -477,144 +610,34 @@ class _EstimateCard extends StatelessWidget {
               ],
             ),
           ),
-          Container(
-            height: data.sy(30).clamp(28.0, 32.0),
-            padding: EdgeInsets.symmetric(horizontal: data.sx(10)),
-            decoration: BoxDecoration(
-              gradient: AppColors.primaryGrGradient,
-              borderRadius: BorderRadius.circular(data.sr(8)),
-            ),
-            child: Row(
-              children: [
-                Icon(Icons.remove_red_eye_outlined, color: Colors.white, size: data.sr(14)),
-                SizedBox(width: data.sx(4)),
-                Text(
-                  'View',
-                  style: TextStyle(
+          InkWell(
+            onTap: onView,
+            borderRadius: BorderRadius.circular(data.sr(8)),
+            child: Container(
+              height: data.sy(30).clamp(28.0, 32.0),
+              padding: EdgeInsets.symmetric(horizontal: data.sx(10)),
+              decoration: BoxDecoration(
+                gradient: AppColors.primaryGrGradient,
+                borderRadius: BorderRadius.circular(data.sr(8)),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.remove_red_eye_outlined,
                     color: Colors.white,
-                    fontSize: data.sp(12).clamp(10.0, 12.0),
-                    fontWeight: FontWeight.w500,
+                    size: data.sr(14),
                   ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EstimatesBottomNav extends StatelessWidget {
-  const _EstimatesBottomNav({required this.data});
-
-  final ResponsivePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: data.sy(64).clamp(58.0, 68.0),
-      padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(data.sr(16))),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _EstimatesNavItem(
-            label: 'Home',
-            svgAsset: 'assets/images/bottom_nav_home_icon.svg',
-            onTap: () => Navigator.of(context).pushReplacementNamed(
-              AppRouter.homeOwnerInterface,
-            ),
-          ),
-          const _EstimatesNavItem(
-            label: 'Estimates',
-            svgAsset: 'assets/images/bottom_nav_estimates_icon.svg',
-            active: true,
-          ),
-          _EstimatesNavItem(
-            label: 'Projects',
-            svgAsset: 'assets/images/bottom_nav_projects_icon.svg',
-            onTap: () => Navigator.of(context).pushReplacementNamed(
-              AppRouter.homeOwnerProjects,
-            ),
-          ),
-          _EstimatesNavItem(
-            label: 'Notification',
-            svgAsset: 'assets/images/bottom_nav_notification_icon.svg',
-            onTap: () => Navigator.of(context).pushReplacementNamed(
-              AppRouter.homeOwnerNotification,
-            ),
-          ),
-          _EstimatesNavItem(
-            label: 'Profile',
-            svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
-            onTap: () => Navigator.of(context).pushReplacementNamed(
-              AppRouter.homeOwnerProfile,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _EstimatesNavItem extends StatelessWidget {
-  const _EstimatesNavItem({
-    required this.label,
-    required this.svgAsset,
-    this.active = false,
-    this.onTap,
-  });
-
-  final String label;
-  final String svgAsset;
-  final bool active;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 20,
-            height: 20,
-            child: label == 'Profile'
-                ? Icon(
-                    active ? Icons.person : Icons.person_outline,
-                    size: 20,
-                    color: active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-                  )
-                : label == 'Notification'
-                ? Icon(
-                    active
-                        ? Icons.notifications
-                        : Icons.notifications_none_outlined,
-                    size: 20,
-                    color: active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-                  )
-                : SvgPicture.asset(
-                    svgAsset,
-                    fit: BoxFit.contain,
-                    colorFilter: ColorFilter.mode(
-                      active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-                      BlendMode.srcIn,
+                  SizedBox(width: data.sx(4)),
+                  Text(
+                    'View',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: data.sp(12).clamp(10.0, 12.0),
+                      fontWeight: FontWeight.w500,
                     ),
                   ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 9,
-              color: active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
+                ],
+              ),
             ),
           ),
         ],
@@ -625,12 +648,14 @@ class _EstimatesNavItem extends StatelessWidget {
 
 class _EstimateData {
   const _EstimateData({
+    required this.designId,
     required this.title,
     required this.dateText,
     required this.icon,
     this.isPrimaryTitle = false,
   });
 
+  final String designId;
   final String title;
   final String dateText;
   final IconData icon;

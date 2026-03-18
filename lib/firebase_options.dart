@@ -50,11 +50,11 @@ class DefaultFirebaseOptions {
   }
 
   static const FirebaseOptions android = FirebaseOptions(
-    apiKey: 'AIzaSyDgbvKwVMNp_GLBlyZD_v-GaLDWCj8r1w0',
-    appId: '1:704772540359:android:141037c507d526d4957be2',
-    messagingSenderId: '704772540359',
-    projectId: 'crm-system-ke',
-    storageBucket: 'crm-system-ke.firebasestorage.app',
+    apiKey: 'AIzaSyBaxQyAxrcZSpvvB0m9o8Kt-EpeZa1rdgw',
+    appId: '1:420021739984:android:1d43ca7340efb16a1a99d5',
+    messagingSenderId: '420021739984',
+    projectId: 'get-estimates-pk',
+    storageBucket: 'get-estimates-pk.firebasestorage.app',
   );
 
   static const FirebaseOptions ios = FirebaseOptions(

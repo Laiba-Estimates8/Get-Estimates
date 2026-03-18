@@ -15,8 +15,9 @@ class HomeOwnerLetsCalculatePage extends StatefulWidget {
       _HomeOwnerLetsCalculatePageState();
 }
 
-class _HomeOwnerLetsCalculatePageState extends State<HomeOwnerLetsCalculatePage> {
-  int _selectedIndex = 1;
+class _HomeOwnerLetsCalculatePageState
+    extends State<HomeOwnerLetsCalculatePage> {
+  int _selectedIndex = -1;
 
   static const _items = [
     _NeedEstimateItem(
@@ -53,12 +54,7 @@ class _HomeOwnerLetsCalculatePageState extends State<HomeOwnerLetsCalculatePage>
         return Stack(
           children: [
             SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                0,
-                0,
-                0,
-                data.sy(24),
-              ),
+              padding: EdgeInsets.fromLTRB(0, 0, 0, data.sy(24)),
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: data.sx(24)),
                 child: Column(
@@ -114,10 +110,22 @@ class _HomeOwnerLetsCalculatePageState extends State<HomeOwnerLetsCalculatePage>
                             Navigator.of(context).pushNamed(
                               AppRouter.homeOwnerLetsCalculateDoorsGate,
                             );
+                          } else if (i == 1) {
+                            Navigator.of(
+                              context,
+                            ).pushNamed(AppRouter.homeOwnerWindowEstimate);
+                          } else if (i == 2) {
+                            Navigator.of(
+                              context,
+                            ).pushNamed(AppRouter.homeOwnerSafetyGrills);
                           } else if (i == 3) {
-                            Navigator.of(context).pushNamed(
-                              AppRouter.homeOwnerWardrobePanels,
-                            );
+                            Navigator.of(
+                              context,
+                            ).pushNamed(AppRouter.homeOwnerWardrobePanels);
+                          } else if (i == 4) {
+                            Navigator.of(
+                              context,
+                            ).pushNamed(AppRouter.homeOwnerSpaceDesigner);
                           }
                         },
                       ),
@@ -164,7 +172,9 @@ class _NeedEstimateCard extends StatelessWidget {
               color: selected ? null : Colors.white,
               gradient: selected ? AppColors.primaryGrGradient : null,
               borderRadius: BorderRadius.circular(data.sr(8)),
-              border: selected ? Border.all(color: Colors.white, width: 2) : null,
+              border: selected
+                  ? Border.all(color: Colors.white, width: 2)
+                  : null,
             ),
             child: Column(
               children: [
@@ -209,7 +219,9 @@ class _NeedEstimateCard extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.w500,
                     fontSize: data.sp(14).clamp(12.0, 14.0),
-                    color: selected ? const Color(0xFFE6E6E6) : const Color(0xFF161A1D),
+                    color: selected
+                        ? const Color(0xFFE6E6E6)
+                        : const Color(0xFF161A1D),
                   ),
                 ),
               ],
@@ -232,4 +244,3 @@ class _NeedEstimateItem {
   final String svgAsset;
   final String? pngAsset;
 }
-

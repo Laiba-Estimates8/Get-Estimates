@@ -170,7 +170,6 @@ class _LoginSignupPageFourPhoneNumberState
                                 FilteringTextInputFormatter.digitsOnly,
                                 _phoneFormatter,
                               ],
-                              onChanged: (_) => setState(() {}),
                               style: TextStyle(
                                 color: const Color(0xFF303D57),
                                 fontWeight: FontWeight.w400,

@@ -21,7 +21,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
   final TextEditingController _passwordController = TextEditingController();
   final _phoneFormatter = _PakistanPhoneFormatter();
   bool _obscurePassword = true;
-  bool _hasAcceptedTerms = false;
+  bool _hasAcceptedTerms = true;
 
   String _routeForSelectedRole() {
     return AppRouter.homeOwnerInterface;
@@ -192,7 +192,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                         Flexible(
                           fit: FlexFit.loose,
                           child: SingleChildScrollView(
-                            physics: const BouncingScrollPhysics(),
+                            physics: const ClampingScrollPhysics(),
                             child: Column(
                               children: [
                                 Text.rich(
@@ -420,9 +420,9 @@ class _MiniToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final width = data.sx(27).clamp(24.0, 27.0);
-    final height = data.sy(16.2).clamp(14.0, 16.2);
-    final knob = data.sy(10).clamp(8.0, 10.0);
+    final width = data.sx(30).clamp(26.0, 30.0);
+    final height = data.sy(16).clamp(14.0, 16.0);
+    final knob = data.sy(11).clamp(9.0, 11.0);
     final pad = (height - knob) / 2;
 
     return GestureDetector(

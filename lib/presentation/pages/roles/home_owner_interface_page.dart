@@ -3,10 +3,9 @@ import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 final ValueNotifier<int> _homeBannerIndex = ValueNotifier<int>(0);
@@ -17,6 +16,54 @@ class HomeOwnerInterfacePage extends StatelessWidget {
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+  static const _homeEstimates = [
+    _EstimateItemData(
+      designId: 'residential-project',
+      title: 'Residential Project',
+      dateText: 'Jan 15, 2024',
+    ),
+    _EstimateItemData(
+      designId: 'villa-windows',
+      title: 'Villa Windows',
+      dateText: 'Jan 15, 2024',
+    ),
+    _EstimateItemData(
+      designId: 'office-renovation',
+      title: 'Office Renovation',
+      dateText: 'Jan 20, 2024',
+    ),
+    _EstimateItemData(
+      designId: 'park-landscaping',
+      title: 'Park Landscaping',
+      dateText: 'Jan 22, 2024',
+    ),
+    _EstimateItemData(
+      designId: 'shopping-mall',
+      title: 'Shopping Mall',
+      dateText: 'Jan 25, 2024',
+    ),
+    _EstimateItemData(
+      designId: 'commercial-building',
+      title: 'Commercial Building',
+      dateText: 'Jan 15, 2024',
+    ),
+  ];
+
+  Future<void> _navigateFromQuickTab(BuildContext context, int index) async {
+    if (index == 0) {
+      await Navigator.of(
+        context,
+      ).pushNamed(AppRouter.homeOwnerLetsCalculateDoorsGate);
+    } else if (index == 1) {
+      await Navigator.of(context).pushNamed(AppRouter.homeOwnerWindowEstimate);
+    } else if (index == 2) {
+      await Navigator.of(context).pushNamed(AppRouter.homeOwnerSafetyGrills);
+    } else if (index == 3) {
+      await Navigator.of(context).pushNamed(AppRouter.homeOwnerWardrobePanels);
+    } else if (index == 4) {
+      await Navigator.of(context).pushNamed(AppRouter.homeOwnerSpaceDesigner);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -32,39 +79,14 @@ class HomeOwnerInterfacePage extends StatelessWidget {
             ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
             : data.sx(32).clamp(20.0, 32.0).toDouble();
         final estimatorWidth = isTablet
-            ? (data.width - (contentHorizontalPadding * 2)).clamp(540.0, 980.0)
-                  as double
+            ? (data.width - (contentHorizontalPadding * 2))
+                  .clamp(540.0, 980.0)
+                  .toDouble()
             : data.sx(311).clamp(280.0, 311.0);
-        const estimates = [
-          _EstimateItemData(
-            title: 'Residential Project',
-            dateText: 'Jan 15, 2024',
-          ),
-          _EstimateItemData(
-            title: 'Villa Windows',
-            dateText: 'Jan 15, 2024',
-          ),
-          _EstimateItemData(
-            title: 'Office Renovation',
-            dateText: 'Jan 20, 2024',
-          ),
-          _EstimateItemData(
-            title: 'Park Landscaping',
-            dateText: 'Jan 22, 2024',
-          ),
-          _EstimateItemData(
-            title: 'Shopping Mall',
-            dateText: 'Jan 25, 2024',
-          ),
-          _EstimateItemData(
-            title: 'Commercial Building',
-            dateText: 'Jan 15, 2024',
-          ),
-        ];
         return Stack(
           children: [
             SingleChildScrollView(
-              physics: const BouncingScrollPhysics(),
+              physics: const ClampingScrollPhysics(),
               padding: EdgeInsets.fromLTRB(
                 0,
                 0,
@@ -87,8 +109,12 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                       children: [
                         _QuickTabs(
                           data: data,
-                          onChanged: (index) {
+                          onChanged: (index) async {
                             _quickTabSelection.value = index;
+                            if (index != null) {
+                              await _navigateFromQuickTab(context, index);
+                            }
+                            _quickTabSelection.value = null;
                           },
                         ),
                         SizedBox(height: data.sy(26)),
@@ -131,20 +157,17 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                           ],
                         ),
                         SizedBox(height: data.sy(8)),
-                        GridView.builder(
+                        ListView.separated(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
-                          itemCount: estimates.length,
-                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: isTablet ? 3 : 1,
-                            crossAxisSpacing: data.sx(10).clamp(8.0, 16.0),
-                            mainAxisSpacing: data.sy(10).clamp(8.0, 14.0),
-                            childAspectRatio: isTablet ? 2.95 : 2.75,
-                          ),
+                          itemCount: _homeEstimates.length,
+                          separatorBuilder: (_, __) =>
+                              SizedBox(height: data.sy(10).clamp(8.0, 14.0)),
                           itemBuilder: (context, index) {
-                            final item = estimates[index];
+                            final item = _homeEstimates[index];
                             return _EstimateListTile(
                               data: data,
+                              designId: item.designId,
                               title: item.title,
                               dateText: item.dateText,
                             );
@@ -160,7 +183,10 @@ class HomeOwnerInterfacePage extends StatelessWidget {
               left: 0,
               right: 0,
               bottom: 0,
-              child: _BottomNavBar(data: data),
+              child: HomeOwnerBottomNav(
+                data: data,
+                activeTab: HomeOwnerNavTab.home,
+              ),
             ),
             Positioned(
               right: data.sx(22),
@@ -322,7 +348,9 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                   controller: siteAddressController,
                                   decoration: InputDecoration(
                                     isDense: true,
-                                    contentPadding: EdgeInsets.only(bottom: data.sy(10)),
+                                    contentPadding: EdgeInsets.only(
+                                      bottom: data.sy(10),
+                                    ),
                                     hintText: 'What’s your site address?',
                                     hintStyle: TextStyle(
                                       color: const Color(0xFF9CA3AF),
@@ -330,10 +358,14 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                       fontWeight: FontWeight.w400,
                                     ),
                                     enabledBorder: const UnderlineInputBorder(
-                                      borderSide: BorderSide(color: Colors.transparent),
+                                      borderSide: BorderSide(
+                                        color: Colors.transparent,
+                                      ),
                                     ),
                                     focusedBorder: const UnderlineInputBorder(
-                                      borderSide: BorderSide(color: Colors.transparent),
+                                      borderSide: BorderSide(
+                                        color: Colors.transparent,
+                                      ),
                                     ),
                                   ),
                                 ),
@@ -355,36 +387,54 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                       child: DropdownButtonFormField<String>(
                                         value: selectedType,
                                         autofocus: false,
-                                        items: [
-                                          'Main Gate',
-                                          'Windows',
-                                          'Safety Grills',
-                                          'Wardrobe & Panels',
-                                        ]
-                                            .map(
-                                              (label) => DropdownMenuItem<String>(
-                                                value: label,
-                                                child: Text(
-                                                  label,
-                                                  style: TextStyle(
-                                                    color: const Color(0xFF646464),
-                                                    fontSize: data.sp(14).clamp(13.0, 14.0),
-                                                    fontWeight: FontWeight.w400,
-                                                  ),
-                                                ),
-                                              ),
-                                            )
-                                            .toList(),
+                                        items:
+                                            [
+                                                  'Main Gate',
+                                                  'Windows',
+                                                  'Safety Grills',
+                                                  'Wardrobe & Panels',
+                                                ]
+                                                .map(
+                                                  (label) =>
+                                                      DropdownMenuItem<String>(
+                                                        value: label,
+                                                        child: Text(
+                                                          label,
+                                                          style: TextStyle(
+                                                            color: const Color(
+                                                              0xFF646464,
+                                                            ),
+                                                            fontSize: data
+                                                                .sp(14)
+                                                                .clamp(
+                                                                  13.0,
+                                                                  14.0,
+                                                                ),
+                                                            fontWeight:
+                                                                FontWeight.w400,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                )
+                                                .toList(),
                                         onChanged: (value) {
                                           if (value == null) return;
-                                          setModalState(() => selectedType = value);
+                                          setModalState(
+                                            () => selectedType = value,
+                                          );
                                         },
-                                        borderRadius: BorderRadius.circular(data.sr(14)),
+                                        borderRadius: BorderRadius.circular(
+                                          data.sr(14),
+                                        ),
                                         dropdownColor: Colors.white,
-                                        menuMaxHeight: data.sy(240).clamp(180.0, 260.0),
+                                        menuMaxHeight: data
+                                            .sy(240)
+                                            .clamp(180.0, 260.0),
                                         style: TextStyle(
                                           color: const Color(0xFF646464),
-                                          fontSize: data.sp(14).clamp(13.0, 14.0),
+                                          fontSize: data
+                                              .sp(14)
+                                              .clamp(13.0, 14.0),
                                           fontWeight: FontWeight.w400,
                                         ),
                                         decoration: InputDecoration(
@@ -396,19 +446,25 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                             vertical: data.sy(11),
                                           ),
                                           border: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(data.sr(12)),
+                                            borderRadius: BorderRadius.circular(
+                                              data.sr(12),
+                                            ),
                                             borderSide: const BorderSide(
                                               color: Colors.transparent,
                                             ),
                                           ),
                                           enabledBorder: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(data.sr(12)),
+                                            borderRadius: BorderRadius.circular(
+                                              data.sr(12),
+                                            ),
                                             borderSide: const BorderSide(
                                               color: Colors.transparent,
                                             ),
                                           ),
                                           focusedBorder: OutlineInputBorder(
-                                            borderRadius: BorderRadius.circular(data.sr(12)),
+                                            borderRadius: BorderRadius.circular(
+                                              data.sr(12),
+                                            ),
                                             borderSide: const BorderSide(
                                               color: Colors.transparent,
                                             ),
@@ -435,8 +491,12 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                 Container(
                                   height: data.sy(98).clamp(92.0, 106.0),
                                   decoration: BoxDecoration(
-                                    border: Border.all(color: Colors.transparent),
-                                    borderRadius: BorderRadius.circular(data.sr(16)),
+                                    border: Border.all(
+                                      color: Colors.transparent,
+                                    ),
+                                    borderRadius: BorderRadius.circular(
+                                      data.sr(16),
+                                    ),
                                   ),
                                   child: TextField(
                                     controller: noteController,
@@ -449,8 +509,11 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                     ),
                                     decoration: InputDecoration(
                                       border: InputBorder.none,
-                                      contentPadding: EdgeInsets.all(data.sx(20)),
-                                      hintText: 'Anything you want to say to our team',
+                                      contentPadding: EdgeInsets.all(
+                                        data.sx(20),
+                                      ),
+                                      hintText:
+                                          'Anything you want to say to our team',
                                       hintStyle: TextStyle(
                                         color: const Color(0xFF9CA3AF),
                                         fontSize: data.sp(12).clamp(11.0, 12.0),
@@ -466,20 +529,27 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                   child: DecoratedBox(
                                     decoration: BoxDecoration(
                                       gradient: AppColors.primaryGrGradient,
-                                      borderRadius: BorderRadius.circular(data.sr(12)),
+                                      borderRadius: BorderRadius.circular(
+                                        data.sr(12),
+                                      ),
                                     ),
                                     child: Material(
                                       color: Colors.transparent,
                                       child: InkWell(
-                                        borderRadius: BorderRadius.circular(data.sr(12)),
-                                        onTap: () => Navigator.of(context).pop(),
+                                        borderRadius: BorderRadius.circular(
+                                          data.sr(12),
+                                        ),
+                                        onTap: () =>
+                                            Navigator.of(context).pop(),
                                         child: Center(
                                           child: Text(
                                             'Submit',
                                             style: TextStyle(
                                               color: Colors.white,
                                               fontWeight: FontWeight.w600,
-                                              fontSize: data.sp(14).clamp(13.0, 14.0),
+                                              fontSize: data
+                                                  .sp(14)
+                                                  .clamp(13.0, 14.0),
                                             ),
                                           ),
                                         ),
@@ -518,7 +588,8 @@ class _HeroSection extends StatelessWidget {
         ? data.sy(210).clamp(180.0, 250.0)
         : data.sy(165).clamp(150.0, 176.0);
     final sliderDotsTop = sliderTop + sliderHeight + data.sy(8);
-    final heroHeight = sliderDotsTop + dotsHeight + (isTablet ? data.sy(24) : data.sy(8));
+    final heroHeight =
+        sliderDotsTop + dotsHeight + (isTablet ? data.sy(24) : data.sy(8));
 
     return SizedBox(
       height: heroHeight,
@@ -536,10 +607,7 @@ class _HeroSection extends StatelessWidget {
                 gradient: const LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x00F2F4F3),
-                    Color(0xFFF2F4F3),
-                  ],
+                  colors: [Color(0x00F2F4F3), Color(0xFFF2F4F3)],
                   stops: [0.0, 0.55],
                 ),
                 borderRadius: BorderRadius.vertical(
@@ -606,8 +674,9 @@ class _HeroSection extends StatelessWidget {
             child: Row(
               children: [
                 InkWell(
-                  onTap: () =>
-                      Navigator.of(context).pushNamed(AppRouter.homeOwnerNotification),
+                  onTap: () => Navigator.of(
+                    context,
+                  ).pushNamed(AppRouter.homeOwnerNotification),
                   borderRadius: BorderRadius.circular(data.sr(20)),
                   child: Padding(
                     padding: EdgeInsets.all(data.sr(4)),
@@ -707,7 +776,7 @@ class _QuickTabs extends StatefulWidget {
   const _QuickTabs({required this.data, required this.onChanged});
 
   final ResponsivePageData data;
-  final ValueChanged<int?> onChanged;
+  final Future<void> Function(int?) onChanged;
 
   @override
   State<_QuickTabs> createState() => _QuickTabsState();
@@ -745,33 +814,34 @@ class _QuickTabsState extends State<_QuickTabs> {
     final data = widget.data;
     final isTablet = data.width >= 700;
     final tabGap = data.sx(8).clamp(6.0, 10.0);
-    final tabs = List.generate(
-      _tabs.length,
-      (index) {
-        final item = _tabs[index];
-        return _TabChip(
-          data: data,
-          label: item.label,
-          svgAsset: item.svgAsset,
-          pngAsset: item.pngAsset,
-          selected: _selectedIndex == index,
-          onTap: () {
-            setState(() => _selectedIndex = index);
-            widget.onChanged(_selectedIndex);
-          },
-        );
-      },
-    );
+    final tabs = List.generate(_tabs.length, (index) {
+      final item = _tabs[index];
+      return _TabChip(
+        data: data,
+        label: item.label,
+        svgAsset: item.svgAsset,
+        pngAsset: item.pngAsset,
+        selected: _selectedIndex == index,
+        onTap: () async {
+          setState(() => _selectedIndex = index);
+          await widget.onChanged(_selectedIndex);
+          if (!mounted) return;
+          setState(() => _selectedIndex = null);
+        },
+      );
+    });
 
     if (isTablet) {
       return SizedBox(
-        height: data.sy(90).clamp(84.0, 104.0),
+        height: data.sy(106).clamp(96.0, 120.0),
         child: Center(
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: List.generate(tabs.length, (index) {
               return Padding(
-                padding: EdgeInsets.only(right: index == tabs.length - 1 ? 0 : tabGap),
+                padding: EdgeInsets.only(
+                  right: index == tabs.length - 1 ? 0 : tabGap,
+                ),
                 child: tabs[index],
               );
             }),
@@ -781,11 +851,11 @@ class _QuickTabsState extends State<_QuickTabs> {
     }
 
     return SizedBox(
-      height: data.sy(88).clamp(82.0, 92.0),
+      height: data.sy(102).clamp(94.0, 114.0),
       child: ListView.separated(
         padding: EdgeInsets.zero,
         scrollDirection: Axis.horizontal,
-        physics: const BouncingScrollPhysics(),
+        physics: const ClampingScrollPhysics(),
         itemCount: _tabs.length,
         separatorBuilder: (_, __) => const SizedBox.shrink(),
         itemBuilder: (context, index) => tabs[index],
@@ -972,7 +1042,7 @@ class _PromoBannerSliderState extends State<_PromoBannerSlider> {
                             vertical: data.sy(6),
                           ),
                           decoration: BoxDecoration(
-                          gradient: AppColors.primaryGrGradient,
+                            gradient: AppColors.primaryGrGradient,
                             borderRadius: BorderRadius.circular(data.sr(8)),
                           ),
                           child: Text(
@@ -1017,7 +1087,7 @@ class _TabChip extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return SizedBox(
-      width: data.sx(90).clamp(84.0, 94.0),
+      width: data.sx(98).clamp(92.0, 106.0),
       child: Column(
         children: [
           InkWell(
@@ -1040,8 +1110,9 @@ class _TabChip extends StatelessWidget {
                       ? Image.asset(
                           pngAsset!,
                           fit: BoxFit.contain,
-                          color:
-                              selected ? Colors.white : const Color(0xFF4B8F6F),
+                          color: selected
+                              ? Colors.white
+                              : const Color(0xFF4B8F6F),
                           colorBlendMode: BlendMode.srcIn,
                           errorBuilder: (context, error, stackTrace) {
                             return SvgPicture.asset(
@@ -1069,16 +1140,22 @@ class _TabChip extends StatelessWidget {
             ),
           ),
           SizedBox(height: data.sy(6)),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              color: const Color(0xFF202020),
-              fontSize: data.sp(10).clamp(9.0, 11.0),
-              fontWeight: FontWeight.w500,
+          SizedBox(
+            height: data.sy(28).clamp(24.0, 32.0),
+            child: Center(
+              child: Text(
+                label,
+                maxLines: 2,
+                softWrap: true,
+                overflow: TextOverflow.visible,
+                style: TextStyle(
+                  color: const Color(0xFF202020),
+                  fontSize: data.sp(10).clamp(9.0, 11.0),
+                  fontWeight: FontWeight.w500,
+                ),
+                textAlign: TextAlign.center,
+              ),
             ),
-            textAlign: TextAlign.center,
           ),
         ],
       ),
@@ -1271,36 +1348,36 @@ class _EstimatorCardState extends State<_EstimatorCard> {
       },
       borderRadius: BorderRadius.circular(data.sr(10)),
       child: Container(
-      height: data.sy(40).clamp(36.0, 44.0),
-      decoration: BoxDecoration(
-        gradient: AppColors.primaryGrGradient,
-        borderRadius: BorderRadius.circular(data.sr(10)),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primaryGrStart.withOpacity(0.3),
-            blurRadius: 12,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SvgPicture.asset(
-            'assets/images/home_owner_lets_calculate_icon.svg',
-            height: data.sr(18),
-          ),
-          SizedBox(width: data.sx(10)),
-          Text(
-            'Let’s Calculate',
-            style: TextStyle(
-              color: Colors.white,
-              fontWeight: FontWeight.w600,
-              fontSize: data.sp(16).clamp(14.0, 16.0),
+        height: data.sy(40).clamp(36.0, 44.0),
+        decoration: BoxDecoration(
+          gradient: AppColors.primaryGrGradient,
+          borderRadius: BorderRadius.circular(data.sr(10)),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primaryGrStart.withOpacity(0.3),
+              blurRadius: 12,
+              offset: const Offset(0, 6),
             ),
-          ),
-        ],
-      ),
+          ],
+        ),
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SvgPicture.asset(
+              'assets/images/home_owner_lets_calculate_icon.svg',
+              height: data.sr(18),
+            ),
+            SizedBox(width: data.sx(10)),
+            Text(
+              'Let’s Calculate',
+              style: TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.w600,
+                fontSize: data.sp(16).clamp(14.0, 16.0),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -1309,109 +1386,106 @@ class _EstimatorCardState extends State<_EstimatorCard> {
 class _EstimateListTile extends StatelessWidget {
   const _EstimateListTile({
     required this.data,
+    required this.designId,
     required this.title,
     required this.dateText,
   });
 
   final ResponsivePageData data;
+  final String designId;
   final String title;
   final String dateText;
 
   @override
   Widget build(BuildContext context) {
+    final isBuildingType =
+        title.toLowerCase().contains('residential') ||
+        title.toLowerCase().contains('commercial');
     return Container(
-      padding: EdgeInsets.fromLTRB(
-        data.sx(10).clamp(8.0, 12.0),
-        data.sy(8).clamp(6.0, 10.0),
-        data.sx(10).clamp(8.0, 12.0),
-        data.sy(8).clamp(6.0, 10.0),
-      ),
+      padding: EdgeInsets.all(data.sr(13)),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(data.sr(12)),
+        borderRadius: BorderRadius.circular(data.sr(14)),
+        border: Border.all(color: const Color(0xFFE5E7EB)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Row(
         children: [
-          Row(
-            children: [
-              Container(
-                width: data.sr(36).clamp(32.0, 40.0),
-                height: data.sr(36).clamp(32.0, 40.0),
-                decoration: const BoxDecoration(
-                  color: Color(0xFFE8EEEC),
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.home_work_outlined,
-                  color: AppColors.primaryGrStart,
-                  size: data.sr(20).clamp(16.0, 22.0),
-                ),
-              ),
-              SizedBox(width: data.sx(8)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    const SizedBox.shrink(),
-                  ],
-                ),
-              ),
-              SizedBox(width: data.sx(8)),
-              Text(
-                dateText,
-                style: TextStyle(
-                  fontWeight: FontWeight.w400,
-                  fontSize: data.sp(9).clamp(8.0, 10.0),
-                  color: AppColors.primaryGrStart.withOpacity(0.7),
-                ),
-              ),
-            ],
+          Container(
+            width: data.sr(48),
+            height: data.sr(48),
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0F5F3),
+              borderRadius: BorderRadius.circular(data.sr(10)),
+            ),
+            child: Icon(
+              isBuildingType ? Icons.apartment_outlined : Icons.folder_rounded,
+              color: const Color(0xFF4C8F70),
+              size: data.sr(22),
+            ),
           ),
-          const Spacer(),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
+          SizedBox(width: data.sx(12)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
                   title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
+                    color: const Color(0xFF4A5565),
+                    fontSize: data.sp(14).clamp(12.0, 14.0),
                     fontWeight: FontWeight.w600,
-                    fontSize: data.sp(13).clamp(11.0, 14.0),
-                    color: const Color(0xFF101010),
                   ),
                 ),
-              ),
-              SizedBox(width: data.sx(8)),
-              Container(
-                width: data.sx(76).clamp(70.0, 88.0),
-                height: data.sy(30).clamp(28.0, 34.0),
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGrGradient,
-                  borderRadius: BorderRadius.circular(data.sr(10)),
+                SizedBox(height: data.sy(2)),
+                Text(
+                  dateText,
+                  style: TextStyle(
+                    color: const Color(0xFF6A7282),
+                    fontSize: data.sp(10).clamp(9.0, 10.0),
+                    fontWeight: FontWeight.w400,
+                  ),
                 ),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.remove_red_eye_outlined,
+              ],
+            ),
+          ),
+          InkWell(
+            onTap: () => Navigator.of(context).pushNamed(
+              AppRouter.homeOwnerEstimatePreview,
+              arguments: {
+                'designId': designId,
+                'title': title,
+                'dateText': dateText,
+              },
+            ),
+            borderRadius: BorderRadius.circular(data.sr(8)),
+            child: Container(
+              height: data.sy(30).clamp(28.0, 32.0),
+              padding: EdgeInsets.symmetric(horizontal: data.sx(10)),
+              decoration: BoxDecoration(
+                gradient: AppColors.primaryGrGradient,
+                borderRadius: BorderRadius.circular(data.sr(8)),
+              ),
+              child: Row(
+                children: [
+                  Icon(
+                    Icons.remove_red_eye_outlined,
+                    color: Colors.white,
+                    size: data.sr(14),
+                  ),
+                  SizedBox(width: data.sx(4)),
+                  Text(
+                    'View',
+                    style: TextStyle(
                       color: Colors.white,
-                      size: data.sr(14).clamp(12.0, 16.0),
+                      fontSize: data.sp(12).clamp(10.0, 12.0),
+                      fontWeight: FontWeight.w500,
                     ),
-                    SizedBox(width: data.sx(4)),
-                    Text(
-                      'View',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: data.sp(10).clamp(9.0, 11.0),
-                      ),
-                    ),
-                  ],
-                ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ],
       ),
@@ -1421,129 +1495,12 @@ class _EstimateListTile extends StatelessWidget {
 
 class _EstimateItemData {
   const _EstimateItemData({
+    required this.designId,
     required this.title,
     required this.dateText,
   });
 
+  final String designId;
   final String title;
   final String dateText;
 }
-
-class _BottomNavBar extends StatelessWidget {
-  const _BottomNavBar({required this.data});
-
-  final ResponsivePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: data.sy(64).clamp(58.0, 68.0),
-      padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(data.sr(16))),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _NavItem(
-            svgAsset: 'assets/images/bottom_nav_home_icon.svg',
-            label: 'Home',
-            active: true,
-          ),
-          _NavItem(
-            svgAsset: 'assets/images/bottom_nav_estimates_icon.svg',
-            label: 'Estimates',
-            onTap: () => Navigator.of(context).pushNamed(
-              AppRouter.homeOwnerEstimates,
-            ),
-          ),
-          _NavItem(
-            svgAsset: 'assets/images/bottom_nav_projects_icon.svg',
-            label: 'Projects',
-            onTap: () => Navigator.of(context).pushNamed(
-              AppRouter.homeOwnerProjects,
-            ),
-          ),
-          _NavItem(
-            svgAsset: 'assets/images/bottom_nav_notification_icon.svg',
-            label: 'Notification',
-            onTap: () => Navigator.of(context).pushNamed(
-              AppRouter.homeOwnerNotification,
-            ),
-          ),
-          _NavItem(
-            svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
-            label: 'Profile',
-            onTap: () => Navigator.of(context).pushNamed(
-              AppRouter.homeOwnerProfile,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _NavItem extends StatelessWidget {
-  const _NavItem({
-    required this.svgAsset,
-    required this.label,
-    this.active = false,
-    this.onTap,
-  });
-
-  final String svgAsset;
-  final String label;
-  final bool active;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 20,
-            height: 20,
-            child: label == 'Profile'
-                ? Icon(
-                    active ? Icons.person : Icons.person_outline,
-                    size: 20,
-                    color: active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-                  )
-                : label == 'Notification'
-                ? Icon(
-                    active
-                        ? Icons.notifications
-                        : Icons.notifications_none_outlined,
-                    size: 20,
-                    color: active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-                  )
-                : SvgPicture.asset(
-                    svgAsset,
-                    fit: BoxFit.contain,
-                    colorFilter: ColorFilter.mode(
-                      active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-                      BlendMode.srcIn,
-                    ),
-                  ),
-          ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 9,
-              color: active ? AppColors.primaryGrStart : const Color(0xFF9A9A9A),
-              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
