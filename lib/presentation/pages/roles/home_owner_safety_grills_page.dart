@@ -1,6 +1,6 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/navigation/route_args.dart';
-import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -18,23 +18,24 @@ class HomeOwnerSafetyGrillsPage extends StatefulWidget {
 
 class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
   int? _selectedStyleIndex;
+  bool _isNavigating = false;
 
-  static const _styles = [
+  static final _styles = [
     _FrontElevationStyle(
-      label: 'Italian',
-      imageAsset: 'assets/images/front_elevation_italian.png',
+      label: HomeOwnerCategoryMap.frontElevationItalian.label,
+      imageAsset: HomeOwnerCategoryMap.frontElevationItalian.imageAsset!,
     ),
     _FrontElevationStyle(
-      label: 'Spanish',
-      imageAsset: 'assets/images/front_elevation_spanish.png',
+      label: HomeOwnerCategoryMap.frontElevationSpanish.label,
+      imageAsset: HomeOwnerCategoryMap.frontElevationSpanish.imageAsset!,
     ),
     _FrontElevationStyle(
-      label: 'Victorian',
-      imageAsset: 'assets/images/front_elevation_victorian.png',
+      label: HomeOwnerCategoryMap.frontElevationVictorian.label,
+      imageAsset: HomeOwnerCategoryMap.frontElevationVictorian.imageAsset!,
     ),
     _FrontElevationStyle(
-      label: 'Straight',
-      imageAsset: 'assets/images/front_elevation_straight.png',
+      label: HomeOwnerCategoryMap.frontElevationStraight.label,
+      imageAsset: HomeOwnerCategoryMap.frontElevationStraight.imageAsset!,
     ),
   ];
 
@@ -64,6 +65,7 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
       builder: (context, data) {
         final footerHeight = data.sy(64).clamp(58.0, 68.0);
         final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
+        final increasedCardHeight = data.sy(190).clamp(188.0, 216.0);
         return Stack(
           children: [
             SingleChildScrollView(
@@ -104,59 +106,73 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
                   SizedBox(height: data.sy(21)),
                   ...List.generate(_styles.length, (index) {
                     final style = _styles[index];
-                    final selected = index == _selectedStyleIndex;
+                    final selected = _selectedStyleIndex == index;
                     return Padding(
                       padding: EdgeInsets.only(
                         bottom: index == _styles.length - 1 ? 0 : data.sy(14),
                       ),
                       child: InkWell(
                         borderRadius: BorderRadius.circular(data.sr(16)),
-                        onTap: () {
-                          if (!isProgressFlow) {
-                            Navigator.of(context).pushNamed(
-                              AppRouter.homeOwnerSafetyGrillsStyle,
-                              arguments: args,
-                            );
-                            return;
-                          }
-                          setState(() => _selectedStyleIndex = index);
-                        },
+                        onTap: () => _onFrontElevationTap(
+                          selectedIndex: index,
+                          selectedStyle: style.label,
+                          args: args,
+                        ),
                         child: Container(
-                          height: data.sy(128).clamp(118.0, 134.0),
+                          height: increasedCardHeight,
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(data.sr(16)),
                             border: selected
-                                ? Border.all(color: Colors.white, width: 1.5)
+                                ? Border.all(
+                                    color: const Color(0xFFD3D7DC),
+                                    width: 2,
+                                  )
                                 : null,
-                            boxShadow: selected
-                                ? const [
-                                    BoxShadow(
-                                      color: Color(0x40000000),
-                                      blurRadius: 4,
-                                      offset: Offset(0, 2),
-                                    ),
-                                  ]
-                                : null,
+                            boxShadow: [
+                              BoxShadow(
+                                color: selected
+                                    ? const Color(0x33000000)
+                                    : const Color(0x22000000),
+                                blurRadius: selected ? 16 : 4,
+                                spreadRadius: selected ? 1 : 0,
+                                offset: const Offset(0, 2),
+                              ),
+                            ],
                             image: DecorationImage(
                               image: AssetImage(style.imageAsset),
                               fit: BoxFit.cover,
                             ),
                           ),
-                          child: Align(
-                            alignment: Alignment.bottomLeft,
-                            child: Padding(
-                              padding: EdgeInsets.fromLTRB(
-                                data.sx(10),
-                                0,
-                                data.sx(10),
-                                data.sy(8),
-                              ),
-                              child: Text(
-                                style.label,
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontSize: data.sp(14).clamp(12.0, 14.0),
-                                  fontWeight: FontWeight.w500,
+                          child: Container(
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(data.sr(16)),
+                              gradient: selected
+                                  ? LinearGradient(
+                                      begin: Alignment.topCenter,
+                                      end: Alignment.bottomCenter,
+                                      colors: const [
+                                        Color(0x14000000),
+                                        Color(0x24000000),
+                                      ],
+                                    )
+                                  : null,
+                            ),
+                            child: Align(
+                              alignment: Alignment.bottomLeft,
+                              child: Padding(
+                                padding: EdgeInsets.fromLTRB(
+                                  data.sx(10),
+                                  0,
+                                  data.sx(10),
+                                  data.sy(8),
+                                ),
+                                child: Text(
+                                  style.label,
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                                    fontWeight: FontWeight.w500,
+                                  ),
                                 ),
                               ),
                             ),
@@ -222,7 +238,6 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
 
   Widget _buildFooter(ResponsivePageData data) {
     final navHeight = data.sy(64).clamp(58.0, 68.0);
-    final isNextEnabled = _selectedStyleIndex != null;
     return Container(
       height: navHeight,
       decoration: BoxDecoration(
@@ -234,51 +249,31 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
         boxShadow: const [BoxShadow(color: Color(0x266E6BE8), blurRadius: 15)],
       ),
       padding: EdgeInsets.only(left: data.sx(25), right: data.sx(12)),
-      child: Row(
-        children: [
-          _ProgressStepper(data: data, activeStep: 0),
-          const Spacer(),
-          SizedBox(
-            width: data.sx(155).clamp(140.0, 155.0),
-            height: data.sy(46).clamp(42.0, 46.0),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: isNextEnabled ? AppColors.primaryGrGradient : null,
-                color: isNextEnabled ? null : const Color(0xFFAAB2B7),
-                borderRadius: BorderRadius.circular(data.sr(12)),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(data.sr(12)),
-                onTap: isNextEnabled
-                    ? () {
-                        final routeArgs = ModalRoute.of(
-                          context,
-                        )?.settings.arguments;
-                        final args = routeArgs is Map<String, dynamic>
-                            ? routeArgs
-                            : const <String, dynamic>{};
-                        Navigator.of(context).pushNamed(
-                          AppRouter.homeOwnerSafetyGrillsStyle,
-                          arguments: args,
-                        );
-                      }
-                    : null,
-                child: Center(
-                  child: Text(
-                    'Next',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(14).clamp(13.0, 14.0),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+      child: Row(children: [_ProgressStepper(data: data, activeStep: 0)]),
     );
+  }
+
+  Future<void> _onFrontElevationTap({
+    required int selectedIndex,
+    required String selectedStyle,
+    required Map<String, dynamic> args,
+  }) async {
+    if (_isNavigating) return;
+    setState(() {
+      _selectedStyleIndex = selectedIndex;
+      _isNavigating = true;
+    });
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    if (!mounted) return;
+    await Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerSafetyGrillsStyle,
+      arguments: {...args, 'frontElevationStyle': selectedStyle},
+    );
+    if (!mounted) return;
+    setState(() {
+      _isNavigating = false;
+      _selectedStyleIndex = null;
+    });
   }
 }
 

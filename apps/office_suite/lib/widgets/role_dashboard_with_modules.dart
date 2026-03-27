@@ -1,0 +1,217 @@
+import 'package:flutter/material.dart';
+import 'package:office_suite/widgets/dashboard_scaffold.dart';
+import 'package:office_suite/constants/module_nav.dart';
+import 'package:office_suite/modules/leads/screens/leads_screen.dart';
+import 'package:office_suite/modules/tasks/screens/tasks_screen.dart';
+import 'package:office_suite/modules/vendors/screens/vendors_screen.dart';
+import 'package:office_suite/modules/vetting_requests/screens/vetting_requests_screen.dart';
+import 'package:office_suite/modules/reports/screens/reports_screen.dart';
+import 'package:office_suite/modules/tickets/screens/tickets_screen.dart';
+import 'package:office_suite/modules/attendance/screens/attendance_screen.dart';
+import 'package:office_suite/modules/attendance/screens/salary_logs_screen.dart';
+import 'package:office_suite/modules/users/screens/users_screen.dart';
+import 'package:office_suite/screens/vetting_form_screen.dart';
+import 'package:office_suite/modules/messaging/screens/messaging_screen.dart';
+import 'package:office_suite/modules/hr_reach/screens/hr_reach_screen.dart';
+import 'package:office_suite/screens/cx_vetting_task_screen.dart';
+import 'package:office_suite/screens/finance_ledger_screen.dart';
+import 'package:office_suite/screens/finance_payments_tracker_screen.dart';
+import 'package:office_suite/modules/vetting_requests/screens/vetting_charges_screen.dart';
+import 'package:office_suite/modules/bid_eye/screens/bid_eye_screen.dart';
+import 'package:office_suite/modules/integrations/screens/api_connections_screen.dart';
+import 'package:office_suite/modules/projects/screens/projects_screen.dart';
+import 'package:office_suite/modules/office_timing/screens/office_timing_screen.dart';
+import 'package:office_suite/modules/payslip/screens/payslip_screen.dart';
+
+/// Dashboard with drawer navigation to modules. Shows home view or selected module.
+class RoleDashboardWithModules extends StatefulWidget {
+  const RoleDashboardWithModules({
+    super.key,
+    required this.title,
+    required this.icon,
+    required this.subtitle,
+    this.capabilities,
+    required this.role,
+    this.homeBuilder,
+  });
+
+  final String title;
+  final IconData icon;
+  final String subtitle;
+  final List<String>? capabilities;
+  final String role;
+  /// Optional custom home builder for role-specific dashboards.
+  /// If null, a generic capabilities view is shown.
+  final Widget Function(BuildContext context, String role)? homeBuilder;
+
+  /// Opens a module route inside the current dashboard shell.
+  static bool openModule(BuildContext context, String route) {
+    final scope =
+        context.dependOnInheritedWidgetOfExactType<_RoleDashboardScope>();
+    if (scope == null) return false;
+    scope.onSelect(route);
+    return true;
+  }
+
+  @override
+  State<RoleDashboardWithModules> createState() => _RoleDashboardWithModulesState();
+}
+
+class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
+  String? _selectedRoute;
+
+  List<ModuleNavItem> get _modules => modulesForRole(widget.role);
+
+  Widget _buildModuleScreen(String route) {
+    final role = widget.role;
+    switch (route) {
+      case routeUsers:
+        return UsersScreen(viewerRole: role);
+      case routeLeads:
+        if (role.toLowerCase() == 'fse') {
+          // FSE should work from tasks only.
+          return TasksScreen(role: role, filterByAssigned: true);
+        }
+        return LeadsScreen(role: role, filterByAssigned: false);
+      case routeTasks:
+        final filterByAssigned = role.toLowerCase() == 'fse';
+        return TasksScreen(role: role, filterByAssigned: filterByAssigned);
+      case routeVendors:
+        return const VendorsScreen();
+      case routeVettingRequests:
+        final filterByAssigned = role.toLowerCase() == 'vettingofficer';
+        return VettingRequestsScreen(filterByAssigned: filterByAssigned);
+      case routeReports:
+        return const ReportsScreen();
+      case routeTickets:
+        return const TicketsScreen();
+      case routeAttendance:
+        return AttendanceScreen(role: role);
+      case routeSalaryLogs:
+        return SalaryLogsScreen(role: role);
+      case routeVettingForm:
+        return const VettingFormScreen();
+      case routeVettingSubmissions:
+        return const VettingFormSubmissionsScreen();
+      case routeMessaging:
+        return MessagingScreen(role: role);
+      case routeReachHr:
+        return HrReachScreen(role: role);
+      case routeCxVettingTask:
+        return const CxVettingTaskScreen();
+      case routeFinanceLedger:
+        return const FinanceLedgerScreen();
+      case routeFinancePayments:
+        return const FinancePaymentsTrackerScreen();
+      case routeVettingCharges:
+        return const VettingChargesScreen();
+      case routeBidEye:
+        return const BidEyeScreen();
+      case routeProjects:
+        return const ProjectsScreen();
+      case routeOfficeTiming:
+        return const OfficeTimingScreen();
+      case routeApiConnections:
+        return const ApiConnectionsScreen();
+      case routePayslip:
+        return const PayslipScreen();
+      default:
+        return _buildHomeView();
+    }
+  }
+
+  Widget _buildHomeView() {
+    if (widget.homeBuilder != null) {
+      return widget.homeBuilder!(context, widget.role);
+    }
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Icon(widget.icon, size: 80, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(height: 16),
+            Text(
+              widget.title,
+              style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 6),
+            Text(
+              widget.subtitle,
+              style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.grey[700]),
+              textAlign: TextAlign.center,
+            ),
+            if (widget.capabilities != null && widget.capabilities!.isNotEmpty) ...[
+              const SizedBox(height: 24),
+              Text(
+                'Access & capabilities',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+              ),
+              const SizedBox(height: 8),
+              ...widget.capabilities!.map(
+                (c) => Padding(
+                  padding: const EdgeInsets.only(bottom: 6),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('• ', style: TextStyle(color: Theme.of(context).colorScheme.primary)),
+                      Expanded(child: Text(c, style: const TextStyle(height: 1.3))),
+                    ],
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 24),
+            Text(
+              'Use the menu to access modules.',
+              style: TextStyle(color: Colors.grey[600]),
+              textAlign: TextAlign.center,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _handleModuleSelected(String route) {
+    setState(() {
+      _selectedRoute = (route == '__home__') ? null : route;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return _RoleDashboardScope(
+      onSelect: _handleModuleSelected,
+      child: DashboardScaffold(
+        title: widget.title,
+        icon: widget.icon,
+        subtitle: widget.subtitle,
+        capabilities: widget.capabilities,
+        role: widget.role,
+        modules: _modules,
+        selectedRoute: _selectedRoute,
+        onModuleSelected: _handleModuleSelected,
+        child: _selectedRoute != null
+            ? _buildModuleScreen(_selectedRoute!)
+            : _buildHomeView(),
+      ),
+    );
+  }
+}
+
+class _RoleDashboardScope extends InheritedWidget {
+  const _RoleDashboardScope({
+    required super.child,
+    required this.onSelect,
+  });
+
+  final void Function(String route) onSelect;
+
+  @override
+  bool updateShouldNotify(covariant _RoleDashboardScope oldWidget) =>
+      oldWidget.onSelect != onSelect;
+}

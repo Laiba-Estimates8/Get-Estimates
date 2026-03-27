@@ -399,7 +399,7 @@ class _HomeOwnerEstimatePreviewPageState
               child: Image.asset(
                 previewAsset,
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) =>
+                errorBuilder: (_, _, _) =>
                     Image.asset(_fallbackPreviewAsset, fit: BoxFit.cover),
               ),
             ),

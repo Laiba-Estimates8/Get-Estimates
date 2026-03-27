@@ -74,8 +74,7 @@ class HomeOwnerNotificationPage extends StatelessWidget {
                     child: ListView.separated(
                       physics: const ClampingScrollPhysics(),
                       itemCount: _items.length,
-                      separatorBuilder: (_, __) =>
-                          SizedBox(height: data.sy(20)),
+                      separatorBuilder: (_, _) => SizedBox(height: data.sy(20)),
                       itemBuilder: (context, index) =>
                           _NotificationCard(data: data, item: _items[index]),
                     ),
@@ -168,7 +167,7 @@ class _NotificationCard extends StatelessWidget {
       height: data.sy(100).clamp(92.0, 108.0),
       padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.7),
+        color: Color.fromRGBO(255, 255, 255, 0.7),
         borderRadius: BorderRadius.circular(data.sr(20)),
       ),
       child: Row(

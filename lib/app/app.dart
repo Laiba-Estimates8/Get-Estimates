@@ -47,7 +47,7 @@ class MyApp extends StatelessWidget {
           supportedLocales: AppLocalizations.supportedLocales,
           // Keep debug builds on the working flow for faster QA.
           initialRoute: kDebugMode
-              ? AppRouter.homeOwnerInterface
+              ? AppRouter.fabricatorInterface
               : AppRouter.splash,
           onGenerateRoute: AppRouter.onGenerateRoute,
         );

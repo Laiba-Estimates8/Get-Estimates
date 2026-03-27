@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "420021739984",
+    "project_id": "get-estimates-pk",
+    "storage_bucket": "get-estimates-pk.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:420021739984:android:3cab626fc4f33f4d1a99d5",
+        "android_client_info": {
+          "package_name": "app.getestimates.fb"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaxQyAxrcZSpvvB0m9o8Kt-EpeZa1rdgw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:420021739984:android:1d43ca7340efb16a1a99d5",
+        "android_client_info": {
+          "package_name": "app.getestimates.hw"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBaxQyAxrcZSpvvB0m9o8Kt-EpeZa1rdgw"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

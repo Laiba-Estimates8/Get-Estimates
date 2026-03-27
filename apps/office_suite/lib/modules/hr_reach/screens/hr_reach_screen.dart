@@ -1,0 +1,739 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:office_suite/models/chat_models.dart';
+import 'package:office_suite/services/auth_service.dart';
+import 'package:office_suite/services/messaging_service.dart';
+import 'package:office_suite/theme/app_theme.dart';
+import 'package:office_suite/theme/breakpoints.dart';
+import 'package:office_suite/modules/messaging/widgets/chat_ui.dart';
+import 'package:intl/intl.dart';
+
+const _kHrColor = Color(0xFF7C3AED);
+
+class HrReachScreen extends StatefulWidget {
+  const HrReachScreen({super.key, required this.role});
+  final String role;
+
+  @override
+  State<HrReachScreen> createState() => _HrReachScreenState();
+}
+
+class _HrReachScreenState extends State<HrReachScreen>
+    with SingleTickerProviderStateMixin {
+  final _messaging   = MessagingService();
+  final _auth        = AuthService();
+  final _messageCtrl = TextEditingController();
+
+  bool _sending = false;
+  ChatThreadModel? _selected;
+
+  late TabController _tabCtrl;
+  final _dateFmt = DateFormat('d MMM');
+  final _timeFmt = DateFormat('hh:mm a');
+
+  String get _uid  => _auth.currentUser?.uid ?? '';
+  bool   get _isHr => widget.role.trim().toLowerCase() == 'hr';
+
+  @override
+  void initState() {
+    super.initState();
+    _tabCtrl = TabController(length: _isHr ? 3 : 2, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tabCtrl.dispose();
+    _messageCtrl.dispose();
+    super.dispose();
+  }
+
+  // ── Actions ──────────────────────────────────────────────────────────────
+
+  Future<void> _newHrRequest() async {
+    final ctrl = TextEditingController();
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) => Dialog(
+        backgroundColor: Colors.transparent,
+        insetPadding:
+            const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 480),
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(20),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(20, 16, 8, 0),
+                  child: Row(
+                    children: [
+                      const Expanded(
+                          child: Text('Reach HR', style: AppText.h2)),
+                      IconButton(
+                          icon: const Icon(Icons.close),
+                          onPressed: () => Navigator.pop(ctx)),
+                    ],
+                  ),
+                ),
+                const Divider(height: 1),
+                Padding(
+                  padding: const EdgeInsets.all(20),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Container(
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: _kHrColor.withValues(alpha: 0.06),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                              color: _kHrColor.withValues(alpha: 0.2)),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.support_agent_outlined,
+                                color: _kHrColor, size: 20),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(
+                                'Your request will be seen by the HR team and assigned to an HR representative.',
+                                style: AppText.bodySmall
+                                    .copyWith(color: _kHrColor),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      TextField(
+                        controller: ctrl,
+                        maxLines: 5,
+                        decoration: const InputDecoration(
+                          labelText: 'Your Message',
+                          hintText: 'Describe your HR request…',
+                          alignLabelWithHint: true,
+                        ),
+                      ),
+                      const SizedBox(height: 14),
+                      FilledButton.icon(
+                        onPressed: () async {
+                          final text = ctrl.text.trim();
+                          if (text.isEmpty) return;
+                          try {
+                            final user = await FirebaseFirestore.instance
+                                .collection('users').doc(_uid).get();
+                            await _messaging.createHrThread(
+                              requesterId:   _uid,
+                              requesterRole: widget.role,
+                              requesterName:
+                                  (user.data()?['name'] ?? _uid)
+                                      .toString(),
+                              firstMessage: text,
+                            );
+                            if (ctx.mounted) Navigator.pop(ctx);
+                          } catch (e) {
+                            if (ctx.mounted) {
+                              ScaffoldMessenger.of(ctx).showSnackBar(
+                                  SnackBar(content: Text('$e')));
+                            }
+                          }
+                        },
+                        icon: const Icon(Icons.send_rounded, size: 16),
+                        label: const Text('Submit Request'),
+                        style: FilledButton.styleFrom(
+                            backgroundColor: _kHrColor),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> _claim(ChatThreadModel thread) async {
+    try {
+      final user = await FirebaseFirestore.instance
+          .collection('users').doc(_uid).get();
+      final hrName = (user.data()?['name'] ?? _uid).toString();
+      await _messaging.claimHrThread(
+          threadId: thread.id, hrId: _uid, hrName: hrName);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _close(ChatThreadModel thread) async {
+    try {
+      await _messaging.closeHrThread(threadId: thread.id, hrId: _uid);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Thread closed')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _sendText() async {
+    final thread = _selected;
+    if (thread == null || _sending) return;
+    final text = _messageCtrl.text.trim();
+    if (text.isEmpty) return;
+    setState(() => _sending = true);
+    try {
+      await _messaging.sendHrText(
+        threadId:   thread.id,
+        senderId:   _uid,
+        senderRole: widget.role,
+        text:       text,
+      );
+      _messageCtrl.clear();
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  Future<void> _sendMedia() async {
+    final thread = _selected;
+    if (thread == null || _sending) return;
+    final pick = await FilePicker.platform.pickFiles(
+      type: FileType.custom,
+      allowedExtensions: const [
+        'jpg', 'jpeg', 'png', 'webp', 'mp4', 'mov', 'webm'
+      ],
+      withData: true,
+    );
+    if (pick == null || pick.files.isEmpty) return;
+    final file  = pick.files.first;
+    final bytes = file.bytes;
+    if (bytes == null) return;
+    if (bytes.length > MessagingService.maxMediaBytes) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('File exceeds 10MB limit.')));
+      return;
+    }
+    final ext     = (file.extension ?? '').toLowerCase();
+    final isVideo = {'mp4', 'mov', 'webm'}.contains(ext);
+    final mime    = isVideo ? 'video/$ext' : 'image/$ext';
+    setState(() => _sending = true);
+    try {
+      await _messaging.sendHrMedia(
+        threadId:   thread.id,
+        senderId:   _uid,
+        senderRole: widget.role,
+        bytes:      bytes,
+        fileName:   file.name,
+        mimeType:   mime,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+          .showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _sending = false);
+    }
+  }
+
+  // ── Layout ────────────────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    final compact = AppBreakpoints.of(context) != ScreenTier.expanded;
+
+    if (compact) {
+      return _selected != null
+          ? _buildChatPanel()
+          : _buildThreadColumn();
+    }
+    return Row(
+      children: [
+        SizedBox(width: 340, child: _buildThreadColumn()),
+        const VerticalDivider(width: 1, thickness: 1),
+        Expanded(
+          child: _selected == null
+              ? _buildEmptyState()
+              : _buildChatPanel(),
+        ),
+      ],
+    );
+  }
+
+  // ── Thread column ─────────────────────────────────────────────────────────
+
+  Widget _buildThreadColumn() {
+    final stream = _isHr
+        ? _messaging.streamHrInboxForHr(_uid)
+        : _messaging.streamHrThreadsForRequester(_uid);
+
+    return Container(
+      color: kMsgBg,
+      child: Column(
+        children: [
+          // Header
+          Container(
+            color: AppColors.surface,
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: _kHrColor.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: const Icon(Icons.support_agent_outlined,
+                      size: 18, color: _kHrColor),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        _isHr ? 'HR Request Inbox' : 'Reach HR',
+                        style: AppText.h3,
+                      ),
+                      Text(
+                        _isHr
+                            ? 'Employee support requests'
+                            : 'Contact HR for support',
+                        style: AppText.label
+                            .copyWith(color: AppColors.textSecondary),
+                      ),
+                    ],
+                  ),
+                ),
+                if (!_isHr && _messaging.canCreateReachHr(widget.role))
+                  GestureDetector(
+                    onTap: _newHrRequest,
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      decoration: BoxDecoration(
+                        color: _kHrColor,
+                        borderRadius: BorderRadius.circular(19),
+                      ),
+                      child: const Icon(Icons.add,
+                          size: 18, color: Colors.white),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+
+          // Tabs
+          Container(
+            color: AppColors.surface,
+            child: TabBar(
+              controller: _tabCtrl,
+              labelColor: _kHrColor,
+              unselectedLabelColor: AppColors.textSecondary,
+              indicatorColor: _kHrColor,
+              indicatorWeight: 2.5,
+              isScrollable: true,
+              labelStyle: AppText.bodySmall
+                  .copyWith(fontWeight: FontWeight.w700),
+              tabs: _isHr
+                  ? const [
+                      Tab(text: 'Inbox'),
+                      Tab(text: 'Active'),
+                      Tab(text: 'Closed'),
+                    ]
+                  : const [
+                      Tab(text: 'My Requests'),
+                      Tab(text: 'Closed'),
+                    ],
+            ),
+          ),
+
+          // List
+          Expanded(
+            child: StreamBuilder<List<ChatThreadModel>>(
+              stream: stream,
+              builder: (context, snap) {
+                if (snap.hasError) {
+                  return Center(
+                    child: Text('Error: ${snap.error}',
+                        style: AppText.bodySmall
+                            .copyWith(color: AppColors.error)),
+                  );
+                }
+                final all = snap.data ?? const <ChatThreadModel>[];
+
+                List<ChatThreadModel> tabData(int i) {
+                  if (_isHr) {
+                    switch (i) {
+                      case 0:
+                        return all
+                            .where((t) =>
+                                t.status == HrThreadStatus.open &&
+                                t.assignedHrId == null)
+                            .toList();
+                      case 1:
+                        return all
+                            .where((t) =>
+                                t.assignedHrId == _uid &&
+                                t.status != HrThreadStatus.closed)
+                            .toList();
+                      case 2:
+                        return all
+                            .where(
+                                (t) => t.status == HrThreadStatus.closed)
+                            .toList();
+                    }
+                  } else {
+                    switch (i) {
+                      case 0:
+                        return all
+                            .where(
+                                (t) => t.status != HrThreadStatus.closed)
+                            .toList();
+                      case 1:
+                        return all
+                            .where(
+                                (t) => t.status == HrThreadStatus.closed)
+                            .toList();
+                    }
+                  }
+                  return all;
+                }
+
+                final count = _isHr ? 3 : 2;
+                return TabBarView(
+                  controller: _tabCtrl,
+                  children: List.generate(count, (idx) {
+                    final items = tabData(idx);
+                    if (items.isEmpty) {
+                      return const Center(
+                          child: Text('No threads',
+                              style: AppText.bodySmall));
+                    }
+                    return ListView.builder(
+                      itemCount: items.length,
+                      itemBuilder: (context, i) {
+                        final t = items[i];
+                        final claimedByOther = _isHr &&
+                            t.assignedHrId != null &&
+                            t.assignedHrId != _uid;
+
+                        final title = _isHr
+                            ? (t.requesterName?.isNotEmpty == true
+                                ? t.requesterName!
+                                : t.requesterId ?? 'Employee')
+                            : (t.assignedHrName?.isNotEmpty == true
+                                ? 'HR: ${t.assignedHrName}'
+                                : 'Awaiting Assignment');
+                        final role =
+                            _isHr ? (t.requesterRole ?? '') : 'hr';
+                        final unread =
+                            _isHr ? t.unreadHr : t.unreadRequester;
+                        final preview = t.status == HrThreadStatus.closed
+                            ? 'Thread closed'
+                            : (t.lastMessage.isEmpty
+                                ? 'No messages'
+                                : t.lastMessage);
+
+                        Widget? trailingWidget;
+                        if (_isHr &&
+                            !claimedByOther &&
+                            t.assignedHrId == null &&
+                            t.status != HrThreadStatus.closed) {
+                          trailingWidget = GestureDetector(
+                            onTap: () => _claim(t),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 8, vertical: 3),
+                              decoration: BoxDecoration(
+                                color: _kHrColor.withValues(alpha: 0.1),
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                              child: Text('Claim',
+                                  style: AppText.label.copyWith(
+                                      color: _kHrColor,
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                          );
+                        } else {
+                          trailingWidget = _HrStatusChip(
+                              status: t.status, small: true);
+                        }
+
+                        return ThreadTile(
+                          name:     title,
+                          role:     role,
+                          preview:  preview,
+                          time:     fmtTime(t.updatedAt, _dateFmt),
+                          unread:   unread,
+                          selected: _selected?.id == t.id,
+                          trailing: trailingWidget,
+                          onTap: claimedByOther
+                              ? () {}
+                              : () async {
+                                  setState(() => _selected = t);
+                                  await _messaging.markHrThreadRead(
+                                    threadId: t.id,
+                                    isHr:     _isHr,
+                                    userId:   _uid,
+                                  );
+                                },
+                        );
+                      },
+                    );
+                  }),
+                );
+              },
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Chat panel ────────────────────────────────────────────────────────────
+
+  Widget _buildChatPanel() {
+    final thread = _selected!;
+    final isAssignedHr = _isHr && thread.assignedHrId == _uid;
+    final canWrite = thread.status != HrThreadStatus.closed &&
+        (!_isHr || isAssignedHr);
+    final isCompact = AppBreakpoints.of(context) != ScreenTier.expanded;
+
+    final displayName = _isHr
+        ? (thread.requesterName?.isNotEmpty == true
+            ? thread.requesterName!
+            : thread.requesterId ?? 'Employee')
+        : (thread.assignedHrName?.isNotEmpty == true
+            ? thread.assignedHrName!
+            : 'HR Team');
+    final displayRole = _isHr ? (thread.requesterRole ?? '') : 'hr';
+
+    final trailingActions = <Widget>[
+      if (_isHr &&
+          isAssignedHr &&
+          thread.status != HrThreadStatus.closed)
+        GestureDetector(
+          onTap: () => _close(thread),
+          child: Container(
+            padding: const EdgeInsets.symmetric(
+                horizontal: 12, vertical: 6),
+            decoration: BoxDecoration(
+              color: AppColors.success.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(
+                  color: AppColors.success.withValues(alpha: 0.3)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.check_circle_outline,
+                    size: 14, color: AppColors.success),
+                const SizedBox(width: 4),
+                Text('Close',
+                    style: AppText.bodySmall
+                        .copyWith(color: AppColors.success)),
+              ],
+            ),
+          ),
+        ),
+      const SizedBox(width: 6),
+      _HrStatusChip(status: thread.status),
+    ];
+
+    return Column(
+      children: [
+        ChatHeader(
+          name:        displayName,
+          employeeId:  _isHr ? (thread.requesterRole ?? '') : 'Human Resources',
+          role:        displayRole,
+          avatarColor: roleColor(displayRole),
+          onBack: isCompact
+              ? () => setState(() => _selected = null)
+              : null,
+          trailing: trailingActions,
+        ),
+
+        Expanded(
+          child: Container(
+            color: kMsgBg,
+            child: StreamBuilder<List<ChatMessageModel>>(
+              stream: _messaging.streamHrMessages(thread.id),
+              builder: (context, snap) {
+                final messages = snap.data ?? const <ChatMessageModel>[];
+                if (messages.isEmpty) {
+                  return Center(
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Icon(Icons.support_agent_outlined,
+                            size: 48,
+                            color: AppColors.textHint
+                                .withValues(alpha: 0.4)),
+                        const SizedBox(height: 12),
+                        const Text('No messages yet',
+                            style: AppText.bodySmall),
+                      ],
+                    ),
+                  );
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+                  itemCount: messages.length,
+                  itemBuilder: (context, i) {
+                    final msg  = messages[i];
+                    final prev = i > 0 ? messages[i - 1] : null;
+                    final showDate = prev == null ||
+                        !sameDay(prev.createdAt, msg.createdAt);
+                    final isHrMsg =
+                        msg.senderRole.toLowerCase() == 'hr';
+                    return Column(
+                      children: [
+                        if (showDate)
+                          DateSeparator(date: msg.createdAt),
+                        MessageBubble(
+                          message:   msg,
+                          mine:      msg.senderId == _uid,
+                          timeLabel: _timeFmt.format(msg.createdAt),
+                          peerAvatarColor:
+                              isHrMsg ? _kHrColor : AppColors.primary,
+                          peerAvatarIcon: isHrMsg
+                              ? Icons.support_agent
+                              : Icons.person,
+                        ),
+                      ],
+                    );
+                  },
+                );
+              },
+            ),
+          ),
+        ),
+
+        if (!canWrite)
+          Container(
+            width: double.infinity,
+            color: AppColors.warningSurface,
+            padding: const EdgeInsets.symmetric(
+                vertical: 10, horizontal: 16),
+            child: Row(
+              children: [
+                const Icon(Icons.lock_outline,
+                    size: 14, color: AppColors.warning),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    thread.status == HrThreadStatus.closed
+                        ? 'This HR thread is closed.'
+                        : 'Only the assigned HR can respond.',
+                    style: AppText.bodySmall
+                        .copyWith(color: AppColors.warning),
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+        ChatInputBar(
+          controller: _messageCtrl,
+          sending:    _sending || !canWrite,
+          onSend:     canWrite ? _sendText : () {},
+          onAttach:   canWrite ? _sendMedia : () {},
+        ),
+      ],
+    );
+  }
+
+  Widget _buildEmptyState() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          Container(
+            width: 80,
+            height: 80,
+            decoration: BoxDecoration(
+              color: _kHrColor.withValues(alpha: 0.08),
+              shape: BoxShape.circle,
+            ),
+            child: const Icon(Icons.support_agent_outlined,
+                size: 36, color: _kHrColor),
+          ),
+          const SizedBox(height: 16),
+          Text(_isHr ? 'HR Request Inbox' : 'Reach HR', style: AppText.h2),
+          const SizedBox(height: 6),
+          Text(
+            _isHr
+                ? 'Select a request to respond'
+                : 'Submit a request or select a thread',
+            style: AppText.bodySmall
+                .copyWith(color: AppColors.textSecondary),
+          ),
+          if (!_isHr && _messaging.canCreateReachHr(widget.role)) ...[
+            const SizedBox(height: 20),
+            FilledButton.icon(
+              onPressed: _newHrRequest,
+              icon: const Icon(Icons.add, size: 16),
+              label: const Text('New HR Request'),
+              style: FilledButton.styleFrom(backgroundColor: _kHrColor),
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+// ─── HR Status chip ───────────────────────────────────────────────────────────
+
+class _HrStatusChip extends StatelessWidget {
+  const _HrStatusChip({required this.status, this.small = false});
+  final HrThreadStatus? status;
+  final bool small;
+
+  @override
+  Widget build(BuildContext context) {
+    Color color;
+    String label;
+    switch (status) {
+      case HrThreadStatus.open:
+        color = AppColors.info;    label = 'Open';   break;
+      case HrThreadStatus.claimed:
+        color = AppColors.warning; label = 'Active'; break;
+      case HrThreadStatus.closed:
+        color = AppColors.textHint; label = 'Closed'; break;
+      default:
+        color = AppColors.textHint; label = '—';
+    }
+    return Container(
+      padding: EdgeInsets.symmetric(
+          horizontal: small ? 6 : 8, vertical: small ? 2 : 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(6),
+      ),
+      child: Text(
+        label,
+        style: (small ? AppText.label : AppText.bodySmall)
+            .copyWith(color: color, fontWeight: FontWeight.w700),
+      ),
+    );
+  }
+}
+

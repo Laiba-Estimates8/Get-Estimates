@@ -1,0 +1,118 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    // Primary Firebase Auth UID for Get Estimates admin (always allow admin-panel config writes).
+    function isProjectAdminUid() {
+      return isSignedIn() && request.auth.uid == 's2agUHKHhqgYRK8RVCRP60Axqvk2';
+    }
+
+    function userDoc() {
+      return get(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    function userRole() {
+      return isSignedIn() ? userDoc().data.role : null;
+    }
+
+    function isAdmin() {
+      return userRole() in ['admin', 'super_admin'];
+    }
+
+    function isSupport() {
+      return userRole() == 'support';
+    }
+
+    function isAdminOrSupport() {
+      return isProjectAdminUid() || isAdmin() || isSupport();
+    }
+
+    function isAdminIncludingProjectUid() {
+      return isProjectAdminUid() || isAdmin();
+    }
+
+    // User profiles
+    match /users/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow create: if isSignedIn() && (request.auth.uid == uid || isProjectAdminUid());
+      allow update: if isSignedIn() && (request.auth.uid == uid || isProjectAdminUid());
+      allow delete: if isAdminIncludingProjectUid();
+    }
+
+    // Public gallery. Only admin/support can curate gallery items.
+    match /inspiration_gallery/{itemId} {
+      allow read: if true;
+      allow create, update, delete: if isAdminOrSupport();
+    }
+
+    // Admin product catalog (window uploads, etc.). Homeowner app reads inspiration_gallery only.
+    match /products/{productId} {
+      allow read: if isAdminOrSupport();
+      allow create, update, delete: if isAdminOrSupport();
+    }
+
+    // App configuration documents (category map, etc).
+    match /app_config/{docId} {
+      allow read: if true;
+      allow create: if docId == 'home_owner_categories' &&
+        !exists(/databases/$(database)/documents/app_config/$(docId));
+      allow update, delete: if isAdminOrSupport();
+    }
+
+    // Bids visibility for involved users + admin/support.
+    match /bids/{bidId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        resource.data.customerId == request.auth.uid ||
+        resource.data.vendorId == request.auth.uid
+      );
+      allow create: if isSignedIn();
+      allow update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        resource.data.customerId == request.auth.uid ||
+        resource.data.vendorId == request.auth.uid
+      );
+    }
+
+    // Vetting requests are reviewed in admin panel.
+    // Homeowner/office flows can still write if authenticated; admin/support can read all.
+    match /vetting_requests/{requestId} {
+      allow read: if isSignedIn() && isAdminOrSupport();
+      allow create: if isSignedIn();
+      allow update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        resource.data.createdBy == request.auth.uid ||
+        request.resource.data.createdBy == request.auth.uid
+      );
+    }
+
+    // Support chat threads and messages.
+    match /support_threads/{threadId} {
+      allow read, create, update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        request.auth.uid in resource.data.participants
+      );
+      allow delete: if isAdminIncludingProjectUid();
+    }
+
+    match /support_threads/{threadId}/messages/{messageId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        request.auth.uid in get(/databases/$(database)/documents/support_threads/$(threadId)).data.participants
+      );
+      allow create: if isSignedIn() && (
+        isAdminOrSupport() ||
+        request.auth.uid in get(/databases/$(database)/documents/support_threads/$(threadId)).data.participants
+      );
+      allow update, delete: if isAdminOrSupport();
+    }
+
+    // Default deny for any future collection until rules are defined.
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

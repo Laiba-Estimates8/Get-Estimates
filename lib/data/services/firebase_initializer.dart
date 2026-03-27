@@ -1,32 +1,34 @@
 import 'package:app/firebase_options.dart';
+import 'package:app/data/services/home_owner_category_backend_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 
 class FirebaseInitializer {
-  static bool get _firebaseFeatureEnabled {
-    const enabledInRelease = bool.fromEnvironment(
-      'ENABLE_FIREBASE',
-      defaultValue: false,
-    );
-    const enabledInDebug = bool.fromEnvironment(
-      'ENABLE_FIREBASE_IN_DEBUG',
-      defaultValue: false,
-    );
-    return kReleaseMode ? enabledInRelease : enabledInDebug;
-  }
-
   static bool get isSupportedPlatform =>
-      defaultTargetPlatform != TargetPlatform.windows &&
-      _firebaseFeatureEnabled;
+      defaultTargetPlatform == TargetPlatform.android ||
+      defaultTargetPlatform == TargetPlatform.iOS;
 
   static Future<void> initialize() async {
     if (!isSupportedPlatform) return;
+    if (Firebase.apps.isNotEmpty) return;
 
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
 
-    FlutterError.onError = FirebaseCrashlytics.instance.recordFlutterFatalError;
+    // Keep debug workflow smooth; report fatal errors in profile/release.
+    if (!kDebugMode) {
+      FlutterError.onError =
+          FirebaseCrashlytics.instance.recordFlutterFatalError;
+    }
+
+    // Seed centralized category/tags config for backend if not present yet.
+    try {
+      await HomeOwnerCategoryBackendService().seedDefaultsIfMissing();
+      await HomeOwnerCategoryBackendService().ensureAdminTagManagementBlock();
+    } catch (_) {
+      // Non-blocking: app should continue even if backend seed is denied/unavailable.
+    }
   }
 }

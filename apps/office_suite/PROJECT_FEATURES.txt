@@ -1,0 +1,193 @@
+# CRM Web Project - Feature List
+
+This file lists the major features currently implemented in the web project.
+
+## 1) Platform and Backend
+
+- Flutter web application with responsive layouts for desktop/tablet/mobile.
+- Firebase integration:
+  - Firebase Authentication
+  - Cloud Firestore
+  - Firebase Storage
+  - Firebase Hosting-ready configuration (`firebase.json` present).
+- Centralized app theme and design system (`AppColors`, `AppText`, breakpoints, shared animated cards/components).
+
+## 2) Authentication and Access Control
+
+- Email/password login flow via Firebase Auth.
+- Role-based dashboard routing from `AuthWrapper` in `lib/main.dart`.
+- Role resolution fallback chain:
+  - `users/{uid}` doc
+  - Firestore lookup by email
+  - employeeId lookup from email local-part
+  - inferred role from employeeId prefix as final fallback
+- Auto-create/merge user profile document when needed to avoid blocked login.
+- Auto check-in trigger after successful login (FSE + non-FSE paths).
+
+## 3) Supported Roles and Dashboards
+
+- Super Admin
+- Admin / Operations Manager
+- MA&G / MAG Manager
+- Sales Manager
+- FSE
+- QC
+- Vetting Officer
+- CX
+- HR
+- Finance & Accounts
+
+Each role has:
+- A dedicated dashboard screen
+- Role-scoped module navigation (`modulesForRole` in `lib/constants/module_nav.dart`)
+- A common `DashboardScaffold` shell with adaptive layout behavior.
+
+## 4) Shared Dashboard Shell Features
+
+- Adaptive sidebar/drawer based on screen width.
+- Role-aware module navigation with route-based module rendering.
+- Global top bar actions (messaging, notifications, logout).
+- User avatar in sidebar (with account context).
+- Daily status banner integration (role-filtered visibility).
+- Animated transitions between modules.
+- Bug-report floating action integration.
+
+## 5) Employee Management
+
+- Employee list and search (`UsersScreen`).
+- Create employee account (`CreateUserScreen`):
+  - role selection
+  - auto employeeId generation
+  - salary and credentials setup
+- Activate/deactivate employee status.
+- Copy employee ID and login email helpers.
+
+## 6) Employee Profile Module (Current)
+
+- `EmployeeProfileScreen` with 3 tabs:
+  - Profile
+  - Attendance
+  - Performance
+- Profile tab:
+  - theme-matched hero card
+  - profile picture upload to Firebase Storage
+  - editable profile fields (full name, phone, CNIC, address)
+  - salary editing support for privileged users
+  - employment details (name, ID, role, joined date, salary, status)
+- Attendance tab:
+  - month navigation
+  - present/absent/leave summary
+  - daily check-in/check-out log list
+- Performance tab:
+  - task summary KPIs
+  - leads summary KPIs for sales-facing roles
+
+## 7) Leads Module
+
+- Leads list with status tabs and search.
+- Role-based create/update permissions.
+- Lead detail and create dialogs/sheets.
+- Excel import for bulk lead creation (`excel` package usage).
+- Assigned-to filtering (used for role-specific behavior).
+
+## 8) Tasks Module
+
+- Task list with status tabs and search.
+- Task type filters (non-FSE path).
+- FSE-specific task flow (task-focused view + date filter support).
+- Sales Manager task assignment flow.
+- Task detail view and update flow.
+- File/media support in task workflows (via Storage integration where required).
+
+## 9) Vendors / Fabricators Module
+
+- Fabricator registry and search.
+- KYC lifecycle handling (pending/approved/rejected).
+- Fabricator profile dialogs (profile/docs/projects).
+- Legal document upload and storage linkage.
+- Project tracking per fabricator, including amount/status updates.
+
+## 10) Vetting and CX Flows
+
+- Vetting requests module.
+- Vetting form module and submissions flow.
+- CX vetting task screen route/module.
+
+## 11) Messaging and HR Reach
+
+- Employee-to-employee messaging module:
+  - thread listing and search
+  - new chat by employee ID lookup
+  - text messaging
+  - image/video upload support
+- Reach HR module:
+  - employee HR request submission
+  - HR-side thread claiming/handling/closing
+  - bidirectional threaded chat experience
+- Shared chat UI widgets across messaging modules.
+
+## 12) Attendance, KPI, Payroll, and Reporting
+
+- Attendance module and monthly tracking streams.
+- KPI dashboard module route and dedicated screen.
+- Reports module route and dedicated screen.
+- HR dashboard with multi-card insights grid.
+- Payroll model integration and salary deduction logic support.
+
+## 13) Finance Features
+
+- Finance dashboard:
+  - payroll and finance overview
+  - finance summary widget
+  - receivables aging
+  - sales vs expenses graph
+  - projects finance cards
+  - top expenses pie chart
+  - sales/receipts/dues style summaries
+- Finance Ledger module (`FinanceLedgerScreen`):
+  - income/outgoing transaction management
+  - transaction categories and filtering
+  - month-based views
+  - add/edit/delete transactions
+  - sales commission-aware flow tied to eligible roles
+  - reusable finance summary widget for dashboard contexts
+
+## 14) Additional Project Utilities
+
+- Seed/demo data support in services:
+  - remove all dummy business data while keeping users
+  - seed fresh 6-month business dummy dataset for dashboards/widgets
+- Notification service integration.
+- Message beep/audio cue service integration.
+- Custom animations and reusable UI widgets across modules.
+
+## 15) Changelog (Recent Updates)
+
+- 2026-02-26
+  - Added Super Admin data controls:
+    - `Remove All Dummy Data` action
+    - `Seed 6-Month Dummy Data` action
+  - Added `SeedService.seedBusinessDummyDataLastSixMonths()` to generate realistic 6-month data for:
+    - leads
+    - tasks
+    - vetting requests/reports
+    - fabricators + projects
+    - attendance
+    - payroll/salaries
+    - finance transactions (sales, receipts, overdue-driving entries, commissions, expenses)
+  - Added `SeedService.clearDummyDataKeepUsers()` to safely delete non-user data collections.
+  - Updated finance-facing data generation so dashboard widgets/cards reflect populated values after seeding.
+
+- 2026-02-26
+  - Updated login screen mobile/tablet top header to match desktop visual style:
+    - animated green gradient
+    - abstract decorative circles
+    - continuous motion effect
+  - Introduced shared reusable animated header for narrow/medium login layouts.
+
+---
+
+If needed, this file can be split into:
+- **Business Feature List** (non-technical)
+- **Technical Feature Map** (files/routes/services)
+- **Pending/Backlog Features** section.

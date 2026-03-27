@@ -1,0 +1,51 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isProjectAdminUid() {
+      return isSignedIn() && request.auth.uid == 's2agUHKHhqgYRK8RVCRP60Axqvk2';
+    }
+
+    function userRole() {
+      return isSignedIn()
+        ? firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role
+        : null;
+    }
+
+    function isAdminOrSupport() {
+      return isProjectAdminUid() || userRole() in ['admin', 'super_admin', 'support'];
+    }
+
+    // Publicly visible gallery assets
+    match /inspiration_gallery/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdminOrSupport();
+    }
+
+    // Product images from admin-panel uploadProduct (Firestore `products` + `inspiration_gallery`).
+    match /products/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdminOrSupport();
+    }
+
+    // Support attachments: users upload/read their own, support/admin can read all.
+    match /support/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow write: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Fabricator license/KYC documents uploaded by admin panel.
+    match /fabricators/{allPaths=**} {
+      allow read: if isSignedIn() && isAdminOrSupport();
+      allow write: if isSignedIn() && isAdminOrSupport();
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

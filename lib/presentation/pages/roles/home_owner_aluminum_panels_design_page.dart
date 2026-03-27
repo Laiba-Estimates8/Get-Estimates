@@ -505,7 +505,7 @@ class _AutoSlidingImageRowState extends State<_AutoSlidingImageRow>
               child: Image.asset(
                 widget.imageAssets[i],
                 fit: BoxFit.cover,
-                errorBuilder: (_, __, ___) =>
+                errorBuilder: (_, _, _) =>
                     Container(color: const Color(0xFFD9D9D9)),
               ),
             ),

@@ -13,10 +13,7 @@ class DesignWishlist {
 
   bool isSaved(String designId) => _savedDesigns.value.containsKey(designId);
 
-  void toggle({
-    required String designId,
-    required String title,
-  }) {
+  void toggle({required String designId, required String title}) {
     final next = Map<String, String>.from(_savedDesigns.value);
     if (next.containsKey(designId)) {
       next.remove(designId);

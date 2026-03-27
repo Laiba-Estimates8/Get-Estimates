@@ -304,7 +304,10 @@ class HomeOwnerProfilePage extends StatelessWidget {
             onTap: () =>
                 Navigator.of(context).pushNamed(AppRouter.homeOwnerHelp),
           ),
-          Divider(color: Colors.white.withOpacity(0.7), height: data.sy(14)),
+          Divider(
+            color: Color.fromRGBO(255, 255, 255, 0.7),
+            height: data.sy(14),
+          ),
           _rowItem(
             data: data,
             icon: Icons.chat_bubble_outline,
@@ -356,7 +359,7 @@ class HomeOwnerProfilePage extends StatelessWidget {
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.85),
+        color: Color.fromRGBO(255, 255, 255, 0.85),
         borderRadius: BorderRadius.circular(radius ?? data.sr(25)),
       ),
       child: child,

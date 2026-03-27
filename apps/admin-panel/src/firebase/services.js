@@ -1,0 +1,1540 @@
+import {
+  addDoc,
+  arrayRemove,
+  arrayUnion,
+  collection,
+  deleteDoc,
+  getDoc,
+  getDocs,
+  limit,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  updateDoc,
+  doc,
+  where,
+} from "firebase/firestore";
+import { deleteObject, getDownloadURL, ref, uploadBytes, uploadBytesResumable } from "firebase/storage";
+import { deleteApp, initializeApp } from "firebase/app";
+import { createUserWithEmailAndPassword, getAuth, signOut } from "firebase/auth";
+import { db, storage, resolvedFirebaseConfig } from "./config";
+
+const APP_CONFIG_COLLECTION = "app_config";
+const TAXONOMY_DOCS = {
+  homeowner: "home_owner_categories",
+  fabricator: "fabricator_categories",
+};
+
+const TAG_SCOPE_BY_MAIN_CATEGORY = {
+  doors_gate: ["mainGate"],
+  windows: ["windowEstimate"],
+  safety_grills: ["safetyGrills"],
+  wardrobe_panels: ["wardrobePanels"],
+  space_designer: [],
+};
+
+const HOMEOWNER_TAG_SCOPES = [
+  { scopePath: ["windowEstimate", "upvc"], label: "Windows (UPVC)" },
+  { scopePath: ["windowEstimate", "aluminum"], label: "Windows (Aluminum)" },
+  { scopePath: ["safetyGrills", "frontElevation"], label: "Safety Grills · Front elevation" },
+  { scopePath: ["safetyGrills", "style"], label: "Safety Grills · Style" },
+  { scopePath: ["mainGate", "frontElevation"], label: "Main Gate · Front elevation" },
+  { scopePath: ["mainGate", "style"], label: "Main Gate · Style" },
+  { scopePath: ["wardrobePanels", "subCategories"], label: "Wardrobe & Panels · Sub categories" },
+  { scopePath: ["wardrobePanels", "styles"], label: "Wardrobe & Panels · Styles" },
+];
+
+const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
+const FABRICATORS_COLLECTION = "fabricators";
+
+function normalizePakPhone(raw) {
+  const digits = String(raw ?? "").replace(/[^\d]/g, "");
+  if (!digits) return "";
+  if (digits.startsWith("92")) return `+${digits}`;
+  if (digits.startsWith("0")) return `+92${digits.slice(1)}`;
+  if (digits.length === 10) return `+92${digits}`;
+  return raw;
+}
+
+async function uploadFabricatorLicense({ file, fabricatorId }) {
+  if (!file) throw new Error("Missing license file.");
+  const okTypes = new Set(["application/pdf", "image/jpeg", "image/png"]);
+  if (file.type && !okTypes.has(file.type)) {
+    throw new Error("License must be PDF, JPG, or PNG.");
+  }
+  const maxBytes = 5 * 1024 * 1024;
+  if (file.size > maxBytes) {
+    throw new Error("License file must be 5MB or smaller.");
+  }
+  const safeName = String(file.name ?? "license").replace(/[^\w.\-]+/g, "_");
+  const path = `fabricators/licenses/${fabricatorId}/${Date.now()}-${safeName}`;
+  const { url } = await uploadFileToStorage({ file, path, timeoutMs: 120000 });
+  return { url, storagePath: path };
+}
+
+export async function listFabricators(maxItems = 500) {
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  let snapshot;
+  try {
+    snapshot = await getDocs(
+      query(collection(db, FABRICATORS_COLLECTION), orderBy("createdAt", "desc"), limit(cap)),
+    );
+  } catch {
+    snapshot = await getDocs(query(collection(db, FABRICATORS_COLLECTION), limit(cap)));
+  }
+  return snapshot.docs.map((d) => {
+    const data = d.data() ?? {};
+    return {
+      id: d.id,
+      businessName: data.businessName ?? data.companyName ?? "",
+      companyPersonName: data.companyPersonName ?? data.ownerName ?? "",
+      ntnNumber: data.ntnNumber ?? "",
+      contactPersonName: data.contactPersonName ?? "",
+      contactPersonMobileNumber: data.contactPersonMobileNumber ?? data.phone ?? "",
+      businessLocation: data.businessLocation ?? data.businessAddress ?? "",
+      licenseUrl:
+        (Array.isArray(data.legalDocumentUrls) ? data.legalDocumentUrls[0] : "") ??
+        data.licenseUrl ??
+        "",
+      kycStatus: data.kycStatus ?? "Pending",
+      createdAt: data.createdAt ?? null,
+      updatedAt: data.updatedAt ?? null,
+    };
+  });
+}
+
+export async function createFabricator({
+  companyName,
+  companyPersonName,
+  ntnNumber,
+  contactPersonName,
+  contactPersonMobileNumber,
+  businessLocation,
+  licenseFile,
+}) {
+  const businessName = String(companyName ?? "").trim();
+  const companyPerson = String(companyPersonName ?? "").trim();
+  const ntn = String(ntnNumber ?? "").trim();
+  const contactName = String(contactPersonName ?? "").trim();
+  const phone = normalizePakPhone(contactPersonMobileNumber);
+  const location = String(businessLocation ?? "").trim();
+
+  if (!businessName) throw new Error("Company Name is required.");
+  if (!companyPerson) throw new Error("Company Person Name is required.");
+  if (!ntn) throw new Error("NTN Number is required.");
+  if (!contactName) throw new Error("Contact Person Name is required.");
+  if (!phone) throw new Error("Contact Person Mobile Number is required.");
+  if (!location) throw new Error("Business Location is required.");
+  if (!licenseFile) throw new Error("Company License is required.");
+
+  const basePayload = {
+    businessName,
+    companyName: businessName,
+    ownerName: companyPerson,
+    companyPersonName: companyPerson,
+    ntnNumber: ntn,
+    contactPersonName: contactName,
+    phone,
+    contactPersonMobileNumber: phone,
+    businessAddress: location,
+    businessLocation: location,
+    legalDocumentUrls: [],
+    kycStatus: "Pending",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    source: "admin_panel",
+  };
+
+  const refDoc = await addDoc(collection(db, FABRICATORS_COLLECTION), basePayload);
+  const { url, storagePath } = await uploadFabricatorLicense({
+    file: licenseFile,
+    fabricatorId: refDoc.id,
+  });
+  await updateDoc(doc(db, FABRICATORS_COLLECTION, refDoc.id), {
+    legalDocumentUrls: [url],
+    legalDocuments: [
+      {
+        url,
+        storagePath,
+        fileName: licenseFile.name ?? "",
+        contentType: licenseFile.type ?? "",
+        size: licenseFile.size ?? 0,
+      },
+    ],
+    updatedAt: serverTimestamp(),
+  });
+  return refDoc.id;
+}
+
+export async function seedFabricators(count = 20) {
+  const cap = Math.min(Math.max(1, count), 50);
+  const firstNames = [
+    "Ali",
+    "Ahmad",
+    "Hassan",
+    "Usman",
+    "Bilal",
+    "Faisal",
+    "Imran",
+    "Saad",
+    "Adeel",
+    "Zain",
+    "Ahsan",
+    "Hamza",
+    "Farhan",
+    "Rizwan",
+    "Kashif",
+    "Asad",
+    "Shahid",
+    "Noman",
+    "Owais",
+    "Salman",
+  ];
+  const lastNames = [
+    "Khan",
+    "Malik",
+    "Sheikh",
+    "Butt",
+    "Rana",
+    "Chaudhry",
+    "Qureshi",
+    "Javed",
+    "Nawaz",
+    "Akram",
+  ];
+  const areas = [
+    "Gulberg III, Lahore",
+    "Johar Town, Lahore",
+    "Model Town, Lahore",
+    "DHA Phase 5, Lahore",
+    "Wapda Town, Lahore",
+    "Bahria Town, Lahore",
+    "Garden Town, Lahore",
+    "Iqbal Town, Lahore",
+    "Faisal Town, Lahore",
+    "Sabzazar, Lahore",
+  ];
+  const companyPrefixes = ["Lahore", "Punjab", "Pak", "Prime", "Royal", "City", "Elite", "Green", "Modern", "Metro"];
+  const companySuffixes = ["Aluminium Works", "Glass House", "Fabrication", "Steel & Glass", "UPVC Solutions", "Windows & Doors"];
+
+  const tasks = [];
+  for (let i = 0; i < cap; i++) {
+    const fn = firstNames[i % firstNames.length];
+    const ln = lastNames[(i * 3) % lastNames.length];
+    const owner = `${fn} ${ln}`;
+    const biz = `${companyPrefixes[(i * 2) % companyPrefixes.length]} ${companySuffixes[i % companySuffixes.length]}`;
+    const ntn = `${(1000000 + i * 7919) % 9999999}`.padStart(7, "0");
+    const phone = `+9230${(10000000 + i * 91337) % 10000000}`.padStart(12, "+9230");
+    const address = `${(12 + i) % 99 + 1} ${areas[i % areas.length]}`;
+    tasks.push(
+      addDoc(collection(db, FABRICATORS_COLLECTION), {
+        businessName: biz,
+        companyName: biz,
+        ownerName: owner,
+        companyPersonName: owner,
+        ntnNumber: ntn,
+        contactPersonName: owner,
+        phone,
+        contactPersonMobileNumber: phone,
+        businessAddress: address,
+        businessLocation: address,
+        legalDocumentUrls: [],
+        kycStatus: "Pending",
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+        source: "seed_admin_panel",
+      }),
+    );
+  }
+  await Promise.all(tasks);
+  return cap;
+}
+
+function getNodeAtPath(source, pathParts) {
+  let cursor = source;
+  for (const key of pathParts) {
+    if (!cursor || typeof cursor !== "object") {
+      return null;
+    }
+    cursor = cursor[key];
+  }
+  return cursor ?? null;
+}
+
+function collectStringValues(node, seen = new Set()) {
+  if (typeof node === "string") {
+    const value = node.trim();
+    if (value) {
+      seen.add(value);
+    }
+    return [...seen];
+  }
+
+  if (Array.isArray(node)) {
+    node.forEach((item) => collectStringValues(item, seen));
+    return [...seen];
+  }
+
+  if (node && typeof node === "object") {
+    Object.values(node).forEach((value) => collectStringValues(value, seen));
+    return [...seen];
+  }
+
+  return [...seen];
+}
+
+function mapCategoryConfig(config) {
+  const mainCategories = Array.isArray(config?.mainCategories)
+    ? config.mainCategories.map((item) => ({
+        id: item?.id ?? "",
+        label: item?.label ?? item?.id ?? "Unknown",
+      }))
+    : [];
+
+  const rawSubCategories = config?.subCategories ?? {};
+  const subCategoriesByMain = {};
+  Object.entries(rawSubCategories).forEach(([mainCategoryId, items]) => {
+    if (!Array.isArray(items)) {
+      return;
+    }
+    subCategoriesByMain[mainCategoryId] = items.map((item) => ({
+      id: item?.id ?? "",
+      label: item?.label ?? item?.id ?? "Unknown",
+      flowKind: item?.flowKind ?? "",
+      flowLabel: item?.flowLabel ?? "",
+      imageUrl: item?.imageUrl ?? "",
+      storagePath: item?.storagePath ?? "",
+      iconSvg: typeof item?.iconSvg === "string" ? item.iconSvg : "",
+      iconColor: typeof item?.iconColor === "string" ? item.iconColor : "",
+    }));
+  });
+
+  // Gallery picker: one list under main category `safety_grills` (front elevations + styles).
+  const feBucket = subCategoriesByMain.safety_grills_front_elevation ?? [];
+  const stBucket = subCategoriesByMain.safety_grills_styles ?? [];
+  if (feBucket.length || stBucket.length) {
+    subCategoriesByMain.safety_grills = [
+      ...feBucket.map((item) => ({
+        ...item,
+        safetyGrillsBucket: "frontElevation",
+      })),
+      ...stBucket.map((item) => ({
+        ...item,
+        safetyGrillsBucket: "style",
+      })),
+    ];
+  }
+
+  const inspirationTags = config?.inspiration_gallery_tags ?? {};
+  const tagsByMainCategory = {};
+  Object.entries(TAG_SCOPE_BY_MAIN_CATEGORY).forEach(([mainCategoryId, scopes]) => {
+    const collected = new Set();
+    scopes.forEach((scopeRoot) => {
+      const scopeNode = getNodeAtPath(inspirationTags, [scopeRoot]);
+      collectStringValues(scopeNode).forEach((tag) => collected.add(tag));
+    });
+    tagsByMainCategory[mainCategoryId] = [...collected];
+  });
+
+  // Space Designer: room labels (and admin-defined rooms) are the tag vocabulary for gallery uploads.
+  const spaceDesignerSubs = subCategoriesByMain.space_designer ?? [];
+  const spaceRoomTags = new Set(tagsByMainCategory.space_designer ?? []);
+  spaceDesignerSubs.forEach((room) => {
+    const rid = room?.id ?? "";
+    if (!rid || rid === "space_designer") return;
+    const label = String(room?.label ?? "").trim();
+    if (label) spaceRoomTags.add(label);
+  });
+  tagsByMainCategory.space_designer = [...spaceRoomTags];
+
+  return {
+    mainCategories,
+    subCategoriesByMain,
+    tagsByMainCategory,
+  };
+}
+
+async function getCategoryConfig(docId) {
+  const snapshot = await getDoc(doc(db, APP_CONFIG_COLLECTION, docId));
+  if (!snapshot.exists()) {
+    return null;
+  }
+  return snapshot.data();
+}
+
+async function getAppConfigDocRef(docId) {
+  return doc(db, APP_CONFIG_COLLECTION, docId);
+}
+
+function slugifyId(input) {
+  return String(input ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/&/g, "and")
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .slice(0, 42);
+}
+
+function withTimeout(promise, timeoutMs, message) {
+  const ms = Number(timeoutMs);
+  if (!Number.isFinite(ms) || ms <= 0) return promise;
+  return Promise.race([
+    promise,
+    new Promise((_, reject) => {
+      const id = setTimeout(() => {
+        clearTimeout(id);
+        reject(new Error(message || "Operation timed out."));
+      }, ms);
+    }),
+  ]);
+}
+
+async function uploadFileToStorage({ file, path, timeoutMs = 120000 }) {
+  const storageRef = ref(storage, path);
+  const task = uploadBytesResumable(storageRef, file);
+
+  const snapshot = await withTimeout(
+    new Promise((resolve, reject) => {
+      task.on(
+        "state_changed",
+        () => {},
+        (err) => {
+          const code = typeof err?.code === "string" ? err.code : "unknown";
+          const msg = typeof err?.message === "string" ? err.message : String(err ?? "");
+          reject(new Error(`Storage upload failed (${code}). ${msg}`));
+        },
+        () => resolve(task.snapshot),
+      );
+    }),
+    timeoutMs,
+    "Upload timed out. Please try again (or upload smaller images).",
+  );
+
+  const url = await withTimeout(
+    getDownloadURL(snapshot.ref),
+    30000,
+    "Failed to fetch uploaded image URL (timed out).",
+  );
+
+  return { url, storagePath: path };
+}
+
+export async function getHomeownerAppPictures() {
+  const snapshot = await getDoc(doc(db, APP_CONFIG_COLLECTION, TAXONOMY_DOCS.homeowner));
+  if (!snapshot.exists()) return {};
+  const data = snapshot.data() ?? {};
+  const root = data.app_pictures?.homeowner ?? {};
+  return root && typeof root === "object" ? root : {};
+}
+
+/**
+ * Upload a homeowner app picture into Storage and store its URL/path in app_config.
+ * Stored under `app_pictures.homeowner.<slotKey>`.
+ */
+export async function uploadHomeownerAppPicture({ slotKey, file }) {
+  const safeSlot = slugifyId(slotKey || "slot");
+  if (!file) throw new Error("Please choose an image.");
+  const path = `app_pictures/homeowner/${safeSlot}/${Date.now()}-${file.name}`;
+  const { url, storagePath } = await uploadFileToStorage({ file, path, timeoutMs: 120000 });
+
+  await updateDoc(doc(db, APP_CONFIG_COLLECTION, TAXONOMY_DOCS.homeowner), {
+    [`app_pictures.homeowner.${safeSlot}`]: {
+      imageUrl: url,
+      storagePath,
+      updatedAt: serverTimestamp(),
+    },
+    updatedAt: serverTimestamp(),
+  });
+
+  return { imageUrl: url, storagePath };
+}
+
+export async function uploadAdminOptionImage({ scopeKey, file }) {
+  if (!file) throw new Error("Please choose an image.");
+  const safeScope = slugifyId(scopeKey || "option");
+  const path = `app_config/homeowner/${safeScope}/${Date.now()}-${file.name}`;
+  const { url } = await uploadFileToStorage({ file, path, timeoutMs: 120000 });
+  return { imageUrl: url, storagePath: path };
+}
+
+export async function addHomeownerSubCategoryOption({
+  bucketKey,
+  label,
+  imageUrl,
+  storagePath,
+  iconSvg,
+  iconColor,
+}) {
+  const normalizedLabel = String(label ?? "").trim();
+  if (!bucketKey) throw new Error("Missing bucketKey.");
+  if (!normalizedLabel) throw new Error("Please enter a name.");
+  const needsImage = bucketKey !== "space_designer";
+  if (needsImage && !imageUrl) throw new Error("Please upload an image.");
+
+  const docRef = await getAppConfigDocRef(TAXONOMY_DOCS.homeowner);
+  const snapshot = await getDoc(docRef);
+  if (!snapshot.exists()) throw new Error("Homeowner config is missing.");
+  const current = snapshot.data() ?? {};
+
+  const rawSub = current.subCategories ?? {};
+  const list = Array.isArray(rawSub[bucketKey]) ? [...rawSub[bucketKey]] : [];
+
+  const nextIdBase = slugifyId(normalizedLabel) || `item_${Date.now()}`;
+  const uniqueId = list.some((i) => i?.id === nextIdBase)
+    ? `${nextIdBase}_${String(Date.now()).slice(-6)}`
+    : nextIdBase;
+
+  list.push({
+    id: uniqueId,
+    label: normalizedLabel,
+    imageUrl: imageUrl ?? "",
+    storagePath: storagePath ?? "",
+    iconSvg: typeof iconSvg === "string" ? iconSvg : "",
+    iconColor: typeof iconColor === "string" ? iconColor : "",
+    source: "admin_panel",
+    createdAt: Date.now(),
+  });
+
+  await updateDoc(docRef, {
+    [`subCategories.${bucketKey}`]: list,
+    updatedAt: serverTimestamp(),
+  });
+
+  return { id: uniqueId };
+}
+
+export async function removeHomeownerSubCategoryOption({ bucketKey, optionId }) {
+  if (!bucketKey) throw new Error("Missing bucketKey.");
+  if (!optionId) throw new Error("Missing optionId.");
+
+  const docRef = await getAppConfigDocRef(TAXONOMY_DOCS.homeowner);
+  const snapshot = await getDoc(docRef);
+  if (!snapshot.exists()) throw new Error("Homeowner config is missing.");
+  const current = snapshot.data() ?? {};
+  const rawSub = current.subCategories ?? {};
+  const list = Array.isArray(rawSub[bucketKey]) ? [...rawSub[bucketKey]] : [];
+
+  const idx = list.findIndex((i) => i?.id === optionId);
+  if (idx === -1) return;
+  const removed = list[idx] ?? null;
+  list.splice(idx, 1);
+
+  await updateDoc(docRef, {
+    [`subCategories.${bucketKey}`]: list,
+    updatedAt: serverTimestamp(),
+  });
+
+  if (removed?.storagePath) {
+    try {
+      await deleteObject(ref(storage, removed.storagePath));
+    } catch {
+      // Non-blocking: config update already succeeded.
+    }
+  }
+}
+
+export async function updateHomeownerSubCategoryOption({
+  bucketKey,
+  optionId,
+  label,
+  imageUrl,
+  storagePath,
+  iconSvg,
+  iconColor,
+}) {
+  if (!bucketKey) throw new Error("Missing bucketKey.");
+  if (!optionId) throw new Error("Missing optionId.");
+  const normalizedLabel = String(label ?? "").trim();
+  if (!normalizedLabel) throw new Error("Please enter a name.");
+
+  const docRef = await getAppConfigDocRef(TAXONOMY_DOCS.homeowner);
+  const snapshot = await getDoc(docRef);
+  if (!snapshot.exists()) throw new Error("Homeowner config is missing.");
+  const current = snapshot.data() ?? {};
+  const rawSub = current.subCategories ?? {};
+  const list = Array.isArray(rawSub[bucketKey]) ? [...rawSub[bucketKey]] : [];
+
+  const idx = list.findIndex((i) => i?.id === optionId);
+  if (idx === -1) {
+    if (bucketKey === "space_designer") {
+      // Space Designer can start from built-in fallback rooms not yet persisted in Firestore.
+      // In that case, treat edit as upsert so admin can save first-time customizations.
+      list.push({
+        id: optionId,
+        label: normalizedLabel,
+        imageUrl: imageUrl ?? "",
+        storagePath: storagePath ?? "",
+        iconSvg: typeof iconSvg === "string" ? iconSvg : "",
+        iconColor: typeof iconColor === "string" ? iconColor : "",
+        source: "admin_panel",
+        createdAt: Date.now(),
+        updatedAtMs: Date.now(),
+      });
+      await updateDoc(docRef, {
+        [`subCategories.${bucketKey}`]: list,
+        updatedAt: serverTimestamp(),
+      });
+      return;
+    }
+    throw new Error("Item not found.");
+  }
+
+  const prev = list[idx] ?? {};
+  const prevStoragePath = prev?.storagePath ?? "";
+
+  const next = {
+    ...prev,
+    id: optionId,
+    label: normalizedLabel,
+    imageUrl: imageUrl ?? prev?.imageUrl ?? "",
+    storagePath: storagePath ?? prevStoragePath ?? "",
+    iconSvg: typeof iconSvg === "string" ? iconSvg : prev?.iconSvg ?? "",
+    iconColor: typeof iconColor === "string" ? iconColor : prev?.iconColor ?? "",
+    source: prev?.source ?? "admin_panel",
+    updatedAtMs: Date.now(),
+  };
+
+  list[idx] = next;
+  await updateDoc(docRef, {
+    [`subCategories.${bucketKey}`]: list,
+    updatedAt: serverTimestamp(),
+  });
+
+  if (storagePath && prevStoragePath && storagePath !== prevStoragePath) {
+    try {
+      await deleteObject(ref(storage, prevStoragePath));
+    } catch {
+      // Non-blocking: update already succeeded.
+    }
+  }
+}
+
+export async function getHomeownerCategoriesConfigRaw() {
+  return getCategoryConfig(TAXONOMY_DOCS.homeowner);
+}
+
+export async function getHomeownerCategoriesAdminView() {
+  const config = await getCategoryConfig(TAXONOMY_DOCS.homeowner);
+  if (!config) return null;
+
+  const mapped = mapCategoryConfig(config);
+  const inspirationTags = config?.inspiration_gallery_tags ?? {};
+  const customTagsRoot = config?.admin_tag_management?.customTags ?? {};
+  const wardrobePanelStylesRaw = Array.isArray(config?.wardrobe_panels?.wardrobeStyles)
+    ? config.wardrobe_panels.wardrobeStyles
+    : [];
+  const wardrobePanelsStyles = wardrobePanelStylesRaw
+    .map((label) => (typeof label === "string" ? label.trim() : ""))
+    .filter(Boolean)
+    .map((label) => ({
+      id: slugifyId(label) || `style_${label.length}_${Math.random().toString(16).slice(2, 8)}`,
+      label,
+      imageUrl: "",
+      storagePath: "",
+    }));
+
+  const tagsByScope = HOMEOWNER_TAG_SCOPES.map((scope) => {
+    const defaultNode = getNodeAtPath(inspirationTags, scope.scopePath);
+    const customNode = getNodeAtPath(customTagsRoot, scope.scopePath);
+    const defaults = collectStringValues(defaultNode);
+    const custom = collectStringValues(customNode);
+    const combined = [...new Set([...defaults, ...custom])];
+
+    return {
+      ...scope,
+      defaults,
+      custom,
+      combined,
+    };
+  });
+
+  return {
+    ...mapped,
+    wardrobePanelsStyles,
+    tagsByScope,
+    updatedAt: config?.updatedAt ?? null,
+    version: config?.version ?? null,
+  };
+}
+
+/**
+ * All tag strings surfaced in the homeowner admin (gallery tag pickers, custom tags, category/subcategory labels).
+ * Used e.g. for Inspiration Gallery filter dropdowns.
+ */
+export async function getHomeownerAdminPanelTagVocabulary() {
+  const view = await getHomeownerCategoriesAdminView();
+  if (!view) return [];
+
+  const set = new Set();
+  const add = (v) => {
+    const s = typeof v === "string" ? v.trim() : String(v ?? "").trim();
+    if (s) set.add(s);
+  };
+
+  (view.tagsByScope ?? []).forEach((scope) => {
+    (scope.combined ?? []).forEach(add);
+  });
+
+  Object.values(view.tagsByMainCategory ?? {}).forEach((arr) => {
+    if (Array.isArray(arr)) arr.forEach(add);
+  });
+
+  (view.mainCategories ?? []).forEach((c) => add(c.label));
+
+  Object.values(view.subCategoriesByMain ?? {}).forEach((subs) => {
+    if (!Array.isArray(subs)) return;
+    subs.forEach((sub) => add(sub.label));
+  });
+
+  (view.wardrobePanelsStyles ?? []).forEach((st) => add(st.label));
+
+  return [...set].sort((a, b) => a.localeCompare(b));
+}
+
+function normalizeTag(tag) {
+  if (typeof tag !== "string") return "";
+  return tag.trim().replace(/\s+/g, " ");
+}
+
+export async function addHomeownerCustomTag(scopePath, tag) {
+  const normalized = normalizeTag(tag);
+  if (!normalized || !Array.isArray(scopePath) || scopePath.length < 2) return;
+  const field = `admin_tag_management.customTags.${scopePath.join(".")}`;
+  await updateDoc(doc(db, APP_CONFIG_COLLECTION, TAXONOMY_DOCS.homeowner), {
+    [field]: arrayUnion(normalized),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function removeHomeownerCustomTag(scopePath, tag) {
+  const normalized = normalizeTag(tag);
+  if (!normalized || !Array.isArray(scopePath) || scopePath.length < 2) return;
+  const field = `admin_tag_management.customTags.${scopePath.join(".")}`;
+  await updateDoc(doc(db, APP_CONFIG_COLLECTION, TAXONOMY_DOCS.homeowner), {
+    [field]: arrayRemove(normalized),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function getInspirationGalleryTaxonomy() {
+  const [homeownerConfig, fabricatorConfig] = await Promise.all([
+    getCategoryConfig(TAXONOMY_DOCS.homeowner),
+    getCategoryConfig(TAXONOMY_DOCS.fabricator),
+  ]);
+
+  return {
+    homeowner: homeownerConfig ? mapCategoryConfig(homeownerConfig) : null,
+    fabricator: fabricatorConfig ? mapCategoryConfig(fabricatorConfig) : null,
+  };
+}
+
+export async function uploadGalleryImage(file, metadata = {}) {
+  const path = `inspiration_gallery/${Date.now()}-${file.name}`;
+  const { url } = await uploadFileToStorage({ file, path, timeoutMs: 120000 });
+
+  const payload = {
+    title: metadata.title ?? file.name,
+    description: metadata.description ?? "",
+    category: metadata.categoryLabel ?? metadata.category ?? "General",
+    categoryId: metadata.categoryId ?? "",
+    subCategory: metadata.subCategoryLabel ?? metadata.subCategory ?? "",
+    subCategoryId: metadata.subCategoryId ?? "",
+    tag: metadata.tag ?? metadata.tags?.[0] ?? "General",
+    tags: Array.isArray(metadata.tags) ? metadata.tags : [],
+    targetApps: Array.isArray(metadata.targetApps) ? metadata.targetApps : ["homeowner"],
+    source: "admin_panel",
+    imageUrl: url,
+    storagePath: path,
+    status: "active",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  return withTimeout(
+    addDoc(collection(db, "inspiration_gallery"), payload),
+    30000,
+    "Saving gallery item timed out.",
+  );
+}
+
+const INSPIRATION_GALLERY_COLLECTION = "inspiration_gallery";
+
+/**
+ * List gallery documents for admin grid (newest first).
+ * @param {number} maxItems
+ */
+export async function listInspirationGalleryItems(maxItems = 500) {
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  const galleryQuery = query(
+    collection(db, INSPIRATION_GALLERY_COLLECTION),
+    orderBy("updatedAt", "desc"),
+    limit(cap),
+  );
+  const productsQuery = query(
+    collection(db, "products"),
+    orderBy("updatedAt", "desc"),
+    limit(cap),
+  );
+
+  const [galleryRes, productsRes] = await Promise.allSettled([
+    getDocs(galleryQuery),
+    getDocs(productsQuery),
+  ]);
+
+  if (galleryRes.status === "rejected") {
+    throw galleryRes.reason;
+  }
+
+  const gallerySnap = galleryRes.value;
+  const productsSnap = productsRes.status === "fulfilled" ? productsRes.value : null;
+
+  const galleryItems = gallerySnap.docs.map((d) => {
+    const data = d.data();
+    const updatedAtMs = typeof data.updatedAt?.toMillis === "function" ? data.updatedAt.toMillis() : 0;
+    return {
+      id: `inspiration_gallery:${d.id}`,
+      sourceCollection: "inspiration_gallery",
+      sourceDocId: d.id,
+      title: data.title ?? "",
+      description: data.description ?? "",
+      category: data.category ?? "",
+      categoryId: data.categoryId ?? "",
+      subCategory: data.subCategory ?? "",
+      subCategoryId: data.subCategoryId ?? "",
+      tag: data.tag ?? "",
+      tags: Array.isArray(data.tags) ? data.tags : [],
+      targetApps: Array.isArray(data.targetApps) ? data.targetApps : [],
+      imageUrl: data.imageUrl ?? "",
+      storagePath: data.storagePath ?? "",
+      status: data.status ?? "active",
+      source: data.source ?? "",
+      productId: data.productId ?? "",
+      materialId: data.materialId ?? "",
+      updatedAtMs,
+    };
+  });
+
+  const productItems = productsSnap
+    ? productsSnap.docs.map((d) => {
+    const data = d.data();
+    const updatedAtMs = typeof data.updatedAt?.toMillis === "function" ? data.updatedAt.toMillis() : 0;
+    const tags = Array.isArray(data.tags) ? data.tags : [];
+    const firstImage =
+      data.primaryImageUrl ??
+      data.imageUrls?.[0] ??
+      (Array.isArray(data.images) ? data.images[0]?.url ?? "" : "");
+    const firstStoragePath = Array.isArray(data.images) ? data.images[0]?.storagePath ?? "" : "";
+    return {
+      id: `products:${d.id}`,
+      sourceCollection: "products",
+      sourceDocId: d.id,
+      title: data.title ?? "",
+      description: data.descriptionText ?? "",
+      category: data.categoryLabel ?? "",
+      categoryId: data.categoryId ?? "",
+      subCategory: data.subCategoryLabel ?? "",
+      subCategoryId: data.subCategoryId ?? "",
+      tag: tags[0] ?? "",
+      tags,
+      targetApps: ["homeowner"],
+      imageUrl: firstImage ?? "",
+      storagePath: firstStoragePath ?? "",
+      status: data.status ?? "active",
+      source: data.source ?? "",
+      productId: d.id,
+      materialId: data.materialId ?? "",
+      updatedAtMs,
+    };
+  })
+    : [];
+
+  return [...galleryItems, ...productItems].sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+}
+
+/**
+ * @param {string} itemId
+ * @param {Record<string, unknown>} fields
+ */
+export async function updateInspirationGalleryItem(itemId, fields, options = {}) {
+  if (!itemId) throw new Error("Missing gallery item id.");
+  const sourceCollection = options.sourceCollection === "products" ? "products" : INSPIRATION_GALLERY_COLLECTION;
+  const sourceDocId = options.sourceDocId || itemId;
+
+  if (sourceCollection === "products") {
+    const patch = {};
+    if (Object.prototype.hasOwnProperty.call(fields, "title")) patch.title = fields.title;
+    if (Object.prototype.hasOwnProperty.call(fields, "description")) {
+      patch.descriptionText = fields.description;
+    }
+    if (Object.prototype.hasOwnProperty.call(fields, "categoryId")) patch.categoryId = fields.categoryId;
+    if (Object.prototype.hasOwnProperty.call(fields, "category")) patch.categoryLabel = fields.category;
+    if (Object.prototype.hasOwnProperty.call(fields, "subCategoryId")) patch.subCategoryId = fields.subCategoryId;
+    if (Object.prototype.hasOwnProperty.call(fields, "subCategory")) patch.subCategoryLabel = fields.subCategory;
+    if (Object.prototype.hasOwnProperty.call(fields, "status")) patch.status = fields.status;
+    if (Object.prototype.hasOwnProperty.call(fields, "tags")) patch.tags = fields.tags;
+    if (
+      !Object.prototype.hasOwnProperty.call(fields, "tags") &&
+      Object.prototype.hasOwnProperty.call(fields, "tag")
+    ) {
+      patch.tags = fields.tag ? [fields.tag] : [];
+    }
+    if (!Object.keys(patch).length) return;
+    patch.updatedAt = serverTimestamp();
+    await updateDoc(doc(db, "products", sourceDocId), patch);
+    return;
+  }
+
+  const patch = {};
+  const pick = [
+    "title",
+    "description",
+    "category",
+    "categoryId",
+    "subCategory",
+    "subCategoryId",
+    "tag",
+    "tags",
+    "targetApps",
+    "status",
+    "imageUrl",
+    "storagePath",
+  ];
+  for (const key of pick) {
+    if (Object.prototype.hasOwnProperty.call(fields, key)) {
+      patch[key] = fields[key];
+    }
+  }
+  if (!Object.keys(patch).length) return;
+  patch.updatedAt = serverTimestamp();
+  await updateDoc(doc(db, INSPIRATION_GALLERY_COLLECTION, sourceDocId), patch);
+}
+
+/**
+ * Upload a new image for an existing gallery row; optionally removes prior file under `inspiration_gallery/`.
+ * @param {string} itemId
+ * @param {File} file
+ * @param {string} [previousStoragePath]
+ */
+export async function replaceInspirationGalleryImage(itemId, file, previousStoragePath, options = {}) {
+  if (!itemId || !file) throw new Error("Missing item or file.");
+  if (options.sourceCollection === "products") {
+    throw new Error("Replace image is only available for inspiration_gallery items.");
+  }
+  const sourceDocId = options.sourceDocId || itemId;
+  const path = `inspiration_gallery/${Date.now()}-${file.name}`;
+  const { url } = await uploadFileToStorage({ file, path, timeoutMs: 120000 });
+  await updateDoc(doc(db, INSPIRATION_GALLERY_COLLECTION, sourceDocId), {
+    imageUrl: url,
+    storagePath: path,
+    updatedAt: serverTimestamp(),
+  });
+  const prev = String(previousStoragePath ?? "").trim();
+  if (prev.startsWith("inspiration_gallery/")) {
+    try {
+      await deleteObject(ref(storage, prev));
+    } catch {
+      // Ignore missing or permission edge cases.
+    }
+  }
+}
+
+/**
+ * Delete Firestore doc and remove Storage object when path is under admin-owned prefixes.
+ * @param {string} itemId
+ * @param {string} [storagePath]
+ */
+export async function deleteInspirationGalleryItem(itemOrId, storagePath, options = {}) {
+  const item = typeof itemOrId === "object" && itemOrId ? itemOrId : null;
+  const sourceCollection =
+    options.sourceCollection ??
+    item?.sourceCollection ??
+    INSPIRATION_GALLERY_COLLECTION;
+  const sourceDocId = options.sourceDocId ?? item?.sourceDocId ?? (item ? item.id : itemOrId);
+  if (!sourceDocId) throw new Error("Missing gallery item id.");
+
+  if (sourceCollection === "products") {
+    const productSnap = await getDoc(doc(db, "products", sourceDocId));
+    const product = productSnap.exists() ? productSnap.data() : null;
+    const storagePaths = new Set();
+    const fallbackPath = String(storagePath ?? item?.storagePath ?? "").trim();
+    if (fallbackPath) storagePaths.add(fallbackPath);
+    if (Array.isArray(product?.images)) {
+      product.images.forEach((img) => {
+        const p = String(img?.storagePath ?? "").trim();
+        if (p) storagePaths.add(p);
+      });
+    }
+    for (const p of storagePaths) {
+      if (p.startsWith("products/") || p.startsWith("inspiration_gallery/")) {
+        try {
+          await deleteObject(ref(storage, p));
+        } catch {
+          // Continue even if object already removed.
+        }
+      }
+    }
+
+    const linked = await getDocs(
+      query(collection(db, INSPIRATION_GALLERY_COLLECTION), where("productId", "==", sourceDocId)),
+    );
+    for (const d of linked.docs) {
+      const linkedPath = String(d.data()?.storagePath ?? "").trim();
+      if (linkedPath.startsWith("inspiration_gallery/")) {
+        try {
+          await deleteObject(ref(storage, linkedPath));
+        } catch {
+          // Continue.
+        }
+      }
+      await deleteDoc(doc(db, INSPIRATION_GALLERY_COLLECTION, d.id));
+    }
+
+    await deleteDoc(doc(db, "products", sourceDocId));
+    return;
+  }
+
+  const path = String(storagePath ?? item?.storagePath ?? "").trim();
+  if (path.startsWith("inspiration_gallery/") || path.startsWith("products/")) {
+    try {
+      await deleteObject(ref(storage, path));
+    } catch {
+      // Continue even if object already removed.
+    }
+  }
+  await deleteDoc(doc(db, INSPIRATION_GALLERY_COLLECTION, sourceDocId));
+}
+
+export async function uploadProduct(files, metadata = {}) {
+  const list = Array.isArray(files) ? files.filter(Boolean) : files ? [files] : [];
+  if (!list.length) {
+    throw new Error("Please choose at least one image.");
+  }
+
+  const uploaded = [];
+  for (const file of list) {
+    const path = `products/${Date.now()}-${file.name}`;
+    const { url, storagePath } = await uploadFileToStorage({ file, path, timeoutMs: 180000 });
+    uploaded.push({ url, storagePath, name: file.name, type: file.type, size: file.size });
+  }
+
+  const payload = {
+    title: metadata.title ?? list[0]?.name ?? "Untitled",
+    descriptionHtml: metadata.descriptionHtml ?? "",
+    descriptionText: metadata.descriptionText ?? "",
+    price: typeof metadata.price === "number" ? metadata.price : null,
+    currency: metadata.currency ?? "PKR",
+    tags: Array.isArray(metadata.tags) ? metadata.tags : [],
+    categoryId: metadata.categoryId ?? "",
+    categoryLabel: metadata.categoryLabel ?? "",
+    subCategoryId: metadata.subCategoryId ?? "",
+    subCategoryLabel: metadata.subCategoryLabel ?? "",
+    frontElevationId: metadata.frontElevationId ?? "",
+    frontElevationLabel: metadata.frontElevationLabel ?? "",
+    styleId: metadata.styleId ?? "",
+    styleLabel: metadata.styleLabel ?? "",
+    materialId: metadata.materialId ?? "",
+    imageUrls: uploaded.map((u) => u.url),
+    images: uploaded,
+    primaryImageUrl: uploaded[metadata.primaryImageIndex ?? 0]?.url ?? uploaded[0].url,
+    status: "active",
+    source: "admin_panel",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  const productRef = await withTimeout(
+    addDoc(collection(db, "products"), payload),
+    30000,
+    "Saving product timed out.",
+  );
+
+  // Homeowner inspiration gallery reads `inspiration_gallery` only (products are admin/catalog).
+  if (metadata.categoryId === "windows") {
+    const tags = Array.isArray(payload.tags) ? payload.tags : [];
+    await withTimeout(
+      addDoc(collection(db, "inspiration_gallery"), {
+      title: payload.title,
+      description: String(payload.descriptionText ?? "").slice(0, 800),
+      category: payload.categoryLabel || "Windows",
+      categoryId: payload.categoryId,
+      subCategory: payload.subCategoryLabel ?? "",
+      subCategoryId: payload.subCategoryId ?? "",
+      tag: tags.length ? tags[0] : "Windows",
+      tags,
+      targetApps: ["homeowner"],
+      source: "admin_panel",
+      productId: productRef.id,
+      materialId: payload.materialId ?? "",
+      imageUrl: payload.primaryImageUrl ?? "",
+      storagePath: payload.images?.[0]?.storagePath ?? "",
+      status: "active",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      }),
+      30000,
+      "Saving to inspiration gallery timed out.",
+    );
+  }
+
+  if (metadata.categoryId === "wardrobe_panels" && metadata.subCategoryId === "aluminum_panel") {
+    const tags = Array.isArray(payload.tags) ? payload.tags : [];
+    await withTimeout(
+      addDoc(collection(db, "inspiration_gallery"), {
+      title: payload.title,
+      description: String(payload.descriptionText ?? "").slice(0, 800),
+      category: payload.categoryLabel || "Wardrobe & Panels",
+      categoryId: payload.categoryId,
+      subCategory: payload.subCategoryLabel ?? "",
+      subCategoryId: payload.subCategoryId ?? "",
+      tag: tags.length ? tags[0] : "Aluminum Panel",
+      tags,
+      targetApps: ["homeowner"],
+      source: "admin_panel",
+      productId: productRef.id,
+      materialId: payload.materialId ?? "",
+      imageUrl: payload.primaryImageUrl ?? "",
+      storagePath: payload.images?.[0]?.storagePath ?? "",
+      status: "active",
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+      }),
+      30000,
+      "Saving to inspiration gallery timed out.",
+    );
+  }
+
+  return productRef;
+}
+
+export async function getLatestBids(maxItems = 20) {
+  const q = query(collection(db, "bids"), orderBy("createdAt", "desc"), limit(maxItems));
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+}
+
+function firstString(obj, keys, fallback = "") {
+  for (const key of keys) {
+    const v = obj?.[key];
+    if (typeof v === "string" && v.trim()) return v.trim();
+  }
+  return fallback;
+}
+
+function firstNum(obj, keys) {
+  for (const key of keys) {
+    const v = obj?.[key];
+    if (typeof v === "number") return v;
+    if (typeof v === "string" && v.trim() && !Number.isNaN(Number(v))) return Number(v);
+  }
+  return null;
+}
+
+function firstTimestamp(obj, keys) {
+  for (const key of keys) {
+    const v = obj?.[key];
+    if (!v) continue;
+    return v;
+  }
+  return null;
+}
+
+export async function getBidProjects(maxItems = 200) {
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  let snapshot;
+  try {
+    snapshot = await getDocs(
+      query(collection(db, "bid_projects"), orderBy("createdAt", "desc"), limit(cap)),
+    );
+  } catch {
+    snapshot = await getDocs(query(collection(db, "bid_projects"), limit(cap)));
+  }
+
+  return snapshot.docs.map((d) => {
+    const data = d.data() ?? {};
+    const projectTitle = firstString(data, ["projectTitle", "projectName", "title", "name"], "Untitled Project");
+    const homeownerName = firstString(data, [
+      "homeownerName",
+      "homeOwnerName",
+      "ownerName",
+      "customerName",
+      "clientName",
+      "name",
+    ]);
+    const homeownerPhone = firstString(data, [
+      "homeownerPhone",
+      "homeOwnerPhone",
+      "phone",
+      "clientPhone",
+      "customerPhone",
+    ]);
+    const estimatedAmount = firstNum(data, [
+      "estimatedAmountByApp",
+      "estimatedAmount",
+      "appEstimatedAmount",
+      "estimate",
+    ]);
+    const acceptedAmount = firstNum(data, [
+      "acceptedQuotationAmount",
+      "acceptedAmount",
+      "acceptedBidAmount",
+    ]);
+    const acceptedProposal = firstString(
+      data,
+      ["acceptedProposal", "acceptedProposalText", "acceptedBidProposal"],
+      "",
+    );
+    const createdAt = firstTimestamp(data, ["createdAt", "postedAt", "updatedAt"]);
+    const status = firstString(data, ["status"], "Live");
+    const embeddedResponses = Array.isArray(data.responses) ? data.responses : [];
+
+    return {
+      id: d.id,
+      projectTitle,
+      homeownerName,
+      homeownerPhone,
+      estimatedAmount,
+      acceptedAmount,
+      acceptedProposal,
+      createdAt,
+      status,
+      embeddedResponses,
+      raw: data,
+    };
+  });
+}
+
+export async function getBidProjectResponses(projectId, maxItems = 200) {
+  if (!projectId) throw new Error("Missing project id.");
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  let snapshot;
+  try {
+    snapshot = await getDocs(
+      query(collection(db, "bid_projects", projectId, "responses"), orderBy("createdAt", "desc"), limit(cap)),
+    );
+  } catch {
+    snapshot = await getDocs(query(collection(db, "bid_projects", projectId, "responses"), limit(cap)));
+  }
+  return snapshot.docs.map((d) => ({ id: d.id, ...(d.data() ?? {}) }));
+}
+
+export async function getSupportThreads(maxItems = 20) {
+  const q = query(
+    collection(db, "support_threads"),
+    orderBy("updatedAt", "desc"),
+    limit(maxItems),
+  );
+  const snapshot = await getDocs(q);
+  return snapshot.docs.map((item) => ({ id: item.id, ...item.data() }));
+}
+
+export async function updateSupportThreadStatus(threadId, status) {
+  return updateDoc(doc(db, "support_threads", threadId), {
+    status,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function getRegisteredUsers(maxItems = 200) {
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  let snapshot;
+  try {
+    snapshot = await getDocs(query(collection(db, "users"), orderBy("createdAt", "desc"), limit(cap)));
+  } catch {
+    snapshot = await getDocs(query(collection(db, "users"), limit(cap)));
+  }
+  const normalizeRole = (value) =>
+    String(value ?? "")
+      .trim()
+      .toLowerCase()
+      .replace(/[_\s-]/g, "");
+  const STAFF_ROLES = new Set([
+    "admin",
+    "superadmin",
+    "support",
+    "operationsmanager",
+    "mag",
+    "salesmanager",
+    "fse",
+    "qc",
+    "vettingofficer",
+    "cx",
+    "hr",
+    "financeaccounts",
+    "fabricator",
+    "architect",
+  ]);
+  return snapshot.docs.map((item) => {
+    const data = item.data() ?? {};
+    const roleNormalized = normalizeRole(data.role);
+    const isAdmin =
+      Boolean(data.isAdmin) ||
+      roleNormalized === "admin" ||
+      roleNormalized === "superadmin" ||
+      roleNormalized === "support";
+    const employeeId = String(data.employeeId ?? "").trim();
+    const email = String(data.email ?? "").trim().toLowerCase();
+    const hasCorporateEmail = email.endsWith("@crm.pk");
+    const isKnownStaff = STAFF_ROLES.has(roleNormalized) || Boolean(employeeId) || hasCorporateEmail;
+    const isHomeownerRole = roleNormalized === "homeowner";
+    const isHomeownerSignup = isHomeownerRole || (!isKnownStaff && roleNormalized !== "fabricator");
+    return {
+      id: item.id,
+      uid: data.uid ?? item.id,
+      fullName: data.fullName ?? data.name ?? data.displayName ?? "",
+      phoneNumber: data.phoneNumber ?? data.phone ?? "",
+      createdAt: data.createdAt ?? data.signupDate ?? null,
+      role: roleNormalized,
+      isAdmin,
+      isHomeownerSignup,
+    };
+  });
+}
+
+function pickFirstString(source, keys) {
+  for (const key of keys) {
+    const value = source?.[key];
+    if (typeof value === "string" && value.trim()) {
+      return value.trim();
+    }
+  }
+  return "";
+}
+
+function pickFirstTimestampLike(source, keys) {
+  for (const key of keys) {
+    const value = source?.[key];
+    if (value) return value;
+  }
+  return null;
+}
+
+export async function getVettingRequests(maxItems = 500) {
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  let snapshot;
+  try {
+    snapshot = await getDocs(
+      query(collection(db, "vetting_requests"), orderBy("createdAt", "desc"), limit(cap)),
+    );
+  } catch {
+    snapshot = await getDocs(query(collection(db, "vetting_requests"), limit(cap)));
+  }
+
+  const rows = snapshot.docs.map((item) => ({ id: item.id, ...(item.data() ?? {}) }));
+
+  const userIds = new Set();
+  rows.forEach((row) => {
+    const uid = pickFirstString(row, ["homeownerUid", "submittedBy", "userId", "uid", "createdBy"]);
+    if (uid) userIds.add(uid);
+  });
+
+  const usersById = new Map();
+  await Promise.all(
+    [...userIds].map(async (uid) => {
+      try {
+        const userSnap = await getDoc(doc(db, "users", uid));
+        if (userSnap.exists()) usersById.set(uid, userSnap.data() ?? {});
+      } catch {
+        // best-effort user enrichment only
+      }
+    }),
+  );
+
+  const SYSTEM_KEYS = new Set([
+    "id",
+    "uid",
+    "createdAt",
+    "updatedAt",
+    "completedAt",
+    "status",
+    "assignedTo",
+    "assignedToEmail",
+    "createdBy",
+    "leadId",
+    "taskId",
+    "clientName",
+    "clientPhone",
+    "homeownerName",
+    "homeownerPhone",
+    "name",
+    "phone",
+    "phoneNumber",
+    "fullName",
+    "displayName",
+    "userId",
+    "homeownerUid",
+    "submittedBy",
+  ]);
+
+  return rows.map((row) => {
+    const uid = pickFirstString(row, ["homeownerUid", "submittedBy", "userId", "uid", "createdBy"]);
+    const user = uid ? usersById.get(uid) ?? {} : {};
+    const fullName =
+      pickFirstString(row, ["clientName", "homeownerName", "fullName", "name"]) ||
+      pickFirstString(user, ["fullName", "name", "displayName"]);
+    const phoneNumber =
+      pickFirstString(row, ["clientPhone", "homeownerPhone", "phoneNumber", "phone"]) ||
+      pickFirstString(user, ["phoneNumber", "phone"]);
+    const createdAt = pickFirstTimestampLike(row, ["createdAt", "submittedAt", "requestedAt", "updatedAt"]);
+
+    const selectedData = Object.fromEntries(
+      Object.entries(row).filter(([key]) => !SYSTEM_KEYS.has(key)),
+    );
+
+    return {
+      id: row.id,
+      uid,
+      fullName,
+      phoneNumber,
+      createdAt: createdAt ?? null,
+      status: row.status ?? "",
+      selectedData,
+      raw: row,
+    };
+  });
+}
+
+export async function queueResetPasswordSmsRequest({ uid, phoneNumber }) {
+  if (!uid) throw new Error("Missing UID.");
+  const phone = String(phoneNumber ?? "").trim();
+  if (!phone) throw new Error("Missing phone number.");
+  await addDoc(collection(db, "password_reset_sms_requests"), {
+    uid,
+    phoneNumber: phone,
+    channel: "sms",
+    type: "password_reset_link",
+    status: "queued",
+    source: "admin_panel",
+    createdAt: serverTimestamp(),
+  });
+}
+
+export async function updateRegisteredUser(userId, fields = {}) {
+  if (!userId) throw new Error("Missing user id.");
+  const patch = {};
+  if (Object.prototype.hasOwnProperty.call(fields, "fullName")) {
+    patch.fullName = fields.fullName;
+    patch.name = fields.fullName;
+    patch.displayName = fields.fullName;
+  }
+  if (Object.prototype.hasOwnProperty.call(fields, "phoneNumber")) {
+    patch.phoneNumber = fields.phoneNumber;
+    patch.phone = fields.phoneNumber;
+  }
+  if (Object.prototype.hasOwnProperty.call(fields, "createdAt")) {
+    patch.createdAt = fields.createdAt;
+    patch.signupDate = fields.createdAt;
+  }
+  patch.updatedAt = serverTimestamp();
+  await updateDoc(doc(db, "users", userId), patch);
+}
+
+function normalizeRoleKey(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s-]/g, "");
+}
+
+function isAdminLikeRole(roleValue) {
+  const key = normalizeRoleKey(roleValue);
+  return key === "admin" || key === "superadmin" || key === "support";
+}
+
+export async function listAdminAccounts(maxItems = 500) {
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  let snapshot;
+  try {
+    snapshot = await getDocs(query(collection(db, "users"), orderBy("createdAt", "desc"), limit(cap)));
+  } catch {
+    snapshot = await getDocs(query(collection(db, "users"), limit(cap)));
+  }
+  return snapshot.docs
+    .map((item) => {
+      const data = item.data() ?? {};
+      const role = String(data.role ?? "").trim();
+      const isAdmin = Boolean(data.isAdmin) || isAdminLikeRole(role);
+      const email = String(data.email ?? "").trim().toLowerCase();
+      const hasAdminPanelScope =
+        data.adminPanel === true ||
+        String(data.adminScope ?? "").trim().toLowerCase() === "admin_panel" ||
+        String(data.portal ?? "").trim().toLowerCase() === "admin_panel";
+      const isProjectOwner = (data.uid ?? item.id) === PROJECT_OWNER_UID;
+      const isLikelyAdminPanelAccount = !email.endsWith("@crm.pk");
+      const isAdminPanelAdmin = isAdmin && (hasAdminPanelScope || isProjectOwner || isLikelyAdminPanelAccount);
+      return {
+        id: item.id,
+        uid: data.uid ?? item.id,
+        fullName: data.fullName ?? data.name ?? data.displayName ?? "",
+        email: data.email ?? "",
+        phoneNumber: data.phoneNumber ?? data.phone ?? "",
+        role: role || "admin",
+        isAdmin: isAdminPanelAdmin,
+        createdAt: data.createdAt ?? null,
+      };
+    })
+    .filter((row) => row.isAdmin)
+    .sort((a, b) => {
+      const aMs = typeof a.createdAt?.toMillis === "function" ? a.createdAt.toMillis() : 0;
+      const bMs = typeof b.createdAt?.toMillis === "function" ? b.createdAt.toMillis() : 0;
+      return bMs - aMs;
+    });
+}
+
+export async function createAdminAccount({ actorUid, fullName, email, password, role = "admin" }) {
+  if (actorUid !== PROJECT_OWNER_UID) {
+    throw new Error("Only the project owner can create admin accounts.");
+  }
+  const cleanedEmail = String(email ?? "").trim().toLowerCase();
+  const cleanedName = String(fullName ?? "").trim();
+  const cleanedPassword = String(password ?? "");
+  const roleKey = normalizeRoleKey(role);
+  const targetRole = roleKey === "support" ? "support" : roleKey === "superadmin" ? "super_admin" : "admin";
+  if (!cleanedEmail) throw new Error("Email is required.");
+  if (cleanedPassword.length < 6) throw new Error("Password must be at least 6 characters.");
+
+  const secondaryApp = initializeApp(
+    resolvedFirebaseConfig,
+    `admin-create-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+  );
+  const secondaryAuth = getAuth(secondaryApp);
+  try {
+    const credential = await createUserWithEmailAndPassword(secondaryAuth, cleanedEmail, cleanedPassword);
+    const uid = credential.user.uid;
+    await setDoc(doc(db, "users", uid), {
+      uid,
+      email: cleanedEmail,
+      fullName: cleanedName || "Admin",
+      name: cleanedName || "Admin",
+      role: targetRole,
+      isAdmin: true,
+      adminPanel: true,
+      adminScope: "admin_panel",
+      portal: "admin_panel",
+      isActive: true,
+      createdBy: actorUid,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    }, { merge: true });
+    return uid;
+  } finally {
+    await signOut(secondaryAuth).catch(() => {});
+    await deleteApp(secondaryApp).catch(() => {});
+  }
+}
+
+export async function revokeAdminAccount({ actorUid, targetUid }) {
+  if (actorUid !== PROJECT_OWNER_UID) {
+    throw new Error("Only the project owner can remove admin accounts.");
+  }
+  if (!targetUid) throw new Error("Missing target uid.");
+  if (targetUid === PROJECT_OWNER_UID) throw new Error("Project owner cannot be removed.");
+  await updateDoc(doc(db, "users", targetUid), {
+    role: "user",
+    isAdmin: false,
+    adminRevokedAt: serverTimestamp(),
+    adminRevokedBy: actorUid,
+    updatedAt: serverTimestamp(),
+  });
+}

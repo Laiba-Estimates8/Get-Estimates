@@ -187,7 +187,7 @@ class _HomeOwnerInspirationGalleryPageState
                       physics: const ClampingScrollPhysics(),
                       padding: EdgeInsets.symmetric(horizontal: data.sx(8)),
                       itemCount: _filters.length,
-                      separatorBuilder: (_, __) => SizedBox(width: data.sx(8)),
+                      separatorBuilder: (_, _) => SizedBox(width: data.sx(8)),
                       itemBuilder: (context, index) {
                         final filter = _filters[index];
                         final selected = filter == _activeFilter;
@@ -449,7 +449,7 @@ class _GalleryColumn extends StatelessWidget {
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
       itemCount: items.length,
-      separatorBuilder: (_, __) => SizedBox(height: data.sy(12)),
+      separatorBuilder: (_, _) => SizedBox(height: data.sy(12)),
       itemBuilder: (context, index) {
         final item = items[index];
         return _GalleryCard(

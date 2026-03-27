@@ -1,0 +1,45 @@
+:root {
+  /* Synced from Flutter `AppColors` / `AppTheme` (fabricator-app). */
+  --admin-bg-deep: #f4f8fb;
+  --admin-bg-elevated: #ffffff;
+  --admin-accent: #1e6f9f;
+  --admin-accent-strong: #155378;
+  --admin-accent-soft: rgba(30, 111, 159, 0.14);
+  --admin-primary-gr-start: #4f9672;
+  --admin-primary-gr-end: #3f7f62;
+  --admin-primary-gr: linear-gradient(
+    180deg,
+    var(--admin-primary-gr-start),
+    var(--admin-primary-gr-end)
+  );
+  --admin-border: #dce7ee;
+  --admin-text: #16222a;
+  --admin-text-muted: #5f7380;
+  --admin-success: #2e7d63;
+  --admin-radius-lg: 16px;
+  --admin-radius-md: 12px;
+  --admin-shadow-card: 0 0 0 1px rgba(220, 231, 238, 0.95),
+    0 16px 40px rgba(22, 34, 42, 0.10);
+}
+
+body {
+  margin: 0;
+  background: var(--admin-bg-deep);
+  color: var(--admin-text);
+  font-family:
+    Inter,
+    system-ui,
+    -apple-system,
+    Segoe UI,
+    Roboto,
+    Helvetica,
+    Arial,
+    sans-serif;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}

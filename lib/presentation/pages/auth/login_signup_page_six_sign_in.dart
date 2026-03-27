@@ -24,7 +24,14 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
   bool _hasAcceptedTerms = true;
 
   String _routeForSelectedRole() {
-    return AppRouter.homeOwnerInterface;
+    switch (SignUpFlow.instance.selectedRole) {
+      case UserRole.fabricator:
+        return AppRouter.fabricatorInterface;
+      case UserRole.architect:
+      case UserRole.homeOwner:
+      case null:
+        return AppRouter.homeOwnerInterface;
+    }
   }
 
   @override
@@ -452,15 +459,18 @@ class _MiniToggle extends StatelessWidget {
   }
 }
 
+// ignore: unused_element_parameter
 class _SignInInputField extends StatelessWidget {
   const _SignInInputField({
     required this.data,
     required this.label,
     required this.hint,
     required this.controller,
-    this.prefixIcon,
     this.prefixText,
+
     this.prefixSvg,
+    // ignore: unused_element_parameter
+    this.prefixIcon,
     this.suffixIcon,
     this.onSuffixTap,
     this.keyboardType,
@@ -615,3 +625,5 @@ class _PakistanPhoneFormatter extends TextInputFormatter {
     return '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
   }
 }
+
+

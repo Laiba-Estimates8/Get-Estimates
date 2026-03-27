@@ -699,7 +699,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
         scrollDirection: Axis.horizontal,
         physics: const ClampingScrollPhysics(),
         itemCount: labels.length,
-        separatorBuilder: (_, __) => SizedBox(width: data.sx(8)),
+        separatorBuilder: (_, _) => SizedBox(width: data.sx(8)),
         itemBuilder: (context, index) {
           final isSelected = selectedIndex == index;
           return InkWell(
@@ -874,39 +874,51 @@ class _HomeOwnerWindowEstimateDetailsPageState
     List<String> options,
     ValueChanged<String?> onChanged,
   ) {
-    return SizedBox(
-      height: data.sy(49).clamp(46.0, 50.0),
-      child: DropdownButtonFormField<String>(
-        initialValue: value,
-        onChanged: (newValue) {
-          onChanged(newValue);
-          _persistActiveDraftFromInputs();
-        },
-        icon: const Icon(
-          Icons.keyboard_arrow_down_rounded,
-          color: Color(0xFF1F1F39),
-        ),
-        style: TextStyle(
-          color: const Color(0xFF646464),
-          fontSize: data.sp(14).clamp(13.0, 14.0),
-        ),
-        decoration: InputDecoration(
-          contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(data.sr(14)),
-            borderSide: const BorderSide(color: Color(0xFF4A5565)),
+    final dropdownTheme = Theme.of(context).copyWith(
+      canvasColor: Colors.white,
+      highlightColor: const Color(0xFFEFF4F1),
+      splashColor: Colors.transparent,
+      hoverColor: const Color(0xFFF5F7F6),
+      focusColor: const Color(0xFFEFF4F1),
+    );
+    return Theme(
+      data: dropdownTheme,
+      child: SizedBox(
+        height: data.sy(49).clamp(46.0, 50.0),
+        child: DropdownButtonFormField<String>(
+          initialValue: value,
+          onChanged: (newValue) {
+            onChanged(newValue);
+            _persistActiveDraftFromInputs();
+          },
+          icon: const Icon(
+            Icons.keyboard_arrow_down_rounded,
+            color: Color(0xFF1F1F39),
           ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(data.sr(14)),
-            borderSide: const BorderSide(color: Color(0xFF4A5565)),
+          borderRadius: BorderRadius.circular(data.sr(12)),
+          dropdownColor: Colors.white,
+          style: TextStyle(
+            color: const Color(0xFF646464),
+            fontSize: data.sp(14).clamp(13.0, 14.0),
           ),
+          decoration: InputDecoration(
+            contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(data.sr(14)),
+              borderSide: const BorderSide(color: Color(0xFF4A5565)),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(data.sr(14)),
+              borderSide: const BorderSide(color: Color(0xFF4A5565)),
+            ),
+          ),
+          items: options
+              .map(
+                (item) =>
+                    DropdownMenuItem<String>(value: item, child: Text(item)),
+              )
+              .toList(),
         ),
-        items: options
-            .map(
-              (item) =>
-                  DropdownMenuItem<String>(value: item, child: Text(item)),
-            )
-            .toList(),
       ),
     );
   }
@@ -917,37 +929,50 @@ class _HomeOwnerWindowEstimateDetailsPageState
     List<String> options,
     ValueChanged<String?> onChanged,
   ) {
-    return DropdownButtonFormField<String>(
-      initialValue: value,
-      onChanged: (newValue) {
-        onChanged(newValue);
-        _persistActiveDraftFromInputs();
-      },
-      icon: const Icon(
-        Icons.keyboard_arrow_down_rounded,
-        color: Color(0xFF1F1F39),
-      ),
-      style: TextStyle(
-        color: const Color(0xFF646464),
-        fontSize: data.sp(14).clamp(13.0, 14.0),
-      ),
-      decoration: const InputDecoration(
-        isDense: true,
-        border: UnderlineInputBorder(
-          borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+    final dropdownTheme = Theme.of(context).copyWith(
+      canvasColor: Colors.white,
+      highlightColor: const Color(0xFFEFF4F1),
+      splashColor: Colors.transparent,
+      hoverColor: const Color(0xFFF5F7F6),
+      focusColor: const Color(0xFFEFF4F1),
+    );
+    return Theme(
+      data: dropdownTheme,
+      child: DropdownButtonFormField<String>(
+        initialValue: value,
+        onChanged: (newValue) {
+          onChanged(newValue);
+          _persistActiveDraftFromInputs();
+        },
+        icon: const Icon(
+          Icons.keyboard_arrow_down_rounded,
+          color: Color(0xFF1F1F39),
         ),
-        enabledBorder: UnderlineInputBorder(
-          borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+        borderRadius: BorderRadius.circular(data.sr(12)),
+        dropdownColor: Colors.white,
+        style: TextStyle(
+          color: const Color(0xFF646464),
+          fontSize: data.sp(14).clamp(13.0, 14.0),
         ),
-        focusedBorder: UnderlineInputBorder(
-          borderSide: BorderSide(color: Color(0xFF4A5565)),
+        decoration: const InputDecoration(
+          isDense: true,
+          border: UnderlineInputBorder(
+            borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+          ),
+          enabledBorder: UnderlineInputBorder(
+            borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+          ),
+          focusedBorder: UnderlineInputBorder(
+            borderSide: BorderSide(color: Color(0xFF4A5565)),
+          ),
         ),
+        items: options
+            .map(
+              (item) =>
+                  DropdownMenuItem<String>(value: item, child: Text(item)),
+            )
+            .toList(),
       ),
-      items: options
-          .map(
-            (item) => DropdownMenuItem<String>(value: item, child: Text(item)),
-          )
-          .toList(),
     );
   }
 

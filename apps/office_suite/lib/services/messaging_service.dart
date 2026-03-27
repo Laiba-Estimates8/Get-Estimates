@@ -1,0 +1,454 @@
+import 'dart:typed_data';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_storage/firebase_storage.dart';
+import 'package:office_suite/models/chat_models.dart';
+
+class MessagingService {
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final FirebaseStorage _storage = FirebaseStorage.instance;
+
+  static const int maxMediaBytes = 10 * 1024 * 1024; // 10MB
+
+  CollectionReference<Map<String, dynamic>> get _employeeThreads =>
+      _db.collection('chat_threads');
+  CollectionReference<Map<String, dynamic>> get _hrThreads =>
+      _db.collection('hr_threads');
+
+  bool canMessageRole(String role) {
+    final key = role.trim().toLowerCase();
+    return key != 'hr' && key != 'superadmin' && key != 'admin';
+  }
+
+  bool canCreateReachHr(String role) {
+    const staffOnly = {
+      'mag',
+      'magmanager',
+      'salesmanager',
+      'fse',
+      'qc',
+      'vettingofficer',
+      'cx',
+    };
+    return staffOnly.contains(role.trim().toLowerCase());
+  }
+
+  Future<Map<String, dynamic>?> lookupUserByEmployeeId(String employeeId) async {
+    final normalized = employeeId.trim();
+    if (normalized.isEmpty) return null;
+    final snap = await _db
+        .collection('users')
+        .where('employeeId', isEqualTo: normalized)
+        .limit(1)
+        .get();
+    if (snap.docs.isEmpty) return null;
+    return {'uid': snap.docs.first.id, ...snap.docs.first.data()};
+  }
+
+  Stream<List<ChatThreadModel>> streamEmployeeThreadsForUser(String uid) {
+    return _employeeThreads
+        .where('participants', arrayContains: uid)
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs.map(ChatThreadModel.fromFirestore).toList();
+      list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      return list;
+    });
+  }
+
+  Stream<List<ChatMessageModel>> streamEmployeeMessages(String threadId) {
+    return _employeeThreads
+        .doc(threadId)
+        .collection('messages')
+        .orderBy('createdAt')
+        .snapshots()
+        .map((snap) => snap.docs.map(ChatMessageModel.fromFirestore).toList());
+  }
+
+  Future<String> getOrCreateEmployeeThread({
+    required String currentUserId,
+    required String currentUserRole,
+    required String peerUserId,
+    required String peerRole,
+  }) async {
+    if (!canMessageRole(peerRole)) {
+      throw 'Messaging to this role is not allowed.';
+    }
+    final key = _employeeThreadKey(currentUserId, peerUserId);
+    final existing = await _employeeThreads.where('threadKey', isEqualTo: key).limit(1).get();
+    if (existing.docs.isNotEmpty) return existing.docs.first.id;
+
+    final now = FieldValue.serverTimestamp();
+    final ref = await _employeeThreads.add({
+      'threadType': 'employee',
+      'threadKey': key,
+      'participants': [currentUserId, peerUserId],
+      'participantRoles': {
+        currentUserId: currentUserRole,
+        peerUserId: peerRole,
+      },
+      'lastMessage': '',
+      'unreadCounts': {
+        currentUserId: 0,
+        peerUserId: 0,
+      },
+      'createdAt': now,
+      'updatedAt': now,
+    });
+    return ref.id;
+  }
+
+  Future<void> sendEmployeeText({
+    required String threadId,
+    required String senderId,
+    required String senderRole,
+    required String text,
+  }) async {
+    final message = text.trim();
+    if (message.isEmpty) return;
+    final threadRef = _employeeThreads.doc(threadId);
+    await threadRef.collection('messages').add({
+      'senderId': senderId,
+      'senderRole': senderRole,
+      'messageType': 'text',
+      'text': message,
+      'seenBy': [senderId],
+      'seenAt': FieldValue.serverTimestamp(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    await _bumpEmployeeUnread(
+      threadId: threadId,
+      senderId: senderId,
+      lastMessage: message,
+    );
+  }
+
+  Future<void> sendEmployeeMedia({
+    required String threadId,
+    required String senderId,
+    required String senderRole,
+    required Uint8List bytes,
+    required String fileName,
+    required String mimeType,
+  }) async {
+    if (bytes.length > maxMediaBytes) {
+      throw 'File exceeds 10MB limit.';
+    }
+    final folder = mimeType.startsWith('video/') ? 'videos' : 'images';
+    final path =
+        'chat_media/employee/$threadId/$folder/${DateTime.now().millisecondsSinceEpoch}_$fileName';
+    final ref = _storage.ref(path);
+    await ref.putData(bytes, SettableMetadata(contentType: mimeType));
+    final url = await ref.getDownloadURL();
+
+    final threadRef = _employeeThreads.doc(threadId);
+    await threadRef.collection('messages').add({
+      'senderId': senderId,
+      'senderRole': senderRole,
+      'messageType': mimeType.startsWith('video/') ? 'video' : 'image',
+      'mediaUrl': url,
+      'mediaMime': mimeType,
+      'seenBy': [senderId],
+      'seenAt': FieldValue.serverTimestamp(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    await _bumpEmployeeUnread(
+      threadId: threadId,
+      senderId: senderId,
+      lastMessage: mimeType.startsWith('video/') ? '[Video]' : '[Image]',
+    );
+  }
+
+  Stream<List<ChatThreadModel>> streamHrThreadsForRequester(String requesterId) {
+    return _hrThreads
+        .where('requesterId', isEqualTo: requesterId)
+        .snapshots()
+        .map((snap) {
+      final list = snap.docs.map(ChatThreadModel.fromFirestore).toList();
+      list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      return list;
+    });
+  }
+
+  Stream<List<ChatThreadModel>> streamHrInboxForHr(String hrId) {
+    return _hrThreads.snapshots().map((snap) {
+      final all = snap.docs.map(ChatThreadModel.fromFirestore);
+      final filtered = all
+          .where((t) =>
+              t.status != HrThreadStatus.closed &&
+              (t.assignedHrId == null || t.assignedHrId == hrId))
+          .toList();
+      filtered.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      return filtered;
+    });
+  }
+
+  Stream<List<ChatMessageModel>> streamHrMessages(String threadId) {
+    return _hrThreads
+        .doc(threadId)
+        .collection('messages')
+        .orderBy('createdAt')
+        .snapshots()
+        .map((snap) => snap.docs.map(ChatMessageModel.fromFirestore).toList());
+  }
+
+  Future<String> createHrThread({
+    required String requesterId,
+    required String requesterRole,
+    required String requesterName,
+    required String firstMessage,
+  }) async {
+    final msg = firstMessage.trim();
+    if (msg.isEmpty) throw 'Message is required.';
+    final now = FieldValue.serverTimestamp();
+    final thread = await _hrThreads.add({
+      'threadType': 'hr',
+      'requesterId': requesterId,
+      'requesterRole': requesterRole,
+      'requesterName': requesterName,
+      'status': 'open',
+      'assignedHrId': null,
+      'assignedHrName': null,
+      'lastMessage': msg,
+      'unreadRequester': 0,
+      'unreadHr': 1,
+      'createdAt': now,
+      'updatedAt': now,
+      'closedAt': null,
+      'closedBy': null,
+    });
+    await thread.collection('messages').add({
+      'senderId': requesterId,
+      'senderRole': requesterRole,
+      'messageType': 'text',
+      'text': msg,
+      'seenBy': [requesterId],
+      'seenAt': FieldValue.serverTimestamp(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    return thread.id;
+  }
+
+  Future<void> claimHrThread({
+    required String threadId,
+    required String hrId,
+    required String hrName,
+  }) async {
+    final ref = _hrThreads.doc(threadId);
+    await _db.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      final data = snap.data();
+      if (data == null) throw 'Thread not found.';
+      if ((data['status'] ?? '').toString() == 'closed') {
+        throw 'Thread is already closed.';
+      }
+      final assigned = data['assignedHrId']?.toString();
+      if (assigned != null && assigned.isNotEmpty && assigned != hrId) {
+        throw 'This request is already claimed by another HR.';
+      }
+      tx.update(ref, {
+        'assignedHrId': hrId,
+        'assignedHrName': hrName,
+        'status': 'claimed',
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<void> closeHrThread({
+    required String threadId,
+    required String hrId,
+  }) async {
+    final ref = _hrThreads.doc(threadId);
+    await _db.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      final data = snap.data();
+      if (data == null) throw 'Thread not found.';
+      final assigned = data['assignedHrId']?.toString();
+      if (assigned != hrId) {
+        throw 'Only assigned HR can close this thread.';
+      }
+      tx.update(ref, {
+        'status': 'closed',
+        'closedAt': FieldValue.serverTimestamp(),
+        'closedBy': hrId,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<void> sendHrText({
+    required String threadId,
+    required String senderId,
+    required String senderRole,
+    required String text,
+  }) async {
+    final message = text.trim();
+    if (message.isEmpty) return;
+    final ref = _hrThreads.doc(threadId);
+    final snap = await ref.get();
+    final status = (snap.data()?['status'] ?? '').toString();
+    if (status == 'closed') throw 'Thread is closed.';
+    await ref.collection('messages').add({
+      'senderId': senderId,
+      'senderRole': senderRole,
+      'messageType': 'text',
+      'text': message,
+      'seenBy': [senderId],
+      'seenAt': FieldValue.serverTimestamp(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    await _bumpHrUnread(
+      threadId: threadId,
+      senderRole: senderRole,
+      lastMessage: message,
+    );
+  }
+
+  Future<void> sendHrMedia({
+    required String threadId,
+    required String senderId,
+    required String senderRole,
+    required Uint8List bytes,
+    required String fileName,
+    required String mimeType,
+  }) async {
+    if (bytes.length > maxMediaBytes) {
+      throw 'File exceeds 10MB limit.';
+    }
+    final ref = _hrThreads.doc(threadId);
+    final snap = await ref.get();
+    final status = (snap.data()?['status'] ?? '').toString();
+    if (status == 'closed') throw 'Thread is closed.';
+
+    final folder = mimeType.startsWith('video/') ? 'videos' : 'images';
+    final path =
+        'chat_media/hr/$threadId/$folder/${DateTime.now().millisecondsSinceEpoch}_$fileName';
+    final storageRef = _storage.ref(path);
+    await storageRef.putData(bytes, SettableMetadata(contentType: mimeType));
+    final url = await storageRef.getDownloadURL();
+
+    await ref.collection('messages').add({
+      'senderId': senderId,
+      'senderRole': senderRole,
+      'messageType': mimeType.startsWith('video/') ? 'video' : 'image',
+      'mediaUrl': url,
+      'mediaMime': mimeType,
+      'seenBy': [senderId],
+      'seenAt': FieldValue.serverTimestamp(),
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    await _bumpHrUnread(
+      threadId: threadId,
+      senderRole: senderRole,
+      lastMessage: mimeType.startsWith('video/') ? '[Video]' : '[Image]',
+    );
+  }
+
+  Future<void> markEmployeeThreadRead({
+    required String threadId,
+    required String userId,
+  }) async {
+    final threadRef = _employeeThreads.doc(threadId);
+    final snap = await threadRef.collection('messages').get();
+    for (final doc in snap.docs) {
+      final data = doc.data();
+      if ((data['senderId'] ?? '').toString() == userId) continue;
+      await doc.reference.update({
+        'seenBy': FieldValue.arrayUnion([userId]),
+        'seenAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await threadRef.update({
+      'unreadCounts.$userId': 0,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  Future<void> markHrThreadRead({
+    required String threadId,
+    required bool isHr,
+    required String userId,
+  }) async {
+    final ref = _hrThreads.doc(threadId);
+    final snap = await ref.collection('messages').get();
+    for (final doc in snap.docs) {
+      final data = doc.data();
+      if ((data['senderId'] ?? '').toString() == userId) continue;
+      await doc.reference.update({
+        'seenBy': FieldValue.arrayUnion([userId]),
+        'seenAt': FieldValue.serverTimestamp(),
+      });
+    }
+    await ref.update({
+      isHr ? 'unreadHr' : 'unreadRequester': 0,
+      'updatedAt': FieldValue.serverTimestamp(),
+    });
+  }
+
+  String _employeeThreadKey(String a, String b) {
+    final ordered = [a, b]..sort();
+    return '${ordered.first}_${ordered.last}';
+  }
+
+  Future<void> _bumpEmployeeUnread({
+    required String threadId,
+    required String senderId,
+    required String lastMessage,
+  }) async {
+    final ref = _employeeThreads.doc(threadId);
+    await _db.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      final data = snap.data();
+      if (data == null) return;
+      final participants =
+          ((data['participants'] as List?) ?? const []).map((e) => e.toString()).toList();
+      final unread =
+          Map<String, dynamic>.from(data['unreadCounts'] as Map<String, dynamic>? ?? {});
+
+      for (final uid in participants) {
+        if (uid == senderId) {
+          unread[uid] = 0;
+        } else {
+          final current = (unread[uid] as num?)?.toInt() ?? 0;
+          unread[uid] = current + 1;
+        }
+      }
+      tx.update(ref, {
+        'lastMessage': lastMessage,
+        'unreadCounts': unread,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+
+  Future<void> _bumpHrUnread({
+    required String threadId,
+    required String senderRole,
+    required String lastMessage,
+  }) async {
+    final ref = _hrThreads.doc(threadId);
+    await _db.runTransaction((tx) async {
+      final snap = await tx.get(ref);
+      final data = snap.data();
+      if (data == null) return;
+      var unreadRequester = (data['unreadRequester'] as num?)?.toInt() ?? 0;
+      var unreadHr = (data['unreadHr'] as num?)?.toInt() ?? 0;
+
+      final isHrSender = senderRole.trim().toLowerCase() == 'hr';
+      if (isHrSender) {
+        unreadRequester += 1;
+        unreadHr = 0;
+      } else {
+        unreadHr += 1;
+        unreadRequester = 0;
+      }
+      tx.update(ref, {
+        'lastMessage': lastMessage,
+        'unreadRequester': unreadRequester,
+        'unreadHr': unreadHr,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+  }
+}

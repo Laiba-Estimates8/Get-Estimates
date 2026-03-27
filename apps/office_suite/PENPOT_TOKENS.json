@@ -1,0 +1,129 @@
+{
+  "project": "Office Suite KE",
+  "source": "lib/theme/app_theme.dart",
+  "colors": {
+    "brand": {
+      "primary": "#4A8B6D",
+      "primaryHover": "#3E765C",
+      "accent": "#6FB090"
+    },
+    "surface": {
+      "background": "#EDF2F7",
+      "surface": "#FFFFFF",
+      "surfaceHover": "#F1F5FB",
+      "cardSurface": "#FFFFFF",
+      "border": "#E2E8F0"
+    },
+    "text": {
+      "primary": "#1A202C",
+      "secondary": "#64748B",
+      "hint": "#ADB5BD"
+    },
+    "semantic": {
+      "success": "#16A34A",
+      "successSurface": "#DCFCE7",
+      "warning": "#D97706",
+      "warningSurface": "#FEF3C7",
+      "info": "#0284C7",
+      "infoSurface": "#E0F2FE",
+      "error": "#DC2626",
+      "errorSurface": "#FEE2E2"
+    },
+    "charts": {
+      "blue": "#3B82F6",
+      "purple": "#8B5CF6",
+      "orange": "#F59E0B",
+      "teal": "#14B8A6",
+      "pink": "#EC4899"
+    }
+  },
+  "typography": {
+    "display": {
+      "fontSize": 32,
+      "fontWeight": 700,
+      "letterSpacing": -0.8
+    },
+    "h1": {
+      "fontSize": 24,
+      "fontWeight": 700,
+      "letterSpacing": -0.4
+    },
+    "h2": {
+      "fontSize": 20,
+      "fontWeight": 600,
+      "letterSpacing": -0.2
+    },
+    "h3": {
+      "fontSize": 16,
+      "fontWeight": 600
+    },
+    "body": {
+      "fontSize": 14,
+      "fontWeight": 400
+    },
+    "bodySmall": {
+      "fontSize": 12,
+      "fontWeight": 400
+    },
+    "label": {
+      "fontSize": 11,
+      "fontWeight": 600,
+      "letterSpacing": 0.4
+    },
+    "mono": {
+      "fontFamily": "monospace",
+      "fontSize": 13,
+      "fontWeight": 400,
+      "letterSpacing": 1.0
+    }
+  },
+  "spacing": {
+    "xs": 4,
+    "sm": 8,
+    "md": 16,
+    "lg": 24,
+    "xl": 32,
+    "xxl": 48
+  },
+  "radius": {
+    "sm": 8,
+    "md": 10,
+    "lg": 12,
+    "xl": 16,
+    "pill": 20
+  },
+  "effects": {
+    "card": [
+      {
+        "x": 0,
+        "y": 2,
+        "blur": 10,
+        "spread": 0,
+        "color": "rgba(0,0,0,0.05)"
+      },
+      {
+        "x": 0,
+        "y": 1,
+        "blur": 4,
+        "spread": 0,
+        "color": "rgba(0,0,0,0.03)"
+      }
+    ],
+    "modal": [
+      {
+        "x": 0,
+        "y": 10,
+        "blur": 32,
+        "spread": 0,
+        "color": "rgba(0,0,0,0.10)"
+      },
+      {
+        "x": 0,
+        "y": 2,
+        "blur": 8,
+        "spread": 0,
+        "color": "rgba(0,0,0,0.04)"
+      }
+    ]
+  }
+}

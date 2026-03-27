@@ -145,7 +145,7 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                               isExpanded ? data.sy(16) : data.sy(15),
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withOpacity(0.85),
+                              color: Color.fromRGBO(255, 255, 255, 0.85),
                               borderRadius: BorderRadius.circular(data.sr(14)),
                             ),
                             child: Column(

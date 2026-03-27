@@ -1,0 +1,155 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:office_suite/models/task_model.dart';
+
+class TasksService {
+  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  static const _col = 'tasks';
+
+  // ── Streams ──────────────────────────────────────────────────────────────
+
+  Stream<QuerySnapshot> getTasksStream({String? assignedTo}) {
+    if (assignedTo != null && assignedTo.isNotEmpty) {
+      return _db
+          .collection(_col)
+          .where('assignedTo', isEqualTo: assignedTo)
+          .snapshots();
+    }
+    return _db.collection(_col).snapshots();
+  }
+
+  Stream<QuerySnapshot> getTasksByStatusStream(String status,
+          {String? assignedTo}) =>
+      assignedTo != null
+          ? _db
+              .collection(_col)
+              .where('assignedTo', isEqualTo: assignedTo)
+              .where('status', isEqualTo: status)
+              .snapshots()
+          : _db
+              .collection(_col)
+              .where('status', isEqualTo: status)
+              .snapshots();
+
+  // ── Futures ───────────────────────────────────────────────────────────────
+
+  Future<List<TaskModel>> getTasks({String? assignedTo}) async {
+    Query q = _db.collection(_col);
+    if (assignedTo != null && assignedTo.isNotEmpty) {
+      q = q.where('assignedTo', isEqualTo: assignedTo);
+    }
+    final snap = await q.get();
+    return snap.docs.map(TaskModel.fromFirestore).toList();
+  }
+
+  Future<TaskModel?> getTask(String id) async {
+    final doc = await _db.collection(_col).doc(id).get();
+    return doc.exists ? TaskModel.fromFirestore(doc) : null;
+  }
+
+  Future<String> createTask(TaskModel task) async {
+    final ref = await _db.collection(_col).add(task.toFirestore());
+    return ref.id;
+  }
+
+  Future<void> updateTask(String id, Map<String, dynamic> data) =>
+      _db.collection(_col).doc(id).update(data);
+
+  Future<void> assignTask(
+    String id,
+    String userId, {
+    String? assignedById,
+    String? assignedByName,
+    String? assignedByRole,
+  }) =>
+      updateTask(id, {
+        'assignedTo': userId,
+        'status': TaskStatus.pending,
+        'assignedById': assignedById,
+        'assignedByName': assignedByName,
+        'assignedByRole': assignedByRole,
+        'assignedAt': Timestamp.now(),
+      });
+
+  Future<void> updateStatus(String id, String status) =>
+      updateTask(id, {'status': status});
+
+  Future<void> completeTask(String id) =>
+      updateTask(id, {'status': TaskStatus.completed});
+
+  Future<void> verifyGeo(String id) =>
+      updateTask(id, {'geoVerified': true});
+
+  Future<void> updateAttachment(String id, String url) =>
+      updateTask(id, {'attachmentUrl': url});
+
+  /// Saves the full FSE task completion form data and marks task as completed.
+  Future<void> submitTaskCompletion({
+    required String taskId,
+    required String constructionStage,
+    required bool guardGift,
+    required bool ownerGift,
+    required bool meetingWithOwner,
+    required bool windowsRequired,
+    String? windowsType,
+    required bool gatesRequired,
+    required bool panelsRequired,
+    DateTime? reminderDate,
+    String? notes,
+    List<String> attachmentUrls = const [],
+    String? quotationUrl,
+  }) =>
+      updateTask(taskId, {
+        'status':              TaskStatus.completed,
+        'completionSubmitted': true,
+        'constructionStage':   constructionStage,
+        'guardGift':           guardGift,
+        'ownerGift':           ownerGift,
+        'meetingWithOwner':    meetingWithOwner,
+        'windowsRequired':     windowsRequired,
+        'windowsType':         windowsType,
+        'gatesRequired':       gatesRequired,
+        'panelsRequired':      panelsRequired,
+        'reminderDate':        reminderDate != null
+            ? Timestamp.fromDate(reminderDate)
+            : null,
+        'notes':          notes,
+        'attachmentUrls': attachmentUrls,
+        'quotationUrl':   quotationUrl,
+      });
+
+  /// Creates a vetting task originating from CX department.
+  Future<String> createVettingTask({
+    required String createdById,
+    required String clientName,
+    required String clientPhone,
+    required String siteAddress,
+    required DateTime availabilityDate,
+    required String availabilityFrom,
+    required String availabilityTill,
+    required double vettingCharges,
+    String? notes,
+  }) {
+    final task = TaskModel(
+      id: '',
+      leadId: '',
+      assignedTo: '',
+      taskType: TaskType.vetting,
+      status: TaskStatus.pending,
+      createdAt: DateTime.now(),
+      createdByRole: 'CX',
+      createdById: createdById,
+      clientName: clientName,
+      clientPhone: clientPhone,
+      siteAddress: siteAddress,
+      availabilityDate: availabilityDate,
+      availabilityFrom: availabilityFrom,
+      availabilityTill: availabilityTill,
+      vettingCharges: vettingCharges,
+      vettingNote: notes,
+    );
+    return createTask(task);
+  }
+
+  Future<void> deleteTask(String id) =>
+      _db.collection(_col).doc(id).delete();
+}

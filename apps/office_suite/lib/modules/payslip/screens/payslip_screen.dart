@@ -1,0 +1,474 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+
+import 'package:office_suite/models/attendance_model.dart';
+import 'package:office_suite/theme/app_theme.dart';
+import 'package:office_suite/theme/breakpoints.dart';
+
+class PayslipScreen extends StatefulWidget {
+  const PayslipScreen({super.key});
+
+  @override
+  State<PayslipScreen> createState() => _PayslipScreenState();
+}
+
+class _PayslipScreenState extends State<PayslipScreen> {
+  final _db = FirebaseFirestore.instance;
+  DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
+
+  DateTime get _startOfMonth => DateTime(_month.year, _month.month, 1);
+  DateTime get _endOfMonth => DateTime(_month.year, _month.month + 1, 0, 23, 59, 59);
+  String get _monthKey => '${_month.year}-${_month.month.toString().padLeft(2, '0')}';
+
+  String _roleKey(String role) {
+    final key = role.trim().toLowerCase();
+    switch (key) {
+      case 'mag':
+      case 'magmanager':
+        return 'mag';
+      case 'salesmanager':
+        return 'sales';
+      case 'fse':
+        return 'fse';
+      case 'qc':
+        return 'qc';
+      case 'vettingofficer':
+        return 'vetting';
+      case 'cx':
+        return 'cx';
+      case 'hr':
+        return 'hr';
+      case 'financeaccounts':
+        return 'finance';
+      case 'admin':
+      case 'operationsmanager':
+      case 'superadmin':
+        return 'admin';
+      default:
+        return 'general';
+    }
+  }
+
+  bool _isLate(
+    DateTime checkIn, {
+    required int startHour,
+    required int startMinute,
+    required int graceMinutes,
+  }) {
+    final threshold = DateTime(
+      checkIn.year,
+      checkIn.month,
+      checkIn.day,
+      startHour,
+      startMinute,
+    ).add(Duration(minutes: graceMinutes));
+    return checkIn.isAfter(threshold);
+  }
+
+  double _num(dynamic value) => (value as num?)?.toDouble() ?? 0;
+
+  String _monthLabel(DateTime dt) => DateFormat('MMMM yyyy').format(dt);
+
+  @override
+  Widget build(BuildContext context) {
+    final usersStream =
+        _db.collection('users').where('isActive', isEqualTo: true).snapshots();
+    final attendanceStream = _db
+        .collection('attendance')
+        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(_startOfMonth))
+        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(_endOfMonth))
+        .snapshots();
+    final salaryLogsStream =
+        _db.collection('salary_logs').where('month', isEqualTo: _monthKey).snapshots();
+    final officeTimingStream = _db.collection('office_timing').snapshots();
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(adaptivePagePadding(context)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  'Payslips - ${_monthLabel(_month)}',
+                  style: AppText.h2.copyWith(fontWeight: FontWeight.w700),
+                ),
+              ),
+              IconButton(
+                tooltip: 'Previous month',
+                onPressed: () => setState(() {
+                  _month = DateTime(_month.year, _month.month - 1);
+                }),
+                icon: const Icon(Icons.chevron_left),
+              ),
+              IconButton(
+                tooltip: 'Next month',
+                onPressed: () => setState(() {
+                  _month = DateTime(_month.year, _month.month + 1);
+                }),
+                icon: const Icon(Icons.chevron_right),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'Auto-generated from attendance. Any Salary Logs edit by HR/Super Admin reflects here live.',
+            style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
+          ),
+          const SizedBox(height: 12),
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: usersStream,
+            builder: (context, usersSnap) {
+              if (usersSnap.connectionState == ConnectionState.waiting) {
+                return const Center(child: CircularProgressIndicator());
+              }
+              if (usersSnap.hasError) {
+                return _ErrorCard(message: usersSnap.error.toString());
+              }
+              final users = usersSnap.data?.docs ?? const [];
+
+              return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                stream: attendanceStream,
+                builder: (context, attendanceSnap) {
+                  if (attendanceSnap.connectionState == ConnectionState.waiting) {
+                    return const Center(child: CircularProgressIndicator());
+                  }
+                  if (attendanceSnap.hasError) {
+                    return _ErrorCard(message: attendanceSnap.error.toString());
+                  }
+                  final attendanceDocs = attendanceSnap.data?.docs ?? const [];
+
+                  return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: officeTimingStream,
+                    builder: (context, officeSnap) {
+                      if (officeSnap.connectionState == ConnectionState.waiting) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      if (officeSnap.hasError) {
+                        return _ErrorCard(message: officeSnap.error.toString());
+                      }
+                      final officeByRole = <String, Map<String, dynamic>>{};
+                      for (final d in officeSnap.data?.docs ?? const []) {
+                        officeByRole[d.id] = d.data();
+                      }
+
+                      return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                        stream: salaryLogsStream,
+                        builder: (context, logsSnap) {
+                          if (logsSnap.connectionState == ConnectionState.waiting) {
+                            return const Center(child: CircularProgressIndicator());
+                          }
+                          if (logsSnap.hasError) {
+                            return _ErrorCard(message: logsSnap.error.toString());
+                          }
+
+                          final logs = logsSnap.data?.docs ?? const [];
+                          final logsByUserId = <String, Map<String, dynamic>>{};
+                          for (final doc in logs) {
+                            final data = doc.data();
+                            final userId = (data['userId'] ?? '').toString();
+                            if (userId.isNotEmpty) logsByUserId[userId] = data;
+                          }
+
+                          final attendanceByUser = <String, List<Map<String, dynamic>>>{};
+                          for (final doc in attendanceDocs) {
+                            final data = doc.data();
+                            final userId = (data['userId'] ?? '').toString();
+                            if (userId.isEmpty) continue;
+                            attendanceByUser.putIfAbsent(userId, () => []);
+                            attendanceByUser[userId]!.add(data);
+                          }
+
+                          final rows = users.toList()
+                            ..sort((a, b) {
+                              final an = (a.data()['name'] ?? a.data()['fullName'] ?? '')
+                                  .toString()
+                                  .toLowerCase();
+                              final bn = (b.data()['name'] ?? b.data()['fullName'] ?? '')
+                                  .toString()
+                                  .toLowerCase();
+                              return an.compareTo(bn);
+                            });
+
+                          if (rows.isEmpty) {
+                            return const Card(
+                              child: Padding(
+                                padding: EdgeInsets.all(20),
+                                child: Text('No employees found.'),
+                              ),
+                            );
+                          }
+
+                          final slips = <_PayslipRowData>[];
+                          for (final u in rows) {
+                            final user = u.data();
+                            final userId = u.id;
+                            final role = (user['role'] ?? '').toString();
+                            final attendance = attendanceByUser[userId] ?? const [];
+                            final timing = officeByRole[_roleKey(role)] ?? const {};
+                            final startHour = (timing['startHour'] as num?)?.toInt() ?? 9;
+                            final startMinute = (timing['startMinute'] as num?)?.toInt() ?? 0;
+                            final grace = (timing['lateGraceMinutes'] as num?)?.toInt() ??
+                                (timing['graceMinutes'] as num?)?.toInt() ??
+                                15;
+                            final lateFeePerDay =
+                                (timing['lateFeePerDay'] as num?)?.toDouble() ?? 100.0;
+
+                            var present = 0;
+                            var absent = 0;
+                            var leave = 0;
+                            var late = 0;
+                            for (final item in attendance) {
+                              final status = (item['status'] ?? '').toString().toLowerCase();
+                              final checkIn =
+                                  (item['checkIn'] as Timestamp?)?.toDate();
+                              if (status == AttendanceStatus.present.toLowerCase() ||
+                                  status == AttendanceStatus.onDuty.toLowerCase()) {
+                                present++;
+                                if (checkIn != null &&
+                                    _isLate(
+                                      checkIn,
+                                      startHour: startHour,
+                                      startMinute: startMinute,
+                                      graceMinutes: grace,
+                                    )) {
+                                  late++;
+                                }
+                              } else if (status == AttendanceStatus.absent.toLowerCase()) {
+                                absent++;
+                              } else if (status == AttendanceStatus.leave.toLowerCase()) {
+                                leave++;
+                              }
+                            }
+
+                            final log = logsByUserId[userId] ?? const {};
+                            final salary = _num(log['salary']) > 0
+                                ? _num(log['salary'])
+                                : _num(user['baseSalary']);
+                            final commission = _num(log['commission']);
+                            final lateFee = log.containsKey('lateFee')
+                                ? _num(log['lateFee'])
+                                : late * lateFeePerDay;
+                            final absentDeduction = log.containsKey('absentDeduction')
+                                ? _num(log['absentDeduction'])
+                                : (salary / 30.0) * absent;
+                            final net = salary + commission - lateFee - absentDeduction;
+
+                            slips.add(
+                              _PayslipRowData(
+                                userId: userId,
+                                name: (user['name'] ?? user['fullName'] ?? 'Employee')
+                                    .toString(),
+                                role: role,
+                                month: _monthKey,
+                                present: present,
+                                absent: absent,
+                                leave: leave,
+                                late: late,
+                                salary: salary,
+                                commission: commission,
+                                lateFee: lateFee,
+                                absentDeduction: absentDeduction,
+                                netPay: net,
+                              ),
+                            );
+                          }
+
+                          return Card(
+                            child: Padding(
+                              padding: const EdgeInsets.all(12),
+                              child: Column(
+                                children: slips
+                                    .map((s) => _PayslipRow(
+                                          data: s,
+                                          onView: () => _openSlipDialog(s),
+                                        ))
+                                    .toList(),
+                              ),
+                            ),
+                          );
+                        },
+                      );
+                    },
+                  );
+                },
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _openSlipDialog(_PayslipRowData d) async {
+    final money = NumberFormat('#,##0');
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        return AlertDialog(
+          title: Text('Payslip - ${d.name}'),
+          content: SizedBox(
+            width: 420,
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text('Employee ID: ${d.userId}', style: AppText.label),
+                Text('Role: ${d.role.isEmpty ? '-' : d.role}', style: AppText.label),
+                Text('Month: ${d.month}', style: AppText.label),
+                const Divider(height: 20),
+                _line('Present Days', '${d.present}'),
+                _line('Absent Days', '${d.absent}'),
+                _line('Leave Days', '${d.leave}'),
+                _line('Late Days', '${d.late}'),
+                const SizedBox(height: 10),
+                _line('Base Salary', 'PKR ${money.format(d.salary)}'),
+                _line('Commission', 'PKR ${money.format(d.commission)}'),
+                _line('Late Fee', '-PKR ${money.format(d.lateFee)}'),
+                _line('Absent Deduction', '-PKR ${money.format(d.absentDeduction)}'),
+                const Divider(height: 20),
+                _line('Net Payable', 'PKR ${money.format(d.netPay)}', bold: true),
+              ],
+            ),
+          ),
+          actions: [
+            FilledButton(
+              onPressed: () => Navigator.of(ctx).pop(),
+              child: const Text('Close'),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _line(String k, String v, {bool bold = false}) {
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 2),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              k,
+              style: bold ? AppText.body.copyWith(fontWeight: FontWeight.w700) : AppText.body,
+            ),
+          ),
+          Text(
+            v,
+            style: bold ? AppText.body.copyWith(fontWeight: FontWeight.w700) : AppText.body,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PayslipRowData {
+  const _PayslipRowData({
+    required this.userId,
+    required this.name,
+    required this.role,
+    required this.month,
+    required this.present,
+    required this.absent,
+    required this.leave,
+    required this.late,
+    required this.salary,
+    required this.commission,
+    required this.lateFee,
+    required this.absentDeduction,
+    required this.netPay,
+  });
+
+  final String userId;
+  final String name;
+  final String role;
+  final String month;
+  final int present;
+  final int absent;
+  final int leave;
+  final int late;
+  final double salary;
+  final double commission;
+  final double lateFee;
+  final double absentDeduction;
+  final double netPay;
+}
+
+class _PayslipRow extends StatelessWidget {
+  const _PayslipRow({required this.data, required this.onView});
+  final _PayslipRowData data;
+  final VoidCallback onView;
+
+  @override
+  Widget build(BuildContext context) {
+    final money = NumberFormat('#,##0');
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: Container(
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: AppColors.border),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: const Icon(Icons.badge_outlined, color: AppColors.primary, size: 18),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(data.name, style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                  Text(
+                    '${data.month}  •  P:${data.present} A:${data.absent} L:${data.leave}',
+                    style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
+                  ),
+                ],
+              ),
+            ),
+            Text(
+              'PKR ${money.format(data.netPay)}',
+              style: AppText.body.copyWith(fontWeight: FontWeight.w700, color: AppColors.success),
+            ),
+            const SizedBox(width: 10),
+            OutlinedButton(
+              onPressed: onView,
+              child: const Text('View Slip'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ErrorCard extends StatelessWidget {
+  const _ErrorCard({required this.message});
+  final String message;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Text(
+          'Failed to load payslips: $message',
+          style: AppText.bodySmall.copyWith(color: AppColors.error),
+        ),
+      ),
+    );
+  }
+}
+

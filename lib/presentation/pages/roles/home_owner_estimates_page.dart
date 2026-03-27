@@ -313,7 +313,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                     data.sy(10),
                                   ),
                                   itemCount: filteredEstimates.length,
-                                  separatorBuilder: (_, __) =>
+                                  separatorBuilder: (_, _) =>
                                       SizedBox(height: data.sy(12)),
                                   itemBuilder: (context, index) =>
                                       _EstimateCard(

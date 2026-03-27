@@ -107,7 +107,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                           data.sy(36),
                         ),
                         decoration: BoxDecoration(
-                          color: Colors.white.withOpacity(0.85),
+                          color: Color.fromRGBO(255, 255, 255, 0.85),
                           borderRadius: BorderRadius.circular(data.sr(25)),
                         ),
                         child: Column(
@@ -144,7 +144,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                                   _obscureCurrent
                                       ? Icons.visibility_outlined
                                       : Icons.visibility_off_outlined,
-                                  color: Colors.black.withOpacity(0.65),
+                                  color: Color.fromRGBO(0, 0, 0, 0.65),
                                   size: data.sr(20),
                                 ),
                               ),
@@ -166,7 +166,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                                   _obscureNew
                                       ? Icons.visibility_outlined
                                       : Icons.visibility_off_outlined,
-                                  color: Colors.black.withOpacity(0.65),
+                                  color: Color.fromRGBO(0, 0, 0, 0.65),
                                   size: data.sr(20),
                                 ),
                               ),
@@ -190,7 +190,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                                   _obscureRetype
                                       ? Icons.visibility_outlined
                                       : Icons.visibility_off_outlined,
-                                  color: Colors.black.withOpacity(0.65),
+                                  color: Color.fromRGBO(0, 0, 0, 0.65),
                                   size: data.sr(20),
                                 ),
                               ),
@@ -360,13 +360,13 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
             hintText: hintText,
             hintMaxLines: 1,
             hintStyle: TextStyle(
-              color: Colors.black.withOpacity(0.6),
+              color: Color.fromRGBO(0, 0, 0, 0.6),
               fontWeight: FontWeight.w400,
               fontSize: data.sp(13).clamp(11.0, 13.0),
             ),
             prefixIcon: Icon(
               icon,
-              color: Colors.black.withOpacity(0.75),
+              color: Color.fromRGBO(0, 0, 0, 0.75),
               size: data.sr(16).clamp(14.0, 16.0),
             ),
             prefixIconConstraints: BoxConstraints(
@@ -385,10 +385,10 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
               bottom: data.sy(5),
             ),
             enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Colors.black.withOpacity(0.35)),
+              borderSide: BorderSide(color: Color.fromRGBO(0, 0, 0, 0.35)),
             ),
             focusedBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Colors.black.withOpacity(0.45)),
+              borderSide: BorderSide(color: Color.fromRGBO(0, 0, 0, 0.45)),
             ),
           ),
         ),

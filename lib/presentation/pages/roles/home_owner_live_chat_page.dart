@@ -70,7 +70,10 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                 children: [
                   IconButton(
                     onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.arrow_back, color: Color(0xFF323232)),
+                    icon: const Icon(
+                      Icons.arrow_back,
+                      color: Color(0xFF323232),
+                    ),
                   ),
                   Container(
                     width: data.sr(40).clamp(36.0, 42.0),
@@ -150,7 +153,11 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                     SizedBox(height: data.sy(8)),
                     Padding(
                       padding: EdgeInsets.only(left: data.sx(62)),
-                      child: _leftSmallBubble(data, 'Hope you like it', '09:25 AM'),
+                      child: _leftSmallBubble(
+                        data,
+                        'Hope you like it',
+                        '09:25 AM',
+                      ),
                     ),
                     SizedBox(height: data.sy(22)),
                     _rightBubble(data, 'You did your job well!', '09:25 AM'),
@@ -228,7 +235,11 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     );
   }
 
-  Widget _leftSupportBubble(ResponsivePageData data, String text, String? time) {
+  Widget _leftSupportBubble(
+    ResponsivePageData data,
+    String text,
+    String? time,
+  ) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -239,7 +250,10 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
             border: Border.all(color: const Color(0xFF4C8F70)),
             shape: BoxShape.circle,
           ),
-          child: const Icon(Icons.support_agent_rounded, color: Color(0xFF4F9672)),
+          child: const Icon(
+            Icons.support_agent_rounded,
+            color: Color(0xFF4F9672),
+          ),
         ),
         SizedBox(width: data.sx(10)),
         Expanded(
@@ -310,7 +324,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
           ),
           decoration: BoxDecoration(
             color: Colors.white,
-          border: Border.all(color: AppColors.primaryGrStart),
+            border: Border.all(color: AppColors.primaryGrStart),
             borderRadius: BorderRadius.only(
               topRight: Radius.circular(data.sr(20)),
               bottomLeft: Radius.circular(data.sr(20)),

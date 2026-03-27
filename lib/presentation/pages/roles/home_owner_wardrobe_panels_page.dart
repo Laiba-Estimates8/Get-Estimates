@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -55,20 +56,20 @@ class _HomeOwnerWardrobePanelsPageState
     setState(() => _selectedIndex = -1);
   }
 
-  static const _items = [
+  static final _items = [
     _PanelTypeItem(
-      label: 'Kitchen Wardrobe',
-      svgAsset: 'assets/images/home_owner_kitchen_wardrobe_icon.svg',
+      label: HomeOwnerCategoryMap.kitchenWardrobe.label,
+      svgAsset: HomeOwnerCategoryMap.kitchenWardrobe.svgAsset!,
       fallbackIcon: Icons.kitchen_outlined,
     ),
     _PanelTypeItem(
-      label: 'Clothing Wardrobe',
-      svgAsset: 'assets/images/home_owner_clothing_wardrobe_icon.svg',
+      label: HomeOwnerCategoryMap.clothingWardrobe.label,
+      svgAsset: HomeOwnerCategoryMap.clothingWardrobe.svgAsset!,
       fallbackIcon: Icons.checkroom_outlined,
     ),
     _PanelTypeItem(
-      label: 'Aluminum Panel',
-      svgAsset: 'assets/images/home_owner_aluminium_panel_icon.svg',
+      label: HomeOwnerCategoryMap.aluminumPanel.label,
+      svgAsset: HomeOwnerCategoryMap.aluminumPanel.svgAsset!,
       fallbackIcon: Icons.meeting_room_outlined,
     ),
   ];

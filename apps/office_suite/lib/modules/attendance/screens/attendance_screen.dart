@@ -1,0 +1,944 @@
+import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:office_suite/models/attendance_model.dart';
+import 'package:office_suite/services/attendance_service.dart';
+import 'package:office_suite/services/auth_service.dart';
+import 'package:office_suite/theme/app_theme.dart';
+import 'package:office_suite/theme/breakpoints.dart';
+
+class AttendanceScreen extends StatefulWidget {
+  const AttendanceScreen({super.key, this.role});
+  final String? role;
+
+  @override
+  State<AttendanceScreen> createState() => _AttendanceScreenState();
+}
+
+class _AttendanceScreenState extends State<AttendanceScreen> {
+  final AttendanceService _service = AttendanceService();
+  final AuthService _auth = AuthService();
+  DateTime _viewMonth = DateTime.now();
+
+  bool get _isFSE => (widget.role ?? '').toLowerCase() == 'fse';
+  bool get _isSuperAdmin => (widget.role ?? '').toLowerCase() == 'superadmin';
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null) {
+      return const Center(child: Text('Not signed in'));
+    }
+
+    return SingleChildScrollView(
+      padding: EdgeInsets.all(adaptivePagePadding(context)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          // ── Today's status card ──────────────────────────────────────────
+          _TodayCard(
+              userId: uid, service: _service, isFSE: _isFSE),
+          const SizedBox(height: 20),
+
+          // ── Monthly calendar + summary ──────────────────────────────────
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final stackVertical = constraints.maxWidth < 900;
+              final denseCards = _isSuperAdmin || constraints.maxWidth < 1200;
+              final calendar = Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _MonthHeader(
+                    month: _viewMonth,
+                    onPrev: () => setState(() => _viewMonth =
+                        DateTime(_viewMonth.year, _viewMonth.month - 1)),
+                    onNext: () => setState(() => _viewMonth =
+                        DateTime(_viewMonth.year, _viewMonth.month + 1)),
+                  ),
+                  const SizedBox(height: 10),
+                  _MonthCalendar(
+                    userId: uid,
+                    month: _viewMonth,
+                    service: _service,
+                    dense: denseCards,
+                  ),
+                ],
+              );
+              final summary = _MonthlySummary(
+                userId: uid,
+                month: _viewMonth,
+                service: _service,
+                dense: denseCards,
+              );
+              if (stackVertical) {
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    calendar,
+                    const SizedBox(height: 12),
+                    summary,
+                  ],
+                );
+              }
+              return IntrinsicHeight(
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Expanded(flex: 2, child: calendar),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      flex: 1,
+                      child: _MonthlySummary(
+                        userId: uid,
+                        month: _viewMonth,
+                        service: _service,
+                        dense: true,
+                        verticalItems: true,
+                        fillHeight: true,
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+// ── Today card ────────────────────────────────────────────────────────────────
+
+class _TodayCard extends StatelessWidget {
+  const _TodayCard(
+      {required this.userId,
+      required this.service,
+      required this.isFSE});
+  final String userId;
+  final AttendanceService service;
+  final bool isFSE;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: service.streamTodayRecord(userId),
+      builder: (context, snap) {
+        if (snap.connectionState == ConnectionState.waiting) {
+          return const _CardShimmer();
+        }
+
+        final docs = snap.data?.docs ?? [];
+        final record =
+            docs.isNotEmpty ? AttendanceModel.fromFirestore(docs.first) : null;
+
+        final now = DateTime.now();
+        final dateStr = _fmtDate(now);
+        final status = record?.status ?? AttendanceStatus.absent;
+        final statusColor = _statusColor(status);
+
+        return Container(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              colors: [
+                AppColors.primary,
+                AppColors.primary.withValues(alpha: 0.8),
+              ],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(16),
+            boxShadow: AppShadow.card,
+          ),
+          padding: const EdgeInsets.all(20),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // Date + status badge
+              Row(
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text('Today',
+                          style: AppText.label
+                              .copyWith(color: Colors.white70)),
+                      const SizedBox(height: 2),
+                      Text(dateStr,
+                          style: AppText.h2
+                              .copyWith(color: Colors.white)),
+                    ],
+                  ),
+                  const Spacer(),
+                  _StatusPill(status: status, color: statusColor),
+                ],
+              ),
+              const SizedBox(height: 20),
+
+              // Check-in / Check-out times
+              Wrap(
+                spacing: 24,
+                runSpacing: 12,
+                children: [
+                  _TimeBlock(
+                    label: 'Check In',
+                    time: record != null ? _fmtTime(record.checkIn) : '—',
+                    icon: Icons.login,
+                  ),
+                  _TimeBlock(
+                    label: 'Check Out',
+                    time: record?.checkOut != null
+                        ? _fmtTime(record!.checkOut!)
+                        : '—',
+                    icon: Icons.logout,
+                  ),
+                  if (record?.workDuration != null) ...[
+                    _TimeBlock(
+                      label: 'Hours',
+                      time: record!.formattedWorkDuration,
+                      icon: Icons.timer_outlined,
+                    ),
+                  ],
+                ],
+              ),
+
+              // GPS (FSE only)
+              if (isFSE && record != null && record.hasLocation) ...[
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    const Icon(Icons.gps_fixed,
+                        size: 13, color: Colors.greenAccent),
+                    const SizedBox(width: 6),
+                    Text(
+                      '${record.latitude!.toStringAsFixed(4)}, '
+                      '${record.longitude!.toStringAsFixed(4)}',
+                      style: AppText.label.copyWith(
+                          color: Colors.white70),
+                    ),
+                  ],
+                ),
+              ],
+
+              // Action buttons
+              const SizedBox(height: 20),
+              _TodayActions(
+                  record: record,
+                  service: service,
+                  isFSE: isFSE),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _TodayActions extends StatefulWidget {
+  const _TodayActions(
+      {required this.record,
+      required this.service,
+      required this.isFSE});
+  final AttendanceModel? record;
+  final AttendanceService service;
+  final bool isFSE;
+
+  @override
+  State<_TodayActions> createState() => _TodayActionsState();
+}
+
+class _TodayActionsState extends State<_TodayActions> {
+  bool _loading = false;
+
+  Future<void> _checkOut() async {
+    setState(() => _loading = true);
+    try {
+      await widget.service.checkOut(widget.record!.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: const Text('Checked out — have a great evening!'),
+            backgroundColor: AppColors.success,
+            behavior: SnackBarBehavior.floating,
+            shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(10)),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final r = widget.record;
+
+    if (r == null) {
+      // No record yet — manual check-in (shouldn't usually happen
+      // since auto check-in fires on login, but keep as fallback)
+      return _WhiteButton(
+        label: 'Check In Now',
+        icon: Icons.login,
+        loading: _loading,
+        onTap: () async {
+          setState(() => _loading = true);
+          await widget.service.autoCheckIn(userId: '');
+          setState(() => _loading = false);
+        },
+      );
+    }
+
+    if (r.status == AttendanceStatus.onDuty) {
+      return _WhiteButton(
+        label: 'Check Out',
+        icon: Icons.logout,
+        loading: _loading,
+        onTap: _checkOut,
+      );
+    }
+
+    if (r.status == AttendanceStatus.present) {
+      return Container(
+        padding:
+            const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white.withValues(alpha: 0.15),
+          borderRadius: BorderRadius.circular(10),
+        ),
+        child: const Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(Icons.check_circle_outline,
+                color: Colors.white, size: 16),
+            SizedBox(width: 8),
+            Text('Day Completed',
+                style: TextStyle(
+                    color: Colors.white, fontWeight: FontWeight.w600)),
+          ],
+        ),
+      );
+    }
+
+    // Absent / Leave
+    return Container(
+      padding:
+          const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.10),
+        borderRadius: BorderRadius.circular(10),
+      ),
+      child: Text(
+        r.status == AttendanceStatus.leave
+            ? 'On Approved Leave'
+            : 'Marked Absent by HR',
+        style: const TextStyle(color: Colors.white70),
+      ),
+    );
+  }
+}
+
+class _WhiteButton extends StatelessWidget {
+  const _WhiteButton(
+      {required this.label,
+      required this.icon,
+      required this.loading,
+      required this.onTap});
+  final String label;
+  final IconData icon;
+  final bool loading;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: loading ? null : onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(10),
+          boxShadow: [
+            BoxShadow(
+                color: Colors.black.withValues(alpha: 0.1),
+                blurRadius: 4,
+                offset: const Offset(0, 2))
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (loading)
+              const SizedBox(
+                  width: 16,
+                  height: 16,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: AppColors.primary))
+            else
+              Icon(icon, color: AppColors.primary, size: 16),
+            const SizedBox(width: 8),
+            Text(label,
+                style: AppText.body.copyWith(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700)),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Monthly calendar ──────────────────────────────────────────────────────────
+
+class _MonthHeader extends StatelessWidget {
+  const _MonthHeader(
+      {required this.month, required this.onPrev, required this.onNext});
+  final DateTime month;
+  final VoidCallback onPrev, onNext;
+
+  static const _months = [
+    'January', 'February', 'March', 'April', 'May', 'June',
+    'July', 'August', 'September', 'October', 'November', 'December',
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final compact = constraints.maxWidth < 560;
+        final title = Text('${_months[month.month - 1]} ${month.year}', style: AppText.h2);
+        final actions = Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            IconButton(
+                icon: const Icon(Icons.chevron_left),
+                onPressed: onPrev,
+                color: AppColors.textSecondary),
+            IconButton(
+                icon: const Icon(Icons.chevron_right),
+                onPressed: onNext,
+                color: AppColors.textSecondary),
+          ],
+        );
+        if (compact) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              title,
+              const SizedBox(height: 6),
+              actions,
+            ],
+          );
+        }
+        return Row(
+          children: [
+            title,
+            const Spacer(),
+            actions,
+          ],
+        );
+      },
+    );
+  }
+}
+
+class _MonthCalendar extends StatelessWidget {
+  const _MonthCalendar(
+      {required this.userId,
+      required this.month,
+      required this.service,
+      this.dense = false});
+  final String userId;
+  final DateTime month;
+  final AttendanceService service;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: service.streamMonth(userId, month),
+      builder: (context, snap) {
+        final records = (snap.data?.docs ?? [])
+            .map(AttendanceModel.fromFirestore)
+            .toList();
+
+        // Map day → status
+        final byDay = <int, String>{};
+        for (final r in records) {
+          byDay[r.date.day] = r.status;
+        }
+
+        final daysInMonth =
+            DateTime(month.year, month.month + 1, 0).day;
+        final firstWeekday =
+            DateTime(month.year, month.month, 1).weekday; // 1=Mon
+
+        return Card(
+          child: Padding(
+            padding: EdgeInsets.all(dense ? 10 : 14),
+            child: Column(
+              children: [
+                // Day-of-week headers
+                Row(
+                  children: ['M', 'T', 'W', 'T', 'F', 'S', 'S']
+                      .map((d) => Expanded(
+                            child: Center(
+                              child: Text(d,
+                                  style: AppText.label.copyWith(
+                                      fontWeight: FontWeight.w700)),
+                            ),
+                          ))
+                      .toList(),
+                ),
+                const SizedBox(height: 8),
+                // Grid
+                GridView.builder(
+                  shrinkWrap: true,
+                  physics: const NeverScrollableScrollPhysics(),
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: 7,
+                    childAspectRatio: dense ? 1.65 : 1,
+                    crossAxisSpacing: 4,
+                    mainAxisSpacing: 4,
+                  ),
+                  itemCount: (firstWeekday - 1) + daysInMonth,
+                  itemBuilder: (context, index) {
+                    if (index < firstWeekday - 1) {
+                      return const SizedBox.shrink();
+                    }
+                    final day = index - (firstWeekday - 1) + 1;
+                    final status = byDay[day];
+                    final isToday = day == DateTime.now().day &&
+                        month.month == DateTime.now().month &&
+                        month.year == DateTime.now().year;
+                    final isFuture =
+                        DateTime(month.year, month.month, day)
+                            .isAfter(DateTime.now());
+
+                    return _CalendarDay(
+                      day: day,
+                      status: status,
+                      isToday: isToday,
+                      isFuture: isFuture,
+                    );
+                  },
+                ),
+                const SizedBox(height: 12),
+                // Legend
+                Wrap(
+                  spacing: 16,
+                  runSpacing: 6,
+                  children: AttendanceStatus.all.map((s) {
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Container(
+                          width: 10,
+                          height: 10,
+                          decoration: BoxDecoration(
+                            color: _statusColor(s),
+                            shape: BoxShape.circle,
+                          ),
+                        ),
+                        const SizedBox(width: 5),
+                        Text(s, style: AppText.label),
+                      ],
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _CalendarDay extends StatelessWidget {
+  const _CalendarDay(
+      {required this.day,
+      required this.status,
+      required this.isToday,
+      required this.isFuture});
+  final int day;
+  final String? status;
+  final bool isToday, isFuture;
+
+  @override
+  Widget build(BuildContext context) {
+    Color bg;
+    Color text;
+
+    if (isToday) {
+      bg = AppColors.primary;
+      text = Colors.white;
+    } else if (isFuture || status == null) {
+      bg = AppColors.background;
+      text = AppColors.textHint;
+    } else {
+      bg = _statusColor(status!).withValues(alpha: 0.15);
+      text = _statusColor(status!);
+    }
+
+    return Container(
+      decoration: BoxDecoration(
+        color: bg,
+        borderRadius: BorderRadius.circular(6),
+        border: isToday
+            ? Border.all(color: AppColors.primary, width: 2)
+            : null,
+      ),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Text(
+              '$day',
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight:
+                      isToday ? FontWeight.w800 : FontWeight.w500,
+                  color: text),
+            ),
+            if (status != null && !isToday) ...[
+              const SizedBox(height: 2),
+              Container(
+                width: 4,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: _statusColor(status!),
+                  shape: BoxShape.circle,
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ── Monthly summary ───────────────────────────────────────────────────────────
+
+class _MonthlySummary extends StatelessWidget {
+  const _MonthlySummary(
+      {required this.userId,
+      required this.month,
+      required this.service,
+      this.dense = false,
+      this.verticalItems = false,
+      this.fillHeight = false});
+  final String userId;
+  final DateTime month;
+  final AttendanceService service;
+  final bool dense;
+  final bool verticalItems;
+  final bool fillHeight;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<QuerySnapshot>(
+      stream: service.streamMonth(userId, month),
+      builder: (context, snap) {
+        final records = (snap.data?.docs ?? [])
+            .map(AttendanceModel.fromFirestore)
+            .toList();
+
+        final onDuty   = records.where((r) => r.status == AttendanceStatus.onDuty).length;
+        final present  = records.where((r) => r.status == AttendanceStatus.present).length;
+        final absent   = records.where((r) => r.status == AttendanceStatus.absent).length;
+        final leave    = records.where((r) => r.status == AttendanceStatus.leave).length;
+
+        return Card(
+          child: Padding(
+            padding: EdgeInsets.all(dense ? 12 : 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: fillHeight ? MainAxisSize.max : MainAxisSize.min,
+              children: [
+                Text('Monthly Summary',
+                    style: dense
+                        ? AppText.body.copyWith(fontWeight: FontWeight.w700)
+                        : AppText.h3),
+                SizedBox(height: dense ? 10 : 14),
+                if (verticalItems) ...[
+                  Expanded(
+                    child: Column(
+                      children: [
+                        _SummaryLine(
+                          label: 'On Duty',
+                          count: onDuty,
+                          color: _statusColor(AttendanceStatus.onDuty),
+                          dense: dense,
+                        ),
+                        const SizedBox(height: 8),
+                        _SummaryLine(
+                          label: 'Present',
+                          count: present,
+                          color: _statusColor(AttendanceStatus.present),
+                          dense: dense,
+                        ),
+                        const SizedBox(height: 8),
+                        _SummaryLine(
+                          label: 'Absent',
+                          count: absent,
+                          color: _statusColor(AttendanceStatus.absent),
+                          dense: dense,
+                        ),
+                        const SizedBox(height: 8),
+                        _SummaryLine(
+                          label: 'Leave',
+                          count: leave,
+                          color: _statusColor(AttendanceStatus.leave),
+                          dense: dense,
+                        ),
+                      ],
+                    ),
+                  ),
+                ] else ...[
+                  LayoutBuilder(
+                    builder: (context, constraints) {
+                      final width = constraints.maxWidth;
+                      final columns = width < 360
+                          ? 2
+                          : width < 760
+                              ? 2
+                              : 4;
+                      final tileWidth = ((width - ((columns - 1) * 8)) / columns)
+                          .clamp(110, 220);
+                      final tiles = [
+                        _SummaryTile(
+                          label: 'On Duty',
+                          count: onDuty,
+                          color: _statusColor(AttendanceStatus.onDuty),
+                          dense: dense,
+                        ),
+                        _SummaryTile(
+                          label: 'Present',
+                          count: present,
+                          color: _statusColor(AttendanceStatus.present),
+                          dense: dense,
+                        ),
+                        _SummaryTile(
+                          label: 'Absent',
+                          count: absent,
+                          color: _statusColor(AttendanceStatus.absent),
+                          dense: dense,
+                        ),
+                        _SummaryTile(
+                          label: 'Leave',
+                          count: leave,
+                          color: _statusColor(AttendanceStatus.leave),
+                          dense: dense,
+                        ),
+                      ];
+                      return Wrap(
+                        spacing: 8,
+                        runSpacing: 8,
+                        children: tiles
+                            .map((w) =>
+                                SizedBox(width: tileWidth.toDouble(), child: w))
+                            .toList(),
+                      );
+                    },
+                  ),
+                ],
+              ],
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _SummaryLine extends StatelessWidget {
+  const _SummaryLine({
+    required this.label,
+    required this.count,
+    required this.color,
+    required this.dense,
+  });
+
+  final String label;
+  final int count;
+  final Color color;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.symmetric(
+          horizontal: dense ? 10 : 12,
+          vertical: dense ? 8 : 10,
+        ),
+        decoration: BoxDecoration(
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: Text(
+                label,
+                style: AppText.bodySmall.copyWith(
+                  color: AppColors.textSecondary,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            Text(
+              '$count',
+              style: TextStyle(
+                fontSize: dense ? 18 : 22,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SummaryTile extends StatelessWidget {
+  const _SummaryTile(
+      {required this.label,
+      required this.count,
+      required this.color,
+      this.dense = false});
+  final String label;
+  final int count;
+  final Color color;
+  final bool dense;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      children: [
+        Text(
+          '$count',
+          style: TextStyle(
+              fontSize: dense ? 20 : 24,
+              fontWeight: FontWeight.w800,
+              color: color),
+        ),
+        Text(label, style: AppText.label, textAlign: TextAlign.center),
+      ],
+    );
+  }
+}
+
+// ── Shared helpers ────────────────────────────────────────────────────────────
+
+class _TimeBlock extends StatelessWidget {
+  const _TimeBlock(
+      {required this.label, required this.time, required this.icon});
+  final String label, time;
+  final IconData icon;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(icon, size: 12, color: Colors.white60),
+            const SizedBox(width: 4),
+            Text(label,
+                style: AppText.label.copyWith(color: Colors.white60)),
+          ],
+        ),
+        const SizedBox(height: 4),
+        Text(time,
+            style: const TextStyle(
+                color: Colors.white,
+                fontSize: 18,
+                fontWeight: FontWeight.w700)),
+      ],
+    );
+  }
+}
+
+class _StatusPill extends StatelessWidget {
+  const _StatusPill({required this.status, required this.color});
+  final String status;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.15),
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: Colors.white30),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Container(
+            width: 8,
+            height: 8,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+          ),
+          const SizedBox(width: 6),
+          Text(status,
+              style: const TextStyle(
+                  color: Colors.white,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 13)),
+        ],
+      ),
+    );
+  }
+}
+
+class _CardShimmer extends StatelessWidget {
+  const _CardShimmer();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 180,
+      decoration: BoxDecoration(
+        color: AppColors.primary.withValues(alpha: 0.3),
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: const Center(
+        child: CircularProgressIndicator(
+            strokeWidth: 2, color: Colors.white),
+      ),
+    );
+  }
+}
+
+Color _statusColor(String status) {
+  switch (status) {
+    case AttendanceStatus.onDuty:  return const Color(0xFF1565C0); // blue
+    case AttendanceStatus.present: return const Color(0xFF2E7D32); // green
+    case AttendanceStatus.leave:   return const Color(0xFFF9A825); // amber
+    case AttendanceStatus.absent:  return const Color(0xFFC62828); // red
+    default:                       return AppColors.textHint;
+  }
+}
+
+String _fmtDate(DateTime dt) {
+  const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+  const months = [
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  return '${days[dt.weekday - 1]}, ${dt.day} ${months[dt.month - 1]} ${dt.year}';
+}
+
+String _fmtTime(DateTime dt) {
+  final h = dt.hour.toString().padLeft(2, '0');
+  final m = dt.minute.toString().padLeft(2, '0');
+  return '$h:$m';
+}

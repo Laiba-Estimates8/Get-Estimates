@@ -1,0 +1,573 @@
+import { NavLink, Outlet, useNavigate } from "react-router-dom";
+
+function displayNameFromEmail(email) {
+  if (!email || typeof email !== "string") return "Admin";
+  const local = email.split("@")[0] ?? "";
+  const words = local.replace(/[._-]+/g, " ").trim().split(/\s+/);
+  const titled = words
+    .filter(Boolean)
+    .map((w) => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase())
+    .join(" ");
+  return titled || "Admin";
+}
+
+import { useId, useMemo, useState } from "react";
+import { adminSignOut, isDemoAdminUser } from "../firebase/auth";
+import { firebaseApp } from "../firebase/config";
+import brandLogo from "../../../../assets/images/home_owner_logo.png";
+import collapsedLogo from "../../../../assets/images/ls_page_3_logo.png";
+import doorsGateIconSvg from "../../../../assets/images/home_owner_entrance_door_icon.svg?raw";
+import mainGateIconPng from "../../../../assets/images/home_owner_main_gate_icon.png";
+import windowsIconSvg from "../../../../assets/images/home_owner_windows_icon.svg?raw";
+import safetyGrillsIconSvg from "../../../../assets/images/home_owner_safety_grills_icon.svg?raw";
+import wardrobePanelsIconSvg from "../../../../assets/images/home_owner_wardrobes_panels_icon.svg?raw";
+import spaceDesignerIconSvg from "../../../../assets/images/home_owner_space_designer_icon.svg?raw";
+import homeownerVettingIconSvg from "../../../../assets/images/home_owner_floating_icon.svg?raw";
+import homeownerChatIconSvg from "../../../../assets/images/ChatIcon.svg?raw";
+
+const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
+
+function getFirebaseIdentitySummary(user) {
+  const uid = user?.uid ?? "";
+  const email = user?.email ?? "";
+  const projectId = firebaseApp?.options?.projectId ?? "";
+  const storageBucket = firebaseApp?.options?.storageBucket ?? "";
+  return { uid, email, projectId, storageBucket };
+}
+
+function HomeIcon() {
+  const gradientId = useId();
+  return (
+    <svg
+      className="nav-icon-svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="24">
+          <stop offset="0%" stopColor="var(--admin-primary-gr-start)" />
+          <stop offset="100%" stopColor="var(--admin-primary-gr-end)" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M4.5 10.8L12 4.8L19.5 10.8V19C19.5 19.8284 18.8284 20.5 18 20.5H6C5.17157 20.5 4.5 19.8284 4.5 19V10.8Z"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M9.4 20.5V14.8C9.4 14.2477 9.84772 13.8 10.4 13.8H13.6C14.1523 13.8 14.6 14.2477 14.6 14.8V20.5"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function GavelIcon() {
+  const gradientId = useId();
+  return (
+    <svg
+      className="nav-icon-svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="24">
+          <stop offset="0%" stopColor="var(--admin-primary-gr-start)" />
+          <stop offset="100%" stopColor="var(--admin-primary-gr-end)" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M4 20H20M8.2 14.2L15.8 6.6M6.4 16L3.6 13.2L8.2 8.6L11 11.4L6.4 16ZM15.4 7L12.6 4.2L15.4 1.4L18.2 4.2L15.4 7ZM14.2 10.2L18.8 14.8M18.2 20V15.8"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function GalleryFrameIcon() {
+  const gradientId = useId();
+  return (
+    <svg
+      className="nav-icon-svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="24">
+          <stop offset="0%" stopColor="var(--admin-primary-gr-start)" />
+          <stop offset="100%" stopColor="var(--admin-primary-gr-end)" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M4 5.5H20C20.5523 5.5 21 5.94772 21 6.5V17.5C21 18.0523 20.5523 18.5 20 18.5H4C3.44772 18.5 3 18.0523 3 17.5V6.5C3 5.94772 3.44772 5.5 4 5.5Z"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.8"
+      />
+      <circle
+        cx="8"
+        cy="9.5"
+        r="1.6"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.8"
+      />
+      <path
+        d="M5.5 16L10 12L13 14.5L15.8 11.8L18.5 16"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function InspirationGalleryIcon() {
+  const gradientId = useId();
+  return (
+    <svg
+      className="nav-icon-svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="24">
+          <stop offset="0%" stopColor="var(--admin-primary-gr-start)" />
+          <stop offset="100%" stopColor="var(--admin-primary-gr-end)" />
+        </linearGradient>
+      </defs>
+      <rect
+        x="4"
+        y="4"
+        width="7"
+        height="7"
+        rx="1.5"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.6"
+      />
+      <rect
+        x="13"
+        y="4"
+        width="7"
+        height="7"
+        rx="1.5"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.6"
+      />
+      <rect
+        x="4"
+        y="13"
+        width="7"
+        height="7"
+        rx="1.5"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.6"
+      />
+      <rect
+        x="13"
+        y="13"
+        width="7"
+        height="7"
+        rx="1.5"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.6"
+      />
+    </svg>
+  );
+}
+
+function CurrencyIcon() {
+  const gradientId = useId();
+  return (
+    <svg
+      className="nav-icon-svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="24">
+          <stop offset="0%" stopColor="var(--admin-primary-gr-start)" />
+          <stop offset="100%" stopColor="var(--admin-primary-gr-end)" />
+        </linearGradient>
+      </defs>
+      <circle cx="12" cy="12" r="8.5" stroke={`url(#${gradientId})`} strokeWidth="1.8" />
+      <path
+        d="M12 7.6V16.4M14.8 9.8C14.8 8.7 13.6 7.8 12 7.8C10.4 7.8 9.2 8.7 9.2 9.8C9.2 10.9 10.3 11.4 12 11.8C13.7 12.2 14.8 12.7 14.8 13.8C14.8 14.9 13.6 15.8 12 15.8C10.4 15.8 9.2 14.9 9.2 13.8"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function PhoneIcon() {
+  const gradientId = useId();
+  return (
+    <svg
+      className="nav-icon-svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="24">
+          <stop offset="0%" stopColor="var(--admin-primary-gr-start)" />
+          <stop offset="100%" stopColor="var(--admin-primary-gr-end)" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M7.5 4.5H10.2L11.5 8.1L9.8 9.2C10.7 11 12.1 12.4 13.9 13.3L15 11.6L18.6 12.9V15.6C18.6 16.2 18.1 16.7 17.5 16.7C10.9 16.7 5.5 11.3 5.5 4.7C5.5 4.1 6 3.6 6.6 3.6H7.5V4.5Z"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function UserIcon() {
+  const gradientId = useId();
+  return (
+    <svg
+      className="nav-icon-svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="24">
+          <stop offset="0%" stopColor="var(--admin-primary-gr-start)" />
+          <stop offset="100%" stopColor="var(--admin-primary-gr-end)" />
+        </linearGradient>
+      </defs>
+      <circle cx="12" cy="8" r="3.2" stroke={`url(#${gradientId})`} strokeWidth="1.8" />
+      <path
+        d="M5.5 18.5C6.4 15.9 8.9 14.2 12 14.2C15.1 14.2 17.6 15.9 18.5 18.5"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function BuilderIcon() {
+  const gradientId = useId();
+  return (
+    <svg
+      className="nav-icon-svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="24">
+          <stop offset="0%" stopColor="var(--admin-primary-gr-start)" />
+          <stop offset="100%" stopColor="var(--admin-primary-gr-end)" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M5 11.2C5 8.5 7.2 6.3 9.9 6.3H14.1C16.8 6.3 19 8.5 19 11.2V12.3H5V11.2Z"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.8"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M8 6.3V5.5C8 4.7 8.7 4 9.5 4H14.5C15.3 4 16 4.7 16 5.5V6.3"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <circle cx="12" cy="14.8" r="2.4" stroke={`url(#${gradientId})`} strokeWidth="1.8" />
+      <path
+        d="M6.5 20C7.3 17.8 9.4 16.4 12 16.4C14.6 16.4 16.7 17.8 17.5 20"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function UsersGroupIcon() {
+  const gradientId = useId();
+  return (
+    <svg
+      className="nav-icon-svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="24">
+          <stop offset="0%" stopColor="var(--admin-primary-gr-start)" />
+          <stop offset="100%" stopColor="var(--admin-primary-gr-end)" />
+        </linearGradient>
+      </defs>
+      <circle cx="9" cy="9" r="2.6" stroke={`url(#${gradientId})`} strokeWidth="1.8" />
+      <circle cx="16" cy="10" r="2.2" stroke={`url(#${gradientId})`} strokeWidth="1.8" />
+      <path
+        d="M4.8 18.6C5.4 16.5 7.2 15.2 9.2 15.2C11.2 15.2 13 16.5 13.6 18.6"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+      <path
+        d="M13.8 18.4C14.3 16.9 15.5 16 16.9 16C18.2 16 19.4 16.9 19.9 18.4"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.8"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
+function LogOffIcon() {
+  return (
+    <svg
+      className="signout-icon-svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M10 7.5V6.5C10 5.39543 10.8954 4.5 12 4.5H17C18.1046 4.5 19 5.39543 19 6.5V17.5C19 18.6046 18.1046 19.5 17 19.5H12C10.8954 19.5 10 18.6046 10 17.5V16.5"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <path
+        d="M4.5 12H13.5M13.5 12L11.2 9.7M13.5 12L11.2 14.3"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+const mainNav = [
+  { to: "/", label: "Dashboard", iconType: "home" },
+  { to: "/app-pictures", label: "App Pictures", iconType: "gallery" },
+  { to: "/homeowner/doors_gate", label: "Doors & Gate", iconImg: mainGateIconPng },
+  { to: "/homeowner/windows", label: "Windows", iconSvg: windowsIconSvg },
+  { to: "/homeowner/safety_grills", label: "Safety Grills", iconSvg: safetyGrillsIconSvg },
+  { to: "/homeowner/wardrobe_panels", label: "Wardrobe & Panels", iconSvg: wardrobePanelsIconSvg },
+  { to: "/homeowner/space_designer", label: "Space Designer", iconSvg: spaceDesignerIconSvg },
+  { to: "/inspiration-gallery", label: "Inspiration Gallery", iconType: "inspirationGallery" },
+  { to: "/pricing-of-material", label: "Pricing of Material", iconType: "currency" },
+  { to: "/bid-eye", label: "Bid Eye", iconType: "gavel" },
+  { to: "/vetting-request", label: "Vetting Request", iconSvg: homeownerVettingIconSvg },
+  { to: "/contact-request", label: "Contact Request", iconType: "phone" },
+  { to: "/chat-support", label: "Chat Support", iconSvg: homeownerChatIconSvg },
+  { to: "/fabricator", label: "Fabricator", iconType: "builder" },
+  { to: "/registered-users", label: "Registered Users", iconType: "profile" },
+  { to: "/users", label: "Users", iconType: "usersGroup" },
+];
+
+function normalizeInlineSvg(svgText) {
+  if (typeof svgText !== "string") return "";
+  let svg = svgText;
+  // Remove embedded-image pattern rects (but keep clipPath rects).
+  svg = svg.replace(/<rect\b[^>]*fill="url\(#pattern[^"]*"\s*\/>/gi, "");
+  // Normalize typical fills/strokes to currentColor.
+  svg = svg.replace(/stroke="white"/gi, 'stroke="currentColor"');
+  svg = svg.replace(/stroke="#161616"/gi, 'stroke="currentColor"');
+  svg = svg.replace(/stroke="black"/gi, 'stroke="currentColor"');
+  svg = svg.replace(/fill="#161616"/gi, 'fill="currentColor"');
+  svg = svg.replace(/fill="black"/gi, 'fill="currentColor"');
+  svg = svg.replace(/fill="white"/gi, 'fill="currentColor"');
+  // Ensure any hard-coded currentColor remains unchanged.
+  return svg;
+}
+
+function AdminLayout({ user }) {
+  const navigate = useNavigate();
+  const [isCollapsed, setIsCollapsed] = useState(() => {
+    if (typeof window === "undefined") return false;
+    return window.localStorage.getItem("adminSidebarCollapsed") === "1";
+  });
+
+  const firebaseSummary = useMemo(() => getFirebaseIdentitySummary(user), [user]);
+  const visibleNav = useMemo(() => {
+    const isProjectOwner = user?.uid === PROJECT_OWNER_UID;
+    return mainNav.filter((item) => (item.to === "/users" ? isProjectOwner : true));
+  }, [user?.uid]);
+
+  function onToggleSidebar() {
+    setIsCollapsed((current) => {
+      const next = !current;
+      if (typeof window !== "undefined") {
+        window.localStorage.setItem("adminSidebarCollapsed", next ? "1" : "0");
+      }
+      return next;
+    });
+  }
+
+  async function onSignOut() {
+    try {
+      await adminSignOut();
+      navigate("/login", { replace: true });
+    } catch (error) {
+      // Keep message generic to avoid exposing auth internals in UI.
+      window.alert(
+        error instanceof Error ? error.message : "Failed to sign out. Please retry.",
+      );
+    }
+  }
+
+  return (
+    <main className={isCollapsed ? "shell sidebar-collapsed" : "shell"}>
+      <aside className={isCollapsed ? "sidebar collapsed" : "sidebar"}>
+        <div className="brand-row">
+          <h1 className="brand">
+            <button
+              className="brand-btn"
+              type="button"
+              onClick={() => navigate("/")}
+              aria-label="Go to dashboard"
+              title="Dashboard"
+            >
+              <span
+                className="brand-mark"
+                aria-hidden="true"
+                style={{
+                  WebkitMaskImage: `url(${brandLogo})`,
+                  maskImage: `url(${brandLogo})`,
+                }}
+              />
+            </button>
+          </h1>
+          <img
+            className="collapsed-brand-logo"
+            src={collapsedLogo}
+            alt="Estimates"
+            aria-hidden={!isCollapsed}
+          />
+        </div>
+
+        <div className="menu-group">
+          <p className="menu-title">
+            <span className="menu-title-text">All pages</span>
+            <span className="menu-env" title="Internal tools">
+              Console
+            </span>
+          </p>
+          <nav className="nav">
+            {visibleNav.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.to === "/"}
+                className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}
+              >
+                {item.iconType === "home" ? (
+                  <HomeIcon />
+                ) : item.iconType === "gavel" ? (
+                  <span className={item.alwaysWhiteIcon ? "nav-icon-white" : ""}>
+                    <GavelIcon />
+                  </span>
+                ) : item.iconType === "gallery" ? (
+                  <GalleryFrameIcon />
+                ) : item.iconType === "inspirationGallery" ? (
+                  <InspirationGalleryIcon />
+                ) : item.iconType === "currency" ? (
+                  <CurrencyIcon />
+                ) : item.iconType === "phone" ? (
+                  <PhoneIcon />
+                ) : item.iconType === "profile" ? (
+                  <UserIcon />
+                ) : item.iconType === "builder" ? (
+                  <BuilderIcon />
+                ) : item.iconType === "usersGroup" ? (
+                  <UsersGroupIcon />
+                ) : item.iconImg ? (
+                  <span
+                    className="nav-icon-mask"
+                    aria-hidden="true"
+                    style={{
+                      WebkitMaskImage: `url(${item.iconImg})`,
+                      maskImage: `url(${item.iconImg})`,
+                    }}
+                  />
+                ) : item.iconSvg ? (
+                  <span
+                    className="nav-icon-inline"
+                    aria-hidden="true"
+                    dangerouslySetInnerHTML={{ __html: normalizeInlineSvg(item.iconSvg) }}
+                  />
+                ) : (
+                  <span className="nav-icon-fallback" aria-hidden="true" />
+                )}
+                <span className="nav-text">{item.label}</span>
+              </NavLink>
+            ))}
+          </nav>
+        </div>
+
+        <div className="menu-group pushed">
+          <button className="btn btn-ghost signout-btn" type="button" onClick={onSignOut}>
+            <span className="signout-icon" aria-hidden="true">
+              <LogOffIcon />
+            </span>
+            <span className="signout-label">Sign Out</span>
+          </button>
+        </div>
+
+        <div className="profile-row">
+          <div>
+            <p className="profile-name">{displayNameFromEmail(user?.email)}</p>
+            <p className="muted small">{user?.email ?? "Signed in"}</p>
+          </div>
+        </div>
+
+        <button
+          className="sidebar-edge-toggle"
+          type="button"
+          onClick={onToggleSidebar}
+          aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {isCollapsed ? "›" : "‹"}
+        </button>
+      </aside>
+
+      <section className="content">
+        {isDemoAdminUser(user) ? (
+          <div className="admin-db-warning" role="status">
+            <strong>Demo sign-in.</strong> You are not authenticated with Firebase, so database saves will fail with
+            &quot;Missing or insufficient permissions&quot;. Sign out and sign in with a real Firebase admin email and
+            password.
+          </div>
+        ) : null}
+        <Outlet context={{ user }} />
+      </section>
+    </main>
+  );
+}
+
+export default AdminLayout;

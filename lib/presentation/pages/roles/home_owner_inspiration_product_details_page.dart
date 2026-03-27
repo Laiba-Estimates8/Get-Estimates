@@ -255,7 +255,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                     decoration: BoxDecoration(
                       color: active
                           ? Colors.white
-                          : Colors.white.withOpacity(0.5),
+                          : Color.fromRGBO(255, 255, 255, 0.5),
                       borderRadius: BorderRadius.circular(data.sr(6)),
                     ),
                   );
@@ -561,7 +561,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                         ),
                         decoration: BoxDecoration(
                           border: Border.all(
-                            color: Colors.white.withOpacity(0.7),
+                            color: Color.fromRGBO(255, 255, 255, 0.7),
                           ),
                           borderRadius: BorderRadius.circular(data.sr(8)),
                         ),
@@ -717,7 +717,7 @@ class _FullScreenImageGalleryState extends State<_FullScreenImageGallery> {
                       decoration: BoxDecoration(
                         color: active
                             ? Colors.white
-                            : Colors.white.withOpacity(0.45),
+                            : Color.fromRGBO(255, 255, 255, 0.45),
                         borderRadius: BorderRadius.circular(6),
                       ),
                     );

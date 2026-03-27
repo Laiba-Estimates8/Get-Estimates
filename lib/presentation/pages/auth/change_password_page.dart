@@ -241,7 +241,9 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                                             Color(0xFFA9B7B1),
                                           ],
                                   ),
-                                  borderRadius: BorderRadius.circular(data.sy(14)),
+                                  borderRadius: BorderRadius.circular(
+                                    data.sy(14),
+                                  ),
                                 ),
                                 child: Material(
                                   color: Colors.transparent,
@@ -266,7 +268,9 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                                               ? const Color(0xFFF0F5F3)
                                               : const Color(0xFFDCE5E1),
                                           fontWeight: FontWeight.w600,
-                                          fontSize: data.sy(14).clamp(12.0, 14.0),
+                                          fontSize: data
+                                              .sy(14)
+                                              .clamp(12.0, 14.0),
                                         ),
                                       ),
                                     ),

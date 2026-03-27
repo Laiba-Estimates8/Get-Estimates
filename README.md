@@ -2,6 +2,20 @@
 
 This repository contains the Flutter frontend for the APP project, including onboarding/auth flows and Home Owner role pages.
 
+## Monorepo Root Structure
+
+The repository now uses a single root with separate app folders:
+
+- `apps/homeowner-app` - dedicated Flutter app for Home Owner flow.
+- `apps/fabricator-app` - dedicated Flutter app for Fabricator flow.
+- `apps/admin-panel` - React admin panel.
+- `apps/website` - React website.
+
+Notes:
+
+- Both Flutter apps were split into separate folders so each can be evolved independently.
+- Firebase hosting paths now point to `apps/admin-panel/dist` and `apps/website/dist`.
+
 ## Run
 
 - Install dependencies:
@@ -109,3 +123,23 @@ This repository contains the Flutter frontend for the APP project, including onb
 
 - Release testing APK exported to:
   - `Testing apk/Estimates[2026-03-19]test.apk`
+
+## Backend Readiness Update
+
+- Added full React scaffolds for future backend-connected surfaces:
+  - `apps/website` (customer website)
+  - `apps/admin-panel` (admin/support panel)
+- Wired Firebase SDK in both apps (Auth + Firestore + Storage bootstrap files).
+- Added starter Firebase service modules for:
+  - inspiration gallery reads/uploads
+  - bids listing
+  - support thread read/create/status update
+- Added per-app `.env.example` templates for web SDK configuration.
+- Kept Hosting setup aligned with current Firebase config:
+  - `apps/website/dist` -> hosting target `website`
+  - `apps/admin-panel/dist` -> hosting target `admin`
+- Added backend handoff guide:
+  - `docs/backend-readiness.md`
+- Added Firebase auth service wrappers for immediate integration:
+  - `lib/data/services/firebase_auth_service.dart` (Flutter)
+  - `apps/website/src/firebase/auth.js` (Website)

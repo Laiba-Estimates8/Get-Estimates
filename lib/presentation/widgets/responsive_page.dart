@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
+import 'package:flutter/services.dart';
 
 typedef ResponsivePageBuilder =
     Widget Function(BuildContext context, ResponsivePageData data);
@@ -75,6 +76,39 @@ class ResponsivePage extends StatelessWidget {
   final Color? statusBarBackgroundColor;
   final Color? statusBarForegroundColor;
 
+  Color _resolveTopStatusBarColor(BuildContext context) {
+    if (statusBarBackgroundColor != null) return statusBarBackgroundColor!;
+    if (decoration is BoxDecoration) {
+      final box = decoration! as BoxDecoration;
+      if (box.gradient != null && box.gradient!.colors.isNotEmpty) {
+        return box.gradient!.colors.first;
+      }
+      if (box.color != null) return box.color!;
+    }
+    if (backgroundColor != null) return backgroundColor!;
+    return Theme.of(context).scaffoldBackgroundColor;
+  }
+
+  Color _resolveStatusBarForegroundColor(BuildContext context) {
+    if (statusBarForegroundColor != null) return statusBarForegroundColor!;
+    final topColor = _resolveTopStatusBarColor(context);
+    final needsLightIcons = topColor.computeLuminance() < 0.5;
+    return needsLightIcons ? Colors.white : const Color(0xFF1A1A1A);
+  }
+
+  SystemUiOverlayStyle _overlayStyleFor(BuildContext context) {
+    final foreground = _resolveStatusBarForegroundColor(context);
+    final background = statusBarBackgroundColor ?? Colors.transparent;
+    final useLightIcons = foreground.computeLuminance() > 0.5;
+    return SystemUiOverlayStyle(
+      statusBarColor: background,
+      statusBarIconBrightness: useLightIcons
+          ? Brightness.light
+          : Brightness.dark,
+      statusBarBrightness: useLightIcons ? Brightness.dark : Brightness.light,
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final shouldShowMockStatusBar =
@@ -99,35 +133,40 @@ class ResponsivePage extends StatelessWidget {
           bottomOffset: safePadding.bottom.clamp(0.0, 20.0),
         );
 
-        return Scaffold(
-          backgroundColor: backgroundColor,
-          body: SizedBox.expand(
-            child: Stack(
-              children: [
-                Container(
-                  decoration: decoration,
-                  child: Padding(
-                    padding: EdgeInsets.only(
-                      top: data.topOffset,
-                      bottom: data.bottomOffset,
-                    ),
-                    child: builder(context, data),
-                  ),
-                ),
-                if (shouldShowMockStatusBar)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: _GlobalStatusBar(
-                      height: (44 * scaleY).clamp(38.0, 48.0),
-                      backgroundColor:
-                          statusBarBackgroundColor ?? Colors.transparent,
-                      foregroundColor:
-                          statusBarForegroundColor ?? const Color(0xFF1A1A1A),
+        final resolvedForeground = _resolveStatusBarForegroundColor(context);
+        final overlayStyle = _overlayStyleFor(context);
+
+        return AnnotatedRegion<SystemUiOverlayStyle>(
+          value: overlayStyle,
+          child: Scaffold(
+            backgroundColor: backgroundColor,
+            body: SizedBox.expand(
+              child: Stack(
+                children: [
+                  Container(
+                    decoration: decoration,
+                    child: Padding(
+                      padding: EdgeInsets.only(
+                        top: data.topOffset,
+                        bottom: data.bottomOffset,
+                      ),
+                      child: builder(context, data),
                     ),
                   ),
-              ],
+                  if (shouldShowMockStatusBar)
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      child: _GlobalStatusBar(
+                        height: (44 * scaleY).clamp(38.0, 48.0),
+                        backgroundColor:
+                            statusBarBackgroundColor ?? Colors.transparent,
+                        foregroundColor: resolvedForeground,
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         );

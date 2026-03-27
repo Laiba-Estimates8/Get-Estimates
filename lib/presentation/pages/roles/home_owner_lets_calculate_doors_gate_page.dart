@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -19,23 +20,23 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
     extends State<HomeOwnerLetsCalculateDoorsGatePage> {
   int _selectedIndex = -1;
 
-  static const _items = [
+  static final _items = [
     _NeedEstimateItem(
-      label: 'Main Gate',
-      svgAsset: 'assets/images/home_owner_main_gate_icon.svg',
-      pngAsset: 'assets/images/home_owner_main_gate_icon.png',
+      label: HomeOwnerCategoryMap.mainGate.label,
+      svgAsset: HomeOwnerCategoryMap.mainGate.svgAsset!,
+      pngAsset: HomeOwnerCategoryMap.mainGate.pngAsset,
       fallbackIcon: Icons.garage_outlined,
       useFallbackOnly: false,
       disableSvgFallback: false,
     ),
     _NeedEstimateItem(
-      label: 'Entrance Door',
-      svgAsset: 'assets/images/home_owner_entrance_door_icon.svg',
+      label: HomeOwnerCategoryMap.entranceDoor.label,
+      svgAsset: HomeOwnerCategoryMap.entranceDoor.svgAsset!,
       fallbackIcon: Icons.door_front_door_outlined,
     ),
     _NeedEstimateItem(
-      label: 'Room Door',
-      svgAsset: 'assets/images/home_owner_room_door_icon.svg',
+      label: HomeOwnerCategoryMap.roomDoor.label,
+      svgAsset: HomeOwnerCategoryMap.roomDoor.svgAsset!,
       fallbackIcon: Icons.meeting_room_outlined,
     ),
   ];

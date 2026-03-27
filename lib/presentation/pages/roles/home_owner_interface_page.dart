@@ -1,7 +1,9 @@
 import 'dart:async';
+import 'dart:math';
 import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -9,7 +11,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 final ValueNotifier<int> _homeBannerIndex = ValueNotifier<int>(0);
-final ValueNotifier<int?> _quickTabSelection = ValueNotifier<int?>(null);
 
 class HomeOwnerInterfacePage extends StatelessWidget {
   const HomeOwnerInterfacePage({super.key});
@@ -110,11 +111,9 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                         _QuickTabs(
                           data: data,
                           onChanged: (index) async {
-                            _quickTabSelection.value = index;
                             if (index != null) {
                               await _navigateFromQuickTab(context, index);
                             }
-                            _quickTabSelection.value = null;
                           },
                         ),
                         SizedBox(height: data.sy(26)),
@@ -122,15 +121,9 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                           alignment: Alignment.center,
                           child: SizedBox(
                             width: estimatorWidth,
-                            child: ValueListenableBuilder<int?>(
-                              valueListenable: _quickTabSelection,
-                              builder: (context, selectedIndex, _) {
-                                return _EstimatorCard(
-                                  data: data,
-                                  isTablet: isTablet,
-                                  isAutoSlideEnabled: selectedIndex != null,
-                                );
-                              },
+                            child: _EstimatorCard(
+                              data: data,
+                              isTablet: isTablet,
                             ),
                           ),
                         ),
@@ -161,7 +154,7 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
                           itemCount: _homeEstimates.length,
-                          separatorBuilder: (_, __) =>
+                          separatorBuilder: (context, index) =>
                               SizedBox(height: data.sy(10).clamp(8.0, 14.0)),
                           itemBuilder: (context, index) {
                             final item = _homeEstimates[index];
@@ -385,7 +378,7 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                     return IgnorePointer(
                                       ignoring: !canInteract,
                                       child: DropdownButtonFormField<String>(
-                                        value: selectedType,
+                                        initialValue: selectedType,
                                         autofocus: false,
                                         items:
                                             [
@@ -590,6 +583,8 @@ class _HeroSection extends StatelessWidget {
     final sliderDotsTop = sliderTop + sliderHeight + data.sy(8);
     final heroHeight =
         sliderDotsTop + dotsHeight + (isTablet ? data.sy(24) : data.sy(8));
+    final logoWidth = data.sx(152).clamp(128.0, 152.0).roundToDouble();
+    final logoHeight = data.sy(49).clamp(42.0, 49.0).roundToDouble();
 
     return SizedBox(
       height: heroHeight,
@@ -645,12 +640,14 @@ class _HeroSection extends StatelessWidget {
             left: data.sx(21).clamp(14.0, 24.0),
             top: data.sy(30).clamp(20.0, 38.0),
             child: SizedBox(
-              width: data.sx(152).clamp(128.0, 152.0),
-              height: data.sy(49).clamp(42.0, 49.0),
+              width: logoWidth,
+              height: logoHeight,
               child: Image.asset(
                 'assets/images/home_owner_logo.png',
                 fit: BoxFit.contain,
                 alignment: Alignment.centerLeft,
+                filterQuality: FilterQuality.high,
+                isAntiAlias: true,
                 errorBuilder: (context, error, stackTrace) {
                   return Align(
                     alignment: Alignment.centerLeft,
@@ -785,41 +782,18 @@ class _QuickTabs extends StatefulWidget {
 class _QuickTabsState extends State<_QuickTabs> {
   int? _selectedIndex;
 
-  static const _tabs = [
-    _QuickTabItem(
-      label: 'Doors & Gate',
-      svgAsset: 'assets/images/home_owner_main_gate_icon.svg',
-      pngAsset: 'assets/images/home_owner_main_gate_icon.png',
-    ),
-    _QuickTabItem(
-      label: 'Windows',
-      svgAsset: 'assets/images/home_owner_windows_icon.svg',
-    ),
-    _QuickTabItem(
-      label: 'Safety Grils',
-      svgAsset: 'assets/images/home_owner_safety_grills_icon.svg',
-    ),
-    _QuickTabItem(
-      label: 'Wardrobe & Panels',
-      svgAsset: 'assets/images/home_owner_wardrobes_panels_icon.svg',
-    ),
-    _QuickTabItem(
-      label: 'Space Designer',
-      svgAsset: 'assets/images/home_owner_space_designer_icon.svg',
-    ),
-  ];
-
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
     final isTablet = data.width >= 700;
     final tabGap = data.sx(8).clamp(6.0, 10.0);
-    final tabs = List.generate(_tabs.length, (index) {
-      final item = _tabs[index];
+    final tabsData = HomeOwnerCategoryMap.mainCategories;
+    final tabs = List.generate(tabsData.length, (index) {
+      final item = tabsData[index];
       return _TabChip(
         data: data,
         label: item.label,
-        svgAsset: item.svgAsset,
+        svgAsset: item.svgAsset ?? '',
         pngAsset: item.pngAsset,
         selected: _selectedIndex == index,
         onTap: () async {
@@ -856,8 +830,8 @@ class _QuickTabsState extends State<_QuickTabs> {
         padding: EdgeInsets.zero,
         scrollDirection: Axis.horizontal,
         physics: const ClampingScrollPhysics(),
-        itemCount: _tabs.length,
-        separatorBuilder: (_, __) => const SizedBox.shrink(),
+        itemCount: tabsData.length,
+        separatorBuilder: (context, index) => const SizedBox.shrink(),
         itemBuilder: (context, index) => tabs[index],
       ),
     );
@@ -1163,68 +1137,79 @@ class _TabChip extends StatelessWidget {
   }
 }
 
-class _QuickTabItem {
-  const _QuickTabItem({
-    required this.label,
-    required this.svgAsset,
-    this.pngAsset,
-  });
-
-  final String label;
-  final String svgAsset;
-  final String? pngAsset;
-}
-
 class _EstimatorCard extends StatefulWidget {
-  const _EstimatorCard({
-    required this.data,
-    required this.isTablet,
-    required this.isAutoSlideEnabled,
-  });
+  const _EstimatorCard({required this.data, required this.isTablet});
 
   final ResponsivePageData data;
   final bool isTablet;
-  final bool isAutoSlideEnabled;
 
   @override
   State<_EstimatorCard> createState() => _EstimatorCardState();
 }
 
 class _EstimatorCardState extends State<_EstimatorCard> {
-  late PageController _pageController;
-  Timer? _timer;
-  int _currentIndex = 0;
-
-  static const _slides = [
+  static const _virtualItemCount = 1000000;
+  static const _inspirationGallerySlides = [
     'assets/images/home_owner_estimate_slide_a.png',
     'assets/images/home_owner_estimate_slide_b.png',
     'assets/images/home_owner_estimate_slide_c.png',
+    'assets/images/window_type_gallery_1.png',
+    'assets/images/window_type_gallery_2.png',
+    'assets/images/window_type_gallery_3.png',
+    'assets/images/window_type_gallery_4.png',
+    'assets/images/window_type_gallery_5.png',
+    'assets/images/window_type_gallery_6.png',
+    'assets/images/window_type_gallery_7.png',
+    'assets/images/window_type_gallery_8.png',
+    'assets/images/window_type_gallery_9.png',
+    'assets/images/front_elevation_italian.png',
+    'assets/images/front_elevation_spanish.png',
+    'assets/images/front_elevation_victorian.png',
+    'assets/images/front_elevation_straight.png',
+    'assets/images/frame_12_aluminum_preview.png',
+    'assets/images/frame_upvc_preview.png',
   ];
+
+  final Random _random = Random();
+  late PageController _pageController;
+  Timer? _timer;
+  int _currentIndex = 0;
+  late final List<String> _slides;
 
   @override
   void initState() {
     super.initState();
-    _pageController = PageController(initialPage: 0);
+    _slides = List<String>.from(_inspirationGallerySlides)..shuffle(_random);
+    final midpoint = _virtualItemCount ~/ 2;
+    _currentIndex = midpoint - (midpoint % _slides.length);
+    _pageController = PageController(
+      initialPage: _currentIndex,
+      viewportFraction: widget.isTablet ? 0.46 : 0.80,
+    );
     _configureAutoSlide();
   }
 
   @override
   void didUpdateWidget(covariant _EstimatorCard oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.isAutoSlideEnabled != widget.isAutoSlideEnabled) {
-      _configureAutoSlide();
+    if (oldWidget.isTablet != widget.isTablet) {
+      _pageController.dispose();
+      _pageController = PageController(
+        initialPage: _currentIndex,
+        viewportFraction: widget.isTablet ? 0.46 : 0.80,
+      );
     }
   }
 
   void _configureAutoSlide() {
     _timer?.cancel();
-    if (!widget.isAutoSlideEnabled) return;
+    if (_slides.isEmpty) return;
 
     _timer = Timer.periodic(const Duration(seconds: 5), (_) {
       if (_pageController.hasClients) {
-        _currentIndex = (_currentIndex + 1) % _slides.length;
+        final nextPage = _currentIndex + 1;
         _pageController.animateToPage(
-          _currentIndex,
+          nextPage,
           duration: const Duration(milliseconds: 800),
           curve: Curves.easeInOutQuart,
         );
@@ -1244,99 +1229,79 @@ class _EstimatorCardState extends State<_EstimatorCard> {
     final data = widget.data;
     return Container(
       height: widget.isTablet
-          ? data.sy(240).clamp(200.0, 280.0)
-          : data.sy(136).clamp(120.0, 142.0),
+          ? data.sy(316).clamp(280.0, 360.0)
+          : data.sy(214).clamp(192.0, 236.0),
       color: Colors.transparent,
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final availableWidth = constraints.maxWidth;
-
-          // Responsive widths for the "Stacked" effect
-          final layerWidths = [
-            availableWidth * 0.94, // Front card
-            availableWidth * 0.88, // Middle decorative card
-            availableWidth * 0.82, // Back decorative card
-          ];
-          final layerTopStep = widget.isTablet ? data.sy(10) : data.sy(8);
-          final layerHeight = widget.isTablet
-              ? data.sy(200).clamp(164.0, 228.0)
-              : data.sy(112).clamp(96.0, 112.0);
-
-          return Stack(
-            clipBehavior: Clip.none,
-            alignment: Alignment.topCenter,
-            children: [
-              // 1. Decorative Background Layers
-              for (int depth = 2; depth >= 1; depth--)
-                Positioned(
-                  top: depth * -layerTopStep,
-                  child: _buildCardShell(
-                    data: data,
-                    width: layerWidths[depth],
-                    height: layerHeight,
-                    child: Container(color: const Color(0xFFF9F9F9)),
-                  ),
-                ),
-
-              // 2. Main Sliding Front Layer
-              Positioned(
-                top: 0,
-                child: _buildCardShell(
-                  data: data,
-                  width: layerWidths[0],
-                  height: layerHeight,
-                  child: PageView.builder(
-                    controller: _pageController,
-                    scrollDirection: Axis.vertical,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: _slides.length,
-                    itemBuilder: (context, index) {
-                      return Image.asset(
+      child: Column(
+        children: [
+          SizedBox(
+            height: widget.isTablet
+                ? data.sy(252).clamp(220.0, 288.0)
+                : data.sy(154).clamp(140.0, 170.0),
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                PageView.builder(
+                  controller: _pageController,
+                  physics: const NeverScrollableScrollPhysics(),
+                  onPageChanged: (index) =>
+                      setState(() => _currentIndex = index),
+                  itemCount: _virtualItemCount,
+                  itemBuilder: (context, index) {
+                    return AnimatedBuilder(
+                      animation: _pageController,
+                      builder: (context, child) {
+                        double distance = (_currentIndex - index)
+                            .abs()
+                            .toDouble();
+                        if (_pageController.hasClients &&
+                            _pageController.position.hasContentDimensions) {
+                          final page =
+                              _pageController.page ?? _currentIndex.toDouble();
+                          distance = (page - index).abs();
+                        }
+                        final isFocused = distance < 0.45;
+                        final scale = (1 - (distance * 0.12)).clamp(0.86, 1.0);
+                        final opacity = isFocused ? 1.0 : 0.42;
+                        return Transform.scale(
+                          scale: scale,
+                          child: Opacity(opacity: opacity, child: child),
+                        );
+                      },
+                      child: _buildCarouselCard(
+                        data,
                         _slides[index % _slides.length],
-                        fit: BoxFit.cover,
-                      );
-                    },
-                  ),
+                      ),
+                    );
+                  },
                 ),
-              ),
-
-              // 3. Floating "Let's Calculate" Button
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: _buildCalculateButton(context, data),
-              ),
-            ],
-          );
-        },
+              ],
+            ),
+          ),
+          SizedBox(height: data.sy(12)),
+          _buildCalculateButton(context, data),
+        ],
       ),
     );
   }
 
-  Widget _buildCardShell({
-    required ResponsivePageData data,
-    required double width,
-    required double height,
-    required Widget child,
-  }) {
+  Widget _buildCarouselCard(ResponsivePageData data, String imageAsset) {
     return Container(
-      height: height,
-      width: width,
+      margin: EdgeInsets.symmetric(horizontal: data.sx(6)),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(data.sr(26))),
+        borderRadius: BorderRadius.circular(data.sr(20)),
+        border: Border.all(color: const Color(0x220F172A), width: 1),
         boxShadow: [
           BoxShadow(
-            color: Colors.black.withOpacity(0.12),
-            blurRadius: 15,
-            spreadRadius: 1,
-            offset: Offset.zero, // Shadow on all sides
+            color: const Color(0x22000000),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(data.sr(26))),
-        child: child,
+        borderRadius: BorderRadius.circular(data.sr(20)),
+        child: Image.asset(imageAsset, fit: BoxFit.cover),
       ),
     );
   }
@@ -1344,7 +1309,7 @@ class _EstimatorCardState extends State<_EstimatorCard> {
   Widget _buildCalculateButton(BuildContext context, ResponsivePageData data) {
     return InkWell(
       onTap: () {
-        Navigator.of(context).pushNamed(AppRouter.homeOwnerLetsCalculate);
+        Navigator.of(context).pushNamed(AppRouter.homeOwnerInspirationGallery);
       },
       borderRadius: BorderRadius.circular(data.sr(10)),
       child: Container(
@@ -1354,7 +1319,7 @@ class _EstimatorCardState extends State<_EstimatorCard> {
           borderRadius: BorderRadius.circular(data.sr(10)),
           boxShadow: [
             BoxShadow(
-              color: AppColors.primaryGrStart.withOpacity(0.3),
+              color: AppColors.primaryGrStart.withValues(alpha: 0.3),
               blurRadius: 12,
               offset: const Offset(0, 6),
             ),
@@ -1363,13 +1328,14 @@ class _EstimatorCardState extends State<_EstimatorCard> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            SvgPicture.asset(
-              'assets/images/home_owner_lets_calculate_icon.svg',
-              height: data.sr(18),
+            Icon(
+              Icons.photo_library_outlined,
+              color: Colors.white,
+              size: data.sr(18).clamp(16.0, 20.0),
             ),
             SizedBox(width: data.sx(10)),
             Text(
-              'Let’s Calculate',
+              'Inspiration Gallery',
               style: TextStyle(
                 color: Colors.white,
                 fontWeight: FontWeight.w600,

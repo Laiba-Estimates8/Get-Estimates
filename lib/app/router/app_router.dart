@@ -8,6 +8,7 @@ import 'package:app/presentation/pages/auth/login_signup_page_five_otp_verificat
 import 'package:app/presentation/pages/auth/login_signup_page_six_sign_in.dart';
 import 'package:app/presentation/pages/auth/reset_password_page.dart';
 import 'package:app/presentation/pages/auth/change_password_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_interface_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_interface_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_lets_calculate_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_lets_calculate_doors_gate_page.dart';
@@ -96,6 +97,11 @@ class AppRouter {
   static const homeOwnerHelp = '/role/home-owner/help';
   static const homeOwnerLiveChat = '/role/home-owner/help/live-chat';
   static const homeOwnerProjectBids = '/role/home-owner/projects/bids';
+  static const fabricatorInterface = '/role/fabricator';
+  static const fabricatorMainGate = '/role/fabricator/main-gate';
+  static const fabricatorWindowsEstimate = '/role/fabricator/windows-estimate';
+  static const fabricatorSafetyGrills = '/role/fabricator/safety-grills';
+  static const fabricatorWardrobePanels = '/role/fabricator/wardrobe-panels';
 
   static const _transitionDuration = Duration(milliseconds: 180);
 
@@ -141,7 +147,7 @@ class AppRouter {
       case splash:
         return _buildRoute(
           child: kDebugMode
-              ? const HomeOwnerInterfacePage()
+              ? const FabricatorInterfacePage()
               : const SplashPage(),
           settings: settings,
         );
@@ -372,6 +378,40 @@ class AppRouter {
       case homeOwnerProjectBids:
         return _buildRoute(
           child: const HomeOwnerProjectBidsPage(),
+          settings: settings,
+        );
+      case fabricatorInterface:
+        return _buildRoute(
+          child: const FabricatorInterfacePage(),
+          settings: settings,
+        );
+      case fabricatorMainGate:
+        return _buildRoute(
+          child: const HomeOwnerSafetyGrillsPage(),
+          settings: RouteSettings(
+            name: settings.name,
+            arguments: const {'flowKind': 'mainGate', 'flowLabel': 'Main Gate'},
+          ),
+        );
+      case fabricatorWindowsEstimate:
+        return _buildRoute(
+          child: const HomeOwnerWindowEstimatePage(),
+          settings: settings,
+        );
+      case fabricatorSafetyGrills:
+        return _buildRoute(
+          child: const HomeOwnerSafetyGrillsPage(),
+          settings: RouteSettings(
+            name: settings.name,
+            arguments: const {
+              'flowKind': 'safetyGrills',
+              'flowLabel': 'Safety Grills',
+            },
+          ),
+        );
+      case fabricatorWardrobePanels:
+        return _buildRoute(
+          child: const HomeOwnerWardrobePanelsPage(),
           settings: settings,
         );
       default:

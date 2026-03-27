@@ -1,0 +1,103 @@
+import { useEffect, useState } from "react";
+import {
+  getSupportThreads,
+  updateSupportThreadStatus,
+} from "../firebase/services";
+import { formatDate } from "../utils/format";
+
+const statusOptions = ["open", "pending", "resolved", "closed"];
+
+function SupportPage() {
+  const [threads, setThreads] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [savingId, setSavingId] = useState("");
+  const [error, setError] = useState("");
+
+  async function loadThreads() {
+    try {
+      setLoading(true);
+      setError("");
+      const result = await getSupportThreads(50);
+      setThreads(result);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to load support threads");
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function onChangeStatus(threadId, status) {
+    try {
+      setSavingId(threadId);
+      await updateSupportThreadStatus(threadId, status);
+      setThreads((current) =>
+        current.map((item) =>
+          item.id === threadId ? { ...item, status, updatedAt: new Date() } : item,
+        ),
+      );
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to update status");
+    } finally {
+      setSavingId("");
+    }
+  }
+
+  useEffect(() => {
+    loadThreads();
+  }, []);
+
+  return (
+    <>
+      <header className="section section-row">
+        <div>
+          <h2>Support Threads</h2>
+          <p className="muted">Review and update ticket status.</p>
+        </div>
+        <button className="btn btn-outline" type="button" onClick={loadThreads}>
+          Refresh
+        </button>
+      </header>
+
+      <section className="card">
+        {loading ? <p>Loading support threads...</p> : null}
+        {!loading && error ? <p className="error">{error}</p> : null}
+        {!loading && !error && threads.length === 0 ? <p>No support threads found.</p> : null}
+
+        {!loading && !error && threads.length > 0 ? (
+          <div className="stack">
+            {threads.map((thread) => (
+              <article key={thread.id} className="item">
+                <div className="item-head">
+                  <p className="mono">{thread.id}</p>
+                  <p className="muted small">
+                    Updated: {formatDate(thread.updatedAt ?? thread.createdAt)}
+                  </p>
+                </div>
+                <p>
+                  <strong>{thread.subject ?? "Support Request"}</strong>
+                </p>
+                <p className="muted">{thread.preview ?? thread.lastMessage ?? "No preview"}</p>
+                <label className="inline-control">
+                  Status
+                  <select
+                    value={thread.status ?? "open"}
+                    disabled={savingId === thread.id}
+                    onChange={(event) => onChangeStatus(thread.id, event.target.value)}
+                  >
+                    {statusOptions.map((status) => (
+                      <option key={status} value={status}>
+                        {status}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              </article>
+            ))}
+          </div>
+        ) : null}
+      </section>
+    </>
+  );
+}
+
+export default SupportPage;

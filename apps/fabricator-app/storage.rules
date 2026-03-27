@@ -1,0 +1,35 @@
+rules_version = '2';
+service firebase.storage {
+  match /b/{bucket}/o {
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function userRole() {
+      return isSignedIn()
+        ? firestore.get(/databases/(default)/documents/users/$(request.auth.uid)).data.role
+        : null;
+    }
+
+    function isAdminOrSupport() {
+      return userRole() in ['admin', 'super_admin', 'support'];
+    }
+
+    // Publicly visible gallery assets
+    match /inspiration_gallery/{allPaths=**} {
+      allow read: if true;
+      allow write: if isAdminOrSupport();
+    }
+
+    // Support attachments: users upload/read their own, support/admin can read all.
+    match /support/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow write: if isSignedIn() && request.auth.uid == uid;
+    }
+
+    // Default deny
+    match /{allPaths=**} {
+      allow read, write: if false;
+    }
+  }
+}

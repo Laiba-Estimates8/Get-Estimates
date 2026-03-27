@@ -1,0 +1,42 @@
+flowchart LR
+    A[Login / Auth] --> B[Role Resolution from users]
+    B --> SA[Super Admin / Ops]
+    B --> MAG[MAG]
+    B --> SM[Sales Manager]
+    B --> FSE[FSE]
+    B --> QC[QC]
+    B --> VO[Vetting Officer]
+    B --> CX[CX]
+    B --> HR[HR]
+    B --> FIN[Finance]
+
+    MAG -->|Create / Import Leads| L[(leads)]
+    L -->|Assign Lead + Create Task| T[(tasks)]
+    SM -->|Assign to FSE| T
+    T -->|Pending -> In Progress -> Completed| FSE
+    FSE -->|Task updates| T
+    FSE -->|Lead status sync| L
+
+    QC -->|Fabricator KYC| VEND[(fabricators)]
+    QC -->|Create / Assign| VR[(vetting_requests)]
+    VR --> VO
+    VO -->|Inspection Form + Report| REP[(reports)]
+    VO -->|Complete Request| VR
+
+    CX -->|Support Lifecycle| TIC[(tickets)]
+    CX -->|Create CX Vetting Task| T
+    T -->|Sales assigns FSE| SM
+
+    ALL[All Staff Roles] -->|Reach HR| HRT[(hr_threads)]
+    HR -->|Claim / Reply / Close| HRT
+    ALL -->|Attendance events| ATT[(attendance)]
+    HR -->|Payroll processing| PAY[(payroll)]
+
+    FIN -->|Income / Expense Ledger| FTX[(finance_transactions)]
+    PAY --> FIN
+    VEND --> FIN
+    T --> FIN
+    L --> FIN
+
+    CHAT[(chat_threads)] <-->|Inter-department messages| ALL
+    NOTI[Role-based Notifications] <-->|Alerts from leads/tasks/tickets/vetting/attendance/chat| ALL

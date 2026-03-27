@@ -198,12 +198,17 @@ class _LoginSignupPageFiveOtpVerificationState
                                     height: otpBoxSize,
                                     child: Container(
                                       decoration: BoxDecoration(
-                                        color: Colors.white.withValues(alpha: 0.1),
+                                        color: Colors.white.withValues(
+                                          alpha: 0.1,
+                                        ),
                                         borderRadius: BorderRadius.circular(
                                           data.sr(8),
                                         ),
                                         border: Border.all(
-                                          color: _otpControllers[index].text.isNotEmpty
+                                          color:
+                                              _otpControllers[index]
+                                                  .text
+                                                  .isNotEmpty
                                               ? const Color(0xFFCFD6D2)
                                               : const Color(0xFFE5E8EC),
                                         ),
@@ -218,7 +223,8 @@ class _LoginSignupPageFiveOtpVerificationState
                                             ? TextInputAction.done
                                             : TextInputAction.next,
                                         inputFormatters: [
-                                          FilteringTextInputFormatter.digitsOnly,
+                                          FilteringTextInputFormatter
+                                              .digitsOnly,
                                           LengthLimitingTextInputFormatter(1),
                                         ],
                                         onChanged: (value) =>
@@ -226,7 +232,9 @@ class _LoginSignupPageFiveOtpVerificationState
                                         style: TextStyle(
                                           color: const Color(0xFF3D444F),
                                           fontWeight: FontWeight.w600,
-                                          fontSize: data.sp(20).clamp(16.0, 20.0),
+                                          fontSize: data
+                                              .sp(20)
+                                              .clamp(16.0, 20.0),
                                         ),
                                         decoration: const InputDecoration(
                                           isCollapsed: true,

@@ -43,3 +43,19 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+
+# Monorepo apps
+/apps/website/node_modules/
+/apps/website/dist/
+/apps/admin-panel/node_modules/
+/apps/admin-panel/dist/
+/apps/website/.env
+/apps/admin-panel/.env
+/apps/homeowner-app/.dart_tool/
+/apps/homeowner-app/build/
+/apps/fabricator-app/.dart_tool/
+/apps/fabricator-app/build/
+
+# Large APK test files
+Testing apk/
+*.apk

@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -397,8 +398,8 @@ class _HomeOwnerWindowEstimateTypePageState
                 child: _windowTypeTile(
                   data,
                   index: 0,
-                  label: 'Sliding',
-                  svgAsset: 'assets/images/SlidingWindowIcon.svg',
+                  label: HomeOwnerCategoryMap.slidingWindow.label,
+                  svgAsset: HomeOwnerCategoryMap.slidingWindow.svgAsset!,
                   icon: Icons.swap_horiz_rounded,
                 ),
               ),
@@ -407,8 +408,8 @@ class _HomeOwnerWindowEstimateTypePageState
                 child: _windowTypeTile(
                   data,
                   index: 1,
-                  label: 'Open Hinged',
-                  svgAsset: 'assets/images/HingedWindowIcon.svg',
+                  label: HomeOwnerCategoryMap.openHingedWindow.label,
+                  svgAsset: HomeOwnerCategoryMap.openHingedWindow.svgAsset!,
                   icon: Icons.door_sliding_outlined,
                 ),
               ),
@@ -417,8 +418,8 @@ class _HomeOwnerWindowEstimateTypePageState
                 child: _windowTypeTile(
                   data,
                   index: 2,
-                  label: 'Fixed',
-                  svgAsset: 'assets/images/FixedWindowIcon.svg',
+                  label: HomeOwnerCategoryMap.fixedWindow.label,
+                  svgAsset: HomeOwnerCategoryMap.fixedWindow.svgAsset!,
                   icon: Icons.crop_square_rounded,
                 ),
               ),

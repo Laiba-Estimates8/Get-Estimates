@@ -165,8 +165,7 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                     child: ListView.separated(
                       physics: const ClampingScrollPhysics(),
                       itemCount: projects.length,
-                      separatorBuilder: (_, __) =>
-                          SizedBox(height: data.sy(14)),
+                      separatorBuilder: (_, _) => SizedBox(height: data.sy(14)),
                       itemBuilder: (context, index) {
                         return _ProjectCard(
                           data: data,

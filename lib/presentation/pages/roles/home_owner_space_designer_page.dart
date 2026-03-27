@@ -134,7 +134,7 @@ class _HomeOwnerSpaceDesignerPageState
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
                 itemCount: _rooms.length,
-                separatorBuilder: (_, __) => SizedBox(height: data.sy(10)),
+                separatorBuilder: (_, _) => SizedBox(height: data.sy(10)),
                 itemBuilder: (context, index) {
                   final item = _rooms[index];
                   final selected = index == _selectedIndex;

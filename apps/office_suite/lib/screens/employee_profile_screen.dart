@@ -1,0 +1,936 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:file_picker/file_picker.dart';
+import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
+import 'package:office_suite/services/storage_service.dart';
+import 'package:office_suite/services/user_management_service.dart';
+import 'package:office_suite/theme/app_theme.dart';
+import 'package:office_suite/utils/pakistan_calendar.dart';
+
+final _moneyFmt = NumberFormat('#,##0');
+final _dayFmt = DateFormat('dd MMM yyyy');
+final _timeFmt = DateFormat('hh:mm a');
+
+class EmployeeProfileScreen extends StatefulWidget {
+  const EmployeeProfileScreen({
+    super.key,
+    required this.userId,
+    required this.name,
+    required this.role,
+    required this.employeeId,
+    this.overrideBaseSalary,
+    this.canEdit = false,
+    this.isSelf = false,
+  });
+
+  final String userId;
+  final String name;
+  final String role;
+  final String employeeId;
+  final double? overrideBaseSalary;
+  final bool canEdit;
+  final bool isSelf;
+
+  @override
+  State<EmployeeProfileScreen> createState() => _EmployeeProfileScreenState();
+}
+
+class _EmployeeProfileScreenState extends State<EmployeeProfileScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tab;
+  DateTime _month = DateTime.now();
+
+  bool get _allowEdit => widget.canEdit || widget.isSelf;
+
+  @override
+  void initState() {
+    super.initState();
+    _tab = TabController(length: 3, vsync: this);
+  }
+
+  @override
+  void dispose() {
+    _tab.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: AppColors.background,
+      appBar: AppBar(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        titleSpacing: 0,
+        title: Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(widget.name, style: AppText.h3.copyWith(color: Colors.white)),
+              Text(widget.role, style: AppText.label.copyWith(color: Colors.white70)),
+            ],
+          ),
+        ),
+        bottom: TabBar(
+          controller: _tab,
+          indicatorColor: Colors.white,
+          labelColor: Colors.white,
+          unselectedLabelColor: Colors.white70,
+          tabs: const [
+            Tab(text: 'Profile'),
+            Tab(text: 'Attendance'),
+            Tab(text: 'Performance'),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tab,
+        children: [
+          _ProfileTab(
+            userId: widget.userId,
+            seedName: widget.name,
+            role: widget.role,
+            employeeId: widget.employeeId,
+            allowEdit: _allowEdit,
+            canEditSalary: widget.canEdit,
+            baseSalary: widget.overrideBaseSalary,
+          ),
+          _AttendanceTab(
+            userId: widget.userId,
+            month: _month,
+            onMonthChanged: (m) => setState(() => _month = m),
+          ),
+          _PerformanceTab(
+            userId: widget.userId,
+            employeeId: widget.employeeId,
+            role: widget.role,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ProfileTab extends StatefulWidget {
+  const _ProfileTab({
+    required this.userId,
+    required this.seedName,
+    required this.role,
+    required this.employeeId,
+    required this.allowEdit,
+    required this.canEditSalary,
+    this.baseSalary,
+  });
+
+  final String userId;
+  final String seedName;
+  final String role;
+  final String employeeId;
+  final bool allowEdit;
+  final bool canEditSalary;
+  final double? baseSalary;
+
+  @override
+  State<_ProfileTab> createState() => _ProfileTabState();
+}
+
+class _ProfileTabState extends State<_ProfileTab> {
+  final _fullName = TextEditingController();
+  final _phone = TextEditingController();
+  final _cnic = TextEditingController();
+  final _address = TextEditingController();
+  final _salary = TextEditingController();
+  bool _editMode = false;
+  bool _saving = false;
+  bool _photoLoading = false;
+  String? _photoUrl;
+
+  @override
+  void dispose() {
+    _fullName.dispose();
+    _phone.dispose();
+    _cnic.dispose();
+    _address.dispose();
+    _salary.dispose();
+    super.dispose();
+  }
+
+  void _fill(Map<String, dynamic> d) {
+    if (_editMode) return;
+    _fullName.text =
+        ((d['fullName'] as String?)?.trim().isNotEmpty ?? false)
+            ? (d['fullName'] as String).trim()
+            : ((d['name'] as String?)?.trim().isNotEmpty ?? false)
+                ? (d['name'] as String).trim()
+                : widget.seedName;
+    _phone.text = (d['phone'] as String?) ?? '';
+    _cnic.text = (d['cnic'] as String?) ?? '';
+    _address.text = (d['address'] as String?) ?? '';
+    final salary = (d['baseSalary'] as num?)?.toDouble() ?? widget.baseSalary ?? 0;
+    _salary.text = salary.toStringAsFixed(0);
+    _photoUrl = d['photoUrl'] as String?;
+  }
+
+  Future<void> _uploadPhoto() async {
+    final result = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
+    if (result == null || result.files.isEmpty || result.files.first.bytes == null) {
+      return;
+    }
+
+    setState(() => _photoLoading = true);
+    try {
+      final url = await StorageService().uploadFile(
+        path: 'profile_photos/${widget.userId}.jpg',
+        bytes: result.files.first.bytes!,
+        mimeType: 'image/jpeg',
+      );
+      await UserManagementService().updateUserProfile(widget.userId, {'photoUrl': url});
+      if (!mounted) return;
+      setState(() => _photoUrl = url);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Photo upload failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _photoLoading = false);
+    }
+  }
+
+  Future<void> _save() async {
+    setState(() => _saving = true);
+    try {
+      final payload = <String, dynamic>{
+        'fullName': _fullName.text.trim(),
+        'name': _fullName.text.trim(),
+        'phone': _phone.text.trim(),
+        'cnic': _cnic.text.trim(),
+        'address': _address.text.trim(),
+      };
+      if (widget.canEditSalary) {
+        payload['baseSalary'] = double.tryParse(_salary.text.trim()) ?? 0.0;
+      }
+      await UserManagementService().updateUserProfile(widget.userId, payload);
+      if (!mounted) return;
+      setState(() => _editMode = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Profile updated')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Save failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _saving = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance.collection('users').doc(widget.userId).snapshots(),
+      builder: (context, snap) {
+        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        final d = snap.data?.data() ?? <String, dynamic>{};
+        _fill(d);
+
+        final profileName = ((d['fullName'] as String?)?.trim().isNotEmpty ?? false)
+            ? (d['fullName'] as String).trim()
+            : ((d['name'] as String?)?.trim().isNotEmpty ?? false)
+                ? (d['name'] as String).trim()
+                : widget.seedName;
+        final employmentName = _employmentNameOrDash(
+          data: d,
+          fallbackName: profileName,
+          employeeId: widget.employeeId,
+        );
+        final joined = _asDate(d['createdAt']);
+        final salary = (d['baseSalary'] as num?)?.toDouble() ?? widget.baseSalary ?? 0;
+        final isActive = d['isActive'] as bool? ?? true;
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              _HeroCard(
+                name: profileName,
+                role: widget.role,
+                isActive: isActive,
+                photoUrl: _photoUrl,
+                photoLoading: _photoLoading,
+                onTapPhoto: widget.allowEdit ? _uploadPhoto : null,
+              ),
+              const SizedBox(height: 12),
+              if (widget.allowEdit)
+                OutlinedButton.icon(
+                  onPressed: _editMode ? null : () => setState(() => _editMode = true),
+                  icon: const Icon(Icons.edit_outlined, size: 16),
+                  label: const Text('Edit Profile'),
+                ),
+              if (_editMode) ...[
+                const SizedBox(height: 10),
+                Row(
+                  children: [
+                    Expanded(
+                      child: FilledButton.icon(
+                        onPressed: _saving ? null : _save,
+                        icon: _saving
+                            ? const SizedBox(
+                                width: 14,
+                                height: 14,
+                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                              )
+                            : const Icon(Icons.save_outlined, size: 16),
+                        label: Text(_saving ? 'Saving...' : 'Save'),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton(
+                      onPressed: _saving ? null : () => setState(() => _editMode = false),
+                      child: const Text('Cancel'),
+                    ),
+                  ],
+                ),
+              ],
+              const SizedBox(height: 12),
+              _SectionCard(
+                title: 'Contact Details',
+                icon: Icons.contact_phone_outlined,
+                child: _editMode
+                    ? Column(
+                        children: [
+                          _EditInput(ctrl: _fullName, label: 'Full Name', icon: Icons.person_outline),
+                          const SizedBox(height: 10),
+                          _EditInput(ctrl: _phone, label: 'Phone', icon: Icons.phone_outlined),
+                          const SizedBox(height: 10),
+                          _EditInput(ctrl: _cnic, label: 'CNIC', icon: Icons.badge_outlined),
+                          const SizedBox(height: 10),
+                          _EditInput(
+                            ctrl: _address,
+                            label: 'Address',
+                            icon: Icons.home_outlined,
+                            maxLines: 2,
+                          ),
+                        ],
+                      )
+                    : Column(
+                        children: [
+                          _InfoRow(icon: Icons.phone_outlined, label: 'Phone', value: _textOrDash(d['phone'])),
+                          const SizedBox(height: 8),
+                          _InfoRow(icon: Icons.email_outlined, label: 'Login Email', value: _textOrDash(d['email'])),
+                          const SizedBox(height: 8),
+                          _InfoRow(icon: Icons.badge_outlined, label: 'CNIC', value: _textOrDash(d['cnic'])),
+                          const SizedBox(height: 8),
+                          _InfoRow(icon: Icons.home_outlined, label: 'Address', value: _textOrDash(d['address'])),
+                        ],
+                      ),
+              ),
+              const SizedBox(height: 12),
+              _SectionCard(
+                title: 'Employment Details',
+                icon: Icons.work_outline,
+                child: Column(
+                  children: [
+                    _InfoRow(icon: Icons.person_outline, label: 'Employee Name', value: employmentName),
+                    const SizedBox(height: 8),
+                    _InfoRow(icon: Icons.badge_outlined, label: 'Employee ID', value: widget.employeeId),
+                    const SizedBox(height: 8),
+                    _InfoRow(icon: Icons.groups_outlined, label: 'Department / Role', value: widget.role),
+                    const SizedBox(height: 8),
+                    _InfoRow(
+                      icon: Icons.calendar_today_outlined,
+                      label: 'Joined',
+                      value: joined != null ? _dayFmt.format(joined) : '—',
+                    ),
+                    const SizedBox(height: 8),
+                    if (_editMode && widget.canEditSalary)
+                      _EditInput(
+                        ctrl: _salary,
+                        label: 'Base Salary (PKR)',
+                        icon: Icons.payments_outlined,
+                        keyboard: TextInputType.number,
+                      )
+                    else
+                      _InfoRow(
+                        icon: Icons.payments_outlined,
+                        label: 'Base Salary',
+                        value: 'PKR ${_moneyFmt.format(salary)}',
+                      ),
+                    const SizedBox(height: 8),
+                    _InfoRow(
+                      icon: isActive ? Icons.check_circle_outline : Icons.cancel_outlined,
+                      label: 'Status',
+                      value: isActive ? 'Active' : 'Inactive',
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _HeroCard extends StatelessWidget {
+  const _HeroCard({
+    required this.name,
+    required this.role,
+    required this.isActive,
+    required this.photoUrl,
+    required this.photoLoading,
+    this.onTapPhoto,
+  });
+
+  final String name;
+  final String role;
+  final bool isActive;
+  final String? photoUrl;
+  final bool photoLoading;
+  final VoidCallback? onTapPhoto;
+
+  @override
+  Widget build(BuildContext context) {
+    final initials = name
+        .trim()
+        .split(' ')
+        .where((e) => e.isNotEmpty)
+        .take(2)
+        .map((e) => e[0].toUpperCase())
+        .join();
+
+    return Container(
+      decoration: BoxDecoration(
+        gradient: const LinearGradient(
+          colors: [AppColors.primary, AppColors.primaryHover],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(18),
+      ),
+      padding: const EdgeInsets.all(16),
+      child: Row(
+        children: [
+          GestureDetector(
+            onTap: onTapPhoto,
+            child: Stack(
+              children: [
+                CircleAvatar(
+                  radius: 32,
+                  backgroundColor: Colors.white.withValues(alpha: 0.2),
+                  backgroundImage: photoUrl != null ? NetworkImage(photoUrl!) : null,
+                  child: photoUrl == null
+                      ? Text(initials, style: AppText.h2.copyWith(color: Colors.white))
+                      : null,
+                ),
+                if (photoLoading)
+                  const Positioned.fill(
+                    child: CircleAvatar(
+                      backgroundColor: Colors.black45,
+                      child: SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(name, style: AppText.h2.copyWith(color: Colors.white)),
+                const SizedBox(height: 2),
+                Text(role, style: AppText.body.copyWith(color: Colors.white70)),
+                if (onTapPhoto != null) ...[
+                  const SizedBox(height: 6),
+                  Text('Tap photo to change', style: AppText.label.copyWith(color: Colors.white70)),
+                ],
+              ],
+            ),
+          ),
+          Column(
+            children: [
+              Icon(
+                isActive ? Icons.check_circle : Icons.cancel_outlined,
+                color: isActive ? const Color(0xFF9EE6C4) : const Color(0xFFFFB4B4),
+              ),
+              Text(
+                isActive ? 'Active' : 'Inactive',
+                style: AppText.label.copyWith(color: Colors.white),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _AttendanceTab extends StatelessWidget {
+  const _AttendanceTab({
+    required this.userId,
+    required this.month,
+    required this.onMonthChanged,
+  });
+
+  final String userId;
+  final DateTime month;
+  final void Function(DateTime) onMonthChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    final start = DateTime(month.year, month.month, 1);
+    final end = DateTime(month.year, month.month + 1, 0, 23, 59, 59);
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: FirebaseFirestore.instance
+          .collection('attendance')
+          .where('userId', isEqualTo: userId)
+          .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+          .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
+          .orderBy('checkIn', descending: true)
+          .snapshots(),
+      builder: (context, snap) {
+        final records = snap.data?.docs.map((d) => d.data()).toList() ?? [];
+        int present = 0;
+        int absent = 0;
+        int leave = 0;
+        final byDayStatus = <int, String>{};
+        final sortedRecords = [...records];
+        sortedRecords.sort((a, b) {
+          final ad = _asDate(a['checkIn']);
+          final bd = _asDate(b['checkIn']);
+          if (ad == null || bd == null) return 0;
+          return ad.compareTo(bd);
+        });
+        for (final r in records) {
+          final s = (r['status'] as String? ?? '').toLowerCase();
+          if (s == 'absent') absent++;
+          if (s == 'leave') leave++;
+          if (s == 'present' || s == 'onduty') present++;
+        }
+        for (final r in sortedRecords) {
+          final dt = _asDate(r['checkIn']);
+          if (dt == null) continue;
+          if (dt.month != month.month || dt.year != month.year) continue;
+          final s = (r['status'] as String? ?? '').toLowerCase();
+          if (s == 'present' || s == 'onduty') {
+            byDayStatus[dt.day] = 'present';
+          } else if (s == 'absent') {
+            byDayStatus[dt.day] = 'absent';
+          } else if (s == 'leave') {
+            byDayStatus[dt.day] = 'leave';
+          }
+        }
+        final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+
+        return SingleChildScrollView(
+          padding: const EdgeInsets.all(14),
+          child: Column(
+            children: [
+              _MonthBar(month: month, onMonthChanged: onMonthChanged),
+              const SizedBox(height: 12),
+              _SectionCard(
+                title: DateFormat('MMMM yyyy').format(month),
+                icon: Icons.calendar_month_outlined,
+                trailing: Text('View only', style: AppText.label),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      itemCount: daysInMonth,
+                      gridDelegate:
+                          const SliverGridDelegateWithFixedCrossAxisCount(
+                        crossAxisCount: 7,
+                        crossAxisSpacing: 4,
+                        mainAxisSpacing: 4,
+                        childAspectRatio: 1.1,
+                      ),
+                      itemBuilder: (_, i) {
+                        final day = i + 1;
+                        final date = DateTime(month.year, month.month, day);
+                        final isOffDay = PakistanCalendar.isOfficialOffDay(date);
+                        final status = byDayStatus[day] ?? 'none';
+                        final bg = isOffDay
+                            ? const Color(0xFF9E9E9E).withValues(alpha: 0.25)
+                            : switch (status) {
+                          'present' => const Color(0xFF2E7D32).withValues(alpha: 0.20),
+                          'absent' => const Color(0xFFC62828).withValues(alpha: 0.20),
+                          'leave' => const Color(0xFF1565C0).withValues(alpha: 0.22),
+                          _ => AppColors.background,
+                        };
+                        final fg = isOffDay
+                            ? const Color(0xFF616161)
+                            : switch (status) {
+                          'present' => const Color(0xFF2E7D32),
+                          'absent' => const Color(0xFFC62828),
+                          'leave' => const Color(0xFF1565C0),
+                          _ => AppColors.textHint,
+                        };
+                        return Container(
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: bg,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(color: AppColors.border),
+                          ),
+                          child: Text(
+                            '$day',
+                            style: AppText.label.copyWith(color: fg),
+                          ),
+                        );
+                      },
+                    ),
+                    const SizedBox(height: 8),
+                    Wrap(
+                      spacing: 12,
+                      runSpacing: 6,
+                      children: const [
+                        _LegendDot(label: 'Off Day', color: Color(0xFF9E9E9E)),
+                        _LegendDot(label: 'Present', color: Color(0xFF2E7D32)),
+                        _LegendDot(label: 'Absent', color: Color(0xFFC62828)),
+                        _LegendDot(label: 'Leave', color: Color(0xFF1565C0)),
+                      ],
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Present: $present  •  Absent: $absent  •  Leave: $leave',
+                      style: AppText.label,
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(height: 12),
+              _SectionCard(
+                title: 'Daily Logs',
+                icon: Icons.schedule_outlined,
+                child: records.isEmpty
+                    ? Text('No attendance records for this month.', style: AppText.bodySmall)
+                    : Column(
+                        children: records.map((r) {
+                          final checkIn = _asDate(r['checkIn']);
+                          final checkOut = _asDate(r['checkOut']);
+                          final status = (r['status'] as String? ?? 'unknown').toUpperCase();
+                          return Padding(
+                            padding: const EdgeInsets.only(bottom: 8),
+                            child: Row(
+                              children: [
+                                Expanded(
+                                  child: Text(
+                                    checkIn != null ? _dayFmt.format(checkIn) : '—',
+                                    style: AppText.bodySmall,
+                                  ),
+                                ),
+                                Text(checkIn != null ? _timeFmt.format(checkIn) : '—', style: AppText.bodySmall),
+                                const SizedBox(width: 10),
+                                Text(checkOut != null ? _timeFmt.format(checkOut) : '—', style: AppText.bodySmall),
+                                const SizedBox(width: 10),
+                                Text(status, style: AppText.label.copyWith(color: AppColors.textSecondary)),
+                              ],
+                            ),
+                          );
+                        }).toList(),
+                      ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+class _LegendDot extends StatelessWidget {
+  const _LegendDot({required this.label, required this.color});
+  final String label;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 10,
+          height: 10,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 6),
+        Text(label, style: AppText.label),
+      ],
+    );
+  }
+}
+
+class _PerformanceTab extends StatelessWidget {
+  const _PerformanceTab({
+    required this.userId,
+    required this.employeeId,
+    required this.role,
+  });
+  final String userId;
+  final String employeeId;
+  final String role;
+
+  bool get _showLeads {
+    final r = role.toLowerCase();
+    return r == 'fse' || r == 'salesmanager' || r == 'mag' || r == 'magmanager';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SingleChildScrollView(
+      padding: const EdgeInsets.all(14),
+      child: Column(
+        children: [
+          StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+            stream: FirebaseFirestore.instance
+                .collection('tasks')
+                .where('assignedTo', isEqualTo: userId)
+                .snapshots(),
+            builder: (context, snap) {
+              final tasks = snap.data?.docs.map((d) => d.data()).toList() ?? [];
+              int done = 0;
+              int inProgress = 0;
+              int pending = 0;
+              for (final t in tasks) {
+                final s = (t['status'] as String? ?? '')
+                    .toLowerCase()
+                    .replaceAll(' ', '');
+                if (s == 'completed') done++;
+                if (s == 'inprogress') inProgress++;
+                if (s == 'pending') pending++;
+              }
+              return _SectionCard(
+                title: 'Task Performance',
+                icon: Icons.task_alt_outlined,
+                child: Row(
+                  children: [
+                    _MiniStat(label: 'Completed', value: '$done', color: AppColors.success),
+                    _MiniStat(label: 'In Progress', value: '$inProgress', color: AppColors.info),
+                    _MiniStat(label: 'Pending', value: '$pending', color: AppColors.warning),
+                  ],
+                ),
+              );
+            },
+          ),
+          if (_showLeads) ...[
+            const SizedBox(height: 12),
+            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: FirebaseFirestore.instance
+                  .collection('leads')
+                  .where('assignedTo', isEqualTo: userId)
+                  .snapshots(),
+              builder: (context, snap) {
+                final leads = snap.data?.docs.map((d) => d.data()).toList() ?? [];
+                int won = 0;
+                int junk = 0;
+                for (final l in leads) {
+                  final s = (l['status'] as String? ?? '')
+                      .toLowerCase()
+                      .replaceAll(' ', '');
+                  if (s == 'ordergenerated') won++;
+                  if (s == 'junklead') junk++;
+                }
+                return _SectionCard(
+                  title: 'Leads Performance',
+                  icon: Icons.trending_up_outlined,
+                  child: Row(
+                    children: [
+                      _MiniStat(label: 'Total Leads', value: '${leads.length}', color: AppColors.info),
+                      _MiniStat(label: 'Won', value: '$won', color: AppColors.success),
+                      _MiniStat(label: 'Junk', value: '$junk', color: AppColors.error),
+                    ],
+                  ),
+                );
+              },
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+class _MonthBar extends StatelessWidget {
+  const _MonthBar({required this.month, required this.onMonthChanged});
+  final DateTime month;
+  final void Function(DateTime) onMonthChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Text('Month: ${DateFormat('MMMM yyyy').format(month)}', style: AppText.h3),
+        const Spacer(),
+        IconButton(
+          onPressed: () => onMonthChanged(DateTime(month.year, month.month - 1)),
+          icon: const Icon(Icons.chevron_left),
+        ),
+        IconButton(
+          onPressed: () => onMonthChanged(DateTime(month.year, month.month + 1)),
+          icon: const Icon(Icons.chevron_right),
+        ),
+      ],
+    );
+  }
+}
+
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({
+    required this.title,
+    required this.icon,
+    required this.child,
+    this.trailing,
+  });
+  final String title;
+  final IconData icon;
+  final Widget child;
+  final Widget? trailing;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Row(
+              children: [
+                Container(
+                  width: 30,
+                  height: 30,
+                  decoration: BoxDecoration(
+                    color: AppColors.infoSurface,
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Icon(icon, size: 16, color: AppColors.info),
+                ),
+                const SizedBox(width: 10),
+                Text(title, style: AppText.h3),
+                const Spacer(),
+                if (trailing != null) trailing!,
+              ],
+            ),
+            const Divider(height: 18),
+            child,
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _MiniStat extends StatelessWidget {
+  const _MiniStat({required this.label, required this.value, required this.color});
+  final String label;
+  final String value;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        children: [
+          Text(value, style: AppText.h2.copyWith(color: color)),
+          Text(label, style: AppText.label, textAlign: TextAlign.center),
+        ],
+      ),
+    );
+  }
+}
+
+class _EditInput extends StatelessWidget {
+  const _EditInput({
+    required this.ctrl,
+    required this.label,
+    required this.icon,
+    this.keyboard,
+    this.maxLines = 1,
+  });
+
+  final TextEditingController ctrl;
+  final String label;
+  final IconData icon;
+  final TextInputType? keyboard;
+  final int maxLines;
+
+  @override
+  Widget build(BuildContext context) {
+    return TextFormField(
+      controller: ctrl,
+      keyboardType: keyboard,
+      maxLines: maxLines,
+      decoration: InputDecoration(
+        labelText: label,
+        prefixIcon: Icon(icon, size: 18),
+      ),
+    );
+  }
+}
+
+class _InfoRow extends StatelessWidget {
+  const _InfoRow({required this.icon, required this.label, required this.value});
+  final IconData icon;
+  final String label;
+  final String value;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Icon(icon, size: 14, color: AppColors.textHint),
+        const SizedBox(width: 8),
+        Text(label, style: AppText.bodySmall),
+        const Spacer(),
+        Flexible(
+          child: Text(
+            value,
+            textAlign: TextAlign.end,
+            style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+String _textOrDash(dynamic value) {
+  final text = (value as String?)?.trim() ?? '';
+  return text.isEmpty ? '—' : text;
+}
+
+DateTime? _asDate(dynamic value) {
+  if (value is Timestamp) return value.toDate();
+  if (value is DateTime) return value;
+  return null;
+}
+
+String _employmentNameOrDash({
+  required Map<String, dynamic> data,
+  required String fallbackName,
+  required String employeeId,
+}) {
+  final fullName = (data['fullName'] as String?)?.trim() ?? '';
+  final employeeName = (data['employeeName'] as String?)?.trim() ?? '';
+  final name = (data['name'] as String?)?.trim() ?? '';
+  final fallback = fallbackName.trim();
+  final id = employeeId.trim().toLowerCase();
+
+  for (final candidate in [fullName, employeeName, name, fallback]) {
+    if (candidate.isEmpty) continue;
+    if (candidate.toLowerCase() == id) continue;
+    return candidate;
+  }
+  return '—';
+}

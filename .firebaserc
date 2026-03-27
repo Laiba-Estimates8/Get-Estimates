@@ -1,0 +1,21 @@
+{
+  "projects": {
+    "default": "get-estimates-pk"
+  },
+  "targets": {
+    "get-estimates-pk": {
+      "hosting": {
+        "website": [
+          "get-estimates-website"
+        ],
+        "admin": [
+          "get-estimates-admin"
+        ],
+        "office-suite": [
+          "os-getestimates-pk"
+        ]
+      }
+    }
+  },
+  "etags": {}
+}
