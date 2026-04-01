@@ -239,7 +239,10 @@ class AppRouter {
                 RouteArgs.string(args, 'designId') ?? 'aluminum-panel-design',
             title: RouteArgs.string(args, 'title') ?? 'Aluminum Panel Design',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            previewImageUrl: RouteArgs.string(args, 'previewImageUrl'),
             flowLabel: RouteArgs.string(args, 'flowLabel') ?? 'Aluminum Panels',
+            lengthText: RouteArgs.string(args, 'length') ?? '0',
+            heightText: RouteArgs.string(args, 'height') ?? '0',
           ),
           settings: settings,
         );
