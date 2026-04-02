@@ -2097,12 +2097,12 @@ function HomeownerCategoryModulePage() {
                               <label className="uploader-label">Product images</label>
                               <div className="photo-upload">
                                 <div className="photo-main">
-                                  <label className="photo-plus" htmlFor="product-images">
+                                  <label className="photo-plus" htmlFor="product-images-safety-grills">
                                     <span className="photo-plus-icon">＋</span>
                                     <span className="photo-plus-text">Add photos</span>
                                   </label>
                                   <input
-                                    id="product-images"
+                                    id="product-images-safety-grills"
                                     className="photo-input"
                                     type="file"
                                     accept="image/*"
@@ -2114,10 +2114,52 @@ function HomeownerCategoryModulePage() {
                                     }}
                                   />
                                 </div>
-                                <div className="photo-thumbs">
-                                  {productFileUrls.map(({ file, url }, idx) => (
+                                <div className="photo-link-section">
+                                  <div className="photo-link-heading">Or paste image link</div>
+                                  <div className="tag-row">
+                                    <input
+                                      type="url"
+                                      value={productImageUrlInput}
+                                      onChange={(e) => setProductImageUrlInput(e.target.value)}
+                                      placeholder="https://..."
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                          e.preventDefault();
+                                          addImageUrl();
+                                        }
+                                      }}
+                                    />
                                     <button
-                                      key={`${file.name}-${idx}`}
+                                      type="button"
+                                      className="btn btn-outline"
+                                      onClick={addImageUrl}
+                                      disabled={uploading}
+                                    >
+                                      Add link
+                                    </button>
+                                  </div>
+                                  {productImageUrls.length ? (
+                                    <div className="chip-row" aria-label="Image links">
+                                      {productImageUrls.map((u) => (
+                                        <span className="chip chip-custom" key={u}>
+                                          {u.length > 36 ? `${u.slice(0, 36)}…` : u}
+                                          <button
+                                            type="button"
+                                            className="chip-remove"
+                                            onClick={() => removeImageUrl(u)}
+                                            aria-label="Remove image link"
+                                          >
+                                            ×
+                                          </button>
+                                        </span>
+                                      ))}
+                                    </div>
+                                  ) : null}
+                                </div>
+                                <div className="photo-thumbs">
+                                  {allImageThumbs.map((item, idx) => (
+                                    <button
+                                      key={`${item.kind}-${item.url}-${idx}`}
                                       type="button"
                                       className={idx === primaryImageIndex ? "thumb active" : "thumb"}
                                       onClick={() => {
@@ -2126,7 +2168,7 @@ function HomeownerCategoryModulePage() {
                                       }}
                                       title="Preview"
                                     >
-                                      <img src={url} alt={`Preview ${idx + 1}`} />
+                                      <img src={item.url} alt={`Preview ${idx + 1}`} />
                                     </button>
                                   ))}
                                 </div>
@@ -2552,12 +2594,12 @@ function HomeownerCategoryModulePage() {
                         <label className="uploader-label">Product images</label>
                         <div className="photo-upload">
                           <div className="photo-main">
-                            <label className="photo-plus" htmlFor="product-images">
+                            <label className="photo-plus" htmlFor="product-images-windows">
                               <span className="photo-plus-icon">＋</span>
                               <span className="photo-plus-text">Add photos</span>
                             </label>
                             <input
-                              id="product-images"
+                              id="product-images-windows"
                               className="photo-input"
                               type="file"
                               accept="image/*"
@@ -2569,10 +2611,52 @@ function HomeownerCategoryModulePage() {
                               }}
                             />
                           </div>
-                          <div className="photo-thumbs">
-                            {productFileUrls.map(({ file, url }, idx) => (
+                          <div className="photo-link-section">
+                            <div className="photo-link-heading">Or paste image link</div>
+                            <div className="tag-row">
+                              <input
+                                type="url"
+                                value={productImageUrlInput}
+                                onChange={(e) => setProductImageUrlInput(e.target.value)}
+                                placeholder="https://..."
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    addImageUrl();
+                                  }
+                                }}
+                              />
                               <button
-                                key={`${file.name}-${idx}`}
+                                type="button"
+                                className="btn btn-outline"
+                                onClick={addImageUrl}
+                                disabled={uploading}
+                              >
+                                Add link
+                              </button>
+                            </div>
+                            {productImageUrls.length ? (
+                              <div className="chip-row" aria-label="Image links">
+                                {productImageUrls.map((u) => (
+                                  <span className="chip chip-custom" key={u}>
+                                    {u.length > 36 ? `${u.slice(0, 36)}…` : u}
+                                    <button
+                                      type="button"
+                                      className="chip-remove"
+                                      onClick={() => removeImageUrl(u)}
+                                      aria-label="Remove image link"
+                                    >
+                                      ×
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            ) : null}
+                          </div>
+                          <div className="photo-thumbs">
+                            {allImageThumbs.map((item, idx) => (
+                              <button
+                                key={`${item.kind}-${item.url}-${idx}`}
                                 type="button"
                                 className={idx === primaryImageIndex ? "thumb active" : "thumb"}
                                 onClick={() => {
@@ -2581,7 +2665,7 @@ function HomeownerCategoryModulePage() {
                                 }}
                                 title="Preview"
                               >
-                                <img src={url} alt={`Preview ${idx + 1}`} />
+                                <img src={item.url} alt={`Preview ${idx + 1}`} />
                               </button>
                             ))}
                           </div>
@@ -2798,7 +2882,7 @@ function HomeownerCategoryModulePage() {
                       </div>
                     </div>
 
-                    {previewIndex !== -1 && productFileUrls[previewIndex] ? (
+                    {previewIndex !== -1 && allImageThumbs[previewIndex] ? (
                       <div
                         className="img-modal"
                         role="dialog"
@@ -2823,7 +2907,7 @@ function HomeownerCategoryModulePage() {
                                 type="button"
                                 className="btn btn-ghost"
                                 onClick={showNext}
-                                disabled={previewIndex >= productFileUrls.length - 1}
+                                disabled={previewIndex >= allImageThumbs.length - 1}
                               >
                                 Next
                               </button>
@@ -2865,7 +2949,7 @@ function HomeownerCategoryModulePage() {
                             <div className="img-modal-viewport" ref={previewViewportRef}>
                               <img
                                 className="img-modal-img"
-                                src={productFileUrls[previewIndex].url}
+                                src={allImageThumbs[previewIndex].url}
                                 alt="Full preview"
                                 style={{ transform: `scale(${previewZoom})` }}
                               />
@@ -3125,10 +3209,52 @@ function HomeownerCategoryModulePage() {
                                   }}
                                 />
                               </div>
-                              <div className="photo-thumbs">
-                                {productFileUrls.map(({ file, url }, idx) => (
+                              <div className="photo-link-section">
+                                <div className="photo-link-heading">Or paste image link</div>
+                                <div className="tag-row">
+                                  <input
+                                    type="url"
+                                    value={productImageUrlInput}
+                                    onChange={(e) => setProductImageUrlInput(e.target.value)}
+                                    placeholder="https://..."
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        e.preventDefault();
+                                        addImageUrl();
+                                      }
+                                    }}
+                                  />
                                   <button
-                                    key={`${file.name}-${idx}`}
+                                    type="button"
+                                    className="btn btn-outline"
+                                    onClick={addImageUrl}
+                                    disabled={uploading}
+                                  >
+                                    Add link
+                                  </button>
+                                </div>
+                                {productImageUrls.length ? (
+                                  <div className="chip-row" aria-label="Image links">
+                                    {productImageUrls.map((u) => (
+                                      <span className="chip chip-custom" key={u}>
+                                        {u.length > 36 ? `${u.slice(0, 36)}…` : u}
+                                        <button
+                                          type="button"
+                                          className="chip-remove"
+                                          onClick={() => removeImageUrl(u)}
+                                          aria-label="Remove image link"
+                                        >
+                                          ×
+                                        </button>
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : null}
+                              </div>
+                              <div className="photo-thumbs">
+                                {allImageThumbs.map((item, idx) => (
+                                  <button
+                                    key={`${item.kind}-${item.url}-${idx}`}
                                     type="button"
                                     className={idx === primaryImageIndex ? "thumb active" : "thumb"}
                                     onClick={() => {
@@ -3137,7 +3263,7 @@ function HomeownerCategoryModulePage() {
                                     }}
                                     title="Preview"
                                   >
-                                    <img src={url} alt={`Preview ${idx + 1}`} />
+                                    <img src={item.url} alt={`Preview ${idx + 1}`} />
                                   </button>
                                 ))}
                               </div>
@@ -3356,7 +3482,7 @@ function HomeownerCategoryModulePage() {
                           </div>
                         </div>
 
-                        {previewIndex !== -1 && productFileUrls[previewIndex] ? (
+                        {previewIndex !== -1 && allImageThumbs[previewIndex] ? (
                           <div
                             className="img-modal"
                             role="dialog"
@@ -3381,7 +3507,7 @@ function HomeownerCategoryModulePage() {
                                     type="button"
                                     className="btn btn-ghost"
                                     onClick={showNext}
-                                    disabled={previewIndex >= productFileUrls.length - 1}
+                                    disabled={previewIndex >= allImageThumbs.length - 1}
                                   >
                                     Next
                                   </button>
@@ -3423,7 +3549,7 @@ function HomeownerCategoryModulePage() {
                                 <div className="img-modal-viewport" ref={previewViewportRef}>
                                   <img
                                     className="img-modal-img"
-                                    src={productFileUrls[previewIndex].url}
+                                    src={allImageThumbs[previewIndex].url}
                                     alt="Full preview"
                                     style={{ transform: `scale(${previewZoom})` }}
                                   />
@@ -3699,7 +3825,7 @@ function HomeownerCategoryModulePage() {
                       </div>
                         </div>
 
-                        {previewIndex !== -1 && productFileUrls[previewIndex] ? (
+                        {previewIndex !== -1 && allImageThumbs[previewIndex] ? (
                       <div
                         className="img-modal"
                         role="dialog"
@@ -3724,7 +3850,7 @@ function HomeownerCategoryModulePage() {
                                 type="button"
                                 className="btn btn-ghost"
                                 onClick={showNext}
-                                disabled={previewIndex >= productFileUrls.length - 1}
+                                disabled={previewIndex >= allImageThumbs.length - 1}
                               >
                                 Next
                               </button>
@@ -3766,7 +3892,7 @@ function HomeownerCategoryModulePage() {
                             <div className="img-modal-viewport" ref={previewViewportRef}>
                               <img
                                 className="img-modal-img"
-                                src={productFileUrls[previewIndex].url}
+                                src={allImageThumbs[previewIndex].url}
                                 alt="Full preview"
                                 style={{ transform: `scale(${previewZoom})` }}
                               />
@@ -4151,7 +4277,7 @@ function HomeownerCategoryModulePage() {
                   </div>
                 </div>
 
-                {previewIndex !== -1 && productFileUrls[previewIndex] ? (
+                {previewIndex !== -1 && allImageThumbs[previewIndex] ? (
                   <div
                     className="img-modal"
                     role="dialog"
@@ -4176,7 +4302,7 @@ function HomeownerCategoryModulePage() {
                             type="button"
                             className="btn btn-ghost"
                             onClick={showNext}
-                            disabled={previewIndex >= productFileUrls.length - 1}
+                            disabled={previewIndex >= allImageThumbs.length - 1}
                           >
                             Next
                           </button>
@@ -4218,7 +4344,7 @@ function HomeownerCategoryModulePage() {
                         <div className="img-modal-viewport" ref={previewViewportRef}>
                           <img
                             className="img-modal-img"
-                            src={productFileUrls[previewIndex].url}
+                            src={allImageThumbs[previewIndex].url}
                             alt="Full preview"
                             style={{ transform: `scale(${previewZoom})` }}
                           />

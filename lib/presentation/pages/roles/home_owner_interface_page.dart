@@ -691,19 +691,66 @@ class _HeroSection extends StatelessWidget {
             height: data.sy(49).clamp(42.0, 49.0),
             child: Row(
               children: [
-                InkWell(
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pushNamed(AppRouter.homeOwnerNotification),
-                  borderRadius: BorderRadius.circular(data.sr(20)),
-                  child: Padding(
-                    padding: EdgeInsets.all(data.sr(4)),
-                    child: Icon(
-                      Icons.notifications_none,
-                      color: Colors.white,
-                      size: data.sr(28).clamp(24.0, 28.0),
-                    ),
-                  ),
+                StreamBuilder<QuerySnapshot>(
+                  stream: FirebaseFirestore.instance
+                      .collection('notifications')
+                      .where(
+                        'targetUserId',
+                        isEqualTo: 'default_homeowner', // Or actual user ID
+                      )
+                      .where('isRead', isEqualTo: false)
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    final unreadCount = snapshot.data?.docs.length ?? 0;
+                    final hasUnread = unreadCount > 0;
+
+                    return InkWell(
+                      onTap: () => Navigator.of(
+                        context,
+                      ).pushNamed(AppRouter.homeOwnerNotification),
+                      borderRadius: BorderRadius.circular(data.sr(24)),
+                      child: Container(
+                        padding: EdgeInsets.all(data.sr(8)),
+                        decoration: const BoxDecoration(
+                          color: Colors.white,
+                          shape: BoxShape.circle,
+                        ),
+                        child: Stack(
+                          clipBehavior: Clip.none,
+                          children: [
+                            Icon(
+                              hasUnread
+                                  ? Icons.notifications
+                                  : Icons.notifications_none,
+                              color: hasUnread
+                                  ? const Color(
+                                      0xFF4B8F6F,
+                                    ) // AppColors.primaryGrStart
+                                  : Colors.black,
+                              size: data.sr(24).clamp(20.0, 26.0),
+                            ),
+                            if (hasUnread)
+                              Positioned(
+                                right: data.sr(2),
+                                top: data.sr(2),
+                                child: Container(
+                                  width: data.sr(8).clamp(6.0, 10.0),
+                                  height: data.sr(8).clamp(6.0, 10.0),
+                                  decoration: BoxDecoration(
+                                    color: Colors.red,
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: Colors.white,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
