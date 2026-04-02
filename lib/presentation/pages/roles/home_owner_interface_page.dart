@@ -90,9 +90,9 @@ class HomeOwnerInterfacePage extends StatelessWidget {
 
         return Stack(
           children: [
-            CustomScrollView(
+            NestedScrollView(
               physics: const ClampingScrollPhysics(),
-              slivers: [
+              headerSliverBuilder: (context, innerBoxIsScrolled) => [
                 SliverPersistentHeader(
                   pinned: true,
                   delegate: _HeaderDelegate(
@@ -102,25 +102,29 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                     data: data,
                   ),
                 ),
-                SliverToBoxAdapter(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: data.height - collapsedHeight,
-                    ),
-                    child: Container(
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                      ),
-                      padding: EdgeInsets.fromLTRB(
-                        contentHorizontalPadding,
-                        data.sy(8),
-                        contentHorizontalPadding,
-                        bottomNavHeight + data.sy(16) + data.sy(24),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _QuickTabs(
+              ],
+              body: Container(
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                ),
+                clipBehavior: Clip.hardEdge,
+                child: Stack(
+                  children: [
+                    CustomScrollView(
+                      physics: const ClampingScrollPhysics(),
+                      slivers: [
+                        SliverToBoxAdapter(
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              contentHorizontalPadding,
+                              data.sy(8),
+                              contentHorizontalPadding,
+                              bottomNavHeight + data.sy(16) + data.sy(24),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _QuickTabs(
                                   data: data,
                                   onChanged: (index) async {
                                     if (index != null) {
@@ -187,9 +191,29 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                             ),
                           ),
                         ),
+                      ],
+                    ),
+                    Positioned(
+                      top: 0,
+                      left: 0,
+                      right: 0,
+                      height: data.sy(40).clamp(20.0, 40.0),
+                      child: IgnorePointer(
+                        child: Container(
+                          decoration: const BoxDecoration(
+                            gradient: LinearGradient(
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                              colors: [Colors.white, Color(0x00FFFFFF)],
+                            ),
+                          ),
+                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
             Positioned(
               left: 0,
               right: 0,
@@ -644,19 +668,12 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
         Positioned(
           left: 0,
           right: 0,
-          bottom: 0,
-          height: radius,
+          bottom: -1,
+          height: radius + 1,
           child: Container(
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x14000000),
-                  blurRadius: 10,
-                  offset: Offset(0, -4),
-                ),
-              ],
             ),
           ),
         ),
