@@ -7,6 +7,7 @@ import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -1113,9 +1114,11 @@ class _EstimatorCardState extends State<_EstimatorCard> {
               children: [
                 PageView.builder(
                   controller: _pageController,
-                  physics: const NeverScrollableScrollPhysics(),
-                  onPageChanged: (index) =>
-                      setState(() => _currentIndex = index),
+                  physics: const BouncingScrollPhysics(),
+                  onPageChanged: (index) {
+                    setState(() => _currentIndex = index);
+                    _configureAutoSlide();
+                  },
                   itemCount: _virtualItemCount,
                   itemBuilder: (context, index) {
                     return AnimatedBuilder(
@@ -1172,10 +1175,10 @@ class _EstimatorCardState extends State<_EstimatorCard> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(data.sr(20)),
         child: _loadedFromGallery
-            ? Image.network(
-                imageAsset,
+            ? CachedNetworkImage(
+                imageUrl: imageAsset,
                 fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
+                errorWidget: (context, url, error) {
                   final fallback =
                       _fallbackSlides[_random.nextInt(_fallbackSlides.length)];
                   return Image.asset(fallback, fit: BoxFit.cover);

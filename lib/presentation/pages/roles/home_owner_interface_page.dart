@@ -7,6 +7,8 @@ import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -610,9 +612,34 @@ class _HeroSection extends StatelessWidget {
             child: Stack(
               fit: StackFit.expand,
               children: [
-                Image.asset(
-                  'assets/images/home_owner_header_bg.png',
-                  fit: BoxFit.cover,
+                StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                  stream: FirebaseFirestore.instance
+                      .collection('app_config')
+                      .doc('home_owner_categories')
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    final data = snapshot.data?.data();
+                    final url =
+                        (data?['app_pictures']?['homeowner']?['homepage_hero_header_image']?['imageUrl'])
+                            as String? ??
+                        '';
+                    if (url.trim().isNotEmpty) {
+                      return Image.network(
+                        url,
+                        fit: BoxFit.cover,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Image.asset(
+                            'assets/images/home_owner_header_bg.png',
+                            fit: BoxFit.cover,
+                          );
+                        },
+                      );
+                    }
+                    return Image.asset(
+                      'assets/images/home_owner_header_bg.png',
+                      fit: BoxFit.cover,
+                    );
+                  },
                 ),
                 Container(
                   decoration: const BoxDecoration(
@@ -947,7 +974,7 @@ class _EstimatorCard extends StatefulWidget {
 
 class _EstimatorCardState extends State<_EstimatorCard> {
   static const _virtualItemCount = 1000000;
-  static const _inspirationGallerySlides = [
+  static const _fallbackSlides = [
     'assets/images/home_owner_estimate_slide_a.png',
     'assets/images/home_owner_estimate_slide_b.png',
     'assets/images/home_owner_estimate_slide_c.png',
@@ -972,12 +999,13 @@ class _EstimatorCardState extends State<_EstimatorCard> {
   late PageController _pageController;
   Timer? _timer;
   int _currentIndex = 0;
-  late final List<String> _slides;
+  List<String> _slides = const [];
+  bool _loadedFromGallery = false;
 
   @override
   void initState() {
     super.initState();
-    _slides = List<String>.from(_inspirationGallerySlides)..shuffle(_random);
+    _slides = List<String>.from(_fallbackSlides)..shuffle(_random);
     final midpoint = _virtualItemCount ~/ 2;
     _currentIndex = midpoint - (midpoint % _slides.length);
     _pageController = PageController(
@@ -985,6 +1013,51 @@ class _EstimatorCardState extends State<_EstimatorCard> {
       viewportFraction: widget.isTablet ? 0.46 : 0.80,
     );
     _configureAutoSlide();
+    _loadRandomGallerySlides();
+  }
+
+  Future<void> _loadRandomGallerySlides() async {
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('inspiration_gallery')
+          .where('status', isEqualTo: 'active')
+          .orderBy('updatedAt', descending: true)
+          .limit(200)
+          .get();
+
+      final urls = snapshot.docs
+          .map((doc) => doc.data())
+          .where((data) {
+            final targetApps = data['targetApps'];
+            if (targetApps is! List) return true;
+            final normalized = targetApps
+                .map((e) => e.toString().trim().toLowerCase())
+                .where((e) => e.isNotEmpty)
+                .toSet();
+            return normalized.isEmpty || normalized.contains('homeowner');
+          })
+          .map((data) => (data['imageUrl'] ?? '').toString().trim())
+          .where((url) => url.isNotEmpty)
+          .toSet()
+          .toList();
+
+      if (!mounted || urls.isEmpty) return;
+
+      urls.shuffle(_random);
+      final midpoint = _virtualItemCount ~/ 2;
+      final newInitial = midpoint - (midpoint % urls.length);
+
+      setState(() {
+        _slides = urls;
+        _loadedFromGallery = true;
+        _currentIndex = newInitial;
+      });
+
+      _pageController.jumpToPage(newInitial);
+      _configureAutoSlide();
+    } catch (_) {
+      // Keep local fallback slides if gallery fetch fails.
+    }
   }
 
   @override
@@ -1041,9 +1114,11 @@ class _EstimatorCardState extends State<_EstimatorCard> {
               children: [
                 PageView.builder(
                   controller: _pageController,
-                  physics: const NeverScrollableScrollPhysics(),
-                  onPageChanged: (index) =>
-                      setState(() => _currentIndex = index),
+                  physics: const BouncingScrollPhysics(),
+                  onPageChanged: (index) {
+                    setState(() => _currentIndex = index);
+                    _configureAutoSlide();
+                  },
                   itemCount: _virtualItemCount,
                   itemBuilder: (context, index) {
                     return AnimatedBuilder(
@@ -1099,7 +1174,17 @@ class _EstimatorCardState extends State<_EstimatorCard> {
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(data.sr(20)),
-        child: Image.asset(imageAsset, fit: BoxFit.cover),
+        child: _loadedFromGallery
+            ? CachedNetworkImage(
+                imageUrl: imageAsset,
+                fit: BoxFit.cover,
+                errorWidget: (context, url, error) {
+                  final fallback =
+                      _fallbackSlides[_random.nextInt(_fallbackSlides.length)];
+                  return Image.asset(fallback, fit: BoxFit.cover);
+                },
+              )
+            : Image.asset(imageAsset, fit: BoxFit.cover),
       ),
     );
   }
