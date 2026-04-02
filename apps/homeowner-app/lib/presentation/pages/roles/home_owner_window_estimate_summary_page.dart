@@ -103,12 +103,11 @@ class _HomeOwnerWindowEstimateSummaryPageState
       designWidth: _designWidth,
       designHeight: _designHeight,
       backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.white,
+      statusBarForegroundColor: Colors.black,
       builder: (context, data) {
         final footerHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           children: [
-            _buildHeroBackground(data),
             SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 data.sx(16),
@@ -119,7 +118,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
               child: Column(
                 children: [
                   _buildTopBar(data),
-                  SizedBox(height: data.sy(99)),
+                  SizedBox(height: data.sy(24)),
                   _buildWindowTabs(data),
                   SizedBox(height: data.sy(16)),
                   _buildPreviewCard(data),
