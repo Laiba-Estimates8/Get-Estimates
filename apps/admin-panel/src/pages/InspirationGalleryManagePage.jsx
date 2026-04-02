@@ -24,6 +24,12 @@ const INSPIRATION_GALLERY_CATEGORY_FILTERS = [
   { id: "space_designer", label: "Space Designer" },
 ];
 
+/** Shared inputs/selects/textarea in the edit modal (aligned single-column layout). */
+const igEditFieldClass =
+  "w-full min-w-0 rounded-[10px] border border-[var(--admin-border)] bg-white px-3 py-2.5 text-sm text-[var(--admin-text)] shadow-[inset_0_1px_1px_rgba(22,34,42,0.04)] outline-none transition focus:border-[rgba(30,111,159,0.65)] focus:shadow-[0_0_0_3px_rgba(30,111,159,0.18)] disabled:cursor-not-allowed disabled:opacity-60";
+
+const igEditLabelClass = "text-sm font-medium text-[var(--admin-text)]";
+
 /** Center icon for image preview overlay (glass / focus metaphor). */
 function PreviewLensIcon() {
   return (
@@ -315,19 +321,21 @@ function InspirationGalleryManagePage() {
       {error ? <p className="error">{error}</p> : null}
 
       <div className="card rounded-2xl border border-[var(--admin-border)] bg-white/95 shadow-[0_8px_30px_rgba(22,34,42,0.07)] ring-1 ring-black/[0.04]">
-        <div className="grid gap-3 md:grid-cols-3">
-          <label className="grid gap-1">
-            <span className="text-sm font-medium text-[var(--admin-text)]">Search</span>
+        <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-x-4 sm:gap-y-3">
+          <label className="flex min-w-0 flex-1 items-center gap-2 sm:basis-[min(100%,280px)] sm:min-w-[200px]">
+            <span className="shrink-0 text-sm font-medium text-[var(--admin-text)]">Search</span>
             <input
+              className="min-w-0 flex-1"
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Title, tag, category…"
             />
           </label>
-          <label className="grid gap-1">
-            <span className="text-sm font-medium text-[var(--admin-text)]">Category</span>
+          <label className="flex min-w-0 flex-1 items-center gap-2 sm:basis-[min(100%,220px)] sm:min-w-[180px]">
+            <span className="shrink-0 text-sm font-medium text-[var(--admin-text)]">Category</span>
             <select
+              className="min-w-0 flex-1"
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
             >
@@ -340,13 +348,13 @@ function InspirationGalleryManagePage() {
               <option value="__empty_cat__">Uncategorized</option>
             </select>
           </label>
-          <label className="grid gap-1">
-            <span className="text-sm font-medium text-[var(--admin-text)]">Tag</span>
-            <details className="relative">
+          <label className="flex min-w-0 flex-1 items-center gap-2 sm:basis-[min(100%,240px)] sm:min-w-[200px]">
+            <span className="shrink-0 text-sm font-medium text-[var(--admin-text)]">Tag</span>
+            <details className="relative min-w-0 flex-1">
               <summary className="cursor-pointer list-none rounded-[10px] border border-[var(--admin-border)] bg-white/90 px-3 py-2 text-sm text-[var(--admin-text)] shadow-sm">
                 {tagFilters.length ? `${tagFilters.length} selected` : "All tags"}
               </summary>
-              <div className="absolute z-20 mt-2 max-h-64 w-full overflow-auto rounded-xl border border-[var(--admin-border)] bg-white p-2 shadow-lg">
+              <div className="absolute left-0 right-0 z-20 mt-2 max-h-64 overflow-auto rounded-xl border border-[var(--admin-border)] bg-white p-2 shadow-lg">
                 {tagOptions.map((t) => {
                   const checked = tagFilters.includes(t);
                   return (
@@ -368,7 +376,7 @@ function InspirationGalleryManagePage() {
             </details>
           </label>
         </div>
-        <p className="muted small mt-3">
+        <p className="muted small mt-3 text-right">
           Showing {filteredItems.length} of {items.length} loaded
           {loading ? " · Loading…" : ""}
         </p>
@@ -460,78 +468,88 @@ function InspirationGalleryManagePage() {
             if (e.target === e.currentTarget) closeEdit();
           }}
         >
-          <div className="card w-full max-w-2xl" role="dialog" aria-labelledby="ig-edit-title">
-            <div className="mb-4 flex items-center justify-between gap-3">
-              <h3 className="m-0 text-lg font-semibold" id="ig-edit-title">Edit gallery item</h3>
-              <button type="button" className="btn btn-ghost" onClick={closeEdit}>
+          <div
+            className="w-full max-w-2xl rounded-2xl border border-[var(--admin-border)] bg-[var(--admin-bg-elevated)] p-6 shadow-2xl ring-1 ring-black/5"
+            role="dialog"
+            aria-labelledby="ig-edit-title"
+          >
+            <div className="mb-6 flex items-center justify-between gap-3 border-b border-[var(--admin-border)] pb-4">
+              <h3 className="m-0 text-lg font-semibold text-[var(--admin-text)]" id="ig-edit-title">
+                Edit gallery item
+              </h3>
+              <button type="button" className="btn btn-ghost shrink-0" onClick={closeEdit}>
                 Close
               </button>
             </div>
-            <form className="grid gap-4" onSubmit={onSaveEdit}>
-              <label className="grid gap-1">
-                <span className="text-sm font-medium">Title</span>
+            <form className="grid w-full max-w-full grid-cols-1 gap-5" onSubmit={onSaveEdit}>
+              <label className="grid w-full gap-1.5">
+                <span className={igEditLabelClass}>Title</span>
                 <input
+                  className={igEditFieldClass}
                   value={editForm.title}
                   onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))}
                   required
                 />
               </label>
-              <label className="grid gap-1">
-                <span className="text-sm font-medium">Description</span>
+              <label className="grid w-full gap-1.5">
+                <span className={igEditLabelClass}>Description</span>
                 <textarea
+                  className={`${igEditFieldClass} min-h-[88px] resize-y`}
                   rows={3}
                   value={editForm.description}
                   onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
                 />
               </label>
-              <div className="grid gap-3 md:grid-cols-2">
-                <label className="grid gap-1">
-                  <span className="text-sm font-medium">Main category</span>
-                  <select
-                    value={editForm.mainCategoryId}
-                    onChange={(e) =>
-                      setEditForm((f) => ({
-                        ...f,
-                        mainCategoryId: e.target.value,
-                        subCategoryId: "",
-                      }))
-                    }
-                  >
-                    <option value="">—</option>
-                    {mainCategories.map((c) => (
-                      <option key={c.id} value={c.id}>
-                        {c.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-                <label className="grid gap-1">
-                  <span className="text-sm font-medium">Sub category</span>
-                  <select
-                    value={editForm.subCategoryId}
-                    onChange={(e) => setEditForm((f) => ({ ...f, subCategoryId: e.target.value }))}
-                    disabled={!subCategories.length}
-                  >
-                    <option value="">—</option>
-                    {subCategories.map((s) => (
-                      <option key={s.id} value={s.id}>
-                        {s.label}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              </div>
-              <label className="grid gap-1">
-                <span className="text-sm font-medium">Tags (comma-separated)</span>
+              <label className="grid w-full gap-1.5">
+                <span className={igEditLabelClass}>Main category</span>
+                <select
+                  className={igEditFieldClass}
+                  value={editForm.mainCategoryId}
+                  onChange={(e) =>
+                    setEditForm((f) => ({
+                      ...f,
+                      mainCategoryId: e.target.value,
+                      subCategoryId: "",
+                    }))
+                  }
+                >
+                  <option value="">—</option>
+                  {mainCategories.map((c) => (
+                    <option key={c.id} value={c.id}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid w-full gap-1.5">
+                <span className={igEditLabelClass}>Sub category</span>
+                <select
+                  className={igEditFieldClass}
+                  value={editForm.subCategoryId}
+                  onChange={(e) => setEditForm((f) => ({ ...f, subCategoryId: e.target.value }))}
+                  disabled={!subCategories.length}
+                >
+                  <option value="">—</option>
+                  {subCategories.map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.label}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid w-full gap-1.5">
+                <span className={igEditLabelClass}>Tags (comma-separated)</span>
                 <input
+                  className={igEditFieldClass}
                   value={editForm.tagsText}
                   onChange={(e) => setEditForm((f) => ({ ...f, tagsText: e.target.value }))}
                   placeholder="e.g. Sliding, aluminum, wardrobe_subcat:aluminum_panel"
                 />
               </label>
-              <label className="grid gap-1">
-                <span className="text-sm font-medium">Status</span>
+              <label className="grid w-full gap-1.5">
+                <span className={igEditLabelClass}>Status</span>
                 <select
+                  className={igEditFieldClass}
                   value={editForm.status}
                   onChange={(e) => setEditForm((f) => ({ ...f, status: e.target.value }))}
                 >
@@ -541,68 +559,78 @@ function InspirationGalleryManagePage() {
               </label>
               {editItem.sourceCollection !== "products" ? (
                 <>
-                  <fieldset className="ig-fieldset">
-                    <legend className="uploader-label">Visible in apps</legend>
-                    <label className="ig-check">
-                      <input
-                        type="checkbox"
-                        checked={editForm.targetHomeowner}
-                        onChange={(e) => setEditForm((f) => ({ ...f, targetHomeowner: e.target.checked }))}
-                      />
-                      Homeowner
-                    </label>
-                    <label className="ig-check">
-                      <input
-                        type="checkbox"
-                        checked={editForm.targetFabricator}
-                        onChange={(e) => setEditForm((f) => ({ ...f, targetFabricator: e.target.checked }))}
-                      />
-                      Fabricator
-                    </label>
-                  </fieldset>
-                  <section className="uploader-card" style={{ marginTop: 0 }}>
-                    <p className="uploader-title" style={{ marginBottom: 10 }}>
-                      Replace image (optional)
-                    </p>
-                    <div className="photo-upload">
-                      <div className="photo-main">
-                        <label className="photo-plus" htmlFor="ig-replace-image">
-                          <span className="photo-plus-icon">＋</span>
-                          <span className="photo-plus-text">Add photo</span>
-                        </label>
+                  <fieldset className="rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-deep)]/80 p-4">
+                    <legend className={`${igEditLabelClass} px-1`}>Visible in apps</legend>
+                    <div className="mt-3 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:gap-6">
+                      <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--admin-text)]">
                         <input
-                          id="ig-replace-image"
-                          className="photo-input"
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) => {
-                            const file = e.target.files?.[0] ?? null;
-                            setEditForm((f) => ({ ...f, replaceFile: file }));
-                            if (file) {
-                              const nextUrl = URL.createObjectURL(file);
-                              setReplacePreviewUrl((prev) => {
-                                if (prev.startsWith("blob:")) URL.revokeObjectURL(prev);
-                                return nextUrl;
-                              });
-                            }
-                          }}
+                          type="checkbox"
+                          className="h-4 w-4 rounded border-[var(--admin-border)] text-[var(--admin-accent)] focus:ring-[var(--admin-accent)]"
+                          checked={editForm.targetHomeowner}
+                          onChange={(e) => setEditForm((f) => ({ ...f, targetHomeowner: e.target.checked }))}
                         />
-                        {replacePreviewUrl ? (
-                          <img src={replacePreviewUrl} alt="" className="photo-preview" />
-                        ) : null}
-                      </div>
+                        Homeowner
+                      </label>
+                      <label className="flex cursor-pointer items-center gap-2 text-sm text-[var(--admin-text)]">
+                        <input
+                          type="checkbox"
+                          className="h-4 w-4 rounded border-[var(--admin-border)] text-[var(--admin-accent)] focus:ring-[var(--admin-accent)]"
+                          checked={editForm.targetFabricator}
+                          onChange={(e) => setEditForm((f) => ({ ...f, targetFabricator: e.target.checked }))}
+                        />
+                        Fabricator
+                      </label>
                     </div>
-                    <p className="muted small" style={{ marginBottom: 0 }}>
+                  </fieldset>
+                  <section className="rounded-xl border border-dashed border-[var(--admin-border)] bg-white/95 p-4">
+                    <p className={`${igEditLabelClass} mb-3`}>Replace image (optional)</p>
+                    <div className="flex flex-wrap items-start gap-4">
+                      <label
+                        htmlFor="ig-replace-image"
+                        className="inline-flex min-h-[100px] min-w-[120px] cursor-pointer flex-col items-center justify-center rounded-[10px] border border-[var(--admin-border)] bg-white px-4 py-5 text-center text-sm text-[var(--admin-text-muted)] shadow-[inset_0_1px_1px_rgba(22,34,42,0.04)] transition hover:border-[rgba(30,111,159,0.45)] hover:bg-[rgba(30,111,159,0.06)] hover:text-[var(--admin-text)]"
+                      >
+                        <span className="text-2xl leading-none text-[var(--admin-accent)]">＋</span>
+                        <span className="mt-1.5 font-medium">Add photo</span>
+                      </label>
+                      <input
+                        id="ig-replace-image"
+                        className="sr-only"
+                        type="file"
+                        accept="image/*"
+                        onChange={(e) => {
+                          const file = e.target.files?.[0] ?? null;
+                          setEditForm((f) => ({ ...f, replaceFile: file }));
+                          if (file) {
+                            const nextUrl = URL.createObjectURL(file);
+                            setReplacePreviewUrl((prev) => {
+                              if (prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+                              return nextUrl;
+                            });
+                          }
+                        }}
+                      />
+                      {replacePreviewUrl ? (
+                        <img
+                          src={replacePreviewUrl}
+                          alt=""
+                          className="h-28 w-28 rounded-[10px] border border-[var(--admin-border)] object-cover shadow-sm"
+                        />
+                      ) : null}
+                    </div>
+                    <p className="muted small mb-0 mt-3">
                       {editForm.replaceFile?.name || "No file selected"}
                     </p>
                   </section>
                 </>
               ) : (
-                <p className="muted small">
-                  Editing source: <code>products/{editItem.sourceDocId}</code>
-                </p>
+                <div className="rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-deep)]/70 px-3 py-3 text-sm leading-relaxed text-[var(--admin-text-muted)]">
+                  Editing source:{" "}
+                  <code className="rounded bg-white/80 px-1.5 py-0.5 text-[13px] text-[var(--admin-text)] ring-1 ring-[var(--admin-border)]">
+                    products/{editItem.sourceDocId}
+                  </code>
+                </div>
               )}
-              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--admin-border)] pt-4">
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--admin-border)] pt-5">
                 <button type="button" className="btn btn-ghost transition hover:bg-black/5" onClick={closeEdit}>
                   Cancel
                 </button>

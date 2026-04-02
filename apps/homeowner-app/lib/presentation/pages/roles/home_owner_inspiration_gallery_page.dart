@@ -4,6 +4,7 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -459,7 +460,6 @@ class _HomeOwnerInspirationGalleryPageState
               height: _computeCardHeight(doc.id),
               tag: _extractPrimaryTag(data, allTags),
               allTags: allTags,
-              imageAsset: '',
               imageUrl: imageUrl,
               category: (data['category'] ?? '').toString().trim(),
               categoryId: (data['categoryId'] ?? '').toString().trim(),
@@ -1173,7 +1173,6 @@ class _HomeOwnerInspirationGalleryPageState
                                   arguments: {
                                     'designId': item.id,
                                     'title': item.title,
-                                    'previewImageAsset': item.imageAsset,
                                     'previewImageUrl': item.imageUrl,
                                     'windowEstimates': windowEstimates,
                                     'materialType': materialType,
@@ -1217,7 +1216,6 @@ class _HomeOwnerInspirationGalleryPageState
                                   arguments: {
                                     'designId': item.id,
                                     'title': item.title,
-                                    'previewImageAsset': item.imageAsset,
                                     'previewImageUrl': item.imageUrl,
                                     'windowEstimates': windowEstimates,
                                     'materialType': materialType,
@@ -1499,10 +1497,12 @@ class _GalleryCard extends StatelessWidget {
           children: [
             if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
               Positioned.fill(
-                child: Image.network(
-                  item.imageUrl!,
+                child: CachedNetworkImage(
+                  imageUrl: item.imageUrl!,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
+                  placeholder: (context, url) =>
+                      const ColoredBox(color: Color(0xFFE5E7EB)),
+                  errorWidget: (context, url, error) =>
                       const ColoredBox(color: Color(0xFFE5E7EB)),
                 ),
               )
@@ -1550,7 +1550,6 @@ class _GalleryItemData {
     required this.height,
     required this.tag,
     required this.allTags,
-    required this.imageAsset,
     required this.category,
     required this.categoryId,
     required this.subCategory,
@@ -1563,7 +1562,6 @@ class _GalleryItemData {
   final int height;
   final String tag;
   final List<String> allTags;
-  final String imageAsset;
   final String? imageUrl;
   final String category;
   final String categoryId;

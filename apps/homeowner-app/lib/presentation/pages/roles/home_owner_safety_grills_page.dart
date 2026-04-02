@@ -1,8 +1,10 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/navigation/route_args.dart';
+import 'package:app/data/services/home_owner_category_backend_service.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 class HomeOwnerSafetyGrillsPage extends StatefulWidget {
@@ -20,26 +22,86 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
   int? _selectedStyleIndex;
   bool _isNavigating = false;
 
-  static final _styles = [
-    _FrontElevationStyle(
-      label: HomeOwnerCategoryMap.frontElevationItalian.label,
-      imageAsset: HomeOwnerCategoryMap.frontElevationItalian.imageAsset!,
-    ),
-    _FrontElevationStyle(
-      label: HomeOwnerCategoryMap.frontElevationSpanish.label,
-      imageAsset: HomeOwnerCategoryMap.frontElevationSpanish.imageAsset!,
-    ),
-    _FrontElevationStyle(
-      label: HomeOwnerCategoryMap.frontElevationVictorian.label,
-      imageAsset: HomeOwnerCategoryMap.frontElevationVictorian.imageAsset!,
-    ),
-    _FrontElevationStyle(
-      label: HomeOwnerCategoryMap.frontElevationStraight.label,
-      imageAsset: HomeOwnerCategoryMap.frontElevationStraight.imageAsset!,
-    ),
-  ];
+  late List<_FrontElevationStyle> _styles;
 
   bool _didPrecache = false;
+
+  static List<_FrontElevationStyle> _mergeFrontElevations(dynamic raw) {
+    final defaults = HomeOwnerCategoryMap.safetyGrillsFrontElevation;
+    final byId = {for (final e in defaults) e.id: e};
+    if (raw is! List || raw.isEmpty) {
+      return [
+        for (final e in defaults)
+          _FrontElevationStyle(
+            id: e.id,
+            label: e.label,
+            imageAsset: e.imageAsset!,
+          ),
+      ];
+    }
+    final out = <_FrontElevationStyle>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final id = item['id'] as String?;
+      final label = item['label'] as String?;
+      if (id == null || label == null) continue;
+      final def = byId[id];
+      final asset = def?.imageAsset ?? defaults.first.imageAsset!;
+      final urlRaw = item['imageUrl'];
+      final urlStr = urlRaw is String && urlRaw.trim().isNotEmpty
+          ? urlRaw.trim()
+          : null;
+      out.add(
+        _FrontElevationStyle(
+          id: id,
+          label: label,
+          imageAsset: asset,
+          imageUrl: urlStr,
+        ),
+      );
+    }
+    if (out.isEmpty) {
+      return [
+        for (final e in defaults)
+          _FrontElevationStyle(
+            id: e.id,
+            label: e.label,
+            imageAsset: e.imageAsset!,
+          ),
+      ];
+    }
+    return out;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _styles = _mergeFrontElevations(null);
+    _loadElevations();
+  }
+
+  Future<void> _loadElevations() async {
+    try {
+      final config = await HomeOwnerCategoryBackendService()
+          .fetchCategoryConfig();
+      final subs = config['subCategories'];
+      final raw = subs is Map ? subs['safety_grills_front_elevation'] : null;
+      final merged = _mergeFrontElevations(raw);
+      if (!mounted) return;
+      setState(() => _styles = merged);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        for (final s in _styles) {
+          final u = s.imageUrl;
+          if (u != null && u.isNotEmpty) {
+            precacheImage(NetworkImage(u), context);
+          }
+        }
+      });
+    } catch (_) {
+      /* keep bundled defaults */
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -49,6 +111,30 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
     for (final style in _styles) {
       precacheImage(AssetImage(style.imageAsset), context);
     }
+  }
+
+  Widget _buildImageLayer(_FrontElevationStyle style) {
+    final url = style.imageUrl;
+    if (url != null && url.isNotEmpty) {
+      return CachedNetworkImage(
+        imageUrl: url,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        errorWidget: (context, url, error) => Image.asset(
+          style.imageAsset,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+        ),
+      );
+    }
+    return Image.asset(
+      style.imageAsset,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+    );
   }
 
   @override
@@ -138,43 +224,50 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
                                 offset: const Offset(0, 2),
                               ),
                             ],
-                            image: DecorationImage(
-                              image: AssetImage(style.imageAsset),
-                              fit: BoxFit.cover,
-                            ),
                           ),
-                          child: Container(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(data.sr(16)),
-                              gradient: selected
-                                  ? LinearGradient(
-                                      begin: Alignment.topCenter,
-                                      end: Alignment.bottomCenter,
-                                      colors: const [
-                                        Color(0x14000000),
-                                        Color(0x24000000),
-                                      ],
-                                    )
-                                  : null,
-                            ),
-                            child: Align(
-                              alignment: Alignment.bottomLeft,
-                              child: Padding(
-                                padding: EdgeInsets.fromLTRB(
-                                  data.sx(10),
-                                  0,
-                                  data.sx(10),
-                                  data.sy(8),
-                                ),
-                                child: Text(
-                                  style.label,
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                                    fontWeight: FontWeight.w500,
+                          child: ClipRRect(
+                            borderRadius: BorderRadius.circular(data.sr(16)),
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                _buildImageLayer(style),
+                                Container(
+                                  decoration: BoxDecoration(
+                                    borderRadius: BorderRadius.circular(
+                                      data.sr(16),
+                                    ),
+                                    gradient: selected
+                                        ? const LinearGradient(
+                                            begin: Alignment.topCenter,
+                                            end: Alignment.bottomCenter,
+                                            colors: [
+                                              Color(0x14000000),
+                                              Color(0x24000000),
+                                            ],
+                                          )
+                                        : null,
                                   ),
                                 ),
-                              ),
+                                Align(
+                                  alignment: Alignment.bottomLeft,
+                                  child: Padding(
+                                    padding: EdgeInsets.fromLTRB(
+                                      data.sx(10),
+                                      0,
+                                      data.sx(10),
+                                      data.sy(8),
+                                    ),
+                                    child: Text(
+                                      style.label,
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
                         ),
@@ -265,13 +358,13 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
     });
     await Future<void>.delayed(const Duration(milliseconds: 120));
     if (!mounted) return;
+    final id = _styles[selectedIndex].id;
     await Navigator.of(context).pushNamed(
       AppRouter.homeOwnerSafetyGrillsStyle,
       arguments: {
         ...args,
         'frontElevationStyle': selectedStyle,
-        'safetyGrillsFrontElevationId':
-            HomeOwnerCategoryMap.safetyGrillsFrontElevation[selectedIndex].id,
+        'safetyGrillsFrontElevationId': id,
       },
     );
     if (!mounted) return;
@@ -283,10 +376,17 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
 }
 
 class _FrontElevationStyle {
-  const _FrontElevationStyle({required this.label, required this.imageAsset});
+  const _FrontElevationStyle({
+    required this.id,
+    required this.label,
+    required this.imageAsset,
+    this.imageUrl,
+  });
 
+  final String id;
   final String label;
   final String imageAsset;
+  final String? imageUrl;
 }
 
 class _FooterDot extends StatelessWidget {

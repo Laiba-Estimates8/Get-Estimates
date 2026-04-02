@@ -1419,15 +1419,11 @@ function HomeownerCategoryModulePage() {
                                 }}
                                 aria-pressed={style.id === activeStyleId}
                               >
-                                {style.imageUrl || activeFrontElevation?.image ? (
-                                  <img
-                                    className="gate-style-img"
-                                    src={style.imageUrl || activeFrontElevation.image}
-                                    alt={style.label}
-                                  />
-                                ) : (
-                                  <div className="gate-style-img gate-style-img-fallback" aria-hidden />
-                                )}
+                                <img
+                                  className="gate-style-img"
+                                  src={style.imageUrl || italianElevationImg}
+                                  alt={style.label}
+                                />
                                 <span className="gate-style-label">{style.label}</span>
                               </button>
                               {removeBucketKey === "" ? (
@@ -1994,15 +1990,11 @@ function HomeownerCategoryModulePage() {
                               }}
                               aria-pressed={style.id === activeStyleId}
                             >
-                              {style.imageUrl || activeFrontElevation?.image ? (
-                                <img
-                                  className="gate-style-img"
-                                  src={style.imageUrl || activeFrontElevation.image}
-                                  alt={style.label}
-                                />
-                              ) : (
-                                <div className="gate-style-img gate-style-img-fallback" aria-hidden />
-                              )}
+                              <img
+                                className="gate-style-img"
+                                src={style.imageUrl || italianElevationImg}
+                                alt={style.label}
+                              />
                               <span className="gate-style-label">{style.label}</span>
                             </button>
                             {removeBucketKey === "" ? (
@@ -2986,11 +2978,11 @@ function HomeownerCategoryModulePage() {
                                 }}
                                 aria-pressed={style.id === activeStyleId}
                               >
-                                {style.imageUrl ? (
-                                  <img className="gate-style-img" src={style.imageUrl} alt={style.label} />
-                                ) : (
-                                  <div className="gate-style-img gate-style-img-fallback" aria-hidden />
-                                )}
+                                <img
+                                  className="gate-style-img"
+                                  src={style.imageUrl || italianElevationImg}
+                                  alt={style.label}
+                                />
                                 <span className="gate-style-label">{style.label}</span>
                               </button>
                               {removeBucketKey === "" ? (

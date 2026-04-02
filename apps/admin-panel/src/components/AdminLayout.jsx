@@ -541,7 +541,7 @@ function AdminLayout({ user }) {
           </div>
 
           <button
-            className="absolute -right-2.5 top-1/2 z-10 inline-flex h-[118px] w-5 -translate-y-1/2 items-center justify-center rounded-r-xl border border-l-0 border-[color-mix(in srgb, var(--admin-border) 70%, transparent)] bg-white/90 text-lg leading-none text-[color-mix(in srgb, var(--admin-text) 82%, transparent)] shadow-[0_12px_26px_rgba(22,34,42,0.12)] hover:text-[var(--admin-text)]"
+            className="absolute -right-2.5 top-1/2 z-10 inline-flex h-[118px] w-5 -translate-y-1/2 items-center justify-center rounded-r-xl border-0 bg-white/95 text-lg leading-none text-[color-mix(in srgb, var(--admin-text) 82%, transparent)] shadow-[0_8px_24px_rgba(22,34,42,0.1)] ring-1 ring-[var(--admin-border)] hover:text-[var(--admin-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-accent)]"
             type="button"
             onClick={onToggleSidebar}
             aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}

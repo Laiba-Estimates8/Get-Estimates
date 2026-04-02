@@ -1,8 +1,10 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/navigation/route_args.dart';
+import 'package:app/data/services/home_owner_category_backend_service.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 class HomeOwnerSafetyGrillsStylePage extends StatefulWidget {
@@ -22,18 +24,68 @@ class _HomeOwnerSafetyGrillsStylePageState
   bool _isNavigating = false;
   bool _didPrecache = false;
 
-  static final _styles = [
-    _SafetyGrillsStyleItem(label: HomeOwnerCategoryMap.safetyStyleModern.label),
-    _SafetyGrillsStyleItem(
-      label: HomeOwnerCategoryMap.safetyStyleTraditional.label,
-    ),
-    _SafetyGrillsStyleItem(
-      label: HomeOwnerCategoryMap.safetyStyleClassic.label,
-    ),
-    _SafetyGrillsStyleItem(label: HomeOwnerCategoryMap.safetyStyleLuxury.label),
-  ];
-
   static const _styleCardAsset = 'assets/images/safety_grills_style_bg.png';
+
+  late List<_SafetyGrillsStyleItem> _styles;
+
+  static List<_SafetyGrillsStyleItem> _mergeSafetyGrillStyles(dynamic raw) {
+    final defaults = HomeOwnerCategoryMap.safetyGrillsStyles;
+    if (raw is! List || raw.isEmpty) {
+      return [
+        for (final e in defaults)
+          _SafetyGrillsStyleItem(id: e.id, label: e.label),
+      ];
+    }
+    final out = <_SafetyGrillsStyleItem>[];
+    for (final item in raw) {
+      if (item is! Map) continue;
+      final id = item['id'] as String?;
+      final label = item['label'] as String?;
+      if (id == null || label == null) continue;
+      final urlRaw = item['imageUrl'];
+      final urlStr = urlRaw is String && urlRaw.trim().isNotEmpty
+          ? urlRaw.trim()
+          : null;
+      out.add(_SafetyGrillsStyleItem(id: id, label: label, imageUrl: urlStr));
+    }
+    if (out.isEmpty) {
+      return [
+        for (final e in defaults)
+          _SafetyGrillsStyleItem(id: e.id, label: e.label),
+      ];
+    }
+    return out;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _styles = _mergeSafetyGrillStyles(null);
+    _loadStyles();
+  }
+
+  Future<void> _loadStyles() async {
+    try {
+      final config = await HomeOwnerCategoryBackendService()
+          .fetchCategoryConfig();
+      final subs = config['subCategories'];
+      final raw = subs is Map ? subs['safety_grills_styles'] : null;
+      final merged = _mergeSafetyGrillStyles(raw);
+      if (!mounted) return;
+      setState(() => _styles = merged);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        for (final s in _styles) {
+          final u = s.imageUrl;
+          if (u != null && u.isNotEmpty) {
+            precacheImage(NetworkImage(u), context);
+          }
+        }
+      });
+    } catch (_) {
+      /* keep defaults */
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -41,6 +93,30 @@ class _HomeOwnerSafetyGrillsStylePageState
     if (_didPrecache) return;
     _didPrecache = true;
     precacheImage(const AssetImage(_styleCardAsset), context);
+  }
+
+  Widget _buildCardImage(_SafetyGrillsStyleItem style) {
+    final url = style.imageUrl;
+    if (url != null && url.isNotEmpty) {
+      return CachedNetworkImage(
+        imageUrl: url,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        errorWidget: (context, url, error) => Image.asset(
+          _styleCardAsset,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+        ),
+      );
+    }
+    return Image.asset(
+      _styleCardAsset,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+    );
   }
 
   @override
@@ -151,6 +227,7 @@ class _HomeOwnerSafetyGrillsStylePageState
                             onTap: () => _onStyleTap(
                               selectedIndex: index,
                               selectedStyle: style.label,
+                              selectedStyleId: style.id,
                               flowKind: flowKind,
                               flowLabel: flowLabel,
                             ),
@@ -175,47 +252,57 @@ class _HomeOwnerSafetyGrillsStylePageState
                                     offset: const Offset(0, 2),
                                   ),
                                 ],
-                                image: const DecorationImage(
-                                  image: AssetImage(_styleCardAsset),
-                                  fit: BoxFit.cover,
-                                ),
                               ),
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  borderRadius: BorderRadius.circular(
-                                    data.sr(16),
-                                  ),
-                                  gradient: LinearGradient(
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                    colors: [
-                                      selected
-                                          ? const Color(0x16000000)
-                                          : Colors.transparent,
-                                      selected
-                                          ? const Color(0x2A000000)
-                                          : Colors.black.withValues(
-                                              alpha: 0.18,
-                                            ),
-                                    ],
-                                  ),
+                              child: ClipRRect(
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(16),
                                 ),
-                                child: Center(
-                                  child: Text(
-                                    style.label,
-                                    style: TextStyle(
-                                      color: Colors.white,
-                                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                                      fontWeight: FontWeight.w700,
-                                      shadows: const [
-                                        Shadow(
-                                          color: Color(0x66000000),
-                                          blurRadius: 4,
-                                          offset: Offset(0, 2),
+                                child: Stack(
+                                  fit: StackFit.expand,
+                                  children: [
+                                    _buildCardImage(style),
+                                    Container(
+                                      decoration: BoxDecoration(
+                                        borderRadius: BorderRadius.circular(
+                                          data.sr(16),
                                         ),
-                                      ],
+                                        gradient: LinearGradient(
+                                          begin: Alignment.topCenter,
+                                          end: Alignment.bottomCenter,
+                                          colors: [
+                                            selected
+                                                ? const Color(0x16000000)
+                                                : Colors.transparent,
+                                            selected
+                                                ? const Color(0x2A000000)
+                                                : Colors.black.withValues(
+                                                    alpha: 0.18,
+                                                  ),
+                                          ],
+                                        ),
+                                      ),
                                     ),
-                                  ),
+                                    Center(
+                                      child: Text(
+                                        style.label,
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontSize: data
+                                              .sp(14)
+                                              .clamp(12.0, 14.0),
+                                          fontWeight: FontWeight.w700,
+                                          shadows: const [
+                                            Shadow(
+                                              color: Color(0x66000000),
+                                              blurRadius: 4,
+                                              offset: Offset(0, 2),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
                             ),
@@ -224,8 +311,6 @@ class _HomeOwnerSafetyGrillsStylePageState
                       ),
                     ),
                   ),
-                  // Transparent responsive spacer keeps footer visually pinned
-                  // while preserving scroll room above the sticky navbar.
                   SizedBox(height: responsiveNavSpacer),
                 ],
               ),
@@ -258,6 +343,7 @@ class _HomeOwnerSafetyGrillsStylePageState
   Future<void> _onStyleTap({
     required int selectedIndex,
     required String selectedStyle,
+    required String selectedStyleId,
     required String flowKind,
     required String flowLabel,
   }) async {
@@ -270,6 +356,7 @@ class _HomeOwnerSafetyGrillsStylePageState
     if (!mounted) return;
     await _goToInspirationGallery(
       selectedStyle: selectedStyle,
+      selectedStyleId: selectedStyleId,
       flowKind: flowKind,
       flowLabel: flowLabel,
     );
@@ -282,23 +369,30 @@ class _HomeOwnerSafetyGrillsStylePageState
 
   Future<void> _goToInspirationGallery({
     required String selectedStyle,
+    required String selectedStyleId,
     required String flowKind,
     required String flowLabel,
   }) async {
-    await Navigator.of(context).pushNamed(
-      AppRouter.homeOwnerInspirationGallery,
-      arguments: {
-        'materialType': 'UPVC',
-        if (flowKind == 'mainGate')
-          'mainGateStyle': selectedStyle
-        else if (flowKind == 'safetyGrills')
-          'safetyGrillsStyle': selectedStyle
-        else
-          'selectedStyle': selectedStyle,
-        'flowKind': flowKind,
-        'flowLabel': flowLabel,
-      },
-    );
+    final routeArgs = RouteArgs.fromContext(context);
+    final feId =
+        RouteArgs.string(routeArgs, 'safetyGrillsFrontElevationId') ?? '';
+    final galleryArgs = <String, dynamic>{
+      'materialType': 'UPVC',
+      'flowKind': flowKind,
+      'flowLabel': flowLabel,
+    };
+    if (flowKind == 'mainGate') {
+      galleryArgs['mainGateStyle'] = selectedStyle;
+    } else if (flowKind == 'safetyGrills') {
+      galleryArgs['safetyGrillsStyle'] = selectedStyle;
+      galleryArgs['safetyGrillsStyleId'] = selectedStyleId;
+      galleryArgs['safetyGrillsFrontElevationId'] = feId;
+    } else {
+      galleryArgs['selectedStyle'] = selectedStyle;
+    }
+    await Navigator.of(
+      context,
+    ).pushNamed(AppRouter.homeOwnerInspirationGallery, arguments: galleryArgs);
   }
 
   Widget _buildTopBar(ResponsivePageData data) {
@@ -355,8 +449,15 @@ class _HomeOwnerSafetyGrillsStylePageState
 }
 
 class _SafetyGrillsStyleItem {
-  const _SafetyGrillsStyleItem({required this.label});
+  const _SafetyGrillsStyleItem({
+    required this.id,
+    required this.label,
+    this.imageUrl,
+  });
+
+  final String id;
   final String label;
+  final String? imageUrl;
 }
 
 class _FooterDot extends StatelessWidget {

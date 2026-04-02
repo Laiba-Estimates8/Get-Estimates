@@ -4,6 +4,7 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -100,7 +101,6 @@ class _FabricatorInspirationGalleryPageState
               title: title.isEmpty ? 'Design ${doc.id.substring(0, 6)}' : title,
               height: _computeCardHeight(doc.id),
               tag: _extractPrimaryTag(data),
-              imageAsset: '',
               imageUrl: imageUrl,
             );
           })
@@ -304,7 +304,6 @@ class _FabricatorInspirationGalleryPageState
                                   arguments: {
                                     'designId': item.id,
                                     'title': item.title,
-                                    'previewImageAsset': item.imageAsset,
                                     'previewImageUrl': item.imageUrl,
                                     'windowEstimates': windowEstimates,
                                     'materialType': materialType,
@@ -339,7 +338,6 @@ class _FabricatorInspirationGalleryPageState
                                   arguments: {
                                     'designId': item.id,
                                     'title': item.title,
-                                    'previewImageAsset': item.imageAsset,
                                     'previewImageUrl': item.imageUrl,
                                     'windowEstimates': windowEstimates,
                                     'materialType': materialType,
@@ -559,10 +557,12 @@ class _GalleryCard extends StatelessWidget {
           children: [
             if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
               Positioned.fill(
-                child: Image.network(
-                  item.imageUrl!,
+                child: CachedNetworkImage(
+                  imageUrl: item.imageUrl!,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
+                  placeholder: (context, url) =>
+                      const ColoredBox(color: Color(0xFFE5E7EB)),
+                  errorWidget: (context, url, error) =>
                       const ColoredBox(color: Color(0xFFE5E7EB)),
                 ),
               )
@@ -603,7 +603,6 @@ class _GalleryItemData {
     required this.title,
     required this.height,
     required this.tag,
-    required this.imageAsset,
     this.imageUrl,
   });
 
@@ -611,6 +610,5 @@ class _GalleryItemData {
   final String title;
   final int height;
   final String tag;
-  final String imageAsset;
   final String? imageUrl;
 }

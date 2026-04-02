@@ -222,46 +222,118 @@
     @apply mt-4 grid gap-4;
   }
 
-  .elevation-grid,
+  /* Front elevation cards: match homeowner app (tall image card, label on image). */
+  .elevation-grid {
+    @apply grid gap-3.5;
+    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  }
+
+  /* Safety grill / main gate style cards: match app (2×2 tiles, 128:135, image + centered label). */
   .gate-style-grid {
-    @apply grid gap-3;
-    grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(148px, 168px));
+    gap: 0.8125rem 0.75rem;
   }
 
   .opt-wrap {
     @apply relative;
   }
 
-  .elevation-btn,
-  .gate-style-btn {
-    @apply w-full overflow-hidden rounded-xl border px-3 py-3 text-left text-sm font-semibold transition;
-    border-color: var(--admin-border);
-    background: rgba(255, 255, 255, 0.88);
+  .elevation-btn {
+    @apply relative block w-full overflow-hidden rounded-2xl border-0 p-0 text-left transition;
+    height: 200px;
+    min-height: 188px;
+    max-height: 216px;
+    box-shadow:
+      0 2px 4px rgba(22, 34, 42, 0.12),
+      0 8px 20px rgba(22, 34, 42, 0.06);
     color: var(--admin-text);
   }
 
-  .elevation-btn:hover,
+  .elevation-btn:hover {
+    box-shadow:
+      0 4px 12px rgba(22, 34, 42, 0.14),
+      0 12px 28px rgba(22, 34, 42, 0.08);
+  }
+
+  .elevation-img,
+  .elevation-img-fallback {
+    @apply absolute inset-0 h-full w-full;
+    object-fit: cover;
+  }
+
+  .elevation-img-fallback {
+    background: linear-gradient(145deg, #e8eef2 0%, #dce7ee 100%);
+  }
+
+  .elevation-btn .elevation-label {
+    @apply absolute bottom-0 left-0 right-0 z-[1] px-2.5 pb-2 pt-10 text-left text-sm font-medium text-white;
+    background: linear-gradient(to top, rgba(0, 0, 0, 0.58) 0%, rgba(0, 0, 0, 0.12) 55%, transparent 100%);
+    text-shadow: 0 1px 2px rgba(0, 0, 0, 0.35);
+  }
+
+  .gate-style-btn {
+    @apply relative flex w-full max-w-[168px] items-center justify-center overflow-hidden rounded-2xl border-0 p-0 text-center transition;
+    aspect-ratio: 128 / 135;
+    box-shadow:
+      0 2px 4px rgba(0, 0, 0, 0.22),
+      0 4px 10px rgba(22, 34, 42, 0.08);
+    color: var(--admin-text);
+  }
+
   .gate-style-btn:hover {
-    background: rgba(30, 111, 159, 0.08);
+    box-shadow:
+      0 4px 12px rgba(0, 0, 0, 0.18),
+      0 8px 20px rgba(22, 34, 42, 0.1);
   }
 
-  .elevation-active,
+  .gate-style-img,
+  .gate-style-img-fallback {
+    @apply absolute inset-0 h-full w-full;
+    object-fit: cover;
+  }
+
+  .gate-style-img-fallback {
+    background: linear-gradient(145deg, #e8eef2 0%, #dce7ee 100%);
+  }
+
+  .gate-style-btn .gate-style-label {
+    @apply relative z-[1] px-2 text-center text-sm font-bold leading-tight text-white;
+    text-shadow: 0 1px 4px rgba(0, 0, 0, 0.45);
+  }
+
+  .elevation-active {
+    @apply ring-2 ring-[#d3d7dc];
+    box-shadow:
+      0 4px 16px rgba(22, 34, 42, 0.18),
+      0 2px 4px rgba(22, 34, 42, 0.1);
+  }
+
+  .elevation-remove-pick {
+    border: 1px solid rgb(254 202 202) !important;
+    background: rgb(254 242 242) !important;
+    color: rgb(185 28 28) !important;
+    box-shadow: none !important;
+  }
+
   .gate-style-active {
-    border-color: transparent;
-    background: rgba(30, 111, 159, 0.14);
+    @apply ring-2 ring-[#d3d7dc];
+    box-shadow:
+      0 4px 16px rgba(0, 0, 0, 0.18),
+      0 2px 6px rgba(22, 34, 42, 0.12);
   }
 
-  .elevation-remove-pick,
   .gate-style-remove-pick {
-    border-color: rgb(254 202 202);
-    background: rgb(254 242 242);
-    color: rgb(185 28 28);
+    border: 1px solid rgb(254 202 202) !important;
+    background: rgb(254 242 242) !important;
+    color: rgb(185 28 28) !important;
+    box-shadow: none !important;
   }
 
   .opt-edit {
-    @apply absolute right-2 top-2 inline-flex h-8 w-8 items-center justify-center rounded-lg border text-xs font-semibold shadow-sm transition;
+    @apply absolute right-2 top-2 z-[5] inline-flex h-8 w-8 items-center justify-center rounded-lg border text-xs font-semibold shadow-md transition;
     border-color: var(--admin-border);
-    background: rgba(255, 255, 255, 0.92);
+    background: rgba(255, 255, 255, 0.94);
     color: var(--admin-text);
   }
 

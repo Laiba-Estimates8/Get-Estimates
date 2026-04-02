@@ -3,6 +3,7 @@ import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
 class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
@@ -12,12 +13,14 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
     required this.title,
     this.windowEstimates,
     this.previewImageAsset,
+    this.previewImageUrl,
     this.materialType = 'UPVC',
     this.isSafetyGrillsFlow = false,
     this.isMainGateFlow = false,
     this.flowKind,
     this.flowLabel,
     this.hideActionButtons = false,
+    this.inspirationGalleryBackArguments = const <String, dynamic>{},
   });
 
   static const _designWidth = 375.0;
@@ -26,12 +29,16 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
   final String title;
   final List<dynamic>? windowEstimates;
   final String? previewImageAsset;
+  final String? previewImageUrl;
   final String materialType;
   final bool isSafetyGrillsFlow;
   final bool isMainGateFlow;
   final String? flowKind;
   final String? flowLabel;
   final bool hideActionButtons;
+
+  /// Route arguments to restore inspiration gallery when the stack has no back entry.
+  final Map<String, dynamic> inspirationGalleryBackArguments;
 
   @override
   State<HomeOwnerInspirationProductDetailsPage> createState() =>
@@ -47,13 +54,13 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   static const _descriptionText =
       "Metallic silver offers a sleek and modern look, reflecting light and adding a sense of space. It's an excellent choice for homes with modern architecture.";
-  static const _galleryImages = [
-    'assets/images/home_owner_estimate_slide_a.png',
-    'assets/images/home_owner_estimate_slide_b.png',
-    'assets/images/home_owner_estimate_slide_c.png',
-    'assets/images/home_owner_estimate_slide_b.png',
-    'assets/images/home_owner_estimate_slide_a.png',
-  ];
+  List<String> get _galleryImages {
+    final url = widget.previewImageUrl;
+    if (url != null && url.isNotEmpty) {
+      return [url];
+    }
+    return [];
+  }
 
   @override
   void dispose() {
@@ -166,14 +173,26 @@ class _HomeOwnerInspirationProductDetailsPageState
               onTap: _openFullScreenGallery,
               child: PageView.builder(
                 controller: _imagePageController,
-                itemCount: _galleryImages.length,
+                itemCount: _galleryImages.isNotEmpty
+                    ? _galleryImages.length
+                    : 1,
                 onPageChanged: (index) {
                   setState(() {
                     _activeImageIndex = index;
                   });
                 },
                 itemBuilder: (context, index) {
-                  return Image.asset(_galleryImages[index], fit: BoxFit.cover);
+                  if (_galleryImages.isEmpty) {
+                    return const ColoredBox(color: Color(0xFFE5E7EB));
+                  }
+                  return CachedNetworkImage(
+                    imageUrl: _galleryImages[index],
+                    fit: BoxFit.cover,
+                    placeholder: (context, url) =>
+                        const ColoredBox(color: Color(0xFFE5E7EB)),
+                    errorWidget: (context, url, error) =>
+                        const ColoredBox(color: Color(0xFFE5E7EB)),
+                  );
                 },
               ),
             ),
@@ -205,6 +224,10 @@ class _HomeOwnerInspirationProductDetailsPageState
                     }
                     Navigator.of(context).pushReplacementNamed(
                       AppRouter.homeOwnerInspirationGallery,
+                      arguments:
+                          widget.inspirationGalleryBackArguments.isNotEmpty
+                          ? widget.inspirationGalleryBackArguments
+                          : null,
                     );
                   },
                   borderRadius: BorderRadius.circular(data.sr(10)),
@@ -653,21 +676,30 @@ class _FullScreenImageGalleryState extends State<_FullScreenImageGallery> {
           children: [
             PageView.builder(
               controller: _controller,
-              itemCount: widget.images.length,
+              itemCount: widget.images.isNotEmpty ? widget.images.length : 1,
               onPageChanged: (index) {
                 setState(() {
                   _currentIndex = index;
                 });
               },
               itemBuilder: (context, index) {
+                if (widget.images.isEmpty) {
+                  return const Center(
+                    child: ColoredBox(color: Color(0xFFE5E7EB)),
+                  );
+                }
                 return Center(
                   child: InteractiveViewer(
                     minScale: 1,
                     maxScale: 4,
-                    child: Image.asset(
-                      widget.images[index],
+                    child: CachedNetworkImage(
+                      imageUrl: widget.images[index],
                       fit: BoxFit.contain,
                       width: double.infinity,
+                      placeholder: (context, url) =>
+                          const ColoredBox(color: Color(0xFFE5E7EB)),
+                      errorWidget: (context, url, error) =>
+                          const ColoredBox(color: Color(0xFFE5E7EB)),
                     ),
                   ),
                 );
