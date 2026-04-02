@@ -94,45 +94,6 @@ function GavelIcon() {
   );
 }
 
-function GalleryFrameIcon() {
-  const gradientId = useId();
-  return (
-    <svg
-      className="h-5 w-5 shrink-0"
-      viewBox="0 0 24 24"
-      fill="none"
-      xmlns="http://www.w3.org/2000/svg"
-      aria-hidden="true"
-    >
-      <defs>
-        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="24">
-          <stop offset="0%" stopColor="var(--admin-primary-gr-start)" />
-          <stop offset="100%" stopColor="var(--admin-primary-gr-end)" />
-        </linearGradient>
-      </defs>
-      <path
-        d="M4 5.5H20C20.5523 5.5 21 5.94772 21 6.5V17.5C21 18.0523 20.5523 18.5 20 18.5H4C3.44772 18.5 3 18.0523 3 17.5V6.5C3 5.94772 3.44772 5.5 4 5.5Z"
-        stroke={`url(#${gradientId})`}
-        strokeWidth="1.8"
-      />
-      <circle
-        cx="8"
-        cy="9.5"
-        r="1.6"
-        stroke={`url(#${gradientId})`}
-        strokeWidth="1.8"
-      />
-      <path
-        d="M5.5 16L10 12L13 14.5L15.8 11.8L18.5 16"
-        stroke={`url(#${gradientId})`}
-        strokeWidth="1.8"
-        strokeLinecap="round"
-        strokeLinejoin="round"
-      />
-    </svg>
-  );
-}
-
 function InspirationGalleryIcon() {
   const gradientId = useId();
   return (
@@ -372,7 +333,6 @@ function LogOffIcon() {
 
 const mainNav = [
   { to: "/", label: "Dashboard", iconType: "home" },
-  { to: "/app-pictures", label: "App Pictures", iconType: "gallery" },
   { to: "/homeowner/doors_gate", label: "Doors & Gate", iconImg: mainGateIconPng },
   { to: "/homeowner/windows", label: "Windows", iconSvg: windowsIconSvg },
   { to: "/homeowner/safety_grills", label: "Safety Grills", iconSvg: safetyGrillsIconSvg },
@@ -512,8 +472,6 @@ function AdminLayout({ user }) {
                     <HomeIcon />
                   ) : item.iconType === "gavel" ? (
                     <GavelIcon />
-                  ) : item.iconType === "gallery" ? (
-                    <GalleryFrameIcon />
                   ) : item.iconType === "inspirationGallery" ? (
                     <InspirationGalleryIcon />
                   ) : item.iconType === "currency" ? (

@@ -4,7 +4,6 @@ import { watchAuth } from "./firebase/auth";
 import AdminLayout from "./components/AdminLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import DashboardPage from "./pages/DashboardPage";
-import GalleryPage from "./pages/GalleryPage";
 import InspirationGalleryManagePage from "./pages/InspirationGalleryManagePage";
 import HomeownerCategoryModulePage from "./pages/HomeownerCategoryModulePage";
 import LoginPage from "./pages/LoginPage";
@@ -53,7 +52,6 @@ function App() {
         }
       >
         <Route index element={<DashboardPage />} />
-        <Route path="app-pictures" element={<GalleryPage />} />
         <Route path="inspiration-gallery" element={<InspirationGalleryManagePage />} />
         <Route path="pricing-of-material" element={<PricingsPage />} />
         <Route path="bid-eye" element={<BidsPage />} />

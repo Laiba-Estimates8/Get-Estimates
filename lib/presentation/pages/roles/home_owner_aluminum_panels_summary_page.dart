@@ -49,12 +49,11 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       designWidth: HomeOwnerAluminumPanelsSummaryPage._designWidth,
       designHeight: HomeOwnerAluminumPanelsSummaryPage._designHeight,
       backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.white,
+      statusBarForegroundColor: Colors.black,
       builder: (context, data) {
         final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           children: [
-            Positioned.fill(child: _buildHeroBackground(data)),
             SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 data.sx(16),
@@ -65,7 +64,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
               child: Column(
                 children: [
                   _buildTopBar(data),
-                  SizedBox(height: data.sy(98)),
+                  SizedBox(height: data.sy(24)),
                   _buildDesignPreviewCard(data),
                   SizedBox(height: data.sy(18)),
                   _buildPriceCard(data, area, total),
@@ -154,13 +153,13 @@ class _HomeOwnerAluminumPanelsSummaryPageState
               width: data.sr(27).clamp(24.0, 27.0),
               height: data.sr(27).clamp(24.0, 27.0),
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.white),
+                border: Border.all(color: const Color(0xFF090909)),
                 borderRadius: BorderRadius.circular(data.sr(10)),
               ),
               child: Icon(
                 Icons.arrow_back_ios_new_rounded,
                 size: data.sr(13).clamp(11.0, 13.0),
-                color: Colors.white,
+                color: const Color(0xFF090909),
               ),
             ),
           ),
@@ -175,7 +174,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
                 softWrap: false,
                 textAlign: TextAlign.right,
                 style: TextStyle(
-                  color: Colors.white,
+                  color: const Color(0xFF090909),
                   fontSize: data.sp(28).clamp(22.0, 28.0),
                   fontWeight: FontWeight.w600,
                   height: 24 / 28,
