@@ -630,7 +630,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
             child: OverflowBox(
               alignment: Alignment.topCenter,
               maxHeight: maxHeight,
-              child: _HeroSection(data: data),
+              child: _HeroSection(data: data, shrinkOffset: shrinkOffset),
             ),
           ),
         ),
@@ -738,9 +738,10 @@ class _AnimatedUpArrowState extends State<_AnimatedUpArrow>
 }
 
 class _HeroSection extends StatelessWidget {
-  const _HeroSection({required this.data});
+  const _HeroSection({required this.data, required this.shrinkOffset});
 
   final ResponsivePageData data;
+  final double shrinkOffset;
 
   @override
   Widget build(BuildContext context) {
@@ -859,104 +860,7 @@ class _HeroSection extends StatelessWidget {
             right: data.sx(12),
             top: data.sy(30).clamp(20.0, 38.0),
             height: data.sy(49).clamp(42.0, 49.0),
-            child: Row(
-              children: [
-                // Chat Icon
-                InkWell(
-                  onTap: () {
-                    // TODO: Navigate to chat page
-                  },
-                  borderRadius: BorderRadius.circular(data.sr(24)),
-                  child: Container(
-                    padding: EdgeInsets.all(data.sr(6)),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Color(0x1A000000),
-                          blurRadius: 8,
-                          offset: Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                    child: Icon(
-                      Icons.chat_bubble_rounded,
-                      color: const Color(0xFF2E2D2D),
-                      size: data.sr(20).clamp(18.0, 22.0),
-                    ),
-                  ),
-                ),
-                SizedBox(width: data.sx(12)),
-                // Notification Icon
-                StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection('notifications')
-                      .where(
-                        'targetUserId',
-                        isEqualTo: 'default_homeowner', // Or actual user ID
-                      )
-                      .where('isRead', isEqualTo: false)
-                      .snapshots(),
-                  builder: (context, snapshot) {
-                    final unreadCount = snapshot.data?.docs.length ?? 0;
-                    final hasUnread = unreadCount > 0;
-
-                    return InkWell(
-                      onTap: () => Navigator.of(
-                        context,
-                      ).pushNamed(AppRouter.homeOwnerNotification),
-                      borderRadius: BorderRadius.circular(data.sr(24)),
-                      child: Container(
-                        padding: EdgeInsets.all(data.sr(6)),
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Color(0x1A000000),
-                              blurRadius: 8,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Icon(
-                              Icons.notifications,
-                              color: hasUnread
-                                  ? const Color(
-                                      0xFF4B8F6F,
-                                    ) // AppColors.primaryGrStart
-                                  : const Color(0xFF2E2D2D),
-                              size: data.sr(20).clamp(18.0, 22.0),
-                            ),
-                            if (hasUnread)
-                              Positioned(
-                                right: 0,
-                                top: 0,
-                                child: Container(
-                                  width: data.sr(7).clamp(5.0, 9.0),
-                                  height: data.sr(7).clamp(5.0, 9.0),
-                                  decoration: BoxDecoration(
-                                    color: Colors.red,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.white,
-                                      width: 1.5,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
+            child: _AnimatedHeaderIcons(data: data, shrinkOffset: shrinkOffset),
           ),
           Positioned(
             left: data.sx(60).clamp(36.0, 64.0),
@@ -1715,4 +1619,144 @@ class _EstimateItemData {
   final String designId;
   final String title;
   final String dateText;
+}
+
+class _AnimatedHeaderIcons extends StatefulWidget {
+  const _AnimatedHeaderIcons({required this.data, required this.shrinkOffset});
+  final ResponsivePageData data;
+  final double shrinkOffset;
+
+  @override
+  State<_AnimatedHeaderIcons> createState() => _AnimatedHeaderIconsState();
+}
+
+class _AnimatedHeaderIconsState extends State<_AnimatedHeaderIcons> with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 800),
+    );
+    _animation = CurvedAnimation(parent: _controller, curve: Curves.easeOutBack);
+    _controller.forward();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final maxTranslation = widget.data.sx(44).clamp(40.0, 50.0);
+    final scrollProgress = (widget.shrinkOffset / 100.0).clamp(0.0, 1.0);
+    final currentTranslation = maxTranslation * _animation.value * (1.0 - scrollProgress);
+    
+    return SizedBox(
+      width: maxTranslation + widget.data.sr(32).clamp(30.0, 36.0),
+      child: AnimatedBuilder(
+        animation: _animation,
+        builder: (context, child) {
+          return Stack(
+            alignment: Alignment.centerRight,
+            children: [
+              // Chat Icon
+              Transform.translate(
+                offset: Offset(-currentTranslation, 0),
+                child: Opacity(
+                  opacity: (currentTranslation / maxTranslation).clamp(0.0, 1.0),
+                  child: InkWell(
+                    onTap: () {
+                      // TODO: Navigate to chat page
+                    },
+                    borderRadius: BorderRadius.circular(widget.data.sr(24)),
+                    child: Container(
+                      padding: EdgeInsets.all(widget.data.sr(6)),
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        boxShadow: [
+                          BoxShadow(
+                            color: Color(0x1A000000),
+                            blurRadius: 8,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                      child: Icon(
+                        Icons.chat_bubble_rounded,
+                        color: const Color(0xFF2E2D2D),
+                        size: widget.data.sr(20).clamp(18.0, 22.0),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              // Notification Icon
+              child!,
+            ],
+          );
+        },
+        child: StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection('notifications')
+              .where('targetUserId', isEqualTo: 'default_homeowner')
+              .where('isRead', isEqualTo: false)
+              .snapshots(),
+          builder: (context, snapshot) {
+            final unreadCount = snapshot.data?.docs.length ?? 0;
+            final hasUnread = unreadCount > 0;
+
+            return InkWell(
+              onTap: () => Navigator.of(context).pushNamed(AppRouter.homeOwnerNotification),
+              borderRadius: BorderRadius.circular(widget.data.sr(24)),
+              child: Container(
+                padding: EdgeInsets.all(widget.data.sr(6)),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0x1A000000),
+                      blurRadius: 8,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(
+                      Icons.notifications,
+                      color: hasUnread ? const Color(0xFF4B8F6F) : const Color(0xFF2E2D2D),
+                      size: widget.data.sr(20).clamp(18.0, 22.0),
+                    ),
+                    if (hasUnread)
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        child: Container(
+                          width: widget.data.sr(7).clamp(5.0, 9.0),
+                          height: widget.data.sr(7).clamp(5.0, 9.0),
+                          decoration: BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 1.5),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
 }
