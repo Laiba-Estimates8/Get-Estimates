@@ -7,7 +7,7 @@ import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -1175,10 +1175,10 @@ class _EstimatorCardState extends State<_EstimatorCard> {
       child: ClipRRect(
         borderRadius: BorderRadius.circular(data.sr(20)),
         child: _loadedFromGallery
-            ? CachedNetworkImage(
-                imageUrl: imageAsset,
+            ? Image.network(
+,
                 fit: BoxFit.cover,
-                errorWidget: (context, url, error) {
+                errorBuilder: (context, error, stackTrace) {
                   final fallback =
                       _fallbackSlides[_random.nextInt(_fallbackSlides.length)];
                   return Image.asset(fallback, fit: BoxFit.cover);

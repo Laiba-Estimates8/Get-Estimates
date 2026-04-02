@@ -353,11 +353,13 @@
     box-shadow: none !important;
   }
 
+  /* Pencil (✎) mirrored to match requested orientation — all category option edit buttons. */
   .opt-edit {
     @apply absolute right-2 top-2 z-[5] inline-flex h-8 w-8 items-center justify-center rounded-lg border text-xs font-semibold shadow-md transition;
     border-color: var(--admin-border);
     background: rgba(255, 255, 255, 0.94);
     color: var(--admin-text);
+    transform: scaleX(-1);
   }
 
   .opt-edit:hover {

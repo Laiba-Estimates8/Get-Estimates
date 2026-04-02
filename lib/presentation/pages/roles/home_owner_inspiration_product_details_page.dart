@@ -3,7 +3,7 @@ import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+
 import 'package:flutter/material.dart';
 
 class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
@@ -185,12 +185,11 @@ class _HomeOwnerInspirationProductDetailsPageState
                   if (_galleryImages.isEmpty) {
                     return const ColoredBox(color: Color(0xFFE5E7EB));
                   }
-                  return CachedNetworkImage(
-                    imageUrl: _galleryImages[index],
+                  return Image.network(
+,
                     fit: BoxFit.cover,
-                    placeholder: (context, url) =>
-                        const ColoredBox(color: Color(0xFFE5E7EB)),
-                    errorWidget: (context, url, error) =>
+                    ),
+                    errorBuilder: (context, error, stackTrace) =>
                         const ColoredBox(color: Color(0xFFE5E7EB)),
                   );
                 },
@@ -692,13 +691,12 @@ class _FullScreenImageGalleryState extends State<_FullScreenImageGallery> {
                   child: InteractiveViewer(
                     minScale: 1,
                     maxScale: 4,
-                    child: CachedNetworkImage(
-                      imageUrl: widget.images[index],
+                    child: Image.network(
+,
                       fit: BoxFit.contain,
                       width: double.infinity,
-                      placeholder: (context, url) =>
-                          const ColoredBox(color: Color(0xFFE5E7EB)),
-                      errorWidget: (context, url, error) =>
+                      ),
+                      errorBuilder: (context, error, stackTrace) =>
                           const ColoredBox(color: Color(0xFFE5E7EB)),
                     ),
                   ),

@@ -4,7 +4,7 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -557,12 +557,11 @@ class _GalleryCard extends StatelessWidget {
           children: [
             if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
               Positioned.fill(
-                child: CachedNetworkImage(
-                  imageUrl: item.imageUrl!,
+                child: Image.network(
+,
                   fit: BoxFit.cover,
-                  placeholder: (context, url) =>
-                      const ColoredBox(color: Color(0xFFE5E7EB)),
-                  errorWidget: (context, url, error) =>
+                  ),
+                  errorBuilder: (context, error, stackTrace) =>
                       const ColoredBox(color: Color(0xFFE5E7EB)),
                 ),
               )

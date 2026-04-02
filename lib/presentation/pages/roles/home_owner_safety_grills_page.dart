@@ -4,7 +4,7 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:cached_network_image/cached_network_image.dart';
+
 import 'package:flutter/material.dart';
 
 class HomeOwnerSafetyGrillsPage extends StatefulWidget {
@@ -116,12 +116,12 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
   Widget _buildImageLayer(_FrontElevationStyle style) {
     final url = style.imageUrl;
     if (url != null && url.isNotEmpty) {
-      return CachedNetworkImage(
-        imageUrl: url,
+      return Image.network(
+,
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
-        errorWidget: (context, url, error) => Image.asset(
+        errorBuilder: (context, error, stackTrace) => Image.asset(
           style.imageAsset,
           fit: BoxFit.cover,
           width: double.infinity,
