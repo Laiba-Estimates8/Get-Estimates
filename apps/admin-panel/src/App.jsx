@@ -30,8 +30,14 @@ function App() {
 
   if (user === undefined) {
     return (
-      <main className="screen-center">
-        <p className="muted">Checking admin session...</p>
+      <main className="flex min-h-screen items-center justify-center bg-[var(--admin-bg-deep)]">
+        <div
+          className="h-10 w-10 animate-spin rounded-full border-2 border-[var(--admin-border)] border-t-[var(--admin-accent)]"
+          role="status"
+          aria-busy="true"
+          aria-label="Loading"
+        />
+        <span className="sr-only">Checking admin session</span>
       </main>
     );
   }
