@@ -86,55 +86,41 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                   .toDouble()
             : data.sx(311).clamp(280.0, 311.0);
         final expandedHeight = data.sy(286).clamp(252.0, 298.0);
-        final collapsedHeight = data.sy(140).clamp(120.0, 150.0);
+        final collapsedHeight = data.sy(180).clamp(160.0, 200.0);
 
         return Stack(
           children: [
-            NestedScrollView(
-              headerSliverBuilder: (context, innerBoxIsScrolled) => [
-                SliverOverlapAbsorber(
-                  handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
-                    context,
-                  ),
-                  sliver: SliverPersistentHeader(
-                    pinned: true,
-                    delegate: _HeaderDelegate(
-                      maxHeight: expandedHeight,
-                      minHeight: collapsedHeight,
-                      radius: data.sr(24),
-                      data: data,
-                    ),
+            CustomScrollView(
+              physics: const ClampingScrollPhysics(),
+              slivers: [
+                SliverPersistentHeader(
+                  pinned: true,
+                  delegate: _HeaderDelegate(
+                    maxHeight: expandedHeight,
+                    minHeight: collapsedHeight,
+                    radius: data.sr(24),
+                    data: data,
                   ),
                 ),
-              ],
-              body: Builder(
-                builder: (context) {
-                  return CustomScrollView(
-                    slivers: [
-                      SliverOverlapInjector(
-                        handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
-                          context,
-                        ),
+                SliverToBoxAdapter(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: data.height - collapsedHeight,
+                    ),
+                    child: Container(
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
                       ),
-                      SliverToBoxAdapter(
-                        child: ConstrainedBox(
-                          constraints: BoxConstraints(
-                            minHeight: data.height - collapsedHeight,
-                          ),
-                          child: Container(
-                            decoration: const BoxDecoration(
-                              color: Colors.white,
-                            ),
-                            padding: EdgeInsets.fromLTRB(
-                              contentHorizontalPadding,
-                              data.sy(8),
-                              contentHorizontalPadding,
-                              bottomNavHeight + data.sy(16) + data.sy(24),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _QuickTabs(
+                      padding: EdgeInsets.fromLTRB(
+                        contentHorizontalPadding,
+                        data.sy(8),
+                        contentHorizontalPadding,
+                        bottomNavHeight + data.sy(16) + data.sy(24),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _QuickTabs(
                                   data: data,
                                   onChanged: (index) async {
                                     if (index != null) {
@@ -203,10 +189,7 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                         ),
                       ),
                     ],
-                  );
-                },
-              ),
-            ),
+                  ),
             Positioned(
               left: 0,
               right: 0,
