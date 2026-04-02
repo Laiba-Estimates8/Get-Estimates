@@ -638,7 +638,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
             right: 0,
             child: Opacity(
               opacity: arrowOpacity,
-              child: const Center(child: _AnimatedUpArrow(color: Colors.white)),
+              child: const Center(child: _AnimatedUpArrow(color: Color(0xFF2E2D2D))),
             ),
           ),
         Positioned(
@@ -725,56 +725,6 @@ class _HeroSection extends StatelessWidget {
       child: Stack(
         children: [
           Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: data.sy(286).clamp(252.0, 298.0),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                  stream: FirebaseFirestore.instance
-                      .collection('app_config')
-                      .doc('home_owner_categories')
-                      .snapshots(),
-                  builder: (context, snapshot) {
-                    final data = snapshot.data?.data();
-                    final url =
-                        (data?['app_pictures']?['homeowner']?['homepage_hero_header_image']?['imageUrl'])
-                            as String? ??
-                        '';
-                    if (url.trim().isNotEmpty) {
-                      return Image.network(
-                        url,
-                        fit: BoxFit.cover,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Image.asset(
-                            'assets/images/home_owner_header_bg.png',
-                            fit: BoxFit.cover,
-                          );
-                        },
-                      );
-                    }
-                    return Image.asset(
-                      'assets/images/home_owner_header_bg.png',
-                      fit: BoxFit.cover,
-                    );
-                  },
-                ),
-                Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [Color(0xFF000000), Color(0x00000000)],
-                      stops: [0.0, 1.0],
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-          Positioned(
             left: data.sx(21).clamp(14.0, 24.0),
             top: data.sy(30).clamp(20.0, 38.0),
             child: SizedBox(
@@ -792,7 +742,7 @@ class _HeroSection extends StatelessWidget {
                     child: Text(
                       'ESTIMATES',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: Colors.black,
                         fontWeight: FontWeight.w700,
                         fontSize: data.sp(14).clamp(11.0, 14.0),
                       ),
@@ -916,9 +866,16 @@ class _HeroSection extends StatelessWidget {
                   return _DelayedTypingGreeting(
                     name: name,
                     style: TextStyle(
-                      color: Colors.white,
+                      color: Colors.black,
                       fontWeight: FontWeight.w600,
                       fontSize: data.sp(33).clamp(22.0, 33.0),
+                      shadows: const [
+                        Shadow(
+                          color: Color(0x29000000),
+                          blurRadius: 10,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
                     ),
                   );
                 },
