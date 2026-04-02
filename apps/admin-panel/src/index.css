@@ -58,6 +58,7 @@
   input[type="password"],
   input[type="search"],
   input[type="number"],
+  input[type="url"],
   textarea,
   select {
     border: 1px solid var(--admin-border);
@@ -376,5 +377,206 @@
 
   .admin-edit-glyph--with-label {
     @apply mr-1.5 inline-flex items-center;
+  }
+
+  /* ----- Upload product / uploader forms (HomeownerCategoryModulePage, FabricatorPage) ----- */
+  .uploader-card {
+    @apply mt-4 rounded-2xl border border-[var(--admin-border)] bg-white/95 p-5 shadow-[0_8px_30px_rgba(22,34,42,0.06)] ring-1 ring-black/[0.03];
+  }
+
+  .uploader-title {
+    @apply m-0 text-lg font-semibold tracking-tight text-[var(--admin-text)];
+  }
+
+  .uploader-grid {
+    @apply mt-5 grid w-full gap-5;
+    grid-template-columns: 1fr;
+  }
+
+  @media (min-width: 640px) {
+    .uploader-grid {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+
+    .uploader-span-2 {
+      grid-column: span 2;
+    }
+  }
+
+  .uploader-grid--source-order {
+    @apply mt-0;
+  }
+
+  .uploader-field {
+    @apply flex min-w-0 flex-col gap-1.5;
+  }
+
+  .uploader-field > input,
+  .uploader-field input:not([type="file"]),
+  .uploader-field > select,
+  .uploader-field > textarea {
+    @apply w-full min-w-0;
+  }
+
+  .uploader-label {
+    @apply text-sm font-medium text-[var(--admin-text)];
+  }
+
+  .chip-row {
+    @apply flex flex-wrap items-center gap-2;
+  }
+
+  .chip {
+    @apply inline-flex max-w-full items-center gap-1 rounded-full border border-[var(--admin-border)] bg-[rgba(30,111,159,0.08)] px-2.5 py-1 text-xs font-medium leading-tight text-[var(--admin-text)];
+  }
+
+  .chip-preselected {
+    @apply border-[rgba(30,111,159,0.28)] bg-[rgba(30,111,159,0.12)];
+  }
+
+  .chip-custom {
+    @apply max-w-full bg-white pl-2 pr-1;
+  }
+
+  .chip-remove {
+    @apply inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full border-0 bg-transparent p-0 text-base leading-none text-[var(--admin-text-muted)] transition hover:bg-red-100 hover:text-red-700;
+  }
+
+  .tag-row {
+    @apply flex w-full flex-col gap-2 sm:flex-row sm:items-stretch;
+  }
+
+  .tag-row > input {
+    @apply min-w-0 flex-1;
+  }
+
+  .tag-row > .btn {
+    @apply shrink-0 sm:self-center;
+  }
+
+  .photo-upload {
+    @apply flex flex-col gap-4;
+  }
+
+  .photo-main {
+    @apply flex flex-wrap items-start gap-3;
+  }
+
+  .photo-input {
+    @apply sr-only;
+  }
+
+  .photo-plus {
+    @apply inline-flex min-h-[88px] min-w-[140px] cursor-pointer flex-col items-center justify-center rounded-xl border-2 border-dashed border-[var(--admin-border)] bg-[var(--admin-bg-deep)] px-6 py-6 text-center text-sm text-[var(--admin-text-muted)] transition hover:border-[rgba(30,111,159,0.45)] hover:bg-[rgba(30,111,159,0.06)];
+  }
+
+  .photo-plus-icon {
+    @apply text-2xl leading-none text-[var(--admin-accent)];
+  }
+
+  .photo-plus-text {
+    @apply mt-2 font-medium text-[var(--admin-text)];
+  }
+
+  .photo-link-section {
+    @apply mt-1 border-t border-[var(--admin-border)] pt-4;
+  }
+
+  .photo-link-heading {
+    @apply mb-2 text-sm font-semibold text-[var(--admin-text)];
+  }
+
+  .photo-thumbs {
+    @apply flex flex-wrap gap-2;
+  }
+
+  .photo-thumbs .thumb {
+    @apply h-16 w-16 cursor-pointer overflow-hidden rounded-lg border border-[var(--admin-border)] bg-white p-0 transition hover:border-[rgba(30,111,159,0.4)];
+  }
+
+  .photo-thumbs .thumb img {
+    @apply h-full w-full object-cover;
+  }
+
+  .photo-thumbs .thumb.active {
+    @apply ring-2 ring-[var(--admin-accent)] ring-offset-2;
+  }
+
+  .price-input-wrap {
+    @apply relative flex w-full items-stretch;
+  }
+
+  .price-prefix {
+    @apply pointer-events-none absolute left-3 top-1/2 z-[1] -translate-y-1/2 text-sm font-medium text-[var(--admin-text-muted)];
+  }
+
+  .price-input-wrap.has-prefix input {
+    @apply pl-12;
+  }
+
+  .rte-shell {
+    @apply overflow-hidden rounded-xl border border-[var(--admin-border)] bg-white shadow-[inset_0_1px_2px_rgba(22,34,42,0.04)];
+  }
+
+  .rte-toolbar {
+    @apply flex flex-wrap items-center gap-0.5 border-b border-[var(--admin-border)] bg-[var(--admin-bg-deep)]/90 px-1.5 py-1.5;
+  }
+
+  .rte-btn {
+    @apply inline-flex min-h-8 min-w-8 items-center justify-center rounded-md border border-transparent bg-white/90 px-1.5 text-sm font-semibold text-[var(--admin-text)] shadow-sm transition hover:border-[var(--admin-border)] hover:bg-[rgba(30,111,159,0.1)];
+  }
+
+  .rte-sep {
+    @apply mx-1 inline-block h-6 w-px bg-[var(--admin-border)];
+  }
+
+  .rte-spacer {
+    @apply flex-1;
+  }
+
+  .rte-editor {
+    @apply min-h-[140px] w-full px-3 py-2.5 text-sm leading-relaxed outline-none;
+  }
+
+  .rte-editor:empty::before {
+    content: attr(data-placeholder);
+    color: var(--admin-text-muted);
+    pointer-events: none;
+  }
+
+  .window-config-block {
+    @apply flex flex-col gap-4 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-deep)]/50 p-4;
+  }
+
+  .window-config-title {
+    @apply m-0 text-base font-semibold text-[var(--admin-text)];
+  }
+
+  .window-config-group {
+    @apply flex flex-col gap-2;
+  }
+
+  .multi-opt-grid {
+    @apply flex flex-wrap gap-2;
+  }
+
+  .multi-opt {
+    @apply inline-flex items-center justify-center rounded-lg border border-[var(--admin-border)] bg-white px-3 py-2 text-sm font-medium text-[var(--admin-text)] transition hover:border-[rgba(30,111,159,0.35)] hover:bg-[rgba(30,111,159,0.06)];
+  }
+
+  .multi-opt.active {
+    @apply border-[var(--admin-accent)] bg-[rgba(30,111,159,0.12)] text-[var(--admin-accent-strong)];
+  }
+
+  .panel-stepper {
+    @apply inline-flex items-center gap-2;
+  }
+
+  .panel-stepper-value {
+    @apply min-w-[2.5rem] text-center text-sm font-semibold tabular-nums text-[var(--admin-text)];
+  }
+
+  .panel-stepper-btn {
+    @apply min-w-[2.5rem] px-3 py-2;
   }
 }

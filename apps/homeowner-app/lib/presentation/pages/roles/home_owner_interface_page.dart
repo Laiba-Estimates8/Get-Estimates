@@ -94,21 +94,40 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                 0,
                 bottomNavHeight + data.sy(16),
               ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _HeroSection(data: data),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      contentHorizontalPadding,
-                      0,
-                      contentHorizontalPadding,
-                      0,
+              child: ConstrainedBox(
+                constraints: BoxConstraints(
+                  minHeight: data.height - (bottomNavHeight + data.sy(16)),
+                ),
+                child: Stack(
+                  children: [
+                    _HeroSection(data: data),
+                    Positioned.fill(
+                      top: data.sy(286).clamp(252.0, 298.0) - data.sr(24),
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.vertical(
+                            top: Radius.circular(data.sr(24)),
+                          ),
+                        ),
+                      ),
                     ),
-                    child: Column(
+                    Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        _QuickTabs(
+                        SizedBox(
+                            height: data.sy(286).clamp(252.0, 298.0) - data.sr(24)),
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            contentHorizontalPadding,
+                            data.sy(24),
+                            contentHorizontalPadding,
+                            data.sy(24),
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _QuickTabs(
                           data: data,
                           onChanged: (index) async {
                             if (index != null) {
@@ -172,7 +191,8 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                 ],
               ),
             ),
-            Positioned(
+          ),
+          Positioned(
               left: 0,
               right: 0,
               bottom: 0,
@@ -583,27 +603,6 @@ class _HeroSection extends StatelessWidget {
       height: heroHeight,
       child: Stack(
         children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: isTablet
-                ? data.sy(152).clamp(132.0, 188.0)
-                : data.sy(112).clamp(96.0, 118.0),
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x00F2F4F3), Color(0xFFF2F4F3)],
-                  stops: [0.0, 0.55],
-                ),
-                borderRadius: BorderRadius.vertical(
-                  top: Radius.circular(data.sr(18)),
-                ),
-              ),
-            ),
-          ),
           Positioned(
             left: 0,
             right: 0,

@@ -1452,11 +1452,15 @@ function HomeownerCategoryModulePage() {
                               <div>
                                 <h3 className="uploader-title">Upload product</h3>
                                 <p className="muted small">
-                                {activeSubCategory?.label ?? ""}{" "}
-                                {activeSubCategoryId !== "room_door" && activeFrontElevation?.label
-                                  ? `· ${activeFrontElevation.label} `
-                                  : ""}
-                                · {activeStyle.label}
+                                  {[
+                                    activeSubCategory?.label,
+                                    activeSubCategoryId !== "room_door"
+                                      ? activeFrontElevation?.label
+                                      : null,
+                                    activeStyle?.label,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
                                 </p>
                               </div>
                               <button
@@ -1499,7 +1503,7 @@ function HomeownerCategoryModulePage() {
                                       }
                                     }}
                                   />
-                                  <button type="button" className="btn btn-ghost" onClick={addExtraTag}>
+                                  <button type="button" className="btn btn-outline" onClick={addExtraTag}>
                                     Add
                                   </button>
                                 </div>
@@ -1543,10 +1547,8 @@ function HomeownerCategoryModulePage() {
                                       }}
                                     />
                                   </div>
-                                  <div style={{ marginTop: 10 }}>
-                                    <div className="muted small" style={{ fontWeight: 700, marginBottom: 6 }}>
-                                      Or paste image link
-                                    </div>
+                                  <div className="photo-link-section">
+                                    <div className="photo-link-heading">Or paste image link</div>
                                     <div className="tag-row">
                                       <input
                                         type="url"
@@ -1560,7 +1562,7 @@ function HomeownerCategoryModulePage() {
                                           }
                                         }}
                                       />
-                                      <button type="button" className="btn btn-ghost" onClick={addImageUrl} disabled={uploading}>
+                                      <button type="button" className="btn btn-outline" onClick={addImageUrl} disabled={uploading}>
                                         Add link
                                       </button>
                                     </div>
@@ -2023,7 +2025,9 @@ function HomeownerCategoryModulePage() {
                             <div>
                               <h3 className="uploader-title">Upload product</h3>
                               <p className="muted small">
-                                {activeFrontElevation?.label ?? ""} · {activeStyle.label}
+                                {[activeFrontElevation?.label, activeStyle?.label]
+                                  .filter(Boolean)
+                                  .join(" · ")}
                               </p>
                             </div>
                             <button
@@ -2066,7 +2070,7 @@ function HomeownerCategoryModulePage() {
                                     }
                                   }}
                                 />
-                                <button type="button" className="btn btn-ghost" onClick={addExtraTag}>
+                                <button type="button" className="btn btn-outline" onClick={addExtraTag}>
                                   Add
                                 </button>
                               </div>
@@ -2602,7 +2606,7 @@ function HomeownerCategoryModulePage() {
                               }
                             }}
                           />
-                          <button type="button" className="btn btn-ghost" onClick={addExtraTag}>
+                          <button type="button" className="btn btn-outline" onClick={addExtraTag}>
                             Add
                           </button>
                         </div>
@@ -3158,7 +3162,7 @@ function HomeownerCategoryModulePage() {
                                   }
                                 }}
                               />
-                              <button type="button" className="btn btn-ghost" onClick={addExtraTag}>
+                              <button type="button" className="btn btn-outline" onClick={addExtraTag}>
                                 Add
                               </button>
                             </div>
@@ -3435,8 +3439,9 @@ function HomeownerCategoryModulePage() {
                           <div>
                             <h3 className="uploader-title">Upload product</h3>
                             <p className="muted small">
-                              {activeSubCategory.label}
-                              {activeStyle ? ` · ${activeStyle.label}` : ""}
+                              {[activeSubCategory.label, activeStyle?.label]
+                                .filter(Boolean)
+                                .join(" · ")}
                             </p>
                           </div>
                           <button
@@ -3479,7 +3484,7 @@ function HomeownerCategoryModulePage() {
                               }
                             }}
                           />
-                          <button type="button" className="btn btn-ghost" onClick={addExtraTag}>
+                          <button type="button" className="btn btn-outline" onClick={addExtraTag}>
                             Add
                           </button>
                         </div>
@@ -3933,7 +3938,7 @@ function HomeownerCategoryModulePage() {
                           }
                         }}
                       />
-                      <button type="button" className="btn btn-ghost" onClick={addExtraTag}>
+                      <button type="button" className="btn btn-outline" onClick={addExtraTag}>
                         Add
                       </button>
                     </div>
