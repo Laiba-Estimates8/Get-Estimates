@@ -201,7 +201,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                               label: 'New Password',
                               icon: Icons.vpn_key_outlined,
                               controller: _newPasswordController,
-                              hintText: '***********',
+                              hintText: 'new password',
                               obscureText: _obscureNew,
                               suffix: IconButton(
                                 onPressed: () {
@@ -223,7 +223,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                               label: 'Retype your new password',
                               icon: Icons.vpn_key_outlined,
                               controller: _retypePasswordController,
-                              hintText: 'password',
+                              hintText: 'new password',
                               obscureText: _obscureRetype,
                               suffix: IconButton(
                                 onPressed: () {
