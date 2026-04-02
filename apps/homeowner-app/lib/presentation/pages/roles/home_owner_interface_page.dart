@@ -1384,46 +1384,11 @@ class _EstimatorCardState extends State<_EstimatorCard> {
   }
 
   Widget _buildCarouselCard(ResponsivePageData data, String imageAsset) {
-    return Container(
-      margin: EdgeInsets.symmetric(horizontal: data.sx(6)),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(data.sr(20)),
-        border: Border.all(color: const Color(0x220F172A), width: 1),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0x22000000),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(data.sr(20)),
-        child: _loadedFromGallery
-            ? Image.network(
-                imageAsset,
-                fit: BoxFit.cover,
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) return child;
-                  return Container(
-                    color: const Color(0xFFF2F4F3),
-                    child: const Center(
-                      child: CircularProgressIndicator(
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          Color(0xFF4B8F6F),
-                        ),
-                      ),
-                    ),
-                  );
-                },
-                errorBuilder: (context, error, stackTrace) {
-                  final fallback =
-                      _fallbackSlides[_random.nextInt(_fallbackSlides.length)];
-                  return Image.asset(fallback, fit: BoxFit.cover);
-                },
-              )
-            : Image.asset(imageAsset, fit: BoxFit.cover),
-      ),
+    return _CarouselCardItem(
+      data: data,
+      imageAsset: imageAsset,
+      isNetwork: _loadedFromGallery,
+      fallbackSlides: _fallbackSlides,
     );
   }
 
@@ -1465,6 +1430,79 @@ class _EstimatorCardState extends State<_EstimatorCard> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class _CarouselCardItem extends StatefulWidget {
+  const _CarouselCardItem({
+    required this.data,
+    required this.imageAsset,
+    required this.isNetwork,
+    required this.fallbackSlides,
+  });
+
+  final ResponsivePageData data;
+  final String imageAsset;
+  final bool isNetwork;
+  final List<String> fallbackSlides;
+
+  @override
+  State<_CarouselCardItem> createState() => _CarouselCardItemState();
+}
+
+class _CarouselCardItemState extends State<_CarouselCardItem>
+    with AutomaticKeepAliveClientMixin {
+  @override
+  bool get wantKeepAlive => true;
+
+  @override
+  Widget build(BuildContext context) {
+    super.build(context);
+    final data = widget.data;
+
+    return Container(
+      margin: EdgeInsets.symmetric(horizontal: data.sx(6)),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(data.sr(20)),
+        border: Border.all(color: const Color(0x220F172A), width: 1),
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x22000000),
+            blurRadius: 14,
+            offset: Offset(0, 6),
+          ),
+        ],
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(data.sr(20)),
+        child: widget.isNetwork
+            ? Image.network(
+                widget.imageAsset,
+                fit: BoxFit.cover,
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) return child;
+                  return Container(
+                    color: const Color(0xFFF2F4F3),
+                    child: const Center(
+                      child: CircularProgressIndicator(
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          Color(0xFF4B8F6F),
+                        ),
+                      ),
+                    ),
+                  );
+                },
+                errorBuilder: (context, error, stackTrace) {
+                  final fallback =
+                      widget.fallbackSlides[Random().nextInt(
+                        widget.fallbackSlides.length,
+                      )];
+                  return Image.asset(fallback, fit: BoxFit.cover);
+                },
+              )
+            : Image.asset(widget.imageAsset, fit: BoxFit.cover),
       ),
     );
   }
