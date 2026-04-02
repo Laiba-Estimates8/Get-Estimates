@@ -720,8 +720,9 @@ class _HeroSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final heroHeight = data.sy(286).clamp(252.0, 298.0);
 
-    return SizedBox(
+    return Container(
       height: heroHeight,
+      color: const Color(0xFFF2F4F3),
       child: Stack(
         children: [
           Positioned(
