@@ -90,13 +90,6 @@ class HomeOwnerInterfacePage extends StatelessWidget {
 
         return Stack(
           children: [
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              height: expandedHeight,
-              child: _HeroSection(data: data),
-            ),
             NestedScrollView(
               headerSliverBuilder: (context, innerBoxIsScrolled) => [
                 SliverOverlapAbsorber(
@@ -109,6 +102,7 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                       maxHeight: expandedHeight,
                       minHeight: collapsedHeight,
                       radius: data.sr(24),
+                      data: data,
                     ),
                   ),
                 ),
@@ -613,11 +607,13 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.maxHeight,
     required this.minHeight,
     required this.radius,
+    required this.data,
   });
 
   final double maxHeight;
   final double minHeight;
   final double radius;
+  final ResponsivePageData data;
 
   @override
   double get maxExtent => maxHeight;
@@ -629,7 +625,8 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(covariant _HeaderDelegate oldDelegate) {
     return maxHeight != oldDelegate.maxHeight ||
         minHeight != oldDelegate.minHeight ||
-        radius != oldDelegate.radius;
+        radius != oldDelegate.radius ||
+        data != oldDelegate.data;
   }
 
   @override
@@ -642,7 +639,15 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
 
     return Stack(
       fit: StackFit.expand,
+      clipBehavior: Clip.hardEdge,
       children: [
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: maxHeight,
+          child: _HeroSection(data: data),
+        ),
         if (arrowOpacity > 0)
           Positioned(
             bottom: radius + 4,
@@ -853,7 +858,7 @@ class _HeroSection extends StatelessWidget {
                                   ? const Color(
                                       0xFF4B8F6F,
                                     ) // AppColors.primaryGrStart
-                                  : const Color(0xFF686868),
+                                  : const Color(0x2E2D2DFF),
                               size: data.sr(20).clamp(18.0, 22.0),
                             ),
                             if (hasUnread)
