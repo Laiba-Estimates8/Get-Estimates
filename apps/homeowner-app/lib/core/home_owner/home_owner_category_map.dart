@@ -51,12 +51,19 @@ class HomeOwnerCategoryMap {
     label: 'Space Designer',
     svgAsset: 'assets/images/home_owner_space_designer_icon.svg',
   );
+  static const ceilingsMain = HomeOwnerCategoryItem(
+    id: 'ceilings',
+    label: 'Ceilings',
+    svgAsset:
+        'assets/images/home_owner_space_designer_icon.svg', // using placeholder
+  );
 
   static const mainCategories = <HomeOwnerCategoryItem>[
     doorsAndGateMain,
     windowsMain,
     safetyGrillsMain,
     wardrobePanelsMain,
+    ceilingsMain,
     spaceDesignerMain,
   ];
 

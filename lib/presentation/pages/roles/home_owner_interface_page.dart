@@ -769,33 +769,22 @@ class _QuickTabsState extends State<_QuickTabs> {
     });
 
     if (isTablet) {
-      return SizedBox(
-        height: data.sy(106).clamp(96.0, 120.0),
-        child: Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: List.generate(tabs.length, (index) {
-              return Padding(
-                padding: EdgeInsets.only(
-                  right: index == tabs.length - 1 ? 0 : tabGap,
-                ),
-                child: tabs[index],
-              );
-            }),
-          ),
+      return Center(
+        child: Wrap(
+          spacing: tabGap,
+          runSpacing: tabGap,
+          alignment: WrapAlignment.center,
+          children: tabs,
         ),
       );
     }
 
-    return SizedBox(
-      height: data.sy(102).clamp(94.0, 114.0),
-      child: ListView.separated(
-        padding: EdgeInsets.zero,
-        scrollDirection: Axis.horizontal,
-        physics: const ClampingScrollPhysics(),
-        itemCount: tabsData.length,
-        separatorBuilder: (context, index) => const SizedBox.shrink(),
-        itemBuilder: (context, index) => tabs[index],
+    return Center(
+      child: Wrap(
+        spacing: tabGap,
+        runSpacing: data.sy(12).clamp(10.0, 14.0),
+        alignment: WrapAlignment.spaceBetween,
+        children: tabs,
       ),
     );
   }
