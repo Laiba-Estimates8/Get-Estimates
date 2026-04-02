@@ -917,7 +917,7 @@ class _HeroSection extends StatelessWidget {
                         ),
                       ),
                     ),
-                    SizedBox(height: data.sy(4)),
+                    SizedBox(height: data.sy(50).clamp(40.0, 65.0)),
                     Text(
                       'Trending designs of 2026',
                       style: TextStyle(
