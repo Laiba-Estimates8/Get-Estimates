@@ -313,13 +313,13 @@ class HomeOwnerProfilePage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _cardTitle(data, 'Settings'),
+          _cardTitle(data, 'Quick Sign In'),
           SizedBox(height: data.sy(16)),
           _rowItem(
             data: data,
-            icon: Icons.language,
-            title: 'Language',
-            subtitle: 'English',
+            icon: Icons.fingerprint,
+            title: 'Setup Biometric / FaceID',
+            subtitle: 'Enable quick sign in',
             trailing: Icons.chevron_right,
           ),
         ],
