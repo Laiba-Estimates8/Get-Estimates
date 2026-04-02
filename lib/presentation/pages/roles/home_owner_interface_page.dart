@@ -85,128 +85,132 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                   .clamp(540.0, 980.0)
                   .toDouble()
             : data.sx(311).clamp(280.0, 311.0);
+        final expandedHeight = data.sy(286).clamp(252.0, 298.0);
+        final collapsedHeight = data.sy(140).clamp(120.0, 150.0);
+
         return Stack(
           children: [
-            SingleChildScrollView(
-              physics: const ClampingScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                0,
-                0,
-                0,
-                bottomNavHeight + data.sy(16),
-              ),
-              child: ConstrainedBox(
-                constraints: BoxConstraints(
-                  minHeight: data.height - (bottomNavHeight + data.sy(16)),
-                ),
-                child: Stack(
-                  children: [
-                    _HeroSection(data: data),
-                    Positioned(
-                      top:
-                          data.sy(286).clamp(252.0, 298.0) -
-                          data.sr(24) -
-                          data.sy(30).clamp(28.0, 36.0),
-                      left: 0,
-                      right: 0,
-                      child: const Center(
-                        child: _AnimatedUpArrow(color: Colors.white),
-                      ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              height: expandedHeight,
+              child: _HeroSection(data: data),
+            ),
+            NestedScrollView(
+              headerSliverBuilder: (context, innerBoxIsScrolled) => [
+                SliverOverlapAbsorber(
+                  handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                    context,
+                  ),
+                  sliver: SliverPersistentHeader(
+                    pinned: true,
+                    delegate: _HeaderDelegate(
+                      maxHeight: expandedHeight,
+                      minHeight: collapsedHeight,
+                      radius: data.sr(24),
                     ),
-                    Positioned.fill(
-                      top: data.sy(286).clamp(252.0, 298.0) - data.sr(24),
-                      child: Container(
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.vertical(
-                            top: Radius.circular(data.sr(24)),
-                          ),
+                  ),
+                ),
+              ],
+              body: Builder(
+                builder: (context) {
+                  return CustomScrollView(
+                    slivers: [
+                      SliverOverlapInjector(
+                        handle: NestedScrollView.sliverOverlapAbsorberHandleFor(
+                          context,
                         ),
                       ),
-                    ),
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        SizedBox(
-                          height:
-                              data.sy(286).clamp(252.0, 298.0) - data.sr(24),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            contentHorizontalPadding,
-                            data.sy(8),
-                            contentHorizontalPadding,
-                            data.sy(24),
+                      SliverToBoxAdapter(
+                        child: ConstrainedBox(
+                          constraints: BoxConstraints(
+                            minHeight: data.height - collapsedHeight,
                           ),
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              _QuickTabs(
-                                data: data,
-                                onChanged: (index) async {
-                                  if (index != null) {
-                                    await _navigateFromQuickTab(context, index);
-                                  }
-                                },
-                              ),
-                              SizedBox(height: data.sy(26)),
-                              Align(
-                                alignment: Alignment.center,
-                                child: SizedBox(
-                                  width: estimatorWidth,
-                                  child: _EstimatorCard(
-                                    data: data,
-                                    isTablet: isTablet,
-                                  ),
+                          child: Container(
+                            decoration: const BoxDecoration(
+                              color: Colors.white,
+                            ),
+                            padding: EdgeInsets.fromLTRB(
+                              contentHorizontalPadding,
+                              data.sy(8),
+                              contentHorizontalPadding,
+                              bottomNavHeight + data.sy(16) + data.sy(24),
+                            ),
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                _QuickTabs(
+                                  data: data,
+                                  onChanged: (index) async {
+                                    if (index != null) {
+                                      await _navigateFromQuickTab(
+                                        context,
+                                        index,
+                                      );
+                                    }
+                                  },
                                 ),
-                              ),
-                              SizedBox(height: data.sy(14)),
-                              Row(
-                                children: [
-                                  Text(
-                                    'My Estimates',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: data.sp(18).clamp(14.0, 18.0),
-                                      color: const Color(0xFF101010),
+                                SizedBox(height: data.sy(26)),
+                                Align(
+                                  alignment: Alignment.center,
+                                  child: SizedBox(
+                                    width: estimatorWidth,
+                                    child: _EstimatorCard(
+                                      data: data,
+                                      isTablet: isTablet,
                                     ),
                                   ),
-                                  const Spacer(),
-                                  Text(
-                                    '6 Folders',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w400,
-                                      fontSize: data.sp(11).clamp(9.0, 11.0),
-                                      color: const Color(0xFF6B6B6B),
-                                    ),
-                                  ),
-                                ],
-                              ),
-                              SizedBox(height: data.sy(8)),
-                              ListView.separated(
-                                shrinkWrap: true,
-                                physics: const NeverScrollableScrollPhysics(),
-                                itemCount: _homeEstimates.length,
-                                separatorBuilder: (context, index) => SizedBox(
-                                  height: data.sy(10).clamp(8.0, 14.0),
                                 ),
-                                itemBuilder: (context, index) {
-                                  final item = _homeEstimates[index];
-                                  return _EstimateListTile(
-                                    data: data,
-                                    designId: item.designId,
-                                    title: item.title,
-                                    dateText: item.dateText,
-                                  );
-                                },
-                              ),
-                            ],
+                                SizedBox(height: data.sy(14)),
+                                Row(
+                                  children: [
+                                    Text(
+                                      'My Estimates',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: data.sp(18).clamp(14.0, 18.0),
+                                        color: const Color(0xFF101010),
+                                      ),
+                                    ),
+                                    const Spacer(),
+                                    Text(
+                                      '6 Folders',
+                                      style: TextStyle(
+                                        fontWeight: FontWeight.w400,
+                                        fontSize: data.sp(11).clamp(9.0, 11.0),
+                                        color: const Color(0xFF6B6B6B),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                SizedBox(height: data.sy(8)),
+                                ListView.separated(
+                                  shrinkWrap: true,
+                                  physics: const NeverScrollableScrollPhysics(),
+                                  itemCount: _homeEstimates.length,
+                                  separatorBuilder: (context, index) =>
+                                      SizedBox(
+                                        height: data.sy(10).clamp(8.0, 14.0),
+                                      ),
+                                  itemBuilder: (context, index) {
+                                    final item = _homeEstimates[index];
+                                    return _EstimateListTile(
+                                      data: data,
+                                      designId: item.designId,
+                                      title: item.title,
+                                      dateText: item.dateText,
+                                    );
+                                  },
+                                ),
+                              ],
+                            ),
                           ),
                         ),
-                      ],
-                    ),
-                  ],
-                ),
+                      ),
+                    ],
+                  );
+                },
               ),
             ),
             Positioned(
@@ -602,6 +606,68 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
       );
     },
   ).whenComplete(allowDropdownInteraction.dispose);
+}
+
+class _HeaderDelegate extends SliverPersistentHeaderDelegate {
+  _HeaderDelegate({
+    required this.maxHeight,
+    required this.minHeight,
+    required this.radius,
+  });
+
+  final double maxHeight;
+  final double minHeight;
+  final double radius;
+
+  @override
+  double get maxExtent => maxHeight;
+
+  @override
+  double get minExtent => minHeight;
+
+  @override
+  bool shouldRebuild(covariant _HeaderDelegate oldDelegate) {
+    return maxHeight != oldDelegate.maxHeight ||
+        minHeight != oldDelegate.minHeight ||
+        radius != oldDelegate.radius;
+  }
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) {
+    final arrowOpacity = (1.0 - (shrinkOffset / 30)).clamp(0.0, 1.0);
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        if (arrowOpacity > 0)
+          Positioned(
+            bottom: radius + 4,
+            left: 0,
+            right: 0,
+            child: Opacity(
+              opacity: arrowOpacity,
+              child: const Center(child: _AnimatedUpArrow(color: Colors.white)),
+            ),
+          ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: radius,
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
 }
 
 class _AnimatedUpArrow extends StatefulWidget {
