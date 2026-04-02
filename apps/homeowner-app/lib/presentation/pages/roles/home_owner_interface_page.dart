@@ -613,6 +613,8 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
+    // Prevent shrinkOffset from overflowing when user scrolls past the pinned header min height
+    final currentHeight = max(minExtent, maxExtent - shrinkOffset);
     final arrowOpacity = (1.0 - (shrinkOffset / 30)).clamp(0.0, 1.0);
 
     return Stack(
@@ -623,8 +625,14 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
           top: 0,
           left: 0,
           right: 0,
-          height: maxHeight,
-          child: _HeroSection(data: data),
+          bottom: 0,
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: Alignment.topCenter,
+              maxHeight: maxHeight,
+              child: _HeroSection(data: data),
+            ),
+          ),
         ),
         if (arrowOpacity > 0)
           Positioned(
@@ -640,7 +648,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
         Positioned(
           left: 0,
           right: 0,
-          top: maxHeight - shrinkOffset, // Bottom of current header layout
+          top: currentHeight, // Exactly below the current header height
           height: data.sy(40).clamp(20.0, 40.0), // The height of the fade
           child: IgnorePointer(
             child: Container(
