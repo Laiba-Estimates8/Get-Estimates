@@ -116,7 +116,9 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         SizedBox(
-                            height: data.sy(286).clamp(252.0, 298.0) - data.sr(24)),
+                          height:
+                              data.sy(286).clamp(252.0, 298.0) - data.sr(24),
+                        ),
                         Padding(
                           padding: EdgeInsets.fromLTRB(
                             contentHorizontalPadding,
@@ -128,71 +130,74 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               _QuickTabs(
-                          data: data,
-                          onChanged: (index) async {
-                            if (index != null) {
-                              await _navigateFromQuickTab(context, index);
-                            }
-                          },
-                        ),
-                        SizedBox(height: data.sy(26)),
-                        Align(
-                          alignment: Alignment.center,
-                          child: SizedBox(
-                            width: estimatorWidth,
-                            child: _EstimatorCard(
-                              data: data,
-                              isTablet: isTablet,
-                            ),
+                                data: data,
+                                onChanged: (index) async {
+                                  if (index != null) {
+                                    await _navigateFromQuickTab(context, index);
+                                  }
+                                },
+                              ),
+                              SizedBox(height: data.sy(26)),
+                              Align(
+                                alignment: Alignment.center,
+                                child: SizedBox(
+                                  width: estimatorWidth,
+                                  child: _EstimatorCard(
+                                    data: data,
+                                    isTablet: isTablet,
+                                  ),
+                                ),
+                              ),
+                              SizedBox(height: data.sy(14)),
+                              Row(
+                                children: [
+                                  Text(
+                                    'My Estimates',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w600,
+                                      fontSize: data.sp(18).clamp(14.0, 18.0),
+                                      color: const Color(0xFF101010),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  Text(
+                                    '6 Folders',
+                                    style: TextStyle(
+                                      fontWeight: FontWeight.w400,
+                                      fontSize: data.sp(11).clamp(9.0, 11.0),
+                                      color: const Color(0xFF6B6B6B),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                              SizedBox(height: data.sy(8)),
+                              ListView.separated(
+                                shrinkWrap: true,
+                                physics: const NeverScrollableScrollPhysics(),
+                                itemCount: _homeEstimates.length,
+                                separatorBuilder: (context, index) => SizedBox(
+                                  height: data.sy(10).clamp(8.0, 14.0),
+                                ),
+                                itemBuilder: (context, index) {
+                                  final item = _homeEstimates[index];
+                                  return _EstimateListTile(
+                                    data: data,
+                                    designId: item.designId,
+                                    title: item.title,
+                                    dateText: item.dateText,
+                                  );
+                                },
+                              ),
+                            ],
                           ),
-                        ),
-                        SizedBox(height: data.sy(14)),
-                        Row(
-                          children: [
-                            Text(
-                              'My Estimates',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w600,
-                                fontSize: data.sp(18).clamp(14.0, 18.0),
-                                color: const Color(0xFF101010),
-                              ),
-                            ),
-                            const Spacer(),
-                            Text(
-                              '6 Folders',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w400,
-                                fontSize: data.sp(11).clamp(9.0, 11.0),
-                                color: const Color(0xFF6B6B6B),
-                              ),
-                            ),
-                          ],
-                        ),
-                        SizedBox(height: data.sy(8)),
-                        ListView.separated(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: _homeEstimates.length,
-                          separatorBuilder: (context, index) =>
-                              SizedBox(height: data.sy(10).clamp(8.0, 14.0)),
-                          itemBuilder: (context, index) {
-                            final item = _homeEstimates[index];
-                            return _EstimateListTile(
-                              data: data,
-                              designId: item.designId,
-                              title: item.title,
-                              dateText: item.dateText,
-                            );
-                          },
                         ),
                       ],
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
-          ),
-          Positioned(
+            Positioned(
               left: 0,
               right: 0,
               bottom: 0,
@@ -594,7 +599,6 @@ class _HeroSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isTablet = data.width >= 700;
     final heroHeight = data.sy(286).clamp(252.0, 298.0);
     final logoWidth = data.sx(152).clamp(128.0, 152.0).roundToDouble();
     final logoHeight = data.sy(49).clamp(42.0, 49.0).roundToDouble();
@@ -884,78 +888,70 @@ class _TabChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: data.sx(98).clamp(92.0, 106.0),
-      child: Column(
-        children: [
-          InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(data.sr(12)),
-            child: Container(
-              width: data.sx(83).clamp(83.0, 83.0),
-              height: data.sy(60).clamp(60.0, 60.0),
-              decoration: BoxDecoration(
-                color: selected ? null : Colors.white,
-                gradient: selected ? AppColors.primaryGrGradient : null,
-                borderRadius: BorderRadius.circular(data.sr(12)),
-                border: Border.all(color: const Color(0xFFE0E3E1)),
-              ),
-              child: Center(
-                child: SizedBox(
-                  width: data.sr(34).clamp(28.0, 34.0),
-                  height: data.sr(34).clamp(28.0, 34.0),
-                  child: pngAsset != null
-                      ? Image.asset(
-                          pngAsset!,
-                          fit: BoxFit.contain,
-                          color: selected
-                              ? Colors.white
-                              : const Color(0xFF4B8F6F),
-                          colorBlendMode: BlendMode.srcIn,
-                          errorBuilder: (context, error, stackTrace) {
-                            return SvgPicture.asset(
-                              svgAsset,
-                              fit: BoxFit.contain,
-                              colorFilter: ColorFilter.mode(
-                                selected
-                                    ? Colors.white
-                                    : const Color(0xFF4B8F6F),
-                                BlendMode.srcIn,
-                              ),
-                            );
-                          },
-                        )
-                      : SvgPicture.asset(
+    final size = data.sx(98).clamp(92.0, 106.0);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(data.sr(16)),
+      child: Container(
+        width: size,
+        height: size,
+        decoration: BoxDecoration(
+          color: selected ? null : const Color(0xFFF0F5F3),
+          gradient: selected ? AppColors.primaryGrGradient : null,
+          borderRadius: BorderRadius.circular(data.sr(16)),
+          border: selected ? null : Border.all(color: const Color(0xFFE0E3E1)),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            SizedBox(
+              width: data.sr(34).clamp(28.0, 34.0),
+              height: data.sr(34).clamp(28.0, 34.0),
+              child: pngAsset != null
+                  ? Image.asset(
+                      pngAsset!,
+                      fit: BoxFit.contain,
+                      color: selected ? Colors.white : const Color(0xFF4B8F6F),
+                      colorBlendMode: BlendMode.srcIn,
+                      errorBuilder: (context, error, stackTrace) {
+                        return SvgPicture.asset(
                           svgAsset,
                           fit: BoxFit.contain,
                           colorFilter: ColorFilter.mode(
                             selected ? Colors.white : const Color(0xFF4B8F6F),
                             BlendMode.srcIn,
                           ),
-                        ),
-                ),
-              ),
+                        );
+                      },
+                    )
+                  : SvgPicture.asset(
+                      svgAsset,
+                      fit: BoxFit.contain,
+                      colorFilter: ColorFilter.mode(
+                        selected ? Colors.white : const Color(0xFF4B8F6F),
+                        BlendMode.srcIn,
+                      ),
+                    ),
             ),
-          ),
-          SizedBox(height: data.sy(6)),
-          SizedBox(
-            height: data.sy(28).clamp(24.0, 32.0),
-            child: Center(
+            SizedBox(height: data.sy(8)),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: data.sx(4)),
               child: Text(
                 label,
                 maxLines: 2,
                 softWrap: true,
                 overflow: TextOverflow.visible,
                 style: TextStyle(
-                  color: const Color(0xFF202020),
+                  color: selected ? Colors.white : const Color(0xFF202020),
                   fontSize: data.sp(10).clamp(9.0, 11.0),
                   fontWeight: FontWeight.w500,
+                  height: 1.1,
                 ),
                 textAlign: TextAlign.center,
               ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
