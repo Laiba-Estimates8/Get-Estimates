@@ -771,9 +771,7 @@ class _HeroSection extends StatelessWidget {
                           clipBehavior: Clip.none,
                           children: [
                             Icon(
-                              hasUnread
-                                  ? Icons.notifications
-                                  : Icons.notifications_none,
+                              Icons.notifications,
                               color: hasUnread
                                   ? const Color(
                                       0xFF4B8F6F,
