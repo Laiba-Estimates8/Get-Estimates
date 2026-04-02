@@ -773,7 +773,7 @@ class _HeroSection extends StatelessWidget {
                       ).pushNamed(AppRouter.homeOwnerNotification),
                       borderRadius: BorderRadius.circular(data.sr(24)),
                       child: Container(
-                        padding: EdgeInsets.all(data.sr(8)),
+                        padding: EdgeInsets.all(data.sr(6)),
                         decoration: const BoxDecoration(
                           color: Colors.white,
                           shape: BoxShape.circle,
@@ -787,16 +787,16 @@ class _HeroSection extends StatelessWidget {
                                   ? const Color(
                                       0xFF4B8F6F,
                                     ) // AppColors.primaryGrStart
-                                  : Colors.black,
-                              size: data.sr(24).clamp(20.0, 26.0),
+                                  : const Color(0xFFCCCCCC),
+                              size: data.sr(20).clamp(18.0, 22.0),
                             ),
                             if (hasUnread)
                               Positioned(
-                                right: data.sr(2),
-                                top: data.sr(2),
+                                right: 0,
+                                top: 0,
                                 child: Container(
-                                  width: data.sr(8).clamp(6.0, 10.0),
-                                  height: data.sr(8).clamp(6.0, 10.0),
+                                  width: data.sr(7).clamp(5.0, 9.0),
+                                  height: data.sr(7).clamp(5.0, 9.0),
                                   decoration: BoxDecoration(
                                     color: Colors.red,
                                     shape: BoxShape.circle,
