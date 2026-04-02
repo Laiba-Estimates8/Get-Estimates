@@ -866,55 +866,76 @@ class _HeroSection extends StatelessWidget {
             left: data.sx(60).clamp(36.0, 64.0),
             right: data.sx(32).clamp(20.0, 36.0),
             top: data.sy(94).clamp(80.0, 106.0),
-            height: data.sy(34).clamp(28.0, 34.0),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: StreamBuilder<DocumentSnapshot>(
-                stream: FirebaseAuth.instance.currentUser != null
-                    ? FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(FirebaseAuth.instance.currentUser!.uid)
-                          .snapshots()
-                    : null,
-                builder: (context, snapshot) {
-                  String name = 'User';
-                  if (snapshot.hasData && snapshot.data!.exists) {
-                    final data = snapshot.data!.data() as Map<String, dynamic>?;
-                    if (data != null) {
-                      name =
-                          data['fullName'] ??
-                          data['name'] ??
-                          data['firstName'] ??
-                          'User';
-                    }
-                  } else if (FirebaseAuth.instance.currentUser?.displayName !=
-                          null &&
-                      FirebaseAuth
-                          .instance
-                          .currentUser!
-                          .displayName!
-                          .isNotEmpty) {
-                    name = FirebaseAuth.instance.currentUser!.displayName!;
+            child: StreamBuilder<DocumentSnapshot>(
+              stream: FirebaseAuth.instance.currentUser != null
+                  ? FirebaseFirestore.instance
+                        .collection('users')
+                        .doc(FirebaseAuth.instance.currentUser!.uid)
+                        .snapshots()
+                  : null,
+              builder: (context, snapshot) {
+                String name = 'User';
+                if (snapshot.hasData && snapshot.data!.exists) {
+                  final data = snapshot.data!.data() as Map<String, dynamic>?;
+                  if (data != null) {
+                    name =
+                        data['fullName'] ??
+                        data['name'] ??
+                        data['firstName'] ??
+                        'User';
                   }
+                } else if (FirebaseAuth.instance.currentUser?.displayName !=
+                        null &&
+                    FirebaseAuth
+                        .instance
+                        .currentUser!
+                        .displayName!
+                        .isNotEmpty) {
+                  name = FirebaseAuth.instance.currentUser!.displayName!;
+                }
 
-                  return _DelayedTypingGreeting(
-                    name: name,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: data.sp(33).clamp(22.0, 33.0),
-                      shadows: const [
-                        Shadow(
-                          color: Color(0x29000000),
-                          blurRadius: 10,
-                          offset: Offset(0, 4),
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: _DelayedTypingGreeting(
+                        name: name,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: data.sp(33).clamp(22.0, 33.0),
+                          shadows: const [
+                            Shadow(
+                              color: Color(0x29000000),
+                              blurRadius: 10,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
                         ),
-                      ],
+                      ),
                     ),
-                  );
-                },
-              ),
+                    SizedBox(height: data.sy(2)),
+                    Text(
+                      'Trending designs of 2026',
+                      style: TextStyle(
+                        fontFamily: 'joining writing',
+                        color: Colors.white,
+                        fontSize: data.sp(22).clamp(18.0, 24.0),
+                        shadows: const [
+                          Shadow(
+                            color: Color(0x29000000),
+                            blurRadius: 10,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
             ),
           ),
         ],
