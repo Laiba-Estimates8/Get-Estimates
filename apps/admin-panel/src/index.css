@@ -353,16 +353,28 @@
     box-shadow: none !important;
   }
 
-  /* Pencil (✎) mirrored to match requested orientation — all category option edit buttons. */
+  /*
+   * Pencil (✎) horizontal flip — apply to .opt-edit-glyph / .admin-edit-glyph only
+   * (flipping the whole .opt-edit broke mirroring on some absolutely positioned tiles).
+   */
   .opt-edit {
     @apply absolute right-2 top-2 z-[5] inline-flex h-8 w-8 items-center justify-center rounded-lg border text-xs font-semibold shadow-md transition;
     border-color: var(--admin-border);
     background: rgba(255, 255, 255, 0.94);
     color: var(--admin-text);
-    transform: scaleX(-1);
   }
 
   .opt-edit:hover {
     background: rgba(30, 111, 159, 0.08);
+  }
+
+  .opt-edit-glyph,
+  .admin-edit-glyph {
+    display: inline-block;
+    transform: scaleX(-1);
+  }
+
+  .admin-edit-glyph--with-label {
+    @apply mr-1.5 inline-flex items-center;
   }
 }

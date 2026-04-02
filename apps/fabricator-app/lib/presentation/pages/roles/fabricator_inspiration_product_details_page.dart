@@ -182,9 +182,8 @@ class _FabricatorInspirationProductDetailsPageState
                     return const ColoredBox(color: Color(0xFFE5E7EB));
                   }
                   return Image.network(
-,
+                    _galleryImages[index],
                     fit: BoxFit.cover,
-                    ),
                     errorBuilder: (context, error, stackTrace) =>
                         const ColoredBox(color: Color(0xFFE5E7EB)),
                   );
@@ -684,10 +683,9 @@ class _FullScreenImageGalleryState extends State<_FullScreenImageGallery> {
                     minScale: 1,
                     maxScale: 4,
                     child: Image.network(
-,
+                      widget.images[index],
                       fit: BoxFit.contain,
                       width: double.infinity,
-                      ),
                       errorBuilder: (context, error, stackTrace) =>
                           const ColoredBox(color: Color(0xFFE5E7EB)),
                     ),

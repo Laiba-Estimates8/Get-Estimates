@@ -185,6 +185,9 @@ function RegisteredUsersPage() {
                           onClick={() => openEdit(row)}
                           disabled={savingUid === uid}
                         >
+                          <span className="admin-edit-glyph admin-edit-glyph--with-label" aria-hidden>
+                            ✎
+                          </span>
                           Edit
                         </button>
                         <button

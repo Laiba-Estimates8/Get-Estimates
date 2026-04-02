@@ -1350,7 +1350,7 @@ function HomeownerCategoryModulePage() {
                                     })
                                   }
                                 >
-                                  ✎
+                                  <span className="opt-edit-glyph" aria-hidden>✎</span>
                                 </button>
                               ) : null}
                             </div>
@@ -1439,7 +1439,7 @@ function HomeownerCategoryModulePage() {
                                     })
                                   }
                                 >
-                                  ✎
+                                  <span className="opt-edit-glyph" aria-hidden>✎</span>
                                 </button>
                               ) : null}
                             </div>
@@ -1923,7 +1923,7 @@ function HomeownerCategoryModulePage() {
                               })
                             }
                           >
-                            ✎
+                            <span className="opt-edit-glyph" aria-hidden>✎</span>
                           </button>
                         ) : null}
                       </div>
@@ -2010,7 +2010,7 @@ function HomeownerCategoryModulePage() {
                                   })
                                 }
                               >
-                                ✎
+                                <span className="opt-edit-glyph" aria-hidden>✎</span>
                               </button>
                             ) : null}
                           </div>
@@ -2998,7 +2998,7 @@ function HomeownerCategoryModulePage() {
                                     })
                                   }
                                 >
-                                  ✎
+                                  <span className="opt-edit-glyph" aria-hidden>✎</span>
                                 </button>
                               ) : null}
                             </div>
@@ -3878,7 +3878,7 @@ function HomeownerCategoryModulePage() {
                               })
                             }
                           >
-                            ✎
+                            <span className="opt-edit-glyph" aria-hidden>✎</span>
                           </button>
                         ) : null}
                       </div>

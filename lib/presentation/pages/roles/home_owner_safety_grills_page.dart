@@ -117,7 +117,7 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
     final url = style.imageUrl;
     if (url != null && url.isNotEmpty) {
       return Image.network(
-,
+        url,
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,

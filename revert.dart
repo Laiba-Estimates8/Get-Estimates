@@ -15,7 +15,7 @@ void main() {
 
     content = content.replaceAllMapped(
       RegExp(r'CachedNetworkImage\(\s*imageUrl:\s*([^,]+),'),
-      (m) => 'Image.network(\n\,',
+      (m) => 'Image.network(\n,',
     );
 
     content = content.replaceAll(

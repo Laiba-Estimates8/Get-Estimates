@@ -1176,7 +1176,7 @@ class _EstimatorCardState extends State<_EstimatorCard> {
         borderRadius: BorderRadius.circular(data.sr(20)),
         child: _loadedFromGallery
             ? Image.network(
-,
+                imageAsset,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) {
                   final fallback =

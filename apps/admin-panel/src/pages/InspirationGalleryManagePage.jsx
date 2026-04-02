@@ -441,6 +441,9 @@ function InspirationGalleryManagePage() {
                     className="btn btn-outline flex-1 transition-colors duration-150 hover:border-[var(--admin-accent)]/50 hover:bg-[rgba(30,111,159,0.08)] active:scale-[0.99]"
                     onClick={() => openEdit(row)}
                   >
+                    <span className="admin-edit-glyph admin-edit-glyph--with-label" aria-hidden>
+                      ✎
+                    </span>
                     Edit
                   </button>
                   <button

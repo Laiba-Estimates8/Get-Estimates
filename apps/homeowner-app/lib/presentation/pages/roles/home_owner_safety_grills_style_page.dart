@@ -99,7 +99,7 @@ class _HomeOwnerSafetyGrillsStylePageState
     final url = style.imageUrl;
     if (url != null && url.isNotEmpty) {
       return Image.network(
-,
+        url,
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,

@@ -1498,9 +1498,8 @@ class _GalleryCard extends StatelessWidget {
             if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
               Positioned.fill(
                 child: Image.network(
-,
+                  item.imageUrl!,
                   fit: BoxFit.cover,
-                  ),
                   errorBuilder: (context, error, stackTrace) =>
                       const ColoredBox(color: Color(0xFFE5E7EB)),
                 ),

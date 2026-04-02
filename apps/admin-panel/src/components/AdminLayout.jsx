@@ -307,7 +307,7 @@ function UsersGroupIcon() {
 function LogOffIcon() {
   return (
     <svg
-      className="h-5 w-5"
+      className="h-5 w-5 shrink-0 text-inherit"
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -524,12 +524,12 @@ function AdminLayout({ user }) {
 
           <div className={`mt-auto grid gap-3 ${isCollapsed ? "min-w-0" : ""}`}>
             <button
-              className={`btn btn-ghost w-full justify-start ${isCollapsed ? "px-2" : ""}`}
+              className={`flex w-full items-center gap-2 rounded-xl border border-red-800/25 bg-red-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 active:scale-[0.99] ${isCollapsed ? "justify-start px-2" : "justify-start"}`}
               type="button"
               onClick={onSignOut}
             >
               <LogOffIcon />
-              <span className={`${isCollapsed ? "sr-only" : "block"}`}>Sign Out</span>
+              <span className={isCollapsed ? "sr-only" : "block"}>Sign Out</span>
             </button>
 
             <div className={`${isCollapsed ? "hidden" : "block"} rounded-xl border border-[var(--admin-border)] bg-white/80 px-3 py-2`}>
