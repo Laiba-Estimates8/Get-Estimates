@@ -6,7 +6,7 @@
     "get-estimates-pk": {
       "hosting": {
         "website": [
-          "get-estimates-pk"
+          "get-estimates-website"
         ],
         "admin": [
           "get-estimates-admin"

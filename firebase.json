@@ -20,7 +20,7 @@
   },
   "hosting": [
     {
-      "site": "get-estimates-pk",
+      "target": "website",
       "public": "apps/website/dist",
       "ignore": [
         "firebase.json",
