@@ -981,7 +981,9 @@ class _DelayedTypingGreetingState extends State<_DelayedTypingGreeting>
       if (!mounted) return;
       if (_visibleChars >= text.length) {
         timer.cancel();
-        _waveController.repeat(reverse: true);
+        _waveController.forward().then((_) {
+          if (mounted) _waveController.reverse();
+        });
         return;
       }
       setState(() {
