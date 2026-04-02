@@ -73,7 +73,7 @@ class HomeOwnerInterfacePage extends StatelessWidget {
       designWidth: _designWidth,
       designHeight: _designHeight,
       backgroundColor: const Color(0xFFF2F4F3),
-      statusBarForegroundColor: Colors.black,
+      statusBarForegroundColor: Colors.white,
       builder: (context, data) {
         final isTablet = data.width >= 700;
         final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
@@ -662,7 +662,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
             right: 0,
             child: Opacity(
               opacity: arrowOpacity,
-              child: const Center(child: _AnimatedUpArrow(color: Color(0xFF2E2D2D))),
+              child: const Center(child: _AnimatedUpArrow(color: Colors.white)),
             ),
           ),
         Positioned(
@@ -746,16 +746,32 @@ class _HeroSection extends StatelessWidget {
       height: heroHeight,
       decoration: const BoxDecoration(
         gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0xFFF2F4F3),
-            Color(0x00F2F4F3),
-          ],
+          begin: Alignment.centerLeft,
+          end: Alignment.centerRight,
+          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
         ),
       ),
       child: Stack(
         children: [
+          Positioned(
+            top: data.sy(-8),
+            left: 0,
+            child: Container(
+              width: data.width,
+              height: data.sy(445),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  stops: [0.1105, 1],
+                  colors: [
+                    Color.fromRGBO(0, 0, 0, 0.5),
+                    Color.fromRGBO(0, 0, 0, 0),
+                  ],
+                ),
+              ),
+            ),
+          ),
           Positioned(
             left: data.sx(21).clamp(14.0, 24.0),
             top: data.sy(30).clamp(20.0, 38.0),
@@ -806,6 +822,13 @@ class _HeroSection extends StatelessWidget {
                     decoration: const BoxDecoration(
                       color: Color(0xFF4B8F6F),
                       shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color(0x1A000000),
+                          blurRadius: 8,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
                     ),
                     alignment: Alignment.center,
                     child: Text(
@@ -935,7 +958,7 @@ class _HeroSection extends StatelessWidget {
                   return _DelayedTypingGreeting(
                     name: name,
                     style: TextStyle(
-                      color: Colors.black,
+                      color: Colors.white,
                       fontWeight: FontWeight.w600,
                       fontSize: data.sp(33).clamp(22.0, 33.0),
                       shadows: const [
