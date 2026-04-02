@@ -11,8 +11,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-final ValueNotifier<int> _homeBannerIndex = ValueNotifier<int>(0);
-
 class HomeOwnerInterfacePage extends StatelessWidget {
   const HomeOwnerInterfacePage({super.key});
 
@@ -576,14 +574,7 @@ class _HeroSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isTablet = data.width >= 700;
-    final dotsHeight = data.sy(9).clamp(7.0, 9.0);
-    final sliderTop = data.sy(186).clamp(172.0, 198.0);
-    final sliderHeight = isTablet
-        ? data.sy(210).clamp(180.0, 250.0)
-        : data.sy(165).clamp(150.0, 176.0);
-    final sliderDotsTop = sliderTop + sliderHeight + data.sy(8);
-    final heroHeight =
-        sliderDotsTop + dotsHeight + (isTablet ? data.sy(24) : data.sy(8));
+    final heroHeight = data.sy(286).clamp(252.0, 298.0);
     final logoWidth = data.sx(152).clamp(128.0, 152.0).roundToDouble();
     final logoHeight = data.sy(49).clamp(42.0, 49.0).roundToDouble();
 
@@ -731,64 +722,6 @@ class _HeroSection extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: sliderTop + data.sy(14),
-            child: SizedBox(
-              height: isTablet
-                  ? data.sy(128).clamp(112.0, 150.0)
-                  : data.sy(92).clamp(82.0, 92.0),
-              child: Image.asset(
-                'assets/images/home_owner_banner_back_gradient.png',
-                fit: BoxFit.fill,
-              ),
-            ),
-          ),
-          Positioned(
-            left: (data.width - data.sx(311)) / 2,
-            top: sliderTop,
-            child: SizedBox(
-              width: data.sx(311),
-              height: sliderHeight,
-              child: _PromoBannerSlider(data: data),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: sliderDotsTop,
-            child: ValueListenableBuilder<int>(
-              valueListenable: _homeBannerIndex,
-              builder: (context, activeIndex, _) {
-                return SizedBox(
-                  width: data.sx(57).clamp(48.0, 57.0),
-                  height: data.sy(9).clamp(7.0, 9.0),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: List.generate(3, (index) {
-                      final isActive = index == activeIndex;
-                      return Padding(
-                        padding: EdgeInsets.only(
-                          right: index == 2 ? 0 : data.sx(15).clamp(10.0, 15.0),
-                        ),
-                        child: Container(
-                          width: data.sr(9).clamp(7.0, 9.0),
-                          height: data.sr(9).clamp(7.0, 9.0),
-                          decoration: BoxDecoration(
-                            color: isActive
-                                ? const Color(0xFF4E8F70)
-                                : const Color(0xFFE4E4E4),
-                            shape: BoxShape.circle,
-                          ),
-                        ),
-                      );
-                    }),
-                  ),
-                );
-              },
-            ),
-          ),
         ],
       ),
     );
@@ -864,15 +797,6 @@ class _QuickTabsState extends State<_QuickTabs> {
   }
 }
 
-class _PromoBannerSlider extends StatefulWidget {
-  const _PromoBannerSlider({required this.data});
-
-  final ResponsivePageData data;
-
-  @override
-  State<_PromoBannerSlider> createState() => _PromoBannerSliderState();
-}
-
 class _DelayedTypingGreeting extends StatefulWidget {
   const _DelayedTypingGreeting({required this.text, required this.style});
 
@@ -938,159 +862,6 @@ class _DelayedTypingGreetingState extends State<_DelayedTypingGreeting> {
   Widget build(BuildContext context) {
     final visibleText = widget.text.substring(0, _visibleChars);
     return Text(visibleText, maxLines: 1, style: widget.style);
-  }
-}
-
-class _PromoBannerSliderState extends State<_PromoBannerSlider> {
-  final PageController _pageController = PageController();
-  Timer? _timer;
-  int _currentPage = 0;
-
-  static const _banners = [
-    'assets/images/onboarding_page_2_hero.png',
-    'assets/images/young_logo_bg.png',
-    'assets/images/ls_page_1_bg.png',
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!mounted || !_pageController.hasClients) return;
-      final nextPage = (_currentPage + 1) % 3;
-      _pageController.animateToPage(
-        nextPage,
-        duration: const Duration(milliseconds: 420),
-        curve: Curves.easeInOut,
-      );
-    });
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    _pageController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final data = widget.data;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(data.sr(12)),
-      child: StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-        stream: FirebaseFirestore.instance
-            .collection('app_config')
-            .doc('home_owner_categories')
-            .snapshots(),
-        builder: (context, snapshot) {
-          final doc = snapshot.data?.data();
-          final home = doc?['app_pictures']?['homeowner'];
-          String bannerUrl(int i) =>
-              (home?['homepage_ad_banner_$i']?['imageUrl'] as String?) ?? '';
-          final banners = List.generate(3, (i) => bannerUrl(i).trim());
-
-          return PageView.builder(
-            controller: _pageController,
-            itemCount: 3,
-            onPageChanged: (index) {
-              _homeBannerIndex.value = index;
-              setState(() => _currentPage = index);
-            },
-            itemBuilder: (context, index) {
-              final url = banners[index];
-              final leftImage = url.isNotEmpty
-                  ? Image.network(
-                      url,
-                      fit: BoxFit.cover,
-                      height: double.infinity,
-                      errorBuilder: (context, error, stackTrace) {
-                        return Image.asset(
-                          _banners[index],
-                          fit: BoxFit.cover,
-                          height: double.infinity,
-                        );
-                      },
-                    )
-                  : Image.asset(
-                      _banners[index],
-                      fit: BoxFit.cover,
-                      height: double.infinity,
-                    );
-
-              return Container(
-                color: Colors.black,
-                child: Row(
-                  children: [
-                    Expanded(flex: 11, child: leftImage),
-                    Expanded(
-                      flex: 9,
-                      child: Container(
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [Color(0x33000000), Color(0xFF000000)],
-                          ),
-                        ),
-                        padding: EdgeInsets.fromLTRB(
-                          data.sx(10),
-                          data.sy(18),
-                          data.sx(10),
-                          data.sy(12),
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'Winter Sale',
-                              style: TextStyle(
-                                color: const Color(0xFFF5F5F3),
-                                fontWeight: FontWeight.w500,
-                                fontSize: data.sp(12).clamp(9.0, 12.0),
-                              ),
-                            ),
-                            SizedBox(height: data.sy(4)),
-                            Text(
-                              '50% OFF',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w700,
-                                fontSize: data.sp(30).clamp(16.0, 30.0),
-                                height: 1,
-                              ),
-                            ),
-                            const Spacer(),
-                            Container(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: data.sx(12),
-                                vertical: data.sy(6),
-                              ),
-                              decoration: BoxDecoration(
-                                gradient: AppColors.primaryGrGradient,
-                                borderRadius: BorderRadius.circular(data.sr(8)),
-                              ),
-                              child: Text(
-                                'Book now',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: data.sp(10).clamp(8.0, 10.0),
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              );
-            },
-          );
-        },
-      ),
-    );
   }
 }
 

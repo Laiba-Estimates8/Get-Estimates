@@ -222,17 +222,33 @@
     @apply mt-4 grid gap-4;
   }
 
-  /* Front elevation cards: match homeowner app (tall image card, label on image). */
+  /*
+   * Front elevation — HomeOwnerSafetyGrillsPage (design 375×812, scale 1:1):
+   * content width = 375 − sx(16)×2 = 343px; card height = sy(190) clamp 188–216 → 190px ref;
+   * vertical gap between cards = sy(14) = 14px.
+   */
   .elevation-grid {
-    @apply grid gap-3.5;
-    grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+    display: grid;
+    grid-template-columns: repeat(auto-fill, 343px);
+    gap: 14px;
+    justify-content: start;
   }
 
-  /* Safety grill / main gate style cards: match app (2×2 tiles, 128:135, image + centered label). */
+  /*
+   * Style grid — HomeOwnerSafetyGrillsStylePage:
+   * grid width sx(268) = 268px; crossAxisSpacing sx(12) = 12px; mainAxisSpacing sy(13) = 13px;
+   * childAspectRatio 128/135 → tile 128×135px.
+   */
   .gate-style-grid {
     display: grid;
-    grid-template-columns: repeat(auto-fill, minmax(148px, 168px));
-    gap: 0.8125rem 0.75rem;
+    grid-template-columns: repeat(2, 128px);
+    column-gap: 12px;
+    row-gap: 13px;
+    width: 268px;
+    max-width: 100%;
+    justify-content: start;
+    box-sizing: border-box;
+    overflow-x: auto;
   }
 
   .opt-wrap {
@@ -240,8 +256,11 @@
   }
 
   .elevation-btn {
-    @apply relative block w-full overflow-hidden rounded-2xl border-0 p-0 text-left transition;
-    height: 200px;
+    @apply relative block overflow-hidden rounded-2xl border-0 p-0 text-left transition;
+    box-sizing: border-box;
+    width: 100%;
+    max-width: 343px;
+    height: 190px;
     min-height: 188px;
     max-height: 216px;
     box-shadow:
@@ -273,8 +292,12 @@
   }
 
   .gate-style-btn {
-    @apply relative flex w-full max-w-[168px] items-center justify-center overflow-hidden rounded-2xl border-0 p-0 text-center transition;
-    aspect-ratio: 128 / 135;
+    @apply relative flex items-center justify-center overflow-hidden rounded-2xl border-0 p-0 text-center transition;
+    box-sizing: border-box;
+    width: 128px;
+    height: 135px;
+    max-width: 128px;
+    flex-shrink: 0;
     box-shadow:
       0 2px 4px rgba(0, 0, 0, 0.22),
       0 4px 10px rgba(22, 34, 42, 0.08);
