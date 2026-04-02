@@ -406,7 +406,7 @@ function AdminLayout({ user }) {
         isCollapsed ? "grid-cols-[minmax(0,72px)_minmax(0,1fr)]" : "grid-cols-[minmax(0,240px)_minmax(0,1fr)]"
       }`}
     >
-      <aside className="sticky top-0 h-screen min-w-0 max-w-full overflow-x-hidden border-r border-[var(--admin-border)] bg-white/90 text-[var(--admin-text)]">
+      <aside className="sticky top-0 h-screen min-w-0 max-w-full overflow-x-hidden overflow-y-hidden border-r border-[var(--admin-border)] bg-white/90 text-[var(--admin-text)]">
         <div
           className={`relative flex h-full min-h-0 min-w-0 flex-col gap-5 pb-3 pt-6 ${isCollapsed ? "px-2" : "px-4"}`}
         >

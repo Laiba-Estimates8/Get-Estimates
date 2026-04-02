@@ -90,9 +90,9 @@ class HomeOwnerInterfacePage extends StatelessWidget {
 
         return Stack(
           children: [
-            NestedScrollView(
+            CustomScrollView(
               physics: const ClampingScrollPhysics(),
-              headerSliverBuilder: (context, innerBoxIsScrolled) => [
+              slivers: [
                 SliverPersistentHeader(
                   pinned: true,
                   delegate: _HeaderDelegate(
@@ -102,115 +102,88 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                     data: data,
                   ),
                 ),
-              ],
-              body: Container(
-                decoration: const BoxDecoration(color: Colors.white),
-                clipBehavior: Clip.hardEdge,
-                child: Stack(
-                  children: [
-                    CustomScrollView(
-                      physics: const ClampingScrollPhysics(),
-                      slivers: [
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              contentHorizontalPadding,
-                              data.sy(8),
-                              contentHorizontalPadding,
-                              bottomNavHeight + data.sy(16) + data.sy(24),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _QuickTabs(
-                                  data: data,
-                                  onChanged: (index) async {
-                                    if (index != null) {
-                                      await _navigateFromQuickTab(
-                                        context,
-                                        index,
-                                      );
-                                    }
-                                  },
-                                ),
-                                SizedBox(height: data.sy(26)),
-                                Align(
-                                  alignment: Alignment.center,
-                                  child: SizedBox(
-                                    width: estimatorWidth,
-                                    child: _EstimatorCard(
-                                      data: data,
-                                      isTablet: isTablet,
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(height: data.sy(14)),
-                                Row(
-                                  children: [
-                                    Text(
-                                      'My Estimates',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: data.sp(18).clamp(14.0, 18.0),
-                                        color: const Color(0xFF101010),
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    Text(
-                                      '6 Folders',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w400,
-                                        fontSize: data.sp(11).clamp(9.0, 11.0),
-                                        color: const Color(0xFF6B6B6B),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                SizedBox(height: data.sy(8)),
-                                ListView.separated(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  itemCount: _homeEstimates.length,
-                                  separatorBuilder: (context, index) =>
-                                      SizedBox(
-                                        height: data.sy(10).clamp(8.0, 14.0),
-                                      ),
-                                  itemBuilder: (context, index) {
-                                    final item = _homeEstimates[index];
-                                    return _EstimateListTile(
-                                      data: data,
-                                      designId: item.designId,
-                                      title: item.title,
-                                      dateText: item.dateText,
-                                    );
-                                  },
-                                ),
-                              ],
+                SliverToBoxAdapter(
+                  child: Container(
+                    decoration: const BoxDecoration(color: Colors.white),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        contentHorizontalPadding,
+                        data.sy(8),
+                        contentHorizontalPadding,
+                        bottomNavHeight + data.sy(16) + data.sy(24),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _QuickTabs(
+                            data: data,
+                            onChanged: (index) async {
+                              if (index != null) {
+                                await _navigateFromQuickTab(
+                                  context,
+                                  index,
+                                );
+                              }
+                            },
+                          ),
+                          SizedBox(height: data.sy(26)),
+                          Align(
+                            alignment: Alignment.center,
+                            child: SizedBox(
+                              width: estimatorWidth,
+                              child: _EstimatorCard(
+                                data: data,
+                                isTablet: isTablet,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      height: data.sy(40).clamp(20.0, 40.0),
-                      child: IgnorePointer(
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Colors.white, Color(0x00FFFFFF)],
-                            ),
+                          SizedBox(height: data.sy(14)),
+                          Row(
+                            children: [
+                              Text(
+                                'My Estimates',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: data.sp(18).clamp(14.0, 18.0),
+                                  color: const Color(0xFF101010),
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                '6 Folders',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w400,
+                                  fontSize: data.sp(11).clamp(9.0, 11.0),
+                                  color: const Color(0xFF6B6B6B),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
+                          SizedBox(height: data.sy(8)),
+                          ListView.separated(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: _homeEstimates.length,
+                            separatorBuilder: (context, index) =>
+                                SizedBox(
+                                  height: data.sy(10).clamp(8.0, 14.0),
+                                ),
+                            itemBuilder: (context, index) {
+                              final item = _homeEstimates[index];
+                              return _EstimateListTile(
+                                data: data,
+                                designId: item.designId,
+                                title: item.title,
+                                dateText: item.dateText,
+                              );
+                            },
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
             Positioned(
               left: 0,
@@ -644,7 +617,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
 
     return Stack(
       fit: StackFit.expand,
-      clipBehavior: Clip.hardEdge,
+      clipBehavior: Clip.none, // Allow painting outside bounds for fade gradient
       children: [
         Positioned(
           top: 0,
@@ -663,6 +636,24 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
               child: const Center(child: _AnimatedUpArrow(color: Colors.white)),
             ),
           ),
+        // The fading gradient hanging below the header
+        Positioned(
+          left: 0,
+          right: 0,
+          top: maxHeight - shrinkOffset, // Bottom of current header layout
+          height: data.sy(40).clamp(20.0, 40.0), // The height of the fade
+          child: IgnorePointer(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.white, Color(0x00FFFFFF)],
+                ),
+              ),
+            ),
+          ),
+        ),
         Positioned(
           left: 0,
           right: 0,

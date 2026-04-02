@@ -1148,6 +1148,99 @@ function HomeownerCategoryModulePage() {
     setPreviewZoom(1);
   }
 
+  function renderProductImagePreviewModal() {
+    if (previewIndex === -1 || !allImageThumbs[previewIndex]) return null;
+    const isPrimary = previewIndex === primaryImageIndex;
+    const thumb = allImageThumbs[previewIndex];
+    return (
+      <div
+        className="img-modal"
+        role="dialog"
+        aria-modal="true"
+        aria-label="Image preview"
+        onMouseDown={(e) => {
+          if (e.target === e.currentTarget) closePreview();
+        }}
+      >
+        <div className="img-modal-panel">
+          <div className="img-modal-top">
+            <div className="flex min-w-0 flex-wrap items-center gap-2">
+              <span className="text-sm font-semibold text-[var(--admin-text)]">Image preview</span>
+              {isPrimary ? (
+                <span className="rounded-full border border-[rgba(30,111,159,0.35)] bg-[rgba(30,111,159,0.1)] px-2 py-0.5 text-xs font-medium text-[var(--admin-accent-strong)]">
+                  Primary
+                </span>
+              ) : null}
+            </div>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <div className="img-modal-actions">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={showPrev}
+                  disabled={previewIndex <= 0}
+                >
+                  Prev
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={showNext}
+                  disabled={previewIndex >= allImageThumbs.length - 1}
+                >
+                  Next
+                </button>
+              </div>
+              <div className="img-modal-zoom">
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setPreviewZoom((z) => Math.max(1, z - 0.25))}
+                  disabled={previewZoom <= 1}
+                >
+                  −
+                </button>
+                <span className="muted small mono">{Math.round(previewZoom * 100)}%</span>
+                <button
+                  type="button"
+                  className="btn btn-ghost"
+                  onClick={() => setPreviewZoom((z) => Math.min(4, z + 0.25))}
+                  disabled={previewZoom >= 4}
+                >
+                  +
+                </button>
+              </div>
+              <button
+                type="button"
+                className={isPrimary ? "btn btn-outline pointer-events-none opacity-90" : "btn btn-accent"}
+                disabled={isPrimary}
+                onClick={() => {
+                  setPrimaryImageIndex(previewIndex);
+                  closePreview();
+                }}
+              >
+                {isPrimary ? "Primary image" : "Set as primary"}
+              </button>
+              <button type="button" className="btn btn-outline" onClick={closePreview}>
+                Close
+              </button>
+            </div>
+          </div>
+          <div className="img-modal-stage" ref={previewStageRef}>
+            <div className="img-modal-viewport" ref={previewViewportRef}>
+              <img
+                className="img-modal-img"
+                src={thumb.url}
+                alt="Full preview"
+                style={{ transform: `scale(${previewZoom})` }}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
   useEffect(() => {
     if (previewIndex === -1) return;
     if (previewZoom !== 1) return;
@@ -1756,85 +1849,7 @@ function HomeownerCategoryModulePage() {
                               </div>
                             </div>
 
-                            {previewIndex !== -1 && allImageThumbs[previewIndex] ? (
-                              <div
-                                className="img-modal"
-                                role="dialog"
-                                aria-modal="true"
-                                aria-label="Image preview"
-                                onMouseDown={(e) => {
-                                  if (e.target === e.currentTarget) closePreview();
-                                }}
-                              >
-                                <div className="img-modal-panel">
-                                  <div className="img-modal-top">
-                                    <div className="img-modal-actions">
-                                      <button
-                                        type="button"
-                                        className="btn btn-ghost"
-                                        onClick={showPrev}
-                                        disabled={previewIndex <= 0}
-                                      >
-                                        Prev
-                                      </button>
-                                      <button
-                                        type="button"
-                                        className="btn btn-ghost"
-                                        onClick={showNext}
-                                        disabled={previewIndex >= allImageThumbs.length - 1}
-                                      >
-                                        Next
-                                      </button>
-                                    </div>
-                                    <div className="img-modal-zoom">
-                                      <button
-                                        type="button"
-                                        className="btn btn-ghost"
-                                        onClick={() => setPreviewZoom((z) => Math.max(1, z - 0.25))}
-                                        disabled={previewZoom <= 1}
-                                      >
-                                        −
-                                      </button>
-                                      <span className="muted small mono">{Math.round(previewZoom * 100)}%</span>
-                                      <button
-                                        type="button"
-                                        className="btn btn-ghost"
-                                        onClick={() => setPreviewZoom((z) => Math.min(4, z + 0.25))}
-                                        disabled={previewZoom >= 4}
-                                      >
-                                        +
-                                      </button>
-                                    </div>
-                                    <button
-                                      type="button"
-                                      className="btn btn-ghost"
-                                      onClick={() => {
-                                        setPrimaryImageIndex(previewIndex);
-                                        closePreview();
-                                      }}
-                                    >
-                                      Set primary
-                                    </button>
-                                    <button type="button" className="btn btn-outline" onClick={closePreview}>
-                                      Close
-                                    </button>
-                                  </div>
-                                  <div
-                                    className="img-modal-stage"
-                                    ref={previewStageRef}
-                                  >
-                                    <div className="img-modal-viewport" ref={previewViewportRef}>
-                                      <img
-                                        className="img-modal-img"
-                                        src={allImageThumbs[previewIndex].url}
-                                        alt="Full preview"
-                                        style={{ transform: `scale(${previewZoom})` }}
-                                      />
-                                    </div>
-                                  </div>
-                                </div>
-                              </div>
-                            ) : null}
+                            {renderProductImagePreviewModal()}
                           </section>
                         ) : null}
                       </div>
@@ -2333,84 +2348,7 @@ function HomeownerCategoryModulePage() {
                             </div>
                           </div>
 
-                          {previewIndex !== -1 && allImageThumbs[previewIndex] ? (
-                            <div
-                              className="img-modal"
-                              role="dialog"
-                              aria-modal="true"
-                              aria-label="Image preview"
-                              onMouseDown={(e) => {
-                                if (e.target === e.currentTarget) closePreview();
-                              }}
-                            >
-                              <div className="img-modal-panel">
-                                <div className="img-modal-top">
-                                  <div className="img-modal-actions">
-                                    <button
-                                      type="button"
-                                      className="btn btn-ghost"
-                                      onClick={showPrev}
-                                      disabled={previewIndex <= 0}
-                                    >
-                                      Prev
-                                    </button>
-                                    <button
-                                      type="button"
-                                      className="btn btn-ghost"
-                                      onClick={showNext}
-                                      disabled={previewIndex >= allImageThumbs.length - 1}
-                                    >
-                                      Next
-                                    </button>
-                                  </div>
-                                  <div className="img-modal-zoom">
-                                    <button
-                                      type="button"
-                                      className="btn btn-ghost"
-                                      onClick={() => setPreviewZoom((z) => Math.max(1, z - 0.25))}
-                                      disabled={previewZoom <= 1}
-                                    >
-                                      −
-                                    </button>
-                                    <span className="muted small mono">
-                                      {Math.round(previewZoom * 100)}%
-                                    </span>
-                                    <button
-                                      type="button"
-                                      className="btn btn-ghost"
-                                      onClick={() => setPreviewZoom((z) => Math.min(4, z + 0.25))}
-                                      disabled={previewZoom >= 4}
-                                    >
-                                      +
-                                    </button>
-                                  </div>
-                                  <button
-                                    type="button"
-                                    className="btn btn-ghost"
-                                    onClick={() => {
-                                      setPrimaryImageIndex(previewIndex);
-                                      closePreview();
-                                    }}
-                                  >
-                                    Set primary
-                                  </button>
-                                  <button type="button" className="btn btn-outline" onClick={closePreview}>
-                                    Close
-                                  </button>
-                                </div>
-                                <div className="img-modal-stage" ref={previewStageRef}>
-                                  <div className="img-modal-viewport" ref={previewViewportRef}>
-                                    <img
-                                      className="img-modal-img"
-                                        src={allImageThumbs[previewIndex].url}
-                                      alt="Full preview"
-                                      style={{ transform: `scale(${previewZoom})` }}
-                                    />
-                                  </div>
-                                </div>
-                              </div>
-                            </div>
-                          ) : null}
+                          {renderProductImagePreviewModal()}
                         </section>
                       ) : null}
                     </div>
@@ -2888,82 +2826,7 @@ function HomeownerCategoryModulePage() {
                       </div>
                     </div>
 
-                    {previewIndex !== -1 && allImageThumbs[previewIndex] ? (
-                      <div
-                        className="img-modal"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label="Image preview"
-                        onMouseDown={(e) => {
-                          if (e.target === e.currentTarget) closePreview();
-                        }}
-                      >
-                        <div className="img-modal-panel">
-                          <div className="img-modal-top">
-                            <div className="img-modal-actions">
-                              <button
-                                type="button"
-                                className="btn btn-ghost"
-                                onClick={showPrev}
-                                disabled={previewIndex <= 0}
-                              >
-                                Prev
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-ghost"
-                                onClick={showNext}
-                                disabled={previewIndex >= allImageThumbs.length - 1}
-                              >
-                                Next
-                              </button>
-                            </div>
-                            <div className="img-modal-zoom">
-                              <button
-                                type="button"
-                                className="btn btn-ghost"
-                                onClick={() => setPreviewZoom((z) => Math.max(1, z - 0.25))}
-                                disabled={previewZoom <= 1}
-                              >
-                                −
-                              </button>
-                              <span className="muted small mono">{Math.round(previewZoom * 100)}%</span>
-                              <button
-                                type="button"
-                                className="btn btn-ghost"
-                                onClick={() => setPreviewZoom((z) => Math.min(4, z + 0.25))}
-                                disabled={previewZoom >= 4}
-                              >
-                                +
-                              </button>
-                            </div>
-                            <button
-                              type="button"
-                              className="btn btn-ghost"
-                              onClick={() => {
-                                setPrimaryImageIndex(previewIndex);
-                                closePreview();
-                              }}
-                            >
-                              Set primary
-                            </button>
-                            <button type="button" className="btn btn-outline" onClick={closePreview}>
-                              Close
-                            </button>
-                          </div>
-                          <div className="img-modal-stage" ref={previewStageRef}>
-                            <div className="img-modal-viewport" ref={previewViewportRef}>
-                              <img
-                                className="img-modal-img"
-                                src={allImageThumbs[previewIndex].url}
-                                alt="Full preview"
-                                style={{ transform: `scale(${previewZoom})` }}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ) : null}
+                    {renderProductImagePreviewModal()}
                   </section>
                 ) : null}
               </>
@@ -3490,82 +3353,7 @@ function HomeownerCategoryModulePage() {
                           </div>
                         </div>
 
-                        {previewIndex !== -1 && allImageThumbs[previewIndex] ? (
-                          <div
-                            className="img-modal"
-                            role="dialog"
-                            aria-modal="true"
-                            aria-label="Image preview"
-                            onMouseDown={(e) => {
-                              if (e.target === e.currentTarget) closePreview();
-                            }}
-                          >
-                            <div className="img-modal-panel">
-                              <div className="img-modal-top">
-                                <div className="img-modal-actions">
-                                  <button
-                                    type="button"
-                                    className="btn btn-ghost"
-                                    onClick={showPrev}
-                                    disabled={previewIndex <= 0}
-                                  >
-                                    Prev
-                                  </button>
-                                  <button
-                                    type="button"
-                                    className="btn btn-ghost"
-                                    onClick={showNext}
-                                    disabled={previewIndex >= allImageThumbs.length - 1}
-                                  >
-                                    Next
-                                  </button>
-                                </div>
-                                <div className="img-modal-zoom">
-                                  <button
-                                    type="button"
-                                    className="btn btn-ghost"
-                                    onClick={() => setPreviewZoom((z) => Math.max(1, z - 0.25))}
-                                    disabled={previewZoom <= 1}
-                                  >
-                                    −
-                                  </button>
-                                  <span className="muted small mono">{Math.round(previewZoom * 100)}%</span>
-                                  <button
-                                    type="button"
-                                    className="btn btn-ghost"
-                                    onClick={() => setPreviewZoom((z) => Math.min(4, z + 0.25))}
-                                    disabled={previewZoom >= 4}
-                                  >
-                                    +
-                                  </button>
-                                </div>
-                                <button
-                                  type="button"
-                                  className="btn btn-ghost"
-                                  onClick={() => {
-                                    setPrimaryImageIndex(previewIndex);
-                                    closePreview();
-                                  }}
-                                >
-                                  Set primary
-                                </button>
-                                <button type="button" className="btn btn-outline" onClick={closePreview}>
-                                  Close
-                                </button>
-                              </div>
-                              <div className="img-modal-stage" ref={previewStageRef}>
-                                <div className="img-modal-viewport" ref={previewViewportRef}>
-                                  <img
-                                    className="img-modal-img"
-                                    src={allImageThumbs[previewIndex].url}
-                                    alt="Full preview"
-                                    style={{ transform: `scale(${previewZoom})` }}
-                                  />
-                                </div>
-                              </div>
-                            </div>
-                          </div>
-                        ) : null}
+                        {renderProductImagePreviewModal()}
                       </section>
                     ) : activeStyle ? (
                       <section className="uploader-card">
@@ -3877,82 +3665,7 @@ function HomeownerCategoryModulePage() {
                       </div>
                         </div>
 
-                        {previewIndex !== -1 && allImageThumbs[previewIndex] ? (
-                      <div
-                        className="img-modal"
-                        role="dialog"
-                        aria-modal="true"
-                        aria-label="Image preview"
-                        onMouseDown={(e) => {
-                          if (e.target === e.currentTarget) closePreview();
-                        }}
-                      >
-                        <div className="img-modal-panel">
-                          <div className="img-modal-top">
-                            <div className="img-modal-actions">
-                              <button
-                                type="button"
-                                className="btn btn-ghost"
-                                onClick={showPrev}
-                                disabled={previewIndex <= 0}
-                              >
-                                Prev
-                              </button>
-                              <button
-                                type="button"
-                                className="btn btn-ghost"
-                                onClick={showNext}
-                                disabled={previewIndex >= allImageThumbs.length - 1}
-                              >
-                                Next
-                              </button>
-                            </div>
-                            <div className="img-modal-zoom">
-                              <button
-                                type="button"
-                                className="btn btn-ghost"
-                                onClick={() => setPreviewZoom((z) => Math.max(1, z - 0.25))}
-                                disabled={previewZoom <= 1}
-                              >
-                                −
-                              </button>
-                              <span className="muted small mono">{Math.round(previewZoom * 100)}%</span>
-                              <button
-                                type="button"
-                                className="btn btn-ghost"
-                                onClick={() => setPreviewZoom((z) => Math.min(4, z + 0.25))}
-                                disabled={previewZoom >= 4}
-                              >
-                                +
-                              </button>
-                            </div>
-                            <button
-                              type="button"
-                              className="btn btn-ghost"
-                              onClick={() => {
-                                setPrimaryImageIndex(previewIndex);
-                                closePreview();
-                              }}
-                            >
-                              Set primary
-                            </button>
-                            <button type="button" className="btn btn-outline" onClick={closePreview}>
-                              Close
-                            </button>
-                          </div>
-                          <div className="img-modal-stage" ref={previewStageRef}>
-                            <div className="img-modal-viewport" ref={previewViewportRef}>
-                              <img
-                                className="img-modal-img"
-                                src={allImageThumbs[previewIndex].url}
-                                alt="Full preview"
-                                style={{ transform: `scale(${previewZoom})` }}
-                              />
-                            </div>
-                          </div>
-                        </div>
-                      </div>
-                    ) : null}
+                        {renderProductImagePreviewModal()}
                   </section>
                     ) : null}
                   </>
@@ -4373,82 +4086,7 @@ function HomeownerCategoryModulePage() {
                   </div>
                 </div>
 
-                {previewIndex !== -1 && allImageThumbs[previewIndex] ? (
-                  <div
-                    className="img-modal"
-                    role="dialog"
-                    aria-modal="true"
-                    aria-label="Image preview"
-                    onMouseDown={(e) => {
-                      if (e.target === e.currentTarget) closePreview();
-                    }}
-                  >
-                    <div className="img-modal-panel">
-                      <div className="img-modal-top">
-                        <div className="img-modal-actions">
-                          <button
-                            type="button"
-                            className="btn btn-ghost"
-                            onClick={showPrev}
-                            disabled={previewIndex <= 0}
-                          >
-                            Prev
-                          </button>
-                          <button
-                            type="button"
-                            className="btn btn-ghost"
-                            onClick={showNext}
-                            disabled={previewIndex >= allImageThumbs.length - 1}
-                          >
-                            Next
-                          </button>
-                        </div>
-                        <div className="img-modal-zoom">
-                          <button
-                            type="button"
-                            className="btn btn-ghost"
-                            onClick={() => setPreviewZoom((z) => Math.max(1, z - 0.25))}
-                            disabled={previewZoom <= 1}
-                          >
-                            −
-                          </button>
-                          <span className="muted small mono">{Math.round(previewZoom * 100)}%</span>
-                          <button
-                            type="button"
-                            className="btn btn-ghost"
-                            onClick={() => setPreviewZoom((z) => Math.min(4, z + 0.25))}
-                            disabled={previewZoom >= 4}
-                          >
-                            +
-                          </button>
-                        </div>
-                        <button
-                          type="button"
-                          className="btn btn-ghost"
-                          onClick={() => {
-                            setPrimaryImageIndex(previewIndex);
-                            closePreview();
-                          }}
-                        >
-                          Set primary
-                        </button>
-                        <button type="button" className="btn btn-outline" onClick={closePreview}>
-                          Close
-                        </button>
-                      </div>
-                      <div className="img-modal-stage" ref={previewStageRef}>
-                        <div className="img-modal-viewport" ref={previewViewportRef}>
-                          <img
-                            className="img-modal-img"
-                            src={allImageThumbs[previewIndex].url}
-                            alt="Full preview"
-                            style={{ transform: `scale(${previewZoom})` }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                ) : null}
+                {renderProductImagePreviewModal()}
               </section>
                 ) : null}
               </>
