@@ -863,9 +863,9 @@ class _HeroSection extends StatelessWidget {
             child: _AnimatedHeaderIcons(data: data, shrinkOffset: shrinkOffset),
           ),
           Positioned(
-            left: data.sx(60).clamp(36.0, 64.0),
+            left: data.sx(21).clamp(14.0, 24.0),
             right: data.sx(32).clamp(20.0, 36.0),
-            top: data.sy(94).clamp(80.0, 106.0),
+            top: data.sy(85).clamp(70.0, 95.0),
             child: StreamBuilder<DocumentSnapshot>(
               stream: FirebaseAuth.instance.currentUser != null
                   ? FirebaseFirestore.instance
@@ -917,23 +917,20 @@ class _HeroSection extends StatelessWidget {
                         ),
                       ),
                     ),
-                    SizedBox(height: data.sy(12)),
-                    Transform.translate(
-                      offset: Offset(-data.sx(16).clamp(-22.0, -12.0), 0),
-                      child: Text(
-                        'Trending designs of 2026',
-                        style: TextStyle(
-                          fontFamily: 'joining writing',
-                          color: Colors.white,
-                          fontSize: data.sp(22).clamp(18.0, 24.0),
-                          shadows: const [
-                            Shadow(
-                              color: Color(0x29000000),
-                              blurRadius: 10,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
+                    SizedBox(height: data.sy(4)),
+                    Text(
+                      'Trending designs of 2026',
+                      style: TextStyle(
+                        fontFamily: 'joining writing',
+                        color: Colors.white,
+                        fontSize: data.sp(22).clamp(18.0, 24.0),
+                        shadows: const [
+                          Shadow(
+                            color: Color(0x29000000),
+                            blurRadius: 10,
+                            offset: Offset(0, 4),
+                          ),
+                        ],
                       ),
                     ),
                   ],
