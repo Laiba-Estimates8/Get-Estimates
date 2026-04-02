@@ -101,7 +101,7 @@ class _HomeOwnerInspirationGalleryPageState
         .toString()
         .trim();
     _routeWindowTypeId = RouteArgs.string(args, 'windowTypeId') ?? '';
-    _routeWindowMaterialType = RouteArgs.string(args, 'materialType') ?? 'UPVC';
+    _routeWindowMaterialType = RouteArgs.string(args, 'materialType') ?? '';
     _routeWindowPanelCount = RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
     final we = args['windowEstimates'];
     _routeWindowEstimatesPresent = we is List && we.isNotEmpty;
