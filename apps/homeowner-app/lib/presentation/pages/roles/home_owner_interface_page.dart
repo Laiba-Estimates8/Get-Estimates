@@ -881,7 +881,7 @@ class _HeroSection extends StatelessWidget {
                       ],
                     ),
                     child: Icon(
-                      Icons.chat_bubble_outline_rounded,
+                      Icons.chat_bubble_rounded,
                       color: const Color(0xFF2E2D2D),
                       size: data.sr(20).clamp(18.0, 22.0),
                     ),
