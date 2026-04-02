@@ -102,6 +102,17 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                 child: Stack(
                   children: [
                     _HeroSection(data: data),
+                    Positioned(
+                      top:
+                          data.sy(286).clamp(252.0, 298.0) -
+                          data.sr(24) -
+                          data.sy(30).clamp(28.0, 36.0),
+                      left: 0,
+                      right: 0,
+                      child: const Center(
+                        child: _AnimatedUpArrow(color: Colors.white),
+                      ),
+                    ),
                     Positioned.fill(
                       top: data.sy(286).clamp(252.0, 298.0) - data.sr(24),
                       child: Container(
@@ -120,8 +131,6 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                           height:
                               data.sy(286).clamp(252.0, 298.0) - data.sr(24),
                         ),
-                        SizedBox(height: data.sy(12)),
-                        const Center(child: _AnimatedUpArrow()),
                         Padding(
                           padding: EdgeInsets.fromLTRB(
                             contentHorizontalPadding,
@@ -596,7 +605,8 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
 }
 
 class _AnimatedUpArrow extends StatefulWidget {
-  const _AnimatedUpArrow();
+  const _AnimatedUpArrow({this.color = Colors.black});
+  final Color color;
 
   @override
   State<_AnimatedUpArrow> createState() => _AnimatedUpArrowState();
@@ -636,9 +646,9 @@ class _AnimatedUpArrowState extends State<_AnimatedUpArrow>
           child: child,
         );
       },
-      child: const Icon(
+      child: Icon(
         Icons.keyboard_arrow_up_rounded,
-        color: Colors.black,
+        color: widget.color,
         size: 28,
       ),
     );
