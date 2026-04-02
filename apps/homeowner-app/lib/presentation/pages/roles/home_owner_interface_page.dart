@@ -9,6 +9,7 @@ import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -813,13 +814,43 @@ class _HeroSection extends StatelessWidget {
             child: FittedBox(
               fit: BoxFit.scaleDown,
               alignment: Alignment.centerLeft,
-              child: _DelayedTypingGreeting(
-                text: 'Hi Burhan Sharif!',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w600,
-                  fontSize: data.sp(33).clamp(22.0, 33.0),
-                ),
+              child: StreamBuilder<DocumentSnapshot>(
+                stream: FirebaseAuth.instance.currentUser != null
+                    ? FirebaseFirestore.instance
+                          .collection('users')
+                          .doc(FirebaseAuth.instance.currentUser!.uid)
+                          .snapshots()
+                    : null,
+                builder: (context, snapshot) {
+                  String name = 'User';
+                  if (snapshot.hasData && snapshot.data!.exists) {
+                    final data = snapshot.data!.data() as Map<String, dynamic>?;
+                    if (data != null) {
+                      name =
+                          data['fullName'] ??
+                          data['name'] ??
+                          data['firstName'] ??
+                          'User';
+                    }
+                  } else if (FirebaseAuth.instance.currentUser?.displayName !=
+                          null &&
+                      FirebaseAuth
+                          .instance
+                          .currentUser!
+                          .displayName!
+                          .isNotEmpty) {
+                    name = FirebaseAuth.instance.currentUser!.displayName!;
+                  }
+
+                  return _DelayedTypingGreeting(
+                    name: name,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w600,
+                      fontSize: data.sp(33).clamp(22.0, 33.0),
+                    ),
+                  );
+                },
               ),
             ),
           ),
@@ -888,23 +919,36 @@ class _QuickTabsState extends State<_QuickTabs> {
 }
 
 class _DelayedTypingGreeting extends StatefulWidget {
-  const _DelayedTypingGreeting({required this.text, required this.style});
+  const _DelayedTypingGreeting({required this.name, required this.style});
 
-  final String text;
+  final String name;
   final TextStyle style;
 
   @override
   State<_DelayedTypingGreeting> createState() => _DelayedTypingGreetingState();
 }
 
-class _DelayedTypingGreetingState extends State<_DelayedTypingGreeting> {
+class _DelayedTypingGreetingState extends State<_DelayedTypingGreeting>
+    with TickerProviderStateMixin {
   Timer? _replayTimer;
   Timer? _typingTimer;
   int _visibleChars = 0;
 
+  late final AnimationController _waveController;
+  late final Animation<double> _waveAnimation;
+
   @override
   void initState() {
     super.initState();
+
+    _waveController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 300),
+    );
+    _waveAnimation = Tween<double>(begin: 0.0, end: 0.35).animate(
+      CurvedAnimation(parent: _waveController, curve: Curves.easeInOut),
+    );
+
     _restartTypingCycle();
     _replayTimer = Timer.periodic(const Duration(seconds: 15), (_) {
       if (!mounted) return;
@@ -914,6 +958,7 @@ class _DelayedTypingGreetingState extends State<_DelayedTypingGreeting> {
 
   void _restartTypingCycle() {
     _typingTimer?.cancel();
+    _waveController.stop();
     setState(() {
       _visibleChars = 0;
     });
@@ -921,10 +966,12 @@ class _DelayedTypingGreetingState extends State<_DelayedTypingGreeting> {
   }
 
   void _startTyping() {
+    final text = 'Hi ${widget.name}!';
     _typingTimer = Timer.periodic(const Duration(milliseconds: 85), (timer) {
       if (!mounted) return;
-      if (_visibleChars >= widget.text.length) {
+      if (_visibleChars >= text.length) {
         timer.cancel();
+        _waveController.repeat(reverse: true);
         return;
       }
       setState(() {
@@ -936,7 +983,7 @@ class _DelayedTypingGreetingState extends State<_DelayedTypingGreeting> {
   @override
   void didUpdateWidget(covariant _DelayedTypingGreeting oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.text != widget.text) {
+    if (oldWidget.name != widget.name) {
       _restartTypingCycle();
     }
   }
@@ -945,13 +992,36 @@ class _DelayedTypingGreetingState extends State<_DelayedTypingGreeting> {
   void dispose() {
     _replayTimer?.cancel();
     _typingTimer?.cancel();
+    _waveController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final visibleText = widget.text.substring(0, _visibleChars);
-    return Text(visibleText, maxLines: 1, style: widget.style);
+    final text = 'Hi ${widget.name}!';
+    final visibleText = text.substring(0, min(_visibleChars, text.length));
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(visibleText, maxLines: 1, style: widget.style),
+        if (_visibleChars >= text.length)
+          AnimatedBuilder(
+            animation: _waveAnimation,
+            builder: (context, child) {
+              return Transform.rotate(
+                angle: _waveAnimation.value,
+                alignment: Alignment.bottomRight,
+                child: child,
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.only(left: 6.0),
+              child: Text('👋🏻', style: widget.style),
+            ),
+          ),
+      ],
+    );
   }
 }
 
