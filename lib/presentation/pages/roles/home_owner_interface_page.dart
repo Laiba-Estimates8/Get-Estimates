@@ -1359,6 +1359,19 @@ class _EstimatorCardState extends State<_EstimatorCard> {
             ? Image.network(
                 imageAsset,
                 fit: BoxFit.cover,
+                loadingBuilder: (context, child, loadingProgress) {
+                  if (loadingProgress == null) return child;
+                  return Container(
+                    color: const Color(0xFFF2F4F3),
+                    child: const Center(
+                      child: CircularProgressIndicator(
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          Color(0xFF4B8F6F),
+                        ),
+                      ),
+                    ),
+                  );
+                },
                 errorBuilder: (context, error, stackTrace) {
                   final fallback =
                       _fallbackSlides[_random.nextInt(_fallbackSlides.length)];
