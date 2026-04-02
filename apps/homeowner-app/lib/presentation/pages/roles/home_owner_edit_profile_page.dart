@@ -1,5 +1,7 @@
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 class HomeOwnerEditProfilePage extends StatefulWidget {
@@ -27,11 +29,55 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: 'John Smith');
-    _phoneController = TextEditingController(text: '+84 878 798');
+    _nameController = TextEditingController();
+    _phoneController = TextEditingController();
     _currentPasswordController = TextEditingController();
-    _newPasswordController = TextEditingController(text: 'newPassword123');
-    _retypePasswordController = TextEditingController(text: 'newPassword123');
+    _newPasswordController = TextEditingController();
+    _retypePasswordController = TextEditingController();
+
+    _loadUserData();
+  }
+
+  Future<void> _loadUserData() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      String name = user.displayName ?? '';
+      String phone = user.phoneNumber ?? '';
+
+      try {
+        final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+        if (doc.exists) {
+          final data = doc.data();
+          if (data != null) {
+            name = data['fullName'] ?? data['name'] ?? data['firstName'] ?? name;
+            phone = data['phoneNumber'] ?? data['phone'] ?? phone;
+          }
+        }
+      } catch (e) {
+        // ignore
+      }
+
+      if (mounted) {
+        setState(() {
+          _nameController.text = name;
+          _phoneController.text = phone;
+        });
+      }
+    }
+  }
+
+  String get _initials {
+    final name = _nameController.text;
+    if (name.isEmpty) return 'U';
+    final parts = name.trim().split(RegExp(r'\s+'));
+    String init = '';
+    if (parts.isNotEmpty) {
+      init += parts.first.isNotEmpty ? parts.first[0].toUpperCase() : '';
+      if (parts.length > 1) {
+        init += parts.last.isNotEmpty ? parts.last[0].toUpperCase() : '';
+      }
+    }
+    return init.isEmpty ? 'U' : init;
   }
 
   @override
@@ -195,6 +241,30 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                                 ),
                               ),
                             ),
+                            SizedBox(height: data.sy(30)),
+                            SizedBox(
+                              width: double.infinity,
+                              height: data.sy(46).clamp(44.0, 48.0),
+                              child: ElevatedButton(
+                                style: ElevatedButton.styleFrom(
+                                  backgroundColor: Colors.white,
+                                  foregroundColor: const Color(0xFF121212),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(data.sr(12)),
+                                  ),
+                                  elevation: 0,
+                                ),
+                                onPressed: () => Navigator.of(context).maybePop(),
+                                child: Text(
+                                  'Save',
+                                  style: TextStyle(
+                                    color: const Color(0xFF121212),
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: data.sp(14).clamp(13.0, 14.0),
+                                  ),
+                                ),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -216,7 +286,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                             ),
                             child: Center(
                               child: Text(
-                                'JD',
+                                _initials,
                                 style: TextStyle(
                                   color: const Color(0xFF7A8391),
                                   fontSize: data.sp(48).clamp(38.0, 48.0),
@@ -232,34 +302,6 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                 ],
               ),
             ),
-            if (!isKeyboardOpen)
-              Positioned(
-                left: data.sx(32),
-                right: data.sx(32),
-                bottom: bottomNavHeight + data.bottomOffset + data.sy(14),
-                child: SizedBox(
-                  height: data.sy(46).clamp(44.0, 48.0),
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF121212),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(data.sr(12)),
-                      ),
-                      elevation: 0,
-                    ),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    child: Text(
-                      'Save',
-                      style: TextStyle(
-                        color: const Color(0xFF121212),
-                        fontWeight: FontWeight.w600,
-                        fontSize: data.sp(14).clamp(13.0, 14.0),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             if (!isKeyboardOpen)
               Positioned(
                 left: 0,
