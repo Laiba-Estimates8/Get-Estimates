@@ -645,6 +645,13 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x14000000),
+                  blurRadius: 10,
+                  offset: Offset(0, -4),
+                ),
+              ],
             ),
           ),
         ),
