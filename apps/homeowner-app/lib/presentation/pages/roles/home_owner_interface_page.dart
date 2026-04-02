@@ -824,6 +824,13 @@ class _HeroSection extends StatelessWidget {
                         decoration: const BoxDecoration(
                           color: Colors.white,
                           shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Color(0x1A000000),
+                              blurRadius: 8,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
                         ),
                         child: Stack(
                           clipBehavior: Clip.none,
@@ -834,7 +841,7 @@ class _HeroSection extends StatelessWidget {
                                   ? const Color(
                                       0xFF4B8F6F,
                                     ) // AppColors.primaryGrStart
-                                  : const Color(0x2E2D2DFF),
+                                  : const Color(0xFF2E2D2D),
                               size: data.sr(20).clamp(18.0, 22.0),
                             ),
                             if (hasUnread)
