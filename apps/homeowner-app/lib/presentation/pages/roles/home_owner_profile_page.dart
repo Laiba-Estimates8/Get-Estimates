@@ -320,7 +320,6 @@ class HomeOwnerProfilePage extends StatelessWidget {
             icon: Icons.fingerprint,
             title: 'Setup Biometric / FaceID',
             subtitle: 'Enable quick sign in',
-            trailing: Icons.chevron_right,
           ),
         ],
       ),
@@ -428,7 +427,7 @@ class HomeOwnerProfilePage extends StatelessWidget {
     required IconData icon,
     required String title,
     required String subtitle,
-    required IconData trailing,
+    IconData? trailing,
     VoidCallback? onTap,
   }) {
     return SizedBox(
@@ -464,7 +463,8 @@ class HomeOwnerProfilePage extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(trailing, color: Colors.black, size: data.sr(18)),
+            if (trailing != null)
+              Icon(trailing, color: Colors.black, size: data.sr(18)),
           ],
         ),
       ),
