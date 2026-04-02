@@ -458,8 +458,13 @@
     @apply flex flex-col gap-4;
   }
 
-  .photo-main {
+  /* Add-photos control + thumbnails on one row (wraps); link paste stays below */
+  .photo-gallery-strip {
     @apply flex flex-wrap items-start gap-3;
+  }
+
+  .photo-main {
+    @apply shrink-0;
   }
 
   .photo-input {
@@ -487,11 +492,11 @@
   }
 
   .photo-thumbs {
-    @apply flex flex-wrap gap-2;
+    @apply flex min-h-[88px] min-w-0 flex-1 flex-wrap content-start gap-2;
   }
 
   .photo-thumbs .thumb {
-    @apply h-16 w-16 cursor-pointer overflow-hidden rounded-lg border border-[var(--admin-border)] bg-white p-0 transition hover:border-[rgba(30,111,159,0.4)];
+    @apply h-20 w-20 shrink-0 cursor-pointer overflow-hidden rounded-lg border border-[var(--admin-border)] bg-white p-0 transition hover:border-[rgba(30,111,159,0.4)];
   }
 
   .photo-thumbs .thumb img {

@@ -1475,77 +1475,43 @@ function HomeownerCategoryModulePage() {
 
                             <div className="uploader-grid">
                               <div className="uploader-field uploader-span-2">
-                                <label className="uploader-label">Tags</label>
-                                <div className="chip-row" aria-label="Pre-selected tags">
-                                  {derivedTags.map((tag) => (
-                                    <span className="chip chip-preselected" key={tag}>
-                                      {tag}
-                                    </span>
-                                  ))}
-                                </div>
-                              </div>
-
-                              <div className="uploader-field uploader-span-2">
-                                <label className="uploader-label" htmlFor="extra-tags">
-                                  Other tags
-                                </label>
-                                <div className="tag-row">
-                                  <input
-                                    id="extra-tags"
-                                    type="text"
-                                    value={productExtraTagInput}
-                                    onChange={(e) => setProductExtraTagInput(e.target.value)}
-                                    placeholder="Type a tag and press Add"
-                                    onKeyDown={(e) => {
-                                      if (e.key === "Enter") {
-                                        e.preventDefault();
-                                        addExtraTag();
-                                      }
-                                    }}
-                                  />
-                                  <button type="button" className="btn btn-outline" onClick={addExtraTag}>
-                                    Add
-                                  </button>
-                                </div>
-                                {productExtraTags.length ? (
-                                  <div className="chip-row" aria-label="Other tags">
-                                    {productExtraTags.map((tag) => (
-                                      <span className="chip chip-custom" key={tag}>
-                                        {tag}
-                                        <button
-                                          type="button"
-                                          className="chip-remove"
-                                          aria-label={`Remove tag ${tag}`}
-                                          onClick={() => removeExtraTag(tag)}
-                                        >
-                                          ×
-                                        </button>
-                                      </span>
-                                    ))}
-                                  </div>
-                                ) : null}
-                              </div>
-
-                              <div className="uploader-field uploader-span-2">
                                 <label className="uploader-label">Product images</label>
                                 <div className="photo-upload">
-                                  <div className="photo-main">
-                                    <label className="photo-plus" htmlFor="product-images-doors-gate">
-                                      <span className="photo-plus-icon">＋</span>
-                                      <span className="photo-plus-text">Add photos</span>
-                                    </label>
-                                    <input
-                                      id="product-images-doors-gate"
-                                      className="photo-input"
-                                      type="file"
-                                      accept="image/*"
-                                      multiple
-                                      onChange={(e) => {
-                                        const files = Array.from(e.target.files ?? []);
-                                        if (!files.length) return;
-                                        setProductFiles((current) => [...current, ...files]);
-                                      }}
-                                    />
+                                  <div className="photo-gallery-strip">
+                                    <div className="photo-main">
+                                      <label className="photo-plus" htmlFor="product-images-doors-gate">
+                                        <span className="photo-plus-icon">＋</span>
+                                        <span className="photo-plus-text">Add photos</span>
+                                      </label>
+                                      <input
+                                        id="product-images-doors-gate"
+                                        className="photo-input"
+                                        type="file"
+                                        accept="image/*"
+                                        multiple
+                                        onChange={(e) => {
+                                          const files = Array.from(e.target.files ?? []);
+                                          if (!files.length) return;
+                                          setProductFiles((current) => [...current, ...files]);
+                                        }}
+                                      />
+                                    </div>
+                                    <div className="photo-thumbs">
+                                      {allImageThumbs.map((item, idx) => (
+                                        <button
+                                          key={`${item.kind}-${item.url}-${idx}`}
+                                          type="button"
+                                          className={idx === primaryImageIndex ? "thumb active" : "thumb"}
+                                          onClick={() => {
+                                            setPreviewZoom(1);
+                                            setPreviewIndex(idx);
+                                          }}
+                                          title="Preview"
+                                        >
+                                          <img src={item.url} alt={`Preview ${idx + 1}`} />
+                                        </button>
+                                      ))}
+                                    </div>
                                   </div>
                                   <div className="photo-link-section">
                                     <div className="photo-link-heading">Or paste image link</div>
@@ -1578,22 +1544,6 @@ function HomeownerCategoryModulePage() {
                                         ))}
                                       </div>
                                     ) : null}
-                                  </div>
-                                  <div className="photo-thumbs">
-                                    {allImageThumbs.map((item, idx) => (
-                                      <button
-                                        key={`${item.kind}-${item.url}-${idx}`}
-                                        type="button"
-                                        className={idx === primaryImageIndex ? "thumb active" : "thumb"}
-                                        onClick={() => {
-                                          setPreviewZoom(1);
-                                          setPreviewIndex(idx);
-                                        }}
-                                        title="Preview"
-                                      >
-                                        <img src={item.url} alt={`Preview ${idx + 1}`} />
-                                      </button>
-                                    ))}
                                   </div>
                                 </div>
                               </div>

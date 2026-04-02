@@ -787,7 +787,7 @@ class _HeroSection extends StatelessWidget {
                                   ? const Color(
                                       0xFF4B8F6F,
                                     ) // AppColors.primaryGrStart
-                                  : const Color(0xFFCCCCCC),
+                                  : const Color(0xFF686868),
                               size: data.sr(20).clamp(18.0, 22.0),
                             ),
                             if (hasUnread)
