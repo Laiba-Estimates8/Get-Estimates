@@ -22,7 +22,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
   late final TextEditingController _newPasswordController;
   late final TextEditingController _retypePasswordController;
 
-  bool _obscureCurrent = false;
+  bool _obscureCurrent = true;
   bool _obscureNew = true;
   bool _obscureRetype = true;
 
@@ -174,7 +174,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                             SizedBox(height: data.sy(25)),
                             _editableField(
                               data: data,
-                              label: 'Change password',
+                              label: 'Current password',
                               icon: Icons.vpn_key_outlined,
                               controller: _currentPasswordController,
                               hintText: 'Your current password here',
