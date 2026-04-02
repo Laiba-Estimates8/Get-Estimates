@@ -62,8 +62,7 @@ class _FinanceHomeView extends StatelessWidget {
             payrolls.fold<double>(0, (a, p) => a + p.baseSalary);
         final payrollDeductions =
             payrolls.fold<double>(0, (a, p) => a + p.deductions);
-        final payrollNet =
-            payrolls.fold<double>(0, (a, p) => a + p.netSalary);
+        final payrollNet = payrolls.fold<double>(0, (a, p) => a + p.netSalary);
         final distinctPayrollUsers = payrolls
             .map((p) => p.userId.trim())
             .where((id) => id.isNotEmpty)
@@ -78,12 +77,14 @@ class _FinanceHomeView extends StatelessWidget {
               return (data['isActive'] as bool?) ?? true;
             }).toList();
 
-            final fallbackGrossFromUsers = activeUsers.fold<double>(0, (acc, u) {
+            final fallbackGrossFromUsers =
+                activeUsers.fold<double>(0, (acc, u) {
               final data = u.data();
               return acc + ((data['baseSalary'] as num?)?.toDouble() ?? 0);
             });
 
-            final totalGross = payrollGross > 0 ? payrollGross : fallbackGrossFromUsers;
+            final totalGross =
+                payrollGross > 0 ? payrollGross : fallbackGrossFromUsers;
             final totalDeductions = payrollDeductions;
             final totalNet =
                 payrollNet > 0 ? payrollNet : (totalGross - totalDeductions);
@@ -96,127 +97,132 @@ class _FinanceHomeView extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-              // ── Page header ──────────────────────────────────────────────
-              FadeSlideIn(
-                child: AppSectionHeader(
-                  title: 'Finance Overview',
-                  subtitle: 'Current month payroll & headcount snapshot',
-                ),
-              ),
-              const SizedBox(height: 16),
+                  // ── Page header ──────────────────────────────────────────────
+                  FadeSlideIn(
+                    child: AppSectionHeader(
+                      title: 'Finance Overview',
+                      subtitle: 'Current month payroll & headcount snapshot',
+                    ),
+                  ),
+                  const SizedBox(height: 16),
 
-              // ── Finance transactions summary ─────────────────────────────
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 30),
-                child: FinanceSummaryWidget(
-                  onViewAll: () {
-                    RoleDashboardWithModules.openModule(
-                      context,
-                      routeFinanceLedger,
-                    );
-                  },
-                ),
-              ),
-              const SizedBox(height: 16),
+                  // ── Finance transactions summary ─────────────────────────────
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 30),
+                    child: FinanceSummaryWidget(
+                      onViewAll: () {
+                        RoleDashboardWithModules.openModule(
+                          context,
+                          routeFinanceLedger,
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 16),
 
-              // ── Total receivables aging ───────────────────────────────────
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 45),
-                child: const _ReceivablesAgingCard(),
-              ),
-              const SizedBox(height: 16),
+                  // ── Total receivables aging ───────────────────────────────────
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 45),
+                    child: const _ReceivablesAgingCard(),
+                  ),
+                  const SizedBox(height: 16),
 
-              // ── Sales & expenses graph ────────────────────────────────────
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 55),
-                child: const _SalesExpensesGraphCard(),
-              ),
-              const SizedBox(height: 16),
+                  // ── Sales & expenses graph ────────────────────────────────────
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 55),
+                    child: const _SalesExpensesGraphCard(),
+                  ),
+                  const SizedBox(height: 16),
 
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 58),
-                child: const _ProjectsFinanceCard(),
-              ),
-              const SizedBox(height: 16),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 58),
+                    child: const _ProjectsFinanceCard(),
+                  ),
+                  const SizedBox(height: 16),
 
-              // ── Top expenses + KPI stat grid ───────────────────────────────
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 59),
-                child: _TopExpensesAndStatsSection(
-                  employeeCount: employeeCount,
-                  totalGross: totalGross,
-                  totalDeductions: totalDeductions,
-                  totalNet: totalNet,
-                  fmt: fmt,
-                ),
-              ),
-              const SizedBox(height: 16),
+                  // ── Top expenses + KPI stat grid ───────────────────────────────
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 59),
+                    child: _TopExpensesAndStatsSection(
+                      employeeCount: employeeCount,
+                      totalGross: totalGross,
+                      totalDeductions: totalDeductions,
+                      totalNet: totalNet,
+                      fmt: fmt,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
 
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 60),
-                child: const _SalesReceiptsDuesCard(),
-              ),
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 60),
+                    child: const _SalesReceiptsDuesCard(),
+                  ),
                   const SizedBox(height: 20),
 
-              // ── Payroll breakdown per employee ───────────────────────────
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 120),
-                child: SectionCard(
-                  title: 'Payroll Ledger',
-                  icon: Icons.table_rows_outlined,
-                  color: _kFinanceColor,
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-                  child: payrolls.isEmpty
-                      ? Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 24),
-                          child: Center(
-                            child: Text(
-                              'No payroll records found yet.',
-                              textAlign: TextAlign.center,
-                              style: AppText.bodySmall,
+                  // ── Payroll breakdown per employee ───────────────────────────
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 120),
+                    child: SectionCard(
+                      title: 'Payroll Ledger',
+                      icon: Icons.table_rows_outlined,
+                      color: _kFinanceColor,
+                      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+                      child: payrolls.isEmpty
+                          ? Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 24),
+                              child: Center(
+                                child: Text(
+                                  'No payroll records found yet.',
+                                  textAlign: TextAlign.center,
+                                  style: AppText.bodySmall,
+                                ),
+                              ),
+                            )
+                          : StreamBuilder<QuerySnapshot>(
+                              stream: userService.getUsersStream(),
+                              builder: (context, userSnap) {
+                                final nameByUid = <String, String>{};
+                                for (final d
+                                    in userSnap.data?.docs ?? const []) {
+                                  final data = d.data() as Map<String, dynamic>;
+                                  final fullName =
+                                      (data['fullName'] as String?)?.trim() ??
+                                          '';
+                                  final name =
+                                      (data['name'] as String?)?.trim() ?? '';
+                                  final resolved = fullName.isNotEmpty
+                                      ? fullName
+                                      : (name.isNotEmpty ? name : '');
+                                  if (resolved.isEmpty) continue;
+
+                                  final idFromDoc = d.id.trim();
+                                  final idFromField =
+                                      (data['uid'] as String?)?.trim() ?? '';
+                                  if (idFromDoc.isNotEmpty) {
+                                    nameByUid[idFromDoc] = resolved;
+                                  }
+                                  if (idFromField.isNotEmpty) {
+                                    nameByUid[idFromField] = resolved;
+                                  }
+                                }
+
+                                return Column(
+                                  children: payrolls
+                                      .take(10)
+                                      .map(
+                                        (p) => _PayrollRow(
+                                          payroll: p,
+                                          fmt: fmt,
+                                          employeeName: nameByUid[p.userId],
+                                        ),
+                                      )
+                                      .toList(),
+                                );
+                              },
                             ),
-                          ),
-                        )
-                      : StreamBuilder<QuerySnapshot>(
-                          stream: userService.getUsersStream(),
-                          builder: (context, userSnap) {
-                            final nameByUid = <String, String>{};
-                            for (final d in userSnap.data?.docs ?? const []) {
-                              final data = d.data() as Map<String, dynamic>;
-                              final fullName = (data['fullName'] as String?)?.trim() ?? '';
-                              final name = (data['name'] as String?)?.trim() ?? '';
-                              final resolved = fullName.isNotEmpty
-                                  ? fullName
-                                  : (name.isNotEmpty ? name : '');
-                              if (resolved.isEmpty) continue;
-
-                              final idFromDoc = d.id.trim();
-                              final idFromField = (data['uid'] as String?)?.trim() ?? '';
-                              if (idFromDoc.isNotEmpty) {
-                                nameByUid[idFromDoc] = resolved;
-                              }
-                              if (idFromField.isNotEmpty) {
-                                nameByUid[idFromField] = resolved;
-                              }
-                            }
-
-                            return Column(
-                              children: payrolls
-                                  .take(10)
-                                  .map(
-                                    (p) => _PayrollRow(
-                                      payroll: p,
-                                      fmt: fmt,
-                                      employeeName: nameByUid[p.userId],
-                                    ),
-                                  )
-                                  .toList(),
-                            );
-                          },
-                        ),
-                ),
-              ),
-              const SizedBox(height: 20),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
 
                   // ── Headcount by department ──────────────────────────────────
                   FadeSlideIn(
@@ -246,16 +252,16 @@ class _FinanceHomeView extends StatelessWidget {
                       },
                     ),
                   ),
-              const SizedBox(height: 20),
+                  const SizedBox(height: 20),
 
-              // ── Deductions summary card ──────────────────────────────────
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 240),
-                child: _DeductionSummaryCard(
-                  payrolls: payrolls,
-                  fmt: fmt,
-                ),
-              ),
+                  // ── Deductions summary card ──────────────────────────────────
+                  FadeSlideIn(
+                    delay: const Duration(milliseconds: 240),
+                    child: _DeductionSummaryCard(
+                      payrolls: payrolls,
+                      fmt: fmt,
+                    ),
+                  ),
                 ],
               ),
             );
@@ -371,14 +377,14 @@ class _FinanceStatGrid extends StatelessWidget {
     return Wrap(
       spacing: 10,
       runSpacing: 10,
-      children: cards
-          .map((c) => SizedBox(width: cardWidth, child: c))
-          .toList(),
+      children: cards.map((c) => SizedBox(width: cardWidth, child: c)).toList(),
     );
   }
 
   String _compactMoney(double value) {
-    if (value >= 1000000000) return '${(value / 1000000000).toStringAsFixed(1)}B';
+    if (value >= 1000000000) {
+      return '${(value / 1000000000).toStringAsFixed(1)}B';
+    }
     if (value >= 1000000) return '${(value / 1000000).toStringAsFixed(1)}M';
     if (value >= 1000) return '${(value / 1000).toStringAsFixed(0)}K';
     return value.toStringAsFixed(0);
@@ -424,8 +430,7 @@ class _TopExpensesAndStatsSection extends StatelessWidget {
 
         const gap = 16.0;
         final leftWidth = (box.maxWidth * 0.5).clamp(340.0, 560.0);
-        final rightWidth =
-            (box.maxWidth - leftWidth - gap).clamp(300.0, 700.0);
+        final rightWidth = (box.maxWidth - leftWidth - gap).clamp(300.0, 700.0);
         const sectionHeight = 334.0;
         return Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -484,20 +489,20 @@ class _PayrollRow extends StatelessWidget {
                 color: _kFinanceColor, size: 18),
           ),
           const SizedBox(width: 10),
-              Expanded(
+          Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
                   (employeeName?.trim().isNotEmpty ?? false)
                       ? employeeName!.trim()
-                      : (payroll.userId.isNotEmpty ? payroll.userId : 'Employee'),
-                  style:
-                      AppText.body.copyWith(fontWeight: FontWeight.w600),
+                      : (payroll.userId.isNotEmpty
+                          ? payroll.userId
+                          : 'Employee'),
+                  style: AppText.body.copyWith(fontWeight: FontWeight.w600),
                   overflow: TextOverflow.ellipsis,
                 ),
-                Text(payroll.month,
-                    style: AppText.bodySmall),
+                Text(payroll.month, style: AppText.bodySmall),
               ],
             ),
           ),
@@ -529,19 +534,16 @@ class _PayrollRow extends StatelessWidget {
 // ─── Deduction summary ────────────────────────────────────────────────────────
 
 class _DeductionSummaryCard extends StatelessWidget {
-  const _DeductionSummaryCard(
-      {required this.payrolls, required this.fmt});
+  const _DeductionSummaryCard({required this.payrolls, required this.fmt});
   final List<PayrollModel> payrolls;
   final NumberFormat fmt;
 
   @override
   Widget build(BuildContext context) {
-    final totalGross =
-        payrolls.fold<double>(0, (a, p) => a + p.baseSalary);
+    final totalGross = payrolls.fold<double>(0, (a, p) => a + p.baseSalary);
     final totalDeductions =
         payrolls.fold<double>(0, (a, p) => a + p.deductions);
-    final totalNet =
-        payrolls.fold<double>(0, (a, p) => a + p.netSalary);
+    final totalNet = payrolls.fold<double>(0, (a, p) => a + p.netSalary);
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('finance_transactions')
@@ -549,8 +551,8 @@ class _DeductionSummaryCard extends StatelessWidget {
           .where('category', isEqualTo: FinanceCategory.salesCommission)
           .snapshots(),
       builder: (context, snap) {
-        final totalCommissions = (snap.data?.docs ?? const [])
-            .fold<double>(0, (acc, d) {
+        final totalCommissions =
+            (snap.data?.docs ?? const []).fold<double>(0, (acc, d) {
           final m = d.data() as Map<String, dynamic>;
           return acc + ((m['amount'] as num?)?.toDouble() ?? 0);
         });
@@ -685,7 +687,8 @@ class _ReceivablesAgingCard extends StatelessWidget {
             children: [
               Text(
                 'Total Receivables PKR ${NumberFormat('#,##0').format(total)}',
-                style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
+                style:
+                    AppText.bodySmall.copyWith(color: AppColors.textSecondary),
               ),
               const SizedBox(height: 10),
               _AgingSegmentBar(buckets: buckets),
@@ -856,7 +859,8 @@ class _AgingSegmentBarState extends State<_AgingSegmentBar> {
             final i = entry.key;
             final b = entry.value;
             final isHovered = _hoveredIndex == i;
-            final title = b.title.isEmpty ? b.subtitle : '${b.title} (${b.subtitle})';
+            final title =
+                b.title.isEmpty ? b.subtitle : '${b.title} (${b.subtitle})';
             final message =
                 '$title\nPKR ${NumberFormat('#,##0').format(b.value)}';
             return Flexible(
@@ -888,7 +892,8 @@ class _AgingSegmentBarState extends State<_AgingSegmentBar> {
       context: context,
       builder: (ctx) => AlertDialog(
         title: Text(title),
-        content: Text('Exact amount: PKR ${NumberFormat('#,##0').format(value)}'),
+        content:
+            Text('Exact amount: PKR ${NumberFormat('#,##0').format(value)}'),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(ctx).pop(),
@@ -947,8 +952,10 @@ class _SalesExpensesGraphCard extends StatelessWidget {
           }
 
           final totalSales = salesByMonth.fold<double>(0, (a, b) => a + b);
-          final totalReceipts = receiptsByMonth.fold<double>(0, (a, b) => a + b);
-          final totalExpenses = expensesByMonth.fold<double>(0, (a, b) => a + b);
+          final totalReceipts =
+              receiptsByMonth.fold<double>(0, (a, b) => a + b);
+          final totalExpenses =
+              expensesByMonth.fold<double>(0, (a, b) => a + b);
           final maxVal = [
             ...salesByMonth,
             ...receiptsByMonth,
@@ -1015,8 +1022,18 @@ class _MonthlyBars extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
     ];
     return SizedBox(
       height: 210,
@@ -1175,7 +1192,9 @@ class _ProjectsFinanceCard extends StatelessWidget {
       icon: Icons.work_outline,
       color: _kFinanceColor,
       child: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance.collection('finance_transactions').snapshots(),
+        stream: FirebaseFirestore.instance
+            .collection('finance_transactions')
+            .snapshots(),
         builder: (context, txSnap) {
           final docs = txSnap.data?.docs ?? [];
           final projectEntries = docs.where((d) {
@@ -1187,9 +1206,10 @@ class _ProjectsFinanceCard extends StatelessWidget {
           final projectMap = <String, double>{};
           for (final d in projectEntries) {
             final m = d.data() as Map<String, dynamic>;
-            final name = (m['concernName'] as String?)?.trim().isNotEmpty == true
-                ? (m['concernName'] as String)
-                : 'Unnamed Project';
+            final name =
+                (m['concernName'] as String?)?.trim().isNotEmpty == true
+                    ? (m['concernName'] as String)
+                    : 'Unnamed Project';
             final amt = (m['amount'] as num?)?.toDouble() ?? 0;
             projectMap[name] = (projectMap[name] ?? 0) + amt;
           }
@@ -1266,7 +1286,8 @@ class _ProjectsFinanceCard extends StatelessWidget {
                                 children: [
                                   const Icon(Icons.paid_outlined, size: 16),
                                   const SizedBox(width: 6),
-                                  Text('PKR ${NumberFormat('#,##0').format(unbilledExpenses)}',
+                                  Text(
+                                      'PKR ${NumberFormat('#,##0').format(unbilledExpenses)}',
                                       style: AppText.h2),
                                 ],
                               ),
@@ -1281,7 +1302,8 @@ class _ProjectsFinanceCard extends StatelessWidget {
                   if (projects.isEmpty)
                     Padding(
                       padding: const EdgeInsets.symmetric(vertical: 14),
-                      child: Text('No project-share entries yet.', style: AppText.bodySmall),
+                      child: Text('No project-share entries yet.',
+                          style: AppText.bodySmall),
                     )
                   else
                     ...projects.take(4).map((e) {
@@ -1307,10 +1329,12 @@ class _ProjectsFinanceCard extends StatelessWidget {
                                     value: pct,
                                     strokeWidth: 5,
                                     color: AppColors.success,
-                                    backgroundColor: AppColors.success.withValues(alpha: 0.15),
+                                    backgroundColor: AppColors.success
+                                        .withValues(alpha: 0.15),
                                   ),
                                   Text('${(pct * 100).toStringAsFixed(0)}%',
-                                      style: AppText.label.copyWith(fontWeight: FontWeight.w700)),
+                                      style: AppText.label.copyWith(
+                                          fontWeight: FontWeight.w700)),
                                 ],
                               ),
                             ),
@@ -1319,9 +1343,12 @@ class _ProjectsFinanceCard extends StatelessWidget {
                               child: Column(
                                 crossAxisAlignment: CrossAxisAlignment.start,
                                 children: [
-                                  Text(e.key, style: AppText.body.copyWith(color: AppColors.chartBlue)),
+                                  Text(e.key,
+                                      style: AppText.body.copyWith(
+                                          color: AppColors.chartBlue)),
                                   const SizedBox(height: 2),
-                                  Text('Project receipts: PKR ${NumberFormat('#,##0').format(e.value)}',
+                                  Text(
+                                      'Project receipts: PKR ${NumberFormat('#,##0').format(e.value)}',
                                       style: AppText.label),
                                   const SizedBox(height: 6),
                                   ClipRRect(
@@ -1330,7 +1357,8 @@ class _ProjectsFinanceCard extends StatelessWidget {
                                       value: pct,
                                       minHeight: 8,
                                       backgroundColor: AppColors.border,
-                                      valueColor: const AlwaysStoppedAnimation(AppColors.chartTeal),
+                                      valueColor: const AlwaysStoppedAnimation(
+                                          AppColors.chartTeal),
                                     ),
                                   ),
                                 ],
@@ -1390,7 +1418,8 @@ class _TopExpensesPieCard extends StatelessWidget {
             return Center(
               child: Padding(
                 padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Text('No expense data available.', style: AppText.bodySmall),
+                child: Text('No expense data available.',
+                    style: AppText.bodySmall),
               ),
             );
           }
@@ -1449,9 +1478,8 @@ class _TopExpensesPieCard extends StatelessWidget {
                     LayoutBuilder(
                       builder: (context, box) {
                         final oneColumn = box.maxWidth < 420;
-                        final itemWidth = oneColumn
-                            ? box.maxWidth
-                            : (box.maxWidth - 8) / 2;
+                        final itemWidth =
+                            oneColumn ? box.maxWidth : (box.maxWidth - 8) / 2;
                         return Wrap(
                           spacing: 8,
                           runSpacing: 8,
@@ -1724,7 +1752,8 @@ class _SalesReceiptsDuesCard extends StatelessWidget {
             children: [
               Text(
                 'This section displays your organization’s sales, receipts, and dues for different time periods.',
-                style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
+                style:
+                    AppText.bodySmall.copyWith(color: AppColors.textSecondary),
               ),
               const SizedBox(height: 10),
               Table(

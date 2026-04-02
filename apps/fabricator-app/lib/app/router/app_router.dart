@@ -385,18 +385,28 @@ class AppRouter {
       case fabricatorSubmitBid:
         return _buildRoute(
           child: FabricatorSubmitBidPage(
-            projectId: (settings.arguments as Map?)?['projectId']?.toString() ?? '',
-            customerBudget: (settings.arguments as Map?)?['customerBudget'] as int? ?? 85000,
-            projectTitle: (settings.arguments as Map?)?['projectTitle']?.toString() ?? 'Project',
+            projectId:
+                (settings.arguments as Map?)?['projectId']?.toString() ?? '',
+            customerBudget:
+                (settings.arguments as Map?)?['customerBudget'] as int? ??
+                85000,
+            projectTitle:
+                (settings.arguments as Map?)?['projectTitle']?.toString() ??
+                'Project',
           ),
           settings: settings,
         );
       case fabricatorViewSubmittedBid:
         return _buildRoute(
           child: FabricatorSubmitBidPage(
-            projectId: (settings.arguments as Map?)?['projectId']?.toString() ?? '',
-            customerBudget: (settings.arguments as Map?)?['customerBudget'] as int? ?? 85000,
-            projectTitle: (settings.arguments as Map?)?['projectTitle']?.toString() ?? 'Project',
+            projectId:
+                (settings.arguments as Map?)?['projectId']?.toString() ?? '',
+            customerBudget:
+                (settings.arguments as Map?)?['customerBudget'] as int? ??
+                85000,
+            projectTitle:
+                (settings.arguments as Map?)?['projectTitle']?.toString() ??
+                'Project',
             readOnly: true,
           ),
           settings: settings,

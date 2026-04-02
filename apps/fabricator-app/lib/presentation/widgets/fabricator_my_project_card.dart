@@ -24,16 +24,24 @@ class FabricatorMyProjectCard extends StatelessWidget {
   final String statusLabel;
   final bool showChat;
   final bool compact;
+
   /// Pending projects from Bid on Estimates: wire to backend when customer accepts.
   final VoidCallback? onCustomerAcceptedBid;
 
   @override
   Widget build(BuildContext context) {
     final pad = compact ? data.sr(12) : data.sr(16);
-    final titleSize = compact ? data.sp(14).clamp(13.0, 15.0) : data.sp(16).clamp(15.0, 16.0);
-    final customerSize = compact ? data.sp(12).clamp(11.0, 13.0) : data.sp(14).clamp(13.0, 14.0);
-    final budgetSize = compact ? data.sp(18).clamp(16.0, 20.0) : data.sp(30).clamp(20.0, 22.0);
-    final customerLine = (item.customerName != null && item.customerName!.trim().isNotEmpty)
+    final titleSize = compact
+        ? data.sp(14).clamp(13.0, 15.0)
+        : data.sp(16).clamp(15.0, 16.0);
+    final customerSize = compact
+        ? data.sp(12).clamp(11.0, 13.0)
+        : data.sp(14).clamp(13.0, 14.0);
+    final budgetSize = compact
+        ? data.sp(18).clamp(16.0, 20.0)
+        : data.sp(30).clamp(20.0, 22.0);
+    final customerLine =
+        (item.customerName != null && item.customerName!.trim().isNotEmpty)
         ? item.customerName!.trim()
         : item.location;
 
@@ -268,7 +276,9 @@ class FabricatorMyProjectCard extends StatelessWidget {
                 SizedBox(width: data.sx(12)),
                 InkWell(
                   onTap: () {
-                    Navigator.of(context).pushNamed(AppRouter.fabricatorBidChat);
+                    Navigator.of(
+                      context,
+                    ).pushNamed(AppRouter.fabricatorBidChat);
                   },
                   borderRadius: BorderRadius.circular(data.sr(111)),
                   child: Container(

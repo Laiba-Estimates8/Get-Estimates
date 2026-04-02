@@ -40,66 +40,162 @@ List<ModuleNavItem> modulesForRole(String role) {
   final key = role.trim().toLowerCase();
   const all = [
     ModuleNavItem(label: 'Employees', icon: Icons.people, route: routeUsers),
-    ModuleNavItem(label: 'Finance Ledger', icon: Icons.account_balance_wallet_outlined, route: routeFinanceLedger),
-    ModuleNavItem(label: 'Payment Tracker', icon: Icons.payments_outlined, route: routeFinancePayments),
-    ModuleNavItem(label: 'Messaging', icon: Icons.forum_outlined, route: routeMessaging),
+    ModuleNavItem(
+        label: 'Finance Ledger',
+        icon: Icons.account_balance_wallet_outlined,
+        route: routeFinanceLedger),
+    ModuleNavItem(
+        label: 'Payment Tracker',
+        icon: Icons.payments_outlined,
+        route: routeFinancePayments),
+    ModuleNavItem(
+        label: 'Messaging', icon: Icons.forum_outlined, route: routeMessaging),
     ModuleNavItem(label: 'Leads', icon: Icons.person_search, route: routeLeads),
     ModuleNavItem(label: 'Tasks', icon: Icons.task_alt, route: routeTasks),
-    ModuleNavItem(label: 'Fabricators', icon: Icons.precision_manufacturing_outlined, route: routeVendors),
-    ModuleNavItem(label: 'Vetting Requests', icon: Icons.fact_check, route: routeVettingRequests),
-    ModuleNavItem(label: 'Vetting Charges', icon: Icons.price_change_outlined, route: routeVettingCharges),
-    ModuleNavItem(label: 'Vetting Submissions', icon: Icons.checklist, route: routeVettingSubmissions),
-    ModuleNavItem(label: 'Reports', icon: Icons.description, route: routeReports),
-    ModuleNavItem(label: 'Customer Tickets', icon: Icons.support_agent, route: routeTickets),
-    ModuleNavItem(label: 'Attendance & Salary', icon: Icons.calendar_month, route: routeAttendance),
-    ModuleNavItem(label: 'Salary Logs', icon: Icons.receipt_long_outlined, route: routeSalaryLogs),
+    ModuleNavItem(
+        label: 'Fabricators',
+        icon: Icons.precision_manufacturing_outlined,
+        route: routeVendors),
+    ModuleNavItem(
+        label: 'Vetting Requests',
+        icon: Icons.fact_check,
+        route: routeVettingRequests),
+    ModuleNavItem(
+        label: 'Vetting Charges',
+        icon: Icons.price_change_outlined,
+        route: routeVettingCharges),
+    ModuleNavItem(
+        label: 'Vetting Submissions',
+        icon: Icons.checklist,
+        route: routeVettingSubmissions),
+    ModuleNavItem(
+        label: 'Reports', icon: Icons.description, route: routeReports),
+    ModuleNavItem(
+        label: 'Customer Tickets',
+        icon: Icons.support_agent,
+        route: routeTickets),
+    ModuleNavItem(
+        label: 'Attendance & Salary',
+        icon: Icons.calendar_month,
+        route: routeAttendance),
+    ModuleNavItem(
+        label: 'Salary Logs',
+        icon: Icons.receipt_long_outlined,
+        route: routeSalaryLogs),
   ];
   const leadsTasks = [
-    ModuleNavItem(label: 'Messaging', icon: Icons.forum_outlined, route: routeMessaging),
-    ModuleNavItem(label: 'Reach HR', icon: Icons.contact_support_outlined, route: routeReachHr),
+    ModuleNavItem(
+        label: 'Messaging', icon: Icons.forum_outlined, route: routeMessaging),
+    ModuleNavItem(
+        label: 'Reach HR',
+        icon: Icons.contact_support_outlined,
+        route: routeReachHr),
     ModuleNavItem(label: 'Leads', icon: Icons.person_search, route: routeLeads),
     ModuleNavItem(label: 'Tasks', icon: Icons.task_alt, route: routeTasks),
   ];
   const fseTaskOnlyModules = [
-    ModuleNavItem(label: 'Messaging', icon: Icons.forum_outlined, route: routeMessaging),
-    ModuleNavItem(label: 'Reach HR', icon: Icons.contact_support_outlined, route: routeReachHr),
+    ModuleNavItem(
+        label: 'Messaging', icon: Icons.forum_outlined, route: routeMessaging),
+    ModuleNavItem(
+        label: 'Reach HR',
+        icon: Icons.contact_support_outlined,
+        route: routeReachHr),
     ModuleNavItem(label: 'My Tasks', icon: Icons.task_alt, route: routeTasks),
   ];
   const qcModules = [
-    ModuleNavItem(label: 'Messaging', icon: Icons.forum_outlined, route: routeMessaging),
-    ModuleNavItem(label: 'Reach HR', icon: Icons.contact_support_outlined, route: routeReachHr),
-    ModuleNavItem(label: 'Fabricators', icon: Icons.precision_manufacturing_outlined, route: routeVendors),
-    ModuleNavItem(label: 'Vetting Submissions', icon: Icons.checklist, route: routeVettingSubmissions),
-    ModuleNavItem(label: 'Reports', icon: Icons.description, route: routeReports),
+    ModuleNavItem(
+        label: 'Messaging', icon: Icons.forum_outlined, route: routeMessaging),
+    ModuleNavItem(
+        label: 'Reach HR',
+        icon: Icons.contact_support_outlined,
+        route: routeReachHr),
+    ModuleNavItem(
+        label: 'Fabricators',
+        icon: Icons.precision_manufacturing_outlined,
+        route: routeVendors),
+    ModuleNavItem(
+        label: 'Vetting Submissions',
+        icon: Icons.checklist,
+        route: routeVettingSubmissions),
+    ModuleNavItem(
+        label: 'Reports', icon: Icons.description, route: routeReports),
   ];
   const vettingModules = [
-    ModuleNavItem(label: 'Messaging', icon: Icons.forum_outlined, route: routeMessaging),
-    ModuleNavItem(label: 'Reach HR', icon: Icons.contact_support_outlined, route: routeReachHr),
-    ModuleNavItem(label: 'My Vetting Requests', icon: Icons.fact_check, route: routeVettingRequests),
-    ModuleNavItem(label: 'Vetting Form', icon: Icons.edit_document, route: routeVettingForm),
-    ModuleNavItem(label: 'Reports', icon: Icons.description, route: routeReports),
+    ModuleNavItem(
+        label: 'Messaging', icon: Icons.forum_outlined, route: routeMessaging),
+    ModuleNavItem(
+        label: 'Reach HR',
+        icon: Icons.contact_support_outlined,
+        route: routeReachHr),
+    ModuleNavItem(
+        label: 'My Vetting Requests',
+        icon: Icons.fact_check,
+        route: routeVettingRequests),
+    ModuleNavItem(
+        label: 'Vetting Form',
+        icon: Icons.edit_document,
+        route: routeVettingForm),
+    ModuleNavItem(
+        label: 'Reports', icon: Icons.description, route: routeReports),
   ];
   const cxModules = [
-    ModuleNavItem(label: 'Messaging',       icon: Icons.forum_outlined,           route: routeMessaging),
-    ModuleNavItem(label: 'Reach HR',        icon: Icons.contact_support_outlined,  route: routeReachHr),
-    ModuleNavItem(label: 'Customer Tickets',icon: Icons.support_agent,             route: routeTickets),
-    ModuleNavItem(label: 'Vetting Requests',icon: Icons.fact_check_outlined,       route: routeCxVettingTask),
-    ModuleNavItem(label: 'Bid Eye',         icon: Icons.visibility_outlined,       route: routeBidEye),
+    ModuleNavItem(
+        label: 'Messaging', icon: Icons.forum_outlined, route: routeMessaging),
+    ModuleNavItem(
+        label: 'Reach HR',
+        icon: Icons.contact_support_outlined,
+        route: routeReachHr),
+    ModuleNavItem(
+        label: 'Customer Tickets',
+        icon: Icons.support_agent,
+        route: routeTickets),
+    ModuleNavItem(
+        label: 'Vetting Requests',
+        icon: Icons.fact_check_outlined,
+        route: routeCxVettingTask),
+    ModuleNavItem(
+        label: 'Bid Eye', icon: Icons.visibility_outlined, route: routeBidEye),
   ];
   const hrModules = [
-    ModuleNavItem(label: 'Employees',          icon: Icons.people,                    route: routeUsers),
-    ModuleNavItem(label: 'HR Request Inbox',   icon: Icons.contact_support_outlined,  route: routeReachHr),
-    ModuleNavItem(label: 'Salary Logs',        icon: Icons.receipt_long_outlined,     route: routeSalaryLogs),
-    ModuleNavItem(label: 'Payslip',            icon: Icons.description_outlined,       route: routePayslip),
+    ModuleNavItem(label: 'Employees', icon: Icons.people, route: routeUsers),
+    ModuleNavItem(
+        label: 'HR Request Inbox',
+        icon: Icons.contact_support_outlined,
+        route: routeReachHr),
+    ModuleNavItem(
+        label: 'Salary Logs',
+        icon: Icons.receipt_long_outlined,
+        route: routeSalaryLogs),
+    ModuleNavItem(
+        label: 'Payslip',
+        icon: Icons.description_outlined,
+        route: routePayslip),
   ];
   const financeModules = [
-    ModuleNavItem(label: 'Finance Ledger',     icon: Icons.account_balance_wallet_outlined, route: routeFinanceLedger),
-    ModuleNavItem(label: 'Payment Tracker',    icon: Icons.payments_outlined, route: routeFinancePayments),
-    ModuleNavItem(label: 'Salary Logs',        icon: Icons.receipt_long_outlined, route: routeSalaryLogs),
-    ModuleNavItem(label: 'Messaging',          icon: Icons.forum_outlined,             route: routeMessaging),
-    ModuleNavItem(label: 'Reach HR',           icon: Icons.contact_support_outlined,   route: routeReachHr),
-    ModuleNavItem(label: 'Fabricators',        icon: Icons.precision_manufacturing_outlined, route: routeVendors),
-    ModuleNavItem(label: 'Reports',            icon: Icons.description,                route: routeReports),
+    ModuleNavItem(
+        label: 'Finance Ledger',
+        icon: Icons.account_balance_wallet_outlined,
+        route: routeFinanceLedger),
+    ModuleNavItem(
+        label: 'Payment Tracker',
+        icon: Icons.payments_outlined,
+        route: routeFinancePayments),
+    ModuleNavItem(
+        label: 'Salary Logs',
+        icon: Icons.receipt_long_outlined,
+        route: routeSalaryLogs),
+    ModuleNavItem(
+        label: 'Messaging', icon: Icons.forum_outlined, route: routeMessaging),
+    ModuleNavItem(
+        label: 'Reach HR',
+        icon: Icons.contact_support_outlined,
+        route: routeReachHr),
+    ModuleNavItem(
+        label: 'Fabricators',
+        icon: Icons.precision_manufacturing_outlined,
+        route: routeVendors),
+    ModuleNavItem(
+        label: 'Reports', icon: Icons.description, route: routeReports),
   ];
 
   switch (key) {

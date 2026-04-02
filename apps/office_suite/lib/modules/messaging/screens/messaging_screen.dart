@@ -19,18 +19,18 @@ class MessagingScreen extends StatefulWidget {
 
 class _MessagingScreenState extends State<MessagingScreen>
     with SingleTickerProviderStateMixin {
-  final _messaging      = MessagingService();
-  final _auth           = AuthService();
-  final _searchCtrl     = TextEditingController();
+  final _messaging = MessagingService();
+  final _auth = AuthService();
+  final _searchCtrl = TextEditingController();
   final _employeeIdCtrl = TextEditingController();
-  final _messageCtrl    = TextEditingController();
+  final _messageCtrl = TextEditingController();
 
   ChatThreadModel? _selectedThread;
-  bool _sending  = false;
+  bool _sending = false;
   bool _creating = false;
   Map<String, dynamic>? _targetUser;
   String? _lookupError;
-  String  _search = '';
+  String _search = '';
 
   late TabController _tabCtrl;
   final _dateFmt = DateFormat('d MMM');
@@ -58,9 +58,12 @@ class _MessagingScreenState extends State<MessagingScreen>
   // ── Employee lookup ──────────────────────────────────────────────────────
 
   Future<void> _lookupEmployee() async {
-    setState(() { _lookupError = null; _targetUser = null; });
-    final data = await _messaging
-        .lookupUserByEmployeeId(_employeeIdCtrl.text.trim());
+    setState(() {
+      _lookupError = null;
+      _targetUser = null;
+    });
+    final data =
+        await _messaging.lookupUserByEmployeeId(_employeeIdCtrl.text.trim());
     if (!mounted) return;
     if (data == null) {
       setState(() => _lookupError = 'Employee not found');
@@ -83,19 +86,21 @@ class _MessagingScreenState extends State<MessagingScreen>
     setState(() => _creating = true);
     try {
       final threadId = await _messaging.getOrCreateEmployeeThread(
-        currentUserId:   _myUid,
+        currentUserId: _myUid,
         currentUserRole: widget.role,
-        peerUserId:  (target['uid']  ?? '').toString(),
-        peerRole:    (target['role'] ?? '').toString(),
+        peerUserId: (target['uid'] ?? '').toString(),
+        peerRole: (target['role'] ?? '').toString(),
       );
       final snap = await FirebaseFirestore.instance
-          .collection('chat_threads').doc(threadId).get();
+          .collection('chat_threads')
+          .doc(threadId)
+          .get();
       if (!mounted) return;
       setState(() {
         _selectedThread = ChatThreadModel.fromFirestore(snap);
         _messageCtrl.clear();
         _employeeIdCtrl.clear();
-        _targetUser  = null;
+        _targetUser = null;
         _lookupError = null;
       });
       await _messaging.markEmployeeThreadRead(
@@ -103,8 +108,7 @@ class _MessagingScreenState extends State<MessagingScreen>
       if (mounted) Navigator.pop(context);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('$e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
       if (mounted) setState(() => _creating = false);
     }
@@ -119,16 +123,15 @@ class _MessagingScreenState extends State<MessagingScreen>
     setState(() => _sending = true);
     try {
       await _messaging.sendEmployeeText(
-        threadId:   _selectedThread!.id,
-        senderId:   _myUid,
+        threadId: _selectedThread!.id,
+        senderId: _myUid,
         senderRole: widget.role,
-        text:       text,
+        text: text,
       );
       _messageCtrl.clear();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('$e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -139,17 +142,23 @@ class _MessagingScreenState extends State<MessagingScreen>
     final pick = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: const [
-        'jpg', 'jpeg', 'png', 'webp', 'mp4', 'mov', 'webm'
+        'jpg',
+        'jpeg',
+        'png',
+        'webp',
+        'mp4',
+        'mov',
+        'webm'
       ],
       withData: true,
     );
     if (pick == null || pick.files.isEmpty) return;
-    final file  = pick.files.first;
+    final file = pick.files.first;
     final bytes = file.bytes;
     if (bytes == null) return;
-    final ext     = (file.extension ?? '').toLowerCase();
+    final ext = (file.extension ?? '').toLowerCase();
     final isVideo = {'mp4', 'mov', 'webm'}.contains(ext);
-    final mime    = isVideo ? 'video/$ext' : 'image/$ext';
+    final mime = isVideo ? 'video/$ext' : 'image/$ext';
     if (bytes.length > MessagingService.maxMediaBytes) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -159,17 +168,16 @@ class _MessagingScreenState extends State<MessagingScreen>
     setState(() => _sending = true);
     try {
       await _messaging.sendEmployeeMedia(
-        threadId:   _selectedThread!.id,
-        senderId:   _myUid,
+        threadId: _selectedThread!.id,
+        senderId: _myUid,
         senderRole: widget.role,
-        bytes:      bytes,
-        fileName:   file.name,
-        mimeType:   mime,
+        bytes: bytes,
+        fileName: file.name,
+        mimeType: mime,
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('$e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -182,9 +190,7 @@ class _MessagingScreenState extends State<MessagingScreen>
     final compact = AppBreakpoints.of(context) != ScreenTier.expanded;
 
     if (compact) {
-      return _selectedThread != null
-          ? _buildChatPanel()
-          : _buildThreadColumn();
+      return _selectedThread != null ? _buildChatPanel() : _buildThreadColumn();
     }
     return Row(
       children: [
@@ -192,8 +198,7 @@ class _MessagingScreenState extends State<MessagingScreen>
         const VerticalDivider(width: 1, thickness: 1),
         Expanded(
           child: _selectedThread == null
-              ? _EmptyConversation(
-                  onNewChat: () => _showNewChatDialog(context))
+              ? _EmptyConversation(onNewChat: () => _showNewChatDialog(context))
               : _buildChatPanel(),
         ),
       ],
@@ -236,8 +241,7 @@ class _MessagingScreenState extends State<MessagingScreen>
                             ? GestureDetector(
                                 onTap: _searchCtrl.clear,
                                 child: const Icon(Icons.close,
-                                    size: 14,
-                                    color: AppColors.textHint),
+                                    size: 14, color: AppColors.textHint),
                               )
                             : null,
                       ),
@@ -271,8 +275,8 @@ class _MessagingScreenState extends State<MessagingScreen>
               unselectedLabelColor: AppColors.textSecondary,
               indicatorColor: AppColors.primary,
               indicatorWeight: 2.5,
-              labelStyle: AppText.bodySmall
-                  .copyWith(fontWeight: FontWeight.w700),
+              labelStyle:
+                  AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
               tabs: const [Tab(text: 'All'), Tab(text: 'Unread')],
             ),
           ),
@@ -285,16 +289,15 @@ class _MessagingScreenState extends State<MessagingScreen>
                 if (snap.hasError) {
                   return Center(
                     child: Text('Error: ${snap.error}',
-                        style: AppText.bodySmall
-                            .copyWith(color: AppColors.error)),
+                        style:
+                            AppText.bodySmall.copyWith(color: AppColors.error)),
                   );
                 }
                 var all = snap.data ?? const <ChatThreadModel>[];
                 if (_search.isNotEmpty) {
                   all = all
-                      .where((t) => t.lastMessage
-                          .toLowerCase()
-                          .contains(_search))
+                      .where(
+                          (t) => t.lastMessage.toLowerCase().contains(_search))
                       .toList();
                 }
 
@@ -304,8 +307,8 @@ class _MessagingScreenState extends State<MessagingScreen>
 
                 if (all.isEmpty) {
                   return const Center(
-                    child: Text('No conversations yet',
-                        style: AppText.bodySmall),
+                    child:
+                        Text('No conversations yet', style: AppText.bodySmall),
                   );
                 }
 
@@ -313,17 +316,21 @@ class _MessagingScreenState extends State<MessagingScreen>
                   controller: _tabCtrl,
                   children: [
                     _ThreadListView(
-                        list: all, myUid: _myUid,
+                        list: all,
+                        myUid: _myUid,
                         selectedId: _selectedThread?.id,
-                        dateFmt: _dateFmt, onTap: _selectThread),
+                        dateFmt: _dateFmt,
+                        onTap: _selectThread),
                     unreadList.isEmpty
                         ? const Center(
                             child: Text('No unread messages',
                                 style: AppText.bodySmall))
                         : _ThreadListView(
-                            list: unreadList, myUid: _myUid,
+                            list: unreadList,
+                            myUid: _myUid,
                             selectedId: _selectedThread?.id,
-                            dateFmt: _dateFmt, onTap: _selectThread),
+                            dateFmt: _dateFmt,
+                            onTap: _selectThread),
                   ],
                 );
               },
@@ -344,25 +351,25 @@ class _MessagingScreenState extends State<MessagingScreen>
 
   Widget _buildChatPanel() {
     final thread = _selectedThread!;
-    final peerId = thread.participants
-        .firstWhere((id) => id != _myUid, orElse: () => '');
+    final peerId =
+        thread.participants.firstWhere((id) => id != _myUid, orElse: () => '');
     final isCompact = AppBreakpoints.of(context) != ScreenTier.expanded;
 
     return Column(
       children: [
         // Header
         FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          future: FirebaseFirestore.instance
-              .collection('users').doc(peerId).get(),
+          future:
+              FirebaseFirestore.instance.collection('users').doc(peerId).get(),
           builder: (context, snap) {
-            final user  = snap.data?.data();
-            final name  = resolveName(user, peerId);
+            final user = snap.data?.data();
+            final name = resolveName(user, peerId);
             final empId = (user?['employeeId'] ?? '').toString();
-            final role  = (user?['role'] ?? '').toString();
+            final role = (user?['role'] ?? '').toString();
             return ChatHeader(
-              name:        name,
-              employeeId:  empId,
-              role:        role,
+              name: name,
+              employeeId: empId,
+              role: role,
               avatarColor: roleColor(role),
               onBack: isCompact
                   ? () => setState(() => _selectedThread = null)
@@ -386,8 +393,7 @@ class _MessagingScreenState extends State<MessagingScreen>
                       children: [
                         Icon(Icons.chat_bubble_outline,
                             size: 48,
-                            color: AppColors.textHint
-                                .withValues(alpha: 0.4)),
+                            color: AppColors.textHint.withValues(alpha: 0.4)),
                         const SizedBox(height: 12),
                         const Text('Start the conversation',
                             style: AppText.bodySmall),
@@ -399,19 +405,18 @@ class _MessagingScreenState extends State<MessagingScreen>
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                   itemCount: messages.length,
                   itemBuilder: (context, i) {
-                    final msg  = messages[i];
+                    final msg = messages[i];
                     final prev = i > 0 ? messages[i - 1] : null;
                     final showDate =
                         prev == null || !sameDay(prev.createdAt, msg.createdAt);
                     return Column(
                       children: [
-                        if (showDate)
-                          DateSeparator(date: msg.createdAt),
+                        if (showDate) DateSeparator(date: msg.createdAt),
                         MessageBubble(
-                          message:    msg,
-                          mine:       msg.senderId == _myUid,
-                          timeLabel:  _timeFmt.format(msg.createdAt),
-                          peerId:     peerId,
+                          message: msg,
+                          mine: msg.senderId == _myUid,
+                          timeLabel: _timeFmt.format(msg.createdAt),
+                          peerId: peerId,
                         ),
                       ],
                     );
@@ -425,9 +430,9 @@ class _MessagingScreenState extends State<MessagingScreen>
         // Input
         ChatInputBar(
           controller: _messageCtrl,
-          sending:    _sending,
-          onSend:     _sendText,
-          onAttach:   _sendMedia,
+          sending: _sending,
+          onSend: _sendText,
+          onAttach: _sendMedia,
         ),
       ],
     );
@@ -440,11 +445,11 @@ class _MessagingScreenState extends State<MessagingScreen>
       context: context,
       builder: (_) => _NewChatDialog(
         employeeIdCtrl: _employeeIdCtrl,
-        targetUser:     _targetUser,
-        lookupError:    _lookupError,
-        creating:       _creating,
-        onLookup:       _lookupEmployee,
-        onStart:        _startOrOpenThread,
+        targetUser: _targetUser,
+        lookupError: _lookupError,
+        creating: _creating,
+        onLookup: _lookupEmployee,
+        onStart: _startOrOpenThread,
       ),
     );
   }
@@ -475,28 +480,28 @@ class _ThreadListView extends StatelessWidget {
         final thread = list[i];
         final peerId = thread.participants
             .firstWhere((id) => id != myUid, orElse: () => '');
-        final unread   = thread.unreadCounts[myUid] ?? 0;
+        final unread = thread.unreadCounts[myUid] ?? 0;
         final selected = selectedId == thread.id;
 
         return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          future: FirebaseFirestore.instance
-              .collection('users').doc(peerId).get(),
+          future:
+              FirebaseFirestore.instance.collection('users').doc(peerId).get(),
           builder: (context, userSnap) {
-            final user    = userSnap.data?.data();
-            final name    = resolveName(user, peerId);
-            final role    = (user?['role'] ?? '').toString();
+            final user = userSnap.data?.data();
+            final name = resolveName(user, peerId);
+            final role = (user?['role'] ?? '').toString();
             final preview = thread.lastMessage.isEmpty
                 ? 'No messages yet'
                 : thread.lastMessage;
 
             return ThreadTile(
-              name:     name,
-              role:     role,
-              preview:  preview,
-              time:     fmtTime(thread.updatedAt, dateFmt),
-              unread:   unread,
+              name: name,
+              role: role,
+              preview: preview,
+              time: fmtTime(thread.updatedAt, dateFmt),
+              unread: unread,
               selected: selected,
-              onTap:    () => onTap(thread),
+              onTap: () => onTap(thread),
             );
           },
         );
@@ -531,8 +536,8 @@ class _EmptyConversation extends StatelessWidget {
           const Text('Your Messages', style: AppText.h2),
           const SizedBox(height: 6),
           Text('Select a conversation or start a new one',
-              style: AppText.bodySmall
-                  .copyWith(color: AppColors.textSecondary)),
+              style:
+                  AppText.bodySmall.copyWith(color: AppColors.textSecondary)),
           const SizedBox(height: 20),
           FilledButton.icon(
             onPressed: onNewChat,
@@ -559,8 +564,8 @@ class _NewChatDialog extends StatelessWidget {
 
   final TextEditingController employeeIdCtrl;
   final Map<String, dynamic>? targetUser;
-  final String?   lookupError;
-  final bool      creating;
+  final String? lookupError;
+  final bool creating;
   final VoidCallback onLookup;
   final VoidCallback onStart;
 
@@ -568,8 +573,7 @@ class _NewChatDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     return Dialog(
       backgroundColor: Colors.transparent,
-      insetPadding:
-          const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
       child: ConstrainedBox(
         constraints: const BoxConstraints(maxWidth: 480),
         child: Container(
@@ -585,8 +589,7 @@ class _NewChatDialog extends StatelessWidget {
                 child: Row(
                   children: [
                     const Expanded(
-                        child:
-                            Text('New Conversation', style: AppText.h2)),
+                        child: Text('New Conversation', style: AppText.h2)),
                     IconButton(
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(context),
@@ -606,8 +609,7 @@ class _NewChatDialog extends StatelessWidget {
                       decoration: const InputDecoration(
                         labelText: 'Employee ID',
                         hintText: 'Enter Employee ID to search',
-                        prefixIcon:
-                            Icon(Icons.badge_outlined, size: 18),
+                        prefixIcon: Icon(Icons.badge_outlined, size: 18),
                       ),
                       onSubmitted: (_) => onLookup(),
                     ),
@@ -624,17 +626,14 @@ class _NewChatDialog extends StatelessWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: FilledButton.icon(
-                            onPressed:
-                                targetUser == null ? null : onStart,
+                            onPressed: targetUser == null ? null : onStart,
                             icon: creating
                                 ? const SizedBox(
                                     width: 14,
                                     height: 14,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white))
-                                : const Icon(Icons.chat_outlined,
-                                    size: 16),
+                                        strokeWidth: 2, color: Colors.white))
+                                : const Icon(Icons.chat_outlined, size: 16),
                             label: const Text('Start Chat'),
                           ),
                         ),
@@ -648,8 +647,7 @@ class _NewChatDialog extends StatelessWidget {
                           color: AppColors.primary.withValues(alpha: 0.06),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                              color: AppColors.primary
-                                  .withValues(alpha: 0.2)),
+                              color: AppColors.primary.withValues(alpha: 0.2)),
                         ),
                         child: Row(
                           children: [
@@ -657,8 +655,8 @@ class _NewChatDialog extends StatelessWidget {
                               width: 38,
                               height: 38,
                               decoration: BoxDecoration(
-                                color: AppColors.primary
-                                    .withValues(alpha: 0.12),
+                                color:
+                                    AppColors.primary.withValues(alpha: 0.12),
                                 shape: BoxShape.circle,
                               ),
                               child: Center(
@@ -666,8 +664,7 @@ class _NewChatDialog extends StatelessWidget {
                                   ((targetUser!['name'] ?? 'U')
                                           .toString()
                                           .isNotEmpty)
-                                      ? (targetUser!['name'] as String)
-                                          [0]
+                                      ? (targetUser!['name'] as String)[0]
                                           .toUpperCase()
                                       : 'U',
                                   style: const TextStyle(
@@ -678,18 +675,15 @@ class _NewChatDialog extends StatelessWidget {
                             ),
                             const SizedBox(width: 10),
                             Column(
-                              crossAxisAlignment:
-                                  CrossAxisAlignment.start,
+                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  (targetUser!['name'] ?? '—')
-                                      .toString(),
-                                  style: AppText.body.copyWith(
-                                      fontWeight: FontWeight.w700),
+                                  (targetUser!['name'] ?? '—').toString(),
+                                  style: AppText.body
+                                      .copyWith(fontWeight: FontWeight.w700),
                                 ),
                                 Text(
-                                  (targetUser!['role'] ?? '—')
-                                      .toString(),
+                                  (targetUser!['role'] ?? '—').toString(),
                                   style: AppText.label,
                                 ),
                               ],

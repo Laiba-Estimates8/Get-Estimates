@@ -25,10 +25,7 @@ class TasksService {
               .where('assignedTo', isEqualTo: assignedTo)
               .where('status', isEqualTo: status)
               .snapshots()
-          : _db
-              .collection(_col)
-              .where('status', isEqualTo: status)
-              .snapshots();
+          : _db.collection(_col).where('status', isEqualTo: status).snapshots();
 
   // ── Futures ───────────────────────────────────────────────────────────────
 
@@ -76,8 +73,7 @@ class TasksService {
   Future<void> completeTask(String id) =>
       updateTask(id, {'status': TaskStatus.completed});
 
-  Future<void> verifyGeo(String id) =>
-      updateTask(id, {'geoVerified': true});
+  Future<void> verifyGeo(String id) => updateTask(id, {'geoVerified': true});
 
   Future<void> updateAttachment(String id, String url) =>
       updateTask(id, {'attachmentUrl': url});
@@ -99,22 +95,21 @@ class TasksService {
     String? quotationUrl,
   }) =>
       updateTask(taskId, {
-        'status':              TaskStatus.completed,
+        'status': TaskStatus.completed,
         'completionSubmitted': true,
-        'constructionStage':   constructionStage,
-        'guardGift':           guardGift,
-        'ownerGift':           ownerGift,
-        'meetingWithOwner':    meetingWithOwner,
-        'windowsRequired':     windowsRequired,
-        'windowsType':         windowsType,
-        'gatesRequired':       gatesRequired,
-        'panelsRequired':      panelsRequired,
-        'reminderDate':        reminderDate != null
-            ? Timestamp.fromDate(reminderDate)
-            : null,
-        'notes':          notes,
+        'constructionStage': constructionStage,
+        'guardGift': guardGift,
+        'ownerGift': ownerGift,
+        'meetingWithOwner': meetingWithOwner,
+        'windowsRequired': windowsRequired,
+        'windowsType': windowsType,
+        'gatesRequired': gatesRequired,
+        'panelsRequired': panelsRequired,
+        'reminderDate':
+            reminderDate != null ? Timestamp.fromDate(reminderDate) : null,
+        'notes': notes,
         'attachmentUrls': attachmentUrls,
-        'quotationUrl':   quotationUrl,
+        'quotationUrl': quotationUrl,
       });
 
   /// Creates a vetting task originating from CX department.
@@ -150,6 +145,5 @@ class TasksService {
     return createTask(task);
   }
 
-  Future<void> deleteTask(String id) =>
-      _db.collection(_col).doc(id).delete();
+  Future<void> deleteTask(String id) => _db.collection(_col).doc(id).delete();
 }

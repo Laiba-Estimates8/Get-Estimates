@@ -14,25 +14,32 @@ abstract class FinancePaymentStatus {
 
 abstract class FinanceCategory {
   // Incoming
-  static const projectShare    = 'Project Share';
-  static const vettingService  = 'Vetting Service';
-  static const subscription    = 'Subscription';
+  static const projectShare = 'Project Share';
+  static const vettingService = 'Vetting Service';
+  static const subscription = 'Subscription';
 
   // Outgoing
-  static const salaries        = 'Salaries';
+  static const salaries = 'Salaries';
   static const salesCommission = 'Sales Commission';
-  static const transport       = 'Transport';
-  static const accessories     = 'Accessories';
-  static const maintenance     = 'Maintenance';
-  static const vehicle         = 'Vehicle';
-  static const rent            = 'Rent';
-  static const equipment       = 'Equipment';
-  static const miscellaneous   = 'Miscellaneous';
+  static const transport = 'Transport';
+  static const accessories = 'Accessories';
+  static const maintenance = 'Maintenance';
+  static const vehicle = 'Vehicle';
+  static const rent = 'Rent';
+  static const equipment = 'Equipment';
+  static const miscellaneous = 'Miscellaneous';
 
   static const allIncoming = [projectShare, vettingService, subscription];
   static const allOutgoing = [
-    salaries, salesCommission, transport, accessories,
-    maintenance, vehicle, rent, equipment, miscellaneous,
+    salaries,
+    salesCommission,
+    transport,
+    accessories,
+    maintenance,
+    vehicle,
+    rent,
+    equipment,
+    miscellaneous,
   ];
 
   /// Roles that are eligible to receive sales commission.
@@ -62,7 +69,7 @@ class FinanceTransactionModel {
 
   final String id;
   final String transactionId; // e.g. TXN-20260225-0042
-  final String type;          // 'incoming' | 'outgoing'
+  final String type; // 'incoming' | 'outgoing'
   final String category;
   final String concernName;
   final double amount;
@@ -78,32 +85,32 @@ class FinanceTransactionModel {
   factory FinanceTransactionModel.fromFirestore(DocumentSnapshot doc) {
     final d = doc.data() as Map<String, dynamic>;
     return FinanceTransactionModel(
-      id:            doc.id,
+      id: doc.id,
       transactionId: d['transactionId'] as String? ?? '',
-      type:          d['type']          as String? ?? FinanceTxType.incoming,
-      category:      d['category']      as String? ?? '',
-      concernName:   d['concernName']   as String? ?? '',
-      amount:        (d['amount']  as num?)?.toDouble() ?? 0,
-      remarks:       d['remarks']  as String? ?? '',
-      createdAt:     (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      createdBy:     d['createdBy']     as String? ?? '',
+      type: d['type'] as String? ?? FinanceTxType.incoming,
+      category: d['category'] as String? ?? '',
+      concernName: d['concernName'] as String? ?? '',
+      amount: (d['amount'] as num?)?.toDouble() ?? 0,
+      remarks: d['remarks'] as String? ?? '',
+      createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      createdBy: d['createdBy'] as String? ?? '',
       createdByName: d['createdByName'] as String? ?? '',
       paymentStatus: d['paymentStatus'] as String? ?? FinancePaymentStatus.paid,
-      paidAt:        (d['paidAt'] as Timestamp?)?.toDate(),
+      paidAt: (d['paidAt'] as Timestamp?)?.toDate(),
     );
   }
 
   Map<String, dynamic> toFirestore() => {
-    'transactionId': transactionId,
-    'type':          type,
-    'category':      category,
-    'concernName':   concernName,
-    'amount':        amount,
-    'remarks':       remarks,
-    'createdAt':     FieldValue.serverTimestamp(),
-    'createdBy':     createdBy,
-    'createdByName': createdByName,
-    'paymentStatus': paymentStatus,
-    'paidAt':        paidAt != null ? Timestamp.fromDate(paidAt!) : null,
-  };
+        'transactionId': transactionId,
+        'type': type,
+        'category': category,
+        'concernName': concernName,
+        'amount': amount,
+        'remarks': remarks,
+        'createdAt': FieldValue.serverTimestamp(),
+        'createdBy': createdBy,
+        'createdByName': createdByName,
+        'paymentStatus': paymentStatus,
+        'paidAt': paidAt != null ? Timestamp.fromDate(paidAt!) : null,
+      };
 }

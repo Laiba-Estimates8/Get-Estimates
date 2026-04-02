@@ -115,9 +115,7 @@ class _HomeOwnerAluminumPanelsDetailsPageState
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const Positioned.fill(
-            child: ColoredBox(color: Color(0xFFF0F5F3)),
-          ),
+          const Positioned.fill(child: ColoredBox(color: Color(0xFFF0F5F3))),
           Positioned(
             left: 0,
             right: 0,
@@ -523,8 +521,7 @@ class _HomeOwnerAluminumPanelsDetailsPageState
 
   Widget _glassColorSwatchesWindows6mm(ResponsivePageData data) {
     final labels = kAluminumGlassColors6mm;
-    final selectedIndex =
-        _glassColorIndex.clamp(0, labels.length - 1).toInt();
+    final selectedIndex = _glassColorIndex.clamp(0, labels.length - 1).toInt();
     final colors = labels.map<Color?>((label) {
       final key = label.trim().toLowerCase();
       if (key.contains('white')) return const Color(0xFFFDFEF9);

@@ -107,7 +107,8 @@ class FabricatorProjectBidsPage extends StatelessWidget {
                   Expanded(
                     child: ValueListenableBuilder<Set<String>>(
                       valueListenable: FabricatorSubmittedBidsStore
-                          .instance.hiddenBidListingIdsListenable,
+                          .instance
+                          .hiddenBidListingIdsListenable,
                       builder: (context, hiddenIds, _) {
                         final visible = _estimates
                             .where((e) => !hiddenIds.contains(e.designId))
@@ -133,14 +134,14 @@ class FabricatorProjectBidsPage extends StatelessWidget {
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           color: const Color(0xFF6A7282),
-                                          fontSize:
-                                              data.sp(14).clamp(13.0, 14.0),
+                                          fontSize: data
+                                              .sp(14)
+                                              .clamp(13.0, 14.0),
                                         ),
                                       ),
                                     )
                                   : ListView.separated(
-                                      physics:
-                                          const ClampingScrollPhysics(),
+                                      physics: const ClampingScrollPhysics(),
                                       itemCount: visible.length,
                                       separatorBuilder: (_, index) =>
                                           SizedBox(height: data.sy(14)),
@@ -490,7 +491,8 @@ class _BiddableEstimateCard extends StatelessWidget {
               ),
               ValueListenableBuilder<bool>(
                 valueListenable: FabricatorBidEngagementStore
-                    .instance.bidNowTappedListenable,
+                    .instance
+                    .bidNowTappedListenable,
                 builder: (context, showChatButton, _) {
                   if (!showChatButton) return const SizedBox.shrink();
                   return Row(
@@ -499,9 +501,9 @@ class _BiddableEstimateCard extends StatelessWidget {
                       SizedBox(width: data.sx(12)),
                       InkWell(
                         onTap: () {
-                          Navigator.of(context).pushNamed(
-                            AppRouter.fabricatorBidChat,
-                          );
+                          Navigator.of(
+                            context,
+                          ).pushNamed(AppRouter.fabricatorBidChat);
                         },
                         borderRadius: BorderRadius.circular(data.sr(111)),
                         child: Container(

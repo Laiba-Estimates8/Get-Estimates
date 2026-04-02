@@ -120,7 +120,8 @@ class _HomeOwnerSpaceDesignerPageState
 
   Future<void> _loadRoomsFromFirestore() async {
     try {
-      final config = await HomeOwnerCategoryBackendService().fetchCategoryConfig();
+      final config = await HomeOwnerCategoryBackendService()
+          .fetchCategoryConfig();
       final merged = _mergeSpaceRooms(config);
       if (!mounted) return;
       setState(() {
@@ -203,15 +204,16 @@ class _HomeOwnerSpaceDesignerPageState
       final m = entry.value;
       final label = (m['label'] as String?)?.trim();
       final imageUrl = (m['imageUrl'] as String?)?.trim() ?? '';
-      final iconColor = _parseHexColor(m['iconColor'] as String?) ??
-          const Color(0xFF3A7057);
+      final iconColor =
+          _parseHexColor(m['iconColor'] as String?) ?? const Color(0xFF3A7057);
       merged.add(
         _RoomItem(
           id: id,
           label: (label != null && label.isNotEmpty) ? label : id,
           icon: Icons.label_outline_rounded,
           iconColor: iconColor,
-          iconBg: Color.lerp(iconColor, Colors.white, 0.88) ??
+          iconBg:
+              Color.lerp(iconColor, Colors.white, 0.88) ??
               const Color(0xFFF0F5F3),
           imageUrl: imageUrl.isNotEmpty ? imageUrl : null,
         ),

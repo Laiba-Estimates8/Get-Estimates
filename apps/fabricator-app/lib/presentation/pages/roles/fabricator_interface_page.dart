@@ -143,26 +143,30 @@ class FabricatorInterfacePage extends StatelessWidget {
                         SizedBox(height: data.sy(16).clamp(12.0, 18.0)),
                         ValueListenableBuilder<List<FabricatorProjectCardData>>(
                           valueListenable: FabricatorSubmittedBidsStore
-                              .instance.projectsListenable,
+                              .instance
+                              .projectsListenable,
                           builder: (context, submittedFromBid, _) {
-                            return ValueListenableBuilder<List<SavedProjectEntry>>(
-                              valueListenable:
-                                  SavedProjectsStore.instance.projectsListenable,
+                            return ValueListenableBuilder<
+                              List<SavedProjectEntry>
+                            >(
+                              valueListenable: SavedProjectsStore
+                                  .instance
+                                  .projectsListenable,
                               builder: (context, savedProjects, _) {
                                 final mergedProjects =
                                     buildFabricatorProjectFeed(
-                                  savedProjects,
-                                  submittedFromBid,
-                                );
+                                      savedProjects,
+                                      submittedFromBid,
+                                    );
                                 final allActiveProjects = mergedProjects
                                     .where(isFabricatorProjectActive)
                                     .toList();
-                                final activeProjects =
-                                    allActiveProjects.take(4).toList();
+                                final activeProjects = allActiveProjects
+                                    .take(4)
+                                    .toList();
 
                                 return Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment.start,
+                                  crossAxisAlignment: CrossAxisAlignment.start,
                                   children: [
                                     Row(
                                       children: [
@@ -170,8 +174,9 @@ class FabricatorInterfacePage extends StatelessWidget {
                                           'My Projects',
                                           style: TextStyle(
                                             fontWeight: FontWeight.w600,
-                                            fontSize: data.sp(18).clamp(
-                                                14.0, 18.0),
+                                            fontSize: data
+                                                .sp(18)
+                                                .clamp(14.0, 18.0),
                                             color: const Color(0xFF101010),
                                           ),
                                         ),
@@ -180,8 +185,9 @@ class FabricatorInterfacePage extends StatelessWidget {
                                           '${allActiveProjects.length} Active',
                                           style: TextStyle(
                                             fontWeight: FontWeight.w400,
-                                            fontSize: data.sp(11).clamp(
-                                                9.0, 11.0),
+                                            fontSize: data
+                                                .sp(11)
+                                                .clamp(9.0, 11.0),
                                             color: const Color(0xFF6B6B6B),
                                           ),
                                         ),
@@ -198,10 +204,10 @@ class FabricatorInterfacePage extends StatelessWidget {
                                           'No Active Projects',
                                           style: TextStyle(
                                             fontWeight: FontWeight.w400,
-                                            fontSize: data.sp(14).clamp(
-                                                12.0, 14.0),
-                                            color:
-                                                const Color(0xFF6B6B6B),
+                                            fontSize: data
+                                                .sp(14)
+                                                .clamp(12.0, 14.0),
+                                            color: const Color(0xFF6B6B6B),
                                           ),
                                         ),
                                       )
@@ -211,15 +217,14 @@ class FabricatorInterfacePage extends StatelessWidget {
                                         physics:
                                             const NeverScrollableScrollPhysics(),
                                         itemCount: activeProjects.length,
-                                        separatorBuilder:
-                                            (context, index) =>
-                                                SizedBox(
-                                                  height: data.sy(10)
-                                                      .clamp(8.0, 14.0),
-                                                ),
+                                        separatorBuilder: (context, index) =>
+                                            SizedBox(
+                                              height: data
+                                                  .sy(10)
+                                                  .clamp(8.0, 14.0),
+                                            ),
                                         itemBuilder: (context, index) {
-                                          final item =
-                                              activeProjects[index];
+                                          final item = activeProjects[index];
                                           return FabricatorMyProjectCard(
                                             data: data,
                                             item: item,
@@ -1501,4 +1506,3 @@ class _EstimateItemData {
   final String title;
   final String dateText;
 }
-

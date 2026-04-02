@@ -15,7 +15,11 @@ class KPIDashboardScreen extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text('KPI Dashboard', style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold)),
+            Text('KPI Dashboard',
+                style: Theme.of(context)
+                    .textTheme
+                    .headlineMedium
+                    ?.copyWith(fontWeight: FontWeight.bold)),
             const SizedBox(height: 24),
             StreamBuilder<QuerySnapshot>(
               stream: LeadsService().getLeadsStream(),
@@ -35,7 +39,10 @@ class KPIDashboardScreen extends StatelessWidget {
               builder: (context, snapshot) {
                 final total = snapshot.hasData ? snapshot.data!.docs.length : 0;
                 final completed = snapshot.hasData
-                    ? snapshot.data!.docs.where((d) => (d.data() as Map)['status'] == 'Completed').length
+                    ? snapshot.data!.docs
+                        .where(
+                            (d) => (d.data() as Map)['status'] == 'Completed')
+                        .length
                     : 0;
                 return _KpiCard(
                   title: 'Tasks',
@@ -51,7 +58,10 @@ class KPIDashboardScreen extends StatelessWidget {
               builder: (context, snapshot) {
                 final total = snapshot.hasData ? snapshot.data!.docs.length : 0;
                 final completed = snapshot.hasData
-                    ? snapshot.data!.docs.where((d) => (d.data() as Map)['status'] == 'Completed').length
+                    ? snapshot.data!.docs
+                        .where(
+                            (d) => (d.data() as Map)['status'] == 'Completed')
+                        .length
                     : 0;
                 return _KpiCard(
                   title: 'Vetting Requests',
@@ -75,7 +85,11 @@ class KPIDashboardScreen extends StatelessWidget {
 }
 
 class _KpiCard extends StatelessWidget {
-  const _KpiCard({required this.title, required this.value, required this.icon, required this.color});
+  const _KpiCard(
+      {required this.title,
+      required this.value,
+      required this.icon,
+      required this.color});
 
   final String title;
   final String value;
@@ -89,14 +103,21 @@ class _KpiCard extends StatelessWidget {
         padding: const EdgeInsets.all(20),
         child: Row(
           children: [
-            CircleAvatar(backgroundColor: color, radius: 28, child: Icon(icon, color: Colors.white, size: 28)),
+            CircleAvatar(
+                backgroundColor: color,
+                radius: 28,
+                child: Icon(icon, color: Colors.white, size: 28)),
             const SizedBox(width: 20),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(title, style: Theme.of(context).textTheme.titleMedium),
-                  Text(value, style: Theme.of(context).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold)),
+                  Text(value,
+                      style: Theme.of(context)
+                          .textTheme
+                          .headlineSmall
+                          ?.copyWith(fontWeight: FontWeight.bold)),
                 ],
               ),
             ),

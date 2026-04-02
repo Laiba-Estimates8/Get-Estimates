@@ -627,8 +627,8 @@ class _HeroSection extends StatelessWidget {
                       .snapshots(),
                   builder: (context, snapshot) {
                     final data = snapshot.data?.data();
-                    final url = (data?['app_pictures']?['homeowner']
-                                ?['homepage_hero_header_image']?['imageUrl'])
+                    final url =
+                        (data?['app_pictures']?['homeowner']?['homepage_hero_header_image']?['imageUrl'])
                             as String? ??
                         '';
                     if (url.trim().isNotEmpty) {
@@ -1405,9 +1405,8 @@ class _EstimatorCardState extends State<_EstimatorCard> {
                 imageAsset,
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) {
-                  final fallback = _fallbackSlides[_random.nextInt(
-                    _fallbackSlides.length,
-                  )];
+                  final fallback =
+                      _fallbackSlides[_random.nextInt(_fallbackSlides.length)];
                   return Image.asset(fallback, fit: BoxFit.cover);
                 },
               )

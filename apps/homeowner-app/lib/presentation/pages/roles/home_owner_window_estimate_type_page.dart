@@ -3,7 +3,6 @@ import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -308,11 +307,7 @@ class _HomeOwnerWindowEstimateTypePageState
   /// Firestore / admin tags use `window_type:{id}` (see HomeownerCategoryModule).
   static String? _windowTypeIdForIndex(int? index) {
     if (index == null) return null;
-    const ids = [
-      'sliding_window',
-      'open_hinged_window',
-      'fixed_window',
-    ];
+    const ids = ['sliding_window', 'open_hinged_window', 'fixed_window'];
     if (index < 0 || index >= ids.length) return null;
     return ids[index];
   }

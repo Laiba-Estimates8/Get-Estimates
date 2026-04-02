@@ -31,12 +31,11 @@ class FabricatorSubmittedBidsStore {
     required String bidListingId,
     required FabricatorProjectCardData pendingProjectCard,
   }) {
-    _hiddenBidListingIds.value = {
-      ..._hiddenBidListingIds.value,
-      bidListingId,
-    };
+    _hiddenBidListingIds.value = {..._hiddenBidListingIds.value, bidListingId};
     final list = List<FabricatorProjectCardData>.from(_submittedProjects.value);
-    final idx = list.indexWhere((p) => p.designId == pendingProjectCard.designId);
+    final idx = list.indexWhere(
+      (p) => p.designId == pendingProjectCard.designId,
+    );
     if (idx >= 0) {
       list[idx] = pendingProjectCard;
     } else {

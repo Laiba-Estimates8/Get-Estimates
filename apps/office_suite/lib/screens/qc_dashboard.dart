@@ -47,12 +47,15 @@ class _QCHomeView extends StatelessWidget {
                 .toList()
             : <FabricatorModel>[];
 
-        final pending =
-            fabs.where((f) => f.kycStatus == FabricatorKycStatus.pending).length;
-        final approved =
-            fabs.where((f) => f.kycStatus == FabricatorKycStatus.approved).length;
-        final rejected =
-            fabs.where((f) => f.kycStatus == FabricatorKycStatus.rejected).length;
+        final pending = fabs
+            .where((f) => f.kycStatus == FabricatorKycStatus.pending)
+            .length;
+        final approved = fabs
+            .where((f) => f.kycStatus == FabricatorKycStatus.approved)
+            .length;
+        final rejected = fabs
+            .where((f) => f.kycStatus == FabricatorKycStatus.rejected)
+            .length;
 
         return SingleChildScrollView(
           padding: EdgeInsets.all(adaptivePagePadding(context)),
@@ -93,8 +96,7 @@ class _QCHomeView extends StatelessWidget {
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Text('Fabricator KYC Management',
-                        style: AppText.h3),
+                    Text('Fabricator KYC Management', style: AppText.h3),
                     FilledButton.icon(
                       onPressed: () =>
                           _showCreateFabricator(context, fabricatorService),
@@ -125,8 +127,8 @@ class _QCHomeView extends StatelessWidget {
                               size: 40, color: AppColors.textHint),
                           const SizedBox(height: 8),
                           Text('No fabricators yet.',
-                              style: AppText.body.copyWith(
-                                  color: AppColors.textSecondary)),
+                              style: AppText.body
+                                  .copyWith(color: AppColors.textSecondary)),
                         ],
                       ),
                     ),
@@ -134,8 +136,7 @@ class _QCHomeView extends StatelessWidget {
                 )
               else
                 ...fabs.asMap().entries.map((e) => FadeSlideIn(
-                      delay: Duration(
-                          milliseconds: 80 + e.key * 40),
+                      delay: Duration(milliseconds: 80 + e.key * 40),
                       child: _FabricatorKYCCard(
                         fabricator: e.value,
                         service: fabricatorService,
@@ -174,8 +175,7 @@ class _QCHomeView extends StatelessWidget {
                 builder: (context, vSnap) {
                   final reqs = vSnap.hasData
                       ? vSnap.data!.docs
-                          .map((d) =>
-                              VettingRequestModel.fromFirestore(d))
+                          .map((d) => VettingRequestModel.fromFirestore(d))
                           .toList()
                       : <VettingRequestModel>[];
 
@@ -184,16 +184,15 @@ class _QCHomeView extends StatelessWidget {
                       padding: const EdgeInsets.all(24),
                       child: Center(
                         child: Text('No vetting requests yet.',
-                            style: AppText.body.copyWith(
-                                color: AppColors.textSecondary)),
+                            style: AppText.body
+                                .copyWith(color: AppColors.textSecondary)),
                       ),
                     );
                   }
                   return Column(
                     children: reqs
-                        .map((r) => _VettingRow(
-                            req: r,
-                            service: vettingService))
+                        .map(
+                            (r) => _VettingRow(req: r, service: vettingService))
                         .toList(),
                   );
                 },
@@ -205,8 +204,7 @@ class _QCHomeView extends StatelessWidget {
     );
   }
 
-  void _showCreateFabricator(
-      BuildContext context, VendorsService service) {
+  void _showCreateFabricator(BuildContext context, VendorsService service) {
     final bizName = TextEditingController();
     final owner = TextEditingController();
     final phone = TextEditingController();
@@ -218,10 +216,8 @@ class _QCHomeView extends StatelessWidget {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => Dialog(
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(16)),
-        insetPadding: const EdgeInsets.symmetric(
-            horizontal: 80, vertical: 40),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 80, vertical: 40),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: Column(
@@ -231,24 +227,19 @@ class _QCHomeView extends StatelessWidget {
                 padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
                 decoration: const BoxDecoration(
                   color: AppColors.primary,
-                  borderRadius: BorderRadius.vertical(
-                      top: Radius.circular(16)),
+                  borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
                 ),
                 child: Row(
                   children: [
-                    const Icon(
-                        Icons.precision_manufacturing_outlined,
-                        color: Colors.white,
-                        size: 20),
+                    const Icon(Icons.precision_manufacturing_outlined,
+                        color: Colors.white, size: 20),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Text('Register Fabricator',
-                          style: AppText.h3
-                              .copyWith(color: Colors.white)),
+                          style: AppText.h3.copyWith(color: Colors.white)),
                     ),
                     IconButton(
-                      icon: const Icon(Icons.close,
-                          color: Colors.white70),
+                      icon: const Icon(Icons.close, color: Colors.white70),
                       onPressed: () => Navigator.pop(ctx),
                     ),
                   ],
@@ -258,8 +249,7 @@ class _QCHomeView extends StatelessWidget {
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.all(20),
                   child: Column(
-                    crossAxisAlignment:
-                        CrossAxisAlignment.stretch,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _QCField(
                           ctrl: bizName,
@@ -292,8 +282,7 @@ class _QCHomeView extends StatelessWidget {
                                 ctrl: email,
                                 label: 'Email',
                                 icon: Icons.email_outlined,
-                                keyboard:
-                                    TextInputType.emailAddress),
+                                keyboard: TextInputType.emailAddress),
                           ),
                         ],
                       ),
@@ -320,13 +309,11 @@ class _QCHomeView extends StatelessWidget {
                               email: email.text.trim().isEmpty
                                   ? null
                                   : email.text.trim(),
-                              businessAddress:
-                                  address.text.trim().isEmpty
-                                      ? null
-                                      : address.text.trim(),
+                              businessAddress: address.text.trim().isEmpty
+                                  ? null
+                                  : address.text.trim(),
                               agreedSharePercent:
-                                  double.tryParse(
-                                      share.text.trim()),
+                                  double.tryParse(share.text.trim()),
                               createdAt: DateTime.now(),
                               updatedAt: DateTime.now(),
                             ),
@@ -335,8 +322,7 @@ class _QCHomeView extends StatelessWidget {
                             Navigator.pop(ctx);
                             ScaffoldMessenger.of(context)
                                 .showSnackBar(const SnackBar(
-                              content: Text(
-                                  'Fabricator profile created'),
+                              content: Text('Fabricator profile created'),
                               backgroundColor: AppColors.success,
                             ));
                           }
@@ -346,8 +332,7 @@ class _QCHomeView extends StatelessWidget {
                           foregroundColor: Colors.white,
                           minimumSize: const Size.fromHeight(46),
                           shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(10)),
+                              borderRadius: BorderRadius.circular(10)),
                         ),
                         child: const Text('Create Profile'),
                       ),
@@ -368,27 +353,22 @@ class _QCHomeView extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: const Text('Create Vetting Request'),
         content: TextField(
           controller: ctrl,
           decoration: InputDecoration(
             labelText: 'Lead ID or notes',
-            border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10)),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           FilledButton(
-            style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () async {
-              await service.createVettingRequest(
-                  VettingRequestModel(
+              await service.createVettingRequest(VettingRequestModel(
                 id: '',
                 leadId: ctrl.text.trim(),
                 status: 'Pending',
@@ -438,10 +418,8 @@ class _FabricatorKYCCard extends StatelessWidget {
                 color: color.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(11),
               ),
-              child: Icon(
-                  Icons.precision_manufacturing_outlined,
-                  color: color,
-                  size: 20),
+              child: Icon(Icons.precision_manufacturing_outlined,
+                  color: color, size: 20),
             ),
             const SizedBox(width: 12),
             Expanded(
@@ -449,19 +427,17 @@ class _FabricatorKYCCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(fabricator.businessName,
-                      style: AppText.body
-                          .copyWith(fontWeight: FontWeight.w700)),
+                      style:
+                          AppText.body.copyWith(fontWeight: FontWeight.w700)),
                   if (fabricator.ownerName != null)
-                    Text(fabricator.ownerName!,
-                        style: AppText.bodySmall),
+                    Text(fabricator.ownerName!, style: AppText.bodySmall),
                   Row(
                     children: [
                       if (fabricator.phone != null)
                         Text(fabricator.phone!,
-                            style: AppText.bodySmall.copyWith(
-                                color: AppColors.textHint)),
-                      if (fabricator.phone != null &&
-                          fabricator.email != null)
+                            style: AppText.bodySmall
+                                .copyWith(color: AppColors.textHint)),
+                      if (fabricator.phone != null && fabricator.email != null)
                         Text(' • ',
                             style: AppText.bodySmall
                                 .copyWith(color: AppColors.textHint)),
@@ -469,8 +445,8 @@ class _FabricatorKYCCard extends StatelessWidget {
                         Expanded(
                           child: Text(
                             fabricator.email!,
-                            style: AppText.bodySmall.copyWith(
-                                color: AppColors.textHint),
+                            style: AppText.bodySmall
+                                .copyWith(color: AppColors.textHint),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -478,8 +454,8 @@ class _FabricatorKYCCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(12),
@@ -493,8 +469,7 @@ class _FabricatorKYCCard extends StatelessWidget {
                 ],
               ),
             ),
-            if (fabricator.kycStatus ==
-                FabricatorKycStatus.pending) ...[
+            if (fabricator.kycStatus == FabricatorKycStatus.pending) ...[
               _QCActionBtn(
                 icon: Icons.check_circle_outline,
                 color: AppColors.success,
@@ -606,8 +581,8 @@ class _VettingRow extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(req.leadId ?? 'Request ${req.id}',
-                      style: AppText.body
-                          .copyWith(fontWeight: FontWeight.w600)),
+                      style:
+                          AppText.body.copyWith(fontWeight: FontWeight.w600)),
                   Text(req.assignedToEmail ?? 'Unassigned',
                       style: AppText.bodySmall),
                 ],
@@ -621,11 +596,10 @@ class _VettingRow extends StatelessWidget {
                     onTap: () => _assignDialog(context),
                   )
                 : Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 8, vertical: 3),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                     decoration: BoxDecoration(
-                      color: _color(req.status)
-                          .withValues(alpha: 0.1),
+                      color: _color(req.status).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(req.status,
@@ -645,24 +619,20 @@ class _VettingRow extends StatelessWidget {
     showDialog<void>(
       context: context,
       builder: (ctx) => AlertDialog(
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(12)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
         title: const Text('Assign Vetting Officer'),
         content: TextField(
           controller: ctrl,
           decoration: InputDecoration(
             labelText: 'Officer email',
-            border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(10)),
+            border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
           ),
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx),
-              child: const Text('Cancel')),
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           FilledButton(
-            style: FilledButton.styleFrom(
-                backgroundColor: AppColors.primary),
+            style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () async {
               await service.assignVettingRequest(
                   req.id, ctrl.text.trim(), ctrl.text.trim());
@@ -680,9 +650,7 @@ class _VettingRow extends StatelessWidget {
 
 class _QCStat extends StatelessWidget {
   const _QCStat(
-      {required this.label,
-      required this.value,
-      required this.color});
+      {required this.label, required this.value, required this.color});
   final String label, value;
   final Color color;
 
@@ -695,14 +663,9 @@ class _QCStat extends StatelessWidget {
           children: [
             Text(value,
                 style: TextStyle(
-                    fontSize: 28,
-                    fontWeight: FontWeight.w800,
-                    color: color)),
+                    fontSize: 28, fontWeight: FontWeight.w800, color: color)),
             const SizedBox(height: 2),
-            Text(label,
-                style:
-                    AppText.bodySmall,
-                textAlign: TextAlign.center),
+            Text(label, style: AppText.bodySmall, textAlign: TextAlign.center),
           ],
         ),
       ),
@@ -731,34 +694,30 @@ class _QCField extends StatelessWidget {
       children: [
         Text(label,
             style: AppText.bodySmall.copyWith(
-                color: AppColors.textSecondary,
-                fontWeight: FontWeight.w600)),
+                color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
         const SizedBox(height: 5),
         TextField(
           controller: ctrl,
           maxLines: lines,
           keyboardType: keyboard,
           decoration: InputDecoration(
-            prefixIcon:
-                Icon(icon, size: 18, color: AppColors.textSecondary),
+            prefixIcon: Icon(icon, size: 18, color: AppColors.textSecondary),
             filled: true,
             fillColor: AppColors.background,
-            contentPadding: const EdgeInsets.symmetric(
-                horizontal: 14, vertical: 12),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide:
-                  const BorderSide(color: AppColors.border),
+              borderSide: const BorderSide(color: AppColors.border),
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide:
-                  const BorderSide(color: AppColors.border),
+              borderSide: const BorderSide(color: AppColors.border),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide: const BorderSide(
-                  color: AppColors.primary, width: 1.5),
+              borderSide:
+                  const BorderSide(color: AppColors.primary, width: 1.5),
             ),
           ),
         ),

@@ -53,7 +53,9 @@ class _HomeOwnerInspirationGalleryPageState
     if (_activeFilterCount == 0) return _filters;
 
     String labelForCategory(String id) {
-      final opt = _categoryOptions.where((o) => o.id == id).cast<_FilterOption?>();
+      final opt = _categoryOptions
+          .where((o) => o.id == id)
+          .cast<_FilterOption?>();
       return opt.isNotEmpty ? opt.first!.label : id;
     }
 
@@ -94,8 +96,9 @@ class _HomeOwnerInspirationGalleryPageState
         RouteArgs.string(args, 'safetyGrillsFrontElevationId') ?? '';
     _routeSafetyGrillsStyleId =
         RouteArgs.string(args, 'safetyGrillsStyleId') ?? '';
-    _routeSafetyGrillsStyleLabel =
-        (args['safetyGrillsStyle'] ?? '').toString().trim();
+    _routeSafetyGrillsStyleLabel = (args['safetyGrillsStyle'] ?? '')
+        .toString()
+        .trim();
     _routeWindowTypeId = RouteArgs.string(args, 'windowTypeId') ?? '';
     _routeWindowMaterialType = RouteArgs.string(args, 'materialType') ?? 'UPVC';
     _routeWindowPanelCount = RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
@@ -239,8 +242,7 @@ class _HomeOwnerInspirationGalleryPageState
       final hasAnyFe = item.allTags.any(
         (t) => t.toLowerCase().startsWith('safety_fe:'),
       );
-      if (hasAnyFe &&
-          !item.allTags.any((t) => t.toLowerCase() == feNeedle)) {
+      if (hasAnyFe && !item.allTags.any((t) => t.toLowerCase() == feNeedle)) {
         return false;
       }
     }
@@ -311,10 +313,12 @@ class _HomeOwnerInspirationGalleryPageState
     final result = <_FilterOption>[];
     for (final item in _items) {
       if (item.categoryId.isNotEmpty && seen.add(item.categoryId)) {
-        result.add(_FilterOption(
-          id: item.categoryId,
-          label: item.category.isNotEmpty ? item.category : item.categoryId,
-        ));
+        result.add(
+          _FilterOption(
+            id: item.categoryId,
+            label: item.category.isNotEmpty ? item.category : item.categoryId,
+          ),
+        );
       }
     }
     result.sort((a, b) => a.label.compareTo(b.label));
@@ -327,12 +331,14 @@ class _HomeOwnerInspirationGalleryPageState
     for (final item in _items) {
       if (categoryId.isNotEmpty && item.categoryId != categoryId) continue;
       if (item.subCategoryId.isNotEmpty && seen.add(item.subCategoryId)) {
-        result.add(_FilterOption(
-          id: item.subCategoryId,
-          label: item.subCategory.isNotEmpty
-              ? item.subCategory
-              : item.subCategoryId,
-        ));
+        result.add(
+          _FilterOption(
+            id: item.subCategoryId,
+            label: item.subCategory.isNotEmpty
+                ? item.subCategory
+                : item.subCategoryId,
+          ),
+        );
       }
     }
     result.sort((a, b) => a.label.compareTo(b.label));
@@ -465,15 +471,17 @@ class _HomeOwnerInspirationGalleryPageState
           .toList();
 
       final isSpaceDesigner = _routeFlowKind == 'spaceDesigner';
-      final isWardrobeFlow = _routeFlowKind == 'kitchenWardrobe' ||
+      final isWardrobeFlow =
+          _routeFlowKind == 'kitchenWardrobe' ||
           _routeFlowKind == 'clothingWardrobe';
       final isSafetyGrillsRoute = _routeFlowKind == 'safetyGrills';
-      final scopedSafety = isSafetyGrillsRoute &&
+      final scopedSafety =
+          isSafetyGrillsRoute &&
           (_routeSafetyGrillsStyleId.isNotEmpty ||
               _routeSafetyGrillsStyleLabel.isNotEmpty ||
               _routeSafetyGrillsFrontElevationId.isNotEmpty);
-      final scopedWindow = _routeFlowKind == 'windowEstimate' ||
-          _routeWindowEstimatesPresent;
+      final scopedWindow =
+          _routeFlowKind == 'windowEstimate' || _routeWindowEstimatesPresent;
       final isAluminumPanelRoute = _routeFlowKind == 'aluminumPanel';
       final scopedAluminum = isAluminumPanelRoute;
       final scoped =
@@ -813,9 +821,7 @@ class _HomeOwnerInspirationGalleryPageState
                           backgroundColor: const Color(0xFF4E8F70),
                           foregroundColor: Colors.white,
                           elevation: 0,
-                          padding: EdgeInsets.symmetric(
-                            vertical: data.sy(14),
-                          ),
+                          padding: EdgeInsets.symmetric(vertical: data.sy(14)),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(data.sr(12)),
                           ),
@@ -840,52 +846,48 @@ class _HomeOwnerInspirationGalleryPageState
   }
 
   Widget _filterLabel(String text, ResponsivePageData data) => Padding(
-        padding: EdgeInsets.only(bottom: data.sy(2)),
-        child: Text(
-          text,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: data.sp(14).clamp(12.0, 14.0),
-            color: const Color(0xFF374151),
-          ),
-        ),
-      );
+    padding: EdgeInsets.only(bottom: data.sy(2)),
+    child: Text(
+      text,
+      style: TextStyle(
+        fontWeight: FontWeight.w600,
+        fontSize: data.sp(14).clamp(12.0, 14.0),
+        color: const Color(0xFF374151),
+      ),
+    ),
+  );
 
   Widget _filterChip({
     required String label,
     required bool selected,
     required ResponsivePageData data,
     required VoidCallback onTap,
-  }) =>
-      InkWell(
-        onTap: onTap,
+  }) => InkWell(
+    onTap: onTap,
+    borderRadius: BorderRadius.circular(data.sr(20)),
+    child: AnimatedContainer(
+      duration: const Duration(milliseconds: 150),
+      padding: EdgeInsets.symmetric(
+        horizontal: data.sx(14),
+        vertical: data.sy(7),
+      ),
+      decoration: BoxDecoration(
+        color: selected ? const Color(0xFF4E8F70) : Colors.white,
         borderRadius: BorderRadius.circular(data.sr(20)),
-        child: AnimatedContainer(
-          duration: const Duration(milliseconds: 150),
-          padding: EdgeInsets.symmetric(
-            horizontal: data.sx(14),
-            vertical: data.sy(7),
-          ),
-          decoration: BoxDecoration(
-            color: selected ? const Color(0xFF4E8F70) : Colors.white,
-            borderRadius: BorderRadius.circular(data.sr(20)),
-            border: Border.all(
-              color: selected
-                  ? const Color(0xFF4E8F70)
-                  : const Color(0xFFD1D5DB),
-            ),
-          ),
-          child: Text(
-            label,
-            style: TextStyle(
-              color: selected ? Colors.white : const Color(0xFF374151),
-              fontWeight:
-                  selected ? FontWeight.w600 : FontWeight.w400,
-              fontSize: data.sp(13).clamp(11.0, 13.0),
-            ),
-          ),
+        border: Border.all(
+          color: selected ? const Color(0xFF4E8F70) : const Color(0xFFD1D5DB),
         ),
-      );
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: selected ? Colors.white : const Color(0xFF374151),
+          fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
+          fontSize: data.sp(13).clamp(11.0, 13.0),
+        ),
+      ),
+    ),
+  );
 
   @override
   Widget build(BuildContext context) {
@@ -899,8 +901,7 @@ class _HomeOwnerInspirationGalleryPageState
     final spaceRoomId = RouteArgs.string(args, 'spaceRoomId') ?? '';
     final wardrobeSubCategoryId =
         RouteArgs.string(args, 'wardrobeSubCategoryId') ?? '';
-    final safetyGrillsStyleStr =
-        (safetyGrillsStyle ?? '').toString().trim();
+    final safetyGrillsStyleStr = (safetyGrillsStyle ?? '').toString().trim();
     final safetyGrillsStyleIdArg =
         RouteArgs.string(args, 'safetyGrillsStyleId') ?? '';
     final safetyGrillsFrontElevationIdArg =
@@ -921,7 +922,8 @@ class _HomeOwnerInspirationGalleryPageState
     final isWardrobeFlow =
         flowKind == 'kitchenWardrobe' || flowKind == 'clothingWardrobe';
     final windowTypeIdArg = RouteArgs.string(args, 'windowTypeId') ?? '';
-    final windowPanelCountArg = RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
+    final windowPanelCountArg =
+        RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
     final isWindowEstimateFlow =
         flowKind == 'windowEstimate' ||
         (flowKind == null && windowEstimates != null);
@@ -929,8 +931,7 @@ class _HomeOwnerInspirationGalleryPageState
     final query = _searchController.text.trim().toLowerCase();
 
     final baseItems =
-        isSpaceDesignerFlow &&
-            (flowLabel.isNotEmpty || spaceRoomId.isNotEmpty)
+        isSpaceDesignerFlow && (flowLabel.isNotEmpty || spaceRoomId.isNotEmpty)
         ? _items
               .where(
                 (item) => _matchesSpaceSelection(item, flowLabel, spaceRoomId),
@@ -976,10 +977,8 @@ class _HomeOwnerInspirationGalleryPageState
         : isAluminumPanelFlow
         ? _items
               .where(
-                (item) => _matchesAluminumPanelSelection(
-                  item,
-                  wardrobeSubCategoryId,
-                ),
+                (item) =>
+                    _matchesAluminumPanelSelection(item, wardrobeSubCategoryId),
               )
               .toList()
         : _items;
@@ -1396,8 +1395,7 @@ class _HomeOwnerInspirationGalleryPageState
                   _activeFilterCount > 0
                       ? ShaderMask(
                           shaderCallback: (bounds) =>
-                              AppColors.primaryGrGradient
-                                  .createShader(bounds),
+                              AppColors.primaryGrGradient.createShader(bounds),
                           blendMode: BlendMode.srcIn,
                           child: Icon(
                             Icons.tune_rounded,
@@ -1421,10 +1419,7 @@ class _HomeOwnerInspirationGalleryPageState
                         decoration: BoxDecoration(
                           gradient: AppColors.primaryGrGradient,
                           shape: BoxShape.circle,
-                          border: Border.all(
-                            color: Colors.white,
-                            width: 1.5,
-                          ),
+                          border: Border.all(color: Colors.white, width: 1.5),
                         ),
                       ),
                     ),
@@ -1507,9 +1502,8 @@ class _GalleryCard extends StatelessWidget {
                 child: Image.network(
                   item.imageUrl!,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => const ColoredBox(
-                    color: Color(0xFFE5E7EB),
-                  ),
+                  errorBuilder: (context, error, stackTrace) =>
+                      const ColoredBox(color: Color(0xFFE5E7EB)),
                 ),
               )
             else

@@ -2,7 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// KYC lifecycle states for a Fabricator.
 abstract class FabricatorKycStatus {
-  static const pending  = 'Pending';
+  static const pending = 'Pending';
   static const approved = 'Approved';
   static const rejected = 'Rejected';
   static const all = [pending, approved, rejected];
@@ -10,10 +10,10 @@ abstract class FabricatorKycStatus {
 
 /// Project status values under a Fabricator.
 abstract class FabricatorProjectStatus {
-  static const pending   = 'Pending';
-  static const active    = 'Active';
+  static const pending = 'Pending';
+  static const active = 'Active';
   static const completed = 'Completed';
-  static const rejected  = 'Rejected';
+  static const rejected = 'Rejected';
   static const all = [pending, active, completed, rejected];
 }
 
@@ -34,10 +34,10 @@ class FabricatorModel {
 
   // Legal & financial
   final List<String> legalDocumentUrls;
-  final double? agreedSharePercent;   // e.g. 15.0 = 15 %
+  final double? agreedSharePercent; // e.g. 15.0 = 15 %
 
   // KYC
-  final String kycStatus;             // FabricatorKycStatus constant
+  final String kycStatus; // FabricatorKycStatus constant
   final DateTime? verifiedAt;
   final String? notes;
 
@@ -64,43 +64,39 @@ class FabricatorModel {
   factory FabricatorModel.fromFirestore(DocumentSnapshot doc) {
     final d = doc.data() as Map<String, dynamic>;
     return FabricatorModel(
-      id:                  doc.id,
-      businessName:        d['businessName']        as String? ?? '',
-      ownerName:           d['ownerName']           as String?,
-      phone:               d['phone']               as String?,
-      email:               d['email']               as String?,
-      whatsapp:            d['whatsapp']            as String?,
-      businessAddress:     d['businessAddress']     as String?,
+      id: doc.id,
+      businessName: d['businessName'] as String? ?? '',
+      ownerName: d['ownerName'] as String?,
+      phone: d['phone'] as String?,
+      email: d['email'] as String?,
+      whatsapp: d['whatsapp'] as String?,
+      businessAddress: d['businessAddress'] as String?,
       legalDocumentUrls:
           (d['legalDocumentUrls'] as List<dynamic>?)?.cast<String>() ?? [],
-      agreedSharePercent:
-          (d['agreedSharePercent'] as num?)?.toDouble(),
-      kycStatus:           d['kycStatus']           as String?
-          ?? FabricatorKycStatus.pending,
-      verifiedAt:          (d['verifiedAt'] as Timestamp?)?.toDate(),
-      notes:               d['notes']               as String?,
-      createdAt:
-          (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      updatedAt:
-          (d['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      agreedSharePercent: (d['agreedSharePercent'] as num?)?.toDouble(),
+      kycStatus: d['kycStatus'] as String? ?? FabricatorKycStatus.pending,
+      verifiedAt: (d['verifiedAt'] as Timestamp?)?.toDate(),
+      notes: d['notes'] as String?,
+      createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      updatedAt: (d['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }
 
   Map<String, dynamic> toFirestore() => {
-        'businessName':        businessName,
-        'ownerName':           ownerName,
-        'phone':               phone,
-        'email':               email,
-        'whatsapp':            whatsapp,
-        'businessAddress':     businessAddress,
-        'legalDocumentUrls':   legalDocumentUrls,
-        'agreedSharePercent':  agreedSharePercent,
-        'kycStatus':           kycStatus,
+        'businessName': businessName,
+        'ownerName': ownerName,
+        'phone': phone,
+        'email': email,
+        'whatsapp': whatsapp,
+        'businessAddress': businessAddress,
+        'legalDocumentUrls': legalDocumentUrls,
+        'agreedSharePercent': agreedSharePercent,
+        'kycStatus': kycStatus,
         'verifiedAt':
             verifiedAt != null ? Timestamp.fromDate(verifiedAt!) : null,
-        'notes':               notes,
-        'createdAt':           Timestamp.fromDate(createdAt),
-        'updatedAt':           Timestamp.fromDate(updatedAt),
+        'notes': notes,
+        'createdAt': Timestamp.fromDate(createdAt),
+        'updatedAt': Timestamp.fromDate(updatedAt),
       };
 
   FabricatorModel copyWith({
@@ -117,20 +113,20 @@ class FabricatorModel {
     String? notes,
   }) =>
       FabricatorModel(
-        id:                  id,
-        businessName:        businessName        ?? this.businessName,
-        ownerName:           ownerName           ?? this.ownerName,
-        phone:               phone               ?? this.phone,
-        email:               email               ?? this.email,
-        whatsapp:            whatsapp            ?? this.whatsapp,
-        businessAddress:     businessAddress     ?? this.businessAddress,
-        legalDocumentUrls:   legalDocumentUrls   ?? this.legalDocumentUrls,
-        agreedSharePercent:  agreedSharePercent  ?? this.agreedSharePercent,
-        kycStatus:           kycStatus           ?? this.kycStatus,
-        verifiedAt:          verifiedAt          ?? this.verifiedAt,
-        notes:               notes               ?? this.notes,
-        createdAt:           createdAt,
-        updatedAt:           DateTime.now(),
+        id: id,
+        businessName: businessName ?? this.businessName,
+        ownerName: ownerName ?? this.ownerName,
+        phone: phone ?? this.phone,
+        email: email ?? this.email,
+        whatsapp: whatsapp ?? this.whatsapp,
+        businessAddress: businessAddress ?? this.businessAddress,
+        legalDocumentUrls: legalDocumentUrls ?? this.legalDocumentUrls,
+        agreedSharePercent: agreedSharePercent ?? this.agreedSharePercent,
+        kycStatus: kycStatus ?? this.kycStatus,
+        verifiedAt: verifiedAt ?? this.verifiedAt,
+        notes: notes ?? this.notes,
+        createdAt: createdAt,
+        updatedAt: DateTime.now(),
       );
 }
 
@@ -141,9 +137,9 @@ class FabricatorProjectModel {
   final String fabricatorId;
   final String projectTitle;
   final String? clientName;
-  final String status;   // FabricatorProjectStatus constant
-  final double amount;   // PKR
-  final String? bidId;   // optional reference to approved bid
+  final String status; // FabricatorProjectStatus constant
+  final double amount; // PKR
+  final String? bidId; // optional reference to approved bid
   final DateTime createdAt;
   final DateTime updatedAt;
 
@@ -162,29 +158,26 @@ class FabricatorProjectModel {
   factory FabricatorProjectModel.fromFirestore(DocumentSnapshot doc) {
     final d = doc.data() as Map<String, dynamic>;
     return FabricatorProjectModel(
-      id:            doc.id,
-      fabricatorId:  d['fabricatorId']  as String? ?? '',
-      projectTitle:  d['projectTitle']  as String? ?? '',
-      clientName:    d['clientName']    as String?,
-      status:        d['status']        as String?
-          ?? FabricatorProjectStatus.pending,
-      amount:        (d['amount'] as num?)?.toDouble() ?? 0,
-      bidId:         d['bidId']         as String?,
-      createdAt:
-          (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
-      updatedAt:
-          (d['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      id: doc.id,
+      fabricatorId: d['fabricatorId'] as String? ?? '',
+      projectTitle: d['projectTitle'] as String? ?? '',
+      clientName: d['clientName'] as String?,
+      status: d['status'] as String? ?? FabricatorProjectStatus.pending,
+      amount: (d['amount'] as num?)?.toDouble() ?? 0,
+      bidId: d['bidId'] as String?,
+      createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      updatedAt: (d['updatedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );
   }
 
   Map<String, dynamic> toFirestore() => {
         'fabricatorId': fabricatorId,
         'projectTitle': projectTitle,
-        'clientName':   clientName,
-        'status':       status,
-        'amount':       amount,
-        'bidId':        bidId,
-        'createdAt':    Timestamp.fromDate(createdAt),
-        'updatedAt':    Timestamp.fromDate(updatedAt),
+        'clientName': clientName,
+        'status': status,
+        'amount': amount,
+        'bidId': bidId,
+        'createdAt': Timestamp.fromDate(createdAt),
+        'updatedAt': Timestamp.fromDate(updatedAt),
       };
 }

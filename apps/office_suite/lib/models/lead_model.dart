@@ -2,8 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Lead statuses — must match Firestore `status` values exactly.
 abstract class LeadStatus {
-  static const newLead    = 'New';
-  static const assigned   = 'Assigned';
+  static const newLead = 'New';
+  static const assigned = 'Assigned';
   static const inProgress = 'In Progress';
   static const visitComplete = 'Visit Complete';
   static const quotationSent = 'Quotation Sent';
@@ -106,8 +106,7 @@ class LeadModel {
       status: d['status'] as String? ?? LeadStatus.newLead,
       assignedTo: d['assignedTo'] as String?,
       createdBy: d['createdBy'] as String?,
-      createdAt:
-          (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      createdAt: (d['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
       plotNo: d['plotNo'] as String?,
       block: d['block'] as String?,
       sector: d['sector'] as String?,

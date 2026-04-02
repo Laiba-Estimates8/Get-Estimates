@@ -79,7 +79,8 @@ class ProjectsScreen extends StatelessWidget {
                   );
                 }
                 final docs = (snap.data?.docs ?? const [])
-                    .where((d) => _ProjectData.fromMap(d.id, d.data()).isStarted)
+                    .where(
+                        (d) => _ProjectData.fromMap(d.id, d.data()).isStarted)
                     .toList();
                 if (docs.isEmpty) {
                   return Center(
@@ -212,8 +213,8 @@ class _ProjectDetailsDialogState extends State<_ProjectDetailsDialog> {
   @override
   void initState() {
     super.initState();
-    _shareCtrl.text =
-        ((widget.project.fabricatorSharePercent ?? 70).toDouble()).toStringAsFixed(1);
+    _shareCtrl.text = ((widget.project.fabricatorSharePercent ?? 70).toDouble())
+        .toStringAsFixed(1);
   }
 
   @override
@@ -226,7 +227,8 @@ class _ProjectDetailsDialogState extends State<_ProjectDetailsDialog> {
     final parsed = double.tryParse(_shareCtrl.text.trim());
     if (parsed == null || parsed < 0 || parsed > 100) {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Enter a valid share % between 0 and 100.')),
+        const SnackBar(
+            content: Text('Enter a valid share % between 0 and 100.')),
       );
       return;
     }
@@ -503,8 +505,8 @@ class _ProjectReceiptDialogState extends State<_ProjectReceiptDialog> {
           crossAxisAlignment: pw.CrossAxisAlignment.start,
           children: [
             pw.Text('Project Share Receipt',
-                style: pw.TextStyle(
-                    fontSize: 20, fontWeight: pw.FontWeight.bold)),
+                style:
+                    pw.TextStyle(fontSize: 20, fontWeight: pw.FontWeight.bold)),
             pw.SizedBox(height: 8),
             pw.Text('Receipt #: ${widget.receiptNumber}'),
             pw.Text('Project: ${widget.projectName}'),
@@ -512,14 +514,16 @@ class _ProjectReceiptDialogState extends State<_ProjectReceiptDialog> {
             pw.Text('Phone: ${widget.homeownerPhone}'),
             pw.Text('Fabricator: ${widget.fabricatorName}'),
             pw.SizedBox(height: 12),
-            pw.Text('Accepted Quote: PKR ${money.format(widget.acceptedQuote)}'),
+            pw.Text(
+                'Accepted Quote: PKR ${money.format(widget.acceptedQuote)}'),
             pw.Text(
                 'Fabricator Share (${widget.fabricatorSharePercent.toStringAsFixed(1)}%): PKR ${money.format(widget.fabricatorShareAmount)}'),
             pw.Text(
                 'Company Share: PKR ${money.format(widget.companyShareAmount)}',
                 style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
             pw.SizedBox(height: 14),
-            pw.Text('Finance note: Due transaction for company project share created.'),
+            pw.Text(
+                'Finance note: Due transaction for company project share created.'),
           ],
         ),
       ),
@@ -604,7 +608,8 @@ class _ProjectReceiptDialogState extends State<_ProjectReceiptDialog> {
             children: [
               Text('Project Receipt Generated', style: AppText.h3),
               const SizedBox(height: 6),
-              Text('Receipt #: ${widget.receiptNumber}', style: AppText.bodySmall),
+              Text('Receipt #: ${widget.receiptNumber}',
+                  style: AppText.bodySmall),
               const SizedBox(height: 10),
               _ReceiptRow(label: 'Project', value: widget.projectName),
               _ReceiptRow(label: 'Homeowner', value: widget.homeownerName),
@@ -646,8 +651,8 @@ class _ProjectReceiptDialogState extends State<_ProjectReceiptDialog> {
                               child: CircularProgressIndicator(strokeWidth: 2),
                             )
                           : const Icon(Icons.download_outlined),
-                      label:
-                          Text(_downloading ? 'Preparing...' : 'Download Receipt'),
+                      label: Text(
+                          _downloading ? 'Preparing...' : 'Download Receipt'),
                     ),
                   ),
                   const SizedBox(width: 8),
@@ -718,19 +723,27 @@ class _ProjectData {
       'finalQuotedPrice',
       'quotedPrice',
     ]);
-    final status = _firstString(m, ['status', 'projectStatus'], fallback: 'Started');
+    final status =
+        _firstString(m, ['status', 'projectStatus'], fallback: 'Started');
     final acceptedProposal = _firstString(
       m,
       ['acceptedProposal', 'acceptedProposalText', 'acceptedBidProposal'],
       fallback: 'Accepted',
     );
-    final projectId = _firstString(m, ['projectId', 'generatedProjectId'], fallback: id);
+    final projectId =
+        _firstString(m, ['projectId', 'generatedProjectId'], fallback: id);
     final started = acceptedQuote != null ||
         projectId != id ||
         m['acceptedProposalId'] != null ||
         _containsAny(
           status.toLowerCase(),
-          ['accepted', 'proposal_selected', 'project_generated', 'started', 'active'],
+          [
+            'accepted',
+            'proposal_selected',
+            'project_generated',
+            'started',
+            'active'
+          ],
         );
     return _ProjectData(
       projectId: projectId,
@@ -742,15 +755,32 @@ class _ProjectData {
       statusLabel: status,
       homeownerName: _firstString(
         m,
-        ['homeownerName', 'homeOwnerName', 'ownerName', 'customerName', 'clientName'],
+        [
+          'homeownerName',
+          'homeOwnerName',
+          'ownerName',
+          'customerName',
+          'clientName'
+        ],
       ),
       homeownerPhone: _firstString(
         m,
-        ['homeownerPhone', 'homeOwnerPhone', 'phone', 'clientPhone', 'customerPhone'],
+        [
+          'homeownerPhone',
+          'homeOwnerPhone',
+          'phone',
+          'clientPhone',
+          'customerPhone'
+        ],
       ),
       fabricatorName: _firstString(
         m,
-        ['acceptedFabricatorName', 'fabricatorName', 'vendorName', 'acceptedByVendorName'],
+        [
+          'acceptedFabricatorName',
+          'fabricatorName',
+          'vendorName',
+          'acceptedByVendorName'
+        ],
       ),
       acceptedProposal: acceptedProposal,
       acceptedQuote: acceptedQuote,
@@ -811,7 +841,8 @@ class _ChipTag extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             label,
-            style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
+            style: TextStyle(
+                color: color, fontSize: 11, fontWeight: FontWeight.w600),
           ),
         ],
       ),
@@ -881,4 +912,3 @@ class _ReceiptRow extends StatelessWidget {
     );
   }
 }
-

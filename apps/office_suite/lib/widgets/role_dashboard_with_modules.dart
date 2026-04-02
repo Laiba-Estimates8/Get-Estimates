@@ -40,6 +40,7 @@ class RoleDashboardWithModules extends StatefulWidget {
   final String subtitle;
   final List<String>? capabilities;
   final String role;
+
   /// Optional custom home builder for role-specific dashboards.
   /// If null, a generic capabilities view is shown.
   final Widget Function(BuildContext context, String role)? homeBuilder;
@@ -54,7 +55,8 @@ class RoleDashboardWithModules extends StatefulWidget {
   }
 
   @override
-  State<RoleDashboardWithModules> createState() => _RoleDashboardWithModulesState();
+  State<RoleDashboardWithModules> createState() =>
+      _RoleDashboardWithModulesState();
 }
 
 class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
@@ -131,24 +133,35 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Icon(widget.icon, size: 80, color: Theme.of(context).colorScheme.primary),
+            Icon(widget.icon,
+                size: 80, color: Theme.of(context).colorScheme.primary),
             const SizedBox(height: 16),
             Text(
               widget.title,
-              style: Theme.of(context).textTheme.headlineMedium?.copyWith(fontWeight: FontWeight.bold),
+              style: Theme.of(context)
+                  .textTheme
+                  .headlineMedium
+                  ?.copyWith(fontWeight: FontWeight.bold),
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 6),
             Text(
               widget.subtitle,
-              style: Theme.of(context).textTheme.bodyLarge?.copyWith(color: Colors.grey[700]),
+              style: Theme.of(context)
+                  .textTheme
+                  .bodyLarge
+                  ?.copyWith(color: Colors.grey[700]),
               textAlign: TextAlign.center,
             ),
-            if (widget.capabilities != null && widget.capabilities!.isNotEmpty) ...[
+            if (widget.capabilities != null &&
+                widget.capabilities!.isNotEmpty) ...[
               const SizedBox(height: 24),
               Text(
                 'Access & capabilities',
-                style: Theme.of(context).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.bold),
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.bold),
               ),
               const SizedBox(height: 8),
               ...widget.capabilities!.map(
@@ -157,8 +170,11 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
                   child: Row(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text('• ', style: TextStyle(color: Theme.of(context).colorScheme.primary)),
-                      Expanded(child: Text(c, style: const TextStyle(height: 1.3))),
+                      Text('• ',
+                          style: TextStyle(
+                              color: Theme.of(context).colorScheme.primary)),
+                      Expanded(
+                          child: Text(c, style: const TextStyle(height: 1.3))),
                     ],
                   ),
                 ),

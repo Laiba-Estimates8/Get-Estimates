@@ -2,10 +2,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Status values — must match Firestore `status` exactly.
 abstract class AttendanceStatus {
-  static const onDuty  = 'OnDuty';   // auto on login — currently working
-  static const present = 'Present';  // checked out / day complete
-  static const absent  = 'Absent';   // HR marks or no login
-  static const leave   = 'Leave';    // HR marks leave
+  static const onDuty = 'OnDuty'; // auto on login — currently working
+  static const present = 'Present'; // checked out / day complete
+  static const absent = 'Absent'; // HR marks or no login
+  static const leave = 'Leave'; // HR marks leave
 
   static const all = [onDuty, present, absent, leave];
 }
@@ -30,16 +30,14 @@ class AttendanceModel {
   });
 
   /// Calendar date (year/month/day only, derived from checkIn).
-  DateTime get date =>
-      DateTime(checkIn.year, checkIn.month, checkIn.day);
+  DateTime get date => DateTime(checkIn.year, checkIn.month, checkIn.day);
 
   bool get isCheckedOut => checkOut != null;
 
   bool get hasLocation => latitude != null && longitude != null;
 
   /// Worked duration — null if not checked out yet.
-  Duration? get workDuration =>
-      checkOut?.difference(checkIn);
+  Duration? get workDuration => checkOut?.difference(checkIn);
 
   String get formattedWorkDuration {
     final d = workDuration;
@@ -52,22 +50,22 @@ class AttendanceModel {
   factory AttendanceModel.fromFirestore(DocumentSnapshot doc) {
     final d = doc.data() as Map<String, dynamic>;
     return AttendanceModel(
-      id:        doc.id,
-      userId:    d['userId']    as String?   ?? '',
-      checkIn:   (d['checkIn']  as Timestamp?)?.toDate() ?? DateTime.now(),
-      checkOut:  (d['checkOut'] as Timestamp?)?.toDate(),
-      latitude:  (d['latitude']  as num?)?.toDouble(),
+      id: doc.id,
+      userId: d['userId'] as String? ?? '',
+      checkIn: (d['checkIn'] as Timestamp?)?.toDate() ?? DateTime.now(),
+      checkOut: (d['checkOut'] as Timestamp?)?.toDate(),
+      latitude: (d['latitude'] as num?)?.toDouble(),
       longitude: (d['longitude'] as num?)?.toDouble(),
-      status:    d['status']    as String?   ?? AttendanceStatus.onDuty,
+      status: d['status'] as String? ?? AttendanceStatus.onDuty,
     );
   }
 
   Map<String, dynamic> toFirestore() => {
-        'userId':    userId,
-        'checkIn':   Timestamp.fromDate(checkIn),
-        'checkOut':  checkOut != null ? Timestamp.fromDate(checkOut!) : null,
-        'latitude':  latitude,
+        'userId': userId,
+        'checkIn': Timestamp.fromDate(checkIn),
+        'checkOut': checkOut != null ? Timestamp.fromDate(checkOut!) : null,
+        'latitude': latitude,
         'longitude': longitude,
-        'status':    status,
+        'status': status,
       };
 }

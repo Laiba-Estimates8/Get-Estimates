@@ -7,7 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:video_player/video_player.dart';
 
 // ─── Shared constants ─────────────────────────────────────────────────────────
-const kMsgBg   = Color(0xFFEDF2F7);
+const kMsgBg = Color(0xFFEDF2F7);
 const kInputBg = Color(0xFFF0F2F5);
 
 // ─── Chat header ──────────────────────────────────────────────────────────────
@@ -23,8 +23,8 @@ class ChatHeader extends StatelessWidget {
     this.trailing,
   });
 
-  final String  name, employeeId, role;
-  final Color   avatarColor;
+  final String name, employeeId, role;
+  final Color avatarColor;
   final VoidCallback? onBack;
   final List<Widget>? trailing;
 
@@ -33,8 +33,8 @@ class ChatHeader extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border: const Border(
-            bottom: BorderSide(color: AppColors.border, width: 1)),
+        border:
+            const Border(bottom: BorderSide(color: AppColors.border, width: 1)),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -93,7 +93,8 @@ class ChatHeader extends StatelessWidget {
               ],
             ),
           ),
-          if (trailing != null) ...trailing!
+          if (trailing != null)
+            ...trailing!
           else ...[
             ChatHeaderIcon(icon: Icons.bookmark_border_rounded),
             const SizedBox(width: 4),
@@ -139,7 +140,7 @@ class ChatInputBar extends StatelessWidget {
   });
 
   final TextEditingController controller;
-  final bool      sending;
+  final bool sending;
   final VoidCallback onSend;
   final VoidCallback onAttach;
 
@@ -192,11 +193,10 @@ class ChatInputBar extends StatelessWidget {
                 style: AppText.body,
                 decoration: InputDecoration(
                   hintText: 'Write anything here…',
-                  hintStyle:
-                      AppText.body.copyWith(color: AppColors.textHint),
+                  hintStyle: AppText.body.copyWith(color: AppColors.textHint),
                   border: InputBorder.none,
-                  contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 16, vertical: 10),
+                  contentPadding:
+                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 ),
                 onSubmitted: (_) => onSend(),
               ),
@@ -248,10 +248,10 @@ class MessageBubble extends StatelessWidget {
   });
 
   final ChatMessageModel message;
-  final bool   mine;
+  final bool mine;
   final String timeLabel;
   final String? peerId;
-  final Color?  peerAvatarColor;
+  final Color? peerAvatarColor;
   final IconData? peerAvatarIcon;
 
   @override
@@ -261,12 +261,12 @@ class MessageBubble extends StatelessWidget {
     Widget peerAvatar() {
       if (peerId != null) {
         return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          future: FirebaseFirestore.instance
-              .collection('users').doc(peerId!).get(),
+          future:
+              FirebaseFirestore.instance.collection('users').doc(peerId!).get(),
           builder: (context, snap) {
-            final user  = snap.data?.data();
-            final name  = resolveName(user, peerId!);
-            final role  = (user?['role'] ?? '').toString();
+            final user = snap.data?.data();
+            final name = resolveName(user, peerId!);
+            final role = (user?['role'] ?? '').toString();
             final color = peerAvatarColor ?? roleColor(role);
             return _AvatarCircle(
                 label: name.isNotEmpty ? name[0].toUpperCase() : '?',
@@ -289,8 +289,7 @@ class MessageBubble extends StatelessWidget {
             BubbleContent(
                 message: message, mine: true, timeLabel: timeLabel, maxW: maxW),
             const SizedBox(width: 8),
-            _AvatarCircle(
-                icon: Icons.person, color: AppColors.primary),
+            _AvatarCircle(icon: Icons.person, color: AppColors.primary),
           ],
         ),
       );
@@ -313,7 +312,7 @@ class MessageBubble extends StatelessWidget {
 
 class _AvatarCircle extends StatelessWidget {
   const _AvatarCircle({required this.color, this.label, this.icon});
-  final Color  color;
+  final Color color;
   final String? label;
   final IconData? icon;
 
@@ -349,7 +348,7 @@ class BubbleContent extends StatelessWidget {
   });
 
   final ChatMessageModel message;
-  final bool   mine;
+  final bool mine;
   final String timeLabel;
   final double maxW;
 
@@ -367,9 +366,9 @@ class BubbleContent extends StatelessWidget {
         decoration: BoxDecoration(
           color: bg,
           borderRadius: BorderRadius.only(
-            topLeft:     const Radius.circular(16),
-            topRight:    const Radius.circular(16),
-            bottomLeft:  Radius.circular(mine ? 16 : 3),
+            topLeft: const Radius.circular(16),
+            topRight: const Radius.circular(16),
+            bottomLeft: Radius.circular(mine ? 16 : 3),
             bottomRight: Radius.circular(mine ? 3 : 16),
           ),
           boxShadow: [
@@ -388,15 +387,13 @@ class BubbleContent extends StatelessWidget {
               mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
             if (message.messageType == 'text')
-              Text(message.text ?? '',
-                  style: AppText.body.copyWith(color: fg))
-            else if (message.messageType == 'image' &&
-                message.mediaUrl != null)
+              Text(message.text ?? '', style: AppText.body.copyWith(color: fg))
+            else if (message.messageType == 'image' && message.mediaUrl != null)
               ClipRRect(
                 borderRadius: BorderRadius.only(
-                  topLeft:     const Radius.circular(16),
-                  topRight:    const Radius.circular(16),
-                  bottomLeft:  Radius.circular(mine ? 16 : 3),
+                  topLeft: const Radius.circular(16),
+                  topRight: const Radius.circular(16),
+                  bottomLeft: Radius.circular(mine ? 16 : 3),
                   bottomRight: Radius.circular(mine ? 3 : 16),
                 ),
                 child: Image.network(
@@ -428,16 +425,14 @@ class BubbleContent extends StatelessWidget {
 class _TimeLabel extends StatelessWidget {
   const _TimeLabel({required this.label, required this.mine});
   final String label;
-  final bool   mine;
+  final bool mine;
 
   @override
   Widget build(BuildContext context) {
     return Text(
       label,
       style: AppText.label.copyWith(
-        color: mine
-            ? Colors.white.withValues(alpha: 0.65)
-            : AppColors.textHint,
+        color: mine ? Colors.white.withValues(alpha: 0.65) : AppColors.textHint,
         fontSize: 10,
       ),
     );
@@ -452,9 +447,9 @@ class DateSeparator extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final now   = DateTime.now();
+    final now = DateTime.now();
     final today = DateTime(now.year, now.month, now.day);
-    final d     = DateTime(date.year, date.month, date.day);
+    final d = DateTime(date.year, date.month, date.day);
 
     String label;
     if (d == today) {
@@ -473,16 +468,15 @@ class DateSeparator extends StatelessWidget {
           Padding(
             padding: const EdgeInsets.symmetric(horizontal: 12),
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
               decoration: BoxDecoration(
                 color: AppColors.surface,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: AppColors.border),
               ),
               child: Text(label,
-                  style: AppText.label
-                      .copyWith(color: AppColors.textSecondary)),
+                  style:
+                      AppText.label.copyWith(color: AppColors.textSecondary)),
             ),
           ),
           const Expanded(child: Divider(thickness: 1)),
@@ -508,8 +502,8 @@ class ThreadTile extends StatelessWidget {
   });
 
   final String name, role, preview, time;
-  final int    unread;
-  final bool   selected;
+  final int unread;
+  final bool selected;
   final VoidCallback onTap;
   final Widget? trailing;
 
@@ -523,8 +517,7 @@ class ThreadTile extends StatelessWidget {
         color: selected
             ? AppColors.primary.withValues(alpha: 0.07)
             : Colors.transparent,
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
         child: Row(
           children: [
             Stack(
@@ -557,10 +550,12 @@ class ThreadTile extends StatelessWidget {
                       decoration: const BoxDecoration(
                         color: AppColors.primary,
                         shape: BoxShape.circle,
-                        boxShadow: [BoxShadow(
-                            color: Colors.white,
-                            blurRadius: 2,
-                            spreadRadius: 1)],
+                        boxShadow: [
+                          BoxShadow(
+                              color: Colors.white,
+                              blurRadius: 2,
+                              spreadRadius: 1)
+                        ],
                       ),
                     ),
                   ),
@@ -577,9 +572,8 @@ class ThreadTile extends StatelessWidget {
                         child: Text(
                           name,
                           style: AppText.body.copyWith(
-                            fontWeight: unread > 0
-                                ? FontWeight.w700
-                                : FontWeight.w600,
+                            fontWeight:
+                                unread > 0 ? FontWeight.w700 : FontWeight.w600,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -591,9 +585,8 @@ class ThreadTile extends StatelessWidget {
                           color: unread > 0
                               ? AppColors.primary
                               : AppColors.textHint,
-                          fontWeight: unread > 0
-                              ? FontWeight.w700
-                              : FontWeight.w400,
+                          fontWeight:
+                              unread > 0 ? FontWeight.w700 : FontWeight.w400,
                         ),
                       ),
                     ],
@@ -608,9 +601,8 @@ class ThreadTile extends StatelessWidget {
                             color: unread > 0
                                 ? AppColors.textPrimary
                                 : AppColors.textSecondary,
-                            fontWeight: unread > 0
-                                ? FontWeight.w500
-                                : FontWeight.w400,
+                            fontWeight:
+                                unread > 0 ? FontWeight.w500 : FontWeight.w400,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -673,7 +665,10 @@ class _ChatVideoPlayerState extends State<ChatVideoPlayer> {
   }
 
   @override
-  void dispose() { _controller?.dispose(); super.dispose(); }
+  void dispose() {
+    _controller?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -752,9 +747,9 @@ String resolveName(Map<String, dynamic>? user, String fallback) {
 }
 
 String fmtTime(DateTime dt, DateFormat dateFmt) {
-  final now   = DateTime.now();
+  final now = DateTime.now();
   final today = DateTime(now.year, now.month, now.day);
-  final d     = DateTime(dt.year, dt.month, dt.day);
+  final d = DateTime(dt.year, dt.month, dt.day);
   if (d == today) return DateFormat('hh:mm a').format(dt);
   if (d == today.subtract(const Duration(days: 1))) return 'Yesterday';
   return dateFmt.format(dt);
@@ -765,15 +760,27 @@ bool sameDay(DateTime a, DateTime b) =>
 
 Color roleColor(String role) {
   switch (role.trim().toLowerCase()) {
-    case 'superadmin': case 'admin':   return const Color(0xFF1D4ED8);
-    case 'salesmanager':               return const Color(0xFF059669);
-    case 'fse':                        return const Color(0xFFD97706);
-    case 'hr':                         return const Color(0xFF7C3AED);
-    case 'qc':                         return const Color(0xFF0891B2);
-    case 'cx':                         return const Color(0xFFBE185D);
-    case 'mag': case 'magmanager':     return const Color(0xFF0369A1);
-    case 'vettingofficer':             return const Color(0xFFB45309);
-    case 'financeaccounts':            return const Color(0xFF6D28D9);
-    default:                           return AppColors.primary;
+    case 'superadmin':
+    case 'admin':
+      return const Color(0xFF1D4ED8);
+    case 'salesmanager':
+      return const Color(0xFF059669);
+    case 'fse':
+      return const Color(0xFFD97706);
+    case 'hr':
+      return const Color(0xFF7C3AED);
+    case 'qc':
+      return const Color(0xFF0891B2);
+    case 'cx':
+      return const Color(0xFFBE185D);
+    case 'mag':
+    case 'magmanager':
+      return const Color(0xFF0369A1);
+    case 'vettingofficer':
+      return const Color(0xFFB45309);
+    case 'financeaccounts':
+      return const Color(0xFF6D28D9);
+    default:
+      return AppColors.primary;
   }
 }

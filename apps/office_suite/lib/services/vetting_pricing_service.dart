@@ -43,7 +43,8 @@ class VettingPricingService {
     return parsed.isEmpty ? defaultCharges : parsed;
   }
 
-  Future<void> saveCharges(Map<String, double> charges, {String? updatedBy}) async {
+  Future<void> saveCharges(Map<String, double> charges,
+      {String? updatedBy}) async {
     await _db.collection(_col).doc(_doc).set({
       'charges': charges,
       'updatedAt': FieldValue.serverTimestamp(),

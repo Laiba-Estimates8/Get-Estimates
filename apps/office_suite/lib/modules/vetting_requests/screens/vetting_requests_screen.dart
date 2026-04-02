@@ -24,7 +24,8 @@ class _VettingRequestsScreenState extends State<VettingRequestsScreen> {
 
     return Scaffold(
       body: StreamBuilder<QuerySnapshot>(
-        stream: _service.getVettingRequestsStream(assignedTo: filterByAssigned ? userId : null),
+        stream: _service.getVettingRequestsStream(
+            assignedTo: filterByAssigned ? userId : null),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
             return Center(child: Text('Error: ${snapshot.error}'));
@@ -33,7 +34,8 @@ class _VettingRequestsScreenState extends State<VettingRequestsScreen> {
             return const Center(child: CircularProgressIndicator());
           }
           final docs = snapshot.data!.docs;
-          final requests = docs.map((d) => VettingRequestModel.fromFirestore(d)).toList();
+          final requests =
+              docs.map((d) => VettingRequestModel.fromFirestore(d)).toList();
 
           if (requests.isEmpty) {
             return Center(
@@ -42,7 +44,8 @@ class _VettingRequestsScreenState extends State<VettingRequestsScreen> {
                 children: [
                   Icon(Icons.fact_check, size: 64, color: Colors.grey[400]),
                   const SizedBox(height: 16),
-                  Text('No vetting requests yet', style: TextStyle(fontSize: 18, color: Colors.grey[600])),
+                  Text('No vetting requests yet',
+                      style: TextStyle(fontSize: 18, color: Colors.grey[600])),
                 ],
               ),
             );
@@ -58,10 +61,12 @@ class _VettingRequestsScreenState extends State<VettingRequestsScreen> {
                 child: ListTile(
                   leading: CircleAvatar(
                     backgroundColor: _statusColor(req.status),
-                    child: Icon(Icons.fact_check, color: Colors.white, size: 20),
+                    child:
+                        Icon(Icons.fact_check, color: Colors.white, size: 20),
                   ),
                   title: Text('Lead: ${req.leadId ?? '-'}'),
-                  subtitle: Text('${req.status} • ${req.assignedToEmail ?? 'Unassigned'}'),
+                  subtitle: Text(
+                      '${req.status} • ${req.assignedToEmail ?? 'Unassigned'}'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _showDetails(context, req),
                 ),
@@ -105,7 +110,8 @@ class _VettingRequestsScreenState extends State<VettingRequestsScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Vetting Request', style: Theme.of(context).textTheme.titleLarge),
+                Text('Vetting Request',
+                    style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 Text('Lead: ${req.leadId ?? '-'}'),
                 Text('Status: ${req.status}'),
@@ -126,15 +132,19 @@ class _VettingRequestsScreenState extends State<VettingRequestsScreen> {
         title: const Text('Create Vetting Request'),
         content: TextField(
           controller: leadIdController,
-          decoration: const InputDecoration(labelText: 'Lead ID', hintText: 'Enter lead ID'),
+          decoration: const InputDecoration(
+              labelText: 'Lead ID', hintText: 'Enter lead ID'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           FilledButton(
             onPressed: () async {
               final req = VettingRequestModel(
                 id: '',
-                leadId: leadIdController.text.trim().isEmpty ? null : leadIdController.text.trim(),
+                leadId: leadIdController.text.trim().isEmpty
+                    ? null
+                    : leadIdController.text.trim(),
                 status: 'Pending',
                 createdAt: DateTime.now(),
                 createdBy: _authService.currentUser?.uid,
@@ -142,7 +152,8 @@ class _VettingRequestsScreenState extends State<VettingRequestsScreen> {
               await _service.createVettingRequest(req);
               if (context.mounted) {
                 Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Vetting request created')));
+                ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Vetting request created')));
               }
             },
             child: const Text('Create'),

@@ -66,7 +66,10 @@ class _HomeOwnerAluminumPanelsPageState
       final end = text.toLowerCase().endsWith(FeetTextInputFormatter.unit)
           ? text.length - FeetTextInputFormatter.unit.length
           : text.length;
-      c.selection = TextSelection(baseOffset: 0, extentOffset: end.clamp(0, text.length));
+      c.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: end.clamp(0, text.length),
+      );
     }
 
     _lengthFocusNode.addListener(() {
@@ -101,8 +104,8 @@ class _HomeOwnerAluminumPanelsPageState
         final contentStartAtOverlay = heroHeight * 0.62;
         final topBarTop = data.sy(59);
         final topBarH = data.sy(32).clamp(30.0, 36.0);
-        final panelTabsTopSpacer =
-            (contentStartAtOverlay - topBarTop - topBarH).clamp(0.0, 9999.0);
+        final panelTabsTopSpacer = (contentStartAtOverlay - topBarTop - topBarH)
+            .clamp(0.0, 9999.0);
         final responsiveNavSpacer = (data.height * 0.24).clamp(130.0, 210.0);
         return Stack(
           children: [
@@ -119,9 +122,7 @@ class _HomeOwnerAluminumPanelsPageState
             ),
             Positioned(left: 0, right: 0, top: 0, child: _buildHero(data)),
             SingleChildScrollView(
-              padding: EdgeInsets.only(
-                bottom: totalFooterHeight + data.sy(20),
-              ),
+              padding: EdgeInsets.only(bottom: totalFooterHeight + data.sy(20)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -182,9 +183,7 @@ class _HomeOwnerAluminumPanelsPageState
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const Positioned.fill(
-            child: ColoredBox(color: Color(0xFFF0F5F3)),
-          ),
+          const Positioned.fill(child: ColoredBox(color: Color(0xFFF0F5F3))),
           Positioned(
             left: 0,
             right: 0,
@@ -700,8 +699,8 @@ class _HomeOwnerAluminumPanelsPageState
     final focusNode = controller == _lengthController
         ? _lengthFocusNode
         : controller == _heightController
-            ? _heightFocusNode
-            : null;
+        ? _heightFocusNode
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -721,7 +720,9 @@ class _HomeOwnerAluminumPanelsPageState
             controller: controller,
             focusNode: focusNode,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: const <TextInputFormatter>[FeetTextInputFormatter()],
+            inputFormatters: const <TextInputFormatter>[
+              FeetTextInputFormatter(),
+            ],
             decoration: InputDecoration(
               contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
               border: OutlineInputBorder(

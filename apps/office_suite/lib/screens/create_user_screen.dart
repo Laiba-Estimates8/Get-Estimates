@@ -69,8 +69,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
         employeeId: _employeeIdController.text.trim(),
         password: _passwordController.text,
         phone: _phoneController.text.trim(),
-        baseSalary:
-            double.tryParse(_salaryController.text.trim()) ?? 0,
+        baseSalary: double.tryParse(_salaryController.text.trim()) ?? 0,
       );
 
       if (mounted) {
@@ -164,10 +163,9 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                         label: 'Full Name',
                         hint: 'e.g. Jane Doe',
                         icon: Icons.badge_outlined,
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty)
-                                ? 'Name is required'
-                                : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Name is required'
+                            : null,
                       ),
                       const SizedBox(height: 16),
 
@@ -218,8 +216,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                             letterSpacing: 1.2),
                         decoration: InputDecoration(
                           labelText: 'Employee ID (auto-generated)',
-                          hintText:
-                              'Select a department first',
+                          hintText: 'Select a department first',
                           prefixIcon: const Icon(Icons.badge),
                           suffixIcon: Row(
                             mainAxisSize: MainAxisSize.min,
@@ -234,8 +231,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                                         text: _employeeIdController.text));
                                     ScaffoldMessenger.of(context)
                                         .showSnackBar(const SnackBar(
-                                      content:
-                                          Text('Employee ID copied'),
+                                      content: Text('Employee ID copied'),
                                       duration: Duration(seconds: 1),
                                     ));
                                   },
@@ -253,10 +249,9 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                           filled: true,
                           fillColor: Colors.grey[100],
                         ),
-                        validator: (v) =>
-                            (v == null || v.trim().isEmpty)
-                                ? 'Generate an Employee ID first'
-                                : null,
+                        validator: (v) => (v == null || v.trim().isEmpty)
+                            ? 'Generate an Employee ID first'
+                            : null,
                       ),
                       const SizedBox(height: 8),
                       Container(
@@ -265,8 +260,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                         decoration: BoxDecoration(
                           color: Colors.blue.shade50,
                           borderRadius: BorderRadius.circular(8),
-                          border:
-                              Border.all(color: Colors.blue.shade200),
+                          border: Border.all(color: Colors.blue.shade200),
                         ),
                         child: Row(
                           children: [
@@ -279,8 +273,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                                 'e.g. FSE202602214821\n'
                                 'Employee uses this ID + password to log in.',
                                 style: TextStyle(
-                                    fontSize: 11,
-                                    color: Colors.blue.shade700),
+                                    fontSize: 11, color: Colors.blue.shade700),
                               ),
                             ),
                           ],
@@ -371,17 +364,13 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                                 width: 18,
                                 height: 18,
                                 child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white),
+                                    strokeWidth: 2, color: Colors.white),
                               )
                             : const Icon(Icons.check_circle_outline),
                         label: Text(
-                          _isLoading
-                              ? 'Creating…'
-                              : 'Create Employee Account',
+                          _isLoading ? 'Creating…' : 'Create Employee Account',
                           style: const TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold),
+                              fontSize: 15, fontWeight: FontWeight.bold),
                         ),
                         style: ElevatedButton.styleFrom(
                           backgroundColor: primary,
@@ -419,8 +408,7 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
         labelText: label,
         hintText: hint,
         prefixIcon: Icon(icon),
-        border:
-            OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+        border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         filled: true,
         fillColor: Colors.grey[50],
       ),

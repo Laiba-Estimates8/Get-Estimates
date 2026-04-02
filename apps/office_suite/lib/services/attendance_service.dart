@@ -5,19 +5,17 @@ import 'package:office_suite/models/payroll_model.dart';
 
 class AttendanceService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
-  static const _col     = 'attendance';
+  static const _col = 'attendance';
   static const _payroll = 'salary_logs';
-  static const _users   = 'users';
+  static const _users = 'users';
   static const Duration _shiftDuration = Duration(hours: 9);
 
   // ── Date helpers ──────────────────────────────────────────────────────────
 
-  static DateTime _startOfDay(DateTime d) =>
-      DateTime(d.year, d.month, d.day);
+  static DateTime _startOfDay(DateTime d) => DateTime(d.year, d.month, d.day);
   static DateTime _endOfDay(DateTime d) =>
       DateTime(d.year, d.month, d.day, 23, 59, 59);
-  static DateTime _startOfMonth(DateTime d) =>
-      DateTime(d.year, d.month, 1);
+  static DateTime _startOfMonth(DateTime d) => DateTime(d.year, d.month, 1);
   static DateTime _endOfMonth(DateTime d) =>
       DateTime(d.year, d.month + 1, 0, 23, 59, 59);
 
@@ -32,16 +30,14 @@ class AttendanceService {
   }) async {
     final today = DateTime.now();
     final start = _startOfDay(today);
-    final end   = _endOfDay(today);
+    final end = _endOfDay(today);
 
     // Fetch today's records and decide whether current shift is expired.
     final existing = await _db
         .collection(_col)
         .where('userId', isEqualTo: userId)
-        .where('checkIn',
-            isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('checkIn',
-            isLessThanOrEqualTo: Timestamp.fromDate(end))
+        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
         .get();
     if (existing.docs.isNotEmpty) {
       final docs = [...existing.docs];
@@ -74,12 +70,12 @@ class AttendanceService {
     }
 
     final ref = await _db.collection(_col).add({
-      'userId':    userId,
-      'checkIn':   Timestamp.fromDate(today),
-      'checkOut':  null,
-      'latitude':  latitude,
+      'userId': userId,
+      'checkIn': Timestamp.fromDate(today),
+      'checkOut': null,
+      'latitude': latitude,
       'longitude': longitude,
-      'status':    AttendanceStatus.onDuty,
+      'status': AttendanceStatus.onDuty,
     });
     return ref.id;
   }
@@ -101,8 +97,8 @@ class AttendanceService {
         if (canAccess) {
           try {
             final pos = await Geolocator.getCurrentPosition(
-                    locationSettings: const LocationSettings(
-                        accuracy: LocationAccuracy.high))
+                    locationSettings:
+                        const LocationSettings(accuracy: LocationAccuracy.high))
                 .timeout(const Duration(seconds: 12));
             lat = pos.latitude;
             lng = pos.longitude;
@@ -119,8 +115,8 @@ class AttendanceService {
       // Location failed — record still created without GPS
     }
 
-    final recordId = await autoCheckIn(
-        userId: userId, latitude: lat, longitude: lng);
+    final recordId =
+        await autoCheckIn(userId: userId, latitude: lat, longitude: lng);
 
     // If record already existed and had no location, update it
     if (recordId != null && lat != null && lng != null) {
@@ -130,7 +126,7 @@ class AttendanceService {
           data['latitude'] == null &&
           data['longitude'] == null) {
         await _db.collection(_col).doc(recordId).update({
-          'latitude':  lat,
+          'latitude': lat,
           'longitude': lng,
         });
       }
@@ -142,7 +138,8 @@ class AttendanceService {
   Future<void> captureLocationForToday(String userId) async {
     final enabled = await Geolocator.isLocationServiceEnabled();
     if (!enabled) {
-      throw StateError('Location service is off. Please enable GPS and try again.');
+      throw StateError(
+          'Location service is off. Please enable GPS and try again.');
     }
 
     var perm = await Geolocator.checkPermission();
@@ -172,7 +169,8 @@ class AttendanceService {
       }
     }
     if (lat == null || lng == null) {
-      throw StateError('Could not read location. Please retry outdoors or with better signal.');
+      throw StateError(
+          'Could not read location. Please retry outdoors or with better signal.');
     }
 
     final now = DateTime.now();
@@ -208,7 +206,7 @@ class AttendanceService {
   Future<void> checkOut(String recordId) async {
     await _db.collection(_col).doc(recordId).update({
       'checkOut': Timestamp.now(),
-      'status':   AttendanceStatus.present,
+      'status': AttendanceStatus.present,
     });
   }
 
@@ -250,15 +248,13 @@ class AttendanceService {
   Future<void> _upsertStatus(
       String userId, DateTime date, String status) async {
     final start = _startOfDay(date);
-    final end   = _endOfDay(date);
+    final end = _endOfDay(date);
 
     final existing = await _db
         .collection(_col)
         .where('userId', isEqualTo: userId)
-        .where('checkIn',
-            isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('checkIn',
-            isLessThanOrEqualTo: Timestamp.fromDate(end))
+        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
         .limit(1)
         .get();
 
@@ -266,12 +262,12 @@ class AttendanceService {
       await existing.docs.first.reference.update({'status': status});
     } else {
       await _db.collection(_col).add({
-        'userId':    userId,
-        'checkIn':   Timestamp.fromDate(start.copyWith(hour: 0)),
-        'checkOut':  null,
-        'latitude':  null,
+        'userId': userId,
+        'checkIn': Timestamp.fromDate(start.copyWith(hour: 0)),
+        'checkOut': null,
+        'latitude': null,
         'longitude': null,
-        'status':    status,
+        'status': status,
       });
     }
   }
@@ -280,16 +276,14 @@ class AttendanceService {
 
   /// Today's single record stream for [userId].
   Stream<QuerySnapshot> streamTodayRecord(String userId) {
-    final now   = DateTime.now();
+    final now = DateTime.now();
     final start = _startOfDay(now);
-    final end   = _endOfDay(now);
+    final end = _endOfDay(now);
     return _db
         .collection(_col)
         .where('userId', isEqualTo: userId)
-        .where('checkIn',
-            isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('checkIn',
-            isLessThanOrEqualTo: Timestamp.fromDate(end))
+        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
         .limit(1)
         .snapshots();
   }
@@ -297,28 +291,24 @@ class AttendanceService {
   /// Monthly records stream for [userId].
   Stream<QuerySnapshot> streamMonth(String userId, DateTime month) {
     final start = _startOfMonth(month);
-    final end   = _endOfMonth(month);
+    final end = _endOfMonth(month);
     return _db
         .collection(_col)
         .where('userId', isEqualTo: userId)
-        .where('checkIn',
-            isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('checkIn',
-            isLessThanOrEqualTo: Timestamp.fromDate(end))
+        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
         .snapshots();
   }
 
   /// All records for today — used by HR overview.
   Stream<QuerySnapshot> streamAllToday() {
-    final now   = DateTime.now();
+    final now = DateTime.now();
     final start = _startOfDay(now);
-    final end   = _endOfDay(now);
+    final end = _endOfDay(now);
     return _db
         .collection(_col)
-        .where('checkIn',
-            isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('checkIn',
-            isLessThanOrEqualTo: Timestamp.fromDate(end))
+        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
         .snapshots();
   }
 
@@ -330,13 +320,10 @@ class AttendanceService {
 
   Future<List<Map<String, dynamic>>> getEmployees() async {
     final snap = await _db.collection(_users).get();
-    return snap.docs
-        .map((d) => {'id': d.id, ...d.data()})
-        .toList();
+    return snap.docs.map((d) => {'id': d.id, ...d.data()}).toList();
   }
 
-  Stream<QuerySnapshot> streamEmployees() =>
-      _db.collection(_users).snapshots();
+  Stream<QuerySnapshot> streamEmployees() => _db.collection(_users).snapshots();
 
   // ── Payroll ───────────────────────────────────────────────────────────────
 

@@ -63,13 +63,16 @@ class ResponsiveStatsRow extends StatelessWidget {
     }
 
     final width = MediaQuery.of(context).size.width;
-    final cardWidth = (width - (adaptivePagePadding(context) * 2) - ((columns - 1) * 12)) / columns;
+    final cardWidth =
+        (width - (adaptivePagePadding(context) * 2) - ((columns - 1) * 12)) /
+            columns;
 
     return Wrap(
       spacing: 12,
       runSpacing: 12,
       children: children
-          .map((c) => SizedBox(width: cardWidth.clamp(220, 420).toDouble(), child: c))
+          .map((c) =>
+              SizedBox(width: cardWidth.clamp(220, 420).toDouble(), child: c))
           .toList(),
     );
   }

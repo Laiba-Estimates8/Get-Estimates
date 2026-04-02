@@ -8,8 +8,7 @@ class FabricatorBidEngagementStore {
   static final FabricatorBidEngagementStore instance =
       FabricatorBidEngagementStore._();
 
-  final ValueNotifier<bool> bidNowTappedListenable =
-      ValueNotifier<bool>(false);
+  final ValueNotifier<bool> bidNowTappedListenable = ValueNotifier<bool>(false);
 
   void markBidNowTapped() {
     if (bidNowTappedListenable.value) return;

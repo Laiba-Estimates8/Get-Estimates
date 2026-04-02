@@ -33,6 +33,7 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
   final String? flowKind;
   final String? flowLabel;
   final bool hideActionButtons;
+
   /// Route arguments to restore inspiration gallery when the stack has no back entry.
   final Map<String, dynamic> inspirationGalleryBackArguments;
 
@@ -210,8 +211,8 @@ class _HomeOwnerInspirationProductDetailsPageState
                       AppRouter.homeOwnerInspirationGallery,
                       arguments:
                           widget.inspirationGalleryBackArguments.isNotEmpty
-                              ? widget.inspirationGalleryBackArguments
-                              : null,
+                          ? widget.inspirationGalleryBackArguments
+                          : null,
                     );
                   },
                   borderRadius: BorderRadius.circular(data.sr(10)),

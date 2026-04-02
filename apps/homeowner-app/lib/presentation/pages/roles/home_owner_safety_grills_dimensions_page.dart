@@ -56,7 +56,10 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
       final end = text.toLowerCase().endsWith(FeetTextInputFormatter.unit)
           ? text.length - FeetTextInputFormatter.unit.length
           : text.length;
-      c.selection = TextSelection(baseOffset: 0, extentOffset: end.clamp(0, text.length));
+      c.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: end.clamp(0, text.length),
+      );
     }
 
     _lengthFocusNode.addListener(() {
@@ -785,8 +788,8 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     final focusNode = controller == _lengthController
         ? _lengthFocusNode
         : controller == _heightController
-            ? _heightFocusNode
-            : null;
+        ? _heightFocusNode
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -806,7 +809,9 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
             controller: controller,
             focusNode: focusNode,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: const <TextInputFormatter>[FeetTextInputFormatter()],
+            inputFormatters: const <TextInputFormatter>[
+              FeetTextInputFormatter(),
+            ],
             decoration: InputDecoration(
               contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
               border: OutlineInputBorder(

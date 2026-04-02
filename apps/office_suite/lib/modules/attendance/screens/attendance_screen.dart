@@ -35,8 +35,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // ── Today's status card ──────────────────────────────────────────
-          _TodayCard(
-              userId: uid, service: _service, isFSE: _isFSE),
+          _TodayCard(userId: uid, service: _service, isFSE: _isFSE),
           const SizedBox(height: 20),
 
           // ── Monthly calendar + summary ──────────────────────────────────
@@ -111,9 +110,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
 
 class _TodayCard extends StatelessWidget {
   const _TodayCard(
-      {required this.userId,
-      required this.service,
-      required this.isFSE});
+      {required this.userId, required this.service, required this.isFSE});
   final String userId;
   final AttendanceService service;
   final bool isFSE;
@@ -160,12 +157,10 @@ class _TodayCard extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text('Today',
-                          style: AppText.label
-                              .copyWith(color: Colors.white70)),
+                          style: AppText.label.copyWith(color: Colors.white70)),
                       const SizedBox(height: 2),
                       Text(dateStr,
-                          style: AppText.h2
-                              .copyWith(color: Colors.white)),
+                          style: AppText.h2.copyWith(color: Colors.white)),
                     ],
                   ),
                   const Spacer(),
@@ -212,8 +207,7 @@ class _TodayCard extends StatelessWidget {
                     Text(
                       '${record.latitude!.toStringAsFixed(4)}, '
                       '${record.longitude!.toStringAsFixed(4)}',
-                      style: AppText.label.copyWith(
-                          color: Colors.white70),
+                      style: AppText.label.copyWith(color: Colors.white70),
                     ),
                   ],
                 ),
@@ -221,10 +215,7 @@ class _TodayCard extends StatelessWidget {
 
               // Action buttons
               const SizedBox(height: 20),
-              _TodayActions(
-                  record: record,
-                  service: service,
-                  isFSE: isFSE),
+              _TodayActions(record: record, service: service, isFSE: isFSE),
             ],
           ),
         );
@@ -235,9 +226,7 @@ class _TodayCard extends StatelessWidget {
 
 class _TodayActions extends StatefulWidget {
   const _TodayActions(
-      {required this.record,
-      required this.service,
-      required this.isFSE});
+      {required this.record, required this.service, required this.isFSE});
   final AttendanceModel? record;
   final AttendanceService service;
   final bool isFSE;
@@ -259,8 +248,8 @@ class _TodayActionsState extends State<_TodayActions> {
             content: const Text('Checked out — have a great evening!'),
             backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         );
       }
@@ -299,8 +288,7 @@ class _TodayActionsState extends State<_TodayActions> {
 
     if (r.status == AttendanceStatus.present) {
       return Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
           color: Colors.white.withValues(alpha: 0.15),
           borderRadius: BorderRadius.circular(10),
@@ -308,8 +296,7 @@ class _TodayActionsState extends State<_TodayActions> {
         child: const Row(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(Icons.check_circle_outline,
-                color: Colors.white, size: 16),
+            Icon(Icons.check_circle_outline, color: Colors.white, size: 16),
             SizedBox(width: 8),
             Text('Day Completed',
                 style: TextStyle(
@@ -321,8 +308,7 @@ class _TodayActionsState extends State<_TodayActions> {
 
     // Absent / Leave
     return Container(
-      padding:
-          const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.10),
         borderRadius: BorderRadius.circular(10),
@@ -378,8 +364,7 @@ class _WhiteButton extends StatelessWidget {
             const SizedBox(width: 8),
             Text(label,
                 style: AppText.body.copyWith(
-                    color: AppColors.primary,
-                    fontWeight: FontWeight.w700)),
+                    color: AppColors.primary, fontWeight: FontWeight.w700)),
           ],
         ),
       ),
@@ -396,8 +381,18 @@ class _MonthHeader extends StatelessWidget {
   final VoidCallback onPrev, onNext;
 
   static const _months = [
-    'January', 'February', 'March', 'April', 'May', 'June',
-    'July', 'August', 'September', 'October', 'November', 'December',
+    'January',
+    'February',
+    'March',
+    'April',
+    'May',
+    'June',
+    'July',
+    'August',
+    'September',
+    'October',
+    'November',
+    'December',
   ];
 
   @override
@@ -405,7 +400,8 @@ class _MonthHeader extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final compact = constraints.maxWidth < 560;
-        final title = Text('${_months[month.month - 1]} ${month.year}', style: AppText.h2);
+        final title = Text('${_months[month.month - 1]} ${month.year}',
+            style: AppText.h2);
         final actions = Row(
           mainAxisSize: MainAxisSize.min,
           children: [
@@ -457,9 +453,8 @@ class _MonthCalendar extends StatelessWidget {
     return StreamBuilder<QuerySnapshot>(
       stream: service.streamMonth(userId, month),
       builder: (context, snap) {
-        final records = (snap.data?.docs ?? [])
-            .map(AttendanceModel.fromFirestore)
-            .toList();
+        final records =
+            (snap.data?.docs ?? []).map(AttendanceModel.fromFirestore).toList();
 
         // Map day → status
         final byDay = <int, String>{};
@@ -467,8 +462,7 @@ class _MonthCalendar extends StatelessWidget {
           byDay[r.date.day] = r.status;
         }
 
-        final daysInMonth =
-            DateTime(month.year, month.month + 1, 0).day;
+        final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
         final firstWeekday =
             DateTime(month.year, month.month, 1).weekday; // 1=Mon
 
@@ -483,8 +477,8 @@ class _MonthCalendar extends StatelessWidget {
                       .map((d) => Expanded(
                             child: Center(
                               child: Text(d,
-                                  style: AppText.label.copyWith(
-                                      fontWeight: FontWeight.w700)),
+                                  style: AppText.label
+                                      .copyWith(fontWeight: FontWeight.w700)),
                             ),
                           ))
                       .toList(),
@@ -510,9 +504,8 @@ class _MonthCalendar extends StatelessWidget {
                     final isToday = day == DateTime.now().day &&
                         month.month == DateTime.now().month &&
                         month.year == DateTime.now().year;
-                    final isFuture =
-                        DateTime(month.year, month.month, day)
-                            .isAfter(DateTime.now());
+                    final isFuture = DateTime(month.year, month.month, day)
+                        .isAfter(DateTime.now());
 
                     return _CalendarDay(
                       day: day,
@@ -584,9 +577,7 @@ class _CalendarDay extends StatelessWidget {
       decoration: BoxDecoration(
         color: bg,
         borderRadius: BorderRadius.circular(6),
-        border: isToday
-            ? Border.all(color: AppColors.primary, width: 2)
-            : null,
+        border: isToday ? Border.all(color: AppColors.primary, width: 2) : null,
       ),
       child: Center(
         child: Column(
@@ -596,8 +587,7 @@ class _CalendarDay extends StatelessWidget {
               '$day',
               style: TextStyle(
                   fontSize: 12,
-                  fontWeight:
-                      isToday ? FontWeight.w800 : FontWeight.w500,
+                  fontWeight: isToday ? FontWeight.w800 : FontWeight.w500,
                   color: text),
             ),
             if (status != null && !isToday) ...[
@@ -640,14 +630,17 @@ class _MonthlySummary extends StatelessWidget {
     return StreamBuilder<QuerySnapshot>(
       stream: service.streamMonth(userId, month),
       builder: (context, snap) {
-        final records = (snap.data?.docs ?? [])
-            .map(AttendanceModel.fromFirestore)
-            .toList();
+        final records =
+            (snap.data?.docs ?? []).map(AttendanceModel.fromFirestore).toList();
 
-        final onDuty   = records.where((r) => r.status == AttendanceStatus.onDuty).length;
-        final present  = records.where((r) => r.status == AttendanceStatus.present).length;
-        final absent   = records.where((r) => r.status == AttendanceStatus.absent).length;
-        final leave    = records.where((r) => r.status == AttendanceStatus.leave).length;
+        final onDuty =
+            records.where((r) => r.status == AttendanceStatus.onDuty).length;
+        final present =
+            records.where((r) => r.status == AttendanceStatus.present).length;
+        final absent =
+            records.where((r) => r.status == AttendanceStatus.absent).length;
+        final leave =
+            records.where((r) => r.status == AttendanceStatus.leave).length;
 
         return Card(
           child: Padding(
@@ -704,8 +697,9 @@ class _MonthlySummary extends StatelessWidget {
                           : width < 760
                               ? 2
                               : 4;
-                      final tileWidth = ((width - ((columns - 1) * 8)) / columns)
-                          .clamp(110, 220);
+                      final tileWidth =
+                          ((width - ((columns - 1) * 8)) / columns)
+                              .clamp(110, 220);
                       final tiles = [
                         _SummaryTile(
                           label: 'On Duty',
@@ -850,8 +844,7 @@ class _TimeBlock extends StatelessWidget {
           children: [
             Icon(icon, size: 12, color: Colors.white60),
             const SizedBox(width: 4),
-            Text(label,
-                style: AppText.label.copyWith(color: Colors.white60)),
+            Text(label, style: AppText.label.copyWith(color: Colors.white60)),
           ],
         ),
         const SizedBox(height: 4),
@@ -911,8 +904,7 @@ class _CardShimmer extends StatelessWidget {
         borderRadius: BorderRadius.circular(16),
       ),
       child: const Center(
-        child: CircularProgressIndicator(
-            strokeWidth: 2, color: Colors.white),
+        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
       ),
     );
   }
@@ -920,19 +912,34 @@ class _CardShimmer extends StatelessWidget {
 
 Color _statusColor(String status) {
   switch (status) {
-    case AttendanceStatus.onDuty:  return const Color(0xFF1565C0); // blue
-    case AttendanceStatus.present: return const Color(0xFF2E7D32); // green
-    case AttendanceStatus.leave:   return const Color(0xFFF9A825); // amber
-    case AttendanceStatus.absent:  return const Color(0xFFC62828); // red
-    default:                       return AppColors.textHint;
+    case AttendanceStatus.onDuty:
+      return const Color(0xFF1565C0); // blue
+    case AttendanceStatus.present:
+      return const Color(0xFF2E7D32); // green
+    case AttendanceStatus.leave:
+      return const Color(0xFFF9A825); // amber
+    case AttendanceStatus.absent:
+      return const Color(0xFFC62828); // red
+    default:
+      return AppColors.textHint;
   }
 }
 
 String _fmtDate(DateTime dt) {
   const days = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
   const months = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   return '${days[dt.weekday - 1]}, ${dt.day} ${months[dt.month - 1]} ${dt.year}';
 }

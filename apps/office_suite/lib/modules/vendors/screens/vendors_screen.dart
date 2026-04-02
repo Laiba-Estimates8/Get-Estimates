@@ -61,8 +61,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Text('Fabricators',
-                              style: AppText.h3),
+                          Text('Fabricators', style: AppText.h3),
                           Text('KYC management & project tracking',
                               style: AppText.bodySmall),
                         ],
@@ -98,13 +97,13 @@ class _VendorsScreenState extends State<VendorsScreen> {
                               horizontal: 12, vertical: 10),
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                                color: AppColors.border),
+                            borderSide:
+                                const BorderSide(color: AppColors.border),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(10),
-                            borderSide: const BorderSide(
-                                color: AppColors.border),
+                            borderSide:
+                                const BorderSide(color: AppColors.border),
                           ),
                         ),
                         onChanged: (v) => setState(() => _search = v),
@@ -135,9 +134,7 @@ class _VendorsScreenState extends State<VendorsScreen> {
                     .toList();
 
                 if (_filter != 'All') {
-                  fabs = fabs
-                      .where((f) => f.kycStatus == _filter)
-                      .toList();
+                  fabs = fabs.where((f) => f.kycStatus == _filter).toList();
                 }
                 if (_search.isNotEmpty) {
                   final q = _search.toLowerCase();
@@ -156,12 +153,11 @@ class _VendorsScreenState extends State<VendorsScreen> {
                       children: [
                         Icon(Icons.precision_manufacturing_outlined,
                             size: 56,
-                            color: AppColors.textHint
-                                .withValues(alpha: 0.5)),
+                            color: AppColors.textHint.withValues(alpha: 0.5)),
                         const SizedBox(height: 12),
                         Text('No fabricators found',
-                            style: AppText.body.copyWith(
-                                color: AppColors.textSecondary)),
+                            style: AppText.body
+                                .copyWith(color: AppColors.textSecondary)),
                         const SizedBox(height: 4),
                         Text('Tap "Add Fabricator" to register one.',
                             style: AppText.bodySmall),
@@ -227,9 +223,7 @@ class _FilterBar extends StatelessWidget {
                     shape: RoundedRectangleBorder(
                         borderRadius: BorderRadius.circular(20)),
                     side: BorderSide(
-                        color: selected == o
-                            ? _kFabColor
-                            : AppColors.border),
+                        color: selected == o ? _kFabColor : AppColors.border),
                   ),
                 ))
             .toList(),
@@ -393,8 +387,7 @@ class _FabricatorProfileDialog extends StatefulWidget {
       _FabricatorProfileDialogState();
 }
 
-class _FabricatorProfileDialogState
-    extends State<_FabricatorProfileDialog>
+class _FabricatorProfileDialogState extends State<_FabricatorProfileDialog>
     with SingleTickerProviderStateMixin {
   late TabController _tab;
   late FabricatorModel _fab;
@@ -429,34 +422,27 @@ class _FabricatorProfileDialogState
               padding: const EdgeInsets.fromLTRB(20, 16, 12, 0),
               decoration: const BoxDecoration(
                 color: _kFabColor,
-                borderRadius:
-                    BorderRadius.vertical(top: Radius.circular(16)),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
-                      const Icon(
-                          Icons.precision_manufacturing_outlined,
-                          color: Colors.white,
-                          size: 20),
+                      const Icon(Icons.precision_manufacturing_outlined,
+                          color: Colors.white, size: 20),
                       const SizedBox(width: 10),
                       Expanded(
                         child: Text(
                           _fab.businessName,
-                          style: AppText.h3
-                              .copyWith(color: Colors.white),
+                          style: AppText.h3.copyWith(color: Colors.white),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
-                      _KycChip(
-                          status: _fab.kycStatus,
-                          light: true),
+                      _KycChip(status: _fab.kycStatus, light: true),
                       const SizedBox(width: 8),
                       IconButton(
-                        icon: const Icon(Icons.close,
-                            color: Colors.white70),
+                        icon: const Icon(Icons.close, color: Colors.white70),
                         onPressed: () => Navigator.pop(context),
                       ),
                     ],
@@ -529,31 +515,36 @@ class _ProfileTab extends StatefulWidget {
 class _ProfileTabState extends State<_ProfileTab> {
   bool _editing = false;
 
-  late final _bizName = TextEditingController(
-      text: widget.fabricator.businessName);
-  late final _owner = TextEditingController(
-      text: widget.fabricator.ownerName ?? '');
-  late final _phone = TextEditingController(
-      text: widget.fabricator.phone ?? '');
-  late final _email = TextEditingController(
-      text: widget.fabricator.email ?? '');
-  late final _whatsapp = TextEditingController(
-      text: widget.fabricator.whatsapp ?? '');
-  late final _address = TextEditingController(
-      text: widget.fabricator.businessAddress ?? '');
+  late final _bizName =
+      TextEditingController(text: widget.fabricator.businessName);
+  late final _owner =
+      TextEditingController(text: widget.fabricator.ownerName ?? '');
+  late final _phone =
+      TextEditingController(text: widget.fabricator.phone ?? '');
+  late final _email =
+      TextEditingController(text: widget.fabricator.email ?? '');
+  late final _whatsapp =
+      TextEditingController(text: widget.fabricator.whatsapp ?? '');
+  late final _address =
+      TextEditingController(text: widget.fabricator.businessAddress ?? '');
   late final _share = TextEditingController(
-      text: widget.fabricator.agreedSharePercent
-              ?.toStringAsFixed(1) ??
-          '');
-  late final _notes = TextEditingController(
-      text: widget.fabricator.notes ?? '');
+      text: widget.fabricator.agreedSharePercent?.toStringAsFixed(1) ?? '');
+  late final _notes =
+      TextEditingController(text: widget.fabricator.notes ?? '');
 
   bool _saving = false;
 
   @override
   void dispose() {
     for (final c in [
-      _bizName, _owner, _phone, _email, _whatsapp, _address, _share, _notes
+      _bizName,
+      _owner,
+      _phone,
+      _email,
+      _whatsapp,
+      _address,
+      _share,
+      _notes
     ]) {
       c.dispose();
     }
@@ -564,45 +555,38 @@ class _ProfileTabState extends State<_ProfileTab> {
     setState(() => _saving = true);
     try {
       await widget.service.updateVendor(widget.fabricator.id, {
-        'businessName':       _bizName.text.trim(),
-        'ownerName':          _owner.text.trim().isEmpty
-            ? null
-            : _owner.text.trim(),
-        'phone':              _phone.text.trim().isEmpty
-            ? null
-            : _phone.text.trim(),
-        'email':              _email.text.trim().isEmpty
-            ? null
-            : _email.text.trim(),
-        'whatsapp':           _whatsapp.text.trim().isEmpty
-            ? null
-            : _whatsapp.text.trim(),
-        'businessAddress':    _address.text.trim().isEmpty
-            ? null
-            : _address.text.trim(),
+        'businessName': _bizName.text.trim(),
+        'ownerName': _owner.text.trim().isEmpty ? null : _owner.text.trim(),
+        'phone': _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+        'email': _email.text.trim().isEmpty ? null : _email.text.trim(),
+        'whatsapp':
+            _whatsapp.text.trim().isEmpty ? null : _whatsapp.text.trim(),
+        'businessAddress':
+            _address.text.trim().isEmpty ? null : _address.text.trim(),
         'agreedSharePercent': double.tryParse(_share.text.trim()),
-        'notes':              _notes.text.trim().isEmpty
-            ? null
-            : _notes.text.trim(),
+        'notes': _notes.text.trim().isEmpty ? null : _notes.text.trim(),
       });
       final updated = widget.fabricator.copyWith(
-        businessName:       _bizName.text.trim(),
-        ownerName:          _owner.text.trim().isEmpty ? null : _owner.text.trim(),
-        phone:              _phone.text.trim().isEmpty ? null : _phone.text.trim(),
-        email:              _email.text.trim().isEmpty ? null : _email.text.trim(),
-        whatsapp:           _whatsapp.text.trim().isEmpty ? null : _whatsapp.text.trim(),
-        businessAddress:    _address.text.trim().isEmpty ? null : _address.text.trim(),
+        businessName: _bizName.text.trim(),
+        ownerName: _owner.text.trim().isEmpty ? null : _owner.text.trim(),
+        phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
+        email: _email.text.trim().isEmpty ? null : _email.text.trim(),
+        whatsapp: _whatsapp.text.trim().isEmpty ? null : _whatsapp.text.trim(),
+        businessAddress:
+            _address.text.trim().isEmpty ? null : _address.text.trim(),
         agreedSharePercent: double.tryParse(_share.text.trim()),
-        notes:              _notes.text.trim().isEmpty ? null : _notes.text.trim(),
+        notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
       );
       widget.onUpdated(updated);
-      setState(() { _editing = false; _saving = false; });
+      setState(() {
+        _editing = false;
+        _saving = false;
+      });
     } catch (e) {
       setState(() => _saving = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: AppColors.error));
+            content: Text('Error: $e'), backgroundColor: AppColors.error));
       }
     }
   }
@@ -619,8 +603,7 @@ class _ProfileTabState extends State<_ProfileTab> {
             children: [
               Text('Business Details',
                   style: AppText.bodySmall.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: _kFabColor)),
+                      fontWeight: FontWeight.w700, color: _kFabColor)),
               if (!_editing)
                 TextButton.icon(
                   onPressed: () => setState(() => _editing = true),
@@ -636,15 +619,14 @@ class _ProfileTabState extends State<_ProfileTab> {
                     const SizedBox(width: 6),
                     FilledButton(
                       onPressed: _saving ? null : _save,
-                      style: FilledButton.styleFrom(
-                          backgroundColor: _kFabColor),
+                      style:
+                          FilledButton.styleFrom(backgroundColor: _kFabColor),
                       child: _saving
                           ? const SizedBox(
                               height: 14,
                               width: 14,
                               child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white))
+                                  strokeWidth: 2, color: Colors.white))
                           : const Text('Save'),
                     ),
                   ],
@@ -800,8 +782,7 @@ class _DocumentsTabState extends State<_DocumentsTab> {
       final newUrls = [...widget.fabricator.legalDocumentUrls, url];
       await widget.service
           .updateVendor(widget.fabricator.id, {'legalDocumentUrls': newUrls});
-      final updated =
-          widget.fabricator.copyWith(legalDocumentUrls: newUrls);
+      final updated = widget.fabricator.copyWith(legalDocumentUrls: newUrls);
       widget.onUpdated(updated);
     } catch (e) {
       if (mounted) {
@@ -837,16 +818,14 @@ class _DocumentsTabState extends State<_DocumentsTab> {
             children: [
               Text('Legal Registration Documents',
                   style: AppText.bodySmall.copyWith(
-                      fontWeight: FontWeight.w700,
-                      color: _kFabColor)),
+                      fontWeight: FontWeight.w700, color: _kFabColor)),
               OutlinedButton.icon(
                 onPressed: _uploading ? null : _pickAndUpload,
                 icon: _uploading
                     ? const SizedBox(
                         height: 14,
                         width: 14,
-                        child: CircularProgressIndicator(
-                            strokeWidth: 2))
+                        child: CircularProgressIndicator(strokeWidth: 2))
                     : const Icon(Icons.upload_file_outlined, size: 16),
                 label: const Text('Upload'),
                 style: OutlinedButton.styleFrom(
@@ -866,8 +845,7 @@ class _DocumentsTabState extends State<_DocumentsTab> {
                 color: AppColors.background,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                    color: AppColors.border,
-                    style: BorderStyle.solid),
+                    color: AppColors.border, style: BorderStyle.solid),
               ),
               child: Column(
                 children: [
@@ -875,8 +853,7 @@ class _DocumentsTabState extends State<_DocumentsTab> {
                       size: 40,
                       color: AppColors.textHint.withValues(alpha: 0.6)),
                   const SizedBox(height: 8),
-                  Text('No documents uploaded yet.',
-                      style: AppText.bodySmall),
+                  Text('No documents uploaded yet.', style: AppText.bodySmall),
                 ],
               ),
             )
@@ -912,9 +889,7 @@ class _DocTile extends StatelessWidget {
         child: Row(
           children: [
             Icon(
-              _isPdf
-                  ? Icons.picture_as_pdf_outlined
-                  : Icons.image_outlined,
+              _isPdf ? Icons.picture_as_pdf_outlined : Icons.image_outlined,
               color: _isPdf ? AppColors.error : _kFabColor,
               size: 20,
             ),
@@ -922,13 +897,11 @@ class _DocTile extends StatelessWidget {
             Expanded(
               child: Text(
                 'Document $index',
-                style: AppText.body
-                    .copyWith(fontWeight: FontWeight.w500),
+                style: AppText.body.copyWith(fontWeight: FontWeight.w500),
               ),
             ),
             IconButton(
-              icon: const Icon(Icons.open_in_new_outlined,
-                  size: 16),
+              icon: const Icon(Icons.open_in_new_outlined, size: 16),
               color: _kFabColor,
               tooltip: 'Open',
               onPressed: () {},
@@ -970,26 +943,23 @@ class _ProjectsTabState extends State<_ProjectsTab> {
             children: [
               Expanded(
                 child: StreamBuilder<QuerySnapshot>(
-                  stream: widget.service
-                      .getProjectsStream(widget.fabricator.id),
+                  stream:
+                      widget.service.getProjectsStream(widget.fabricator.id),
                   builder: (context, snap) {
                     final projects = (snap.data?.docs ?? [])
                         .map(FabricatorProjectModel.fromFirestore)
                         .toList();
-                    final total = projects.fold<double>(
-                        0, (a, p) => a + p.amount);
+                    final total =
+                        projects.fold<double>(0, (a, p) => a + p.amount);
                     final byStatus = {
                       for (final s in FabricatorProjectStatus.all)
-                        s: projects
-                            .where((p) => p.status == s)
-                            .length
+                        s: projects.where((p) => p.status == s).length
                     };
                     return Wrap(
                       spacing: 8,
                       runSpacing: 4,
                       children: [
-                        ...FabricatorProjectStatus.all.map((s) =>
-                            _MiniStatChip(
+                        ...FabricatorProjectStatus.all.map((s) => _MiniStatChip(
                               label: s,
                               count: byStatus[s] ?? 0,
                               color: _projColor(s),
@@ -997,8 +967,7 @@ class _ProjectsTabState extends State<_ProjectsTab> {
                         _MiniStatChip(
                           label: 'Total',
                           count: 0,
-                          extra:
-                              'PKR ${fmtNum.format(total)}',
+                          extra: 'PKR ${fmtNum.format(total)}',
                           color: _kFabColor,
                         ),
                       ],
@@ -1013,8 +982,8 @@ class _ProjectsTabState extends State<_ProjectsTab> {
                 style: FilledButton.styleFrom(
                   backgroundColor: _kFabColor,
                   foregroundColor: Colors.white,
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 12, vertical: 8),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                   shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(8)),
                 ),
@@ -1034,8 +1003,7 @@ class _ProjectsTabState extends State<_ProjectsTab> {
                       child: ChoiceChip(
                         label: Text(s),
                         selected: _statusFilter == s,
-                        onSelected: (_) =>
-                            setState(() => _statusFilter = s),
+                        onSelected: (_) => setState(() => _statusFilter = s),
                         selectedColor: _projColor(s),
                         labelStyle: TextStyle(
                           color: _statusFilter == s
@@ -1059,21 +1027,18 @@ class _ProjectsTabState extends State<_ProjectsTab> {
         // Project list
         Expanded(
           child: StreamBuilder<QuerySnapshot>(
-            stream: widget.service
-                .getProjectsStream(widget.fabricator.id),
+            stream: widget.service.getProjectsStream(widget.fabricator.id),
             builder: (context, snap) {
               if (snap.connectionState == ConnectionState.waiting) {
-                return const Center(
-                    child: CircularProgressIndicator());
+                return const Center(child: CircularProgressIndicator());
               }
               var projects = (snap.data?.docs ?? [])
                   .map(FabricatorProjectModel.fromFirestore)
                   .toList();
 
               if (_statusFilter != 'All') {
-                projects = projects
-                    .where((p) => p.status == _statusFilter)
-                    .toList();
+                projects =
+                    projects.where((p) => p.status == _statusFilter).toList();
               }
 
               if (projects.isEmpty) {
@@ -1083,19 +1048,17 @@ class _ProjectsTabState extends State<_ProjectsTab> {
                     children: [
                       Icon(Icons.work_outline,
                           size: 48,
-                          color: AppColors.textHint
-                              .withValues(alpha: 0.5)),
+                          color: AppColors.textHint.withValues(alpha: 0.5)),
                       const SizedBox(height: 8),
-                      Text('No projects found',
-                          style: AppText.bodySmall),
+                      Text('No projects found', style: AppText.bodySmall),
                     ],
                   ),
                 );
               }
 
               return ListView.builder(
-                padding: const EdgeInsets.symmetric(
-                    horizontal: 16, vertical: 4),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
                 itemCount: projects.length,
                 itemBuilder: (context, i) => _ProjectTile(
                   project: projects[i],
@@ -1145,8 +1108,7 @@ class _ProjectTile extends StatelessWidget {
         decoration: BoxDecoration(
           color: AppColors.surface,
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-              color: color.withValues(alpha: 0.25)),
+          border: Border.all(color: color.withValues(alpha: 0.25)),
         ),
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -1167,17 +1129,14 @@ class _ProjectTile extends StatelessWidget {
                 children: [
                   Text(
                     project.projectTitle,
-                    style: AppText.body
-                        .copyWith(fontWeight: FontWeight.w600),
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w600),
                   ),
                   if (project.clientName != null)
-                    Text(project.clientName!,
-                        style: AppText.bodySmall),
+                    Text(project.clientName!, style: AppText.bodySmall),
                   const SizedBox(height: 4),
                   Row(
                     children: [
-                      _StatusPill(
-                          label: project.status, color: color),
+                      _StatusPill(label: project.status, color: color),
                       const SizedBox(width: 8),
                       Text(
                         'PKR ${fmtNum.format(project.amount)}',
@@ -1209,8 +1168,7 @@ class _ProjectTile extends StatelessWidget {
                         child: Row(
                           children: [
                             CircleAvatar(
-                                radius: 5,
-                                backgroundColor: _projColor(s)),
+                                radius: 5, backgroundColor: _projColor(s)),
                             const SizedBox(width: 8),
                             Text('→ $s'),
                           ],
@@ -1218,8 +1176,8 @@ class _ProjectTile extends StatelessWidget {
                       ))
                   .toList(),
               onSelected: (s) async {
-                await service.updateProject(
-                    fabricatorId, project.id, {'status': s});
+                await service
+                    .updateProject(fabricatorId, project.id, {'status': s});
               },
             ),
           ],
@@ -1269,9 +1227,7 @@ class _AddProjectDialogState extends State<_AddProjectDialog> {
         id: '',
         fabricatorId: widget.fabricatorId,
         projectTitle: _title.text.trim(),
-        clientName: _client.text.trim().isEmpty
-            ? null
-            : _client.text.trim(),
+        clientName: _client.text.trim().isEmpty ? null : _client.text.trim(),
         status: _status,
         amount: double.tryParse(_amount.text.trim()) ?? 0,
         bidId: _bidId.text.trim().isEmpty ? null : _bidId.text.trim(),
@@ -1284,8 +1240,7 @@ class _AddProjectDialogState extends State<_AddProjectDialog> {
       setState(() => _saving = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: AppColors.error));
+            content: Text('Error: $e'), backgroundColor: AppColors.error));
       }
     }
   }
@@ -1304,22 +1259,18 @@ class _AddProjectDialogState extends State<_AddProjectDialog> {
               padding: const EdgeInsets.fromLTRB(20, 14, 12, 14),
               decoration: const BoxDecoration(
                 color: _kFabColor,
-                borderRadius:
-                    BorderRadius.vertical(top: Radius.circular(16)),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.work_outline,
-                      color: Colors.white, size: 20),
+                  const Icon(Icons.work_outline, color: Colors.white, size: 20),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text('Add Project',
-                        style: AppText.h3
-                            .copyWith(color: Colors.white)),
+                        style: AppText.h3.copyWith(color: Colors.white)),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close,
-                        color: Colors.white70),
+                    icon: const Icon(Icons.close, color: Colors.white70),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
@@ -1369,8 +1320,7 @@ class _AddProjectDialogState extends State<_AddProjectDialog> {
                             borderRadius: BorderRadius.circular(10)),
                         enabledBorder: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10),
-                          borderSide: const BorderSide(
-                              color: AppColors.border),
+                          borderSide: const BorderSide(color: AppColors.border),
                         ),
                       ),
                       items: FabricatorProjectStatus.all
@@ -1398,8 +1348,7 @@ class _AddProjectDialogState extends State<_AddProjectDialog> {
                               height: 16,
                               width: 16,
                               child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white))
+                                  strokeWidth: 2, color: Colors.white))
                           : const Text('Add Project'),
                     ),
                   ],
@@ -1438,7 +1387,14 @@ class _FabricatorFormDialogState extends State<_FabricatorFormDialog> {
   @override
   void dispose() {
     for (final c in [
-      _bizName, _owner, _phone, _email, _whatsapp, _address, _share, _notes
+      _bizName,
+      _owner,
+      _phone,
+      _email,
+      _whatsapp,
+      _address,
+      _share,
+      _notes
     ]) {
       c.dispose();
     }
@@ -1452,18 +1408,13 @@ class _FabricatorFormDialogState extends State<_FabricatorFormDialog> {
       final fab = FabricatorModel(
         id: '',
         businessName: _bizName.text.trim(),
-        ownerName:
-            _owner.text.trim().isEmpty ? null : _owner.text.trim(),
+        ownerName: _owner.text.trim().isEmpty ? null : _owner.text.trim(),
         phone: _phone.text.trim().isEmpty ? null : _phone.text.trim(),
         email: _email.text.trim().isEmpty ? null : _email.text.trim(),
-        whatsapp: _whatsapp.text.trim().isEmpty
-            ? null
-            : _whatsapp.text.trim(),
-        businessAddress: _address.text.trim().isEmpty
-            ? null
-            : _address.text.trim(),
-        agreedSharePercent:
-            double.tryParse(_share.text.trim()),
+        whatsapp: _whatsapp.text.trim().isEmpty ? null : _whatsapp.text.trim(),
+        businessAddress:
+            _address.text.trim().isEmpty ? null : _address.text.trim(),
+        agreedSharePercent: double.tryParse(_share.text.trim()),
         notes: _notes.text.trim().isEmpty ? null : _notes.text.trim(),
         kycStatus: FabricatorKycStatus.pending,
         createdAt: DateTime.now(),
@@ -1483,8 +1434,7 @@ class _FabricatorFormDialogState extends State<_FabricatorFormDialog> {
       setState(() => _saving = false);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-            content: Text('Error: $e'),
-            backgroundColor: AppColors.error));
+            content: Text('Error: $e'), backgroundColor: AppColors.error));
       }
     }
   }
@@ -1507,8 +1457,7 @@ class _FabricatorFormDialogState extends State<_FabricatorFormDialog> {
               padding: const EdgeInsets.fromLTRB(20, 16, 12, 16),
               decoration: const BoxDecoration(
                 color: _kFabColor,
-                borderRadius:
-                    BorderRadius.vertical(top: Radius.circular(16)),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(16)),
               ),
               child: Row(
                 children: [
@@ -1517,12 +1466,10 @@ class _FabricatorFormDialogState extends State<_FabricatorFormDialog> {
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text('Register Fabricator',
-                        style: AppText.h3
-                            .copyWith(color: Colors.white)),
+                        style: AppText.h3.copyWith(color: Colors.white)),
                   ),
                   IconButton(
-                    icon: const Icon(Icons.close,
-                        color: Colors.white70),
+                    icon: const Icon(Icons.close, color: Colors.white70),
                     onPressed: () => Navigator.pop(context),
                   ),
                 ],
@@ -1541,13 +1488,10 @@ class _FabricatorFormDialogState extends State<_FabricatorFormDialog> {
                       const SizedBox(height: 6),
                       TextFormField(
                         controller: _bizName,
-                        decoration: _inputDec(
-                            'e.g. Al-Rehman Fabricators',
+                        decoration: _inputDec('e.g. Al-Rehman Fabricators',
                             Icons.business_outlined),
                         validator: (v) =>
-                            v == null || v.trim().isEmpty
-                                ? 'Required'
-                                : null,
+                            v == null || v.trim().isEmpty ? 'Required' : null,
                       ),
                       const SizedBox(height: 14),
                       _EditField(
@@ -1588,8 +1532,7 @@ class _FabricatorFormDialogState extends State<_FabricatorFormDialog> {
                                 label: 'Email',
                                 ctrl: _email,
                                 icon: Icons.email_outlined,
-                                keyboard:
-                                    TextInputType.emailAddress),
+                                keyboard: TextInputType.emailAddress),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
@@ -1615,20 +1558,17 @@ class _FabricatorFormDialogState extends State<_FabricatorFormDialog> {
                           foregroundColor: Colors.white,
                           minimumSize: const Size.fromHeight(48),
                           shape: RoundedRectangleBorder(
-                              borderRadius:
-                                  BorderRadius.circular(10)),
+                              borderRadius: BorderRadius.circular(10)),
                         ),
                         child: _saving
                             ? const SizedBox(
                                 height: 18,
                                 width: 18,
                                 child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                    color: Colors.white))
+                                    strokeWidth: 2, color: Colors.white))
                             : const Text('Create Profile',
                                 style: TextStyle(
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: 15)),
+                                    fontWeight: FontWeight.w600, fontSize: 15)),
                       ),
                     ],
                   ),
@@ -1682,8 +1622,7 @@ class _EditField extends StatelessWidget {
           maxLines: maxLines,
           keyboardType: keyboard,
           validator: required
-              ? (v) =>
-                  v == null || v.trim().isEmpty ? 'Required' : null
+              ? (v) => v == null || v.trim().isEmpty ? 'Required' : null
               : null,
           decoration: _inputDec('', icon),
         ),
@@ -1694,12 +1633,10 @@ class _EditField extends StatelessWidget {
 
 InputDecoration _inputDec(String hint, IconData icon) => InputDecoration(
       hintText: hint,
-      prefixIcon:
-          Icon(icon, size: 18, color: AppColors.textSecondary),
+      prefixIcon: Icon(icon, size: 18, color: AppColors.textSecondary),
       filled: true,
       fillColor: AppColors.background,
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(10),
         borderSide: const BorderSide(color: AppColors.border),
@@ -1754,9 +1691,7 @@ class _MiniInfo extends StatelessWidget {
       children: [
         Icon(icon, size: 12, color: AppColors.textSecondary),
         const SizedBox(width: 4),
-        Text(text,
-            style: AppText.bodySmall,
-            overflow: TextOverflow.ellipsis),
+        Text(text, style: AppText.bodySmall, overflow: TextOverflow.ellipsis),
       ],
     );
   }
@@ -1834,8 +1769,7 @@ class _ProfileRow extends StatelessWidget {
                 const SizedBox(height: 1),
                 Text(value,
                     style: AppText.body.copyWith(
-                        fontWeight: FontWeight.w500,
-                        color: valueColor)),
+                        fontWeight: FontWeight.w500, color: valueColor)),
               ],
             ),
           ),
@@ -1892,9 +1826,7 @@ class _StatusPill extends StatelessWidget {
       ),
       child: Text(label,
           style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w600,
-              color: color)),
+              fontSize: 11, fontWeight: FontWeight.w600, color: color)),
     );
   }
 }
@@ -1908,8 +1840,8 @@ Color _kycStatusColor(String s) => switch (s) {
     };
 
 Color _projColor(String s) => switch (s) {
-      FabricatorProjectStatus.active    => AppColors.info,
+      FabricatorProjectStatus.active => AppColors.info,
       FabricatorProjectStatus.completed => AppColors.success,
-      FabricatorProjectStatus.rejected  => AppColors.error,
-      _                                 => AppColors.warning,
+      FabricatorProjectStatus.rejected => AppColors.error,
+      _ => AppColors.warning,
     };

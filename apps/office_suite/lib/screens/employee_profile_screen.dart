@@ -67,8 +67,10 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen>
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(widget.name, style: AppText.h3.copyWith(color: Colors.white)),
-              Text(widget.role, style: AppText.label.copyWith(color: Colors.white70)),
+              Text(widget.name,
+                  style: AppText.h3.copyWith(color: Colors.white)),
+              Text(widget.role,
+                  style: AppText.label.copyWith(color: Colors.white70)),
             ],
           ),
         ),
@@ -158,23 +160,26 @@ class _ProfileTabState extends State<_ProfileTab> {
 
   void _fill(Map<String, dynamic> d) {
     if (_editMode) return;
-    _fullName.text =
-        ((d['fullName'] as String?)?.trim().isNotEmpty ?? false)
-            ? (d['fullName'] as String).trim()
-            : ((d['name'] as String?)?.trim().isNotEmpty ?? false)
-                ? (d['name'] as String).trim()
-                : widget.seedName;
+    _fullName.text = ((d['fullName'] as String?)?.trim().isNotEmpty ?? false)
+        ? (d['fullName'] as String).trim()
+        : ((d['name'] as String?)?.trim().isNotEmpty ?? false)
+            ? (d['name'] as String).trim()
+            : widget.seedName;
     _phone.text = (d['phone'] as String?) ?? '';
     _cnic.text = (d['cnic'] as String?) ?? '';
     _address.text = (d['address'] as String?) ?? '';
-    final salary = (d['baseSalary'] as num?)?.toDouble() ?? widget.baseSalary ?? 0;
+    final salary =
+        (d['baseSalary'] as num?)?.toDouble() ?? widget.baseSalary ?? 0;
     _salary.text = salary.toStringAsFixed(0);
     _photoUrl = d['photoUrl'] as String?;
   }
 
   Future<void> _uploadPhoto() async {
-    final result = await FilePicker.platform.pickFiles(type: FileType.image, withData: true);
-    if (result == null || result.files.isEmpty || result.files.first.bytes == null) {
+    final result = await FilePicker.platform
+        .pickFiles(type: FileType.image, withData: true);
+    if (result == null ||
+        result.files.isEmpty ||
+        result.files.first.bytes == null) {
       return;
     }
 
@@ -185,7 +190,8 @@ class _ProfileTabState extends State<_ProfileTab> {
         bytes: result.files.first.bytes!,
         mimeType: 'image/jpeg',
       );
-      await UserManagementService().updateUserProfile(widget.userId, {'photoUrl': url});
+      await UserManagementService()
+          .updateUserProfile(widget.userId, {'photoUrl': url});
       if (!mounted) return;
       setState(() => _photoUrl = url);
     } catch (e) {
@@ -230,24 +236,31 @@ class _ProfileTabState extends State<_ProfileTab> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('users').doc(widget.userId).snapshots(),
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .doc(widget.userId)
+          .snapshots(),
       builder: (context, snap) {
-        if (!snap.hasData) return const Center(child: CircularProgressIndicator());
+        if (!snap.hasData) {
+          return const Center(child: CircularProgressIndicator());
+        }
         final d = snap.data?.data() ?? <String, dynamic>{};
         _fill(d);
 
-        final profileName = ((d['fullName'] as String?)?.trim().isNotEmpty ?? false)
-            ? (d['fullName'] as String).trim()
-            : ((d['name'] as String?)?.trim().isNotEmpty ?? false)
-                ? (d['name'] as String).trim()
-                : widget.seedName;
+        final profileName =
+            ((d['fullName'] as String?)?.trim().isNotEmpty ?? false)
+                ? (d['fullName'] as String).trim()
+                : ((d['name'] as String?)?.trim().isNotEmpty ?? false)
+                    ? (d['name'] as String).trim()
+                    : widget.seedName;
         final employmentName = _employmentNameOrDash(
           data: d,
           fallbackName: profileName,
           employeeId: widget.employeeId,
         );
         final joined = _asDate(d['createdAt']);
-        final salary = (d['baseSalary'] as num?)?.toDouble() ?? widget.baseSalary ?? 0;
+        final salary =
+            (d['baseSalary'] as num?)?.toDouble() ?? widget.baseSalary ?? 0;
         final isActive = d['isActive'] as bool? ?? true;
 
         return SingleChildScrollView(
@@ -266,7 +279,8 @@ class _ProfileTabState extends State<_ProfileTab> {
               const SizedBox(height: 12),
               if (widget.allowEdit)
                 OutlinedButton.icon(
-                  onPressed: _editMode ? null : () => setState(() => _editMode = true),
+                  onPressed:
+                      _editMode ? null : () => setState(() => _editMode = true),
                   icon: const Icon(Icons.edit_outlined, size: 16),
                   label: const Text('Edit Profile'),
                 ),
@@ -281,7 +295,8 @@ class _ProfileTabState extends State<_ProfileTab> {
                             ? const SizedBox(
                                 width: 14,
                                 height: 14,
-                                child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2, color: Colors.white),
                               )
                             : const Icon(Icons.save_outlined, size: 16),
                         label: Text(_saving ? 'Saving...' : 'Save'),
@@ -289,7 +304,9 @@ class _ProfileTabState extends State<_ProfileTab> {
                     ),
                     const SizedBox(width: 8),
                     OutlinedButton(
-                      onPressed: _saving ? null : () => setState(() => _editMode = false),
+                      onPressed: _saving
+                          ? null
+                          : () => setState(() => _editMode = false),
                       child: const Text('Cancel'),
                     ),
                   ],
@@ -302,11 +319,20 @@ class _ProfileTabState extends State<_ProfileTab> {
                 child: _editMode
                     ? Column(
                         children: [
-                          _EditInput(ctrl: _fullName, label: 'Full Name', icon: Icons.person_outline),
+                          _EditInput(
+                              ctrl: _fullName,
+                              label: 'Full Name',
+                              icon: Icons.person_outline),
                           const SizedBox(height: 10),
-                          _EditInput(ctrl: _phone, label: 'Phone', icon: Icons.phone_outlined),
+                          _EditInput(
+                              ctrl: _phone,
+                              label: 'Phone',
+                              icon: Icons.phone_outlined),
                           const SizedBox(height: 10),
-                          _EditInput(ctrl: _cnic, label: 'CNIC', icon: Icons.badge_outlined),
+                          _EditInput(
+                              ctrl: _cnic,
+                              label: 'CNIC',
+                              icon: Icons.badge_outlined),
                           const SizedBox(height: 10),
                           _EditInput(
                             ctrl: _address,
@@ -318,13 +344,25 @@ class _ProfileTabState extends State<_ProfileTab> {
                       )
                     : Column(
                         children: [
-                          _InfoRow(icon: Icons.phone_outlined, label: 'Phone', value: _textOrDash(d['phone'])),
+                          _InfoRow(
+                              icon: Icons.phone_outlined,
+                              label: 'Phone',
+                              value: _textOrDash(d['phone'])),
                           const SizedBox(height: 8),
-                          _InfoRow(icon: Icons.email_outlined, label: 'Login Email', value: _textOrDash(d['email'])),
+                          _InfoRow(
+                              icon: Icons.email_outlined,
+                              label: 'Login Email',
+                              value: _textOrDash(d['email'])),
                           const SizedBox(height: 8),
-                          _InfoRow(icon: Icons.badge_outlined, label: 'CNIC', value: _textOrDash(d['cnic'])),
+                          _InfoRow(
+                              icon: Icons.badge_outlined,
+                              label: 'CNIC',
+                              value: _textOrDash(d['cnic'])),
                           const SizedBox(height: 8),
-                          _InfoRow(icon: Icons.home_outlined, label: 'Address', value: _textOrDash(d['address'])),
+                          _InfoRow(
+                              icon: Icons.home_outlined,
+                              label: 'Address',
+                              value: _textOrDash(d['address'])),
                         ],
                       ),
               ),
@@ -334,11 +372,20 @@ class _ProfileTabState extends State<_ProfileTab> {
                 icon: Icons.work_outline,
                 child: Column(
                   children: [
-                    _InfoRow(icon: Icons.person_outline, label: 'Employee Name', value: employmentName),
+                    _InfoRow(
+                        icon: Icons.person_outline,
+                        label: 'Employee Name',
+                        value: employmentName),
                     const SizedBox(height: 8),
-                    _InfoRow(icon: Icons.badge_outlined, label: 'Employee ID', value: widget.employeeId),
+                    _InfoRow(
+                        icon: Icons.badge_outlined,
+                        label: 'Employee ID',
+                        value: widget.employeeId),
                     const SizedBox(height: 8),
-                    _InfoRow(icon: Icons.groups_outlined, label: 'Department / Role', value: widget.role),
+                    _InfoRow(
+                        icon: Icons.groups_outlined,
+                        label: 'Department / Role',
+                        value: widget.role),
                     const SizedBox(height: 8),
                     _InfoRow(
                       icon: Icons.calendar_today_outlined,
@@ -361,7 +408,9 @@ class _ProfileTabState extends State<_ProfileTab> {
                       ),
                     const SizedBox(height: 8),
                     _InfoRow(
-                      icon: isActive ? Icons.check_circle_outline : Icons.cancel_outlined,
+                      icon: isActive
+                          ? Icons.check_circle_outline
+                          : Icons.cancel_outlined,
                       label: 'Status',
                       value: isActive ? 'Active' : 'Inactive',
                     ),
@@ -422,9 +471,11 @@ class _HeroCard extends StatelessWidget {
                 CircleAvatar(
                   radius: 32,
                   backgroundColor: Colors.white.withValues(alpha: 0.2),
-                  backgroundImage: photoUrl != null ? NetworkImage(photoUrl!) : null,
+                  backgroundImage:
+                      photoUrl != null ? NetworkImage(photoUrl!) : null,
                   child: photoUrl == null
-                      ? Text(initials, style: AppText.h2.copyWith(color: Colors.white))
+                      ? Text(initials,
+                          style: AppText.h2.copyWith(color: Colors.white))
                       : null,
                 ),
                 if (photoLoading)
@@ -434,7 +485,8 @@ class _HeroCard extends StatelessWidget {
                       child: SizedBox(
                         width: 18,
                         height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white),
                       ),
                     ),
                   ),
@@ -451,7 +503,8 @@ class _HeroCard extends StatelessWidget {
                 Text(role, style: AppText.body.copyWith(color: Colors.white70)),
                 if (onTapPhoto != null) ...[
                   const SizedBox(height: 6),
-                  Text('Tap photo to change', style: AppText.label.copyWith(color: Colors.white70)),
+                  Text('Tap photo to change',
+                      style: AppText.label.copyWith(color: Colors.white70)),
                 ],
               ],
             ),
@@ -460,7 +513,9 @@ class _HeroCard extends StatelessWidget {
             children: [
               Icon(
                 isActive ? Icons.check_circle : Icons.cancel_outlined,
-                color: isActive ? const Color(0xFF9EE6C4) : const Color(0xFFFFB4B4),
+                color: isActive
+                    ? const Color(0xFF9EE6C4)
+                    : const Color(0xFFFFB4B4),
               ),
               Text(
                 isActive ? 'Active' : 'Inactive',
@@ -558,24 +613,28 @@ class _AttendanceTab extends StatelessWidget {
                       itemBuilder: (_, i) {
                         final day = i + 1;
                         final date = DateTime(month.year, month.month, day);
-                        final isOffDay = PakistanCalendar.isOfficialOffDay(date);
+                        final isOffDay =
+                            PakistanCalendar.isOfficialOffDay(date);
                         final status = byDayStatus[day] ?? 'none';
                         final bg = isOffDay
                             ? const Color(0xFF9E9E9E).withValues(alpha: 0.25)
                             : switch (status) {
-                          'present' => const Color(0xFF2E7D32).withValues(alpha: 0.20),
-                          'absent' => const Color(0xFFC62828).withValues(alpha: 0.20),
-                          'leave' => const Color(0xFF1565C0).withValues(alpha: 0.22),
-                          _ => AppColors.background,
-                        };
+                                'present' => const Color(0xFF2E7D32)
+                                    .withValues(alpha: 0.20),
+                                'absent' => const Color(0xFFC62828)
+                                    .withValues(alpha: 0.20),
+                                'leave' => const Color(0xFF1565C0)
+                                    .withValues(alpha: 0.22),
+                                _ => AppColors.background,
+                              };
                         final fg = isOffDay
                             ? const Color(0xFF616161)
                             : switch (status) {
-                          'present' => const Color(0xFF2E7D32),
-                          'absent' => const Color(0xFFC62828),
-                          'leave' => const Color(0xFF1565C0),
-                          _ => AppColors.textHint,
-                        };
+                                'present' => const Color(0xFF2E7D32),
+                                'absent' => const Color(0xFFC62828),
+                                'leave' => const Color(0xFF1565C0),
+                                _ => AppColors.textHint,
+                              };
                         return Container(
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
@@ -614,27 +673,41 @@ class _AttendanceTab extends StatelessWidget {
                 title: 'Daily Logs',
                 icon: Icons.schedule_outlined,
                 child: records.isEmpty
-                    ? Text('No attendance records for this month.', style: AppText.bodySmall)
+                    ? Text('No attendance records for this month.',
+                        style: AppText.bodySmall)
                     : Column(
                         children: records.map((r) {
                           final checkIn = _asDate(r['checkIn']);
                           final checkOut = _asDate(r['checkOut']);
-                          final status = (r['status'] as String? ?? 'unknown').toUpperCase();
+                          final status = (r['status'] as String? ?? 'unknown')
+                              .toUpperCase();
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 8),
                             child: Row(
                               children: [
                                 Expanded(
                                   child: Text(
-                                    checkIn != null ? _dayFmt.format(checkIn) : '—',
+                                    checkIn != null
+                                        ? _dayFmt.format(checkIn)
+                                        : '—',
                                     style: AppText.bodySmall,
                                   ),
                                 ),
-                                Text(checkIn != null ? _timeFmt.format(checkIn) : '—', style: AppText.bodySmall),
+                                Text(
+                                    checkIn != null
+                                        ? _timeFmt.format(checkIn)
+                                        : '—',
+                                    style: AppText.bodySmall),
                                 const SizedBox(width: 10),
-                                Text(checkOut != null ? _timeFmt.format(checkOut) : '—', style: AppText.bodySmall),
+                                Text(
+                                    checkOut != null
+                                        ? _timeFmt.format(checkOut)
+                                        : '—',
+                                    style: AppText.bodySmall),
                                 const SizedBox(width: 10),
-                                Text(status, style: AppText.label.copyWith(color: AppColors.textSecondary)),
+                                Text(status,
+                                    style: AppText.label.copyWith(
+                                        color: AppColors.textSecondary)),
                               ],
                             ),
                           );
@@ -715,9 +788,18 @@ class _PerformanceTab extends StatelessWidget {
                 icon: Icons.task_alt_outlined,
                 child: Row(
                   children: [
-                    _MiniStat(label: 'Completed', value: '$done', color: AppColors.success),
-                    _MiniStat(label: 'In Progress', value: '$inProgress', color: AppColors.info),
-                    _MiniStat(label: 'Pending', value: '$pending', color: AppColors.warning),
+                    _MiniStat(
+                        label: 'Completed',
+                        value: '$done',
+                        color: AppColors.success),
+                    _MiniStat(
+                        label: 'In Progress',
+                        value: '$inProgress',
+                        color: AppColors.info),
+                    _MiniStat(
+                        label: 'Pending',
+                        value: '$pending',
+                        color: AppColors.warning),
                   ],
                 ),
               );
@@ -731,7 +813,8 @@ class _PerformanceTab extends StatelessWidget {
                   .where('assignedTo', isEqualTo: userId)
                   .snapshots(),
               builder: (context, snap) {
-                final leads = snap.data?.docs.map((d) => d.data()).toList() ?? [];
+                final leads =
+                    snap.data?.docs.map((d) => d.data()).toList() ?? [];
                 int won = 0;
                 int junk = 0;
                 for (final l in leads) {
@@ -746,9 +829,18 @@ class _PerformanceTab extends StatelessWidget {
                   icon: Icons.trending_up_outlined,
                   child: Row(
                     children: [
-                      _MiniStat(label: 'Total Leads', value: '${leads.length}', color: AppColors.info),
-                      _MiniStat(label: 'Won', value: '$won', color: AppColors.success),
-                      _MiniStat(label: 'Junk', value: '$junk', color: AppColors.error),
+                      _MiniStat(
+                          label: 'Total Leads',
+                          value: '${leads.length}',
+                          color: AppColors.info),
+                      _MiniStat(
+                          label: 'Won',
+                          value: '$won',
+                          color: AppColors.success),
+                      _MiniStat(
+                          label: 'Junk',
+                          value: '$junk',
+                          color: AppColors.error),
                     ],
                   ),
                 );
@@ -770,14 +862,17 @@ class _MonthBar extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        Text('Month: ${DateFormat('MMMM yyyy').format(month)}', style: AppText.h3),
+        Text('Month: ${DateFormat('MMMM yyyy').format(month)}',
+            style: AppText.h3),
         const Spacer(),
         IconButton(
-          onPressed: () => onMonthChanged(DateTime(month.year, month.month - 1)),
+          onPressed: () =>
+              onMonthChanged(DateTime(month.year, month.month - 1)),
           icon: const Icon(Icons.chevron_left),
         ),
         IconButton(
-          onPressed: () => onMonthChanged(DateTime(month.year, month.month + 1)),
+          onPressed: () =>
+              onMonthChanged(DateTime(month.year, month.month + 1)),
           icon: const Icon(Icons.chevron_right),
         ),
       ],
@@ -832,7 +927,8 @@ class _SectionCard extends StatelessWidget {
 }
 
 class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.label, required this.value, required this.color});
+  const _MiniStat(
+      {required this.label, required this.value, required this.color});
   final String label;
   final String value;
   final Color color;
@@ -880,7 +976,8 @@ class _EditInput extends StatelessWidget {
 }
 
 class _InfoRow extends StatelessWidget {
-  const _InfoRow({required this.icon, required this.label, required this.value});
+  const _InfoRow(
+      {required this.icon, required this.label, required this.value});
   final IconData icon;
   final String label;
   final String value;

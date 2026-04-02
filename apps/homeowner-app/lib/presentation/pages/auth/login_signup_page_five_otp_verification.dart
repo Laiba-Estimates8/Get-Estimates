@@ -114,7 +114,9 @@ class _LoginSignupPageFiveOtpVerificationState
   Future<void> _verifyOtp() async {
     final verificationId = _verificationId;
     if (verificationId == null || verificationId.isEmpty) {
-      setState(() => _errorMessage = 'Session expired. Please go back and resend.');
+      setState(
+        () => _errorMessage = 'Session expired. Please go back and resend.',
+      );
       return;
     }
 
@@ -139,9 +141,13 @@ class _LoginSignupPageFiveOtpVerificationState
       if (_isResetFlow) {
         Navigator.of(context).pushReplacementNamed(AppRouter.changePassword);
       } else if (_isSocialSignupFlow) {
-        Navigator.of(context).pushReplacementNamed(AppRouter.homeOwnerInterface);
+        Navigator.of(
+          context,
+        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
       } else {
-        Navigator.of(context).pushReplacementNamed(AppRouter.homeOwnerInterface);
+        Navigator.of(
+          context,
+        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
       }
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
@@ -181,9 +187,9 @@ class _LoginSignupPageFiveOtpVerificationState
             await FirebaseAuth.instance.signInWithCredential(credential);
             if (!mounted) return;
             setState(() => _isLoading = false);
-            Navigator.of(context).pushReplacementNamed(
-              AppRouter.homeOwnerInterface,
-            );
+            Navigator.of(
+              context,
+            ).pushReplacementNamed(AppRouter.homeOwnerInterface);
           } catch (_) {
             if (!mounted) return;
             setState(() => _isLoading = false);
@@ -358,8 +364,8 @@ class _LoginSignupPageFiveOtpVerificationState
                                       color: hasError
                                           ? const Color(0xFFFF6B6B)
                                           : filled
-                                              ? const Color(0xFFCFD6D2)
-                                              : const Color(0xFFE5E8EC),
+                                          ? const Color(0xFFCFD6D2)
+                                          : const Color(0xFFE5E8EC),
                                       width: hasError ? 1.5 : 1.0,
                                     ),
                                   ),
@@ -398,8 +404,7 @@ class _LoginSignupPageFiveOtpVerificationState
                           // Error message
                           if (_errorMessage.isNotEmpty)
                             Padding(
-                              padding:
-                                  EdgeInsets.only(bottom: data.sy(4)),
+                              padding: EdgeInsets.only(bottom: data.sy(4)),
                               child: Text(
                                 _errorMessage,
                                 style: TextStyle(
@@ -416,34 +421,31 @@ class _LoginSignupPageFiveOtpVerificationState
                             child: _isLoading && _secondsRemaining > 0
                                 ? const SizedBox.shrink()
                                 : _secondsRemaining > 0
-                                    ? Text(
-                                        'Resend in ${_secondsRemaining}s',
-                                        style: TextStyle(
-                                          color: const Color(0xFFE8ECEA),
-                                          fontWeight: FontWeight.w400,
-                                          fontSize:
-                                              data.sp(10).clamp(9.0, 11.0),
-                                        ),
-                                      )
-                                    : TextButton(
-                                        onPressed:
-                                            _isLoading ? null : _resendOtp,
-                                        style: TextButton.styleFrom(
-                                          padding: EdgeInsets.zero,
-                                          minimumSize: Size.zero,
-                                          tapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
-                                        ),
-                                        child: Text(
-                                          'Resend OTP',
-                                          style: TextStyle(
-                                            color: const Color(0xFFFFFFFF),
-                                            fontWeight: FontWeight.w600,
-                                            fontSize:
-                                                data.sp(11).clamp(9.0, 11.0),
-                                          ),
-                                        ),
+                                ? Text(
+                                    'Resend in ${_secondsRemaining}s',
+                                    style: TextStyle(
+                                      color: const Color(0xFFE8ECEA),
+                                      fontWeight: FontWeight.w400,
+                                      fontSize: data.sp(10).clamp(9.0, 11.0),
+                                    ),
+                                  )
+                                : TextButton(
+                                    onPressed: _isLoading ? null : _resendOtp,
+                                    style: TextButton.styleFrom(
+                                      padding: EdgeInsets.zero,
+                                      minimumSize: Size.zero,
+                                      tapTargetSize:
+                                          MaterialTapTargetSize.shrinkWrap,
+                                    ),
+                                    child: Text(
+                                      'Resend OTP',
+                                      style: TextStyle(
+                                        color: const Color(0xFFFFFFFF),
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: data.sp(11).clamp(9.0, 11.0),
                                       ),
+                                    ),
+                                  ),
                           ),
                         ],
                       ),
@@ -490,8 +492,7 @@ class _LoginSignupPageFiveOtpVerificationState
                                             ? const Color(0xFF1F242C)
                                             : const Color(0xFF8A9199),
                                         fontWeight: FontWeight.w600,
-                                        fontSize:
-                                            data.sp(14).clamp(12.0, 14.0),
+                                        fontSize: data.sp(14).clamp(12.0, 14.0),
                                       ),
                                     ),
                             ),

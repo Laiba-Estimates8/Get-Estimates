@@ -24,10 +24,12 @@ class FabricatorProjectCardData {
   final String budgetText;
   final String estimatesText;
   final String dateText;
+
   /// Shown under title; falls back to [location] when null/empty.
   final String? customerName;
   final String sizeText;
   final List<String> tags;
+
   /// Footer “time” line; falls back to [dateText] when null.
   final String? postedAgoText;
 

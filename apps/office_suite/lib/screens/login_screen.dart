@@ -30,12 +30,9 @@ class _LoginScreenState extends State<LoginScreen>
   @override
   void initState() {
     super.initState();
-    _animCtrl = AnimationController(
-        vsync: this, duration: AppDuration.slow);
-    _fadeAnim =
-        CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut);
-    _slideAnim = Tween(
-            begin: const Offset(0.04, 0), end: Offset.zero)
+    _animCtrl = AnimationController(vsync: this, duration: AppDuration.slow);
+    _fadeAnim = CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut);
+    _slideAnim = Tween(begin: const Offset(0.04, 0), end: Offset.zero)
         .animate(CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut));
     _animCtrl.forward();
   }
@@ -62,16 +59,15 @@ class _LoginScreenState extends State<LoginScreen>
           SnackBar(
             content: Row(
               children: [
-                const Icon(Icons.error_outline,
-                    color: Colors.white, size: 18),
+                const Icon(Icons.error_outline, color: Colors.white, size: 18),
                 const SizedBox(width: 10),
                 Expanded(child: Text(e.toString())),
               ],
             ),
             backgroundColor: AppColors.error,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         );
       }
@@ -220,12 +216,12 @@ class _BrandPanelState extends State<_BrandPanel>
       animation: _bgAnim,
       builder: (context, _) {
         final t = _bgAnim.value;
-        final primaryMid =
-            Color.lerp(AppColors.primary, AppColors.primaryHover, 0.25 + (0.2 * t)) ??
-                AppColors.primary;
-        final primaryDeep =
-            Color.lerp(AppColors.primary, const Color(0xFF0F2F24), 0.35 + (0.1 * t)) ??
-                AppColors.primary;
+        final primaryMid = Color.lerp(
+                AppColors.primary, AppColors.primaryHover, 0.25 + (0.2 * t)) ??
+            AppColors.primary;
+        final primaryDeep = Color.lerp(
+                AppColors.primary, const Color(0xFF0F2F24), 0.35 + (0.1 * t)) ??
+            AppColors.primary;
 
         return Container(
           decoration: BoxDecoration(
@@ -260,7 +256,8 @@ class _BrandPanelState extends State<_BrandPanel>
               ),
               // Content
               Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 48),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 48, vertical: 48),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
@@ -488,12 +485,12 @@ class _AnimatedBrandHeaderState extends State<_AnimatedBrandHeader>
       animation: _bgAnim,
       builder: (context, _) {
         final t = _bgAnim.value;
-        final primaryMid =
-            Color.lerp(AppColors.primary, AppColors.primaryHover, 0.25 + (0.2 * t)) ??
-                AppColors.primary;
-        final primaryDeep =
-            Color.lerp(AppColors.primary, const Color(0xFF0F2F24), 0.35 + (0.1 * t)) ??
-                AppColors.primary;
+        final primaryMid = Color.lerp(
+                AppColors.primary, AppColors.primaryHover, 0.25 + (0.2 * t)) ??
+            AppColors.primary;
+        final primaryDeep = Color.lerp(
+                AppColors.primary, const Color(0xFF0F2F24), 0.35 + (0.1 * t)) ??
+            AppColors.primary;
 
         return Container(
           width: double.infinity,
@@ -630,8 +627,7 @@ class _FormPanel extends StatelessWidget {
                     style: AppText.mono,
                     decoration: InputDecoration(
                       hintText: 'e.g. FSE202602210001',
-                      prefixIcon: const Icon(Icons.badge_outlined,
-                          size: 18),
+                      prefixIcon: const Icon(Icons.badge_outlined, size: 18),
                       hintStyle: AppText.mono.copyWith(
                           color: AppColors.textHint,
                           fontWeight: FontWeight.w400),
@@ -656,8 +652,7 @@ class _FormPanel extends StatelessWidget {
                     obscureText: s._obscurePassword,
                     decoration: InputDecoration(
                       hintText: '••••••••',
-                      prefixIcon:
-                          const Icon(Icons.lock_outline, size: 18),
+                      prefixIcon: const Icon(Icons.lock_outline, size: 18),
                       suffixIcon: IconButton(
                         icon: Icon(
                           s._obscurePassword
@@ -708,8 +703,7 @@ class _FormPanel extends StatelessWidget {
                             'Your Employee ID and password were '
                             'provided when your account was created by your Admin.',
                             style: AppText.bodySmall.copyWith(
-                                color: AppColors.warning,
-                                height: 1.5),
+                                color: AppColors.warning, height: 1.5),
                           ),
                         ),
                       ],
@@ -752,9 +746,8 @@ class _SignInButtonState extends State<_SignInButton> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      cursor: widget.isLoading
-          ? SystemMouseCursors.wait
-          : SystemMouseCursors.click,
+      cursor:
+          widget.isLoading ? SystemMouseCursors.wait : SystemMouseCursors.click,
       child: GestureDetector(
         onTap: widget.isLoading ? null : widget.onTap,
         child: AnimatedContainer(

@@ -19,36 +19,97 @@ const _kSiteConditions = [
 const _kGrades = ['A', 'B', 'C', 'Fail'];
 
 // ── Main Gate options ──
-const _gateMatTypes = ['Mild Steel (MS)', 'Stainless Steel (SS)', 'Wrought Iron', 'Wood-Clad'];
+const _gateMatTypes = [
+  'Mild Steel (MS)',
+  'Stainless Steel (SS)',
+  'Wrought Iron',
+  'Wood-Clad'
+];
 const _gateGauges = ['14 SWG', '16 SWG', '18 SWG', '20 SWG', 'Custom'];
-const _gateOps = ['Sliding', 'Swing (Double Leaf)', 'Swing (Single Leaf)', 'Automated/Motorized'];
-const _gateFinish = ['Red Oxide (Base)', 'Enamel Paint', 'Powder Coated', 'Spray Paint', 'Deco Finish'];
+const _gateOps = [
+  'Sliding',
+  'Swing (Double Leaf)',
+  'Swing (Single Leaf)',
+  'Automated/Motorized'
+];
+const _gateFinish = [
+  'Red Oxide (Base)',
+  'Enamel Paint',
+  'Powder Coated',
+  'Spray Paint',
+  'Deco Finish'
+];
 const _gateColors = ['Black', 'White', 'Golden', 'Grey', 'Custom'];
 
 // ── Safety Grill options ──
-const _grillMats = ['Mild Steel (MS) Flat Bar', 'MS Square Bar', 'Stainless Steel (SS) 304', 'Wrought Iron'];
-const _grillDesigns = ['Horizontal Bars', 'Vertical Bars', 'Grid/Check', 'Ornamental/Floral'];
-const _grillGauges = ['3/8" solid bar', '1/2" solid bar', '16 SWG pipe', '18 SWG pipe'];
-const _grillInstall = ['Screw fix (inside frame)', 'Grout/Pin fix (into masonry)', 'Welded to sub-frame'];
+const _grillMats = [
+  'Mild Steel (MS) Flat Bar',
+  'MS Square Bar',
+  'Stainless Steel (SS) 304',
+  'Wrought Iron'
+];
+const _grillDesigns = [
+  'Horizontal Bars',
+  'Vertical Bars',
+  'Grid/Check',
+  'Ornamental/Floral'
+];
+const _grillGauges = [
+  '3/8" solid bar',
+  '1/2" solid bar',
+  '16 SWG pipe',
+  '18 SWG pipe'
+];
+const _grillInstall = [
+  'Screw fix (inside frame)',
+  'Grout/Pin fix (into masonry)',
+  'Welded to sub-frame'
+];
 const _grillPaint = ['Powder Coated', 'Enamel Paint', 'Galvanized'];
 
 // ── Windows options ──
 const _winMats = ['Aluminium', 'uPVC', 'Wood'];
 const _winBrands = ['Chawla', 'Prime', 'Sarfraz', 'Euro', 'Local/Unbranded'];
-const _winSections = ['100mm (4 inch)', '75mm (3 inch)', '24mm (Economy)', '5mm (Slide)', 'Casement'];
+const _winSections = [
+  '100mm (4 inch)',
+  '75mm (3 inch)',
+  '24mm (Economy)',
+  '5mm (Slide)',
+  'Casement'
+];
 const _winGauges = ['1.2mm', '1.6mm', '2.0mm', '2.5mm'];
 const _winGlassType = ['Float Glass', 'Tempered Glass', 'Double Glazed'];
-const _winGlassColor = ['Clear', 'Tinted (Green/Blue/Brown)', 'Reflective (Mercury)'];
+const _winGlassColor = [
+  'Clear',
+  'Tinted (Green/Blue/Brown)',
+  'Reflective (Mercury)'
+];
 const _winGlassThick = ['5mm', '6mm', '8mm', '12mm+'];
 const _winLockType = ['Handle Lock', 'Button Lock', 'Concealed Lock'];
 const _winFlyScreen = ['Stainless Steel Mesh', 'Fiber Mesh', 'None'];
-const _winProfileColor = ['Champagne', 'Silver', 'Black', 'White', 'Wood-grain'];
+const _winProfileColor = [
+  'Champagne',
+  'Silver',
+  'Black',
+  'White',
+  'Wood-grain'
+];
 
 // ── Wardrobe Panel options ──
 const _wrdMats = ['MDF', 'Lamination Board', 'Ply-wood', 'Aluminium Frame'];
-const _wrdSurface = ['High Gloss', 'Super Gloss', 'Tactile/Texture', 'Matt', 'Glass/Mirror Insert'];
+const _wrdSurface = [
+  'High Gloss',
+  'Super Gloss',
+  'Tactile/Texture',
+  'Matt',
+  'Glass/Mirror Insert'
+];
 const _wrdDoor = ['Sliding Channels', 'Hinged (Openable)'];
-const _wrdHardware = ['Hydraulic Hinges', 'Soft-Close Channels', 'Standard Magnetic Catch'];
+const _wrdHardware = [
+  'Hydraulic Hinges',
+  'Soft-Close Channels',
+  'Standard Magnetic Catch'
+];
 
 // ═══════════════════════════════════════════════════════════════════════════════
 //  VETTING FORM SCREEN
@@ -81,7 +142,10 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
   String _gateColor = _gateColors.first;
   final _gateH = TextEditingController();
   final _gateW = TextEditingController();
-  bool _gateWeld = false, _gateLock = false, _gateHinge = false, _gateRust = false;
+  bool _gateWeld = false,
+      _gateLock = false,
+      _gateHinge = false,
+      _gateRust = false;
 
   // ── Safety Grill fields ──
   String _grillMat = _grillMats.first;
@@ -135,8 +199,17 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
   @override
   void dispose() {
     for (final c in [
-      _gateH, _gateW, _grillH, _grillW, _winH, _winW,
-      _wrdH, _wrdW, _wrdD, _wrdDefects, _remarks,
+      _gateH,
+      _gateW,
+      _grillH,
+      _grillW,
+      _winH,
+      _winW,
+      _wrdH,
+      _wrdW,
+      _wrdD,
+      _wrdDefects,
+      _remarks,
     ]) {
       c.dispose();
     }
@@ -165,7 +238,8 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
           .get();
       if (!snap.exists) return;
       final data = snap.data() ?? <String, dynamic>{};
-      final rawQty = (data['categoryQuantities'] as Map<String, dynamic>? ?? {});
+      final rawQty =
+          (data['categoryQuantities'] as Map<String, dynamic>? ?? {});
       final qty = <String, int>{};
       for (final e in rawQty.entries) {
         final name = _normalizeReqCategory(e.key);
@@ -286,7 +360,8 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
         formData['requestCategoryQuantities'] = _assignedCategoryQuantities;
         formData['receiptAmount'] = _receiptAmount;
         formData['receiptNumber'] = _receiptNumber;
-        formData['selectedCategoryQty'] = _assignedCategoryQuantities[_category];
+        formData['selectedCategoryQty'] =
+            _assignedCategoryQuantities[_category];
       }
 
       final ref = await FirebaseFirestore.instance
@@ -391,7 +466,8 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
                   padding: const EdgeInsets.only(bottom: 8),
                   child: Text(
                     'Assigned quantity for $_category: ${_assignedCategoryQuantities[_category]}',
-                    style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
+                    style: AppText.bodySmall
+                        .copyWith(color: AppColors.textSecondary),
                   ),
                 ),
               const SizedBox(height: 20),
@@ -407,16 +483,20 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
               // ── Universal fields ──
               _SectionTitle('Universal Inspection Fields'),
               _label('Site Condition'),
-              _dropdown(_kSiteConditions, _siteCondition, (v) => setState(() => _siteCondition = v!)),
+              _dropdown(_kSiteConditions, _siteCondition,
+                  (v) => setState(() => _siteCondition = v!)),
               const SizedBox(height: 12),
-              _yesNoTile('Measurements Verified?', _measurementsVerified, (v) => setState(() => _measurementsVerified = v)),
-              _yesNoTile('Material Sample Collected?', _sampleCollected, (v) => setState(() => _sampleCollected = v)),
+              _yesNoTile('Measurements Verified?', _measurementsVerified,
+                  (v) => setState(() => _measurementsVerified = v)),
+              _yesNoTile('Material Sample Collected?', _sampleCollected,
+                  (v) => setState(() => _sampleCollected = v)),
               const SizedBox(height: 12),
               _label('Officer Remarks'),
               TextFormField(
                 controller: _remarks,
                 maxLines: 4,
-                decoration: const InputDecoration(hintText: 'Enter inspection remarks…'),
+                decoration: const InputDecoration(
+                    hintText: 'Enter inspection remarks…'),
               ),
               const SizedBox(height: 12),
               _label('Overall Grade'),
@@ -428,8 +508,10 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
                 onPressed: _submitting ? null : _submit,
                 icon: _submitting
                     ? const SizedBox(
-                        width: 18, height: 18,
-                        child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                            strokeWidth: 2, color: Colors.white))
                     : const Icon(Icons.send),
                 label: Text(_submitting ? 'Submitting…' : 'Submit Form'),
                 style: FilledButton.styleFrom(
@@ -450,23 +532,36 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _SectionTitle('Main Gate Details'),
-          _label('Material Type'), _dropdown(_gateMatTypes, _gateMat, (v) => setState(() => _gateMat = v!)),
-          _label('Gauge (Thickness)'), _dropdown(_gateGauges, _gateGauge, (v) => setState(() => _gateGauge = v!)),
-          _label('Gate Operation'), _dropdown(_gateOps, _gateOp, (v) => setState(() => _gateOp = v!)),
+          _label('Material Type'),
+          _dropdown(
+              _gateMatTypes, _gateMat, (v) => setState(() => _gateMat = v!)),
+          _label('Gauge (Thickness)'),
+          _dropdown(
+              _gateGauges, _gateGauge, (v) => setState(() => _gateGauge = v!)),
+          _label('Gate Operation'),
+          _dropdown(_gateOps, _gateOp, (v) => setState(() => _gateOp = v!)),
           _label('Dimensions'),
           Row(children: [
             Expanded(child: _inputField(_gateH, 'Height (ft/in)')),
             const SizedBox(width: 10),
             Expanded(child: _inputField(_gateW, 'Width (ft/in)')),
           ]),
-          _label('Finish/Paint Quality'), _dropdown(_gateFinish, _gateFin, (v) => setState(() => _gateFin = v!)),
-          _label('Color'), _dropdown(_gateColors, _gateColor, (v) => setState(() => _gateColor = v!)),
+          _label('Finish/Paint Quality'),
+          _dropdown(
+              _gateFinish, _gateFin, (v) => setState(() => _gateFin = v!)),
+          _label('Color'),
+          _dropdown(
+              _gateColors, _gateColor, (v) => setState(() => _gateColor = v!)),
           const SizedBox(height: 12),
           _label('Quality Checklist'),
-          _yesNoTile('Welding joints ground smooth?', _gateWeld, (v) => setState(() => _gateWeld = v)),
-          _yesNoTile('Lock/Latch functioning?', _gateLock, (v) => setState(() => _gateLock = v)),
-          _yesNoTile('Hinges aligned?', _gateHinge, (v) => setState(() => _gateHinge = v)),
-          _yesNoTile('Rust spots visible?', _gateRust, (v) => setState(() => _gateRust = v)),
+          _yesNoTile('Welding joints ground smooth?', _gateWeld,
+              (v) => setState(() => _gateWeld = v)),
+          _yesNoTile('Lock/Latch functioning?', _gateLock,
+              (v) => setState(() => _gateLock = v)),
+          _yesNoTile('Hinges aligned?', _gateHinge,
+              (v) => setState(() => _gateHinge = v)),
+          _yesNoTile('Rust spots visible?', _gateRust,
+              (v) => setState(() => _gateRust = v)),
         ],
       );
 
@@ -476,11 +571,21 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _SectionTitle('Safety Grill Details'),
-          _label('Material'), _dropdown(_grillMats, _grillMat, (v) => setState(() => _grillMat = v!)),
-          _label('Design Style'), _dropdown(_grillDesigns, _grillDesign, (v) => setState(() => _grillDesign = v!)),
-          _label('Gauge/Bar Thickness'), _dropdown(_grillGauges, _grillGauge, (v) => setState(() => _grillGauge = v!)),
-          _label('Installation Method'), _dropdown(_grillInstall, _grillInst, (v) => setState(() => _grillInst = v!)),
-          _label('Paint/Coating'), _dropdown(_grillPaint, _grillCoat, (v) => setState(() => _grillCoat = v!)),
+          _label('Material'),
+          _dropdown(
+              _grillMats, _grillMat, (v) => setState(() => _grillMat = v!)),
+          _label('Design Style'),
+          _dropdown(_grillDesigns, _grillDesign,
+              (v) => setState(() => _grillDesign = v!)),
+          _label('Gauge/Bar Thickness'),
+          _dropdown(_grillGauges, _grillGauge,
+              (v) => setState(() => _grillGauge = v!)),
+          _label('Installation Method'),
+          _dropdown(_grillInstall, _grillInst,
+              (v) => setState(() => _grillInst = v!)),
+          _label('Paint/Coating'),
+          _dropdown(
+              _grillPaint, _grillCoat, (v) => setState(() => _grillCoat = v!)),
           _label('Dimensions'),
           Row(children: [
             Expanded(child: _inputField(_grillH, 'Height (ft/in)')),
@@ -489,8 +594,10 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
           ]),
           const SizedBox(height: 12),
           _label('Quality Ratings'),
-          _ratingRow('Weld Strength', _grillWeldStrength, (v) => setState(() => _grillWeldStrength = v)),
-          _ratingRow('Paint Uniformity', _grillPaintUniform, (v) => setState(() => _grillPaintUniform = v)),
+          _ratingRow('Weld Strength', _grillWeldStrength,
+              (v) => setState(() => _grillWeldStrength = v)),
+          _ratingRow('Paint Uniformity', _grillPaintUniform,
+              (v) => setState(() => _grillPaintUniform = v)),
         ],
       );
 
@@ -500,16 +607,33 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _SectionTitle('Windows Details'),
-          _label('Material/Profile'), _dropdown(_winMats, _winMat, (v) => setState(() => _winMat = v!)),
-          _label('Brand/Company'), _dropdown(_winBrands, _winBrand, (v) => setState(() => _winBrand = v!)),
-          _label('Section/Series'), _dropdown(_winSections, _winSection, (v) => setState(() => _winSection = v!)),
-          _label('Gauge (Profile Thickness)'), _dropdown(_winGauges, _winGauge, (v) => setState(() => _winGauge = v!)),
-          _label('Glass Type'), _dropdown(_winGlassType, _winGT, (v) => setState(() => _winGT = v!)),
-          _label('Glass Color'), _dropdown(_winGlassColor, _winGC, (v) => setState(() => _winGC = v!)),
-          _label('Glass Thickness'), _dropdown(_winGlassThick, _winGTh, (v) => setState(() => _winGTh = v!)),
-          _label('Lock Type'), _dropdown(_winLockType, _winLock, (v) => setState(() => _winLock = v!)),
-          _label('Fly Screen'), _dropdown(_winFlyScreen, _winFly, (v) => setState(() => _winFly = v!)),
-          _label('Profile Color'), _dropdown(_winProfileColor, _winPC, (v) => setState(() => _winPC = v!)),
+          _label('Material/Profile'),
+          _dropdown(_winMats, _winMat, (v) => setState(() => _winMat = v!)),
+          _label('Brand/Company'),
+          _dropdown(
+              _winBrands, _winBrand, (v) => setState(() => _winBrand = v!)),
+          _label('Section/Series'),
+          _dropdown(_winSections, _winSection,
+              (v) => setState(() => _winSection = v!)),
+          _label('Gauge (Profile Thickness)'),
+          _dropdown(
+              _winGauges, _winGauge, (v) => setState(() => _winGauge = v!)),
+          _label('Glass Type'),
+          _dropdown(_winGlassType, _winGT, (v) => setState(() => _winGT = v!)),
+          _label('Glass Color'),
+          _dropdown(_winGlassColor, _winGC, (v) => setState(() => _winGC = v!)),
+          _label('Glass Thickness'),
+          _dropdown(
+              _winGlassThick, _winGTh, (v) => setState(() => _winGTh = v!)),
+          _label('Lock Type'),
+          _dropdown(
+              _winLockType, _winLock, (v) => setState(() => _winLock = v!)),
+          _label('Fly Screen'),
+          _dropdown(
+              _winFlyScreen, _winFly, (v) => setState(() => _winFly = v!)),
+          _label('Profile Color'),
+          _dropdown(
+              _winProfileColor, _winPC, (v) => setState(() => _winPC = v!)),
           _label('Dimensions'),
           Row(children: [
             Expanded(child: _inputField(_winH, 'Height (ft/in)')),
@@ -518,9 +642,12 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
           ]),
           const SizedBox(height: 12),
           _label('Quality Check (Pass/Fail)'),
-          _passFailRow('Rubber Gasket Quality', _winRubber, (v) => setState(() => _winRubber = v)),
-          _passFailRow('Silicon Sealing', _winSilicon, (v) => setState(() => _winSilicon = v)),
-          _passFailRow('Sliding Smoothness', _winSlide, (v) => setState(() => _winSlide = v)),
+          _passFailRow('Rubber Gasket Quality', _winRubber,
+              (v) => setState(() => _winRubber = v)),
+          _passFailRow('Silicon Sealing', _winSilicon,
+              (v) => setState(() => _winSilicon = v)),
+          _passFailRow('Sliding Smoothness', _winSlide,
+              (v) => setState(() => _winSlide = v)),
         ],
       );
 
@@ -530,10 +657,16 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _SectionTitle('Wardrobe Panel Details'),
-          _label('Structure Material'), _dropdown(_wrdMats, _wrdMat, (v) => setState(() => _wrdMat = v!)),
-          _label('Panel Surface/Finish'), _dropdown(_wrdSurface, _wrdSurf, (v) => setState(() => _wrdSurf = v!)),
-          _label('Door Mechanism'), _dropdown(_wrdDoor, _wrdDoorMech, (v) => setState(() => _wrdDoorMech = v!)),
-          _label('Hardware Quality'), _dropdown(_wrdHardware, _wrdHw, (v) => setState(() => _wrdHw = v!)),
+          _label('Structure Material'),
+          _dropdown(_wrdMats, _wrdMat, (v) => setState(() => _wrdMat = v!)),
+          _label('Panel Surface/Finish'),
+          _dropdown(
+              _wrdSurface, _wrdSurf, (v) => setState(() => _wrdSurf = v!)),
+          _label('Door Mechanism'),
+          _dropdown(
+              _wrdDoor, _wrdDoorMech, (v) => setState(() => _wrdDoorMech = v!)),
+          _label('Hardware Quality'),
+          _dropdown(_wrdHardware, _wrdHw, (v) => setState(() => _wrdHw = v!)),
           _label('Dimensions'),
           Row(children: [
             Expanded(child: _inputField(_wrdH, 'Height (ft/in)')),
@@ -547,21 +680,26 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
           TextFormField(
             controller: _wrdDefects,
             maxLines: 3,
-            decoration: const InputDecoration(hintText: 'Scratches, alignment issues, chipping…'),
+            decoration: const InputDecoration(
+                hintText: 'Scratches, alignment issues, chipping…'),
           ),
         ],
       );
 
   // ─── Helpers ────────────────────────────────────────────────────────────────
 
-  Widget _dropdown(List<String> items, String value, ValueChanged<String?> onChanged) {
+  Widget _dropdown(
+      List<String> items, String value, ValueChanged<String?> onChanged) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: DropdownButtonFormField<String>(
         initialValue: value,
         isExpanded: true,
         decoration: const InputDecoration(isDense: true),
-        items: items.map((e) => DropdownMenuItem(value: e, child: Text(e, style: const TextStyle(fontSize: 13)))).toList(),
+        items: items
+            .map((e) => DropdownMenuItem(
+                value: e, child: Text(e, style: const TextStyle(fontSize: 13))))
+            .toList(),
         onChanged: onChanged,
       ),
     );
@@ -611,7 +749,8 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
     );
   }
 
-  Widget _passFailRow(String label, String value, ValueChanged<String> onChanged) {
+  Widget _passFailRow(
+      String label, String value, ValueChanged<String> onChanged) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Row(
@@ -619,8 +758,12 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
           Expanded(child: Text(label, style: const TextStyle(fontSize: 13))),
           SegmentedButton<String>(
             segments: const [
-              ButtonSegment(value: 'Pass', label: Text('Pass', style: TextStyle(fontSize: 11))),
-              ButtonSegment(value: 'Fail', label: Text('Fail', style: TextStyle(fontSize: 11))),
+              ButtonSegment(
+                  value: 'Pass',
+                  label: Text('Pass', style: TextStyle(fontSize: 11))),
+              ButtonSegment(
+                  value: 'Fail',
+                  label: Text('Fail', style: TextStyle(fontSize: 11))),
             ],
             selected: {value},
             onSelectionChanged: (s) => onChanged(s.first),
@@ -633,7 +776,8 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
 
   Widget _label(String text) => Padding(
         padding: const EdgeInsets.only(top: 10, bottom: 4),
-        child: Text(text, style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+        child: Text(text,
+            style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
       );
 }
 
@@ -647,8 +791,12 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Container(width: 4, height: 20, decoration: BoxDecoration(
-            color: AppColors.primary, borderRadius: BorderRadius.circular(2))),
+          Container(
+              width: 4,
+              height: 20,
+              decoration: BoxDecoration(
+                  color: AppColors.primary,
+                  borderRadius: BorderRadius.circular(2))),
           const SizedBox(width: 10),
           Text(text, style: AppText.h3.copyWith(fontWeight: FontWeight.w700)),
         ],
@@ -725,24 +873,26 @@ class VettingFormSubmissionView extends StatelessWidget {
         pw.Text('Category: $category', style: const pw.TextStyle(fontSize: 14)),
         pw.Divider(),
         pw.SizedBox(height: 8),
-        pw.Text('Officer: ${d['officerName'] ?? '-'}  (${d['officerEmployeeId'] ?? '-'})'),
+        pw.Text(
+            'Officer: ${d['officerName'] ?? '-'}  (${d['officerEmployeeId'] ?? '-'})'),
         pw.SizedBox(height: 16),
-
         pw.Text('SPECIFICATIONS',
             style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
         pw.SizedBox(height: 6),
         ..._pdfRows(d, category),
-
         pw.SizedBox(height: 16),
         pw.Text('UNIVERSAL INSPECTION',
             style: pw.TextStyle(fontSize: 14, fontWeight: pw.FontWeight.bold)),
         pw.SizedBox(height: 6),
         _pdfRow('Site Condition', d['siteCondition']),
-        _pdfRow('Measurements Verified', d['measurementsVerified'] == true ? 'Yes' : 'No'),
-        _pdfRow('Sample Collected', d['sampleCollected'] == true ? 'Yes' : 'No'),
+        _pdfRow('Measurements Verified',
+            d['measurementsVerified'] == true ? 'Yes' : 'No'),
+        _pdfRow(
+            'Sample Collected', d['sampleCollected'] == true ? 'Yes' : 'No'),
         _pdfRow('Overall Grade', d['overallGrade']),
         pw.SizedBox(height: 8),
-        pw.Text('Remarks:', style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
+        pw.Text('Remarks:',
+            style: pw.TextStyle(fontWeight: pw.FontWeight.bold)),
         pw.Text(d['remarks'] ?? '-'),
       ],
     ));
@@ -751,9 +901,17 @@ class VettingFormSubmissionView extends StatelessWidget {
 
   List<pw.Widget> _pdfRows(Map<String, dynamic> d, String cat) {
     final skip = {
-      'category', 'siteCondition', 'measurementsVerified', 'sampleCollected',
-      'remarks', 'overallGrade', 'submittedBy', 'officerName',
-      'officerEmployeeId', 'submittedAt', 'vettingRequestId',
+      'category',
+      'siteCondition',
+      'measurementsVerified',
+      'sampleCollected',
+      'remarks',
+      'overallGrade',
+      'submittedBy',
+      'officerName',
+      'officerEmployeeId',
+      'submittedAt',
+      'vettingRequestId',
     };
     return d.entries
         .where((e) => !skip.contains(e.key))
@@ -768,8 +926,10 @@ class VettingFormSubmissionView extends StatelessWidget {
         pw.SizedBox(
             width: 180,
             child: pw.Text(label,
-                style: pw.TextStyle(fontWeight: pw.FontWeight.bold, fontSize: 10))),
-        pw.Expanded(child: pw.Text('$value', style: const pw.TextStyle(fontSize: 10))),
+                style: pw.TextStyle(
+                    fontWeight: pw.FontWeight.bold, fontSize: 10))),
+        pw.Expanded(
+            child: pw.Text('$value', style: const pw.TextStyle(fontSize: 10))),
       ]),
     );
   }
@@ -780,7 +940,8 @@ class VettingFormSubmissionView extends StatelessWidget {
         .replaceAll('_', ' ')
         .trim()
         .split(' ')
-        .map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '')
+        .map(
+            (w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '')
         .join(' ');
   }
 }
@@ -794,10 +955,14 @@ class _SubmissionCard extends StatelessWidget {
 
   Color _gradeColor(String g) {
     switch (g) {
-      case 'A': return AppColors.success;
-      case 'B': return Colors.blue;
-      case 'C': return Colors.orange;
-      default:  return AppColors.error;
+      case 'A':
+        return AppColors.success;
+      case 'B':
+        return Colors.blue;
+      case 'C':
+        return Colors.orange;
+      default:
+        return AppColors.error;
     }
   }
 
@@ -813,11 +978,20 @@ class _SubmissionCard extends StatelessWidget {
         : '-';
 
     final skip = {
-      'category', 'siteCondition', 'measurementsVerified', 'sampleCollected',
-      'remarks', 'overallGrade', 'submittedBy', 'officerName',
-      'officerEmployeeId', 'submittedAt', 'vettingRequestId',
+      'category',
+      'siteCondition',
+      'measurementsVerified',
+      'sampleCollected',
+      'remarks',
+      'overallGrade',
+      'submittedBy',
+      'officerName',
+      'officerEmployeeId',
+      'submittedAt',
+      'vettingRequestId',
     };
-    final specEntries = data.entries.where((e) => !skip.contains(e.key)).toList();
+    final specEntries =
+        data.entries.where((e) => !skip.contains(e.key)).toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -826,7 +1000,8 @@ class _SubmissionCard extends StatelessWidget {
         Container(
           padding: const EdgeInsets.all(16),
           decoration: BoxDecoration(
-            gradient: LinearGradient(colors: [AppColors.primary, const Color(0xFF5A3D1F)]),
+            gradient: LinearGradient(
+                colors: [AppColors.primary, const Color(0xFF5A3D1F)]),
             borderRadius: BorderRadius.circular(12),
           ),
           child: Row(
@@ -834,15 +1009,19 @@ class _SubmissionCard extends StatelessWidget {
               CircleAvatar(
                 radius: 24,
                 backgroundColor: Colors.white.withValues(alpha: 0.2),
-                child: Text(grade, style: TextStyle(
-                    color: Colors.white, fontSize: 22, fontWeight: FontWeight.w800)),
+                child: Text(grade,
+                    style: TextStyle(
+                        color: Colors.white,
+                        fontSize: 22,
+                        fontWeight: FontWeight.w800)),
               ),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(category, style: AppText.h2.copyWith(color: Colors.white)),
+                    Text(category,
+                        style: AppText.h2.copyWith(color: Colors.white)),
                     const SizedBox(height: 2),
                     Text('Officer: $officer ($empId)',
                         style: AppText.label.copyWith(color: Colors.white70)),
@@ -852,13 +1031,17 @@ class _SubmissionCard extends StatelessWidget {
                 ),
               ),
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
                 decoration: BoxDecoration(
                   color: _gradeColor(grade),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text('Grade $grade',
-                    style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w700, fontSize: 13)),
+                    style: const TextStyle(
+                        color: Colors.white,
+                        fontWeight: FontWeight.w700,
+                        fontSize: 13)),
               ),
             ],
           ),
@@ -872,12 +1055,13 @@ class _SubmissionCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Specifications', style: AppText.h3.copyWith(fontWeight: FontWeight.w700)),
+                Text('Specifications',
+                    style: AppText.h3.copyWith(fontWeight: FontWeight.w700)),
                 const Divider(),
                 ...specEntries.map((e) => _DetailRow(
-                  label: _humanize(e.key),
-                  value: _formatValue(e.value),
-                )),
+                      label: _humanize(e.key),
+                      value: _formatValue(e.value),
+                    )),
               ],
             ),
           ),
@@ -891,17 +1075,24 @@ class _SubmissionCard extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Universal Inspection', style: AppText.h3.copyWith(fontWeight: FontWeight.w700)),
+                Text('Universal Inspection',
+                    style: AppText.h3.copyWith(fontWeight: FontWeight.w700)),
                 const Divider(),
-                _DetailRow(label: 'Site Condition', value: data['siteCondition'] ?? '-'),
+                _DetailRow(
+                    label: 'Site Condition',
+                    value: data['siteCondition'] ?? '-'),
                 _DetailRow(
                     label: 'Measurements Verified',
                     value: data['measurementsVerified'] == true ? 'Yes' : 'No',
-                    valueColor: data['measurementsVerified'] == true ? AppColors.success : AppColors.error),
+                    valueColor: data['measurementsVerified'] == true
+                        ? AppColors.success
+                        : AppColors.error),
                 _DetailRow(
                     label: 'Sample Collected',
                     value: data['sampleCollected'] == true ? 'Yes' : 'No',
-                    valueColor: data['sampleCollected'] == true ? AppColors.success : AppColors.error),
+                    valueColor: data['sampleCollected'] == true
+                        ? AppColors.success
+                        : AppColors.error),
                 _DetailRow(
                     label: 'Overall Grade',
                     value: grade,
@@ -920,7 +1111,8 @@ class _SubmissionCard extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Officer Remarks', style: AppText.h3.copyWith(fontWeight: FontWeight.w700)),
+                  Text('Officer Remarks',
+                      style: AppText.h3.copyWith(fontWeight: FontWeight.w700)),
                   const Divider(),
                   Text(data['remarks'] as String, style: AppText.body),
                 ],
@@ -931,10 +1123,13 @@ class _SubmissionCard extends StatelessWidget {
     );
   }
 
-  String _humanize(String key) =>
-      key.replaceAllMapped(RegExp(r'([A-Z])'), (m) => ' ${m[1]}')
-          .replaceAll('_', ' ').trim()
-          .split(' ').map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '').join(' ');
+  String _humanize(String key) => key
+      .replaceAllMapped(RegExp(r'([A-Z])'), (m) => ' ${m[1]}')
+      .replaceAll('_', ' ')
+      .trim()
+      .split(' ')
+      .map((w) => w.isNotEmpty ? '${w[0].toUpperCase()}${w.substring(1)}' : '')
+      .join(' ');
 
   String _formatValue(dynamic v) {
     if (v is bool) return v ? 'Yes' : 'No';
@@ -956,7 +1151,8 @@ class _DetailRow extends StatelessWidget {
         children: [
           SizedBox(
             width: 200,
-            child: Text(label, style: AppText.body.copyWith(color: AppColors.textSecondary)),
+            child: Text(label,
+                style: AppText.body.copyWith(color: AppColors.textSecondary)),
           ),
           Expanded(
             child: Text(value,
@@ -1050,7 +1246,8 @@ class _VettingFormSubmissionsScreenState
                                 setState(() => _search = '');
                               })
                           : null,
-                      contentPadding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 10),
                     ),
                   ),
                 ),
@@ -1059,7 +1256,8 @@ class _VettingFormSubmissionsScreenState
                   value: _gradeFilter,
                   underline: const SizedBox(),
                   items: ['All', 'A', 'B', 'C', 'Fail']
-                      .map((g) => DropdownMenuItem(value: g, child: Text('Grade: $g')))
+                      .map((g) =>
+                          DropdownMenuItem(value: g, child: Text('Grade: $g')))
                       .toList(),
                   onChanged: (v) => setState(() => _gradeFilter = v!),
                 ),
@@ -1092,9 +1290,13 @@ class _VettingFormSubmissionsScreenState
                 if (_search.isNotEmpty) {
                   docs = docs.where((d) {
                     final data = d.data() as Map<String, dynamic>;
-                    final cat = (data['category'] ?? '').toString().toLowerCase();
-                    final officer = (data['officerName'] ?? '').toString().toLowerCase();
-                    final empId = (data['officerEmployeeId'] ?? '').toString().toLowerCase();
+                    final cat =
+                        (data['category'] ?? '').toString().toLowerCase();
+                    final officer =
+                        (data['officerName'] ?? '').toString().toLowerCase();
+                    final empId = (data['officerEmployeeId'] ?? '')
+                        .toString()
+                        .toLowerCase();
                     return cat.contains(_search) ||
                         officer.contains(_search) ||
                         empId.contains(_search);
@@ -1106,13 +1308,15 @@ class _VettingFormSubmissionsScreenState
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.inbox_outlined, size: 56, color: Colors.grey[300]),
+                        Icon(Icons.inbox_outlined,
+                            size: 56, color: Colors.grey[300]),
                         const SizedBox(height: 12),
                         Text(
                           _search.isNotEmpty
                               ? 'No submissions match "$_search"'
                               : 'No vetting form submissions yet.',
-                          style: AppText.h3.copyWith(color: AppColors.textSecondary),
+                          style: AppText.h3
+                              .copyWith(color: AppColors.textSecondary),
                         ),
                       ],
                     ),
@@ -1144,10 +1348,14 @@ class _SubmissionListTile extends StatelessWidget {
 
   Color _gradeColor(String g) {
     switch (g) {
-      case 'A': return AppColors.success;
-      case 'B': return Colors.blue;
-      case 'C': return Colors.orange;
-      default:  return AppColors.error;
+      case 'A':
+        return AppColors.success;
+      case 'B':
+        return Colors.blue;
+      case 'C':
+        return Colors.orange;
+      default:
+        return AppColors.error;
     }
   }
 
@@ -1192,10 +1400,10 @@ class _SubmissionListTile extends StatelessWidget {
                   children: [
                     Text(category, style: AppText.h3),
                     const SizedBox(height: 2),
-                    Text('$officer  •  $empId',
-                        style: AppText.label),
+                    Text('$officer  •  $empId', style: AppText.label),
                     Text(dateStr,
-                        style: AppText.label.copyWith(color: AppColors.textHint)),
+                        style:
+                            AppText.label.copyWith(color: AppColors.textHint)),
                   ],
                 ),
               ),

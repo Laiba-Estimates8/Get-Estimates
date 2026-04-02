@@ -54,7 +54,8 @@ class _OpsHomeView extends StatelessWidget {
                   Text('Pipeline Overview',
                       style: AppText.h2.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
-                  Text('Live data across all collections', style: AppText.bodySmall),
+                  Text('Live data across all collections',
+                      style: AppText.bodySmall),
                 ],
               );
               final action = _HoverButton(
@@ -84,9 +85,21 @@ class _OpsHomeView extends StatelessWidget {
           FadeSlideIn(
             delay: const Duration(milliseconds: 60),
             child: _StatRow(children: [
-              _LiveStatCard(title: 'Leads',      icon: Icons.person_search_outlined, color: AppColors.primary,       stream: LeadsService().getLeadsStream()),
-              _LiveStatCard(title: 'Tasks',      icon: Icons.task_alt_outlined,      color: const Color(0xFF0F766E), stream: TasksService().getTasksStream()),
-              _LiveStatCard(title: 'Fabricators', icon: Icons.precision_manufacturing_outlined, color: const Color(0xFF1D4ED8), stream: VendorsService().getVendorsStream()),
+              _LiveStatCard(
+                  title: 'Leads',
+                  icon: Icons.person_search_outlined,
+                  color: AppColors.primary,
+                  stream: LeadsService().getLeadsStream()),
+              _LiveStatCard(
+                  title: 'Tasks',
+                  icon: Icons.task_alt_outlined,
+                  color: const Color(0xFF0F766E),
+                  stream: TasksService().getTasksStream()),
+              _LiveStatCard(
+                  title: 'Fabricators',
+                  icon: Icons.precision_manufacturing_outlined,
+                  color: const Color(0xFF1D4ED8),
+                  stream: VendorsService().getVendorsStream()),
             ]),
           ),
           const SizedBox(height: 12),
@@ -95,9 +108,21 @@ class _OpsHomeView extends StatelessWidget {
           FadeSlideIn(
             delay: const Duration(milliseconds: 100),
             child: _StatRow(children: [
-              _LiveStatCard(title: 'Vetting Reqs', icon: Icons.fact_check_outlined,  color: AppColors.warning,         stream: VettingRequestsService().getVettingRequestsStream()),
-              _LiveStatCard(title: 'Tickets',      icon: Icons.support_agent,        color: const Color(0xFFBE185D),   stream: TicketsService().getTicketsStream()),
-              _LiveStatCard(title: 'Employees',    icon: Icons.people_outline,       color: const Color(0xFF6D28D9),   stream: UserManagementService().getUsersStream()),
+              _LiveStatCard(
+                  title: 'Vetting Reqs',
+                  icon: Icons.fact_check_outlined,
+                  color: AppColors.warning,
+                  stream: VettingRequestsService().getVettingRequestsStream()),
+              _LiveStatCard(
+                  title: 'Tickets',
+                  icon: Icons.support_agent,
+                  color: const Color(0xFFBE185D),
+                  stream: TicketsService().getTicketsStream()),
+              _LiveStatCard(
+                  title: 'Employees',
+                  icon: Icons.people_outline,
+                  color: const Color(0xFF6D28D9),
+                  stream: UserManagementService().getUsersStream()),
             ]),
           ),
           const SizedBox(height: 24),
@@ -119,16 +144,24 @@ class _OpsHomeView extends StatelessWidget {
               stream: LeadsService().getLeadsStream(),
               buildDetail: (docs) {
                 final total = docs.length;
-                final newL = docs.where((d) => (d.data() as Map)['status'] == 'New').length;
-                final assigned = docs.where((d) => (d.data() as Map)['status'] == 'Assigned').length;
+                final newL = docs
+                    .where((d) => (d.data() as Map)['status'] == 'New')
+                    .length;
+                final assigned = docs
+                    .where((d) => (d.data() as Map)['status'] == 'Assigned')
+                    .length;
                 return '$total leads  •  $newL new  •  $assigned assigned';
               },
               buildStatus: (docs) {
-                final newL = docs.where((d) => (d.data() as Map)['status'] == 'New').length;
+                final newL = docs
+                    .where((d) => (d.data() as Map)['status'] == 'New')
+                    .length;
                 return newL > 0 ? '$newL new leads' : 'All assigned';
               },
               buildStatusColor: (docs) {
-                final newL = docs.where((d) => (d.data() as Map)['status'] == 'New').length;
+                final newL = docs
+                    .where((d) => (d.data() as Map)['status'] == 'New')
+                    .length;
                 return newL > 0 ? Colors.blue : AppColors.success;
               },
             ),
@@ -144,17 +177,27 @@ class _OpsHomeView extends StatelessWidget {
               stream: TasksService().getTasksStream(),
               buildDetail: (docs) {
                 final total = docs.length;
-                final pending = docs.where((d) => (d.data() as Map)['status'] == 'Pending').length;
-                final inProg = docs.where((d) => (d.data() as Map)['status'] == 'In Progress').length;
-                final done = docs.where((d) => (d.data() as Map)['status'] == 'Completed').length;
+                final pending = docs
+                    .where((d) => (d.data() as Map)['status'] == 'Pending')
+                    .length;
+                final inProg = docs
+                    .where((d) => (d.data() as Map)['status'] == 'In Progress')
+                    .length;
+                final done = docs
+                    .where((d) => (d.data() as Map)['status'] == 'Completed')
+                    .length;
                 return '$total tasks  •  $pending pending  •  $inProg active  •  $done done';
               },
               buildStatus: (docs) {
-                final inProg = docs.where((d) => (d.data() as Map)['status'] == 'In Progress').length;
+                final inProg = docs
+                    .where((d) => (d.data() as Map)['status'] == 'In Progress')
+                    .length;
                 return inProg > 0 ? '$inProg in progress' : 'Idle';
               },
               buildStatusColor: (docs) {
-                final inProg = docs.where((d) => (d.data() as Map)['status'] == 'In Progress').length;
+                final inProg = docs
+                    .where((d) => (d.data() as Map)['status'] == 'In Progress')
+                    .length;
                 return inProg > 0 ? Colors.blue : Colors.grey;
               },
             ),
@@ -170,16 +213,24 @@ class _OpsHomeView extends StatelessWidget {
               stream: VendorsService().getVendorsStream(),
               buildDetail: (docs) {
                 final total = docs.length;
-                final approved = docs.where((d) => (d.data() as Map)['kycStatus'] == 'Approved').length;
-                final pending = docs.where((d) => (d.data() as Map)['kycStatus'] == 'Pending').length;
+                final approved = docs
+                    .where((d) => (d.data() as Map)['kycStatus'] == 'Approved')
+                    .length;
+                final pending = docs
+                    .where((d) => (d.data() as Map)['kycStatus'] == 'Pending')
+                    .length;
                 return '$total fabricators  •  $approved approved  •  $pending pending KYC';
               },
               buildStatus: (docs) {
-                final pending = docs.where((d) => (d.data() as Map)['kycStatus'] == 'Pending').length;
+                final pending = docs
+                    .where((d) => (d.data() as Map)['kycStatus'] == 'Pending')
+                    .length;
                 return pending > 0 ? '$pending awaiting KYC' : 'All approved';
               },
               buildStatusColor: (docs) {
-                final pending = docs.where((d) => (d.data() as Map)['kycStatus'] == 'Pending').length;
+                final pending = docs
+                    .where((d) => (d.data() as Map)['kycStatus'] == 'Pending')
+                    .length;
                 return pending > 0 ? Colors.orange : AppColors.success;
               },
             ),
@@ -195,17 +246,27 @@ class _OpsHomeView extends StatelessWidget {
               stream: VettingRequestsService().getVettingRequestsStream(),
               buildDetail: (docs) {
                 final total = docs.length;
-                final pending = docs.where((d) => (d.data() as Map)['status'] == 'Pending').length;
-                final inProg = docs.where((d) => (d.data() as Map)['status'] == 'In Progress').length;
-                final done = docs.where((d) => (d.data() as Map)['status'] == 'Completed').length;
+                final pending = docs
+                    .where((d) => (d.data() as Map)['status'] == 'Pending')
+                    .length;
+                final inProg = docs
+                    .where((d) => (d.data() as Map)['status'] == 'In Progress')
+                    .length;
+                final done = docs
+                    .where((d) => (d.data() as Map)['status'] == 'Completed')
+                    .length;
                 return '$total requests  •  $pending pending  •  $inProg active  •  $done done';
               },
               buildStatus: (docs) {
-                final inProg = docs.where((d) => (d.data() as Map)['status'] == 'In Progress').length;
+                final inProg = docs
+                    .where((d) => (d.data() as Map)['status'] == 'In Progress')
+                    .length;
                 return inProg > 0 ? '$inProg in progress' : 'Clear';
               },
               buildStatusColor: (docs) {
-                final inProg = docs.where((d) => (d.data() as Map)['status'] == 'In Progress').length;
+                final inProg = docs
+                    .where((d) => (d.data() as Map)['status'] == 'In Progress')
+                    .length;
                 return inProg > 0 ? Colors.teal : AppColors.success;
               },
             ),
@@ -221,7 +282,9 @@ class _OpsHomeView extends StatelessWidget {
               stream: TicketsService().getTicketsStream(),
               buildDetail: (docs) {
                 final total = docs.length;
-                final open = docs.where((d) => (d.data() as Map)['status'] == 'Open').length;
+                final open = docs
+                    .where((d) => (d.data() as Map)['status'] == 'Open')
+                    .length;
                 final resolved = docs.where((d) {
                   final s = (d.data() as Map)['status'];
                   return s == 'Resolved' || s == 'Closed';
@@ -229,11 +292,15 @@ class _OpsHomeView extends StatelessWidget {
                 return '$total tickets  •  $open open  •  $resolved resolved';
               },
               buildStatus: (docs) {
-                final open = docs.where((d) => (d.data() as Map)['status'] == 'Open').length;
+                final open = docs
+                    .where((d) => (d.data() as Map)['status'] == 'Open')
+                    .length;
                 return open > 0 ? '$open open tickets' : 'All resolved';
               },
               buildStatusColor: (docs) {
-                final open = docs.where((d) => (d.data() as Map)['status'] == 'Open').length;
+                final open = docs
+                    .where((d) => (d.data() as Map)['status'] == 'Open')
+                    .length;
                 return open > 0 ? Colors.purple : AppColors.success;
               },
             ),
@@ -249,8 +316,12 @@ class _OpsHomeView extends StatelessWidget {
               stream: AttendanceService().streamAllToday(),
               buildDetail: (docs) {
                 final total = docs.length;
-                final onDuty = docs.where((d) => (d.data() as Map)['status'] == 'OnDuty').length;
-                final present = docs.where((d) => (d.data() as Map)['status'] == 'Present').length;
+                final onDuty = docs
+                    .where((d) => (d.data() as Map)['status'] == 'OnDuty')
+                    .length;
+                final present = docs
+                    .where((d) => (d.data() as Map)['status'] == 'Present')
+                    .length;
                 return '$total checked in today  •  $onDuty on duty  •  $present present';
               },
               buildStatus: (docs) {
@@ -343,13 +414,15 @@ class _LiveDeptCard extends StatelessWidget {
         return Card(
           margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
-            contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
             leading: CircleAvatar(
               radius: 18,
               backgroundColor: color.withValues(alpha: 0.12),
               child: Icon(icon, color: color, size: 18),
             ),
-            title: Text(dept, style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+            title: Text(dept,
+                style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
             subtitle: Text(detail, style: AppText.label),
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -404,7 +477,12 @@ class _HoverButtonState extends State<_HoverButton> {
             color: _hovered ? AppColors.primaryHover : AppColors.primary,
             borderRadius: BorderRadius.circular(10),
             boxShadow: _hovered
-                ? [BoxShadow(color: AppColors.primary.withValues(alpha: 0.3), blurRadius: 12, offset: const Offset(0, 4))]
+                ? [
+                    BoxShadow(
+                        color: AppColors.primary.withValues(alpha: 0.3),
+                        blurRadius: 12,
+                        offset: const Offset(0, 4))
+                  ]
                 : [],
           ),
           child: Row(
@@ -413,7 +491,10 @@ class _HoverButtonState extends State<_HoverButton> {
               Icon(widget.icon, color: Colors.white, size: 15),
               const SizedBox(width: 7),
               Text(widget.label,
-                  style: const TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600)),
             ],
           ),
         ),

@@ -39,9 +39,9 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
         );
       } else {
         // Returning user — go straight to home
-        Navigator.of(context).pushReplacementNamed(
-          AppRouter.homeOwnerInterface,
-        );
+        Navigator.of(
+          context,
+        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
       }
     } catch (e) {
       if (!mounted) return;
@@ -58,9 +58,15 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
   }
 
   String _friendlyError(String raw) {
-    if (raw.contains('network')) return 'No internet connection. Please try again.';
-    if (raw.contains('canceled') || raw.contains('cancelled')) return 'Sign in was cancelled.';
-    if (raw.contains('account-exists')) return 'An account already exists with this email.';
+    if (raw.contains('network')) {
+      return 'No internet connection. Please try again.';
+    }
+    if (raw.contains('canceled') || raw.contains('cancelled')) {
+      return 'Sign in was cancelled.';
+    }
+    if (raw.contains('account-exists')) {
+      return 'An account already exists with this email.';
+    }
     return 'Sign in failed. Please try again.';
   }
 
@@ -298,8 +304,8 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                                   onPressed: _isSocialLoading
                                       ? null
                                       : () => _handleSocialSignIn(
-                                            SocialAuthProvider.google,
-                                          ),
+                                          SocialAuthProvider.google,
+                                        ),
                                 ),
                                 SizedBox(width: data.sx(10)),
                                 _SocialButton(
@@ -312,8 +318,8 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                                   onPressed: _isSocialLoading
                                       ? null
                                       : () => _handleSocialSignIn(
-                                            SocialAuthProvider.apple,
-                                          ),
+                                          SocialAuthProvider.apple,
+                                        ),
                                 ),
                               ],
                             ),
@@ -385,11 +391,7 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
 }
 
 class _SocialButton extends StatelessWidget {
-  const _SocialButton({
-    required this.icon,
-    required this.data,
-    this.onPressed,
-  });
+  const _SocialButton({required this.icon, required this.data, this.onPressed});
 
   final Widget icon;
   final ResponsivePageData data;

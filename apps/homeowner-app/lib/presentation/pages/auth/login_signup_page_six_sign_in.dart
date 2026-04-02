@@ -157,420 +157,441 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
           canPop: false,
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop) {
-              Navigator.of(context).pushReplacementNamed(
-                AppRouter.loginSignupOne,
-              );
+              Navigator.of(
+                context,
+              ).pushReplacementNamed(AppRouter.loginSignupOne);
             }
           },
           child: Stack(
-          children: [
-            Positioned(
-              top: data.sy(-28),
-              left: data.sx(-190),
-              child: SizedBox(
-                width: data.sx(649),
-                height: data.sy(840),
+            children: [
+              Positioned(
+                top: data.sy(-28),
+                left: data.sx(-190),
+                child: SizedBox(
+                  width: data.sx(649),
+                  height: data.sy(840),
+                  child: IgnorePointer(
+                    child: Image.asset(
+                      'assets/images/onboarding_page_2_bg_effect.png',
+                      fit: BoxFit.fill,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: data.sy(-8),
+                left: 0,
                 child: IgnorePointer(
-                  child: Image.asset(
-                    'assets/images/onboarding_page_2_bg_effect.png',
-                    fit: BoxFit.fill,
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: data.sy(-8),
-              left: 0,
-              child: IgnorePointer(
-                child: Container(
-                  width: data.width,
-                  height: data.sy(445),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0.08, 1.0],
-                      colors: [
-                        Colors.black.withValues(alpha: 0.5),
-                        Colors.black.withValues(alpha: 0.0),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            // Back button — top left
-            Positioned(
-              top: data.sy(54).clamp(44.0, 60.0),
-              left: data.sx(20),
-              child: SafeArea(
-                bottom: false,
-                child: GestureDetector(
-                  onTap: () => Navigator.of(context).pushReplacementNamed(
-                    AppRouter.loginSignupOne,
-                  ),
                   child: Container(
-                    width: data.sr(34).clamp(30.0, 36.0),
-                    height: data.sr(34).clamp(30.0, 36.0),
+                    width: data.width,
+                    height: data.sy(445),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(data.sr(10)),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.45),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0.08, 1.0],
+                        colors: [
+                          Colors.black.withValues(alpha: 0.5),
+                          Colors.black.withValues(alpha: 0.0),
+                        ],
                       ),
-                    ),
-                    child: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: Colors.white,
-                      size: data.sr(15).clamp(13.0, 16.0),
                     ),
                   ),
                 ),
               ),
-            ),
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              top: topBlockTop,
-              left: data.sx(32),
-              child: SizedBox(
-                width: data.sx(311),
-                child: Column(
-                  children: [
-                    SizedBox(
-                      width: data.sy(74).clamp(58.0, 74.0),
-                      height: data.sy(74).clamp(58.0, 74.0),
-                      child: Image.asset(
-                        'assets/images/ls_page_3_logo.png',
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: Icon(
-                              Icons.shield_rounded,
-                              color: Colors.white,
-                              size: data.sr(30).clamp(22.0, 30.0),
-                            ),
-                          );
-                        },
+              // Back button — top left
+              Positioned(
+                top: data.sy(54).clamp(44.0, 60.0),
+                left: data.sx(20),
+                child: SafeArea(
+                  bottom: false,
+                  child: GestureDetector(
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pushReplacementNamed(AppRouter.loginSignupOne),
+                    child: Container(
+                      width: data.sr(34).clamp(30.0, 36.0),
+                      height: data.sr(34).clamp(30.0, 36.0),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(data.sr(10)),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
                       ),
-                    ),
-                    SizedBox(height: data.sy(15)),
-                    Text(
-                      'Login to Estimates',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
+                      child: Icon(
+                        Icons.arrow_back_ios_new_rounded,
                         color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: data.sy(22).clamp(18.0, 22.0),
-                        height: 32 / 22,
+                        size: data.sr(15).clamp(13.0, 16.0),
                       ),
                     ),
-                    SizedBox(height: data.sy(3)),
-                    Text(
-                      'Please enter your details to Log in and\naccess to your dashboard.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: const Color(0xFFE6E6E6),
-                        fontWeight: FontWeight.w400,
-                        fontSize: data.sy(14).clamp(11.0, 14.0),
-                        height: 24 / 14,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              top: cardTop,
-              left: data.sx(10),
-              child: Container(
-                width: data.sx(353),
-                height: cardHeight,
-                padding: EdgeInsets.fromLTRB(
-                  data.sx(21),
-                  data.sy(10),
-                  data.sx(21),
-                  data.sy(10),
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                top: topBlockTop,
+                left: data.sx(32),
+                child: SizedBox(
+                  width: data.sx(311),
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        width: data.sy(74).clamp(58.0, 74.0),
+                        height: data.sy(74).clamp(58.0, 74.0),
+                        child: Image.asset(
+                          'assets/images/ls_page_3_logo.png',
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: Icon(
+                                Icons.shield_rounded,
+                                color: Colors.white,
+                                size: data.sr(30).clamp(22.0, 30.0),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      SizedBox(height: data.sy(15)),
+                      Text(
+                        'Login to Estimates',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: data.sy(22).clamp(18.0, 22.0),
+                          height: 32 / 22,
+                        ),
+                      ),
+                      SizedBox(height: data.sy(3)),
+                      Text(
+                        'Please enter your details to Log in and\naccess to your dashboard.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: const Color(0xFFE6E6E6),
+                          fontWeight: FontWeight.w400,
+                          fontSize: data.sy(14).clamp(11.0, 14.0),
+                          height: 24 / 14,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: const Color(0xFFD7D7D7)),
-                  borderRadius: BorderRadius.circular(data.sy(25)),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return Column(
-                      children: [
-                        Flexible(
-                          fit: FlexFit.loose,
-                          child: SingleChildScrollView(
-                            physics: const ClampingScrollPhysics(),
-                            child: Column(
-                              children: [
-                                Text.rich(
-                                  TextSpan(
-                                    style: TextStyle(
-                                      color: const Color(0xFF999999),
-                                      fontWeight: FontWeight.w400,
-                                      fontSize: data.sy(14).clamp(11.0, 14.0),
-                                      height: 24 / 14,
-                                    ),
-                                    children: [
-                                      const TextSpan(
-                                        text: 'Don’t have an account? ',
+              ),
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                top: cardTop,
+                left: data.sx(10),
+                child: Container(
+                  width: data.sx(353),
+                  height: cardHeight,
+                  padding: EdgeInsets.fromLTRB(
+                    data.sx(21),
+                    data.sy(10),
+                    data.sx(21),
+                    data.sy(10),
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    border: Border.all(color: const Color(0xFFD7D7D7)),
+                    borderRadius: BorderRadius.circular(data.sy(25)),
+                  ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      return Column(
+                        children: [
+                          Flexible(
+                            fit: FlexFit.loose,
+                            child: SingleChildScrollView(
+                              physics: const ClampingScrollPhysics(),
+                              child: Column(
+                                children: [
+                                  Text.rich(
+                                    TextSpan(
+                                      style: TextStyle(
+                                        color: const Color(0xFF999999),
+                                        fontWeight: FontWeight.w400,
+                                        fontSize: data.sy(14).clamp(11.0, 14.0),
+                                        height: 24 / 14,
                                       ),
-                                      WidgetSpan(
-                                        alignment:
-                                            PlaceholderAlignment.baseline,
-                                        baseline: TextBaseline.alphabetic,
-                                        child: GestureDetector(
-                                          onTap: () {
-                                            SignUpFlow.instance.setRole(
-                                              UserRole.homeOwner,
-                                            );
-                                            Navigator.of(
-                                              context,
-                                            ).pushReplacementNamed(
-                                              AppRouter
-                                                  .loginSignupThreeSignUpForm,
-                                            );
-                                          },
-                                          child: Text(
-                                            'Sign Up',
-                                            style: TextStyle(
-                                              color: const Color(0xFF2F7C5C),
-                                              fontWeight: FontWeight.w500,
-                                              fontSize: data
-                                                  .sy(14)
-                                                  .clamp(11.0, 14.0),
-                                              height: 24 / 14,
+                                      children: [
+                                        const TextSpan(
+                                          text: 'Don’t have an account? ',
+                                        ),
+                                        WidgetSpan(
+                                          alignment:
+                                              PlaceholderAlignment.baseline,
+                                          baseline: TextBaseline.alphabetic,
+                                          child: GestureDetector(
+                                            onTap: () {
+                                              SignUpFlow.instance.setRole(
+                                                UserRole.homeOwner,
+                                              );
+                                              Navigator.of(
+                                                context,
+                                              ).pushReplacementNamed(
+                                                AppRouter
+                                                    .loginSignupThreeSignUpForm,
+                                              );
+                                            },
+                                            child: Text(
+                                              'Sign Up',
+                                              style: TextStyle(
+                                                color: const Color(0xFF2F7C5C),
+                                                fontWeight: FontWeight.w500,
+                                                fontSize: data
+                                                    .sy(14)
+                                                    .clamp(11.0, 14.0),
+                                                height: 24 / 14,
+                                              ),
                                             ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    height: data.sy(16).clamp(12.0, 20.0),
+                                  ),
+                                  _SignInInputField(
+                                    data: data,
+                                    label: 'Phone Number',
+                                    hint: '300-0000-000',
+                                    controller: _phoneController,
+                                    prefixText: '+92',
+                                    prefixIcon: null,
+                                    keyboardType: TextInputType.phone,
+                                    isError: _phoneHasError,
+                                    inputFormatters: <TextInputFormatter>[
+                                      FilteringTextInputFormatter.digitsOnly,
+                                      _phoneFormatter,
+                                    ],
+                                    onChanged: (_) => setState(() {}),
+                                  ),
+                                  if (_phoneHasError) ...[
+                                    SizedBox(
+                                      height: data.sy(4).clamp(3.0, 5.0),
+                                    ),
+                                    Padding(
+                                      padding: EdgeInsets.only(
+                                        left: data.sx(2),
+                                      ),
+                                      child: Text(
+                                        'Please enter a valid phone number.',
+                                        style: TextStyle(
+                                          color: const Color(0xFFD13E3E),
+                                          fontSize: data
+                                              .sy(11)
+                                              .clamp(9.0, 11.0),
+                                          fontWeight: FontWeight.w400,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  SizedBox(
+                                    height: data.sy(16).clamp(12.0, 20.0),
+                                  ),
+                                  _SignInInputField(
+                                    data: data,
+                                    label: 'Password',
+                                    hint: '***********',
+                                    controller: _passwordController,
+                                    prefixIcon: null,
+                                    prefixSvg: _SignInInputField.passwordSvg,
+                                    obscureText: _obscurePassword,
+                                    isError: _passwordHasError,
+                                    obscuringCharacter: '*',
+                                    suffixIcon: _obscurePassword
+                                        ? Icons.remove_red_eye_outlined
+                                        : Icons.visibility_off_outlined,
+                                    onSuffixTap: () {
+                                      setState(() {
+                                        _obscurePassword = !_obscurePassword;
+                                      });
+                                    },
+                                    onChanged: (_) => setState(() {}),
+                                  ),
+                                  if (_passwordHasError) ...[
+                                    SizedBox(
+                                      height: data.sy(4).clamp(3.0, 5.0),
+                                    ),
+                                    Padding(
+                                      padding: EdgeInsets.only(
+                                        left: data.sx(2),
+                                      ),
+                                      child: Text(
+                                        'Password is required.',
+                                        style: TextStyle(
+                                          color: const Color(0xFFD13E3E),
+                                          fontSize: data
+                                              .sy(11)
+                                              .clamp(9.0, 11.0),
+                                          fontWeight: FontWeight.w400,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  SizedBox(
+                                    height: data.sy(16).clamp(12.0, 20.0),
+                                  ),
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      _MiniToggle(
+                                        data: data,
+                                        isChecked: _hasAcceptedTerms,
+                                        onChanged: (value) {
+                                          setState(() {
+                                            _hasAcceptedTerms = value;
+                                          });
+                                        },
+                                      ),
+                                      SizedBox(width: data.sx(10)),
+                                      Expanded(
+                                        child: Text.rich(
+                                          TextSpan(
+                                            style: TextStyle(
+                                              color: const Color(0xFF090A0A),
+                                              fontWeight: FontWeight.w400,
+                                              fontSize: data
+                                                  .sy(12)
+                                                  .clamp(10.0, 12.0),
+                                              height: 16 / 12,
+                                            ),
+                                            children: [
+                                              const TextSpan(
+                                                text:
+                                                    'By continuing, you agree to our ',
+                                              ),
+                                              TextSpan(
+                                                text: 'Terms Conditions',
+                                                style: const TextStyle(
+                                                  color: Color(0xFF2F7C5C),
+                                                ),
+                                                recognizer:
+                                                    TapGestureRecognizer()
+                                                      ..onTap = () =>
+                                                          _showLegalDialog(
+                                                            'Terms Conditions',
+                                                          ),
+                                              ),
+                                              const TextSpan(text: ' and '),
+                                              TextSpan(
+                                                text: 'Privacy Policy.',
+                                                style: const TextStyle(
+                                                  color: Color(0xFF2F7C5C),
+                                                ),
+                                                recognizer:
+                                                    TapGestureRecognizer()
+                                                      ..onTap = () =>
+                                                          _showLegalDialog(
+                                                            'Privacy Policy',
+                                                          ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
-                                ),
-                                SizedBox(height: data.sy(16).clamp(12.0, 20.0)),
-                                _SignInInputField(
-                                  data: data,
-                                  label: 'Phone Number',
-                                  hint: '300-0000-000',
-                                  controller: _phoneController,
-                                  prefixText: '+92',
-                                  prefixIcon: null,
-                                  keyboardType: TextInputType.phone,
-                                  isError: _phoneHasError,
-                                  inputFormatters: <TextInputFormatter>[
-                                    FilteringTextInputFormatter.digitsOnly,
-                                    _phoneFormatter,
-                                  ],
-                                  onChanged: (_) => setState(() {}),
-                                ),
-                                if (_phoneHasError) ...[
-                                  SizedBox(height: data.sy(4).clamp(3.0, 5.0)),
-                                  Padding(
-                                    padding: EdgeInsets.only(left: data.sx(2)),
-                                    child: Text(
-                                      'Please enter a valid phone number.',
-                                      style: TextStyle(
-                                        color: const Color(0xFFD13E3E),
-                                        fontSize: data.sy(11).clamp(9.0, 11.0),
-                                        fontWeight: FontWeight.w400,
-                                      ),
-                                    ),
-                                  ),
                                 ],
-                                SizedBox(height: data.sy(16).clamp(12.0, 20.0)),
-                                _SignInInputField(
-                                  data: data,
-                                  label: 'Password',
-                                  hint: '***********',
-                                  controller: _passwordController,
-                                  prefixIcon: null,
-                                  prefixSvg: _SignInInputField.passwordSvg,
-                                  obscureText: _obscurePassword,
-                                  isError: _passwordHasError,
-                                  obscuringCharacter: '*',
-                                  suffixIcon: _obscurePassword
-                                      ? Icons.remove_red_eye_outlined
-                                      : Icons.visibility_off_outlined,
-                                  onSuffixTap: () {
-                                    setState(() {
-                                      _obscurePassword = !_obscurePassword;
-                                    });
-                                  },
-                                  onChanged: (_) => setState(() {}),
-                                ),
-                                if (_passwordHasError) ...[
-                                  SizedBox(height: data.sy(4).clamp(3.0, 5.0)),
-                                  Padding(
-                                    padding: EdgeInsets.only(left: data.sx(2)),
-                                    child: Text(
-                                      'Password is required.',
-                                      style: TextStyle(
-                                        color: const Color(0xFFD13E3E),
-                                        fontSize: data.sy(11).clamp(9.0, 11.0),
-                                        fontWeight: FontWeight.w400,
-                                      ),
-                                    ),
-                                  ),
-                                ],
-                                SizedBox(height: data.sy(16).clamp(12.0, 20.0)),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _MiniToggle(
-                                      data: data,
-                                      isChecked: _hasAcceptedTerms,
-                                      onChanged: (value) {
-                                        setState(() {
-                                          _hasAcceptedTerms = value;
-                                        });
-                                      },
-                                    ),
-                                    SizedBox(width: data.sx(10)),
-                                    Expanded(
-                                      child: Text.rich(
-                                        TextSpan(
-                                          style: TextStyle(
-                                            color: const Color(0xFF090A0A),
-                                            fontWeight: FontWeight.w400,
-                                            fontSize: data
-                                                .sy(12)
-                                                .clamp(10.0, 12.0),
-                                            height: 16 / 12,
-                                          ),
-                                          children: [
-                                            const TextSpan(
-                                              text:
-                                                  'By continuing, you agree to our ',
-                                            ),
-                                            TextSpan(
-                                              text: 'Terms Conditions',
-                                              style: const TextStyle(
-                                                color: Color(0xFF2F7C5C),
-                                              ),
-                                              recognizer:
-                                                  TapGestureRecognizer()
-                                                    ..onTap = () =>
-                                                        _showLegalDialog(
-                                                          'Terms Conditions',
-                                                        ),
-                                            ),
-                                            const TextSpan(text: ' and '),
-                                            TextSpan(
-                                              text: 'Privacy Policy.',
-                                              style: const TextStyle(
-                                                color: Color(0xFF2F7C5C),
-                                              ),
-                                              recognizer:
-                                                  TapGestureRecognizer()
-                                                    ..onTap = () =>
-                                                        _showLegalDialog(
-                                                          'Privacy Policy',
-                                                        ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                              ),
                             ),
                           ),
-                        ),
-                        SizedBox(height: data.sy(16).clamp(12.0, 20.0)),
-                        SizedBox(
-                          width: constraints.maxWidth,
-                          height: data.sy(50).clamp(44.0, 50.0),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                                colors: canLogin
-                                    ? const [
-                                        Color(0xFF4C8F70),
-                                        Color(0xFF3A7057),
-                                      ]
-                                    : const [
-                                        Color(0xFFB6C2BD),
-                                        Color(0xFFA9B7B1),
-                                      ],
-                              ),
-                              borderRadius: BorderRadius.circular(data.sy(14)),
-                            ),
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
+                          SizedBox(height: data.sy(16).clamp(12.0, 20.0)),
+                          SizedBox(
+                            width: constraints.maxWidth,
+                            height: data.sy(50).clamp(44.0, 50.0),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                  colors: canLogin
+                                      ? const [
+                                          Color(0xFF4C8F70),
+                                          Color(0xFF3A7057),
+                                        ]
+                                      : const [
+                                          Color(0xFFB6C2BD),
+                                          Color(0xFFA9B7B1),
+                                        ],
+                                ),
                                 borderRadius: BorderRadius.circular(
                                   data.sy(14),
                                 ),
-                                onTap: canLogin ? _doSignIn : null,
-                                child: Center(
-                                  child: _isLoading
-                                      ? const SizedBox(
-                                          width: 22,
-                                          height: 22,
-                                          child: CircularProgressIndicator(
-                                            color: Colors.white,
-                                            strokeWidth: 2.5,
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                    data.sy(14),
+                                  ),
+                                  onTap: canLogin ? _doSignIn : null,
+                                  child: Center(
+                                    child: _isLoading
+                                        ? const SizedBox(
+                                            width: 22,
+                                            height: 22,
+                                            child: CircularProgressIndicator(
+                                              color: Colors.white,
+                                              strokeWidth: 2.5,
+                                            ),
+                                          )
+                                        : Text(
+                                            'Log in',
+                                            style: TextStyle(
+                                              color: canLogin
+                                                  ? const Color(0xFFF0F5F3)
+                                                  : const Color(0xFFDCE5E1),
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: data
+                                                  .sy(14)
+                                                  .clamp(12.0, 14.0),
+                                            ),
                                           ),
-                                        )
-                                      : Text(
-                                          'Log in',
-                                          style: TextStyle(
-                                            color: canLogin
-                                                ? const Color(0xFFF0F5F3)
-                                                : const Color(0xFFDCE5E1),
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: data
-                                                .sy(14)
-                                                .clamp(12.0, 14.0),
-                                          ),
-                                        ),
+                                  ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        SizedBox(height: data.sy(16).clamp(10.0, 16.0)),
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.of(
-                              context,
-                            ).pushNamed(AppRouter.resetPassword);
-                          },
-                          child: Text(
-                            'Forgot password?',
-                            style: TextStyle(
-                              color: const Color(0xFF2F7C5C),
-                              fontWeight: FontWeight.w600,
-                              fontSize: data.sy(12).clamp(10.0, 12.0),
-                              height: 16 / 12,
-                              decoration: TextDecoration.underline,
-                              decorationColor: const Color(0xFF2F7C5C),
+                          SizedBox(height: data.sy(16).clamp(10.0, 16.0)),
+                          GestureDetector(
+                            onTap: () {
+                              Navigator.of(
+                                context,
+                              ).pushNamed(AppRouter.resetPassword);
+                            },
+                            child: Text(
+                              'Forgot password?',
+                              style: TextStyle(
+                                color: const Color(0xFF2F7C5C),
+                                fontWeight: FontWeight.w600,
+                                fontSize: data.sy(12).clamp(10.0, 12.0),
+                                height: 16 / 12,
+                                decoration: TextDecoration.underline,
+                                decorationColor: const Color(0xFF2F7C5C),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    );
-                  },
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
-            ),
-          ],
-          ),  // Stack
-        );    // PopScope
+            ],
+          ), // Stack
+        ); // PopScope
       },
     );
   }
@@ -661,8 +682,9 @@ class _SignInInputField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final borderColor =
-        isError ? const Color(0xFFD13E3E) : const Color(0xFFD7D7D7);
+    final borderColor = isError
+        ? const Color(0xFFD13E3E)
+        : const Color(0xFFD7D7D7);
     return SizedBox(
       width: data.sx(311),
       child: Column(
@@ -672,7 +694,9 @@ class _SignInInputField extends StatelessWidget {
           Text(
             label,
             style: TextStyle(
-              color: isError ? const Color(0xFFD13E3E) : const Color(0xFF1F1F39),
+              color: isError
+                  ? const Color(0xFFD13E3E)
+                  : const Color(0xFF1F1F39),
               fontWeight: FontWeight.w600,
               fontSize: data.sy(12).clamp(10.0, 12.0),
               height: 16 / 12,
@@ -791,5 +815,3 @@ class _PakistanPhoneFormatter extends TextInputFormatter {
     return '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
   }
 }
-
-

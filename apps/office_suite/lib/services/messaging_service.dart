@@ -33,7 +33,8 @@ class MessagingService {
     return staffOnly.contains(role.trim().toLowerCase());
   }
 
-  Future<Map<String, dynamic>?> lookupUserByEmployeeId(String employeeId) async {
+  Future<Map<String, dynamic>?> lookupUserByEmployeeId(
+      String employeeId) async {
     final normalized = employeeId.trim();
     if (normalized.isEmpty) return null;
     final snap = await _db
@@ -75,7 +76,10 @@ class MessagingService {
       throw 'Messaging to this role is not allowed.';
     }
     final key = _employeeThreadKey(currentUserId, peerUserId);
-    final existing = await _employeeThreads.where('threadKey', isEqualTo: key).limit(1).get();
+    final existing = await _employeeThreads
+        .where('threadKey', isEqualTo: key)
+        .limit(1)
+        .get();
     if (existing.docs.isNotEmpty) return existing.docs.first.id;
 
     final now = FieldValue.serverTimestamp();
@@ -159,7 +163,8 @@ class MessagingService {
     );
   }
 
-  Stream<List<ChatThreadModel>> streamHrThreadsForRequester(String requesterId) {
+  Stream<List<ChatThreadModel>> streamHrThreadsForRequester(
+      String requesterId) {
     return _hrThreads
         .where('requesterId', isEqualTo: requesterId)
         .snapshots()
@@ -401,10 +406,11 @@ class MessagingService {
       final snap = await tx.get(ref);
       final data = snap.data();
       if (data == null) return;
-      final participants =
-          ((data['participants'] as List?) ?? const []).map((e) => e.toString()).toList();
-      final unread =
-          Map<String, dynamic>.from(data['unreadCounts'] as Map<String, dynamic>? ?? {});
+      final participants = ((data['participants'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toList();
+      final unread = Map<String, dynamic>.from(
+          data['unreadCounts'] as Map<String, dynamic>? ?? {});
 
       for (final uid in participants) {
         if (uid == senderId) {

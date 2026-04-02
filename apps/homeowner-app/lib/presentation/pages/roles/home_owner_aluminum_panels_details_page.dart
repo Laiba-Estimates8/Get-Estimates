@@ -3,7 +3,6 @@ import 'package:app/core/home_owner/aluminum_glass_color_options.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 class HomeOwnerAluminumPanelsDetailsPage extends StatefulWidget {
@@ -70,15 +69,13 @@ class _HomeOwnerAluminumPanelsDetailsPageState
         final contentStartAtOverlay = heroHeight * 0.62;
         final topBarTop = data.sy(59);
         final topBarH = data.sy(32).clamp(30.0, 36.0);
-        final panelTabsTopSpacer =
-            (contentStartAtOverlay - topBarTop - topBarH).clamp(0.0, 9999.0);
+        final panelTabsTopSpacer = (contentStartAtOverlay - topBarTop - topBarH)
+            .clamp(0.0, 9999.0);
         return Stack(
           children: [
             Positioned(left: 0, right: 0, top: 0, child: _buildHero(data)),
             SingleChildScrollView(
-              padding: EdgeInsets.only(
-                bottom: totalFooterHeight + data.sy(20),
-              ),
+              padding: EdgeInsets.only(bottom: totalFooterHeight + data.sy(20)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -135,9 +132,7 @@ class _HomeOwnerAluminumPanelsDetailsPageState
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const Positioned.fill(
-            child: ColoredBox(color: Color(0xFFF0F5F3)),
-          ),
+          const Positioned.fill(child: ColoredBox(color: Color(0xFFF0F5F3))),
           Positioned(
             left: 0,
             right: 0,
@@ -544,8 +539,7 @@ class _HomeOwnerAluminumPanelsDetailsPageState
   /// Same horizontal swatches + labels as Windows → 6mm glass colors.
   Widget _glassColorSwatchesWindows6mm(ResponsivePageData data) {
     final labels = kAluminumGlassColors6mm;
-    final selectedIndex =
-        _glassColorIndex.clamp(0, labels.length - 1).toInt();
+    final selectedIndex = _glassColorIndex.clamp(0, labels.length - 1).toInt();
     final colors = labels.map<Color?>((label) {
       final key = label.trim().toLowerCase();
       if (key.contains('white')) return const Color(0xFFFDFEF9);

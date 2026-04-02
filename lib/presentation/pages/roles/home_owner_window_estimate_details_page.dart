@@ -50,12 +50,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
     'PAK - Altech',
   ];
 
-  static const _upvcCompanyOptions = [
-    'Yale',
-    'Rehau',
-    'Gealan',
-    'Veka',
-  ];
+  static const _upvcCompanyOptions = ['Yale', 'Rehau', 'Gealan', 'Veka'];
 
   List<String> get _effectiveCompanyOptions {
     return _selectedMaterial == 'Aluminum'
@@ -706,7 +701,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
           SizedBox(height: data.sy(16)),
           _label(data, 'Company'),
           SizedBox(height: data.sy(8)),
-          _selectField(data, _selectedCompany, _effectiveCompanyOptions, (value) {
+          _selectField(data, _selectedCompany, _effectiveCompanyOptions, (
+            value,
+          ) {
             if (value == null) return;
             _updateActiveDraft(() => _selectedCompany = value);
           }),
@@ -1199,8 +1196,8 @@ class _WindowEstimateDraft {
           : null,
       company: (json['company'] ?? defaults.company).toString(),
       frameWidth: (json['frame_width'] ?? defaults.frameWidth).toString(),
-      materialOrigin:
-          (json['material_origin'] ?? defaults.materialOrigin).toString(),
+      materialOrigin: (json['material_origin'] ?? defaults.materialOrigin)
+          .toString(),
       frameColorIndex: (json['frame_color_index'] is int)
           ? json['frame_color_index'] as int
           : defaults.frameColorIndex,

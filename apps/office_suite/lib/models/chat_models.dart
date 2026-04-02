@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 enum ChatThreadType { employee, hr }
+
 enum HrThreadStatus { open, claimed, closed }
 
 class ChatThreadModel {
@@ -55,8 +56,8 @@ class ChatThreadModel {
     final rawParticipants = (data['participants'] as List?) ?? const [];
     final participants = rawParticipants.map((e) => e.toString()).toList();
 
-    final rawRoles =
-        (data['participantRoles'] as Map<String, dynamic>?) ?? <String, dynamic>{};
+    final rawRoles = (data['participantRoles'] as Map<String, dynamic>?) ??
+        <String, dynamic>{};
     final rawUnread =
         (data['unreadCounts'] as Map<String, dynamic>?) ?? <String, dynamic>{};
     final unreadCounts = rawUnread.map(
@@ -133,8 +134,9 @@ class ChatMessageModel {
       text: data['text']?.toString(),
       mediaUrl: data['mediaUrl']?.toString(),
       mediaMime: data['mediaMime']?.toString(),
-      seenBy:
-          ((data['seenBy'] as List?) ?? const []).map((e) => e.toString()).toList(),
+      seenBy: ((data['seenBy'] as List?) ?? const [])
+          .map((e) => e.toString())
+          .toList(),
       seenAt: (data['seenAt'] as Timestamp?)?.toDate(),
       createdAt: (data['createdAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
     );

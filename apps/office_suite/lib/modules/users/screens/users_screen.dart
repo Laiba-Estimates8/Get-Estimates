@@ -10,6 +10,7 @@ import 'package:office_suite/theme/breakpoints.dart';
 class UsersScreen extends StatefulWidget {
   const UsersScreen({
     super.key,
+
     /// Pass the role of the logged-in user so the screen knows if editing is allowed.
     this.viewerRole = '',
   });
@@ -22,7 +23,10 @@ class UsersScreen extends StatefulWidget {
 
 bool _canEditRole(String role) {
   final r = role.toLowerCase();
-  return r == 'superadmin' || r == 'admin' || r == 'operationsmanager' || r == 'hr';
+  return r == 'superadmin' ||
+      r == 'admin' ||
+      r == 'operationsmanager' ||
+      r == 'hr';
 }
 
 class _UsersScreenState extends State<UsersScreen> {
@@ -33,8 +37,8 @@ class _UsersScreenState extends State<UsersScreen> {
   @override
   void initState() {
     super.initState();
-    _searchCtrl
-        .addListener(() => setState(() => _search = _searchCtrl.text.toLowerCase().trim()));
+    _searchCtrl.addListener(
+        () => setState(() => _search = _searchCtrl.text.toLowerCase().trim()));
   }
 
   @override
@@ -174,8 +178,8 @@ class _UsersScreenState extends State<UsersScreen> {
                           _search.isNotEmpty
                               ? 'No employees match "$_search"'
                               : 'No employees yet.',
-                          style: AppText.h3.copyWith(
-                              color: AppColors.textSecondary),
+                          style: AppText.h3
+                              .copyWith(color: AppColors.textSecondary),
                         ),
                         if (_search.isEmpty) ...[
                           const SizedBox(height: 8),
@@ -199,7 +203,7 @@ class _UsersScreenState extends State<UsersScreen> {
                   padding: EdgeInsets.all(adaptivePagePadding(context)),
                   itemCount: docs.length,
                   itemBuilder: (context, index) {
-                    final doc  = docs[index];
+                    final doc = docs[index];
                     final data = doc.data();
                     final docId = doc.id;
                     return _UserTile(
@@ -236,33 +240,53 @@ class _UserTile extends StatelessWidget {
 
   String _roleLabel(String role) {
     switch (role.toLowerCase()) {
-      case 'superadmin':       return 'Super Admin';
-      case 'operationsmanager':return 'Admin / Ops Manager';
+      case 'superadmin':
+        return 'Super Admin';
+      case 'operationsmanager':
+        return 'Admin / Ops Manager';
       case 'mag':
-      case 'magmanager':       return 'MA&G';
-      case 'salesmanager':     return 'Sales Manager';
-      case 'fse':              return 'Field Sales Executive';
-      case 'qc':               return 'Quality Control';
-      case 'vettingofficer':   return 'Vetting Officer';
-      case 'cx':               return 'Customer Experience';
-      case 'hr':               return 'Human Resources';
-      default:                 return role;
+      case 'magmanager':
+        return 'MA&G';
+      case 'salesmanager':
+        return 'Sales Manager';
+      case 'fse':
+        return 'Field Sales Executive';
+      case 'qc':
+        return 'Quality Control';
+      case 'vettingofficer':
+        return 'Vetting Officer';
+      case 'cx':
+        return 'Customer Experience';
+      case 'hr':
+        return 'Human Resources';
+      default:
+        return role;
     }
   }
 
   Color _roleColor(String role) {
     switch (role.toLowerCase()) {
-      case 'superadmin':       return Colors.deepPurple;
-      case 'operationsmanager':return Colors.indigo;
+      case 'superadmin':
+        return Colors.deepPurple;
+      case 'operationsmanager':
+        return Colors.indigo;
       case 'mag':
-      case 'magmanager':       return Colors.teal;
-      case 'salesmanager':     return Colors.blue;
-      case 'fse':              return Colors.green;
-      case 'qc':               return Colors.orange;
-      case 'vettingofficer':   return Colors.brown;
-      case 'cx':               return Colors.pink;
-      case 'hr':               return Colors.cyan.shade800;
-      default:                 return Colors.grey;
+      case 'magmanager':
+        return Colors.teal;
+      case 'salesmanager':
+        return Colors.blue;
+      case 'fse':
+        return Colors.green;
+      case 'qc':
+        return Colors.orange;
+      case 'vettingofficer':
+        return Colors.brown;
+      case 'cx':
+        return Colors.pink;
+      case 'hr':
+        return Colors.cyan.shade800;
+      default:
+        return Colors.grey;
     }
   }
 
@@ -289,19 +313,19 @@ class _UserTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final role       = data['role']       as String? ?? 'Unknown';
+    final role = data['role'] as String? ?? 'Unknown';
     final employeeId = data['employeeId'] as String? ?? '';
-    final name       = ((data['fullName'] as String?)?.trim().isNotEmpty ?? false)
+    final name = ((data['fullName'] as String?)?.trim().isNotEmpty ?? false)
         ? (data['fullName'] as String).trim()
         : ((data['name'] as String?)?.trim().isNotEmpty ?? false)
             ? (data['name'] as String).trim()
             : 'Unnamed';
-    final email      = data['email']      as String? ?? '';
-    final phone      = data['phone']      as String? ?? '';
-    final isActive   = data['isActive']   as bool?   ?? true;
-    final uid        = data['uid']        as String? ?? docId;
-    final salary     = data['baseSalary'] ?? 0;
-    final color      = _roleColor(role);
+    final email = data['email'] as String? ?? '';
+    final phone = data['phone'] as String? ?? '';
+    final isActive = data['isActive'] as bool? ?? true;
+    final uid = data['uid'] as String? ?? docId;
+    final salary = data['baseSalary'] ?? 0;
+    final color = _roleColor(role);
 
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
@@ -320,9 +344,7 @@ class _UserTile extends StatelessWidget {
                 child: Text(
                   name.isNotEmpty ? name[0].toUpperCase() : '?',
                   style: TextStyle(
-                      color: color,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 16),
+                      color: color, fontWeight: FontWeight.bold, fontSize: 16),
                 ),
               ),
               const SizedBox(width: 14),
@@ -350,7 +372,8 @@ class _UserTile extends StatelessWidget {
                             ),
                             child: Text('INACTIVE',
                                 style: TextStyle(
-                                    fontSize: 9, color: Colors.red.shade700,
+                                    fontSize: 9,
+                                    color: Colors.red.shade700,
                                     fontWeight: FontWeight.w700)),
                           ),
                       ],
@@ -402,8 +425,8 @@ class _UserTile extends StatelessWidget {
                     if (phone.isNotEmpty)
                       _SubRow(
                           Icons.phone_outlined, phone, Colors.grey.shade600),
-                    _SubRow(Icons.payments_outlined,
-                        'PKR ${salary.toString()}', Colors.grey.shade600),
+                    _SubRow(Icons.payments_outlined, 'PKR ${salary.toString()}',
+                        Colors.grey.shade600),
                   ],
                 ),
               ),
@@ -478,8 +501,7 @@ class _UserTile extends StatelessWidget {
                         const PopupMenuItem(
                             value: 'deactivate',
                             child: ListTile(
-                                leading: Icon(Icons.block,
-                                    color: Colors.red),
+                                leading: Icon(Icons.block, color: Colors.red),
                                 title: Text('Deactivate',
                                     style: TextStyle(color: Colors.red)),
                                 dense: true))
@@ -490,8 +512,7 @@ class _UserTile extends StatelessWidget {
                                 leading: Icon(Icons.check_circle,
                                     color: Colors.green),
                                 title: Text('Reactivate',
-                                    style:
-                                        TextStyle(color: Colors.green)),
+                                    style: TextStyle(color: Colors.green)),
                                 dense: true)),
                     ],
                   ),

@@ -24,6 +24,32 @@ const INSPIRATION_GALLERY_CATEGORY_FILTERS = [
   { id: "space_designer", label: "Space Designer" },
 ];
 
+/** Center icon for image preview overlay (glass / focus metaphor). */
+function PreviewLensIcon() {
+  return (
+    <svg
+      className="h-9 w-9 text-white/95"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M10.5 18a7.5 7.5 0 1 1 0-15 7.5 7.5 0 0 1 0 15Z"
+        stroke="currentColor"
+        strokeWidth="1.75"
+      />
+      <path
+        d="M16.5 16.5 21 21"
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+      />
+      <circle cx="10.5" cy="10.5" r="3" stroke="currentColor" strokeWidth="1.5" />
+    </svg>
+  );
+}
+
 function InspirationGalleryManagePage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -36,6 +62,8 @@ function InspirationGalleryManagePage() {
   const [adminPanelTags, setAdminPanelTags] = useState([]);
   const [editItem, setEditItem] = useState(null);
   const [deleteItem, setDeleteItem] = useState(null);
+  /** Full-screen image preview (blurred backdrop + centered icon). */
+  const [lightboxItem, setLightboxItem] = useState(null);
   const [saving, setSaving] = useState(false);
   const [replacePreviewUrl, setReplacePreviewUrl] = useState("");
   const [editForm, setEditForm] = useState({
@@ -104,6 +132,15 @@ function InspirationGalleryManagePage() {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!lightboxItem) return undefined;
+    function onKeyDown(e) {
+      if (e.key === "Escape") setLightboxItem(null);
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [lightboxItem]);
 
   const mainCategories = taxonomy?.mainCategories ?? [];
   const subCategories = useMemo(() => {
@@ -257,12 +294,19 @@ function InspirationGalleryManagePage() {
 
   return (
     <>
-      <header className="section section-row">
-        <div>
-          <h2>Inspiration Gallery</h2>
-          <p className="muted">Browse, search, and curate items in Inspiration Gallery (homeowner app feed).</p>
+      <header className="section section-row mb-1 flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
+        <div className="min-w-0">
+          <h2 className="m-0 text-2xl font-bold tracking-tight text-[var(--admin-text)]">Inspiration Gallery</h2>
+          <p className="muted mt-1.5 max-w-2xl text-[15px] leading-relaxed">
+            Browse, search, and curate items in Inspiration Gallery (homeowner app feed).
+          </p>
         </div>
-        <button className="btn btn-outline" type="button" onClick={() => loadItems()} disabled={loading}>
+        <button
+          className="btn btn-outline shrink-0 transition-colors duration-150 hover:border-[var(--admin-accent)]/45 hover:bg-[rgba(30,111,159,0.07)] active:scale-[0.98] disabled:opacity-50 disabled:hover:bg-transparent"
+          type="button"
+          onClick={() => loadItems()}
+          disabled={loading}
+        >
           Refresh
         </button>
       </header>
@@ -270,7 +314,7 @@ function InspirationGalleryManagePage() {
       {message ? <p className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{message}</p> : null}
       {error ? <p className="error">{error}</p> : null}
 
-      <div className="card">
+      <div className="card rounded-2xl border border-[var(--admin-border)] bg-white/95 shadow-[0_8px_30px_rgba(22,34,42,0.07)] ring-1 ring-black/[0.04]">
         <div className="grid gap-3 md:grid-cols-3">
           <label className="grid gap-1">
             <span className="text-sm font-medium text-[var(--admin-text)]">Search</span>
@@ -337,12 +381,26 @@ function InspirationGalleryManagePage() {
       ) : (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 items-start">
           {filteredItems.map((row) => (
-            <article key={row.id} className="overflow-hidden rounded-[14px] border border-[var(--admin-border)] bg-white/90">
-              <div className="relative grid aspect-square place-items-center bg-black/[0.04]">
+            <article
+              key={row.id}
+              className="group overflow-hidden rounded-2xl border border-[var(--admin-border)] bg-white shadow-sm ring-1 ring-black/[0.04] transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:ring-[var(--admin-accent)]/15"
+            >
+              <button
+                type="button"
+                className="relative flex aspect-[1/1] w-full shrink-0 items-center justify-center overflow-hidden bg-gradient-to-b from-black/[0.03] to-black/[0.06] text-left outline-none ring-inset ring-transparent transition hover:ring-2 hover:ring-[var(--admin-accent)]/25 focus-visible:ring-2 focus-visible:ring-[var(--admin-accent)]/40 disabled:cursor-not-allowed disabled:opacity-90 enabled:cursor-zoom-in"
+                onClick={() => row.imageUrl && setLightboxItem(row)}
+                disabled={!row.imageUrl}
+                aria-label={row.imageUrl ? "View image larger" : "No image"}
+              >
                 {row.imageUrl ? (
-                  <img src={row.imageUrl} alt="" className="h-full w-full object-contain" loading="lazy" />
+                  <img
+                    src={row.imageUrl}
+                    alt=""
+                    className="block max-h-full max-w-full object-contain object-center"
+                    loading="lazy"
+                  />
                 ) : (
-                  <div className="grid h-full w-full place-items-center text-sm text-[var(--admin-text-muted)]">No image</div>
+                  <span className="text-sm text-[var(--admin-text-muted)]">No image</span>
                 )}
                 <span
                   className={
@@ -353,7 +411,7 @@ function InspirationGalleryManagePage() {
                 >
                   {row.status || "active"}
                 </span>
-              </div>
+              </button>
               <div className="flex flex-col gap-2 p-4">
                 <h3 className="m-0 text-[15px] font-semibold leading-snug text-[var(--admin-text)]">{row.title || "Untitled"}</h3>
                 <p className="muted small m-0">
@@ -370,12 +428,16 @@ function InspirationGalleryManagePage() {
                   ))}
                 </div>
                 <div className="mt-1 flex gap-2">
-                  <button type="button" className="btn btn-outline flex-1" onClick={() => openEdit(row)}>
+                  <button
+                    type="button"
+                    className="btn btn-outline flex-1 transition-colors duration-150 hover:border-[var(--admin-accent)]/50 hover:bg-[rgba(30,111,159,0.08)] active:scale-[0.99]"
+                    onClick={() => openEdit(row)}
+                  >
                     Edit
                   </button>
                   <button
                     type="button"
-                    className="btn btn-danger flex-1"
+                    className="btn btn-danger flex-1 transition-colors duration-150 hover:border-red-400 hover:bg-red-100/90 active:scale-[0.99]"
                     onClick={() => {
                       setDeleteItem(row);
                       setError("");
@@ -392,7 +454,7 @@ function InspirationGalleryManagePage() {
 
       {editItem ? (
         <div
-          className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/40 p-6"
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-slate-950/45 p-6 backdrop-blur-[2px]"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) closeEdit();
@@ -540,11 +602,11 @@ function InspirationGalleryManagePage() {
                   Editing source: <code>products/{editItem.sourceDocId}</code>
                 </p>
               )}
-              <div className="ig-modal-actions">
-                <button type="button" className="btn btn-ghost" onClick={closeEdit}>
+              <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--admin-border)] pt-4">
+                <button type="button" className="btn btn-ghost transition hover:bg-black/5" onClick={closeEdit}>
                   Cancel
                 </button>
-                <button type="submit" className="btn btn-accent" disabled={saving}>
+                <button type="submit" className="btn btn-accent transition hover:brightness-105 active:scale-[0.99]" disabled={saving}>
                   {saving ? "Saving…" : "Save changes"}
                 </button>
               </div>
@@ -555,29 +617,79 @@ function InspirationGalleryManagePage() {
 
       {deleteItem ? (
         <div
-          className="ig-modal-backdrop"
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) setDeleteItem(null);
           }}
         >
-          <div className="ig-modal card ig-modal-narrow" role="dialog" aria-labelledby="ig-del-title">
-            <h3 id="ig-del-title">Delete gallery item?</h3>
-            <p className="muted">
+          <div
+            className="card w-full max-w-md rounded-2xl border border-[var(--admin-border)] bg-white shadow-2xl ring-1 ring-black/5"
+            role="dialog"
+            aria-labelledby="ig-del-title"
+          >
+            <h3 id="ig-del-title" className="m-0 text-lg font-semibold text-[var(--admin-text)]">
+              Delete gallery item?
+            </h3>
+            <p className="muted mt-3 text-[15px] leading-relaxed">
               This deletes <strong>{deleteItem.title || deleteItem.id}</strong>
               {deleteItem.sourceCollection === "products"
                 ? " from products and linked inspiration gallery rows."
                 : " from inspiration gallery."}
               {deleteItem.storagePath ? " It also attempts to delete its storage file." : ""}
             </p>
-            <div className="ig-modal-actions">
-              <button type="button" className="btn btn-ghost" onClick={() => setDeleteItem(null)}>
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                className="btn btn-ghost transition hover:bg-black/5"
+                onClick={() => setDeleteItem(null)}
+              >
                 Cancel
               </button>
-              <button type="button" className="btn btn-danger" disabled={saving} onClick={onConfirmDelete}>
+              <button
+                type="button"
+                className="btn btn-danger transition hover:border-red-400 hover:bg-red-100/90 active:scale-[0.99]"
+                disabled={saving}
+                onClick={onConfirmDelete}
+              >
                 {saving ? "Deleting…" : "Delete"}
               </button>
             </div>
+          </div>
+        </div>
+      ) : null}
+
+      {lightboxItem ? (
+        <div
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-slate-950/65 p-4 backdrop-blur-md"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Image preview"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) setLightboxItem(null);
+          }}
+        >
+          <button
+            type="button"
+            className="absolute right-4 top-4 z-10 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-sm font-medium text-white shadow-lg backdrop-blur-md transition hover:bg-white/20 active:scale-95"
+            onClick={() => setLightboxItem(null)}
+          >
+            Close
+          </button>
+          <div className="flex max-h-[min(88vh,900px)] w-full max-w-5xl flex-col items-center justify-center gap-6">
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-white/12 shadow-xl ring-2 ring-white/25 backdrop-blur-xl">
+              <PreviewLensIcon />
+            </div>
+            {lightboxItem.imageUrl ? (
+              <img
+                src={lightboxItem.imageUrl}
+                alt={lightboxItem.title || ""}
+                className="max-h-[min(72vh,820px)] w-auto max-w-full rounded-2xl object-contain shadow-2xl ring-1 ring-white/10"
+              />
+            ) : null}
+            {lightboxItem.title ? (
+              <p className="max-w-2xl text-center text-sm font-medium text-white/90 drop-shadow-md">{lightboxItem.title}</p>
+            ) : null}
           </div>
         </div>
       ) : null}

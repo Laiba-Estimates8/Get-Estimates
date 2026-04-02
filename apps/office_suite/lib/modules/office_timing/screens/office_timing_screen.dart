@@ -52,10 +52,9 @@ class OfficeTimingScreen extends StatelessWidget {
                     final sm = (data['startMinute'] as num?)?.toInt() ?? 0;
                     final eh = (data['endHour'] as num?)?.toInt() ?? 18;
                     final em = (data['endMinute'] as num?)?.toInt() ?? 0;
-                    final grace =
-                        (data['lateGraceMinutes'] as num?)?.toInt() ??
-                            (data['graceMinutes'] as num?)?.toInt() ??
-                            15;
+                    final grace = (data['lateGraceMinutes'] as num?)?.toInt() ??
+                        (data['graceMinutes'] as num?)?.toInt() ??
+                        15;
                     final lateFee =
                         (data['lateFeePerDay'] as num?)?.toDouble() ?? 100;
                     return Padding(
@@ -215,8 +214,8 @@ class OfficeTimingScreen extends StatelessWidget {
                       const SizedBox(height: 10),
                       TextFormField(
                         controller: lateFeeCtrl,
-                        keyboardType:
-                            const TextInputType.numberWithOptions(decimal: true),
+                        keyboardType: const TextInputType.numberWithOptions(
+                            decimal: true),
                         decoration: const InputDecoration(
                           labelText: 'Default late fee per day (PKR)',
                           border: OutlineInputBorder(),
@@ -280,4 +279,3 @@ class _DeptItem {
   final String key;
   final String label;
 }
-

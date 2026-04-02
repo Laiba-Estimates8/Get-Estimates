@@ -32,7 +32,7 @@ class VendorsService {
   }
 
   Future<void> verifyVendor(String id) => updateVendor(id, {
-        'kycStatus':  FabricatorKycStatus.approved,
+        'kycStatus': FabricatorKycStatus.approved,
         'verifiedAt': Timestamp.now(),
       });
 

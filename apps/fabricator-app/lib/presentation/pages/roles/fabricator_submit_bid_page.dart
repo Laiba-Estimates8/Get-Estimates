@@ -81,8 +81,10 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
 
     String vendorName = '';
     try {
-      final snap =
-          await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get();
       final data = snap.data() ?? const <String, dynamic>{};
       vendorName =
           (data['fullName'] ?? data['name'] ?? data['displayName'] ?? '')
@@ -94,18 +96,18 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
         .doc(widget.projectId)
         .collection('responses')
         .add({
-      'vendorId': uid,
-      'vendorName': vendorName,
-      'quotationAmount': quote,
-      'customerBudget': widget.customerBudget,
-      'differenceValue': _differenceValue,
-      'differencePercent': _differencePercent,
-      'proposalText': proposal,
-      'status': 'Submitted',
-      'createdAt': FieldValue.serverTimestamp(),
-      'updatedAt': FieldValue.serverTimestamp(),
-      'source': 'fabricator_app',
-    });
+          'vendorId': uid,
+          'vendorName': vendorName,
+          'quotationAmount': quote,
+          'customerBudget': widget.customerBudget,
+          'differenceValue': _differenceValue,
+          'differencePercent': _differencePercent,
+          'proposalText': proposal,
+          'status': 'Submitted',
+          'createdAt': FieldValue.serverTimestamp(),
+          'updatedAt': FieldValue.serverTimestamp(),
+          'source': 'fabricator_app',
+        });
   }
 
   String _formatPkr(int value) {
@@ -479,7 +481,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
                 hintText: widget.readOnly
                     ? null
                     : 'Describe your approach, materials to be used, quality assurance, '
-                        'warranty details, and any other relevant information...',
+                          'warranty details, and any other relevant information...',
                 hintStyle: TextStyle(
                   color: const Color(0xFF9898A2),
                   fontSize: data.sp(12).clamp(11.0, 12.0),
@@ -699,22 +701,25 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
               try {
                 await _submitBid();
                 if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('Bid submitted.')),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(const SnackBar(content: Text('Bid submitted.')));
                 Navigator.of(context).pop();
               } catch (e) {
                 if (!mounted) return;
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(content: Text(e.toString())),
-                );
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(e.toString())));
               }
             },
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.send_outlined,
-                    size: data.sr(16), color: Colors.white),
+                Icon(
+                  Icons.send_outlined,
+                  size: data.sr(16),
+                  color: Colors.white,
+                ),
                 SizedBox(width: data.sx(10)),
                 Text(
                   'Submit Bid to Customer',

@@ -562,9 +562,8 @@ class _GalleryCard extends StatelessWidget {
                 child: Image.network(
                   item.imageUrl!,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => const ColoredBox(
-                    color: Color(0xFFE5E7EB),
-                  ),
+                  errorBuilder: (context, error, stackTrace) =>
+                      const ColoredBox(color: Color(0xFFE5E7EB)),
                 ),
               )
             else

@@ -36,7 +36,8 @@ class BidEyeScreen extends StatelessWidget {
                     color: _kBidColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(10),
                   ),
-                  child: const Icon(Icons.visibility_outlined, color: _kBidColor, size: 20),
+                  child: const Icon(Icons.visibility_outlined,
+                      color: _kBidColor, size: 20),
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -56,13 +57,17 @@ class BidEyeScreen extends StatelessWidget {
           ),
           Expanded(
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: db.collection('bid_projects').orderBy('createdAt', descending: true).snapshots(),
+              stream: db
+                  .collection('bid_projects')
+                  .orderBy('createdAt', descending: true)
+                  .snapshots(),
               builder: (context, snap) {
                 if (snap.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
                 }
                 if (snap.hasError) {
-                  return Center(child: Text('Error loading bids: ${snap.error}'));
+                  return Center(
+                      child: Text('Error loading bids: ${snap.error}'));
                 }
                 final docs = snap.data?.docs ?? const [];
                 if (docs.isEmpty) {
@@ -71,7 +76,8 @@ class BidEyeScreen extends StatelessWidget {
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Icon(Icons.visibility_off_outlined,
-                            size: 56, color: AppColors.textHint.withValues(alpha: 0.55)),
+                            size: 56,
+                            color: AppColors.textHint.withValues(alpha: 0.55)),
                         const SizedBox(height: 10),
                         Text('No live bid projects yet', style: AppText.body),
                         const SizedBox(height: 4),
@@ -87,7 +93,8 @@ class BidEyeScreen extends StatelessWidget {
                 return ListView.builder(
                   padding: EdgeInsets.all(adaptivePagePadding(context)),
                   itemCount: docs.length,
-                  itemBuilder: (context, i) => _BidProjectCard(projectDoc: docs[i]),
+                  itemBuilder: (context, i) =>
+                      _BidProjectCard(projectDoc: docs[i]),
                 );
               },
             ),
@@ -102,7 +109,8 @@ class _BidProjectCard extends StatelessWidget {
   const _BidProjectCard({required this.projectDoc});
   final QueryDocumentSnapshot<Map<String, dynamic>> projectDoc;
 
-  String _firstString(Map<String, dynamic> m, List<String> keys, {String fallback = '—'}) {
+  String _firstString(Map<String, dynamic> m, List<String> keys,
+      {String fallback = '—'}) {
     for (final k in keys) {
       final v = m[k];
       if (v is String && v.trim().isNotEmpty) return v.trim();
@@ -133,12 +141,15 @@ class _BidProjectCard extends StatelessWidget {
     final money = NumberFormat('#,##0', 'en_US');
     final dateFmt = DateFormat('dd MMM yyyy');
 
-    final projectName = _firstString(data, [
-      'projectTitle',
-      'projectName',
-      'title',
-      'name',
-    ], fallback: 'Untitled Project');
+    final projectName = _firstString(
+        data,
+        [
+          'projectTitle',
+          'projectName',
+          'title',
+          'name',
+        ],
+        fallback: 'Untitled Project');
     final homeownerName = _firstString(data, [
       'homeownerName',
       'homeOwnerName',
@@ -165,11 +176,14 @@ class _BidProjectCard extends StatelessWidget {
       'acceptedAmount',
       'acceptedBidAmount',
     ]);
-    final acceptedProposal = _firstString(data, [
-      'acceptedProposal',
-      'acceptedProposalText',
-      'acceptedBidProposal',
-    ], fallback: 'Pending homeowner decision');
+    final acceptedProposal = _firstString(
+        data,
+        [
+          'acceptedProposal',
+          'acceptedProposalText',
+          'acceptedBidProposal',
+        ],
+        fallback: 'Pending homeowner decision');
     final createdAt = _firstDate(data, ['createdAt', 'postedAt', 'updatedAt']);
     final responses = data['responses'];
     final responseCount = responses is List ? responses.length : null;
@@ -192,7 +206,8 @@ class _BidProjectCard extends StatelessWidget {
                   ),
                 ),
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
                   decoration: BoxDecoration(
                     color: _kBidColor.withValues(alpha: 0.1),
                     borderRadius: BorderRadius.circular(20),
@@ -229,7 +244,9 @@ class _BidProjectCard extends StatelessWidget {
                   ),
                 _Tag(
                   icon: Icons.event_outlined,
-                  label: createdAt != null ? dateFmt.format(createdAt) : 'Date N/A',
+                  label: createdAt != null
+                      ? dateFmt.format(createdAt)
+                      : 'Date N/A',
                   color: AppColors.textSecondary,
                 ),
               ],
@@ -259,7 +276,8 @@ class _BidProjectDetailsDialog extends StatelessWidget {
   const _BidProjectDetailsDialog({required this.projectDoc});
   final QueryDocumentSnapshot<Map<String, dynamic>> projectDoc;
 
-  String _firstString(Map<String, dynamic> m, List<String> keys, {String fallback = '—'}) {
+  String _firstString(Map<String, dynamic> m, List<String> keys,
+      {String fallback = '—'}) {
     for (final k in keys) {
       final v = m[k];
       if (v is String && v.trim().isNotEmpty) return v.trim();
@@ -280,11 +298,31 @@ class _BidProjectDetailsDialog extends StatelessWidget {
     final db = FirebaseFirestore.instance;
     final data = projectDoc.data();
     final money = NumberFormat('#,##0', 'en_US');
-    final projectName = _firstString(data, ['projectTitle', 'projectName', 'title', 'name']);
-    final homeownerName = _firstString(data, ['homeownerName', 'homeOwnerName', 'ownerName', 'clientName', 'customerName', 'name']);
-    final phone = _firstString(data, ['homeownerPhone', 'homeOwnerPhone', 'phone', 'clientPhone', 'customerPhone']);
-    final estimated = _firstNum(data, ['estimatedAmountByApp', 'estimatedAmount', 'appEstimatedAmount', 'estimate']);
-    final acceptedAmount = _firstNum(data, ['acceptedQuotationAmount', 'acceptedAmount', 'acceptedBidAmount']);
+    final projectName =
+        _firstString(data, ['projectTitle', 'projectName', 'title', 'name']);
+    final homeownerName = _firstString(data, [
+      'homeownerName',
+      'homeOwnerName',
+      'ownerName',
+      'clientName',
+      'customerName',
+      'name'
+    ]);
+    final phone = _firstString(data, [
+      'homeownerPhone',
+      'homeOwnerPhone',
+      'phone',
+      'clientPhone',
+      'customerPhone'
+    ]);
+    final estimated = _firstNum(data, [
+      'estimatedAmountByApp',
+      'estimatedAmount',
+      'appEstimatedAmount',
+      'estimate'
+    ]);
+    final acceptedAmount = _firstNum(data,
+        ['acceptedQuotationAmount', 'acceptedAmount', 'acceptedBidAmount']);
     final acceptedProposal = _firstString(
       data,
       ['acceptedProposal', 'acceptedProposalText', 'acceptedBidProposal'],
@@ -309,7 +347,9 @@ class _BidProjectDetailsDialog extends StatelessWidget {
                 children: [
                   const Icon(Icons.visibility_outlined, color: Colors.white),
                   const SizedBox(width: 10),
-                  Expanded(child: Text('Bid Eye • $projectName', style: AppText.h3.copyWith(color: Colors.white))),
+                  Expanded(
+                      child: Text('Bid Eye • $projectName',
+                          style: AppText.h3.copyWith(color: Colors.white))),
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
                     icon: const Icon(Icons.close, color: Colors.white),
@@ -334,14 +374,17 @@ class _BidProjectDetailsDialog extends StatelessWidget {
                     _DetailsTile(
                       title: 'App Estimate',
                       rows: [
-                        estimated != null ? 'Estimated Amount: PKR ${money.format(estimated)}' : 'Estimated Amount: —',
+                        estimated != null
+                            ? 'Estimated Amount: PKR ${money.format(estimated)}'
+                            : 'Estimated Amount: —',
                       ],
                     ),
                     const SizedBox(height: 10),
                     _DetailsTile(
                       title: 'Homeowner Accepted Proposal',
                       rows: [
-                        if (acceptedAmount != null) 'Accepted Quotation: PKR ${money.format(acceptedAmount)}',
+                        if (acceptedAmount != null)
+                          'Accepted Quotation: PKR ${money.format(acceptedAmount)}',
                         'Proposal: $acceptedProposal',
                       ],
                     ),
@@ -366,7 +409,9 @@ class _BidProjectDetailsDialog extends StatelessWidget {
                         final responseDocs = snap.data?.docs ?? const [];
                         if (responseDocs.isNotEmpty) {
                           return Column(
-                            children: responseDocs.map((r) => _ResponseCard(data: r.data())).toList(),
+                            children: responseDocs
+                                .map((r) => _ResponseCard(data: r.data()))
+                                .toList(),
                           );
                         }
 
@@ -388,7 +433,8 @@ class _BidProjectDetailsDialog extends StatelessWidget {
                             borderRadius: BorderRadius.circular(10),
                             border: Border.all(color: AppColors.border),
                           ),
-                          child: Text('No fabricator responses yet', style: AppText.bodySmall),
+                          child: Text('No fabricator responses yet',
+                              style: AppText.bodySmall),
                         );
                       },
                     ),
@@ -416,9 +462,12 @@ class _ResponseCard extends StatelessWidget {
             data['respondedBy'] ??
             'Fabricator')
         .toString();
-    final quoteRaw = data['quotationAmount'] ?? data['quoteAmount'] ?? data['amount'];
+    final quoteRaw =
+        data['quotationAmount'] ?? data['quoteAmount'] ?? data['amount'];
     final quote = quoteRaw is num ? quoteRaw.toDouble() : null;
-    final proposal = (data['proposal'] ?? data['proposalText'] ?? data['message'] ?? '—').toString();
+    final proposal =
+        (data['proposal'] ?? data['proposalText'] ?? data['message'] ?? '—')
+            .toString();
 
     return Container(
       margin: const EdgeInsets.only(bottom: 8),
@@ -442,7 +491,8 @@ class _ResponseCard extends StatelessWidget {
               if (quote != null)
                 Text(
                   'PKR ${money.format(quote)}',
-                  style: AppText.body.copyWith(color: AppColors.success, fontWeight: FontWeight.w700),
+                  style: AppText.body.copyWith(
+                      color: AppColors.success, fontWeight: FontWeight.w700),
                 ),
             ],
           ),
@@ -480,7 +530,8 @@ class _Tag extends StatelessWidget {
           const SizedBox(width: 4),
           Text(
             label,
-            style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
+            style: TextStyle(
+                color: color, fontSize: 11, fontWeight: FontWeight.w600),
           ),
         ],
       ),

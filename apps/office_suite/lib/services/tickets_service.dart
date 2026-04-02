@@ -15,7 +15,8 @@ class TicketsService {
   }
 
   Future<String> createTicket(TicketModel ticket) async {
-    final doc = await _firestore.collection(_collection).add(ticket.toFirestore());
+    final doc =
+        await _firestore.collection(_collection).add(ticket.toFirestore());
     return doc.id;
   }
 

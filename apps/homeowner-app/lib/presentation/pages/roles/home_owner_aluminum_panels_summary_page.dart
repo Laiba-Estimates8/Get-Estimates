@@ -4,7 +4,6 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/material_pricing_service.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -61,7 +60,9 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    final args = RouteArgs.fromObject(ModalRoute.of(context)?.settings.arguments);
+    final args = RouteArgs.fromObject(
+      ModalRoute.of(context)?.settings.arguments,
+    );
     final count = RouteArgs.intValue(args, 'panelCount') ?? 1;
     final idx = RouteArgs.intValue(args, 'selectedPanelIndex') ?? 0;
     _panelCount = count < 1 ? 1 : count;
@@ -71,9 +72,9 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     final rawDrafts = args['panelDrafts'];
     _panelDrafts = rawDrafts is List
         ? rawDrafts
-            .whereType<Map>()
-            .map((e) => Map<String, dynamic>.from(e))
-            .toList()
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList()
         : const [];
   }
 
@@ -89,9 +90,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     final raw = (draft['handleProfile'] ?? '').toString().trim();
     if (raw.isNotEmpty) return raw;
     final idx = draft['handleProfileIndex'];
-    if (idx is int &&
-        idx >= 0 &&
-        idx < _handleProfileLabels.length) {
+    if (idx is int && idx >= 0 && idx < _handleProfileLabels.length) {
       return _handleProfileLabels[idx];
     }
     return '-';
@@ -217,80 +216,6 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     );
   }
 
-  Widget _buildHeroBackground(ResponsivePageData data) {
-    final heroImageHeight = data.sy(286).clamp(252.0, 298.0);
-    final bottomFadeHeight = data.sy(112).clamp(96.0, 118.0);
-    return Stack(
-      children: [
-        const Positioned.fill(child: ColoredBox(color: Color(0xFFF0F5F3))),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
-          height: heroImageHeight,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-                stream: FirebaseFirestore.instance
-                    .collection('app_config')
-                    .doc('home_owner_categories')
-                    .snapshots(),
-                builder: (context, snapshot) {
-                  final data = snapshot.data?.data();
-                  final url = (data?['app_pictures']?['homeowner']
-                              ?['aluminum_panel_header_image']?['imageUrl'])
-                          as String? ??
-                      '';
-                  if (url.trim().isNotEmpty) {
-                    return Image.network(
-                      url,
-                      fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Image.asset(
-                        'assets/images/home_owner_header_bg.png',
-                        fit: BoxFit.cover,
-                      ),
-                    );
-                  }
-                  return Image.asset(
-                    'assets/images/home_owner_header_bg.png',
-                    fit: BoxFit.cover,
-                  );
-                },
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [Color(0xFF000000), Color(0x00000000)],
-                    stops: [0.0, 1.0],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: heroImageHeight - bottomFadeHeight,
-          height: bottomFadeHeight,
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x00F0F5F3), Color(0xFFF0F5F3)],
-                stops: [0.0, 0.55],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildTopBar(ResponsivePageData data) {
     return SizedBox(
       height: data.sy(32).clamp(30.0, 36.0),
@@ -370,8 +295,10 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   Widget _buildFigmaSummaryCardLive(ResponsivePageData data) {
     final lengthFt = _parseDimension(_lengthText);
     final heightFt = _parseDimension(_heightText);
-    final perPanelAreaSqFt =
-        MaterialPricingDoc.rectAreaSqFtFromFeet(lengthFt, heightFt);
+    final perPanelAreaSqFt = MaterialPricingDoc.rectAreaSqFtFromFeet(
+      lengthFt,
+      heightFt,
+    );
     final totalAreaSqFt = perPanelAreaSqFt * _panelCount;
 
     return StreamBuilder<MaterialPricingDoc>(
@@ -467,9 +394,13 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       return Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Expanded(child: labelValue(label: leftLabel, value: leftValue)),
+          Expanded(
+            child: labelValue(label: leftLabel, value: leftValue),
+          ),
           SizedBox(width: data.sx(16)),
-          Expanded(child: labelValue(label: rightLabel, value: rightValue)),
+          Expanded(
+            child: labelValue(label: rightLabel, value: rightValue),
+          ),
         ],
       );
     }
@@ -562,7 +493,11 @@ class _HomeOwnerAluminumPanelsSummaryPageState
             ],
           ),
           SizedBox(height: data.sy(14)),
-          Container(width: double.infinity, height: 1, color: const Color(0x80FFFFFF)),
+          Container(
+            width: double.infinity,
+            height: 1,
+            color: const Color(0x80FFFFFF),
+          ),
           SizedBox(height: data.sy(16)),
           twoColRow(
             leftLabel: 'Panels',
@@ -877,14 +812,14 @@ class _HomeOwnerAluminumPanelsSummaryPageState
         },
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Posted in marketplace.')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Posted in marketplace.')));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to post: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to post: $e')));
     }
   }
 }

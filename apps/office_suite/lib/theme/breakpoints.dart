@@ -17,9 +17,12 @@ class AppBreakpoints {
   static ScreenTier of(BuildContext context) =>
       fromWidth(MediaQuery.of(context).size.width);
 
-  static bool isCompact(BuildContext context) => of(context) == ScreenTier.compact;
-  static bool isMedium(BuildContext context) => of(context) == ScreenTier.medium;
-  static bool isExpanded(BuildContext context) => of(context) == ScreenTier.expanded;
+  static bool isCompact(BuildContext context) =>
+      of(context) == ScreenTier.compact;
+  static bool isMedium(BuildContext context) =>
+      of(context) == ScreenTier.medium;
+  static bool isExpanded(BuildContext context) =>
+      of(context) == ScreenTier.expanded;
 }
 
 double adaptivePagePadding(BuildContext context) {

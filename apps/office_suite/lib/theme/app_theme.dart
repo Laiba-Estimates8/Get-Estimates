@@ -30,20 +30,20 @@ abstract class AppColors {
   static const errorSurface = Color(0xFFFEE2E2);
 
   // Dashboard accent palette (matching reference color variety)
-  static const chartBlue   = Color(0xFF3B82F6);
+  static const chartBlue = Color(0xFF3B82F6);
   static const chartPurple = Color(0xFF8B5CF6);
   static const chartOrange = Color(0xFFF59E0B);
-  static const chartTeal   = Color(0xFF14B8A6);
-  static const chartPink   = Color(0xFFEC4899);
+  static const chartTeal = Color(0xFF14B8A6);
+  static const chartPink = Color(0xFFEC4899);
 
   // Lead status
-  static const statusNew        = Color(0xFF64748B);
-  static const statusAssigned   = Color(0xFF3B82F6);
+  static const statusNew = Color(0xFF64748B);
+  static const statusAssigned = Color(0xFF3B82F6);
   static const statusInterested = Color(0xFFF59E0B);
-  static const statusVetting    = Color(0xFF8B5CF6);
-  static const statusBidSent    = Color(0xFF14B8A6);
-  static const statusApproved   = Color(0xFF16A34A);
-  static const statusRejected   = Color(0xFFDC2626);
+  static const statusVetting = Color(0xFF8B5CF6);
+  static const statusBidSent = Color(0xFF14B8A6);
+  static const statusApproved = Color(0xFF16A34A);
+  static const statusRejected = Color(0xFFDC2626);
 }
 
 /// ─── Typography ──────────────────────────────────────────────────────────────
@@ -220,8 +220,7 @@ class AppTheme {
           borderSide: const BorderSide(color: AppColors.error),
         ),
         labelStyle: AppText.bodySmall,
-        hintStyle:
-            AppText.bodySmall.copyWith(color: AppColors.textHint),
+        hintStyle: AppText.bodySmall.copyWith(color: AppColors.textHint),
       ),
 
       // Buttons
@@ -230,34 +229,29 @@ class AppTheme {
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
           elevation: 0,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10)),
-          padding:
-              const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
-          textStyle: const TextStyle(
-              fontSize: 14, fontWeight: FontWeight.w600),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
+          textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
         ),
       ),
       filledButtonTheme: FilledButtonThemeData(
         style: FilledButton.styleFrom(
           backgroundColor: AppColors.primary,
           foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10)),
-          padding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-          textStyle: const TextStyle(
-              fontSize: 13, fontWeight: FontWeight.w600),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          textStyle: const TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
         ),
       ),
       outlinedButtonTheme: OutlinedButtonThemeData(
         style: OutlinedButton.styleFrom(
           foregroundColor: AppColors.primary,
           side: const BorderSide(color: AppColors.border),
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10)),
-          padding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         ),
       ),
 
@@ -266,8 +260,7 @@ class AppTheme {
         backgroundColor: AppColors.background,
         labelStyle: AppText.bodySmall,
         side: const BorderSide(color: AppColors.border),
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(20)),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
       ),
 

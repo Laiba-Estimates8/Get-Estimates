@@ -22,7 +22,8 @@ class TicketsScreen extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           }
           final docs = snapshot.data!.docs;
-          final tickets = docs.map((d) => TicketModel.fromFirestore(d)).toList();
+          final tickets =
+              docs.map((d) => TicketModel.fromFirestore(d)).toList();
 
           if (tickets.isEmpty) {
             return Center(
@@ -31,7 +32,8 @@ class TicketsScreen extends StatelessWidget {
                 children: [
                   Icon(Icons.support_agent, size: 64, color: Colors.grey[400]),
                   const SizedBox(height: 16),
-                  Text('No tickets yet', style: TextStyle(fontSize: 18, color: Colors.grey[600])),
+                  Text('No tickets yet',
+                      style: TextStyle(fontSize: 18, color: Colors.grey[600])),
                 ],
               ),
             );
@@ -47,10 +49,12 @@ class TicketsScreen extends StatelessWidget {
                 child: ListTile(
                   leading: CircleAvatar(
                     backgroundColor: _statusColor(ticket.status),
-                    child: Icon(Icons.support_agent, color: Colors.white, size: 20),
+                    child: Icon(Icons.support_agent,
+                        color: Colors.white, size: 20),
                   ),
                   title: Text(ticket.subject),
-                  subtitle: Text('${ticket.status} • ${ticket.messages.length} messages'),
+                  subtitle: Text(
+                      '${ticket.status} • ${ticket.messages.length} messages'),
                   trailing: const Icon(Icons.chevron_right),
                   onTap: () => _showDetails(context, ticket),
                 ),
@@ -94,7 +98,8 @@ class TicketsScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(ticket.subject, style: Theme.of(context).textTheme.titleLarge),
+                Text(ticket.subject,
+                    style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 Text('Status: ${ticket.status}'),
                 Text('Messages: ${ticket.messages.length}'),
@@ -114,10 +119,12 @@ class TicketsScreen extends StatelessWidget {
         title: const Text('Create Ticket'),
         content: TextField(
           controller: subjectController,
-          decoration: const InputDecoration(labelText: 'Subject', hintText: 'Enter ticket subject'),
+          decoration: const InputDecoration(
+              labelText: 'Subject', hintText: 'Enter ticket subject'),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           FilledButton(
             onPressed: () async {
               if (subjectController.text.trim().isEmpty) return;
@@ -132,7 +139,8 @@ class TicketsScreen extends StatelessWidget {
               await TicketsService().createTicket(ticket);
               if (context.mounted) {
                 Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Ticket created')));
+                ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(content: Text('Ticket created')));
               }
             },
             child: const Text('Create'),

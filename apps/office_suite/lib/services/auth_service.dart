@@ -206,7 +206,8 @@ class AuthService {
   }) {
     if (!kDebugMode) return false;
     final code = e.code;
-    final shouldRetryOnCode = code == 'user-not-found' || code == 'invalid-credential';
+    final shouldRetryOnCode =
+        code == 'user-not-found' || code == 'invalid-credential';
     if (!shouldRetryOnCode) return false;
     final normalizedEmail = email.trim().toLowerCase();
     if (!normalizedEmail.endsWith('@crm.pk')) return false;

@@ -76,8 +76,8 @@ class _FabricatorAluminumPanelsPageState
         final contentStartAtOverlay = heroHeight * 0.62;
         final topBarTop = data.sy(59);
         final topBarH = data.sy(32).clamp(30.0, 36.0);
-        final panelTabsTopSpacer =
-            (contentStartAtOverlay - topBarTop - topBarH).clamp(0.0, 9999.0);
+        final panelTabsTopSpacer = (contentStartAtOverlay - topBarTop - topBarH)
+            .clamp(0.0, 9999.0);
         final responsiveNavSpacer = (data.height * 0.24).clamp(130.0, 210.0);
         return Stack(
           children: [
@@ -94,9 +94,7 @@ class _FabricatorAluminumPanelsPageState
             ),
             Positioned(left: 0, right: 0, top: 0, child: _buildHero(data)),
             SingleChildScrollView(
-              padding: EdgeInsets.only(
-                bottom: totalFooterHeight + data.sy(20),
-              ),
+              padding: EdgeInsets.only(bottom: totalFooterHeight + data.sy(20)),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
@@ -157,9 +155,7 @@ class _FabricatorAluminumPanelsPageState
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const Positioned.fill(
-            child: ColoredBox(color: Color(0xFFF0F5F3)),
-          ),
+          const Positioned.fill(child: ColoredBox(color: Color(0xFFF0F5F3))),
           Positioned(
             left: 0,
             right: 0,

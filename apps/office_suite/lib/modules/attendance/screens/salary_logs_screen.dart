@@ -32,7 +32,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
 
   bool _isCommissionRole(String role) {
     final key = role.trim().toLowerCase();
-    return key == 'mag' || key == 'magmanager' || key == 'salesmanager' || key == 'fse';
+    return key == 'mag' ||
+        key == 'magmanager' ||
+        key == 'salesmanager' ||
+        key == 'fse';
   }
 
   String _roleKey(String role) {
@@ -105,7 +108,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
     final usersStream = _db.collection('users').snapshots();
     final attendanceStream = _db
         .collection('attendance')
-        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(_startOfMonth))
+        .where('checkIn',
+            isGreaterThanOrEqualTo: Timestamp.fromDate(_startOfMonth))
         .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(_endOfMonth))
         .snapshots();
     final salaryLogsStream = _db
@@ -143,7 +147,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
               return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: attendanceStream,
                 builder: (context, attendanceSnap) {
-                  if (attendanceSnap.connectionState == ConnectionState.waiting) {
+                  if (attendanceSnap.connectionState ==
+                      ConnectionState.waiting) {
                     return const _LoadingCard();
                   }
                   if (attendanceSnap.hasError) {
@@ -154,7 +159,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                   return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                     stream: officeTimingStream,
                     builder: (context, officeSnap) {
-                      if (officeSnap.connectionState == ConnectionState.waiting) {
+                      if (officeSnap.connectionState ==
+                          ConnectionState.waiting) {
                         return const _LoadingCard();
                       }
                       if (officeSnap.hasError) {
@@ -169,11 +175,13 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                       return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                         stream: salaryLogsStream,
                         builder: (context, logsSnap) {
-                          if (logsSnap.connectionState == ConnectionState.waiting) {
+                          if (logsSnap.connectionState ==
+                              ConnectionState.waiting) {
                             return const _LoadingCard();
                           }
                           if (logsSnap.hasError) {
-                            return _ErrorCard(message: logsSnap.error.toString());
+                            return _ErrorCard(
+                                message: logsSnap.error.toString());
                           }
 
                           final logs = logsSnap.data?.docs ?? const [];
@@ -201,10 +209,14 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                             return (data['isActive'] as bool?) ?? true;
                           }).toList()
                             ..sort((a, b) {
-                              final an = (a.data()['name'] ?? a.data()['fullName'] ?? '')
+                              final an = (a.data()['name'] ??
+                                      a.data()['fullName'] ??
+                                      '')
                                   .toString()
                                   .toLowerCase();
-                              final bn = (b.data()['name'] ?? b.data()['fullName'] ?? '')
+                              final bn = (b.data()['name'] ??
+                                      b.data()['fullName'] ??
+                                      '')
                                   .toString()
                                   .toLowerCase();
                               return an.compareTo(bn);
@@ -263,40 +275,58 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                         DataColumn(label: Text('Salary')),
                                         DataColumn(label: Text('Commission')),
                                         DataColumn(label: Text('Late Fees')),
-                                        DataColumn(label: Text('Absent Deduction')),
+                                        DataColumn(
+                                            label: Text('Absent Deduction')),
                                         DataColumn(label: Text('Net')),
                                         DataColumn(label: Text('Action')),
                                       ],
                                       rows: rows.map((u) {
                                         final user = u.data();
                                         final userId = u.id;
-                                        final role = (user['role'] ?? '').toString();
+                                        final role =
+                                            (user['role'] ?? '').toString();
                                         final roleTiming =
-                                            officeByRole[_roleKey(role)] ?? const {};
+                                            officeByRole[_roleKey(role)] ??
+                                                const {};
                                         final startHour =
-                                            (roleTiming['startHour'] as num?)?.toInt() ?? 9;
+                                            (roleTiming['startHour'] as num?)
+                                                    ?.toInt() ??
+                                                9;
                                         final startMinute =
-                                            (roleTiming['startMinute'] as num?)?.toInt() ?? 0;
+                                            (roleTiming['startMinute'] as num?)
+                                                    ?.toInt() ??
+                                                0;
                                         final graceMinutes =
-                                            (roleTiming['graceMinutes'] as num?)?.toInt() ??
-                                                (roleTiming['lateGraceMinutes'] as num?)?.toInt() ??
+                                            (roleTiming['graceMinutes'] as num?)
+                                                    ?.toInt() ??
+                                                (roleTiming['lateGraceMinutes']
+                                                        as num?)
+                                                    ?.toInt() ??
                                                 15;
                                         final lateFeePerDay =
-                                            (roleTiming['lateFeePerDay'] as num?)?.toDouble() ??
+                                            (roleTiming['lateFeePerDay']
+                                                        as num?)
+                                                    ?.toDouble() ??
                                                 100.0;
-                                        final canHaveCommission = _isCommissionRole(role);
+                                        final canHaveCommission =
+                                            _isCommissionRole(role);
                                         final attendance =
-                                            attendanceByUser[userId] ?? const [];
+                                            attendanceByUser[userId] ??
+                                                const [];
 
                                         var presentCount = 0;
                                         var absentCount = 0;
                                         var lateCount = 0;
                                         for (final item in attendance) {
-                                          final status = (item['status'] ?? '').toString();
-                                          final ts = item['checkIn'] as Timestamp?;
+                                          final status =
+                                              (item['status'] ?? '').toString();
+                                          final ts =
+                                              item['checkIn'] as Timestamp?;
                                           final checkIn = ts?.toDate();
-                                          if (status == AttendanceStatus.present ||
-                                              status == AttendanceStatus.onDuty) {
+                                          if (status ==
+                                                  AttendanceStatus.present ||
+                                              status ==
+                                                  AttendanceStatus.onDuty) {
                                             presentCount++;
                                             if (checkIn != null &&
                                                 _isLate(
@@ -307,21 +337,24 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                                 )) {
                                               lateCount++;
                                             }
-                                          } else if (status == AttendanceStatus.absent) {
+                                          } else if (status ==
+                                              AttendanceStatus.absent) {
                                             absentCount++;
                                           }
                                         }
 
-                                        final log = logsByUserId[userId] ?? const {};
+                                        final log =
+                                            logsByUserId[userId] ?? const {};
                                         final salary = _num(log['salary']) > 0
                                             ? _num(log['salary'])
                                             : _num(user['baseSalary']);
                                         final commission = canHaveCommission
                                             ? _num(log['commission'])
                                             : 0.0;
-                                        final lateFee = log.containsKey('lateFee')
-                                            ? _num(log['lateFee'])
-                                            : lateCount * lateFeePerDay;
+                                        final lateFee =
+                                            log.containsKey('lateFee')
+                                                ? _num(log['lateFee'])
+                                                : lateCount * lateFeePerDay;
                                         final absentDeduction =
                                             _num(log['absentDeduction']) > 0
                                                 ? _num(log['absentDeduction'])
@@ -342,22 +375,28 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                         return DataRow(
                                           cells: [
                                             DataCell(Text(name)),
-                                            DataCell(Text(role.isEmpty ? '-' : role)),
+                                            DataCell(Text(
+                                                role.isEmpty ? '-' : role)),
                                             DataCell(Text('$presentCount')),
                                             DataCell(Text('$absentCount')),
                                             DataCell(Text('$lateCount')),
                                             DataCell(Text(money(salary))),
-                                            DataCell(Text(
-                                                canHaveCommission ? money(commission) : '-')),
+                                            DataCell(Text(canHaveCommission
+                                                ? money(commission)
+                                                : '-')),
                                             DataCell(Text(money(lateFee))),
-                                            DataCell(Text(money(absentDeduction))),
+                                            DataCell(
+                                                Text(money(absentDeduction))),
                                             DataCell(Text(money(netPay))),
                                             DataCell(
                                               _canEdit
                                                   ? IconButton(
-                                                      tooltip: 'Edit salary log',
-                                                      icon: const Icon(Icons.edit_outlined),
-                                                      onPressed: () => _openEditDialog(
+                                                      tooltip:
+                                                          'Edit salary log',
+                                                      icon: const Icon(
+                                                          Icons.edit_outlined),
+                                                      onPressed: () =>
+                                                          _openEditDialog(
                                                         userId: userId,
                                                         userName: name,
                                                         monthKey: _monthKey,
@@ -365,10 +404,12 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                                         salary: salary,
                                                         commission: commission,
                                                         lateFee: lateFee,
-                                                        absentDeduction: absentDeduction,
+                                                        absentDeduction:
+                                                            absentDeduction,
                                                         canEditCommission:
                                                             canHaveCommission,
-                                                        attendanceForMonth: attendance,
+                                                        attendanceForMonth:
+                                                            attendance,
                                                       ),
                                                     )
                                                   : const SizedBox.shrink(),
@@ -408,9 +449,11 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
     required List<Map<String, dynamic>> attendanceForMonth,
   }) async {
     final salaryCtrl = TextEditingController(text: salary.toStringAsFixed(0));
-    final commissionCtrl = TextEditingController(text: commission.toStringAsFixed(0));
+    final commissionCtrl =
+        TextEditingController(text: commission.toStringAsFixed(0));
     final lateFeeCtrl = TextEditingController(text: lateFee.toStringAsFixed(0));
-    final absentCtrl = TextEditingController(text: absentDeduction.toStringAsFixed(0));
+    final absentCtrl =
+        TextEditingController(text: absentDeduction.toStringAsFixed(0));
     final formKey = GlobalKey<FormState>();
     final monthDays = DateTime(_month.year, _month.month + 1, 0).day;
     final originalDayStatus = <int, String>{};
@@ -453,7 +496,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                         children: [
                           Text(
                             'Set attendance for ${day.toString().padLeft(2, '0')}/${_month.month.toString().padLeft(2, '0')}/${_month.year}',
-                            style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+                            style: AppText.body
+                                .copyWith(fontWeight: FontWeight.w700),
                           ),
                           const SizedBox(height: 10),
                           Wrap(
@@ -518,12 +562,14 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                         _numField(controller: salaryCtrl, label: 'Salary'),
                         const SizedBox(height: 10),
                         if (canEditCommission) ...[
-                          _numField(controller: commissionCtrl, label: 'Commission'),
+                          _numField(
+                              controller: commissionCtrl, label: 'Commission'),
                           const SizedBox(height: 10),
                         ],
                         _numField(controller: lateFeeCtrl, label: 'Late Fees'),
                         const SizedBox(height: 10),
-                        _numField(controller: absentCtrl, label: 'Absent Deduction'),
+                        _numField(
+                            controller: absentCtrl, label: 'Absent Deduction'),
                         const SizedBox(height: 14),
                         Container(
                           width: double.infinity,
@@ -538,16 +584,18 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                             children: [
                               Text(
                                 'Attendance Edit (Full Month Calendar)',
-                                style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+                                style: AppText.body
+                                    .copyWith(fontWeight: FontWeight.w700),
                               ),
                               const SizedBox(height: 8),
                               Row(
-                                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                                mainAxisAlignment:
+                                    MainAxisAlignment.spaceBetween,
                                 children: [
                                   Text(
                                     _monthLabel(_month),
-                                    style: AppText.bodySmall.copyWith(
-                                        fontWeight: FontWeight.w700),
+                                    style: AppText.bodySmall
+                                        .copyWith(fontWeight: FontWeight.w700),
                                   ),
                                   Text(
                                     'Tap any date to change status',
@@ -580,33 +628,44 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                       ? const Color(0xFF9E9E9E)
                                           .withValues(alpha: 0.25)
                                       : switch (st) {
-                                    AttendanceStatus.present =>
-                                      const Color(0xFF2E7D32).withValues(alpha: 0.2),
-                                    AttendanceStatus.absent =>
-                                      const Color(0xFFC62828).withValues(alpha: 0.2),
-                                    AttendanceStatus.leave =>
-                                      const Color(0xFF1565C0).withValues(alpha: 0.2),
-                                    _ => AppColors.surface,
-                                  };
+                                          AttendanceStatus.present =>
+                                            const Color(0xFF2E7D32)
+                                                .withValues(alpha: 0.2),
+                                          AttendanceStatus.absent =>
+                                            const Color(0xFFC62828)
+                                                .withValues(alpha: 0.2),
+                                          AttendanceStatus.leave =>
+                                            const Color(0xFF1565C0)
+                                                .withValues(alpha: 0.2),
+                                          _ => AppColors.surface,
+                                        };
                                   final border = isOffDay
                                       ? const Color(0xFF9E9E9E)
                                       : switch (st) {
-                                    AttendanceStatus.present => const Color(0xFF2E7D32),
-                                    AttendanceStatus.absent => const Color(0xFFC62828),
-                                    AttendanceStatus.leave => const Color(0xFF1565C0),
-                                    _ => AppColors.border,
-                                  };
+                                          AttendanceStatus.present =>
+                                            const Color(0xFF2E7D32),
+                                          AttendanceStatus.absent =>
+                                            const Color(0xFFC62828),
+                                          AttendanceStatus.leave =>
+                                            const Color(0xFF1565C0),
+                                          _ => AppColors.border,
+                                        };
                                   final text = isOffDay
                                       ? const Color(0xFF616161)
                                       : switch (st) {
-                                    AttendanceStatus.present => const Color(0xFF2E7D32),
-                                    AttendanceStatus.absent => const Color(0xFFC62828),
-                                    AttendanceStatus.leave => const Color(0xFF1565C0),
-                                    _ => AppColors.textSecondary,
-                                  };
+                                          AttendanceStatus.present =>
+                                            const Color(0xFF2E7D32),
+                                          AttendanceStatus.absent =>
+                                            const Color(0xFFC62828),
+                                          AttendanceStatus.leave =>
+                                            const Color(0xFF1565C0),
+                                          _ => AppColors.textSecondary,
+                                        };
                                   return InkWell(
                                     borderRadius: BorderRadius.circular(8),
-                                    onTap: isOffDay ? null : () => pickStatusForDay(day),
+                                    onTap: isOffDay
+                                        ? null
+                                        : () => pickStatusForDay(day),
                                     child: Container(
                                       decoration: BoxDecoration(
                                         color: bg,
@@ -630,10 +689,17 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                 spacing: 12,
                                 runSpacing: 4,
                                 children: const [
-                                  _LegendItem(label: 'Off Day', color: Color(0xFF9E9E9E)),
-                                  _LegendItem(label: 'Present', color: Color(0xFF2E7D32)),
-                                  _LegendItem(label: 'Absent', color: Color(0xFFC62828)),
-                                  _LegendItem(label: 'Leave', color: Color(0xFF1565C0)),
+                                  _LegendItem(
+                                      label: 'Off Day',
+                                      color: Color(0xFF9E9E9E)),
+                                  _LegendItem(
+                                      label: 'Present',
+                                      color: Color(0xFF2E7D32)),
+                                  _LegendItem(
+                                      label: 'Absent',
+                                      color: Color(0xFFC62828)),
+                                  _LegendItem(
+                                      label: 'Leave', color: Color(0xFF1565C0)),
                                 ],
                               ),
                               const SizedBox(height: 6),
@@ -690,7 +756,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                     if (!ctx.mounted || !mounted) return;
                     Navigator.of(ctx).pop();
                     ScaffoldMessenger.of(context).showSnackBar(
-                      const SnackBar(content: Text('Salary log and attendance updated')),
+                      const SnackBar(
+                          content: Text('Salary log and attendance updated')),
                     );
                   },
                   child: const Text('Save'),
@@ -718,10 +785,12 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
         .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(dayEnd))
         .get();
 
-    final timingDoc = await _db.collection('office_timing').doc(_roleKey(role)).get();
+    final timingDoc =
+        await _db.collection('office_timing').doc(_roleKey(role)).get();
     var timing = timingDoc.data() ?? <String, dynamic>{};
     if (timing.isEmpty) {
-      final fallback = await _db.collection('office_timing').doc('general').get();
+      final fallback =
+          await _db.collection('office_timing').doc('general').get();
       timing = fallback.data() ?? <String, dynamic>{};
     }
     final startHour = (timing['startHour'] as num?)?.toInt() ?? 9;
@@ -732,10 +801,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
     Timestamp checkInTs;
     Timestamp? checkOutTs;
     if (status == AttendanceStatus.present) {
-      final checkIn = DateTime(
-          date.year, date.month, date.day, startHour, startMinute);
-      final checkOut = DateTime(
-          date.year, date.month, date.day, endHour, endMinute);
+      final checkIn =
+          DateTime(date.year, date.month, date.day, startHour, startMinute);
+      final checkOut =
+          DateTime(date.year, date.month, date.day, endHour, endMinute);
       checkInTs = Timestamp.fromDate(checkIn);
       checkOutTs = Timestamp.fromDate(checkOut);
     } else {
@@ -783,7 +852,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
     return TextFormField(
       controller: controller,
       keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      decoration: InputDecoration(labelText: label, border: const OutlineInputBorder()),
+      decoration:
+          InputDecoration(labelText: label, border: const OutlineInputBorder()),
       validator: (v) {
         if ((v ?? '').trim().isEmpty) return 'Required';
         final parsed = double.tryParse(v!.trim());

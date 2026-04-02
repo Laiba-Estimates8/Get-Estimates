@@ -122,13 +122,14 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
       _healthPathCtrl.text = (data['healthPath'] as String?) ?? '/health';
       _websocketUrlCtrl.text = (data['websocketUrl'] as String?) ?? '';
       _webhookSecretCtrl.text = (data['webhookSecret'] as String?) ?? '';
-      final headers = (data['customHeaders'] as Map?)?.cast<String, dynamic>() ??
-          <String, dynamic>{};
+      final headers =
+          (data['customHeaders'] as Map?)?.cast<String, dynamic>() ??
+              <String, dynamic>{};
       _headersCtrl.text =
           headers.entries.map((e) => '${e.key}: ${e.value}').join('\n');
 
-      final endpoints =
-          (data['endpoints'] as Map?)?.cast<String, dynamic>() ?? <String, dynamic>{};
+      final endpoints = (data['endpoints'] as Map?)?.cast<String, dynamic>() ??
+          <String, dynamic>{};
       for (final key in template.endpointLabels.keys) {
         _endpointCtrls.putIfAbsent(key, () => TextEditingController());
         _endpointCtrls[key]!.text = (endpoints[key] as String?) ?? '';
@@ -189,8 +190,7 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
   String _joinUrl(String base, String path) {
     final cleanBase = base.trim().replaceAll(RegExp(r'/$'), '');
     final cleanPath = path.trim().isEmpty ? '/health' : path.trim();
-    final fixedPath =
-        cleanPath.startsWith('/') ? cleanPath : '/$cleanPath';
+    final fixedPath = cleanPath.startsWith('/') ? cleanPath : '/$cleanPath';
     return '$cleanBase$fixedPath';
   }
 
@@ -327,7 +327,8 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
                       ),
                       Text(template.description, style: AppText.bodySmall),
                       const SizedBox(height: 12),
-                      _textField(_baseUrlCtrl, 'Base URL', hint: 'https://api.example.com'),
+                      _textField(_baseUrlCtrl, 'Base URL',
+                          hint: 'https://api.example.com'),
                       const SizedBox(height: 10),
                       Row(
                         children: [
@@ -339,19 +340,24 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
                               ),
                               items: const [
                                 DropdownMenuItem(
-                                    value: 'bearer', child: Text('Bearer Token')),
+                                    value: 'bearer',
+                                    child: Text('Bearer Token')),
                                 DropdownMenuItem(
                                     value: 'apiKey', child: Text('API Key')),
-                                DropdownMenuItem(value: 'none', child: Text('None')),
+                                DropdownMenuItem(
+                                    value: 'none', child: Text('None')),
                               ],
-                              onChanged: (v) => setState(() => _authType = v ?? 'none'),
+                              onChanged: (v) =>
+                                  setState(() => _authType = v ?? 'none'),
                             ),
                           ),
                           const SizedBox(width: 10),
                           Expanded(
                             child: _textField(
                               _authValueCtrl,
-                              _authType == 'apiKey' ? 'API Key' : 'Bearer Token',
+                              _authType == 'apiKey'
+                                  ? 'API Key'
+                                  : 'Bearer Token',
                               obscure: true,
                             ),
                           ),
@@ -387,9 +393,11 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
                                 labelText: 'Realtime Mode',
                               ),
                               items: const [
-                                DropdownMenuItem(value: 'none', child: Text('None')),
                                 DropdownMenuItem(
-                                    value: 'websocket', child: Text('WebSocket')),
+                                    value: 'none', child: Text('None')),
+                                DropdownMenuItem(
+                                    value: 'websocket',
+                                    child: Text('WebSocket')),
                                 DropdownMenuItem(
                                     value: 'webhook', child: Text('Webhook')),
                               ],
@@ -452,7 +460,8 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
                                     ),
                                   )
                                 : const Icon(Icons.save_outlined),
-                            label: Text(_saving ? 'Saving...' : 'Save Connection'),
+                            label:
+                                Text(_saving ? 'Saving...' : 'Save Connection'),
                           ),
                           OutlinedButton.icon(
                             onPressed: _testing ? null : _testConnection,
@@ -460,10 +469,12 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
                                 ? const SizedBox(
                                     width: 14,
                                     height: 14,
-                                    child: CircularProgressIndicator(strokeWidth: 2),
+                                    child: CircularProgressIndicator(
+                                        strokeWidth: 2),
                                   )
                                 : const Icon(Icons.link_outlined),
-                            label: Text(_testing ? 'Testing...' : 'Test Connection'),
+                            label: Text(
+                                _testing ? 'Testing...' : 'Test Connection'),
                           ),
                         ],
                       ),
@@ -523,4 +534,3 @@ class _DeptTemplate {
   final String description;
   final Map<String, String> endpointLabels;
 }
-

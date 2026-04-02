@@ -87,8 +87,8 @@ class _TasksScreenState extends State<TasksScreen>
       }
       TasksScreen._queuedManagerStatus = null;
     }
-    _searchCtrl
-        .addListener(() => setState(() => _search = _searchCtrl.text.toLowerCase()));
+    _searchCtrl.addListener(
+        () => setState(() => _search = _searchCtrl.text.toLowerCase()));
     _loadAssignedKeys();
   }
 
@@ -108,7 +108,8 @@ class _TasksScreenState extends State<TasksScreen>
     addKey(uid);
     addKey(emailLocal);
     if (uid.isNotEmpty) {
-      final doc = await FirebaseFirestore.instance.collection('users').doc(uid).get();
+      final doc =
+          await FirebaseFirestore.instance.collection('users').doc(uid).get();
       final data = doc.data() ?? <String, dynamic>{};
       addKey(data['employeeId']?.toString());
       addKey(data['uid']?.toString());
@@ -159,8 +160,7 @@ class _TasksScreenState extends State<TasksScreen>
             unselectedLabelColor: AppColors.textSecondary,
             indicatorColor: AppColors.primary,
             indicatorWeight: 2,
-            labelStyle:
-                AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
+            labelStyle: AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
             tabs: _tabs.map((t) => Tab(text: t.label)).toList(),
           ),
         ),
@@ -178,8 +178,7 @@ class _TasksScreenState extends State<TasksScreen>
                     : c.maxWidth >= 560
                         ? 3
                         : 2;
-                final itemWidth =
-                    (c.maxWidth - ((columns - 1) * 8)) / columns;
+                final itemWidth = (c.maxWidth - ((columns - 1) * 8)) / columns;
 
                 return Wrap(
                   spacing: 8,
@@ -200,8 +199,9 @@ class _TasksScreenState extends State<TasksScreen>
                                 : Colors.transparent,
                             borderRadius: BorderRadius.circular(20),
                             border: Border.all(
-                              color:
-                                  selected ? _typeColor(type) : AppColors.border,
+                              color: selected
+                                  ? _typeColor(type)
+                                  : AppColors.border,
                               width: selected ? 1.5 : 1,
                             ),
                           ),
@@ -253,7 +253,8 @@ class _TasksScreenState extends State<TasksScreen>
               return _TaskList(
                 stream: _service.getTasksStream(assignedTo: assignedTo),
                 statusFilter: tab.status,
-                typeFilter: _isFSE ? null : (_typeFilter == 'All' ? null : _typeFilter),
+                typeFilter:
+                    _isFSE ? null : (_typeFilter == 'All' ? null : _typeFilter),
                 search: _search,
                 selectedDate: _selectedDate,
                 assignedToKeys: widget.filterByAssigned ? _assignedKeys : null,
@@ -321,7 +322,8 @@ class _TasksScreenState extends State<TasksScreen>
       lastDate: DateTime(now.year + 2),
     );
     if (picked == null) return;
-    setState(() => _selectedDate = DateTime(picked.year, picked.month, picked.day));
+    setState(
+        () => _selectedDate = DateTime(picked.year, picked.month, picked.day));
   }
 }
 
@@ -480,9 +482,8 @@ class _TaskList extends StatelessWidget {
           return Center(child: Text('Error: ${snap.error}'));
         }
 
-        var tasks = (snap.data?.docs ?? [])
-            .map(TaskModel.fromFirestore)
-            .toList();
+        var tasks =
+            (snap.data?.docs ?? []).map(TaskModel.fromFirestore).toList();
 
         if (assignedToKeys != null && assignedToKeys!.isNotEmpty) {
           tasks = tasks
@@ -565,8 +566,7 @@ class _TaskCard extends StatelessWidget {
               color: typeColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(_typeIcon(task.taskType),
-                color: typeColor, size: 20),
+            child: Icon(_typeIcon(task.taskType), color: typeColor, size: 20),
           ),
           const SizedBox(width: 14),
 
@@ -631,8 +631,7 @@ class _TaskCard extends StatelessWidget {
               ],
             ),
           ),
-          const Icon(Icons.chevron_right,
-              color: AppColors.textHint, size: 18),
+          const Icon(Icons.chevron_right, color: AppColors.textHint, size: 18),
         ],
       ),
     );
@@ -653,12 +652,10 @@ class _InfoRow extends StatelessWidget {
         children: [
           Icon(icon, size: 12, color: AppColors.textHint),
           const SizedBox(width: 5),
-          Text('$label: ',
-              style: AppText.label),
+          Text('$label: ', style: AppText.label),
           Expanded(
             child: Text(value,
-                style: AppText.bodySmall,
-                overflow: TextOverflow.ellipsis),
+                style: AppText.bodySmall, overflow: TextOverflow.ellipsis),
           ),
         ],
       ),
@@ -667,8 +664,7 @@ class _InfoRow extends StatelessWidget {
 }
 
 class _Badge extends StatelessWidget {
-  const _Badge(
-      {required this.icon, required this.label, required this.color});
+  const _Badge({required this.icon, required this.label, required this.color});
   final IconData icon;
   final String label;
   final Color color;
@@ -680,8 +676,7 @@ class _Badge extends StatelessWidget {
       children: [
         Icon(icon, size: 11, color: color),
         const SizedBox(width: 3),
-        Text(label,
-            style: AppText.label.copyWith(color: color)),
+        Text(label, style: AppText.label.copyWith(color: color)),
       ],
     );
   }
@@ -714,9 +709,7 @@ class _EmptyState extends StatelessWidget {
         children: [
           Icon(Icons.task_alt, size: 56, color: Colors.grey[300]),
           const SizedBox(height: 14),
-          Text(msg,
-              style: AppText.h3
-                  .copyWith(color: AppColors.textSecondary)),
+          Text(msg, style: AppText.h3.copyWith(color: AppColors.textSecondary)),
           if (isSalesManager &&
               !hasSearch &&
               statusFilter == null &&
@@ -814,9 +807,10 @@ class _AssignTaskSheetState extends State<_AssignTaskSheet> {
       final leadId = _leadIdCtrl.text.trim();
       final assigner = _auth.currentUser;
       final assignerEmail = assigner?.email?.trim();
-      final assignerName = (assignerEmail != null && assignerEmail.contains('@'))
-          ? assignerEmail.split('@').first
-          : (assignerEmail ?? widget.createdBy ?? 'Sales Manager');
+      final assignerName =
+          (assignerEmail != null && assignerEmail.contains('@'))
+              ? assignerEmail.split('@').first
+              : (assignerEmail ?? widget.createdBy ?? 'Sales Manager');
       await widget.service.createTask(TaskModel(
         id: '',
         leadId: leadId,
@@ -843,12 +837,12 @@ class _AssignTaskSheetState extends State<_AssignTaskSheet> {
         Navigator.pop(context);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-                'Task assigned to ${_selectedFseName ?? _selectedFseId}'),
+            content:
+                Text('Task assigned to ${_selectedFseName ?? _selectedFseId}'),
             backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         );
       }
@@ -856,8 +850,7 @@ class _AssignTaskSheetState extends State<_AssignTaskSheet> {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-              content: Text('Error: $e'),
-              backgroundColor: AppColors.error),
+              content: Text('Error: $e'), backgroundColor: AppColors.error),
         );
       }
     } finally {
@@ -901,8 +894,8 @@ class _AssignTaskSheetState extends State<_AssignTaskSheet> {
                   onTap: () => setState(() => _taskType = t),
                   child: AnimatedContainer(
                     duration: AppDuration.fast,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 8),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
                     decoration: BoxDecoration(
                       color: selected
                           ? color.withValues(alpha: 0.12)
@@ -922,12 +915,9 @@ class _AssignTaskSheetState extends State<_AssignTaskSheet> {
                         const SizedBox(width: 8),
                         Text(t,
                             style: AppText.body.copyWith(
-                              color: selected
-                                  ? color
-                                  : AppColors.textSecondary,
-                              fontWeight: selected
-                                  ? FontWeight.w700
-                                  : FontWeight.w400,
+                              color: selected ? color : AppColors.textSecondary,
+                              fontWeight:
+                                  selected ? FontWeight.w700 : FontWeight.w400,
                             )),
                       ],
                     ),
@@ -941,8 +931,7 @@ class _AssignTaskSheetState extends State<_AssignTaskSheet> {
             _SheetLabel('ASSIGN TO FSE'),
             const SizedBox(height: 8),
             if (_loadingFSE)
-              const Center(
-                  child: CircularProgressIndicator(strokeWidth: 2))
+              const Center(child: CircularProgressIndicator(strokeWidth: 2))
             else if (_fseUsers.isEmpty)
               Container(
                 padding: const EdgeInsets.all(12),
@@ -967,7 +956,7 @@ class _AssignTaskSheetState extends State<_AssignTaskSheet> {
                 ),
               )
             else
-              ...  _fseUsers.map((fse) {
+              ..._fseUsers.map((fse) {
                 final selected = _selectedFseId == fse['id'];
                 return GestureDetector(
                   onTap: () => setState(() {
@@ -985,9 +974,7 @@ class _AssignTaskSheetState extends State<_AssignTaskSheet> {
                           : AppColors.background,
                       borderRadius: BorderRadius.circular(10),
                       border: Border.all(
-                        color: selected
-                            ? AppColors.primary
-                            : AppColors.border,
+                        color: selected ? AppColors.primary : AppColors.border,
                         width: selected ? 1.5 : 1,
                       ),
                     ),
@@ -1012,8 +999,8 @@ class _AssignTaskSheetState extends State<_AssignTaskSheet> {
                             crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
                               Text(fse['name'] as String,
-                                  style: AppText.body.copyWith(
-                                      fontWeight: FontWeight.w600)),
+                                  style: AppText.body
+                                      .copyWith(fontWeight: FontWeight.w600)),
                               Text(fse['employeeId'] as String,
                                   style: AppText.label),
                             ],
@@ -1070,17 +1057,16 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
   bool _updating = false;
 
   String _assignedByDisplay(TaskModel task) {
-    final by = (task.assignedByName ??
-            task.assignedById ??
-            task.createdById ??
-            '')
-        .trim();
+    final by =
+        (task.assignedByName ?? task.assignedById ?? task.createdById ?? '')
+            .trim();
     return by.isEmpty ? '—' : by;
   }
 
   String _assignmentFlow(TaskModel task) {
     final from = _assignedByDisplay(task);
-    final to = task.assignedTo.trim().isEmpty ? 'Unassigned' : task.assignedTo.trim();
+    final to =
+        task.assignedTo.trim().isEmpty ? 'Unassigned' : task.assignedTo.trim();
     return '$from -> $to';
   }
 
@@ -1095,17 +1081,20 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
     setState(() => _updating = true);
     await widget.service.updateStatus(widget.task.id, s);
     final mappedLeadStatus = switch (s) {
-      TaskStatus.pending    => LeadStatus.assigned,
+      TaskStatus.pending => LeadStatus.assigned,
       TaskStatus.inProgress => LeadStatus.inProgress,
-      TaskStatus.completed  => LeadStatus.visitComplete,
-      _                     => null,
+      TaskStatus.completed => LeadStatus.visitComplete,
+      _ => null,
     };
     if (mappedLeadStatus != null && widget.task.leadId.isNotEmpty) {
       try {
         await _leadsService.updateStatus(widget.task.leadId, mappedLeadStatus);
       } catch (_) {}
     }
-    setState(() { _status = s; _updating = false; });
+    setState(() {
+      _status = s;
+      _updating = false;
+    });
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text('Status updated to $s'),
@@ -1119,7 +1108,10 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
   Future<void> _markGeoVerified() async {
     setState(() => _updating = true);
     await widget.service.verifyGeo(widget.task.id);
-    setState(() { _geoVerified = true; _updating = false; });
+    setState(() {
+      _geoVerified = true;
+      _updating = false;
+    });
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(const SnackBar(
         content: Text('GPS location verified'),
@@ -1177,8 +1169,7 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
                             value: s,
                             child: Row(children: [
                               CircleAvatar(
-                                  radius: 5,
-                                  backgroundColor: _statusColor(s)),
+                                  radius: 5, backgroundColor: _statusColor(s)),
                               const SizedBox(width: 10),
                               Text(s),
                             ]),
@@ -1221,8 +1212,7 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
                 icon: Icons.person_search_outlined),
           _DetailRow(
               label: 'Assigned To',
-              value:
-                  task.assignedTo.isEmpty ? 'Unassigned' : task.assignedTo,
+              value: task.assignedTo.isEmpty ? 'Unassigned' : task.assignedTo,
               icon: Icons.engineering_outlined),
           _DetailRow(
               label: 'Assigned By',
@@ -1240,9 +1230,8 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
               label: 'GPS Verified',
               value: task.geoVerified ? 'Yes ✓' : 'Not yet',
               icon: Icons.gps_fixed,
-              valueColor: task.geoVerified
-                  ? AppColors.success
-                  : AppColors.textHint),
+              valueColor:
+                  task.geoVerified ? AppColors.success : AppColors.textHint),
 
           const SizedBox(height: 8),
 
@@ -1314,8 +1303,7 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
                     Expanded(
                       child: Text(
                         'This task has been marked as completed.',
-                        style: AppText.body
-                            .copyWith(color: AppColors.success),
+                        style: AppText.body.copyWith(color: AppColors.success),
                       ),
                     ),
                   ],
@@ -1329,8 +1317,18 @@ class _TaskDetailSheetState extends State<_TaskDetailSheet> {
 
   String _fmtDate(DateTime dt) {
     final m = [
-      'Jan','Feb','Mar','Apr','May','Jun',
-      'Jul','Aug','Sep','Oct','Nov','Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
     ];
     return '${dt.day} ${m[dt.month - 1]} ${dt.year}';
   }
@@ -1360,18 +1358,18 @@ class _FSECompletionFormState extends State<_FSECompletionForm> {
   final _storage = StorageService();
 
   String _constructionStage = ConstructionStage.lentilInProcess;
-  bool _guardGift        = false;
-  bool _ownerGift        = false;
+  bool _guardGift = false;
+  bool _ownerGift = false;
   bool _meetingWithOwner = false;
-  bool _windowsRequired  = false;
+  bool _windowsRequired = false;
   String? _windowsType;
-  bool _gatesRequired    = false;
-  bool _panelsRequired   = false;
+  bool _gatesRequired = false;
+  bool _panelsRequired = false;
   DateTime? _reminderDate;
   final _notesCtrl = TextEditingController();
 
   // Attachments
-  final List<_AttachFile> _attachments    = [];
+  final List<_AttachFile> _attachments = [];
   _AttachFile? _quotationFile;
 
   bool _saving = false;
@@ -1394,9 +1392,7 @@ class _FSECompletionFormState extends State<_FSECompletionForm> {
       for (final f in result.files) {
         if (f.bytes != null) {
           _attachments.add(_AttachFile(
-              name: f.name,
-              bytes: f.bytes!,
-              mimeType: _guessMime(f.name)));
+              name: f.name, bytes: f.bytes!, mimeType: _guessMime(f.name)));
         }
       }
     });
@@ -1414,9 +1410,7 @@ class _FSECompletionFormState extends State<_FSECompletionForm> {
     if (f.bytes == null) return;
     setState(() {
       _quotationFile = _AttachFile(
-          name: f.name,
-          bytes: f.bytes!,
-          mimeType: _guessMime(f.name));
+          name: f.name, bytes: f.bytes!, mimeType: _guessMime(f.name));
     });
   }
 
@@ -1481,28 +1475,26 @@ class _FSECompletionFormState extends State<_FSECompletionForm> {
       }
 
       await widget.service.submitTaskCompletion(
-        taskId:           widget.taskId,
+        taskId: widget.taskId,
         constructionStage: _constructionStage,
-        guardGift:        _guardGift,
-        ownerGift:        _ownerGift,
+        guardGift: _guardGift,
+        ownerGift: _ownerGift,
         meetingWithOwner: _meetingWithOwner,
-        windowsRequired:  _windowsRequired,
-        windowsType:      _windowsRequired ? _windowsType : null,
-        gatesRequired:    _gatesRequired,
-        panelsRequired:   _panelsRequired,
-        reminderDate:     _reminderDate,
-        notes:            _notesCtrl.text.trim().isEmpty
-                              ? null
-                              : _notesCtrl.text.trim(),
-        attachmentUrls:   attachmentUrls,
-        quotationUrl:     quotationUrl,
+        windowsRequired: _windowsRequired,
+        windowsType: _windowsRequired ? _windowsType : null,
+        gatesRequired: _gatesRequired,
+        panelsRequired: _panelsRequired,
+        reminderDate: _reminderDate,
+        notes: _notesCtrl.text.trim().isEmpty ? null : _notesCtrl.text.trim(),
+        attachmentUrls: attachmentUrls,
+        quotationUrl: quotationUrl,
       );
 
       // Update lead status
       if (widget.leadId.isNotEmpty) {
         try {
-          await widget.leadsService.updateStatus(
-              widget.leadId, LeadStatus.visitComplete);
+          await widget.leadsService
+              .updateStatus(widget.leadId, LeadStatus.visitComplete);
         } catch (_) {}
       }
 
@@ -1522,8 +1514,7 @@ class _FSECompletionFormState extends State<_FSECompletionForm> {
 
   @override
   Widget build(BuildContext context) {
-    final isQuotation =
-        _constructionStage == ConstructionStage.quotationSent;
+    final isQuotation = _constructionStage == ConstructionStage.quotationSent;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1637,9 +1628,8 @@ class _FSECompletionFormState extends State<_FSECompletionForm> {
                             : Colors.transparent,
                         borderRadius: BorderRadius.circular(10),
                         border: Border.all(
-                          color: selected
-                              ? AppColors.primary
-                              : AppColors.border,
+                          color:
+                              selected ? AppColors.primary : AppColors.border,
                           width: selected ? 1.5 : 1,
                         ),
                       ),
@@ -1649,9 +1639,8 @@ class _FSECompletionFormState extends State<_FSECompletionForm> {
                           color: selected
                               ? AppColors.primary
                               : AppColors.textSecondary,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w400,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w400,
                         ),
                       ),
                     ),
@@ -1679,14 +1668,12 @@ class _FSECompletionFormState extends State<_FSECompletionForm> {
         const SizedBox(height: 16),
 
         // ── Reminder date ──────────────────────────────────────────────
-        _FormLabel(
-            icon: Icons.alarm_outlined, label: 'Follow-Up Reminder'),
+        _FormLabel(icon: Icons.alarm_outlined, label: 'Follow-Up Reminder'),
         const SizedBox(height: 8),
         GestureDetector(
           onTap: _pickReminder,
           child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
             decoration: BoxDecoration(
               border: Border.all(color: AppColors.border),
               borderRadius: BorderRadius.circular(12),
@@ -1735,8 +1722,7 @@ class _FSECompletionFormState extends State<_FSECompletionForm> {
         const SizedBox(height: 16),
 
         // ── Multiple attachments ───────────────────────────────────────
-        _FormLabel(
-            icon: Icons.attach_file_outlined, label: 'Attachments'),
+        _FormLabel(icon: Icons.attach_file_outlined, label: 'Attachments'),
         const SizedBox(height: 8),
         OutlinedButton.icon(
           onPressed: _pickAttachments,
@@ -1747,8 +1733,7 @@ class _FSECompletionFormState extends State<_FSECompletionForm> {
           const SizedBox(height: 8),
           ..._attachments.asMap().entries.map((e) => _AttachmentChip(
                 name: e.value.name,
-                onRemove: () =>
-                    setState(() => _attachments.removeAt(e.key)),
+                onRemove: () => setState(() => _attachments.removeAt(e.key)),
               )),
         ],
 
@@ -1840,9 +1825,7 @@ class _FSECompletionReadOnly extends StatelessWidget {
               value: DateFormat('dd MMM yyyy').format(task.reminderDate!)),
         if (task.notes != null && task.notes!.isNotEmpty)
           _ReadRow(
-              icon: Icons.notes_outlined,
-              label: 'Remarks',
-              value: task.notes!),
+              icon: Icons.notes_outlined, label: 'Remarks', value: task.notes!),
         if (task.quotationUrl != null) ...[
           const SizedBox(height: 4),
           _ReadRow(
@@ -1872,8 +1855,7 @@ class _FSECompletionReadOnly extends StatelessWidget {
                   color: AppColors.success, size: 18),
               const SizedBox(width: 8),
               Text('Task completed and submitted.',
-                  style:
-                      AppText.body.copyWith(color: AppColors.success)),
+                  style: AppText.body.copyWith(color: AppColors.success)),
             ],
           ),
         ),
@@ -1881,7 +1863,11 @@ class _FSECompletionReadOnly extends StatelessWidget {
     );
   }
 
-  String _yesNo(bool? v) => v == true ? 'Yes' : v == false ? 'No' : '—';
+  String _yesNo(bool? v) => v == true
+      ? 'Yes'
+      : v == false
+          ? 'No'
+          : '—';
 }
 
 class _ReadRow extends StatelessWidget {
@@ -1911,8 +1897,8 @@ class _ReadRow extends StatelessWidget {
           Expanded(
             child: Text(
               value,
-              style: AppText.body.copyWith(
-                  fontWeight: FontWeight.w600, color: valueColor),
+              style: AppText.body
+                  .copyWith(fontWeight: FontWeight.w600, color: valueColor),
             ),
           ),
         ],
@@ -1938,8 +1924,7 @@ class _FormLabel extends StatelessWidget {
         const SizedBox(width: 6),
         Text(label, style: AppText.label),
         if (required)
-          Text(' *',
-              style: AppText.label.copyWith(color: AppColors.error)),
+          Text(' *', style: AppText.label.copyWith(color: AppColors.error)),
       ],
     );
   }
@@ -1981,8 +1966,7 @@ class _ToggleRow extends StatelessWidget {
                     selectedColor: AppColors.success,
                     onTap: () => onChanged(true),
                     isLeft: true),
-                Container(
-                    width: 1, height: 32, color: AppColors.border),
+                Container(width: 1, height: 32, color: AppColors.border),
                 _SegButton(
                     label: 'No',
                     selected: !value,
@@ -2036,8 +2020,7 @@ class _SegButton extends StatelessWidget {
             label,
             style: TextStyle(
               fontSize: 12,
-              fontWeight:
-                  selected ? FontWeight.w700 : FontWeight.w400,
+              fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
               color: selected ? selectedColor : AppColors.textSecondary,
             ),
           ),
@@ -2100,15 +2083,13 @@ class _AttachmentChip extends StatelessWidget {
           Expanded(
             child: Text(
               name,
-              style: AppText.bodySmall
-                  .copyWith(color: AppColors.primary),
+              style: AppText.bodySmall.copyWith(color: AppColors.primary),
               overflow: TextOverflow.ellipsis,
             ),
           ),
           GestureDetector(
             onTap: onRemove,
-            child: const Icon(Icons.close,
-                size: 15, color: AppColors.textHint),
+            child: const Icon(Icons.close, size: 15, color: AppColors.textHint),
           ),
         ],
       ),
@@ -2119,9 +2100,7 @@ class _AttachmentChip extends StatelessWidget {
 /// Internal model for a picked file pending upload.
 class _AttachFile {
   _AttachFile(
-      {required this.name,
-      required this.bytes,
-      required this.mimeType});
+      {required this.name, required this.bytes, required this.mimeType});
   final String name;
   final Uint8List bytes;
   final String mimeType;
@@ -2180,8 +2159,7 @@ class _DetailRow extends StatelessWidget {
               children: [
                 Text(label, style: AppText.label),
                 const SizedBox(height: 2),
-                Text(value,
-                    style: AppText.body.copyWith(color: valueColor)),
+                Text(value, style: AppText.body.copyWith(color: valueColor)),
               ],
             ),
           ),
@@ -2240,37 +2218,49 @@ class _SheetLabel extends StatelessWidget {
   final String text;
 
   @override
-  Widget build(BuildContext context) =>
-      Text(text, style: AppText.label);
+  Widget build(BuildContext context) => Text(text, style: AppText.label);
 }
 
 // ── Type helpers ──────────────────────────────────────────────────────────────
 
 IconData _typeIcon(String type) {
   switch (type) {
-    case TaskType.siteVisit:     return Icons.location_on_outlined;
-    case TaskType.vetting:       return Icons.verified_user_outlined;
-    case TaskType.followUp:      return Icons.phone_callback_outlined;
-    case TaskType.fabricatorKyc: return Icons.factory_outlined;
-    default:                     return Icons.task_outlined;
+    case TaskType.siteVisit:
+      return Icons.location_on_outlined;
+    case TaskType.vetting:
+      return Icons.verified_user_outlined;
+    case TaskType.followUp:
+      return Icons.phone_callback_outlined;
+    case TaskType.fabricatorKyc:
+      return Icons.factory_outlined;
+    default:
+      return Icons.task_outlined;
   }
 }
 
 Color _typeColor(String type) {
   switch (type) {
-    case TaskType.siteVisit:     return const Color(0xFF1565C0); // blue
-    case TaskType.vetting:       return const Color(0xFF6A1B9A); // purple
-    case TaskType.followUp:      return const Color(0xFF00838F); // teal
-    case TaskType.fabricatorKyc: return const Color(0xFFE65100); // deep orange
-    default:                     return AppColors.textSecondary;
+    case TaskType.siteVisit:
+      return const Color(0xFF1565C0); // blue
+    case TaskType.vetting:
+      return const Color(0xFF6A1B9A); // purple
+    case TaskType.followUp:
+      return const Color(0xFF00838F); // teal
+    case TaskType.fabricatorKyc:
+      return const Color(0xFFE65100); // deep orange
+    default:
+      return AppColors.textSecondary;
   }
 }
 
 Color _statusColor(String status) {
   switch (status) {
-    case TaskStatus.inProgress: return AppColors.warning;
-    case TaskStatus.completed:  return AppColors.success;
-    default:                    return AppColors.textHint;
+    case TaskStatus.inProgress:
+      return AppColors.warning;
+    case TaskStatus.completed:
+      return AppColors.success;
+    default:
+      return AppColors.textHint;
   }
 }
 
@@ -2311,21 +2301,18 @@ class _AssignVettingFseButtonState extends State<_AssignVettingFseButton> {
     try {
       final snap = await FirebaseFirestore.instance.collection('users').get();
       if (mounted) {
-        final users = snap.docs
-            .where((d) {
-              final rk = _roleKey(d.data()['role'] as String?);
-              return rk == 'fse' || rk == 'vettingofficer';
-            })
-            .map((d) {
-              final rk = _roleKey(d.data()['role'] as String?);
-              return {
-                'id': d.id,
-                'name': (d.data()['name'] as String?) ?? 'Unknown',
-                'employeeId': (d.data()['employeeId'] as String?) ?? d.id,
-                'roleLabel': rk == 'vettingofficer' ? 'Vetting Officer' : 'FSE',
-              };
-            })
-            .toList();
+        final users = snap.docs.where((d) {
+          final rk = _roleKey(d.data()['role'] as String?);
+          return rk == 'fse' || rk == 'vettingofficer';
+        }).map((d) {
+          final rk = _roleKey(d.data()['role'] as String?);
+          return {
+            'id': d.id,
+            'name': (d.data()['name'] as String?) ?? 'Unknown',
+            'employeeId': (d.data()['employeeId'] as String?) ?? d.id,
+            'roleLabel': rk == 'vettingofficer' ? 'Vetting Officer' : 'FSE',
+          };
+        }).toList();
         users.sort((a, b) {
           final ra = a['roleLabel'] as String;
           final rb = b['roleLabel'] as String;
@@ -2348,9 +2335,10 @@ class _AssignVettingFseButtonState extends State<_AssignVettingFseButton> {
     try {
       final assigner = _auth.currentUser;
       final assignerEmail = assigner?.email?.trim();
-      final assignerName = (assignerEmail != null && assignerEmail.contains('@'))
-          ? assignerEmail.split('@').first
-          : (assignerEmail ?? assigner?.uid ?? 'Sales Manager');
+      final assignerName =
+          (assignerEmail != null && assignerEmail.contains('@'))
+              ? assignerEmail.split('@').first
+              : (assignerEmail ?? assigner?.uid ?? 'Sales Manager');
       await widget.service.assignTask(
         widget.task.id,
         _selectedId!,
@@ -2407,8 +2395,7 @@ class _AssignVettingFseButtonState extends State<_AssignVettingFseButton> {
               const SizedBox(width: 6),
               Text('Assign Vetting Officer / FSE',
                   style: AppText.bodySmall.copyWith(
-                      color: AppColors.warning,
-                      fontWeight: FontWeight.w700)),
+                      color: AppColors.warning, fontWeight: FontWeight.w700)),
             ],
           ),
           const SizedBox(height: 10),
@@ -2437,8 +2424,7 @@ class _AssignVettingFseButtonState extends State<_AssignVettingFseButton> {
                 .toList(),
             onChanged: (v) {
               if (v == null) return;
-              final user =
-                  _assignableUsers.firstWhere((u) => u['id'] == v);
+              final user = _assignableUsers.firstWhere((u) => u['id'] == v);
               setState(() {
                 _selectedId = v;
                 _selectedName = user['name'] as String?;
@@ -2496,17 +2482,16 @@ class _VettingInfoBanner extends StatelessWidget {
         children: [
           Row(
             children: [
-              const Icon(Icons.fact_check_outlined,
-                  size: 15, color: _color),
+              const Icon(Icons.fact_check_outlined, size: 15, color: _color),
               const SizedBox(width: 6),
               Text('Vetting Request Details',
-                  style: AppText.bodySmall.copyWith(
-                      color: _color, fontWeight: FontWeight.w700)),
+                  style: AppText.bodySmall
+                      .copyWith(color: _color, fontWeight: FontWeight.w700)),
               const Spacer(),
               if (task.vettingCharges != null)
                 Container(
-                  padding: const EdgeInsets.symmetric(
-                      horizontal: 10, vertical: 3),
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
                   decoration: BoxDecoration(
                     color: AppColors.success.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(20),
@@ -2543,13 +2528,11 @@ class _VettingInfoBanner extends StatelessWidget {
                 icon: Icons.calendar_today_outlined,
                 label: 'Date',
                 value: fmtDate.format(task.availabilityDate!)),
-          if (task.availabilityFrom != null &&
-              task.availabilityTill != null)
+          if (task.availabilityFrom != null && task.availabilityTill != null)
             _VRow(
                 icon: Icons.access_time_outlined,
                 label: 'Time',
-                value:
-                    '${task.availabilityFrom}  →  ${task.availabilityTill}'),
+                value: '${task.availabilityFrom}  →  ${task.availabilityTill}'),
           if (task.vettingNote != null && task.vettingNote!.isNotEmpty)
             _VRow(
                 icon: Icons.notes_outlined,
@@ -2583,14 +2566,13 @@ class _VRow extends StatelessWidget {
           SizedBox(
             width: 56,
             child: Text(label,
-                style: AppText.bodySmall.copyWith(
-                    color: AppColors.textSecondary)),
+                style:
+                    AppText.bodySmall.copyWith(color: AppColors.textSecondary)),
           ),
           Expanded(
             child: Text(value,
                 style: AppText.bodySmall.copyWith(
-                    color: AppColors.textPrimary,
-                    fontWeight: FontWeight.w500)),
+                    color: AppColors.textPrimary, fontWeight: FontWeight.w500)),
           ),
         ],
       ),

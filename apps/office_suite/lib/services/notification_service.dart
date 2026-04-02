@@ -57,7 +57,9 @@ class NotificationService {
         role: normalized,
         userId: userId,
       );
-      if (core.length == 1 && core.first.title == 'All clear' && messageAlerts.isNotEmpty) {
+      if (core.length == 1 &&
+          core.first.title == 'All clear' &&
+          messageAlerts.isNotEmpty) {
         core = [];
       }
       return [...core, ...messageAlerts];
@@ -87,7 +89,8 @@ class NotificationService {
         .get();
     final directUnread = directChatsSnap.docs.fold<int>(0, (acc, d) {
       final data = d.data();
-      final unread = (data['unreadCounts'] as Map<String, dynamic>?) ?? const {};
+      final unread =
+          (data['unreadCounts'] as Map<String, dynamic>?) ?? const {};
       return acc + ((unread[userId] as num?)?.toInt() ?? 0);
     });
     if (directUnread > 0) {
@@ -103,8 +106,7 @@ class NotificationService {
     if (role == 'hr') {
       final hrOpen = await _db
           .collection('hr_threads')
-          .where('status', whereIn: ['open', 'claimed'])
-          .get();
+          .where('status', whereIn: ['open', 'claimed']).get();
       final hrUnread = hrOpen.docs.fold<int>(0, (acc, d) {
         final data = d.data();
         return acc + ((data['unreadHr'] as num?)?.toInt() ?? 0);
@@ -122,8 +124,7 @@ class NotificationService {
       final myHr = await _db
           .collection('hr_threads')
           .where('requesterId', isEqualTo: userId)
-          .where('status', whereIn: ['open', 'claimed'])
-          .get();
+          .where('status', whereIn: ['open', 'claimed']).get();
       final requesterUnread = myHr.docs.fold<int>(0, (acc, d) {
         final data = d.data();
         return acc + ((data['unreadRequester'] as num?)?.toInt() ?? 0);
@@ -195,9 +196,8 @@ class NotificationService {
     final leads = await _db.collection('leads').get();
     final docs = leads.docs.map((d) => d.data()).toList();
 
-    final newLeads = docs
-        .where((d) => (d['status'] ?? '').toString() == 'New')
-        .length;
+    final newLeads =
+        docs.where((d) => (d['status'] ?? '').toString() == 'New').length;
     final assigned =
         docs.where((d) => (d['status'] ?? '').toString() == 'Assigned').length;
     final inProgress = docs
@@ -288,8 +288,9 @@ class NotificationService {
   Future<List<AppNotificationItem>> _forQC() async {
     final vendors = await _db.collection('fabricators').get();
     final docs = vendors.docs.map((d) => d.data()).toList();
-    final pending =
-        docs.where((d) => (d['kycStatus'] ?? '').toString() == 'Pending').length;
+    final pending = docs
+        .where((d) => (d['kycStatus'] ?? '').toString() == 'Pending')
+        .length;
 
     final items = <AppNotificationItem>[];
     if (pending > 0) {
@@ -398,8 +399,7 @@ class NotificationService {
     if (absentLikely > 0) {
       items.add(AppNotificationItem(
         title: 'Attendance follow-up',
-        message:
-            '$absentLikely employees have not checked in yet today.',
+        message: '$absentLikely employees have not checked in yet today.',
         icon: Icons.event_busy_outlined,
         color: const Color(0xFFD97706),
         targetRoute: routeAttendance,

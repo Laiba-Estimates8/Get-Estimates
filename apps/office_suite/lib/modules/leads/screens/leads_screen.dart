@@ -72,8 +72,7 @@ class _LeadsScreenState extends State<LeadsScreen>
 
   @override
   Widget build(BuildContext context) {
-    final uid =
-        widget.filterByAssigned ? _auth.currentUser?.uid : null;
+    final uid = widget.filterByAssigned ? _auth.currentUser?.uid : null;
 
     return Column(
       children: [
@@ -92,11 +91,8 @@ class _LeadsScreenState extends State<LeadsScreen>
             unselectedLabelColor: AppColors.textSecondary,
             indicatorColor: AppColors.primary,
             indicatorWeight: 2,
-            labelStyle: AppText.bodySmall
-                .copyWith(fontWeight: FontWeight.w700),
-            tabs: _tabs
-                .map((t) => Tab(text: t))
-                .toList(),
+            labelStyle: AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
+            tabs: _tabs.map((t) => Tab(text: t)).toList(),
           ),
         ),
         const Divider(height: 1),
@@ -183,7 +179,9 @@ class _LeadsScreenState extends State<LeadsScreen>
       excel = Excel.decodeBytes(bytes);
     } catch (e) {
       messenger.showSnackBar(
-        SnackBar(content: Text('Invalid Excel file: $e'), backgroundColor: AppColors.error),
+        SnackBar(
+            content: Text('Invalid Excel file: $e'),
+            backgroundColor: AppColors.error),
       );
       return;
     }
@@ -205,19 +203,21 @@ class _LeadsScreenState extends State<LeadsScreen>
     int col(List<String> names) =>
         headers.indexWhere((h) => names.any((n) => h.contains(n)));
 
-    final iPlot   = col(['plot']);
-    final iBlock  = col(['block']);
+    final iPlot = col(['plot']);
+    final iBlock = col(['block']);
     final iSector = col(['sector']);
-    final iArea   = col(['area']);
+    final iArea = col(['area']);
     final iScheme = col(['scheme']);
-    final iDate   = col(['apply', 'date']);
+    final iDate = col(['apply', 'date']);
     final iSource = col(['source', 'lead source', 'load source']);
-    final iName   = col(['name', 'customer']);
-    final iPhone  = col(['phone', 'mobile', 'contact']);
+    final iName = col(['name', 'customer']);
+    final iPhone = col(['phone', 'mobile', 'contact']);
 
     if (iName == -1 && iPhone == -1) {
       messenger.showSnackBar(
-        const SnackBar(content: Text('Could not find Name or Phone column in Excel header row')),
+        const SnackBar(
+            content: Text(
+                'Could not find Name or Phone column in Excel header row')),
       );
       return;
     }
@@ -230,10 +230,15 @@ class _LeadsScreenState extends State<LeadsScreen>
       context: context,
       builder: (ctx) => AlertDialog(
         title: const Text('Import Leads'),
-        content: Text('Found $rowCount rows in the Excel file.\nImport all as new leads?'),
+        content: Text(
+            'Found $rowCount rows in the Excel file.\nImport all as new leads?'),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
-          FilledButton(onPressed: () => Navigator.pop(ctx, true), child: const Text('Import')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
+          FilledButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              child: const Text('Import')),
         ],
       ),
     );
@@ -249,10 +254,11 @@ class _LeadsScreenState extends State<LeadsScreen>
 
     for (int r = 1; r < sheet.rows.length; r++) {
       final row = sheet.rows[r];
-      String cell(int idx) =>
-          idx >= 0 && idx < row.length ? (row[idx]?.value?.toString() ?? '').trim() : '';
+      String cell(int idx) => idx >= 0 && idx < row.length
+          ? (row[idx]?.value?.toString() ?? '').trim()
+          : '';
 
-      final name  = cell(iName);
+      final name = cell(iName);
       final phone = cell(iPhone);
       if (name.isEmpty && phone.isEmpty) continue;
 
@@ -264,16 +270,20 @@ class _LeadsScreenState extends State<LeadsScreen>
         orElse: () => LeadSource.referral,
       );
       if (dateStr.isNotEmpty) {
-        try { applyDate = _dateFmt.parse(dateStr); } catch (_) {
-          try { applyDate = DateTime.parse(dateStr); } catch (_) {}
+        try {
+          applyDate = _dateFmt.parse(dateStr);
+        } catch (_) {
+          try {
+            applyDate = DateTime.parse(dateStr);
+          } catch (_) {}
         }
       }
 
-      final plotNo   = cell(iPlot);
-      final block    = cell(iBlock);
-      final sector   = cell(iSector);
-      final area     = cell(iArea);
-      final scheme   = cell(iScheme);
+      final plotNo = cell(iPlot);
+      final block = cell(iBlock);
+      final sector = cell(iSector);
+      final area = cell(iArea);
+      final scheme = cell(iScheme);
 
       final addressParts = <String>[];
       if (plotNo.isNotEmpty) addressParts.add('Plot $plotNo');
@@ -309,7 +319,8 @@ class _LeadsScreenState extends State<LeadsScreen>
       navigator.pop(); // close progress dialog
       messenger.showSnackBar(
         SnackBar(
-          content: Text('Import complete: $imported leads imported${failed > 0 ? ', $failed failed' : ''}'),
+          content: Text(
+              'Import complete: $imported leads imported${failed > 0 ? ', $failed failed' : ''}'),
           backgroundColor: AppColors.success,
           behavior: SnackBarBehavior.floating,
         ),
@@ -457,9 +468,8 @@ class _LeadsList extends StatelessWidget {
           return Center(child: Text('Error: ${snap.error}'));
         }
 
-        var leads = (snap.data?.docs ?? [])
-            .map(LeadModel.fromFirestore)
-            .toList();
+        var leads =
+            (snap.data?.docs ?? []).map(LeadModel.fromFirestore).toList();
 
         if (statusFilter != null) {
           leads = leads.where((l) => l.status == statusFilter).toList();
@@ -524,8 +534,7 @@ class _LeadCard extends StatelessWidget {
               color: statusColor.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: Icon(Icons.person_outline,
-                color: statusColor, size: 20),
+            child: Icon(Icons.person_outline, color: statusColor, size: 20),
           ),
           const SizedBox(width: 14),
           Expanded(
@@ -544,8 +553,7 @@ class _LeadCard extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(width: 8),
-                    AppStatusBadge(
-                        label: lead.status, color: statusColor),
+                    AppStatusBadge(label: lead.status, color: statusColor),
                   ],
                 ),
                 const SizedBox(height: 6),
@@ -554,19 +562,29 @@ class _LeadCard extends StatelessWidget {
 
                 // Structured address info
                 if (lead.plotNo != null && lead.plotNo!.isNotEmpty)
-                  _InfoRow(icon: Icons.grid_view_outlined, text: 'Plot ${lead.plotNo}${lead.block != null && lead.block!.isNotEmpty ? ', Block ${lead.block}' : ''}${lead.sector != null && lead.sector!.isNotEmpty ? ', Sector ${lead.sector}' : ''}'),
+                  _InfoRow(
+                      icon: Icons.grid_view_outlined,
+                      text:
+                          'Plot ${lead.plotNo}${lead.block != null && lead.block!.isNotEmpty ? ', Block ${lead.block}' : ''}${lead.sector != null && lead.sector!.isNotEmpty ? ', Sector ${lead.sector}' : ''}'),
                 if (lead.area != null && lead.area!.isNotEmpty)
-                  _InfoRow(icon: Icons.location_city_outlined, text: lead.area!),
+                  _InfoRow(
+                      icon: Icons.location_city_outlined, text: lead.area!),
                 if (lead.schemeName != null && lead.schemeName!.isNotEmpty)
                   _InfoRow(icon: Icons.map_outlined, text: lead.schemeName!),
                 if (lead.applyDate != null)
-                  _InfoRow(icon: Icons.calendar_today_outlined, text: 'Applied: ${_dateFmt.format(lead.applyDate!)}'),
+                  _InfoRow(
+                      icon: Icons.calendar_today_outlined,
+                      text: 'Applied: ${_dateFmt.format(lead.applyDate!)}'),
                 if (lead.leadSource != null && lead.leadSource!.isNotEmpty)
-                  _InfoRow(icon: Icons.hub_outlined, text: 'Source: ${lead.leadSource!}'),
+                  _InfoRow(
+                      icon: Icons.hub_outlined,
+                      text: 'Source: ${lead.leadSource!}'),
 
                 // Fallback: show plain address if no structured fields
-                if ((lead.plotNo == null || lead.plotNo!.isEmpty) && lead.address.isNotEmpty)
-                  _InfoRow(icon: Icons.location_on_outlined, text: lead.address),
+                if ((lead.plotNo == null || lead.plotNo!.isEmpty) &&
+                    lead.address.isNotEmpty)
+                  _InfoRow(
+                      icon: Icons.location_on_outlined, text: lead.address),
 
                 Row(
                   children: [
@@ -585,20 +603,18 @@ class _LeadCard extends StatelessWidget {
                       Text('Unassigned', style: AppText.label),
                     if (lead.hasLocation) ...[
                       const SizedBox(width: 8),
-                      Icon(Icons.gps_fixed,
-                          size: 11, color: AppColors.success),
+                      Icon(Icons.gps_fixed, size: 11, color: AppColors.success),
                       const SizedBox(width: 3),
                       Text('GPS',
-                          style: AppText.label.copyWith(
-                              color: AppColors.success)),
+                          style:
+                              AppText.label.copyWith(color: AppColors.success)),
                     ],
                   ],
                 ),
               ],
             ),
           ),
-          const Icon(Icons.chevron_right,
-              color: AppColors.textHint, size: 18),
+          const Icon(Icons.chevron_right, color: AppColors.textHint, size: 18),
         ],
       ),
     );
@@ -641,8 +657,7 @@ class _EmptyState extends StatelessWidget {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.person_search_outlined,
-              size: 56, color: Colors.grey[300]),
+          Icon(Icons.person_search_outlined, size: 56, color: Colors.grey[300]),
           const SizedBox(height: 14),
           Text(
             hasSearch
@@ -650,8 +665,7 @@ class _EmptyState extends StatelessWidget {
                 : statusFilter != null
                     ? 'No "$statusFilter" leads'
                     : 'No leads yet',
-            style: AppText.h3
-                .copyWith(color: AppColors.textSecondary),
+            style: AppText.h3.copyWith(color: AppColors.textSecondary),
           ),
           if (!hasSearch && statusFilter == null) ...[
             const SizedBox(height: 6),
@@ -715,11 +729,21 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
     setState(() => _saving = true);
 
     final addressParts = <String>[];
-    if (_plotCtrl.text.trim().isNotEmpty) addressParts.add('Plot ${_plotCtrl.text.trim()}');
-    if (_blockCtrl.text.trim().isNotEmpty) addressParts.add('Block ${_blockCtrl.text.trim()}');
-    if (_sectorCtrl.text.trim().isNotEmpty) addressParts.add('Sector ${_sectorCtrl.text.trim()}');
-    if (_areaCtrl.text.trim().isNotEmpty) addressParts.add(_areaCtrl.text.trim());
-    if (_schemeCtrl.text.trim().isNotEmpty) addressParts.add(_schemeCtrl.text.trim());
+    if (_plotCtrl.text.trim().isNotEmpty) {
+      addressParts.add('Plot ${_plotCtrl.text.trim()}');
+    }
+    if (_blockCtrl.text.trim().isNotEmpty) {
+      addressParts.add('Block ${_blockCtrl.text.trim()}');
+    }
+    if (_sectorCtrl.text.trim().isNotEmpty) {
+      addressParts.add('Sector ${_sectorCtrl.text.trim()}');
+    }
+    if (_areaCtrl.text.trim().isNotEmpty) {
+      addressParts.add(_areaCtrl.text.trim());
+    }
+    if (_schemeCtrl.text.trim().isNotEmpty) {
+      addressParts.add(_schemeCtrl.text.trim());
+    }
 
     try {
       await widget.service.createLead(LeadModel(
@@ -731,10 +755,13 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
         createdBy: widget.createdBy,
         createdAt: DateTime.now(),
         plotNo: _plotCtrl.text.trim().isNotEmpty ? _plotCtrl.text.trim() : null,
-        block: _blockCtrl.text.trim().isNotEmpty ? _blockCtrl.text.trim() : null,
-        sector: _sectorCtrl.text.trim().isNotEmpty ? _sectorCtrl.text.trim() : null,
+        block:
+            _blockCtrl.text.trim().isNotEmpty ? _blockCtrl.text.trim() : null,
+        sector:
+            _sectorCtrl.text.trim().isNotEmpty ? _sectorCtrl.text.trim() : null,
         area: _areaCtrl.text.trim().isNotEmpty ? _areaCtrl.text.trim() : null,
-        schemeName: _schemeCtrl.text.trim().isNotEmpty ? _schemeCtrl.text.trim() : null,
+        schemeName:
+            _schemeCtrl.text.trim().isNotEmpty ? _schemeCtrl.text.trim() : null,
         applyDate: _applyDate,
         leadSource: _leadSource,
       ));
@@ -745,16 +772,16 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
             content: const Text('Lead created successfully'),
             backgroundColor: AppColors.success,
             behavior: SnackBarBehavior.floating,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(10)),
+            shape:
+                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
           ),
         );
       }
     } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Error: $e'),
-              backgroundColor: AppColors.error),
+          SnackBar(
+              content: Text('Error: $e'), backgroundColor: AppColors.error),
         );
       }
     } finally {
@@ -848,7 +875,8 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
                   onTap: _pickDate,
                   borderRadius: BorderRadius.circular(10),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 14, vertical: 13),
                     decoration: BoxDecoration(
                       color: AppColors.background,
                       border: Border.all(color: AppColors.border),
@@ -856,7 +884,8 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
                     ),
                     child: Row(
                       children: [
-                        Icon(Icons.calendar_today_outlined, size: 16, color: AppColors.textHint),
+                        Icon(Icons.calendar_today_outlined,
+                            size: 16, color: AppColors.textHint),
                         const SizedBox(width: 10),
                         Text(
                           _applyDate != null
@@ -864,13 +893,15 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
                               : 'Select date',
                           style: _applyDate != null
                               ? AppText.body
-                              : AppText.bodySmall.copyWith(color: AppColors.textHint),
+                              : AppText.bodySmall
+                                  .copyWith(color: AppColors.textHint),
                         ),
                         const Spacer(),
                         if (_applyDate != null)
                           GestureDetector(
                             onTap: () => setState(() => _applyDate = null),
-                            child: Icon(Icons.close, size: 16, color: AppColors.textHint),
+                            child: Icon(Icons.close,
+                                size: 16, color: AppColors.textHint),
                           ),
                       ],
                     ),
@@ -892,8 +923,8 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
                   onTap: () => setState(() => _leadSource = source),
                   child: AnimatedContainer(
                     duration: AppDuration.fast,
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 14, vertical: 7),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
                     decoration: BoxDecoration(
                       color: selected
                           ? AppColors.primary.withValues(alpha: 0.12)
@@ -906,10 +937,11 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
                     ),
                     child: Text(source,
                         style: AppText.bodySmall.copyWith(
-                          color: selected ? AppColors.primary : AppColors.textSecondary,
-                          fontWeight: selected
-                              ? FontWeight.w700
-                              : FontWeight.w400,
+                          color: selected
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                          fontWeight:
+                              selected ? FontWeight.w700 : FontWeight.w400,
                         )),
                   ),
                 );
@@ -925,7 +957,8 @@ class _CreateLeadSheetState extends State<_CreateLeadSheet> {
               ),
               child: Row(
                 children: [
-                  const Icon(Icons.info_outline, size: 16, color: AppColors.textHint),
+                  const Icon(Icons.info_outline,
+                      size: 16, color: AppColors.textHint),
                   const SizedBox(width: 8),
                   Expanded(
                     child: Text(
@@ -993,8 +1026,8 @@ class _LeadDetailSheetState extends State<_LeadDetailSheet> {
           content: Text('Status updated to $s'),
           behavior: SnackBarBehavior.floating,
           backgroundColor: AppColors.success,
-          shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(10)),
+          shape:
+              RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
         ),
       );
     }
@@ -1021,41 +1054,74 @@ class _LeadDetailSheetState extends State<_LeadDetailSheet> {
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'Name')),
+                TextField(
+                    controller: nameCtrl,
+                    decoration: const InputDecoration(labelText: 'Name')),
                 const SizedBox(height: 10),
-                TextField(controller: phoneCtrl, decoration: const InputDecoration(labelText: 'Phone')),
+                TextField(
+                    controller: phoneCtrl,
+                    decoration: const InputDecoration(labelText: 'Phone')),
                 const SizedBox(height: 10),
                 Row(
                   children: [
-                    Expanded(child: TextField(controller: plotCtrl, decoration: const InputDecoration(labelText: 'Plot No'))),
+                    Expanded(
+                        child: TextField(
+                            controller: plotCtrl,
+                            decoration:
+                                const InputDecoration(labelText: 'Plot No'))),
                     const SizedBox(width: 8),
-                    Expanded(child: TextField(controller: blockCtrl, decoration: const InputDecoration(labelText: 'Block'))),
+                    Expanded(
+                        child: TextField(
+                            controller: blockCtrl,
+                            decoration:
+                                const InputDecoration(labelText: 'Block'))),
                     const SizedBox(width: 8),
-                    Expanded(child: TextField(controller: sectorCtrl, decoration: const InputDecoration(labelText: 'Sector'))),
+                    Expanded(
+                        child: TextField(
+                            controller: sectorCtrl,
+                            decoration:
+                                const InputDecoration(labelText: 'Sector'))),
                   ],
                 ),
                 const SizedBox(height: 10),
-                TextField(controller: areaCtrl, decoration: const InputDecoration(labelText: 'Area')),
+                TextField(
+                    controller: areaCtrl,
+                    decoration: const InputDecoration(labelText: 'Area')),
                 const SizedBox(height: 10),
-                TextField(controller: schemeCtrl, decoration: const InputDecoration(labelText: 'Scheme Name')),
+                TextField(
+                    controller: schemeCtrl,
+                    decoration:
+                        const InputDecoration(labelText: 'Scheme Name')),
                 const SizedBox(height: 10),
-                TextField(controller: addressCtrl, decoration: const InputDecoration(labelText: 'Address')),
+                TextField(
+                    controller: addressCtrl,
+                    decoration: const InputDecoration(labelText: 'Address')),
               ],
             ),
           ),
         ),
         actions: [
-          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          TextButton(
+              onPressed: () => Navigator.pop(ctx, false),
+              child: const Text('Cancel')),
           FilledButton(
             onPressed: () async {
               await widget.service.updateLead(lead.id, {
                 'customerName': nameCtrl.text.trim(),
                 'phone': phoneCtrl.text.trim(),
-                'plotNo': plotCtrl.text.trim().isEmpty ? null : plotCtrl.text.trim(),
-                'block': blockCtrl.text.trim().isEmpty ? null : blockCtrl.text.trim(),
-                'sector': sectorCtrl.text.trim().isEmpty ? null : sectorCtrl.text.trim(),
-                'area': areaCtrl.text.trim().isEmpty ? null : areaCtrl.text.trim(),
-                'schemeName': schemeCtrl.text.trim().isEmpty ? null : schemeCtrl.text.trim(),
+                'plotNo':
+                    plotCtrl.text.trim().isEmpty ? null : plotCtrl.text.trim(),
+                'block': blockCtrl.text.trim().isEmpty
+                    ? null
+                    : blockCtrl.text.trim(),
+                'sector': sectorCtrl.text.trim().isEmpty
+                    ? null
+                    : sectorCtrl.text.trim(),
+                'area':
+                    areaCtrl.text.trim().isEmpty ? null : areaCtrl.text.trim(),
+                'schemeName': schemeCtrl.text.trim().isEmpty
+                    ? null
+                    : schemeCtrl.text.trim(),
                 'address': addressCtrl.text.trim(),
               });
               if (ctx.mounted) Navigator.pop(ctx, true);
@@ -1124,8 +1190,7 @@ class _LeadDetailSheetState extends State<_LeadDetailSheet> {
                                         children: [
                                           CircleAvatar(
                                               radius: 5,
-                                              backgroundColor:
-                                                  _statusColor(s)),
+                                              backgroundColor: _statusColor(s)),
                                           const SizedBox(width: 10),
                                           Text(s),
                                         ],
@@ -1157,7 +1222,6 @@ class _LeadDetailSheetState extends State<_LeadDetailSheet> {
             ],
           ),
           const SizedBox(height: 20),
-
           _DetailRow(
               label: 'Phone',
               value: lead.phone,
@@ -1231,8 +1295,18 @@ class _LeadDetailSheetState extends State<_LeadDetailSheet> {
 
   String _formatDate(DateTime dt) {
     final months = [
-      'Jan','Feb','Mar','Apr','May','Jun',
-      'Jul','Aug','Sep','Oct','Nov','Dec'
+      'Jan',
+      'Feb',
+      'Mar',
+      'Apr',
+      'May',
+      'Jun',
+      'Jul',
+      'Aug',
+      'Sep',
+      'Oct',
+      'Nov',
+      'Dec'
     ];
     return '${dt.day} ${months[dt.month - 1]} ${dt.year}';
   }
@@ -1289,8 +1363,7 @@ class _DetailRow extends StatelessWidget {
                 Clipboard.setData(ClipboardData(text: value));
                 ScaffoldMessenger.of(context).showSnackBar(
                   const SnackBar(
-                      content: Text('Copied'),
-                      duration: Duration(seconds: 1)),
+                      content: Text('Copied'), duration: Duration(seconds: 1)),
                 );
               },
             ),
@@ -1323,9 +1396,7 @@ class _BottomSheet extends StatelessWidget {
             padding: const EdgeInsets.fromLTRB(20, 12, 8, 0),
             child: Row(
               children: [
-                Expanded(
-                    child: Text(title,
-                        style: AppText.h2)),
+                Expanded(child: Text(title, style: AppText.h2)),
                 IconButton(
                   icon: const Icon(Icons.close),
                   onPressed: () => Navigator.pop(context),
@@ -1389,12 +1460,19 @@ class _SheetField extends StatelessWidget {
 
 Color _statusColor(String status) {
   switch (status) {
-    case LeadStatus.assigned:   return AppColors.statusAssigned;
-    case LeadStatus.inProgress: return AppColors.statusInterested;
-    case LeadStatus.visitComplete: return AppColors.statusVetting;
-    case LeadStatus.quotationSent: return AppColors.statusBidSent;
-    case LeadStatus.orderGenerated: return AppColors.statusApproved;
-    case LeadStatus.junkLead:   return AppColors.statusRejected;
-    default:                    return AppColors.statusNew;
+    case LeadStatus.assigned:
+      return AppColors.statusAssigned;
+    case LeadStatus.inProgress:
+      return AppColors.statusInterested;
+    case LeadStatus.visitComplete:
+      return AppColors.statusVetting;
+    case LeadStatus.quotationSent:
+      return AppColors.statusBidSent;
+    case LeadStatus.orderGenerated:
+      return AppColors.statusApproved;
+    case LeadStatus.junkLead:
+      return AppColors.statusRejected;
+    default:
+      return AppColors.statusNew;
   }
 }

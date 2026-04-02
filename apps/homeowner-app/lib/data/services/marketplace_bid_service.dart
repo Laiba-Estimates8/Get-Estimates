@@ -3,8 +3,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 
 class MarketplaceBidService {
   MarketplaceBidService({FirebaseFirestore? firestore, FirebaseAuth? auth})
-      : _db = firestore ?? FirebaseFirestore.instance,
-        _auth = auth ?? FirebaseAuth.instance;
+    : _db = firestore ?? FirebaseFirestore.instance,
+      _auth = auth ?? FirebaseAuth.instance;
 
   final FirebaseFirestore _db;
   final FirebaseAuth _auth;
@@ -26,7 +26,8 @@ class MarketplaceBidService {
         final snap = await _db.collection('users').doc(uid).get();
         final data = snap.data() ?? const <String, dynamic>{};
         homeownerName = (data['fullName'] ?? data['name'] ?? '').toString();
-        homeownerPhone = (data['phoneNumber'] ?? data['phone'] ?? '').toString();
+        homeownerPhone = (data['phoneNumber'] ?? data['phone'] ?? '')
+            .toString();
       } catch (_) {
         // best-effort enrichment only
       }
@@ -49,4 +50,3 @@ class MarketplaceBidService {
     return ref.id;
   }
 }
-

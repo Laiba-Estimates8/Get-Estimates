@@ -39,8 +39,9 @@ class FeetTextInputFormatter extends TextInputFormatter {
 
     return TextEditingValue(
       text: nextText,
-      selection: TextSelection.collapsed(offset: caret.clamp(0, nextText.length)),
+      selection: TextSelection.collapsed(
+        offset: caret.clamp(0, nextText.length),
+      ),
     );
   }
 }
-

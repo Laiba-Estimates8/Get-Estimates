@@ -8,9 +8,9 @@ import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 
 // ─── Color palette ────────────────────────────────────────────────────────────
-const _kInColor  = Color(0xFF059669); // income green
+const _kInColor = Color(0xFF059669); // income green
 const _kOutColor = Color(0xFFDC2626); // expense red
-const _kCardBg   = Color(0xFF7C3AED); // finance purple header
+const _kCardBg = Color(0xFF7C3AED); // finance purple header
 
 final _fmt = NumberFormat('#,##0', 'en_US');
 final _dateFmt = DateFormat('d MMM yyyy');
@@ -56,8 +56,7 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen> {
               _typeFilter = t;
               _categoryFilter = null;
             }),
-            onCategoryChanged: (c) =>
-                setState(() => _categoryFilter = c),
+            onCategoryChanged: (c) => setState(() => _categoryFilter = c),
           ),
 
           // ── Transactions list ─────────────────────────────────────────
@@ -72,7 +71,8 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen> {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Icon(Icons.wifi_off_rounded, color: AppColors.error, size: 28),
+                          const Icon(Icons.wifi_off_rounded,
+                              color: AppColors.error, size: 28),
                           const SizedBox(height: 10),
                           Text(
                             'Unable to load finance records.',
@@ -108,7 +108,8 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen> {
                   );
                 }
                 final monthStart = DateTime(_month.year, _month.month, 1);
-                final monthEnd = DateTime(_month.year, _month.month + 1, 0, 23, 59, 59);
+                final monthEnd =
+                    DateTime(_month.year, _month.month + 1, 0, 23, 59, 59);
                 var docs = (snap.data?.docs ?? [])
                     .map(FinanceTransactionModel.fromFirestore)
                     .where((t) =>
@@ -123,9 +124,8 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen> {
                 }
                 // Apply category filter
                 if (_categoryFilter != null) {
-                  docs = docs
-                      .where((t) => t.category == _categoryFilter)
-                      .toList();
+                  docs =
+                      docs.where((t) => t.category == _categoryFilter).toList();
                 }
 
                 // Totals for filtered set
@@ -139,9 +139,7 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen> {
                 return Column(
                   children: [
                     // Summary row
-                    _SummaryBar(
-                        totalIn: totalIn,
-                        totalOut: totalOut),
+                    _SummaryBar(totalIn: totalIn, totalOut: totalOut),
                     // List
                     Expanded(
                       child: docs.isEmpty
@@ -155,16 +153,12 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen> {
                                 vertical: 12,
                               ),
                               itemCount: docs.length,
-                              itemBuilder: (context, i) =>
-                                  _TxnCard(
-                                    txn: docs[i],
-                                    onEdit: () =>
-                                        _openEditDialog(docs[i]),
-                                    onDelete: () =>
-                                        _confirmDelete(docs[i]),
-                                    onMarkPaid: () =>
-                                        _markPaid(docs[i]),
-                                  ),
+                              itemBuilder: (context, i) => _TxnCard(
+                                txn: docs[i],
+                                onEdit: () => _openEditDialog(docs[i]),
+                                onDelete: () => _confirmDelete(docs[i]),
+                                onMarkPaid: () => _markPaid(docs[i]),
+                              ),
                             ),
                     ),
                   ],
@@ -209,8 +203,7 @@ class _FinanceLedgerScreenState extends State<FinanceLedgerScreen> {
       context: context,
       builder: (_) => AlertDialog(
         title: const Text('Delete Transaction'),
-        content: Text(
-            'Delete ${txn.transactionId}? This cannot be undone.'),
+        content: Text('Delete ${txn.transactionId}? This cannot be undone.'),
         actions: [
           TextButton(
               onPressed: () => Navigator.pop(context, false),
@@ -279,11 +272,9 @@ class _LedgerHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Finance Ledger',
-                    style: AppText.h3
-                        .copyWith(color: Colors.white)),
+                    style: AppText.h3.copyWith(color: Colors.white)),
                 Text('Record all income & expenses',
-                    style: AppText.label
-                        .copyWith(color: Colors.white60)),
+                    style: AppText.label.copyWith(color: Colors.white60)),
               ],
             ),
           ),
@@ -291,22 +282,19 @@ class _LedgerHeader extends StatelessWidget {
           Row(
             children: [
               IconButton(
-                icon: const Icon(Icons.chevron_left,
-                    color: Colors.white70),
-                onPressed: () => onMonthChanged(
-                    DateTime(month.year, month.month - 1)),
+                icon: const Icon(Icons.chevron_left, color: Colors.white70),
+                onPressed: () =>
+                    onMonthChanged(DateTime(month.year, month.month - 1)),
               ),
               Text(
                 DateFormat('MMM yyyy').format(month),
-                style: AppText.body.copyWith(
-                    color: Colors.white,
-                    fontWeight: FontWeight.w700),
+                style: AppText.body
+                    .copyWith(color: Colors.white, fontWeight: FontWeight.w700),
               ),
               IconButton(
-                icon: const Icon(Icons.chevron_right,
-                    color: Colors.white70),
-                onPressed: () => onMonthChanged(
-                    DateTime(month.year, month.month + 1)),
+                icon: const Icon(Icons.chevron_right, color: Colors.white70),
+                onPressed: () =>
+                    onMonthChanged(DateTime(month.year, month.month + 1)),
               ),
             ],
           ),
@@ -346,10 +334,18 @@ class _FilterBar extends StatelessWidget {
           final allChips = <Widget>[
             _FilterChip('All', null, typeFilter == 'all',
                 () => onTypeChanged('all'), null),
-            _FilterChip('Incoming', Icons.arrow_downward,
-                typeFilter == 'incoming', () => onTypeChanged('incoming'), _kInColor),
-            _FilterChip('Outgoing', Icons.arrow_upward,
-                typeFilter == 'outgoing', () => onTypeChanged('outgoing'), _kOutColor),
+            _FilterChip(
+                'Incoming',
+                Icons.arrow_downward,
+                typeFilter == 'incoming',
+                () => onTypeChanged('incoming'),
+                _kInColor),
+            _FilterChip(
+                'Outgoing',
+                Icons.arrow_upward,
+                typeFilter == 'outgoing',
+                () => onTypeChanged('outgoing'),
+                _kOutColor),
             ...categories.map((c) => _FilterChip(
                   c,
                   null,
@@ -390,24 +386,22 @@ class _FilterChip extends StatelessWidget {
       onTap: onTap,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
         decoration: BoxDecoration(
           color: selected
               ? activeColor.withValues(alpha: 0.12)
               : Colors.transparent,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected
-                ? activeColor
-                : AppColors.border,
+            color: selected ? activeColor : AppColors.border,
           ),
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             if (icon != null) ...[
-              Icon(icon, size: 12,
+              Icon(icon,
+                  size: 12,
                   color: selected ? activeColor : AppColors.textSecondary),
               const SizedBox(width: 4),
             ],
@@ -457,8 +451,7 @@ class _SummaryBar extends StatelessWidget {
           Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
-              Text('Net Balance',
-                  style: AppText.label),
+              Text('Net Balance', style: AppText.label),
               Text(
                 '${net >= 0 ? '+' : ''}PKR ${_fmt.format(net)}',
                 style: AppText.h3.copyWith(
@@ -507,8 +500,8 @@ class _SumChip extends StatelessWidget {
             Text(label, style: AppText.label),
             Text(
               'PKR ${_fmt.format(amount)}',
-              style: AppText.body.copyWith(
-                  color: color, fontWeight: FontWeight.w700),
+              style: AppText.body
+                  .copyWith(color: color, fontWeight: FontWeight.w700),
             ),
           ],
         ),
@@ -532,19 +525,32 @@ class _TxnCard extends StatelessWidget {
   Color get _typeColor => txn.isIncoming ? _kInColor : _kOutColor;
   IconData get _categoryIcon {
     switch (txn.category) {
-      case FinanceCategory.projectShare:    return Icons.handshake_outlined;
-      case FinanceCategory.vettingService:  return Icons.fact_check_outlined;
-      case FinanceCategory.subscription:    return Icons.card_membership_outlined;
-      case FinanceCategory.salaries:        return Icons.payments_outlined;
-      case FinanceCategory.salesCommission: return Icons.emoji_events_outlined;
-      case FinanceCategory.transport:       return Icons.directions_car_outlined;
-      case FinanceCategory.accessories:     return Icons.build_outlined;
-      case FinanceCategory.maintenance:     return Icons.settings_outlined;
-      case FinanceCategory.vehicle:         return Icons.car_repair_outlined;
-      case FinanceCategory.rent:            return Icons.home_work_outlined;
-      case FinanceCategory.equipment:       return Icons.precision_manufacturing_outlined;
-      case FinanceCategory.miscellaneous:   return Icons.more_horiz_outlined;
-      default:                              return Icons.attach_money;
+      case FinanceCategory.projectShare:
+        return Icons.handshake_outlined;
+      case FinanceCategory.vettingService:
+        return Icons.fact_check_outlined;
+      case FinanceCategory.subscription:
+        return Icons.card_membership_outlined;
+      case FinanceCategory.salaries:
+        return Icons.payments_outlined;
+      case FinanceCategory.salesCommission:
+        return Icons.emoji_events_outlined;
+      case FinanceCategory.transport:
+        return Icons.directions_car_outlined;
+      case FinanceCategory.accessories:
+        return Icons.build_outlined;
+      case FinanceCategory.maintenance:
+        return Icons.settings_outlined;
+      case FinanceCategory.vehicle:
+        return Icons.car_repair_outlined;
+      case FinanceCategory.rent:
+        return Icons.home_work_outlined;
+      case FinanceCategory.equipment:
+        return Icons.precision_manufacturing_outlined;
+      case FinanceCategory.miscellaneous:
+        return Icons.more_horiz_outlined;
+      default:
+        return Icons.attach_money;
     }
   }
 
@@ -580,8 +586,8 @@ class _TxnCard extends StatelessWidget {
                           txn.concernName.isNotEmpty
                               ? txn.concernName
                               : txn.category,
-                          style: AppText.body.copyWith(
-                              fontWeight: FontWeight.w700),
+                          style: AppText.body
+                              .copyWith(fontWeight: FontWeight.w700),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -609,8 +615,7 @@ class _TxnCard extends StatelessWidget {
                       const SizedBox(width: 8),
                       Text(txn.transactionId,
                           style: AppText.label.copyWith(
-                              color: AppColors.textHint,
-                              fontSize: 10)),
+                              color: AppColors.textHint, fontSize: 10)),
                       const Spacer(),
                       Text(
                         _dateFmt.format(txn.createdAt),
@@ -707,8 +712,7 @@ class _EmptyState extends StatelessWidget {
           const SizedBox(height: 16),
           Text(
             'No transactions in ${DateFormat('MMMM yyyy').format(month)}',
-            style: AppText.h3
-                .copyWith(color: AppColors.textSecondary),
+            style: AppText.h3.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 8),
           Text('Tap + to record your first transaction.',
@@ -743,9 +747,9 @@ class _TransactionDialog extends StatefulWidget {
 class _TransactionDialogState extends State<_TransactionDialog> {
   late String _type;
   late String? _category;
-  final _concernCtrl  = TextEditingController();
-  final _amountCtrl   = TextEditingController();
-  final _remarksCtrl  = TextEditingController();
+  final _concernCtrl = TextEditingController();
+  final _amountCtrl = TextEditingController();
+  final _remarksCtrl = TextEditingController();
   bool _saving = false;
 
   // Commission-specific state
@@ -761,7 +765,7 @@ class _TransactionDialogState extends State<_TransactionDialog> {
   void initState() {
     super.initState();
     final e = widget.existing;
-    _type     = e?.type    ?? FinanceTxType.incoming;
+    _type = e?.type ?? FinanceTxType.incoming;
     _category = e?.category;
     if (_category != null) {
       final validCats = _type == FinanceTxType.incoming
@@ -770,9 +774,8 @@ class _TransactionDialogState extends State<_TransactionDialog> {
       if (!validCats.contains(_category)) _category = null;
     }
     _concernCtrl.text = e?.concernName ?? '';
-    _amountCtrl.text  = e != null && e.amount > 0
-        ? e.amount.toStringAsFixed(0)
-        : '';
+    _amountCtrl.text =
+        e != null && e.amount > 0 ? e.amount.toStringAsFixed(0) : '';
     _remarksCtrl.text = e?.remarks ?? '';
   }
 
@@ -794,8 +797,8 @@ class _TransactionDialogState extends State<_TransactionDialog> {
           .get();
       final eligible = snap.docs
           .map((d) => <String, dynamic>{'uid': d.id, ...d.data()})
-          .where((d) => FinanceCategory.isCommissionRole(
-              d['role'] as String? ?? ''))
+          .where((d) =>
+              FinanceCategory.isCommissionRole(d['role'] as String? ?? ''))
           .toList();
       if (mounted) setState(() => _commissionEmployees = eligible);
     } finally {
@@ -817,13 +820,12 @@ class _TransactionDialogState extends State<_TransactionDialog> {
 
   void _onEmployeeSelected(String? uid) {
     if (uid == null) return;
-    final emp = _commissionEmployees.firstWhere(
-        (e) => e['uid'] == uid,
+    final emp = _commissionEmployees.firstWhere((e) => e['uid'] == uid,
         orElse: () => {});
     setState(() {
-      _selectedEmployeeUid  = uid;
+      _selectedEmployeeUid = uid;
       _selectedEmployeeData = emp;
-      _concernCtrl.text     = emp['name'] as String? ?? '';
+      _concernCtrl.text = emp['name'] as String? ?? '';
       // Pre-fill amount from commission rate if set
       final rate = (emp['commissionRate'] as num?)?.toDouble() ?? 0;
       final type = emp['commissionType'] as String? ?? 'percentage';
@@ -848,8 +850,8 @@ class _TransactionDialogState extends State<_TransactionDialog> {
     }
     final amount = double.tryParse(_amountCtrl.text.trim());
     if (amount == null || amount <= 0) {
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('Enter a valid amount.')));
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('Enter a valid amount.')));
       return;
     }
 
@@ -860,10 +862,8 @@ class _TransactionDialogState extends State<_TransactionDialog> {
       final uid = AuthService().currentUser?.uid ?? '';
       String userName = '';
       if (uid.isNotEmpty) {
-        final userDoc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(uid)
-            .get();
+        final userDoc =
+            await FirebaseFirestore.instance.collection('users').doc(uid).get();
         userName = userDoc.data()?['name'] as String? ?? '';
       }
 
@@ -972,11 +972,9 @@ class _TransactionDialogState extends State<_TransactionDialog> {
               DropdownButtonFormField<String>(
                 initialValue: _category,
                 hint: const Text('Select category'),
-                decoration: _inputDeco(
-                    'Category', Icons.category_outlined),
+                decoration: _inputDeco('Category', Icons.category_outlined),
                 items: _categories
-                    .map((c) => DropdownMenuItem(
-                        value: c, child: Text(c)))
+                    .map((c) => DropdownMenuItem(value: c, child: Text(c)))
                     .toList(),
                 onChanged: _onCategoryChanged,
               ),
@@ -991,14 +989,16 @@ class _TransactionDialogState extends State<_TransactionDialog> {
                     : DropdownButtonFormField<String>(
                         initialValue: _selectedEmployeeUid,
                         hint: const Text('Choose Sales Manager / FSE / MAG'),
-                        decoration: _inputDeco(
-                            'Employee', Icons.badge_outlined),
+                        decoration:
+                            _inputDeco('Employee', Icons.badge_outlined),
                         items: _commissionEmployees.map((e) {
-                          final name    = e['name'] as String? ?? '';
-                          final empId   = e['employeeId'] as String? ?? '';
-                          final role    = e['role'] as String? ?? '';
-                          final rate    = (e['commissionRate'] as num?)?.toDouble() ?? 0;
-                          final ctype   = e['commissionType'] as String? ?? 'percentage';
+                          final name = e['name'] as String? ?? '';
+                          final empId = e['employeeId'] as String? ?? '';
+                          final role = e['role'] as String? ?? '';
+                          final rate =
+                              (e['commissionRate'] as num?)?.toDouble() ?? 0;
+                          final ctype =
+                              e['commissionType'] as String? ?? 'percentage';
                           final rateStr = rate == 0
                               ? 'No rate set'
                               : ctype == 'percentage'
@@ -1050,7 +1050,8 @@ class _TransactionDialogState extends State<_TransactionDialog> {
               const SizedBox(height: 8),
               TextFormField(
                 controller: _amountCtrl,
-                keyboardType: const TextInputType.numberWithOptions(decimal: true),
+                keyboardType:
+                    const TextInputType.numberWithOptions(decimal: true),
                 decoration: _inputDeco('0.00', Icons.payments_outlined),
               ),
               const SizedBox(height: 14),
@@ -1061,8 +1062,8 @@ class _TransactionDialogState extends State<_TransactionDialog> {
               TextFormField(
                 controller: _remarksCtrl,
                 maxLines: 2,
-                decoration: _inputDeco('Notes, reference number, etc.',
-                    Icons.notes_outlined),
+                decoration: _inputDeco(
+                    'Notes, reference number, etc.', Icons.notes_outlined),
               ),
               const SizedBox(height: 20),
 
@@ -1112,10 +1113,10 @@ class _CommissionInfoBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final name   = data['name']           as String? ?? '';
-    final role   = data['role']           as String? ?? '';
-    final rate   = (data['commissionRate'] as num?)?.toDouble() ?? 0.0;
-    final ctype  = data['commissionType'] as String? ?? 'percentage';
+    final name = data['name'] as String? ?? '';
+    final role = data['role'] as String? ?? '';
+    final rate = (data['commissionRate'] as num?)?.toDouble() ?? 0.0;
+    final ctype = data['commissionType'] as String? ?? 'percentage';
     final isPerc = ctype == 'percentage';
     final rateStr = rate == 0
         ? 'Not configured'
@@ -1128,8 +1129,8 @@ class _CommissionInfoBanner extends StatelessWidget {
       decoration: BoxDecoration(
         color: const Color(0xFFF59E0B).withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-            color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
+        border:
+            Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.3)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1146,10 +1147,8 @@ class _CommissionInfoBanner extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 4),
-          Text('Role: $role',
-              style: AppText.label),
-          Text('Configured rate: $rateStr',
-              style: AppText.label),
+          Text('Role: $role', style: AppText.label),
+          Text('Configured rate: $rateStr', style: AppText.label),
           if (rate == 0)
             Text(
               'Set commission rate in employee profile (HR access).',
@@ -1195,14 +1194,14 @@ class _TypeToggle extends StatelessWidget {
           child: Row(
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
-              Icon(icon, size: 16, color: selected ? color : AppColors.textHint),
+              Icon(icon,
+                  size: 16, color: selected ? color : AppColors.textHint),
               const SizedBox(width: 6),
               Text(
                 label,
                 style: AppText.body.copyWith(
                   color: selected ? color : AppColors.textSecondary,
-                  fontWeight:
-                      selected ? FontWeight.w700 : FontWeight.w400,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w400,
                 ),
               ),
             ],
@@ -1278,13 +1277,12 @@ class _FinanceSummaryWidgetState extends State<FinanceSummaryWidget> {
   Widget build(BuildContext context) {
     final month = widget.monthOverride ?? _selectedMonth;
     final start = DateTime(month.year, month.month, 1);
-    final end   = DateTime(month.year, month.month + 1, 0, 23, 59, 59);
+    final end = DateTime(month.year, month.month + 1, 0, 23, 59, 59);
 
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('finance_transactions')
-          .where('createdAt',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(start))
+          .where('createdAt', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
           .where('createdAt', isLessThanOrEqualTo: Timestamp.fromDate(end))
           .snapshots(),
       builder: (context, snap) {
@@ -1292,9 +1290,11 @@ class _FinanceSummaryWidgetState extends State<FinanceSummaryWidget> {
             .map(FinanceTransactionModel.fromFirestore)
             .toList();
 
-        final totalIn  = txns.where((t) => t.isIncoming)
+        final totalIn = txns
+            .where((t) => t.isIncoming)
             .fold<double>(0, (a, t) => a + t.amount);
-        final totalOut = txns.where((t) => !t.isIncoming)
+        final totalOut = txns
+            .where((t) => !t.isIncoming)
             .fold<double>(0, (a, t) => a + t.amount);
         final net = totalIn - totalOut;
 
@@ -1401,9 +1401,7 @@ class _FinanceSummaryWidgetState extends State<FinanceSummaryWidget> {
                       label: 'Net Balance',
                       amount: net,
                       color: net >= 0 ? _kInColor : _kOutColor,
-                      icon: net >= 0
-                          ? Icons.trending_up
-                          : Icons.trending_down,
+                      icon: net >= 0 ? Icons.trending_up : Icons.trending_down,
                       showSign: true,
                     ),
                   ];
@@ -1412,8 +1410,7 @@ class _FinanceSummaryWidgetState extends State<FinanceSummaryWidget> {
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: chips
                           .map((c) => Padding(
-                                padding:
-                                    const EdgeInsets.only(bottom: 8),
+                                padding: const EdgeInsets.only(bottom: 8),
                                 child: c,
                               ))
                           .toList(),
@@ -1426,7 +1423,8 @@ class _FinanceSummaryWidgetState extends State<FinanceSummaryWidget> {
                         .map((entry) => Expanded(
                               child: Padding(
                                 padding: EdgeInsets.only(
-                                    right: entry.key == chips.length - 1 ? 0 : 8),
+                                    right:
+                                        entry.key == chips.length - 1 ? 0 : 8),
                                 child: entry.value,
                               ),
                             ))
@@ -1450,8 +1448,7 @@ class _FinanceSummaryWidgetState extends State<FinanceSummaryWidget> {
                   Text('Top Categories', style: AppText.label),
                   const SizedBox(height: 10),
                   ...sortedCats.take(5).map((e) {
-                    final isIn =
-                        FinanceCategory.allIncoming.contains(e.key);
+                    final isIn = FinanceCategory.allIncoming.contains(e.key);
                     final maxAmt = sortedCats.first.value;
                     return _CategoryRow(
                       category: e.key,
@@ -1573,8 +1570,8 @@ class _FinKpiChip extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             '$prefix PKR ${_fmt.format(amount)}',
-            style: AppText.body.copyWith(
-                color: color, fontWeight: FontWeight.w800),
+            style: AppText.body
+                .copyWith(color: color, fontWeight: FontWeight.w800),
           ),
         ],
       ),
@@ -1583,8 +1580,7 @@ class _FinKpiChip extends StatelessWidget {
 }
 
 class _IncomeExpenseBar extends StatelessWidget {
-  const _IncomeExpenseBar(
-      {required this.totalIn, required this.totalOut});
+  const _IncomeExpenseBar({required this.totalIn, required this.totalOut});
   final double totalIn, totalOut;
 
   @override
@@ -1615,11 +1611,11 @@ class _IncomeExpenseBar extends StatelessWidget {
         const SizedBox(height: 6),
         Row(
           children: [
-            _BarLegend('Income', _kInColor,
-                '${(inPct * 100).toStringAsFixed(0)}%'),
+            _BarLegend(
+                'Income', _kInColor, '${(inPct * 100).toStringAsFixed(0)}%'),
             const SizedBox(width: 16),
-            _BarLegend('Expense', _kOutColor,
-                '${(outPct * 100).toStringAsFixed(0)}%'),
+            _BarLegend(
+                'Expense', _kOutColor, '${(outPct * 100).toStringAsFixed(0)}%'),
           ],
         ),
       ],
@@ -1640,8 +1636,7 @@ class _BarLegend extends StatelessWidget {
         Container(
             width: 10,
             height: 10,
-            decoration:
-                BoxDecoration(color: color, shape: BoxShape.circle)),
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle)),
         const SizedBox(width: 4),
         Text('$label $pct', style: AppText.label),
       ],
@@ -1686,8 +1681,8 @@ class _CategoryRow extends StatelessWidget {
           const SizedBox(width: 8),
           Text(
             'PKR ${_fmt.format(amount)}',
-            style: AppText.label.copyWith(
-                fontWeight: FontWeight.w700, color: color),
+            style: AppText.label
+                .copyWith(fontWeight: FontWeight.w700, color: color),
           ),
         ],
       ),

@@ -88,7 +88,8 @@ class _VettingChargesScreenState extends State<VettingChargesScreen> {
               children: [
                 Row(
                   children: [
-                    const Icon(Icons.price_change_outlined, color: AppColors.primary),
+                    const Icon(Icons.price_change_outlined,
+                        color: AppColors.primary),
                     const SizedBox(width: 10),
                     Text('Vetting Category Charges', style: AppText.h3),
                   ],
@@ -162,7 +163,8 @@ class _VettingChargesScreenState extends State<VettingChargesScreen> {
                       ? const SizedBox(
                           width: 14,
                           height: 14,
-                          child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white),
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white),
                         )
                       : const Icon(Icons.save_outlined, size: 16),
                   label: Text(_saving ? 'Saving...' : 'Save Charges'),

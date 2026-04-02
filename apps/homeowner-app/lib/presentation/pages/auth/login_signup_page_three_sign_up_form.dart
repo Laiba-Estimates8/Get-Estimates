@@ -124,371 +124,387 @@ class _LoginSignupPageThreeSignUpFormState
           canPop: false,
           onPopInvokedWithResult: (didPop, _) {
             if (!didPop) {
-              Navigator.of(context).pushReplacementNamed(
-                AppRouter.loginSignupOne,
-              );
+              Navigator.of(
+                context,
+              ).pushReplacementNamed(AppRouter.loginSignupOne);
             }
           },
           child: Stack(
-          children: [
-            Positioned(
-              top: data.sy(-28),
-              left: data.sx(-251.49),
-              child: SizedBox(
-                width: data.sx(767.9833374023438),
-                height: data.sy(994.0003051757812),
+            children: [
+              Positioned(
+                top: data.sy(-28),
+                left: data.sx(-251.49),
+                child: SizedBox(
+                  width: data.sx(767.9833374023438),
+                  height: data.sy(994.0003051757812),
+                  child: IgnorePointer(
+                    child: Image.asset(
+                      'assets/images/onboarding_page_2_bg_effect.png',
+                      fit: BoxFit.fill,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: data.sy(-8),
+                left: 0,
                 child: IgnorePointer(
-                  child: Image.asset(
-                    'assets/images/onboarding_page_2_bg_effect.png',
-                    fit: BoxFit.fill,
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: data.sy(-8),
-              left: 0,
-              child: IgnorePointer(
-                child: Container(
-                  width: data.width,
-                  height: data.sy(460),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0.08, 0.7, 1.0],
-                      colors: [
-                        Colors.black.withValues(alpha: 0.42),
-                        Colors.black.withValues(alpha: 0.2),
-                        Colors.black.withValues(alpha: 0.0),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            // Back button — top left
-            Positioned(
-              top: data.sy(54).clamp(44.0, 60.0),
-              left: data.sx(20),
-              child: SafeArea(
-                bottom: false,
-                child: GestureDetector(
-                  onTap: () => Navigator.of(context).pushReplacementNamed(
-                    AppRouter.loginSignupOne,
-                  ),
                   child: Container(
-                    width: data.sr(34).clamp(30.0, 36.0),
-                    height: data.sr(34).clamp(30.0, 36.0),
+                    width: data.width,
+                    height: data.sy(460),
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(data.sr(10)),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.45),
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0.08, 0.7, 1.0],
+                        colors: [
+                          Colors.black.withValues(alpha: 0.42),
+                          Colors.black.withValues(alpha: 0.2),
+                          Colors.black.withValues(alpha: 0.0),
+                        ],
                       ),
-                    ),
-                    child: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: Colors.white,
-                      size: data.sr(15).clamp(13.0, 16.0),
                     ),
                   ),
                 ),
               ),
-            ),
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              top: topBlockTop,
-              left: data.sx(32),
-              child: SizedBox(
-                width: data.sx(311),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    SizedBox(
-                      height: data.sy(74).clamp(58.0, 74.0),
-                      width: data.sy(74).clamp(58.0, 74.0),
-                      child: Image.asset(
-                        'assets/images/ls_page_3_logo.png',
-                        fit: BoxFit.contain,
+              // Back button — top left
+              Positioned(
+                top: data.sy(54).clamp(44.0, 60.0),
+                left: data.sx(20),
+                child: SafeArea(
+                  bottom: false,
+                  child: GestureDetector(
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pushReplacementNamed(AppRouter.loginSignupOne),
+                    child: Container(
+                      width: data.sr(34).clamp(30.0, 36.0),
+                      height: data.sr(34).clamp(30.0, 36.0),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(data.sr(10)),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
                       ),
-                    ),
-                    SizedBox(height: data.sy(15).clamp(8.0, 15.0)),
-                    Text(
-                      'Sign up',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: data.sy(34).clamp(20.0, 28.0),
+                      child: Icon(
+                        Icons.arrow_back_ios_new_rounded,
                         color: Colors.white,
+                        size: data.sr(15).clamp(13.0, 16.0),
                       ),
                     ),
-                    SizedBox(height: data.sy(12).clamp(6.0, 12.0)),
-                    Text(
-                      'Please enter your details to sign up and\ncreate an account.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w400,
-                        fontSize: data.sy(16).clamp(11.0, 16.0),
-                        height: 1.3,
-                        color: Colors.white.withValues(alpha: 0.88),
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              top: formTop,
-              left: data.sx(10),
-              child: Container(
-                width: data.sx(353),
-                height: formHeight,
-                padding: EdgeInsets.fromLTRB(
-                  data.sx(21),
-                  data.sy(15),
-                  data.sx(21),
-                  data.sy(6).clamp(4.0, 8.0),
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                top: topBlockTop,
+                left: data.sx(32),
+                child: SizedBox(
+                  width: data.sx(311),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      SizedBox(
+                        height: data.sy(74).clamp(58.0, 74.0),
+                        width: data.sy(74).clamp(58.0, 74.0),
+                        child: Image.asset(
+                          'assets/images/ls_page_3_logo.png',
+                          fit: BoxFit.contain,
+                        ),
+                      ),
+                      SizedBox(height: data.sy(15).clamp(8.0, 15.0)),
+                      Text(
+                        'Sign up',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: data.sy(34).clamp(20.0, 28.0),
+                          color: Colors.white,
+                        ),
+                      ),
+                      SizedBox(height: data.sy(12).clamp(6.0, 12.0)),
+                      Text(
+                        'Please enter your details to sign up and\ncreate an account.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w400,
+                          fontSize: data.sy(16).clamp(11.0, 16.0),
+                          height: 1.3,
+                          color: Colors.white.withValues(alpha: 0.88),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(data.sy(25)),
-                  border: Border.all(color: const Color(0xFFD7D7D7)),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return Column(
-                      children: [
-                        Flexible(
-                          fit: FlexFit.loose,
-                          child: SingleChildScrollView(
-                            physics: const ClampingScrollPhysics(),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                Center(
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        'Already have an account? ',
-                                        style: TextStyle(
-                                          color: const Color(0xFF9C9C9C),
-                                          fontWeight: FontWeight.w400,
-                                          fontSize: data
-                                              .sy(11)
-                                              .clamp(10.0, 11.5),
-                                        ),
-                                      ),
-                                      GestureDetector(
-                                        onTap: _onSignInTap,
-                                        child: Text(
-                                          'Sign In',
+              ),
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                top: formTop,
+                left: data.sx(10),
+                child: Container(
+                  width: data.sx(353),
+                  height: formHeight,
+                  padding: EdgeInsets.fromLTRB(
+                    data.sx(21),
+                    data.sy(15),
+                    data.sx(21),
+                    data.sy(6).clamp(4.0, 8.0),
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(data.sy(25)),
+                    border: Border.all(color: const Color(0xFFD7D7D7)),
+                  ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      return Column(
+                        children: [
+                          Flexible(
+                            fit: FlexFit.loose,
+                            child: SingleChildScrollView(
+                              physics: const ClampingScrollPhysics(),
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Center(
+                                    child: Row(
+                                      mainAxisSize: MainAxisSize.min,
+                                      children: [
+                                        Text(
+                                          'Already have an account? ',
                                           style: TextStyle(
-                                            color: const Color(0xFF2F7C5C),
-                                            fontWeight: FontWeight.w600,
+                                            color: const Color(0xFF9C9C9C),
+                                            fontWeight: FontWeight.w400,
                                             fontSize: data
                                                 .sy(11)
                                                 .clamp(10.0, 11.5),
                                           ),
                                         ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                                SizedBox(height: data.sy(25).clamp(20.0, 28.0)),
-                                _NameInputField(
-                                  data: data,
-                                  controller: _fullNameController,
-                                ),
-                                SizedBox(height: data.sy(25).clamp(20.0, 28.0)),
-                                _CityDropdownField(
-                                  data: data,
-                                  selectedCity: _selectedCity,
-                                  cities: _pakistanCities,
-                                  onChanged: (value) {
-                                    setState(() {
-                                      _selectedCity = value;
-                                    });
-                                  },
-                                ),
-                                SizedBox(height: data.sy(25).clamp(20.0, 28.0)),
-                                _PasswordInputField(
-                                  data: data,
-                                  label: 'Password',
-                                  hintText: '***********',
-                                  controller: _passwordController,
-                                  obscureText: _obscurePassword,
-                                  onToggleVisibility: () {
-                                    setState(() {
-                                      _obscurePassword = !_obscurePassword;
-                                    });
-                                  },
-                                  onChanged: (_) {
-                                    setState(() {});
-                                  },
-                                ),
-                                SizedBox(height: data.sy(25).clamp(20.0, 28.0)),
-                                _PasswordInputField(
-                                  data: data,
-                                  label: 'Confirm Password',
-                                  hintText: '***********',
-                                  controller: _confirmPasswordController,
-                                  obscureText: _obscureConfirmPassword,
-                                  onToggleVisibility: () {
-                                    setState(() {
-                                      _obscureConfirmPassword =
-                                          !_obscureConfirmPassword;
-                                    });
-                                  },
-                                  onChanged: (_) {
-                                    setState(() {});
-                                  },
-                                ),
-                                if (_confirmPasswordController
-                                        .text
-                                        .isNotEmpty &&
-                                    !_passwordsMatch) ...[
-                                  SizedBox(height: data.sy(6).clamp(4.0, 7.0)),
-                                  Text(
-                                    'Passwords do not match.',
-                                    style: TextStyle(
-                                      color: const Color(0xFFD13E3E),
-                                      fontWeight: FontWeight.w500,
-                                      fontSize: data.sy(11).clamp(9.0, 11.0),
-                                    ),
-                                  ),
-                                ],
-                                SizedBox(height: data.sy(25).clamp(20.0, 28.0)),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _TermsToggle(
-                                      data: data,
-                                      isChecked: _hasAcceptedTerms,
-                                      onChanged: (value) {
-                                        setState(() {
-                                          _hasAcceptedTerms = value;
-                                        });
-                                      },
-                                    ),
-                                    SizedBox(width: data.sx(10)),
-                                    Expanded(
-                                      child: Text.rich(
-                                        TextSpan(
-                                          style: TextStyle(
-                                            color: const Color(0xFF2C2C2C),
-                                            fontWeight: FontWeight.w400,
-                                            fontSize: data
-                                                .sy(12)
-                                                .clamp(9.0, 10.5),
-                                            height: 1.25,
+                                        GestureDetector(
+                                          onTap: _onSignInTap,
+                                          child: Text(
+                                            'Sign In',
+                                            style: TextStyle(
+                                              color: const Color(0xFF2F7C5C),
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: data
+                                                  .sy(11)
+                                                  .clamp(10.0, 11.5),
+                                            ),
                                           ),
-                                          children: [
-                                            const TextSpan(
-                                              text:
-                                                  'By continuing, you agree to our ',
-                                            ),
-                                            TextSpan(
-                                              text: 'Terms Conditions',
-                                              style: const TextStyle(
-                                                color: Color(0xFF2F7C5C),
-                                              ),
-                                              recognizer:
-                                                  TapGestureRecognizer()
-                                                    ..onTap = () =>
-                                                        _showLegalDialog(
-                                                          'Terms Conditions',
-                                                        ),
-                                            ),
-                                            const TextSpan(text: ' and '),
-                                            TextSpan(
-                                              text: 'Privacy Policy.',
-                                              style: const TextStyle(
-                                                color: Color(0xFF2F7C5C),
-                                              ),
-                                              recognizer:
-                                                  TapGestureRecognizer()
-                                                    ..onTap = () =>
-                                                        _showLegalDialog(
-                                                          'Privacy Policy',
-                                                        ),
-                                            ),
-                                          ],
                                         ),
+                                      ],
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    height: data.sy(25).clamp(20.0, 28.0),
+                                  ),
+                                  _NameInputField(
+                                    data: data,
+                                    controller: _fullNameController,
+                                  ),
+                                  SizedBox(
+                                    height: data.sy(25).clamp(20.0, 28.0),
+                                  ),
+                                  _CityDropdownField(
+                                    data: data,
+                                    selectedCity: _selectedCity,
+                                    cities: _pakistanCities,
+                                    onChanged: (value) {
+                                      setState(() {
+                                        _selectedCity = value;
+                                      });
+                                    },
+                                  ),
+                                  SizedBox(
+                                    height: data.sy(25).clamp(20.0, 28.0),
+                                  ),
+                                  _PasswordInputField(
+                                    data: data,
+                                    label: 'Password',
+                                    hintText: '***********',
+                                    controller: _passwordController,
+                                    obscureText: _obscurePassword,
+                                    onToggleVisibility: () {
+                                      setState(() {
+                                        _obscurePassword = !_obscurePassword;
+                                      });
+                                    },
+                                    onChanged: (_) {
+                                      setState(() {});
+                                    },
+                                  ),
+                                  SizedBox(
+                                    height: data.sy(25).clamp(20.0, 28.0),
+                                  ),
+                                  _PasswordInputField(
+                                    data: data,
+                                    label: 'Confirm Password',
+                                    hintText: '***********',
+                                    controller: _confirmPasswordController,
+                                    obscureText: _obscureConfirmPassword,
+                                    onToggleVisibility: () {
+                                      setState(() {
+                                        _obscureConfirmPassword =
+                                            !_obscureConfirmPassword;
+                                      });
+                                    },
+                                    onChanged: (_) {
+                                      setState(() {});
+                                    },
+                                  ),
+                                  if (_confirmPasswordController
+                                          .text
+                                          .isNotEmpty &&
+                                      !_passwordsMatch) ...[
+                                    SizedBox(
+                                      height: data.sy(6).clamp(4.0, 7.0),
+                                    ),
+                                    Text(
+                                      'Passwords do not match.',
+                                      style: TextStyle(
+                                        color: const Color(0xFFD13E3E),
+                                        fontWeight: FontWeight.w500,
+                                        fontSize: data.sy(11).clamp(9.0, 11.0),
                                       ),
                                     ),
                                   ],
-                                ),
-                              ],
+                                  SizedBox(
+                                    height: data.sy(25).clamp(20.0, 28.0),
+                                  ),
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      _TermsToggle(
+                                        data: data,
+                                        isChecked: _hasAcceptedTerms,
+                                        onChanged: (value) {
+                                          setState(() {
+                                            _hasAcceptedTerms = value;
+                                          });
+                                        },
+                                      ),
+                                      SizedBox(width: data.sx(10)),
+                                      Expanded(
+                                        child: Text.rich(
+                                          TextSpan(
+                                            style: TextStyle(
+                                              color: const Color(0xFF2C2C2C),
+                                              fontWeight: FontWeight.w400,
+                                              fontSize: data
+                                                  .sy(12)
+                                                  .clamp(9.0, 10.5),
+                                              height: 1.25,
+                                            ),
+                                            children: [
+                                              const TextSpan(
+                                                text:
+                                                    'By continuing, you agree to our ',
+                                              ),
+                                              TextSpan(
+                                                text: 'Terms Conditions',
+                                                style: const TextStyle(
+                                                  color: Color(0xFF2F7C5C),
+                                                ),
+                                                recognizer:
+                                                    TapGestureRecognizer()
+                                                      ..onTap = () =>
+                                                          _showLegalDialog(
+                                                            'Terms Conditions',
+                                                          ),
+                                              ),
+                                              const TextSpan(text: ' and '),
+                                              TextSpan(
+                                                text: 'Privacy Policy.',
+                                                style: const TextStyle(
+                                                  color: Color(0xFF2F7C5C),
+                                                ),
+                                                recognizer:
+                                                    TapGestureRecognizer()
+                                                      ..onTap = () =>
+                                                          _showLegalDialog(
+                                                            'Privacy Policy',
+                                                          ),
+                                              ),
+                                            ],
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                        SizedBox(height: data.sy(25).clamp(20.0, 28.0)),
-                        SizedBox(
-                          height: data.sy(50).clamp(44.0, 50.0),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                                colors: canProceed
-                                    ? const [
-                                        Color(0xFF4C8F70),
-                                        Color(0xFF3A7057),
-                                      ]
-                                    : const [
-                                        Color(0xFFB6C2BD),
-                                        Color(0xFFA9B7B1),
-                                      ],
-                              ),
-                              borderRadius: BorderRadius.circular(data.sy(14)),
-                            ),
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
+                          SizedBox(height: data.sy(25).clamp(20.0, 28.0)),
+                          SizedBox(
+                            height: data.sy(50).clamp(44.0, 50.0),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                  colors: canProceed
+                                      ? const [
+                                          Color(0xFF4C8F70),
+                                          Color(0xFF3A7057),
+                                        ]
+                                      : const [
+                                          Color(0xFFB6C2BD),
+                                          Color(0xFFA9B7B1),
+                                        ],
+                                ),
                                 borderRadius: BorderRadius.circular(
                                   data.sy(14),
                                 ),
-                                onTap: canProceed
-                                    ? () {
-                                        SignUpFlow.instance.setFullName(
-                                          _fullNameController.text,
-                                        );
-                                        Navigator.of(
-                                          context,
-                                        ).pushReplacementNamed(
-                                          AppRouter.loginSignupFourPhoneNumber,
-                                        );
-                                      }
-                                    : null,
-                                child: Center(
-                                  child: Text(
-                                    'Next',
-                                    style: TextStyle(
-                                      color: canProceed
-                                          ? Colors.white
-                                          : const Color(0xFFF1F4F2),
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: data.sy(14).clamp(12.0, 14.0),
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                    data.sy(14),
+                                  ),
+                                  onTap: canProceed
+                                      ? () {
+                                          SignUpFlow.instance.setFullName(
+                                            _fullNameController.text,
+                                          );
+                                          Navigator.of(
+                                            context,
+                                          ).pushReplacementNamed(
+                                            AppRouter
+                                                .loginSignupFourPhoneNumber,
+                                          );
+                                        }
+                                      : null,
+                                  child: Center(
+                                    child: Text(
+                                      'Next',
+                                      style: TextStyle(
+                                        color: canProceed
+                                            ? Colors.white
+                                            : const Color(0xFFF1F4F2),
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: data.sy(14).clamp(12.0, 14.0),
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
-                    );
-                  },
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
-            ),
-          ],
-          ),  // Stack
-        );    // PopScope
+            ],
+          ), // Stack
+        ); // PopScope
       },
     );
   }

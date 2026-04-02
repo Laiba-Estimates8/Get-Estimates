@@ -406,9 +406,11 @@ function AdminLayout({ user }) {
         isCollapsed ? "grid-cols-[72px_1fr]" : "grid-cols-[240px_1fr]"
       }`}
     >
-      <aside className="sticky top-0 h-screen border-r border-[var(--admin-border)] bg-white/90 text-[var(--admin-text)]">
-        <div className="relative flex h-full min-h-0 flex-col gap-5 px-4 pb-3 pt-6">
-          <div className="flex items-center justify-start gap-2">
+      <aside className="sticky top-0 h-screen min-w-0 border-r border-[var(--admin-border)] bg-white/90 text-[var(--admin-text)]">
+        <div
+          className={`relative flex h-full min-h-0 flex-col gap-5 pb-3 pt-6 ${isCollapsed ? "px-2" : "px-4"}`}
+        >
+          <div className={`flex items-center gap-2 ${isCollapsed ? "justify-start pl-0.5" : "justify-start"}`}>
             <h1 className="m-0 flex min-h-[46px] items-center">
               <button
                 className="cursor-pointer rounded-xl bg-transparent p-0 leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-accent)]"
@@ -452,7 +454,11 @@ function AdminLayout({ user }) {
                 Console
               </span>
             </p>
-            <nav className="sidebar-scroll flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
+            <nav
+              className={`flex min-h-0 min-w-0 flex-1 flex-col gap-1 overflow-x-hidden overflow-y-auto ${
+                isCollapsed ? "sidebar-scroll-none pr-0" : "sidebar-scroll pr-1"
+              }`}
+            >
               {visibleNav.map((item) => (
                 <NavLink
                   key={item.to}
@@ -460,7 +466,8 @@ function AdminLayout({ user }) {
                   end={item.to === "/"}
                   className={({ isActive }) =>
                     [
-                      "flex items-center gap-2 rounded-xl border px-3 py-3 text-sm font-medium transition",
+                      "flex items-center gap-2 rounded-xl border py-3 text-sm font-medium transition",
+                      isCollapsed ? "w-full min-w-0 justify-start px-2" : "justify-start px-3",
                       isActive
                         ? "border-transparent bg-[rgba(30,111,159,0.14)] text-[var(--admin-text)]"
                         : "border-transparent text-[color-mix(in srgb, var(--admin-text) 70%, transparent)] hover:bg-[rgba(30,111,159,0.08)] hover:text-[var(--admin-text)]",
@@ -515,9 +522,9 @@ function AdminLayout({ user }) {
             </nav>
           </div>
 
-          <div className="mt-auto grid gap-3">
+          <div className={`mt-auto grid gap-3 ${isCollapsed ? "min-w-0" : ""}`}>
             <button
-              className="btn btn-ghost w-full justify-start"
+              className={`btn btn-ghost w-full justify-start ${isCollapsed ? "px-2" : ""}`}
               type="button"
               onClick={onSignOut}
             >

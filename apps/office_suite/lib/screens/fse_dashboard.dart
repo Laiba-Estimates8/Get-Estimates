@@ -40,8 +40,7 @@ class _FSEHomeViewState extends State<_FSEHomeView> {
   final _auth = AuthService();
   final _tasks = TasksService();
 
-  String _normStatus(String status) =>
-      status.toLowerCase().replaceAll(' ', '');
+  String _normStatus(String status) => status.toLowerCase().replaceAll(' ', '');
 
   Set<String> _assignmentKeys(String uid, Map<String, dynamic>? userData) {
     final keys = <String>{};
@@ -75,7 +74,8 @@ class _FSEHomeViewState extends State<_FSEHomeView> {
     }
 
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+      stream:
+          FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
       builder: (context, userSnap) {
         final assignedKeys = _assignmentKeys(uid, userSnap.data?.data());
         return StreamBuilder<QuerySnapshot>(
@@ -89,17 +89,21 @@ class _FSEHomeViewState extends State<_FSEHomeView> {
                 : <TaskModel>[];
 
             final completed = allTasks
-                .where((t) => _normStatus(t.status) == _normStatus(TaskStatus.completed))
+                .where((t) =>
+                    _normStatus(t.status) == _normStatus(TaskStatus.completed))
                 .length;
             final active = allTasks
-                .where((t) => _normStatus(t.status) == _normStatus(TaskStatus.inProgress))
+                .where((t) =>
+                    _normStatus(t.status) == _normStatus(TaskStatus.inProgress))
                 .length;
             final pending = allTasks
-                .where((t) => _normStatus(t.status) == _normStatus(TaskStatus.pending))
+                .where((t) =>
+                    _normStatus(t.status) == _normStatus(TaskStatus.pending))
                 .length;
 
             final activeTasks = allTasks
-                .where((t) => _normStatus(t.status) == _normStatus(TaskStatus.inProgress))
+                .where((t) =>
+                    _normStatus(t.status) == _normStatus(TaskStatus.inProgress))
                 .toList()
               ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
 
@@ -119,7 +123,16 @@ class _FSEHomeViewState extends State<_FSEHomeView> {
                           icon: Icons.check_circle_outline,
                           color: AppColors.success,
                           onTap: () => _openMyTasks(TaskStatus.completed),
-                          sparkPoints: const [0.2, 0.4, 0.5, 0.7, 0.65, 0.8, 0.9, 0.95],
+                          sparkPoints: const [
+                            0.2,
+                            0.4,
+                            0.5,
+                            0.7,
+                            0.65,
+                            0.8,
+                            0.9,
+                            0.95
+                          ],
                         ),
                         AnimatedStatCard(
                           title: 'Active Tasks',
@@ -127,7 +140,16 @@ class _FSEHomeViewState extends State<_FSEHomeView> {
                           icon: Icons.play_circle_outline,
                           color: AppColors.chartOrange,
                           onTap: () => _openMyTasks(TaskStatus.inProgress),
-                          sparkPoints: const [0.3, 0.5, 0.6, 0.5, 0.7, 0.65, 0.8, 0.75],
+                          sparkPoints: const [
+                            0.3,
+                            0.5,
+                            0.6,
+                            0.5,
+                            0.7,
+                            0.65,
+                            0.8,
+                            0.75
+                          ],
                         ),
                         AnimatedStatCard(
                           title: 'Pending',
@@ -135,7 +157,16 @@ class _FSEHomeViewState extends State<_FSEHomeView> {
                           icon: Icons.hourglass_empty_outlined,
                           color: AppColors.chartBlue,
                           onTap: () => _openMyTasks(TaskStatus.pending),
-                          sparkPoints: const [0.8, 0.65, 0.7, 0.55, 0.5, 0.4, 0.35, 0.3],
+                          sparkPoints: const [
+                            0.8,
+                            0.65,
+                            0.7,
+                            0.55,
+                            0.5,
+                            0.4,
+                            0.35,
+                            0.3
+                          ],
                         ),
                       ];
 
@@ -163,13 +194,16 @@ class _FSEHomeViewState extends State<_FSEHomeView> {
                     },
                   ),
                   const SizedBox(height: 20),
-                  AppSectionHeader(title: 'Active Tasks', subtitle: 'Tasks currently in progress'),
+                  AppSectionHeader(
+                      title: 'Active Tasks',
+                      subtitle: 'Tasks currently in progress'),
                   const SizedBox(height: 10),
                   if (activeTasks.isEmpty)
                     const Card(
                       child: Padding(
                         padding: EdgeInsets.all(24),
-                        child: Center(child: Text('No active tasks right now.')),
+                        child:
+                            Center(child: Text('No active tasks right now.')),
                       ),
                     )
                   else
@@ -191,9 +225,9 @@ class _FSETaskCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final color = switch (task.status) {
-      TaskStatus.completed  => AppColors.success,
+      TaskStatus.completed => AppColors.success,
       TaskStatus.inProgress => AppColors.chartOrange,
-      _                     => AppColors.chartBlue,
+      _ => AppColors.chartBlue,
     };
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -216,7 +250,8 @@ class _FSETaskCard extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(task.taskType,
-                      style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                      style:
+                          AppText.body.copyWith(fontWeight: FontWeight.w700)),
                   const SizedBox(height: 2),
                   Text(
                     'Created: ${_fmtDate(task.createdAt)}',
@@ -263,6 +298,19 @@ class _TaskStatusChip extends StatelessWidget {
 }
 
 String _fmtDate(DateTime d) {
-  final m = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+  final m = [
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec'
+  ];
   return '${d.day} ${m[d.month - 1]} ${d.year}';
 }

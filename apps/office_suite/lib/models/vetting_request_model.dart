@@ -95,8 +95,9 @@ class VettingRequestModel {
       'clientName': clientName,
       'clientPhone': clientPhone,
       'siteAddress': siteAddress,
-      'availabilityDate':
-          availabilityDate != null ? Timestamp.fromDate(availabilityDate!) : null,
+      'availabilityDate': availabilityDate != null
+          ? Timestamp.fromDate(availabilityDate!)
+          : null,
       'availabilityFrom': availabilityFrom,
       'availabilityTill': availabilityTill,
       'vettingCharges': vettingCharges,
@@ -112,7 +113,8 @@ class VettingRequestModel {
       'assignedToEmail': assignedToEmail,
       'createdBy': createdBy,
       'createdAt': Timestamp.fromDate(createdAt),
-      'completedAt': completedAt != null ? Timestamp.fromDate(completedAt!) : null,
+      'completedAt':
+          completedAt != null ? Timestamp.fromDate(completedAt!) : null,
     };
   }
 }

@@ -15,7 +15,8 @@ class ReportsService {
   }
 
   Future<String> createReport(ReportModel report) async {
-    final doc = await _firestore.collection(_collection).add(report.toFirestore());
+    final doc =
+        await _firestore.collection(_collection).add(report.toFirestore());
     return doc.id;
   }
 }

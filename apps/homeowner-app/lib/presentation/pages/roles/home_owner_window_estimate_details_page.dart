@@ -6,7 +6,6 @@ import 'package:app/core/home_owner/upvc_material_origin_options.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/presentation/widgets/feet_text_input.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
@@ -62,12 +61,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
 
   bool _didInitializeFromArgs = false;
 
-  static const _upvcCompanyOptions = [
-    'Yale',
-    'Rehau',
-    'Gealan',
-    'Veka',
-  ];
+  static const _upvcCompanyOptions = ['Yale', 'Rehau', 'Gealan', 'Veka'];
 
   List<String> get _effectiveCompanyOptions {
     return _selectedMaterial == 'Aluminum'
@@ -327,8 +321,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
         _selectedMaterial == 'UPVC' &&
         materialOriginFromRoute != null &&
         materialOriginFromRoute.trim().isNotEmpty) {
-      final resolved =
-          normalizeUpvcMaterialOrigin(materialOriginFromRoute.trim());
+      final resolved = normalizeUpvcMaterialOrigin(
+        materialOriginFromRoute.trim(),
+      );
       _selectedMaterialOrigin = resolved;
       for (final d in _windowDrafts) {
         d.materialOrigin = resolved;
@@ -1112,7 +1107,8 @@ class _HomeOwnerWindowEstimateDetailsPageState
             : controller == _heightController
             ? _heightFocusNode
             : null,
-        keyboardType: controller == _widthController || controller == _heightController
+        keyboardType:
+            controller == _widthController || controller == _heightController
             ? const TextInputType.numberWithOptions(decimal: true)
             : TextInputType.text,
         inputFormatters:

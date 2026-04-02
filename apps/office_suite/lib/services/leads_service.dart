@@ -8,8 +8,7 @@ class LeadsService {
   // ── Streams ──────────────────────────────────────────────────────────────
 
   /// All leads — no ordering so it works even without a createdAt field.
-  Stream<QuerySnapshot> getAllLeadsStream() =>
-      _db.collection(_col).snapshots();
+  Stream<QuerySnapshot> getAllLeadsStream() => _db.collection(_col).snapshots();
 
   Stream<QuerySnapshot> getLeadsStream({String? assignedTo}) {
     if (assignedTo != null && assignedTo.isNotEmpty) {
@@ -22,10 +21,7 @@ class LeadsService {
   }
 
   Stream<QuerySnapshot> getLeadsByStatusStream(String status) =>
-      _db
-          .collection(_col)
-          .where('status', isEqualTo: status)
-          .snapshots();
+      _db.collection(_col).where('status', isEqualTo: status).snapshots();
 
   // ── Futures ───────────────────────────────────────────────────────────────
 
@@ -51,8 +47,7 @@ class LeadsService {
   Future<void> updateLead(String id, Map<String, dynamic> data) =>
       _db.collection(_col).doc(id).update(data);
 
-  Future<void> assignLead(String id, String? userId) =>
-      updateLead(id, {
+  Future<void> assignLead(String id, String? userId) => updateLead(id, {
         'assignedTo': userId,
         'status': userId != null ? LeadStatus.assigned : LeadStatus.newLead,
       });
@@ -60,10 +55,8 @@ class LeadsService {
   Future<void> updateStatus(String id, String status) =>
       updateLead(id, {'status': status});
 
-  Future<void> updateLocation(
-          String id, double latitude, double longitude) =>
+  Future<void> updateLocation(String id, double latitude, double longitude) =>
       updateLead(id, {'latitude': latitude, 'longitude': longitude});
 
-  Future<void> deleteLead(String id) =>
-      _db.collection(_col).doc(id).delete();
+  Future<void> deleteLead(String id) => _db.collection(_col).doc(id).delete();
 }

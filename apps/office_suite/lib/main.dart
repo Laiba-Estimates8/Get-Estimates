@@ -105,7 +105,8 @@ class _AuthWrapperState extends State<AuthWrapper> {
     final docRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
     final existingDoc = await docRef.get();
     final existingData = existingDoc.data() ?? <String, dynamic>{};
-    final existingFullName = (existingData['fullName'] as String?)?.trim() ?? '';
+    final existingFullName =
+        (existingData['fullName'] as String?)?.trim() ?? '';
     final existingName = (existingData['name'] as String?)?.trim() ?? '';
     final authDisplayName = user.displayName?.trim() ?? '';
     final resolvedName = [
@@ -148,13 +149,15 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
       if (uidDoc.exists) {
         if (uidRole.isNotEmpty) {
-          await _ensureUserDoc(user: user, role: uidRole, employeeId: uidEmployeeId);
+          await _ensureUserDoc(
+              user: user, role: uidRole, employeeId: uidEmployeeId);
           return uidRole;
         }
         // Recover role if doc exists but role is missing.
         if (uidEmployeeId != null && uidEmployeeId.isNotEmpty) {
           final inferred = _roleFromEmployeeId(uidEmployeeId) ?? 'fse';
-          await _ensureUserDoc(user: user, role: inferred, employeeId: uidEmployeeId);
+          await _ensureUserDoc(
+              user: user, role: inferred, employeeId: uidEmployeeId);
           return inferred;
         }
       }
@@ -206,7 +209,8 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
         // Final fallback: infer role from employeeId prefix.
         final inferred = _roleFromEmployeeId(employeeId) ?? 'fse';
-        await _ensureUserDoc(user: user, role: inferred, employeeId: employeeId);
+        await _ensureUserDoc(
+            user: user, role: inferred, employeeId: employeeId);
         return inferred;
       }
 
@@ -362,8 +366,10 @@ class _ProfileNotFoundScreen extends StatelessWidget {
               const SizedBox(height: 12),
               Text(
                 'Your account could not be loaded. Contact your administrator to ensure your profile exists in the system.',
-                style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: AppColors.textHint),
+                style: Theme.of(context)
+                    .textTheme
+                    .bodyMedium
+                    ?.copyWith(color: AppColors.textHint),
                 textAlign: TextAlign.center,
               ),
               const SizedBox(height: 32),

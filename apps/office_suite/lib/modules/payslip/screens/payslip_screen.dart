@@ -18,8 +18,10 @@ class _PayslipScreenState extends State<PayslipScreen> {
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
 
   DateTime get _startOfMonth => DateTime(_month.year, _month.month, 1);
-  DateTime get _endOfMonth => DateTime(_month.year, _month.month + 1, 0, 23, 59, 59);
-  String get _monthKey => '${_month.year}-${_month.month.toString().padLeft(2, '0')}';
+  DateTime get _endOfMonth =>
+      DateTime(_month.year, _month.month + 1, 0, 23, 59, 59);
+  String get _monthKey =>
+      '${_month.year}-${_month.month.toString().padLeft(2, '0')}';
 
   String _roleKey(String role) {
     final key = role.trim().toLowerCase();
@@ -76,11 +78,14 @@ class _PayslipScreenState extends State<PayslipScreen> {
         _db.collection('users').where('isActive', isEqualTo: true).snapshots();
     final attendanceStream = _db
         .collection('attendance')
-        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(_startOfMonth))
+        .where('checkIn',
+            isGreaterThanOrEqualTo: Timestamp.fromDate(_startOfMonth))
         .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(_endOfMonth))
         .snapshots();
-    final salaryLogsStream =
-        _db.collection('salary_logs').where('month', isEqualTo: _monthKey).snapshots();
+    final salaryLogsStream = _db
+        .collection('salary_logs')
+        .where('month', isEqualTo: _monthKey)
+        .snapshots();
     final officeTimingStream = _db.collection('office_timing').snapshots();
 
     return SingleChildScrollView(
@@ -132,7 +137,8 @@ class _PayslipScreenState extends State<PayslipScreen> {
               return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: attendanceStream,
                 builder: (context, attendanceSnap) {
-                  if (attendanceSnap.connectionState == ConnectionState.waiting) {
+                  if (attendanceSnap.connectionState ==
+                      ConnectionState.waiting) {
                     return const Center(child: CircularProgressIndicator());
                   }
                   if (attendanceSnap.hasError) {
@@ -143,7 +149,8 @@ class _PayslipScreenState extends State<PayslipScreen> {
                   return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                     stream: officeTimingStream,
                     builder: (context, officeSnap) {
-                      if (officeSnap.connectionState == ConnectionState.waiting) {
+                      if (officeSnap.connectionState ==
+                          ConnectionState.waiting) {
                         return const Center(child: CircularProgressIndicator());
                       }
                       if (officeSnap.hasError) {
@@ -157,11 +164,14 @@ class _PayslipScreenState extends State<PayslipScreen> {
                       return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                         stream: salaryLogsStream,
                         builder: (context, logsSnap) {
-                          if (logsSnap.connectionState == ConnectionState.waiting) {
-                            return const Center(child: CircularProgressIndicator());
+                          if (logsSnap.connectionState ==
+                              ConnectionState.waiting) {
+                            return const Center(
+                                child: CircularProgressIndicator());
                           }
                           if (logsSnap.hasError) {
-                            return _ErrorCard(message: logsSnap.error.toString());
+                            return _ErrorCard(
+                                message: logsSnap.error.toString());
                           }
 
                           final logs = logsSnap.data?.docs ?? const [];
@@ -172,7 +182,8 @@ class _PayslipScreenState extends State<PayslipScreen> {
                             if (userId.isNotEmpty) logsByUserId[userId] = data;
                           }
 
-                          final attendanceByUser = <String, List<Map<String, dynamic>>>{};
+                          final attendanceByUser =
+                              <String, List<Map<String, dynamic>>>{};
                           for (final doc in attendanceDocs) {
                             final data = doc.data();
                             final userId = (data['userId'] ?? '').toString();
@@ -183,10 +194,14 @@ class _PayslipScreenState extends State<PayslipScreen> {
 
                           final rows = users.toList()
                             ..sort((a, b) {
-                              final an = (a.data()['name'] ?? a.data()['fullName'] ?? '')
+                              final an = (a.data()['name'] ??
+                                      a.data()['fullName'] ??
+                                      '')
                                   .toString()
                                   .toLowerCase();
-                              final bn = (b.data()['name'] ?? b.data()['fullName'] ?? '')
+                              final bn = (b.data()['name'] ??
+                                      b.data()['fullName'] ??
+                                      '')
                                   .toString()
                                   .toLowerCase();
                               return an.compareTo(bn);
@@ -206,26 +221,36 @@ class _PayslipScreenState extends State<PayslipScreen> {
                             final user = u.data();
                             final userId = u.id;
                             final role = (user['role'] ?? '').toString();
-                            final attendance = attendanceByUser[userId] ?? const [];
-                            final timing = officeByRole[_roleKey(role)] ?? const {};
-                            final startHour = (timing['startHour'] as num?)?.toInt() ?? 9;
-                            final startMinute = (timing['startMinute'] as num?)?.toInt() ?? 0;
-                            final grace = (timing['lateGraceMinutes'] as num?)?.toInt() ??
-                                (timing['graceMinutes'] as num?)?.toInt() ??
-                                15;
+                            final attendance =
+                                attendanceByUser[userId] ?? const [];
+                            final timing =
+                                officeByRole[_roleKey(role)] ?? const {};
+                            final startHour =
+                                (timing['startHour'] as num?)?.toInt() ?? 9;
+                            final startMinute =
+                                (timing['startMinute'] as num?)?.toInt() ?? 0;
+                            final grace =
+                                (timing['lateGraceMinutes'] as num?)?.toInt() ??
+                                    (timing['graceMinutes'] as num?)?.toInt() ??
+                                    15;
                             final lateFeePerDay =
-                                (timing['lateFeePerDay'] as num?)?.toDouble() ?? 100.0;
+                                (timing['lateFeePerDay'] as num?)?.toDouble() ??
+                                    100.0;
 
                             var present = 0;
                             var absent = 0;
                             var leave = 0;
                             var late = 0;
                             for (final item in attendance) {
-                              final status = (item['status'] ?? '').toString().toLowerCase();
+                              final status = (item['status'] ?? '')
+                                  .toString()
+                                  .toLowerCase();
                               final checkIn =
                                   (item['checkIn'] as Timestamp?)?.toDate();
-                              if (status == AttendanceStatus.present.toLowerCase() ||
-                                  status == AttendanceStatus.onDuty.toLowerCase()) {
+                              if (status ==
+                                      AttendanceStatus.present.toLowerCase() ||
+                                  status ==
+                                      AttendanceStatus.onDuty.toLowerCase()) {
                                 present++;
                                 if (checkIn != null &&
                                     _isLate(
@@ -236,9 +261,11 @@ class _PayslipScreenState extends State<PayslipScreen> {
                                     )) {
                                   late++;
                                 }
-                              } else if (status == AttendanceStatus.absent.toLowerCase()) {
+                              } else if (status ==
+                                  AttendanceStatus.absent.toLowerCase()) {
                                 absent++;
-                              } else if (status == AttendanceStatus.leave.toLowerCase()) {
+                              } else if (status ==
+                                  AttendanceStatus.leave.toLowerCase()) {
                                 leave++;
                               }
                             }
@@ -251,15 +278,19 @@ class _PayslipScreenState extends State<PayslipScreen> {
                             final lateFee = log.containsKey('lateFee')
                                 ? _num(log['lateFee'])
                                 : late * lateFeePerDay;
-                            final absentDeduction = log.containsKey('absentDeduction')
-                                ? _num(log['absentDeduction'])
-                                : (salary / 30.0) * absent;
-                            final net = salary + commission - lateFee - absentDeduction;
+                            final absentDeduction =
+                                log.containsKey('absentDeduction')
+                                    ? _num(log['absentDeduction'])
+                                    : (salary / 30.0) * absent;
+                            final net =
+                                salary + commission - lateFee - absentDeduction;
 
                             slips.add(
                               _PayslipRowData(
                                 userId: userId,
-                                name: (user['name'] ?? user['fullName'] ?? 'Employee')
+                                name: (user['name'] ??
+                                        user['fullName'] ??
+                                        'Employee')
                                     .toString(),
                                 role: role,
                                 month: _monthKey,
@@ -316,7 +347,8 @@ class _PayslipScreenState extends State<PayslipScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text('Employee ID: ${d.userId}', style: AppText.label),
-                Text('Role: ${d.role.isEmpty ? '-' : d.role}', style: AppText.label),
+                Text('Role: ${d.role.isEmpty ? '-' : d.role}',
+                    style: AppText.label),
                 Text('Month: ${d.month}', style: AppText.label),
                 const Divider(height: 20),
                 _line('Present Days', '${d.present}'),
@@ -327,9 +359,11 @@ class _PayslipScreenState extends State<PayslipScreen> {
                 _line('Base Salary', 'PKR ${money.format(d.salary)}'),
                 _line('Commission', 'PKR ${money.format(d.commission)}'),
                 _line('Late Fee', '-PKR ${money.format(d.lateFee)}'),
-                _line('Absent Deduction', '-PKR ${money.format(d.absentDeduction)}'),
+                _line('Absent Deduction',
+                    '-PKR ${money.format(d.absentDeduction)}'),
                 const Divider(height: 20),
-                _line('Net Payable', 'PKR ${money.format(d.netPay)}', bold: true),
+                _line('Net Payable', 'PKR ${money.format(d.netPay)}',
+                    bold: true),
               ],
             ),
           ),
@@ -352,12 +386,16 @@ class _PayslipScreenState extends State<PayslipScreen> {
           Expanded(
             child: Text(
               k,
-              style: bold ? AppText.body.copyWith(fontWeight: FontWeight.w700) : AppText.body,
+              style: bold
+                  ? AppText.body.copyWith(fontWeight: FontWeight.w700)
+                  : AppText.body,
             ),
           ),
           Text(
             v,
-            style: bold ? AppText.body.copyWith(fontWeight: FontWeight.w700) : AppText.body,
+            style: bold
+                ? AppText.body.copyWith(fontWeight: FontWeight.w700)
+                : AppText.body,
           ),
         ],
       ),
@@ -423,24 +461,29 @@ class _PayslipRow extends StatelessWidget {
                 color: AppColors.primary.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: const Icon(Icons.badge_outlined, color: AppColors.primary, size: 18),
+              child: const Icon(Icons.badge_outlined,
+                  color: AppColors.primary, size: 18),
             ),
             const SizedBox(width: 10),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(data.name, style: AppText.body.copyWith(fontWeight: FontWeight.w700)),
+                  Text(data.name,
+                      style:
+                          AppText.body.copyWith(fontWeight: FontWeight.w700)),
                   Text(
                     '${data.month}  •  P:${data.present} A:${data.absent} L:${data.leave}',
-                    style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
+                    style: AppText.bodySmall
+                        .copyWith(color: AppColors.textSecondary),
                   ),
                 ],
               ),
             ),
             Text(
               'PKR ${money.format(data.netPay)}',
-              style: AppText.body.copyWith(fontWeight: FontWeight.w700, color: AppColors.success),
+              style: AppText.body.copyWith(
+                  fontWeight: FontWeight.w700, color: AppColors.success),
             ),
             const SizedBox(width: 10),
             OutlinedButton(
@@ -471,4 +514,3 @@ class _ErrorCard extends StatelessWidget {
     );
   }
 }
-

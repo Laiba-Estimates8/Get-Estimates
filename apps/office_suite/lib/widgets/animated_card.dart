@@ -291,8 +291,8 @@ class AnimatedStatCard extends StatelessWidget {
           SizedBox(
             height: dense ? 24 : 40,
             child: ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                  bottom: Radius.circular(16)),
+              borderRadius:
+                  const BorderRadius.vertical(bottom: Radius.circular(16)),
               child: CustomPaint(
                 painter: _SparklinePainter(
                   color: color,
@@ -332,8 +332,7 @@ class _CounterTextState extends State<_CounterText>
   void initState() {
     super.initState();
     _parsedInt = int.tryParse(widget.value);
-    _ctrl =
-        AnimationController(vsync: this, duration: AppDuration.slow);
+    _ctrl = AnimationController(vsync: this, duration: AppDuration.slow);
     _anim = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
     if (_parsedInt != null) _ctrl.forward();
   }
@@ -452,8 +451,7 @@ class _DashboardAlertCardState extends State<DashboardAlertCard> {
                       Text(
                         '${widget.count} unread',
                         style: AppText.bodySmall.copyWith(
-                            color: widget.color,
-                            fontWeight: FontWeight.w600),
+                            color: widget.color, fontWeight: FontWeight.w600),
                       )
                     else if (widget.subtitle != null)
                       Text(
@@ -498,9 +496,8 @@ class _QuickActionCardState extends State<QuickActionCard> {
 
   @override
   Widget build(BuildContext context) {
-    final bg = _hovered
-        ? Color.lerp(widget.color, Colors.black, 0.08)!
-        : widget.color;
+    final bg =
+        _hovered ? Color.lerp(widget.color, Colors.black, 0.08)! : widget.color;
 
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
@@ -632,13 +629,12 @@ class _ProgressRow extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(row.label,
-                  style: AppText.bodySmall
-                      .copyWith(fontWeight: FontWeight.w500)),
+                  style:
+                      AppText.bodySmall.copyWith(fontWeight: FontWeight.w500)),
               Text(
                 row.valueLabel ?? '${row.value}',
                 style: AppText.bodySmall.copyWith(
-                    fontWeight: FontWeight.w700,
-                    color: AppColors.textPrimary),
+                    fontWeight: FontWeight.w700, color: AppColors.textPrimary),
               ),
             ],
           ),
@@ -698,12 +694,10 @@ class MiniStatChip extends StatelessWidget {
             children: [
               Text(value,
                   style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: color)),
+                      fontSize: 16, fontWeight: FontWeight.w800, color: color)),
               Text(label,
-                  style: AppText.label.copyWith(
-                      color: AppColors.textSecondary)),
+                  style:
+                      AppText.label.copyWith(color: AppColors.textSecondary)),
             ],
           ),
         ],
@@ -717,8 +711,7 @@ class MiniStatChip extends StatelessWidget {
 // ─────────────────────────────────────────────────────────────────────────────
 
 class AppStatusBadge extends StatelessWidget {
-  const AppStatusBadge(
-      {super.key, required this.label, required this.color});
+  const AppStatusBadge({super.key, required this.label, required this.color});
 
   final String label;
   final Color color;
@@ -734,8 +727,8 @@ class AppStatusBadge extends StatelessWidget {
       ),
       child: Text(
         label,
-        style: AppText.label
-            .copyWith(color: color, fontWeight: FontWeight.w700),
+        style:
+            AppText.label.copyWith(color: color, fontWeight: FontWeight.w700),
       ),
     );
   }
@@ -767,8 +760,7 @@ class AppSectionHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(title,
-                  style: AppText.h3
-                      .copyWith(fontWeight: FontWeight.w700)),
+                  style: AppText.h3.copyWith(fontWeight: FontWeight.w700)),
               if (subtitle != null) ...[
                 const SizedBox(height: 2),
                 Text(subtitle!, style: AppText.bodySmall),
@@ -813,10 +805,8 @@ class _FadeSlideInState extends State<FadeSlideIn>
   @override
   void initState() {
     super.initState();
-    _ctrl =
-        AnimationController(vsync: this, duration: AppDuration.slow);
-    _opacity =
-        CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
+    _ctrl = AnimationController(vsync: this, duration: AppDuration.slow);
+    _opacity = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
     final offset = switch (widget.direction) {
       FadeSlideDir.up => const Offset(0, 0.12),
       FadeSlideDir.right => const Offset(-0.12, 0),
@@ -844,8 +834,7 @@ class _FadeSlideInState extends State<FadeSlideIn>
   Widget build(BuildContext context) {
     return FadeTransition(
       opacity: _opacity,
-      child:
-          SlideTransition(position: _slide, child: widget.child),
+      child: SlideTransition(position: _slide, child: widget.child),
     );
   }
 }
@@ -968,16 +957,14 @@ class SectionCard extends StatelessWidget {
                 ],
                 Expanded(
                     child: Text(title,
-                        style: AppText.h3
-                            .copyWith(fontWeight: FontWeight.w700))),
+                        style:
+                            AppText.h3.copyWith(fontWeight: FontWeight.w700))),
                 if (action != null) action!,
               ],
             ),
           ),
           const SizedBox(height: 4),
-          Divider(
-              height: 20,
-              color: AppColors.border.withValues(alpha: 0.5)),
+          Divider(height: 20, color: AppColors.border.withValues(alpha: 0.5)),
           Padding(padding: padding, child: child),
         ],
       ),
@@ -1050,7 +1037,8 @@ class _DonutPainter extends CustomPainter {
   @override
   void paint(Canvas canvas, Size size) {
     final inset = strokeWidth / 2;
-    final arc = Rect.fromLTRB(inset, inset, size.width - inset, size.height - inset);
+    final arc =
+        Rect.fromLTRB(inset, inset, size.width - inset, size.height - inset);
 
     final bgPaint = Paint()
       ..color = background
@@ -1066,8 +1054,8 @@ class _DonutPainter extends CustomPainter {
 
     canvas.drawArc(arc, -math.pi / 2, 2 * math.pi, false, bgPaint);
     if (value > 0) {
-      canvas.drawArc(arc, -math.pi / 2, 2 * math.pi * value.clamp(0, 1),
-          false, fgPaint);
+      canvas.drawArc(
+          arc, -math.pi / 2, 2 * math.pi * value.clamp(0, 1), false, fgPaint);
     }
   }
 

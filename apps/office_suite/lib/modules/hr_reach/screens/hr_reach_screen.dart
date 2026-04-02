@@ -21,8 +21,8 @@ class HrReachScreen extends StatefulWidget {
 
 class _HrReachScreenState extends State<HrReachScreen>
     with SingleTickerProviderStateMixin {
-  final _messaging   = MessagingService();
-  final _auth        = AuthService();
+  final _messaging = MessagingService();
+  final _auth = AuthService();
   final _messageCtrl = TextEditingController();
 
   bool _sending = false;
@@ -32,8 +32,8 @@ class _HrReachScreenState extends State<HrReachScreen>
   final _dateFmt = DateFormat('d MMM');
   final _timeFmt = DateFormat('hh:mm a');
 
-  String get _uid  => _auth.currentUser?.uid ?? '';
-  bool   get _isHr => widget.role.trim().toLowerCase() == 'hr';
+  String get _uid => _auth.currentUser?.uid ?? '';
+  bool get _isHr => widget.role.trim().toLowerCase() == 'hr';
 
   @override
   void initState() {
@@ -56,8 +56,7 @@ class _HrReachScreenState extends State<HrReachScreen>
       context: context,
       builder: (ctx) => Dialog(
         backgroundColor: Colors.transparent,
-        insetPadding:
-            const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 480),
           child: Container(
@@ -126,27 +125,28 @@ class _HrReachScreenState extends State<HrReachScreen>
                           if (text.isEmpty) return;
                           try {
                             final user = await FirebaseFirestore.instance
-                                .collection('users').doc(_uid).get();
+                                .collection('users')
+                                .doc(_uid)
+                                .get();
                             await _messaging.createHrThread(
-                              requesterId:   _uid,
+                              requesterId: _uid,
                               requesterRole: widget.role,
                               requesterName:
-                                  (user.data()?['name'] ?? _uid)
-                                      .toString(),
+                                  (user.data()?['name'] ?? _uid).toString(),
                               firstMessage: text,
                             );
                             if (ctx.mounted) Navigator.pop(ctx);
                           } catch (e) {
                             if (ctx.mounted) {
-                              ScaffoldMessenger.of(ctx).showSnackBar(
-                                  SnackBar(content: Text('$e')));
+                              ScaffoldMessenger.of(ctx)
+                                  .showSnackBar(SnackBar(content: Text('$e')));
                             }
                           }
                         },
                         icon: const Icon(Icons.send_rounded, size: 16),
                         label: const Text('Submit Request'),
-                        style: FilledButton.styleFrom(
-                            backgroundColor: _kHrColor),
+                        style:
+                            FilledButton.styleFrom(backgroundColor: _kHrColor),
                       ),
                     ],
                   ),
@@ -161,15 +161,14 @@ class _HrReachScreenState extends State<HrReachScreen>
 
   Future<void> _claim(ChatThreadModel thread) async {
     try {
-      final user = await FirebaseFirestore.instance
-          .collection('users').doc(_uid).get();
+      final user =
+          await FirebaseFirestore.instance.collection('users').doc(_uid).get();
       final hrName = (user.data()?['name'] ?? _uid).toString();
       await _messaging.claimHrThread(
           threadId: thread.id, hrId: _uid, hrName: hrName);
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('$e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     }
   }
 
@@ -181,8 +180,7 @@ class _HrReachScreenState extends State<HrReachScreen>
           .showSnackBar(const SnackBar(content: Text('Thread closed')));
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('$e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     }
   }
 
@@ -194,16 +192,15 @@ class _HrReachScreenState extends State<HrReachScreen>
     setState(() => _sending = true);
     try {
       await _messaging.sendHrText(
-        threadId:   thread.id,
-        senderId:   _uid,
+        threadId: thread.id,
+        senderId: _uid,
         senderRole: widget.role,
-        text:       text,
+        text: text,
       );
       _messageCtrl.clear();
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('$e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -215,12 +212,18 @@ class _HrReachScreenState extends State<HrReachScreen>
     final pick = await FilePicker.platform.pickFiles(
       type: FileType.custom,
       allowedExtensions: const [
-        'jpg', 'jpeg', 'png', 'webp', 'mp4', 'mov', 'webm'
+        'jpg',
+        'jpeg',
+        'png',
+        'webp',
+        'mp4',
+        'mov',
+        'webm'
       ],
       withData: true,
     );
     if (pick == null || pick.files.isEmpty) return;
-    final file  = pick.files.first;
+    final file = pick.files.first;
     final bytes = file.bytes;
     if (bytes == null) return;
     if (bytes.length > MessagingService.maxMediaBytes) {
@@ -229,23 +232,22 @@ class _HrReachScreenState extends State<HrReachScreen>
           const SnackBar(content: Text('File exceeds 10MB limit.')));
       return;
     }
-    final ext     = (file.extension ?? '').toLowerCase();
+    final ext = (file.extension ?? '').toLowerCase();
     final isVideo = {'mp4', 'mov', 'webm'}.contains(ext);
-    final mime    = isVideo ? 'video/$ext' : 'image/$ext';
+    final mime = isVideo ? 'video/$ext' : 'image/$ext';
     setState(() => _sending = true);
     try {
       await _messaging.sendHrMedia(
-        threadId:   thread.id,
-        senderId:   _uid,
+        threadId: thread.id,
+        senderId: _uid,
         senderRole: widget.role,
-        bytes:      bytes,
-        fileName:   file.name,
-        mimeType:   mime,
+        bytes: bytes,
+        fileName: file.name,
+        mimeType: mime,
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('$e')));
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
       if (mounted) setState(() => _sending = false);
     }
@@ -258,18 +260,14 @@ class _HrReachScreenState extends State<HrReachScreen>
     final compact = AppBreakpoints.of(context) != ScreenTier.expanded;
 
     if (compact) {
-      return _selected != null
-          ? _buildChatPanel()
-          : _buildThreadColumn();
+      return _selected != null ? _buildChatPanel() : _buildThreadColumn();
     }
     return Row(
       children: [
         SizedBox(width: 340, child: _buildThreadColumn()),
         const VerticalDivider(width: 1, thickness: 1),
         Expanded(
-          child: _selected == null
-              ? _buildEmptyState()
-              : _buildChatPanel(),
+          child: _selected == null ? _buildEmptyState() : _buildChatPanel(),
         ),
       ],
     );
@@ -331,8 +329,8 @@ class _HrReachScreenState extends State<HrReachScreen>
                         color: _kHrColor,
                         borderRadius: BorderRadius.circular(19),
                       ),
-                      child: const Icon(Icons.add,
-                          size: 18, color: Colors.white),
+                      child:
+                          const Icon(Icons.add, size: 18, color: Colors.white),
                     ),
                   ),
               ],
@@ -349,8 +347,8 @@ class _HrReachScreenState extends State<HrReachScreen>
               indicatorColor: _kHrColor,
               indicatorWeight: 2.5,
               isScrollable: true,
-              labelStyle: AppText.bodySmall
-                  .copyWith(fontWeight: FontWeight.w700),
+              labelStyle:
+                  AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
               tabs: _isHr
                   ? const [
                       Tab(text: 'Inbox'),
@@ -372,8 +370,8 @@ class _HrReachScreenState extends State<HrReachScreen>
                 if (snap.hasError) {
                   return Center(
                     child: Text('Error: ${snap.error}',
-                        style: AppText.bodySmall
-                            .copyWith(color: AppColors.error)),
+                        style:
+                            AppText.bodySmall.copyWith(color: AppColors.error)),
                   );
                 }
                 final all = snap.data ?? const <ChatThreadModel>[];
@@ -395,21 +393,18 @@ class _HrReachScreenState extends State<HrReachScreen>
                             .toList();
                       case 2:
                         return all
-                            .where(
-                                (t) => t.status == HrThreadStatus.closed)
+                            .where((t) => t.status == HrThreadStatus.closed)
                             .toList();
                     }
                   } else {
                     switch (i) {
                       case 0:
                         return all
-                            .where(
-                                (t) => t.status != HrThreadStatus.closed)
+                            .where((t) => t.status != HrThreadStatus.closed)
                             .toList();
                       case 1:
                         return all
-                            .where(
-                                (t) => t.status == HrThreadStatus.closed)
+                            .where((t) => t.status == HrThreadStatus.closed)
                             .toList();
                     }
                   }
@@ -423,8 +418,7 @@ class _HrReachScreenState extends State<HrReachScreen>
                     final items = tabData(idx);
                     if (items.isEmpty) {
                       return const Center(
-                          child: Text('No threads',
-                              style: AppText.bodySmall));
+                          child: Text('No threads', style: AppText.bodySmall));
                     }
                     return ListView.builder(
                       itemCount: items.length,
@@ -441,10 +435,8 @@ class _HrReachScreenState extends State<HrReachScreen>
                             : (t.assignedHrName?.isNotEmpty == true
                                 ? 'HR: ${t.assignedHrName}'
                                 : 'Awaiting Assignment');
-                        final role =
-                            _isHr ? (t.requesterRole ?? '') : 'hr';
-                        final unread =
-                            _isHr ? t.unreadHr : t.unreadRequester;
+                        final role = _isHr ? (t.requesterRole ?? '') : 'hr';
+                        final unread = _isHr ? t.unreadHr : t.unreadRequester;
                         final preview = t.status == HrThreadStatus.closed
                             ? 'Thread closed'
                             : (t.lastMessage.isEmpty
@@ -472,16 +464,16 @@ class _HrReachScreenState extends State<HrReachScreen>
                             ),
                           );
                         } else {
-                          trailingWidget = _HrStatusChip(
-                              status: t.status, small: true);
+                          trailingWidget =
+                              _HrStatusChip(status: t.status, small: true);
                         }
 
                         return ThreadTile(
-                          name:     title,
-                          role:     role,
-                          preview:  preview,
-                          time:     fmtTime(t.updatedAt, _dateFmt),
-                          unread:   unread,
+                          name: title,
+                          role: role,
+                          preview: preview,
+                          time: fmtTime(t.updatedAt, _dateFmt),
+                          unread: unread,
                           selected: _selected?.id == t.id,
                           trailing: trailingWidget,
                           onTap: claimedByOther
@@ -490,8 +482,8 @@ class _HrReachScreenState extends State<HrReachScreen>
                                   setState(() => _selected = t);
                                   await _messaging.markHrThreadRead(
                                     threadId: t.id,
-                                    isHr:     _isHr,
-                                    userId:   _uid,
+                                    isHr: _isHr,
+                                    userId: _uid,
                                   );
                                 },
                         );
@@ -512,8 +504,8 @@ class _HrReachScreenState extends State<HrReachScreen>
   Widget _buildChatPanel() {
     final thread = _selected!;
     final isAssignedHr = _isHr && thread.assignedHrId == _uid;
-    final canWrite = thread.status != HrThreadStatus.closed &&
-        (!_isHr || isAssignedHr);
+    final canWrite =
+        thread.status != HrThreadStatus.closed && (!_isHr || isAssignedHr);
     final isCompact = AppBreakpoints.of(context) != ScreenTier.expanded;
 
     final displayName = _isHr
@@ -526,19 +518,16 @@ class _HrReachScreenState extends State<HrReachScreen>
     final displayRole = _isHr ? (thread.requesterRole ?? '') : 'hr';
 
     final trailingActions = <Widget>[
-      if (_isHr &&
-          isAssignedHr &&
-          thread.status != HrThreadStatus.closed)
+      if (_isHr && isAssignedHr && thread.status != HrThreadStatus.closed)
         GestureDetector(
           onTap: () => _close(thread),
           child: Container(
-            padding: const EdgeInsets.symmetric(
-                horizontal: 12, vertical: 6),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
             decoration: BoxDecoration(
               color: AppColors.success.withValues(alpha: 0.1),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(
-                  color: AppColors.success.withValues(alpha: 0.3)),
+              border:
+                  Border.all(color: AppColors.success.withValues(alpha: 0.3)),
             ),
             child: Row(
               mainAxisSize: MainAxisSize.min,
@@ -547,8 +536,8 @@ class _HrReachScreenState extends State<HrReachScreen>
                     size: 14, color: AppColors.success),
                 const SizedBox(width: 4),
                 Text('Close',
-                    style: AppText.bodySmall
-                        .copyWith(color: AppColors.success)),
+                    style:
+                        AppText.bodySmall.copyWith(color: AppColors.success)),
               ],
             ),
           ),
@@ -560,16 +549,13 @@ class _HrReachScreenState extends State<HrReachScreen>
     return Column(
       children: [
         ChatHeader(
-          name:        displayName,
-          employeeId:  _isHr ? (thread.requesterRole ?? '') : 'Human Resources',
-          role:        displayRole,
+          name: displayName,
+          employeeId: _isHr ? (thread.requesterRole ?? '') : 'Human Resources',
+          role: displayRole,
           avatarColor: roleColor(displayRole),
-          onBack: isCompact
-              ? () => setState(() => _selected = null)
-              : null,
+          onBack: isCompact ? () => setState(() => _selected = null) : null,
           trailing: trailingActions,
         ),
-
         Expanded(
           child: Container(
             color: kMsgBg,
@@ -584,11 +570,9 @@ class _HrReachScreenState extends State<HrReachScreen>
                       children: [
                         Icon(Icons.support_agent_outlined,
                             size: 48,
-                            color: AppColors.textHint
-                                .withValues(alpha: 0.4)),
+                            color: AppColors.textHint.withValues(alpha: 0.4)),
                         const SizedBox(height: 12),
-                        const Text('No messages yet',
-                            style: AppText.bodySmall),
+                        const Text('No messages yet', style: AppText.bodySmall),
                       ],
                     ),
                   );
@@ -597,25 +581,22 @@ class _HrReachScreenState extends State<HrReachScreen>
                   padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
                   itemCount: messages.length,
                   itemBuilder: (context, i) {
-                    final msg  = messages[i];
+                    final msg = messages[i];
                     final prev = i > 0 ? messages[i - 1] : null;
-                    final showDate = prev == null ||
-                        !sameDay(prev.createdAt, msg.createdAt);
-                    final isHrMsg =
-                        msg.senderRole.toLowerCase() == 'hr';
+                    final showDate =
+                        prev == null || !sameDay(prev.createdAt, msg.createdAt);
+                    final isHrMsg = msg.senderRole.toLowerCase() == 'hr';
                     return Column(
                       children: [
-                        if (showDate)
-                          DateSeparator(date: msg.createdAt),
+                        if (showDate) DateSeparator(date: msg.createdAt),
                         MessageBubble(
-                          message:   msg,
-                          mine:      msg.senderId == _uid,
+                          message: msg,
+                          mine: msg.senderId == _uid,
                           timeLabel: _timeFmt.format(msg.createdAt),
                           peerAvatarColor:
                               isHrMsg ? _kHrColor : AppColors.primary,
-                          peerAvatarIcon: isHrMsg
-                              ? Icons.support_agent
-                              : Icons.person,
+                          peerAvatarIcon:
+                              isHrMsg ? Icons.support_agent : Icons.person,
                         ),
                       ],
                     );
@@ -625,13 +606,11 @@ class _HrReachScreenState extends State<HrReachScreen>
             ),
           ),
         ),
-
         if (!canWrite)
           Container(
             width: double.infinity,
             color: AppColors.warningSurface,
-            padding: const EdgeInsets.symmetric(
-                vertical: 10, horizontal: 16),
+            padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 16),
             child: Row(
               children: [
                 const Icon(Icons.lock_outline,
@@ -642,19 +621,17 @@ class _HrReachScreenState extends State<HrReachScreen>
                     thread.status == HrThreadStatus.closed
                         ? 'This HR thread is closed.'
                         : 'Only the assigned HR can respond.',
-                    style: AppText.bodySmall
-                        .copyWith(color: AppColors.warning),
+                    style: AppText.bodySmall.copyWith(color: AppColors.warning),
                   ),
                 ),
               ],
             ),
           ),
-
         ChatInputBar(
           controller: _messageCtrl,
-          sending:    _sending || !canWrite,
-          onSend:     canWrite ? _sendText : () {},
-          onAttach:   canWrite ? _sendMedia : () {},
+          sending: _sending || !canWrite,
+          onSend: canWrite ? _sendText : () {},
+          onAttach: canWrite ? _sendMedia : () {},
         ),
       ],
     );
@@ -682,8 +659,7 @@ class _HrReachScreenState extends State<HrReachScreen>
             _isHr
                 ? 'Select a request to respond'
                 : 'Submit a request or select a thread',
-            style: AppText.bodySmall
-                .copyWith(color: AppColors.textSecondary),
+            style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
           ),
           if (!_isHr && _messaging.canCreateReachHr(widget.role)) ...[
             const SizedBox(height: 20),
@@ -713,13 +689,20 @@ class _HrStatusChip extends StatelessWidget {
     String label;
     switch (status) {
       case HrThreadStatus.open:
-        color = AppColors.info;    label = 'Open';   break;
+        color = AppColors.info;
+        label = 'Open';
+        break;
       case HrThreadStatus.claimed:
-        color = AppColors.warning; label = 'Active'; break;
+        color = AppColors.warning;
+        label = 'Active';
+        break;
       case HrThreadStatus.closed:
-        color = AppColors.textHint; label = 'Closed'; break;
+        color = AppColors.textHint;
+        label = 'Closed';
+        break;
       default:
-        color = AppColors.textHint; label = '—';
+        color = AppColors.textHint;
+        label = '—';
     }
     return Container(
       padding: EdgeInsets.symmetric(
@@ -736,4 +719,3 @@ class _HrStatusChip extends StatelessWidget {
     );
   }
 }
-

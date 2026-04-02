@@ -77,7 +77,8 @@ class MaterialPricingDoc {
     };
   }
 
-  static Map<String, Map<String, double>> _defaultAluminumPanelHandleProfiles() {
+  static Map<String, Map<String, double>>
+  _defaultAluminumPanelHandleProfiles() {
     return {
       'round_collar': {'local': 0.0, 'imported': 0.0},
       'straight_collar': {'local': 0.0, 'imported': 0.0},
@@ -98,7 +99,10 @@ class MaterialPricingDoc {
     return x;
   }
 
-  static void _mergeNumericTree(Map<String, dynamic> dst, Map<String, dynamic> src) {
+  static void _mergeNumericTree(
+    Map<String, dynamic> dst,
+    Map<String, dynamic> src,
+  ) {
     for (final e in src.entries) {
       final dv = dst[e.key];
       final sv = e.value;
@@ -129,7 +133,9 @@ class MaterialPricingDoc {
     if (data == null) return def;
 
     final baseRaw = (data['baseInstallationFeePkr'] as num?)?.toDouble();
-    final base = (baseRaw != null && baseRaw >= 0) ? baseRaw : def.baseInstallationFeePkr;
+    final base = (baseRaw != null && baseRaw >= 0)
+        ? baseRaw
+        : def.baseInstallationFeePkr;
 
     final map = Map<String, MaterialPricingLine>.from(def.linesById);
     final rawLines = data['lines'];
@@ -143,7 +149,11 @@ class MaterialPricingDoc {
         final label = labelRaw.isNotEmpty ? labelRaw : (existing?.label ?? id);
         final p = (item['pricePerSqft'] as num?)?.toDouble();
         final price = (p != null && p >= 0) ? p : (existing?.pricePerSqft ?? 0);
-        map[id] = MaterialPricingLine(id: id, label: label, pricePerSqft: price);
+        map[id] = MaterialPricingLine(
+          id: id,
+          label: label,
+          pricePerSqft: price,
+        );
       }
     }
 
@@ -154,7 +164,8 @@ class MaterialPricingDoc {
     }
 
     final handleProfiles =
-        _deepCopyDyn(_defaultAluminumPanelHandleProfiles()) as Map<String, dynamic>;
+        _deepCopyDyn(_defaultAluminumPanelHandleProfiles())
+            as Map<String, dynamic>;
     final rawAlPanel = data['aluminumPanelPricing'];
     if (rawAlPanel is Map) {
       final rawHandles = rawAlPanel['handleProfiles'];
@@ -283,4 +294,3 @@ class MaterialPricingService {
         .map((s) => MaterialPricingDoc.fromFirestore(s.data()));
   }
 }
-

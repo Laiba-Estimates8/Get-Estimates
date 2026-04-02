@@ -22,4 +22,3 @@ class PakistanCalendar {
   static bool isOfficialOffDay(DateTime date) =>
       isSunday(date) || isPakistanNationalHoliday(date);
 }
-

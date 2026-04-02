@@ -314,10 +314,9 @@ class _HomeOwnerSafetyGrillsStylePageState
     } else {
       galleryArgs['selectedStyle'] = selectedStyle;
     }
-    await Navigator.of(context).pushNamed(
-      AppRouter.homeOwnerInspirationGallery,
-      arguments: galleryArgs,
-    );
+    await Navigator.of(
+      context,
+    ).pushNamed(AppRouter.homeOwnerInspirationGallery, arguments: galleryArgs);
   }
 
   Widget _buildTopBar(ResponsivePageData data) {

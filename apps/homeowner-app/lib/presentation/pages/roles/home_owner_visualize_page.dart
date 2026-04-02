@@ -280,8 +280,9 @@ class _HomeOwnerWindowEstimatePageState
                   selected: _selectedMaterial == 'UPVC',
                   onTap: () => setState(() {
                     _selectedMaterial = 'UPVC';
-                    _selectedOrigin =
-                        normalizeUpvcMaterialOrigin(_selectedOrigin);
+                    _selectedOrigin = normalizeUpvcMaterialOrigin(
+                      _selectedOrigin,
+                    );
                   }),
                 ),
               ),

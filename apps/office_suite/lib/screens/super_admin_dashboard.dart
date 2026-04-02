@@ -95,8 +95,7 @@ class _SuperAdminHomeViewState extends State<_SuperAdminHomeView> {
                   title: 'Vetting Queue',
                   icon: Icons.fact_check_outlined,
                   color: AppColors.warning,
-                  stream: VettingRequestsService()
-                      .getVettingRequestsStream(),
+                  stream: VettingRequestsService().getVettingRequestsStream(),
                 ),
                 _StreamStatCard(
                   title: 'Employees',
@@ -189,15 +188,23 @@ class _StreamStatCard extends StatelessWidget {
 // ── Departments data ──────────────────────────────────────────────────────────
 
 const _kDepts = [
-  {'label': 'MA&G',     'icon': Icons.insights,              'color': Color(0xFF0369A1)},
-  {'label': 'Sales',    'icon': Icons.leaderboard,           'color': Color(0xFF15803D)},
-  {'label': 'FSE',      'icon': Icons.engineering,           'color': Color(0xFF92400E)},
-  {'label': 'QC',       'icon': Icons.verified_user,         'color': Color(0xFF7C3AED)},
-  {'label': 'Vetting',  'icon': Icons.fact_check,            'color': Color(0xFFC2410C)},
-  {'label': 'CX',       'icon': Icons.support_agent,         'color': Color(0xFFBE185D)},
-  {'label': 'HR',       'icon': Icons.badge,                 'color': Color(0xFF0F766E)},
-  {'label': 'Finance',  'icon': Icons.account_balance,       'color': Color(0xFF7C3AED)},
-  {'label': 'Admin',    'icon': Icons.settings_applications, 'color': Color(0xFF1D4ED8)},
+  {'label': 'MA&G', 'icon': Icons.insights, 'color': Color(0xFF0369A1)},
+  {'label': 'Sales', 'icon': Icons.leaderboard, 'color': Color(0xFF15803D)},
+  {'label': 'FSE', 'icon': Icons.engineering, 'color': Color(0xFF92400E)},
+  {'label': 'QC', 'icon': Icons.verified_user, 'color': Color(0xFF7C3AED)},
+  {'label': 'Vetting', 'icon': Icons.fact_check, 'color': Color(0xFFC2410C)},
+  {'label': 'CX', 'icon': Icons.support_agent, 'color': Color(0xFFBE185D)},
+  {'label': 'HR', 'icon': Icons.badge, 'color': Color(0xFF0F766E)},
+  {
+    'label': 'Finance',
+    'icon': Icons.account_balance,
+    'color': Color(0xFF7C3AED)
+  },
+  {
+    'label': 'Admin',
+    'icon': Icons.settings_applications,
+    'color': Color(0xFF1D4ED8)
+  },
 ];
 
 // ── Selectable department chips ───────────────────────────────────────────────
@@ -212,44 +219,49 @@ class _DepartmentChips extends StatelessWidget {
   Widget build(BuildContext context) {
     final isMobileOrTablet = AppBreakpoints.of(context) != ScreenTier.expanded;
     final chips = _kDepts.map((d) {
-        final label = d['label'] as String;
-        final color = d['color'] as Color;
-        final icon  = d['icon'] as IconData;
-        final isActive = selected == label;
+      final label = d['label'] as String;
+      final color = d['color'] as Color;
+      final icon = d['icon'] as IconData;
+      final isActive = selected == label;
 
-        return GestureDetector(
-          onTap: () => onSelected(label),
-          child: AnimatedContainer(
-            duration: AppDuration.fast,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-            decoration: BoxDecoration(
-              color: isActive ? color : AppColors.surface,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(
-                color: isActive ? color : color.withValues(alpha: 0.25),
-                width: isActive ? 2 : 1,
-              ),
-              boxShadow: isActive
-                  ? [BoxShadow(color: color.withValues(alpha: 0.25), blurRadius: 10, offset: const Offset(0, 3))]
-                  : AppShadow.card,
+      return GestureDetector(
+        onTap: () => onSelected(label),
+        child: AnimatedContainer(
+          duration: AppDuration.fast,
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          decoration: BoxDecoration(
+            color: isActive ? color : AppColors.surface,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(
+              color: isActive ? color : color.withValues(alpha: 0.25),
+              width: isActive ? 2 : 1,
             ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(icon, color: isActive ? Colors.white : color, size: 16),
-                const SizedBox(width: 8),
-                Text(
-                  label,
-                  style: AppText.body.copyWith(
-                    color: isActive ? Colors.white : color,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ],
-            ),
+            boxShadow: isActive
+                ? [
+                    BoxShadow(
+                        color: color.withValues(alpha: 0.25),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3))
+                  ]
+                : AppShadow.card,
           ),
-        );
-      }).toList();
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(icon, color: isActive ? Colors.white : color, size: 16),
+              const SizedBox(width: 8),
+              Text(
+                label,
+                style: AppText.body.copyWith(
+                  color: isActive ? Colors.white : color,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      );
+    }).toList();
 
     if (!isMobileOrTablet) {
       return Wrap(
@@ -282,7 +294,7 @@ class _DeptKPIPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final deptData = _kDepts.firstWhere((d) => d['label'] == dept);
     final color = deptData['color'] as Color;
-    final icon  = deptData['icon']  as IconData;
+    final icon = deptData['icon'] as IconData;
 
     return AnimatedSize(
       duration: AppDuration.normal,
@@ -306,8 +318,8 @@ class _DeptKPIPanel extends StatelessWidget {
                 ),
                 const SizedBox(width: 12),
                 Text('$dept — KPI Dashboard',
-                    style: AppText.h3.copyWith(
-                        color: color, fontWeight: FontWeight.w700)),
+                    style: AppText.h3
+                        .copyWith(color: color, fontWeight: FontWeight.w700)),
               ],
             ),
             Divider(height: 28, color: AppColors.border.withValues(alpha: 0.6)),
@@ -322,16 +334,26 @@ class _DeptKPIPanel extends StatelessWidget {
 
   Widget _buildDeptContent(BuildContext context, Color color) {
     switch (dept) {
-      case 'MA&G':    return _MAGKpi(color: color);
-      case 'Sales':   return _SalesKpi(color: color);
-      case 'FSE':     return _FSEKpi(color: color);
-      case 'QC':      return _QCKpi(color: color);
-      case 'Vetting': return _VettingKpi(color: color);
-      case 'CX':      return _CXKpi(color: color);
-      case 'HR':      return _HRKpi(color: color);
-      case 'Finance': return _FinanceKpi(color: color);
-      case 'Admin':   return _AdminKpi(color: color);
-      default:        return const SizedBox.shrink();
+      case 'MA&G':
+        return _MAGKpi(color: color);
+      case 'Sales':
+        return _SalesKpi(color: color);
+      case 'FSE':
+        return _FSEKpi(color: color);
+      case 'QC':
+        return _QCKpi(color: color);
+      case 'Vetting':
+        return _VettingKpi(color: color);
+      case 'CX':
+        return _CXKpi(color: color);
+      case 'HR':
+        return _HRKpi(color: color);
+      case 'Finance':
+        return _FinanceKpi(color: color);
+      case 'Admin':
+        return _AdminKpi(color: color);
+      default:
+        return const SizedBox.shrink();
     }
   }
 }
@@ -339,7 +361,11 @@ class _DeptKPIPanel extends StatelessWidget {
 // ── Helper: mini stat tile ────────────────────────────────────────────────────
 
 class _MiniStat extends StatelessWidget {
-  const _MiniStat({required this.label, required this.value, required this.color, this.icon});
+  const _MiniStat(
+      {required this.label,
+      required this.value,
+      required this.color,
+      this.icon});
   final String label, value;
   final Color color;
   final IconData? icon;
@@ -384,7 +410,11 @@ class _MiniStat extends StatelessWidget {
 }
 
 class _ProgressBar extends StatelessWidget {
-  const _ProgressBar({required this.label, required this.value, required this.max, required this.color});
+  const _ProgressBar(
+      {required this.label,
+      required this.value,
+      required this.max,
+      required this.color});
   final String label;
   final int value, max;
   final Color color;
@@ -401,12 +431,12 @@ class _ProgressBar extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(label,
-                  style: AppText.bodySmall
-                      .copyWith(fontWeight: FontWeight.w500)),
+                  style:
+                      AppText.bodySmall.copyWith(fontWeight: FontWeight.w500)),
               Text('$value',
-                  style: AppText.bodySmall
-                      .copyWith(fontWeight: FontWeight.w700,
-                          color: AppColors.textPrimary)),
+                  style: AppText.bodySmall.copyWith(
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary)),
             ],
           ),
           const SizedBox(height: 6),
@@ -437,15 +467,24 @@ class _MAGKpi extends StatelessWidget {
       stream: LeadsService().getLeadsStream(),
       builder: (context, snap) {
         final docs = snap.data?.docs ?? [];
-        final total     = docs.length;
-        final newL      = docs.where((d) => (d.data() as Map)['status'] == 'New').length;
-        final assigned  = docs.where((d) => (d.data() as Map)['status'] == 'Assigned').length;
-        final interested= docs.where((d) => (d.data() as Map)['status'] == 'Interested').length;
-        final vetting   = docs.where((d) => (d.data() as Map)['status'] == 'Vetting').length;
-        final bidSent   = docs.where((d) => (d.data() as Map)['status'] == 'BidSent').length;
-        final approved  = docs.where((d) => (d.data() as Map)['status'] == 'Approved').length;
-        final rejected  = docs.where((d) => (d.data() as Map)['status'] == 'Rejected').length;
-        final winRate   = total > 0 ? (approved / total * 100).toStringAsFixed(0) : '0';
+        final total = docs.length;
+        final newL =
+            docs.where((d) => (d.data() as Map)['status'] == 'New').length;
+        final assigned =
+            docs.where((d) => (d.data() as Map)['status'] == 'Assigned').length;
+        final interested = docs
+            .where((d) => (d.data() as Map)['status'] == 'Interested')
+            .length;
+        final vetting =
+            docs.where((d) => (d.data() as Map)['status'] == 'Vetting').length;
+        final bidSent =
+            docs.where((d) => (d.data() as Map)['status'] == 'BidSent').length;
+        final approved =
+            docs.where((d) => (d.data() as Map)['status'] == 'Approved').length;
+        final rejected =
+            docs.where((d) => (d.data() as Map)['status'] == 'Rejected').length;
+        final winRate =
+            total > 0 ? (approved / total * 100).toStringAsFixed(0) : '0';
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -453,20 +492,52 @@ class _MAGKpi extends StatelessWidget {
             Row(children: [
               _MiniStat(label: 'Total Leads', value: '$total', color: color),
               const SizedBox(width: 10),
-              _MiniStat(label: 'Win Rate', value: '$winRate%', color: AppColors.success),
+              _MiniStat(
+                  label: 'Win Rate',
+                  value: '$winRate%',
+                  color: AppColors.success),
               const SizedBox(width: 10),
-              _MiniStat(label: 'Rejected', value: '$rejected', color: AppColors.error),
+              _MiniStat(
+                  label: 'Rejected',
+                  value: '$rejected',
+                  color: AppColors.error),
             ]),
             const SizedBox(height: 16),
-            Text('Lead Funnel', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+            Text('Lead Funnel',
+                style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            _ProgressBar(label: 'New',        value: newL,       max: total, color: Colors.grey),
-            _ProgressBar(label: 'Assigned',   value: assigned,   max: total, color: Colors.blue),
-            _ProgressBar(label: 'Interested', value: interested, max: total, color: Colors.amber),
-            _ProgressBar(label: 'Vetting',    value: vetting,    max: total, color: Colors.purple),
-            _ProgressBar(label: 'Bid Sent',   value: bidSent,    max: total, color: Colors.teal),
-            _ProgressBar(label: 'Approved',   value: approved,   max: total, color: AppColors.success),
-            _ProgressBar(label: 'Rejected',   value: rejected,   max: total, color: AppColors.error),
+            _ProgressBar(
+                label: 'New', value: newL, max: total, color: Colors.grey),
+            _ProgressBar(
+                label: 'Assigned',
+                value: assigned,
+                max: total,
+                color: Colors.blue),
+            _ProgressBar(
+                label: 'Interested',
+                value: interested,
+                max: total,
+                color: Colors.amber),
+            _ProgressBar(
+                label: 'Vetting',
+                value: vetting,
+                max: total,
+                color: Colors.purple),
+            _ProgressBar(
+                label: 'Bid Sent',
+                value: bidSent,
+                max: total,
+                color: Colors.teal),
+            _ProgressBar(
+                label: 'Approved',
+                value: approved,
+                max: total,
+                color: AppColors.success),
+            _ProgressBar(
+                label: 'Rejected',
+                value: rejected,
+                max: total,
+                color: AppColors.error),
           ],
         );
       },
@@ -492,36 +563,75 @@ class _SalesKpi extends StatelessWidget {
             final tasks = taskSnap.data?.docs ?? [];
 
             final totalLeads = leads.length;
-            final approved   = leads.where((d) => (d.data() as Map)['status'] == 'Approved').length;
-            final rejected   = leads.where((d) => (d.data() as Map)['status'] == 'Rejected').length;
-            final pipeline   = totalLeads - approved - rejected;
-            final convRate   = totalLeads > 0 ? (approved / totalLeads * 100).toStringAsFixed(0) : '0';
+            final approved = leads
+                .where((d) => (d.data() as Map)['status'] == 'Approved')
+                .length;
+            final rejected = leads
+                .where((d) => (d.data() as Map)['status'] == 'Rejected')
+                .length;
+            final pipeline = totalLeads - approved - rejected;
+            final convRate = totalLeads > 0
+                ? (approved / totalLeads * 100).toStringAsFixed(0)
+                : '0';
 
             final totalTasks = tasks.length;
-            final doneTasks  = tasks.where((d) => (d.data() as Map)['status'] == 'Completed').length;
-            final taskRate   = totalTasks > 0 ? (doneTasks / totalTasks * 100).toStringAsFixed(0) : '0';
+            final doneTasks = tasks
+                .where((d) => (d.data() as Map)['status'] == 'Completed')
+                .length;
+            final taskRate = totalTasks > 0
+                ? (doneTasks / totalTasks * 100).toStringAsFixed(0)
+                : '0';
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  _MiniStat(label: 'Pipeline', value: '$pipeline', color: color),
+                  _MiniStat(
+                      label: 'Pipeline', value: '$pipeline', color: color),
                   const SizedBox(width: 10),
-                  _MiniStat(label: 'Conversion', value: '$convRate%', color: AppColors.success),
+                  _MiniStat(
+                      label: 'Conversion',
+                      value: '$convRate%',
+                      color: AppColors.success),
                   const SizedBox(width: 10),
-                  _MiniStat(label: 'Task Done', value: '$taskRate%', color: const Color(0xFF0F766E)),
+                  _MiniStat(
+                      label: 'Task Done',
+                      value: '$taskRate%',
+                      color: const Color(0xFF0F766E)),
                 ]),
                 const SizedBox(height: 16),
-                Text('Sales Pipeline', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+                Text('Sales Pipeline',
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
-                _ProgressBar(label: 'Approved',   value: approved,  max: totalLeads, color: AppColors.success),
-                _ProgressBar(label: 'In Pipeline', value: pipeline, max: totalLeads, color: Colors.blue),
-                _ProgressBar(label: 'Rejected',   value: rejected,  max: totalLeads, color: AppColors.error),
+                _ProgressBar(
+                    label: 'Approved',
+                    value: approved,
+                    max: totalLeads,
+                    color: AppColors.success),
+                _ProgressBar(
+                    label: 'In Pipeline',
+                    value: pipeline,
+                    max: totalLeads,
+                    color: Colors.blue),
+                _ProgressBar(
+                    label: 'Rejected',
+                    value: rejected,
+                    max: totalLeads,
+                    color: AppColors.error),
                 const SizedBox(height: 12),
-                Text('Task Completion', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+                Text('Task Completion',
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
-                _ProgressBar(label: 'Completed', value: doneTasks, max: totalTasks, color: AppColors.success),
-                _ProgressBar(label: 'Remaining', value: totalTasks - doneTasks, max: totalTasks, color: Colors.orange),
+                _ProgressBar(
+                    label: 'Completed',
+                    value: doneTasks,
+                    max: totalTasks,
+                    color: AppColors.success),
+                _ProgressBar(
+                    label: 'Remaining',
+                    value: totalTasks - doneTasks,
+                    max: totalTasks,
+                    color: Colors.orange),
               ],
             );
           },
@@ -543,17 +653,33 @@ class _FSEKpi extends StatelessWidget {
       stream: TasksService().getTasksStream(),
       builder: (context, snap) {
         final docs = snap.data?.docs ?? [];
-        final total     = docs.length;
-        final completed = docs.where((d) => (d.data() as Map)['status'] == 'Completed').length;
-        final inProg    = docs.where((d) => (d.data() as Map)['status'] == 'In Progress').length;
-        final pending   = docs.where((d) => (d.data() as Map)['status'] == 'Pending').length;
-        final geoV      = docs.where((d) => (d.data() as Map)['geoVerified'] == true).length;
-        final attached  = docs.where((d) => (d.data() as Map)['attachmentUrl'] != null).length;
+        final total = docs.length;
+        final completed = docs
+            .where((d) => (d.data() as Map)['status'] == 'Completed')
+            .length;
+        final inProg = docs
+            .where((d) => (d.data() as Map)['status'] == 'In Progress')
+            .length;
+        final pending =
+            docs.where((d) => (d.data() as Map)['status'] == 'Pending').length;
+        final geoV =
+            docs.where((d) => (d.data() as Map)['geoVerified'] == true).length;
+        final attached = docs
+            .where((d) => (d.data() as Map)['attachmentUrl'] != null)
+            .length;
 
-        final siteVisit = docs.where((d) => (d.data() as Map)['taskType'] == 'SiteVisit').length;
-        final followUp  = docs.where((d) => (d.data() as Map)['taskType'] == 'FollowUp').length;
-        final vetting   = docs.where((d) => (d.data() as Map)['taskType'] == 'Vetting').length;
-        final kyc       = docs.where((d) => (d.data() as Map)['taskType'] == 'Fabricator KYC').length;
+        final siteVisit = docs
+            .where((d) => (d.data() as Map)['taskType'] == 'SiteVisit')
+            .length;
+        final followUp = docs
+            .where((d) => (d.data() as Map)['taskType'] == 'FollowUp')
+            .length;
+        final vetting = docs
+            .where((d) => (d.data() as Map)['taskType'] == 'Vetting')
+            .length;
+        final kyc = docs
+            .where((d) => (d.data() as Map)['taskType'] == 'Fabricator KYC')
+            .length;
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -561,28 +687,74 @@ class _FSEKpi extends StatelessWidget {
             Row(children: [
               _MiniStat(label: 'Total Tasks', value: '$total', color: color),
               const SizedBox(width: 10),
-              _MiniStat(label: 'Completed', value: '$completed', color: AppColors.success, icon: Icons.check_circle_outline),
+              _MiniStat(
+                  label: 'Completed',
+                  value: '$completed',
+                  color: AppColors.success,
+                  icon: Icons.check_circle_outline),
               const SizedBox(width: 10),
-              _MiniStat(label: 'GPS Verified', value: '$geoV', color: Colors.teal, icon: Icons.gps_fixed),
+              _MiniStat(
+                  label: 'GPS Verified',
+                  value: '$geoV',
+                  color: Colors.teal,
+                  icon: Icons.gps_fixed),
             ]),
             const SizedBox(height: 16),
-            Text('Task Status', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+            Text('Task Status',
+                style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            _ProgressBar(label: 'Completed',   value: completed, max: total, color: AppColors.success),
-            _ProgressBar(label: 'In Progress', value: inProg,    max: total, color: Colors.blue),
-            _ProgressBar(label: 'Pending',     value: pending,   max: total, color: Colors.orange),
+            _ProgressBar(
+                label: 'Completed',
+                value: completed,
+                max: total,
+                color: AppColors.success),
+            _ProgressBar(
+                label: 'In Progress',
+                value: inProg,
+                max: total,
+                color: Colors.blue),
+            _ProgressBar(
+                label: 'Pending',
+                value: pending,
+                max: total,
+                color: Colors.orange),
             const SizedBox(height: 12),
-            Text('Task Types', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+            Text('Task Types',
+                style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            _ProgressBar(label: 'Site Visit',     value: siteVisit, max: total, color: color),
-            _ProgressBar(label: 'Follow Up',      value: followUp,  max: total, color: Colors.blue),
-            _ProgressBar(label: 'Vetting',        value: vetting,   max: total, color: Colors.purple),
-            _ProgressBar(label: 'Fabricator KYC', value: kyc,       max: total, color: Colors.teal),
+            _ProgressBar(
+                label: 'Site Visit',
+                value: siteVisit,
+                max: total,
+                color: color),
+            _ProgressBar(
+                label: 'Follow Up',
+                value: followUp,
+                max: total,
+                color: Colors.blue),
+            _ProgressBar(
+                label: 'Vetting',
+                value: vetting,
+                max: total,
+                color: Colors.purple),
+            _ProgressBar(
+                label: 'Fabricator KYC',
+                value: kyc,
+                max: total,
+                color: Colors.teal),
             const SizedBox(height: 8),
             Row(children: [
-              _MiniStat(label: 'Attachments', value: '$attached', color: Colors.indigo, icon: Icons.attach_file),
+              _MiniStat(
+                  label: 'Attachments',
+                  value: '$attached',
+                  color: Colors.indigo,
+                  icon: Icons.attach_file),
               const SizedBox(width: 10),
-              _MiniStat(label: 'Pending', value: '$pending', color: Colors.orange, icon: Icons.hourglass_empty),
+              _MiniStat(
+                  label: 'Pending',
+                  value: '$pending',
+                  color: Colors.orange,
+                  icon: Icons.hourglass_empty),
             ]),
           ],
         );
@@ -602,29 +774,55 @@ class _QCKpi extends StatelessWidget {
     return StreamBuilder<QuerySnapshot>(
       stream: VendorsService().getVendorsStream(),
       builder: (context, snap) {
-        final docs     = snap.data?.docs ?? [];
-        final total    = docs.length;
-        final approved = docs.where((d) => (d.data() as Map)['kycStatus'] == 'Approved').length;
-        final pending  = docs.where((d) => (d.data() as Map)['kycStatus'] == 'Pending').length;
-        final rejected = docs.where((d) => (d.data() as Map)['kycStatus'] == 'Rejected').length;
-        final rate     = total > 0 ? (approved / total * 100).toStringAsFixed(0) : '0';
+        final docs = snap.data?.docs ?? [];
+        final total = docs.length;
+        final approved = docs
+            .where((d) => (d.data() as Map)['kycStatus'] == 'Approved')
+            .length;
+        final pending = docs
+            .where((d) => (d.data() as Map)['kycStatus'] == 'Pending')
+            .length;
+        final rejected = docs
+            .where((d) => (d.data() as Map)['kycStatus'] == 'Rejected')
+            .length;
+        final rate =
+            total > 0 ? (approved / total * 100).toStringAsFixed(0) : '0';
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              _MiniStat(label: 'Total Fabricators', value: '$total', color: color),
+              _MiniStat(
+                  label: 'Total Fabricators', value: '$total', color: color),
               const SizedBox(width: 10),
-              _MiniStat(label: 'Approved', value: '$approved', color: AppColors.success, icon: Icons.verified),
+              _MiniStat(
+                  label: 'Approved',
+                  value: '$approved',
+                  color: AppColors.success,
+                  icon: Icons.verified),
               const SizedBox(width: 10),
-              _MiniStat(label: 'Approval Rate', value: '$rate%', color: Colors.teal),
+              _MiniStat(
+                  label: 'Approval Rate', value: '$rate%', color: Colors.teal),
             ]),
             const SizedBox(height: 16),
-            Text('Fabricator KYC Status', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+            Text('Fabricator KYC Status',
+                style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            _ProgressBar(label: 'Approved', value: approved, max: total, color: AppColors.success),
-            _ProgressBar(label: 'Pending',  value: pending,  max: total, color: Colors.orange),
-            _ProgressBar(label: 'Rejected', value: rejected, max: total, color: AppColors.error),
+            _ProgressBar(
+                label: 'Approved',
+                value: approved,
+                max: total,
+                color: AppColors.success),
+            _ProgressBar(
+                label: 'Pending',
+                value: pending,
+                max: total,
+                color: Colors.orange),
+            _ProgressBar(
+                label: 'Rejected',
+                value: rejected,
+                max: total,
+                color: AppColors.error),
           ],
         );
       },
@@ -643,12 +841,17 @@ class _VettingKpi extends StatelessWidget {
     return StreamBuilder<QuerySnapshot>(
       stream: VettingRequestsService().getVettingRequestsStream(),
       builder: (context, snap) {
-        final docs    = snap.data?.docs ?? [];
-        final total   = docs.length;
-        final pending = docs.where((d) => (d.data() as Map)['status'] == 'Pending').length;
-        final inProg  = docs.where((d) => (d.data() as Map)['status'] == 'In Progress').length;
-        final done    = docs.where((d) => (d.data() as Map)['status'] == 'Completed').length;
-        final rate    = total > 0 ? (done / total * 100).toStringAsFixed(0) : '0';
+        final docs = snap.data?.docs ?? [];
+        final total = docs.length;
+        final pending =
+            docs.where((d) => (d.data() as Map)['status'] == 'Pending').length;
+        final inProg = docs
+            .where((d) => (d.data() as Map)['status'] == 'In Progress')
+            .length;
+        final done = docs
+            .where((d) => (d.data() as Map)['status'] == 'Completed')
+            .length;
+        final rate = total > 0 ? (done / total * 100).toStringAsFixed(0) : '0';
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -656,16 +859,34 @@ class _VettingKpi extends StatelessWidget {
             Row(children: [
               _MiniStat(label: 'Total Requests', value: '$total', color: color),
               const SizedBox(width: 10),
-              _MiniStat(label: 'Completed', value: '$done', color: AppColors.success, icon: Icons.task_alt),
+              _MiniStat(
+                  label: 'Completed',
+                  value: '$done',
+                  color: AppColors.success,
+                  icon: Icons.task_alt),
               const SizedBox(width: 10),
-              _MiniStat(label: 'Completion', value: '$rate%', color: Colors.teal),
+              _MiniStat(
+                  label: 'Completion', value: '$rate%', color: Colors.teal),
             ]),
             const SizedBox(height: 16),
-            Text('Inspection Pipeline', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+            Text('Inspection Pipeline',
+                style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            _ProgressBar(label: 'Completed',   value: done,    max: total, color: AppColors.success),
-            _ProgressBar(label: 'In Progress', value: inProg,  max: total, color: Colors.blue),
-            _ProgressBar(label: 'Pending',     value: pending, max: total, color: Colors.orange),
+            _ProgressBar(
+                label: 'Completed',
+                value: done,
+                max: total,
+                color: AppColors.success),
+            _ProgressBar(
+                label: 'In Progress',
+                value: inProg,
+                max: total,
+                color: Colors.blue),
+            _ProgressBar(
+                label: 'Pending',
+                value: pending,
+                max: total,
+                color: Colors.orange),
           ],
         );
       },
@@ -684,15 +905,19 @@ class _CXKpi extends StatelessWidget {
     return StreamBuilder<QuerySnapshot>(
       stream: TicketsService().getTicketsStream(),
       builder: (context, snap) {
-        final docs     = snap.data?.docs ?? [];
-        final total    = docs.length;
-        final open     = docs.where((d) => (d.data() as Map)['status'] == 'Open').length;
-        final inProg   = docs.where((d) => (d.data() as Map)['status'] == 'In Progress').length;
+        final docs = snap.data?.docs ?? [];
+        final total = docs.length;
+        final open =
+            docs.where((d) => (d.data() as Map)['status'] == 'Open').length;
+        final inProg = docs
+            .where((d) => (d.data() as Map)['status'] == 'In Progress')
+            .length;
         final resolved = docs.where((d) {
           final s = (d.data() as Map)['status'];
           return s == 'Resolved' || s == 'Closed';
         }).length;
-        final resRate = total > 0 ? (resolved / total * 100).toStringAsFixed(0) : '0';
+        final resRate =
+            total > 0 ? (resolved / total * 100).toStringAsFixed(0) : '0';
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -700,16 +925,33 @@ class _CXKpi extends StatelessWidget {
             Row(children: [
               _MiniStat(label: 'Total Tickets', value: '$total', color: color),
               const SizedBox(width: 10),
-              _MiniStat(label: 'Open', value: '$open', color: Colors.orange, icon: Icons.error_outline),
+              _MiniStat(
+                  label: 'Open',
+                  value: '$open',
+                  color: Colors.orange,
+                  icon: Icons.error_outline),
               const SizedBox(width: 10),
-              _MiniStat(label: 'Resolution', value: '$resRate%', color: AppColors.success),
+              _MiniStat(
+                  label: 'Resolution',
+                  value: '$resRate%',
+                  color: AppColors.success),
             ]),
             const SizedBox(height: 16),
-            Text('Ticket Status', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+            Text('Ticket Status',
+                style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            _ProgressBar(label: 'Resolved',    value: resolved, max: total, color: AppColors.success),
-            _ProgressBar(label: 'In Progress', value: inProg,   max: total, color: Colors.blue),
-            _ProgressBar(label: 'Open',        value: open,     max: total, color: Colors.orange),
+            _ProgressBar(
+                label: 'Resolved',
+                value: resolved,
+                max: total,
+                color: AppColors.success),
+            _ProgressBar(
+                label: 'In Progress',
+                value: inProg,
+                max: total,
+                color: Colors.blue),
+            _ProgressBar(
+                label: 'Open', value: open, max: total, color: Colors.orange),
           ],
         );
       },
@@ -732,32 +974,64 @@ class _HRKpi extends StatelessWidget {
           stream: AttendanceService().streamAllToday(),
           builder: (context, attSnap) {
             final employees = empSnap.data?.docs ?? [];
-            final attDocs   = attSnap.data?.docs ?? [];
+            final attDocs = attSnap.data?.docs ?? [];
 
-            final totalEmp  = employees.length;
-            final active    = employees.where((d) => (d.data() as Map)['isActive'] != false).length;
-            final loggedIn  = attDocs.length;
-            final onDuty    = attDocs.where((d) => (d.data() as Map)['status'] == 'OnDuty').length;
-            final present   = attDocs.where((d) => (d.data() as Map)['status'] == 'Present').length;
-            final attRate   = active > 0 ? (loggedIn / active * 100).clamp(0, 100).toStringAsFixed(0) : '0';
+            final totalEmp = employees.length;
+            final active = employees
+                .where((d) => (d.data() as Map)['isActive'] != false)
+                .length;
+            final loggedIn = attDocs.length;
+            final onDuty = attDocs
+                .where((d) => (d.data() as Map)['status'] == 'OnDuty')
+                .length;
+            final present = attDocs
+                .where((d) => (d.data() as Map)['status'] == 'Present')
+                .length;
+            final attRate = active > 0
+                ? (loggedIn / active * 100).clamp(0, 100).toStringAsFixed(0)
+                : '0';
 
             return Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Row(children: [
-                  _MiniStat(label: 'Employees', value: '$totalEmp', color: color),
+                  _MiniStat(
+                      label: 'Employees', value: '$totalEmp', color: color),
                   const SizedBox(width: 10),
-                  _MiniStat(label: 'Active', value: '$active', color: AppColors.success),
+                  _MiniStat(
+                      label: 'Active',
+                      value: '$active',
+                      color: AppColors.success),
                   const SizedBox(width: 10),
-                  _MiniStat(label: 'Attendance', value: '$attRate%', color: Colors.blue),
+                  _MiniStat(
+                      label: 'Attendance',
+                      value: '$attRate%',
+                      color: Colors.blue),
                 ]),
                 const SizedBox(height: 16),
-                Text('Today\'s Attendance', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+                Text('Today\'s Attendance',
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
                 const SizedBox(height: 8),
-                _ProgressBar(label: 'Checked In', value: loggedIn, max: active,   color: AppColors.success),
-                _ProgressBar(label: 'On Duty',    value: onDuty,   max: loggedIn, color: Colors.blue),
-                _ProgressBar(label: 'Present',    value: present,  max: loggedIn, color: Colors.teal),
-                _ProgressBar(label: 'Not Logged', value: active - loggedIn, max: active, color: Colors.orange),
+                _ProgressBar(
+                    label: 'Checked In',
+                    value: loggedIn,
+                    max: active,
+                    color: AppColors.success),
+                _ProgressBar(
+                    label: 'On Duty',
+                    value: onDuty,
+                    max: loggedIn,
+                    color: Colors.blue),
+                _ProgressBar(
+                    label: 'Present',
+                    value: present,
+                    max: loggedIn,
+                    color: Colors.teal),
+                _ProgressBar(
+                    label: 'Not Logged',
+                    value: active - loggedIn,
+                    max: active,
+                    color: Colors.orange),
               ],
             );
           },
@@ -782,8 +1056,7 @@ class _FinanceKpi extends StatelessWidget {
         final docs = snap.data?.docs ?? [];
         final payrolls = docs.map(PayrollModel.fromFirestore).toList();
 
-        final totalGross =
-            payrolls.fold<double>(0, (a, p) => a + p.baseSalary);
+        final totalGross = payrolls.fold<double>(0, (a, p) => a + p.baseSalary);
         final totalDeductions =
             payrolls.fold<double>(0, (a, p) => a + p.deductions);
         final totalNet = payrolls.fold<double>(0, (a, p) => a + p.netSalary);
@@ -793,16 +1066,32 @@ class _FinanceKpi extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Row(children: [
-              _MiniStat(label: 'Employees', value: '$employees',                            color: color),
+              _MiniStat(label: 'Employees', value: '$employees', color: color),
               const SizedBox(width: 10),
-              _MiniStat(label: 'Net Payable', value: 'PKR ${(totalNet / 1000).toStringAsFixed(0)}K', color: AppColors.success),
+              _MiniStat(
+                  label: 'Net Payable',
+                  value: 'PKR ${(totalNet / 1000).toStringAsFixed(0)}K',
+                  color: AppColors.success),
             ]),
             const SizedBox(height: 16),
-            Text('Payroll Summary', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+            Text('Payroll Summary',
+                style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            _ProgressBar(label: 'Gross Salary', value: totalGross.round(),      max: totalGross.round().clamp(1, 999999999),  color: color),
-            _ProgressBar(label: 'Deductions',   value: totalDeductions.round(), max: totalGross.round().clamp(1, 999999999),  color: AppColors.error),
-            _ProgressBar(label: 'Net Payable',  value: totalNet.round(),        max: totalGross.round().clamp(1, 999999999),  color: AppColors.success),
+            _ProgressBar(
+                label: 'Gross Salary',
+                value: totalGross.round(),
+                max: totalGross.round().clamp(1, 999999999),
+                color: color),
+            _ProgressBar(
+                label: 'Deductions',
+                value: totalDeductions.round(),
+                max: totalGross.round().clamp(1, 999999999),
+                color: AppColors.error),
+            _ProgressBar(
+                label: 'Net Payable',
+                value: totalNet.round(),
+                max: totalGross.round().clamp(1, 999999999),
+                color: AppColors.success),
           ],
         );
       },
@@ -821,9 +1110,10 @@ class _AdminKpi extends StatelessWidget {
     return StreamBuilder<QuerySnapshot>(
       stream: UserManagementService().getUsersStream(),
       builder: (context, snap) {
-        final docs   = snap.data?.docs ?? [];
-        final total  = docs.length;
-        final active = docs.where((d) => (d.data() as Map)['isActive'] != false).length;
+        final docs = snap.data?.docs ?? [];
+        final total = docs.length;
+        final active =
+            docs.where((d) => (d.data() as Map)['isActive'] != false).length;
         final inactive = total - active;
 
         // Count per role
@@ -839,15 +1129,24 @@ class _AdminKpi extends StatelessWidget {
             Row(children: [
               _MiniStat(label: 'Total Users', value: '$total', color: color),
               const SizedBox(width: 10),
-              _MiniStat(label: 'Active', value: '$active', color: AppColors.success, icon: Icons.check_circle),
+              _MiniStat(
+                  label: 'Active',
+                  value: '$active',
+                  color: AppColors.success,
+                  icon: Icons.check_circle),
               const SizedBox(width: 10),
-              _MiniStat(label: 'Inactive', value: '$inactive', color: AppColors.error, icon: Icons.block),
+              _MiniStat(
+                  label: 'Inactive',
+                  value: '$inactive',
+                  color: AppColors.error,
+                  icon: Icons.block),
             ]),
             const SizedBox(height: 16),
-            Text('Users by Department', style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+            Text('Users by Department',
+                style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
             const SizedBox(height: 8),
-            ...roleCounts.entries.map((e) =>
-                _ProgressBar(label: e.key, value: e.value, max: total, color: color)),
+            ...roleCounts.entries.map((e) => _ProgressBar(
+                label: e.key, value: e.value, max: total, color: color)),
           ],
         );
       },
@@ -898,7 +1197,8 @@ class _DataCleanupSectionState extends State<_DataCleanupSection> {
       await SeedService().seedBusinessDummyDataLastSixMonths();
       if (mounted) {
         setState(() {
-          _result = '6-month dummy data seeded successfully and widgets refreshed.';
+          _result =
+              '6-month dummy data seeded successfully and widgets refreshed.';
         });
       }
     } catch (e) {
@@ -923,8 +1223,7 @@ class _DataCleanupSectionState extends State<_DataCleanupSection> {
                   color: AppColors.primary, size: 22),
               const SizedBox(width: 10),
               Text('Remove Dummy Data',
-                  style: AppText.h3
-                      .copyWith(fontWeight: FontWeight.w700)),
+                  style: AppText.h3.copyWith(fontWeight: FontWeight.w700)),
             ],
           ),
           const SizedBox(height: 8),
@@ -1025,19 +1324,19 @@ class _SeedButtonState extends State<_SeedButton> {
     return MouseRegion(
       onEnter: (_) => setState(() => _hovered = true),
       onExit: (_) => setState(() => _hovered = false),
-      cursor: widget.isLoading
-          ? SystemMouseCursors.wait
-          : SystemMouseCursors.click,
+      cursor:
+          widget.isLoading ? SystemMouseCursors.wait : SystemMouseCursors.click,
       child: GestureDetector(
         onTap: widget.isLoading ? null : widget.onTap,
         child: AnimatedContainer(
           duration: AppDuration.fast,
-          padding:
-              const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
           decoration: BoxDecoration(
             color: widget.isLoading
                 ? widget.color.withValues(alpha: 0.5)
-                : (_hovered ? widget.color.withValues(alpha: 0.85) : widget.color),
+                : (_hovered
+                    ? widget.color.withValues(alpha: 0.85)
+                    : widget.color),
             borderRadius: BorderRadius.circular(10),
             boxShadow: _hovered && !widget.isLoading
                 ? [
@@ -1076,4 +1375,3 @@ class _SeedButtonState extends State<_SeedButton> {
     );
   }
 }
-

@@ -76,157 +76,174 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                       _buildTopBar(context, data),
                       SizedBox(height: data.sy(18)),
                       Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE8E8E8),
-                      borderRadius: BorderRadius.circular(data.sr(14)),
-                    ),
-                    padding: EdgeInsets.all(data.sr(3)),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            height: data.sy(42).clamp(38.0, 44.0),
-                            decoration: BoxDecoration(
-                              gradient:
-                                  _filter == _FabricatorProjectFilter.accepted
-                                  ? AppColors.primaryGrGradient
-                                  : null,
-                              borderRadius: BorderRadius.circular(data.sr(12)),
-                            ),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(data.sr(12)),
-                              onTap: () => setState(
-                                () =>
-                                    _filter = _FabricatorProjectFilter.accepted,
-                              ),
-                              child: Center(
-                                child: Text(
-                                  'Active',
-                                  style: TextStyle(
-                                    color:
-                                        _filter ==
-                                            _FabricatorProjectFilter.accepted
-                                        ? Colors.white
-                                        : const Color(0xFF0A0A0A),
-                                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                                    fontWeight: FontWeight.w500,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE8E8E8),
+                          borderRadius: BorderRadius.circular(data.sr(14)),
+                        ),
+                        padding: EdgeInsets.all(data.sr(3)),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Container(
+                                height: data.sy(42).clamp(38.0, 44.0),
+                                decoration: BoxDecoration(
+                                  gradient:
+                                      _filter ==
+                                          _FabricatorProjectFilter.accepted
+                                      ? AppColors.primaryGrGradient
+                                      : null,
+                                  borderRadius: BorderRadius.circular(
+                                    data.sr(12),
+                                  ),
+                                ),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                    data.sr(12),
+                                  ),
+                                  onTap: () => setState(
+                                    () => _filter =
+                                        _FabricatorProjectFilter.accepted,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      'Active',
+                                      style: TextStyle(
+                                        color:
+                                            _filter ==
+                                                _FabricatorProjectFilter
+                                                    .accepted
+                                            ? Colors.white
+                                            : const Color(0xFF0A0A0A),
+                                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Container(
-                            height: data.sy(42).clamp(38.0, 44.0),
-                            decoration: BoxDecoration(
-                              gradient:
-                                  _filter == _FabricatorProjectFilter.pending
-                                  ? AppColors.primaryGrGradient
-                                  : null,
-                              borderRadius: BorderRadius.circular(data.sr(12)),
-                            ),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(data.sr(12)),
-                              onTap: () => setState(
-                                () =>
-                                    _filter = _FabricatorProjectFilter.pending,
-                              ),
-                              child: Center(
-                                child: Text(
-                                  'Pending',
-                                  style: TextStyle(
-                                    color:
-                                        _filter ==
-                                            _FabricatorProjectFilter.pending
-                                        ? Colors.white
-                                        : const Color(0xFF0A0A0A),
-                                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                                    fontWeight: FontWeight.w500,
+                            Expanded(
+                              child: Container(
+                                height: data.sy(42).clamp(38.0, 44.0),
+                                decoration: BoxDecoration(
+                                  gradient:
+                                      _filter ==
+                                          _FabricatorProjectFilter.pending
+                                      ? AppColors.primaryGrGradient
+                                      : null,
+                                  borderRadius: BorderRadius.circular(
+                                    data.sr(12),
+                                  ),
+                                ),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                    data.sr(12),
+                                  ),
+                                  onTap: () => setState(
+                                    () => _filter =
+                                        _FabricatorProjectFilter.pending,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      'Pending',
+                                      style: TextStyle(
+                                        color:
+                                            _filter ==
+                                                _FabricatorProjectFilter.pending
+                                            ? Colors.white
+                                            : const Color(0xFF0A0A0A),
+                                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Container(
-                            height: data.sy(42).clamp(38.0, 44.0),
-                            decoration: BoxDecoration(
-                              gradient:
-                                  _filter == _FabricatorProjectFilter.rejected
-                                  ? AppColors.primaryGrGradient
-                                  : null,
-                              borderRadius: BorderRadius.circular(data.sr(12)),
-                            ),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(data.sr(12)),
-                              onTap: () => setState(
-                                () =>
-                                    _filter = _FabricatorProjectFilter.rejected,
-                              ),
-                              child: Center(
-                                child: Text(
-                                  'Rejected',
-                                  style: TextStyle(
-                                    color:
-                                        _filter ==
-                                            _FabricatorProjectFilter.rejected
-                                        ? Colors.white
-                                        : const Color(0xFF0A0A0A),
-                                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                                    fontWeight: FontWeight.w500,
+                            Expanded(
+                              child: Container(
+                                height: data.sy(42).clamp(38.0, 44.0),
+                                decoration: BoxDecoration(
+                                  gradient:
+                                      _filter ==
+                                          _FabricatorProjectFilter.rejected
+                                      ? AppColors.primaryGrGradient
+                                      : null,
+                                  borderRadius: BorderRadius.circular(
+                                    data.sr(12),
+                                  ),
+                                ),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                    data.sr(12),
+                                  ),
+                                  onTap: () => setState(
+                                    () => _filter =
+                                        _FabricatorProjectFilter.rejected,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      'Rejected',
+                                      style: TextStyle(
+                                        color:
+                                            _filter ==
+                                                _FabricatorProjectFilter
+                                                    .rejected
+                                            ? Colors.white
+                                            : const Color(0xFF0A0A0A),
+                                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: data.sy(12)),
-                  Expanded(
-                    child: ListView.separated(
-                      physics: const ClampingScrollPhysics(),
-                      itemCount: projects.length,
-                      separatorBuilder: (_, index) =>
-                          SizedBox(height: data.sy(14)),
-                      itemBuilder: (context, index) {
-                        final item = projects[index];
-                        final showChat =
-                            _filter == _FabricatorProjectFilter.accepted ||
+                      ),
+                      SizedBox(height: data.sy(12)),
+                      Expanded(
+                        child: ListView.separated(
+                          physics: const ClampingScrollPhysics(),
+                          itemCount: projects.length,
+                          separatorBuilder: (_, index) =>
+                              SizedBox(height: data.sy(14)),
+                          itemBuilder: (context, index) {
+                            final item = projects[index];
+                            final showChat =
+                                _filter == _FabricatorProjectFilter.accepted ||
                                 _filter == _FabricatorProjectFilter.pending;
-                        return FabricatorMyProjectCard(
-                          data: data,
-                          item: item,
-                          statusLabel: _filter.label,
-                          showChat: showChat,
-                          onCustomerAcceptedBid:
-                              _filter == _FabricatorProjectFilter.pending &&
-                                  FabricatorSubmittedBidsStore.isOpenBidListing(
-                                    item.designId,
-                                  )
-                              ? () => FabricatorSubmittedBidsStore.instance
-                                  .onCustomerAcceptedBid(item.designId)
-                              : null,
-                        );
-                      },
-                    ),
+                            return FabricatorMyProjectCard(
+                              data: data,
+                              item: item,
+                              statusLabel: _filter.label,
+                              showChat: showChat,
+                              onCustomerAcceptedBid:
+                                  _filter == _FabricatorProjectFilter.pending &&
+                                      FabricatorSubmittedBidsStore.isOpenBidListing(
+                                        item.designId,
+                                      )
+                                  ? () => FabricatorSubmittedBidsStore.instance
+                                        .onCustomerAcceptedBid(item.designId)
+                                  : null,
+                            );
+                          },
+                        ),
+                      ),
+                    ],
                   ),
-                ],
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: FabricatorBottomNav(
-                data: data,
-                activeTab: FabricatorNavTab.projects,
-              ),
-            ),
-          ],
+                ),
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: FabricatorBottomNav(
+                    data: data,
+                    activeTab: FabricatorNavTab.projects,
+                  ),
+                ),
+              ],
             );
           },
         );

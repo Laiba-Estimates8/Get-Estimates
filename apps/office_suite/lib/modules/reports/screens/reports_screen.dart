@@ -21,7 +21,8 @@ class ReportsScreen extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           }
           final docs = snapshot.data!.docs;
-          final reports = docs.map((d) => ReportModel.fromFirestore(d)).toList();
+          final reports =
+              docs.map((d) => ReportModel.fromFirestore(d)).toList();
 
           if (reports.isEmpty) {
             return Center(
@@ -30,7 +31,8 @@ class ReportsScreen extends StatelessWidget {
                 children: [
                   Icon(Icons.description, size: 64, color: Colors.grey[400]),
                   const SizedBox(height: 16),
-                  Text('No reports yet', style: TextStyle(fontSize: 18, color: Colors.grey[600])),
+                  Text('No reports yet',
+                      style: TextStyle(fontSize: 18, color: Colors.grey[600])),
                 ],
               ),
             );
@@ -46,7 +48,8 @@ class ReportsScreen extends StatelessWidget {
                 child: ListTile(
                   leading: const CircleAvatar(
                     backgroundColor: Colors.blue,
-                    child: Icon(Icons.description, color: Colors.white, size: 20),
+                    child:
+                        Icon(Icons.description, color: Colors.white, size: 20),
                   ),
                   title: Text('Report: ${report.vettingRequestId}'),
                   subtitle: Text(report.createdAt.toString()),
@@ -74,7 +77,8 @@ class ReportsScreen extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Vetting Report', style: Theme.of(context).textTheme.titleLarge),
+                Text('Vetting Report',
+                    style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
                 Text('Request: ${report.vettingRequestId}'),
                 Text('Notes: ${report.notes ?? '-'}'),

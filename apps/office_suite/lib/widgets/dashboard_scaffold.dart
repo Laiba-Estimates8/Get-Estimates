@@ -249,7 +249,8 @@ class _Sidebar extends StatefulWidget {
   State<_Sidebar> createState() => _SidebarState();
 }
 
-class _SidebarState extends State<_Sidebar> with SingleTickerProviderStateMixin {
+class _SidebarState extends State<_Sidebar>
+    with SingleTickerProviderStateMixin {
   late final AnimationController _bgAnim;
 
   @override
@@ -286,7 +287,8 @@ class _SidebarState extends State<_Sidebar> with SingleTickerProviderStateMixin 
         snap = byUid.docs.first;
         data = snap.data() ?? <String, dynamic>{};
       } else if (authEmail.isNotEmpty) {
-        final byEmail = await users.where('email', isEqualTo: authEmail).limit(1).get();
+        final byEmail =
+            await users.where('email', isEqualTo: authEmail).limit(1).get();
         if (byEmail.docs.isNotEmpty) {
           snap = byEmail.docs.first;
           data = snap.data() ?? <String, dynamic>{};
@@ -321,13 +323,15 @@ class _SidebarState extends State<_Sidebar> with SingleTickerProviderStateMixin 
         : widget.widget.role;
     final fullName = (data['fullName'] as String?)?.trim() ?? '';
     final userName = (data['name'] as String?)?.trim() ?? '';
-    final fallbackName = authEmail.isNotEmpty ? authEmail.split('@').first : 'Me';
+    final fallbackName =
+        authEmail.isNotEmpty ? authEmail.split('@').first : 'Me';
     final name = fullName.isNotEmpty
         ? fullName
         : (userName.isNotEmpty ? userName : fallbackName);
-    final employeeId = (data['employeeId'] as String?)?.trim().isNotEmpty == true
-        ? (data['employeeId'] as String).trim()
-        : uid;
+    final employeeId =
+        (data['employeeId'] as String?)?.trim().isNotEmpty == true
+            ? (data['employeeId'] as String).trim()
+            : uid;
     final baseSalary = (data['baseSalary'] as num?)?.toDouble();
     if (!context.mounted) return;
     Navigator.push(
@@ -355,12 +359,12 @@ class _SidebarState extends State<_Sidebar> with SingleTickerProviderStateMixin 
       animation: _bgAnim,
       builder: (context, _) {
         final t = _bgAnim.value;
-        final primaryMid =
-            Color.lerp(AppColors.primary, AppColors.primaryHover, 0.22 + (0.18 * t)) ??
-                AppColors.primary;
-        final primaryDeep =
-            Color.lerp(AppColors.primary, const Color(0xFF0F2F24), 0.32 + (0.12 * t)) ??
-                AppColors.primary;
+        final primaryMid = Color.lerp(
+                AppColors.primary, AppColors.primaryHover, 0.22 + (0.18 * t)) ??
+            AppColors.primary;
+        final primaryDeep = Color.lerp(AppColors.primary,
+                const Color(0xFF0F2F24), 0.32 + (0.12 * t)) ??
+            AppColors.primary;
 
         return Container(
           decoration: BoxDecoration(
@@ -380,217 +384,230 @@ class _SidebarState extends State<_Sidebar> with SingleTickerProviderStateMixin 
           ),
           child: Stack(
             children: [
-                Positioned(
-                  top: -60 + (8 * math.sin(t * math.pi * 2)),
-                  right: -60 + (10 * math.cos(t * math.pi * 2)),
-                  child: const _SidebarDecorCircle(size: 230, opacity: 0.07),
-                ),
-                Positioned(
-                  bottom: -80 + (10 * math.cos(t * math.pi * 2)),
-                  left: -44 + (8 * math.sin(t * math.pi * 2)),
-                  child: const _SidebarDecorCircle(size: 260, opacity: 0.05),
-                ),
-                Positioned(
-                  top: MediaQuery.of(context).size.height * (0.34 + (0.02 * t)),
-                  left: -36 + (6 * math.cos(t * math.pi * 2)),
-                  child: const _SidebarDecorCircle(size: 140, opacity: 0.08),
-                ),
-                Column(
-                  children: [
-                    // ── Brand ────────────────────────────────────────────────────
-                    Container(
-                      width: double.infinity,
-                      padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 44,
-                                height: 44,
-                                decoration: BoxDecoration(
-                                  color: Colors.white.withValues(alpha: 0.32),
-                                  borderRadius: BorderRadius.circular(10),
-                                ),
-                                child: const Center(child: AppLogo(size: 30)),
+              Positioned(
+                top: -60 + (8 * math.sin(t * math.pi * 2)),
+                right: -60 + (10 * math.cos(t * math.pi * 2)),
+                child: const _SidebarDecorCircle(size: 230, opacity: 0.07),
+              ),
+              Positioned(
+                bottom: -80 + (10 * math.cos(t * math.pi * 2)),
+                left: -44 + (8 * math.sin(t * math.pi * 2)),
+                child: const _SidebarDecorCircle(size: 260, opacity: 0.05),
+              ),
+              Positioned(
+                top: MediaQuery.of(context).size.height * (0.34 + (0.02 * t)),
+                left: -36 + (6 * math.cos(t * math.pi * 2)),
+                child: const _SidebarDecorCircle(size: 140, opacity: 0.08),
+              ),
+              Column(
+                children: [
+                  // ── Brand ────────────────────────────────────────────────────
+                  Container(
+                    width: double.infinity,
+                    padding: const EdgeInsets.fromLTRB(20, 28, 20, 20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Row(
+                          children: [
+                            Container(
+                              width: 44,
+                              height: 44,
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.32),
+                                borderRadius: BorderRadius.circular(10),
                               ),
-                              const SizedBox(width: 10),
-                              const Expanded(
+                              child: const Center(child: AppLogo(size: 30)),
+                            ),
+                            const SizedBox(width: 10),
+                            const Expanded(
+                              child: Text(
+                                'Office Suite',
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 15,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.2,
+                                ),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                            if (widget.insideDrawer)
+                              IconButton(
+                                onPressed: () {
+                                  Navigator.pop(context);
+                                },
+                                tooltip: 'Close menu',
+                                icon: const Icon(Icons.menu_rounded,
+                                    color: Colors.white),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: 14),
+                        // Role badge
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 5),
+                          decoration: BoxDecoration(
+                            color: Colors.white.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(20),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(dashboard.icon,
+                                  color: Colors.white70, size: 13),
+                              const SizedBox(width: 6),
+                              Flexible(
                                 child: Text(
-                                  'Office Suite',
-                                  style: TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    letterSpacing: -0.2,
+                                  dashboard.title,
+                                  style: const TextStyle(
+                                    color: Colors.white70,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w500,
                                   ),
                                   overflow: TextOverflow.ellipsis,
                                 ),
                               ),
-                              if (widget.insideDrawer)
-                                IconButton(
-                                  onPressed: () {
-                                    Navigator.pop(context);
-                                  },
-                                  tooltip: 'Close menu',
-                                  icon: const Icon(Icons.menu_rounded, color: Colors.white),
-                                ),
                             ],
                           ),
-                          const SizedBox(height: 14),
-                          // Role badge
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 10, vertical: 5),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(20),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(dashboard.icon, color: Colors.white70, size: 13),
-                                const SizedBox(width: 6),
-                                Flexible(
-                                  child: Text(
-                                    dashboard.title,
-                                    style: const TextStyle(
-                                      color: Colors.white70,
-                                      fontSize: 11,
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                    overflow: TextOverflow.ellipsis,
-                                  ),
-                                ),
-                              ],
+                        ),
+                      ],
+                    ),
+                  ),
+
+                  const Divider(color: Color(0x20FFFFFF), height: 1),
+
+                  // ── Nav items ────────────────────────────────────────────────
+                  Expanded(
+                    child: ListView(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      children: [
+                        // Home item
+                        _SidebarNavItem(
+                          icon: Icons.dashboard_outlined,
+                          label: 'Dashboard',
+                          isSelected: dashboard.selectedRoute == null,
+                          onTap: () {
+                            if (widget.insideDrawer) Navigator.pop(context);
+                            dashboard.onModuleSelected?.call('__home__');
+                          },
+                        ),
+                        const SizedBox(height: 4),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
+                          child: Text(
+                            'MODULES',
+                            style: TextStyle(
+                              color: Colors.white.withValues(alpha: 0.4),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 1.2,
                             ),
                           ),
-                        ],
-                      ),
-                    ),
-
-                    const Divider(color: Color(0x20FFFFFF), height: 1),
-
-                    // ── Nav items ────────────────────────────────────────────────
-                    Expanded(
-                      child: ListView(
-                        padding: const EdgeInsets.symmetric(vertical: 8),
-                        children: [
-                          // Home item
-                          _SidebarNavItem(
-                            icon: Icons.dashboard_outlined,
-                            label: 'Dashboard',
-                            isSelected: dashboard.selectedRoute == null,
+                        ),
+                        ...dashboard.modules.map(
+                          (m) => _SidebarNavItem(
+                            icon: m.icon,
+                            label: m.label,
+                            isSelected: dashboard.selectedRoute == m.route,
                             onTap: () {
                               if (widget.insideDrawer) Navigator.pop(context);
-                              dashboard.onModuleSelected?.call('__home__');
+                              dashboard.onModuleSelected?.call(m.route);
                             },
                           ),
-                          const SizedBox(height: 4),
-                          Padding(
-                            padding: const EdgeInsets.fromLTRB(16, 4, 16, 4),
-                            child: Text(
-                              'MODULES',
-                              style: TextStyle(
-                                color: Colors.white.withValues(alpha: 0.4),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
-                          ),
-                          ...dashboard.modules.map(
-                            (m) => _SidebarNavItem(
-                              icon: m.icon,
-                              label: m.label,
-                              isSelected: dashboard.selectedRoute == m.route,
-                              onTap: () {
-                                if (widget.insideDrawer) Navigator.pop(context);
-                                dashboard.onModuleSelected?.call(m.route);
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
+                        ),
+                      ],
                     ),
+                  ),
 
-                    const Divider(color: Color(0x20FFFFFF), height: 1),
+                  const Divider(color: Color(0x20FFFFFF), height: 1),
 
-                    // ── User info + logout ────────────────────────────────────────
-                    Padding(
-                      padding: const EdgeInsets.all(12),
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              Tooltip(
-                                message: 'My Profile',
-                                child: _SidebarUserAvatar(uid: user?.uid),
-                              ),
-                              const SizedBox(width: 10),
-                              Expanded(
-                                child: SizedBox(
-                                  height: 42,
-                                  child: TextButton(
-                                    onPressed: () => _openMyProfile(context, user?.uid),
-                                    style: TextButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-                                      alignment: Alignment.centerLeft,
-                                      backgroundColor: Colors.white.withValues(alpha: 0.10),
-                                      foregroundColor: Colors.white,
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(10),
-                                        side: BorderSide(
-                                          color: Colors.white.withValues(alpha: 0.18),
-                                        ),
+                  // ── User info + logout ────────────────────────────────────────
+                  Padding(
+                    padding: const EdgeInsets.all(12),
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            Tooltip(
+                              message: 'My Profile',
+                              child: _SidebarUserAvatar(uid: user?.uid),
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: SizedBox(
+                                height: 42,
+                                child: TextButton(
+                                  onPressed: () =>
+                                      _openMyProfile(context, user?.uid),
+                                  style: TextButton.styleFrom(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 10, vertical: 6),
+                                    alignment: Alignment.centerLeft,
+                                    backgroundColor:
+                                        Colors.white.withValues(alpha: 0.10),
+                                    foregroundColor: Colors.white,
+                                    shape: RoundedRectangleBorder(
+                                      borderRadius: BorderRadius.circular(10),
+                                      side: BorderSide(
+                                        color: Colors.white
+                                            .withValues(alpha: 0.18),
                                       ),
                                     ),
-                                    child: Row(
-                                      children: [
-                                        Expanded(
-                                          child: Column(
-                                            mainAxisAlignment: MainAxisAlignment.center,
-                                            crossAxisAlignment: CrossAxisAlignment.start,
-                                            children: [
-                                              Text(
-                                                user?.email?.split('@').first.toUpperCase() ?? '',
-                                                style: const TextStyle(
-                                                  color: Colors.white,
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                                overflow: TextOverflow.ellipsis,
+                                  ),
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Column(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.center,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
+                                          children: [
+                                            Text(
+                                              user?.email
+                                                      ?.split('@')
+                                                      .first
+                                                      .toUpperCase() ??
+                                                  '',
+                                              style: const TextStyle(
+                                                color: Colors.white,
+                                                fontSize: 11,
+                                                fontWeight: FontWeight.w600,
                                               ),
-                                              const Text(
-                                                'My Profile',
-                                                style: TextStyle(
-                                                  color: Colors.white70,
-                                                  fontSize: 10,
-                                                ),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                            const Text(
+                                              'My Profile',
+                                              style: TextStyle(
+                                                color: Colors.white70,
+                                                fontSize: 10,
                                               ),
-                                            ],
-                                          ),
+                                            ),
+                                          ],
                                         ),
-                                        const Icon(Icons.chevron_right_rounded, size: 18),
-                                      ],
-                                    ),
+                                      ),
+                                      const Icon(Icons.chevron_right_rounded,
+                                          size: 18),
+                                    ],
                                   ),
                                 ),
                               ),
-                              const _LogoutButton(
-                                iconOnly: true,
-                                iconColor: Colors.white70,
-                              ),
-                            ],
-                          ),
-                        ],
-                      ),
+                            ),
+                            const _LogoutButton(
+                              iconOnly: true,
+                              iconColor: Colors.white70,
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                ],
+              ),
+            ],
+          ),
         );
       },
     );
@@ -656,17 +673,19 @@ class _FseWorkGate extends StatelessWidget {
         if (snap.hasData && snap.data!.docs.isNotEmpty) {
           final docs = [...snap.data!.docs];
           docs.sort((a, b) {
-            final aDt = ((a.data() as Map<String, dynamic>)['checkIn'] as Timestamp?)
-                ?.toDate();
-            final bDt = ((b.data() as Map<String, dynamic>)['checkIn'] as Timestamp?)
-                ?.toDate();
+            final aDt =
+                ((a.data() as Map<String, dynamic>)['checkIn'] as Timestamp?)
+                    ?.toDate();
+            final bDt =
+                ((b.data() as Map<String, dynamic>)['checkIn'] as Timestamp?)
+                    ?.toDate();
             if (aDt == null || bDt == null) return 0;
             return bDt.compareTo(aDt);
           });
           final data = docs.first.data() as Map<String, dynamic>;
           final checkIn = (data['checkIn'] as Timestamp?)?.toDate();
-          final shiftExpired =
-              checkIn != null && DateTime.now().difference(checkIn) >= _shiftDuration;
+          final shiftExpired = checkIn != null &&
+              DateTime.now().difference(checkIn) >= _shiftDuration;
           hasActiveShift = checkIn != null && !shiftExpired;
           hasLocation = data['latitude'] != null && data['longitude'] != null;
           unlocked = hasActiveShift && hasLocation;
@@ -769,7 +788,8 @@ class _FseOverlayActionsState extends State<_FseOverlayActions> {
       await _attendanceService.autoCheckInFSE(widget.uid);
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Checked in. Complete location if still needed.')),
+        const SnackBar(
+            content: Text('Checked in. Complete location if still needed.')),
       );
     } catch (e) {
       if (!mounted) return;
@@ -782,7 +802,9 @@ class _FseOverlayActionsState extends State<_FseOverlayActions> {
   }
 
   Future<void> _handleTakeLocation() async {
-    if (_loadingLocation || !widget.hasActiveShift || widget.hasLocation) return;
+    if (_loadingLocation || !widget.hasActiveShift || widget.hasLocation) {
+      return;
+    }
     setState(() => _loadingLocation = true);
     try {
       await _attendanceService.captureLocationForToday(widget.uid);
@@ -812,7 +834,8 @@ class _FseOverlayActionsState extends State<_FseOverlayActions> {
           children: [
             Expanded(
               child: FilledButton.icon(
-                onPressed: canCheckIn && !_loadingCheckIn ? _handleCheckIn : null,
+                onPressed:
+                    canCheckIn && !_loadingCheckIn ? _handleCheckIn : null,
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF1565C0),
                   foregroundColor: Colors.white,
@@ -903,7 +926,8 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: active
-                ? Colors.white.withValues(alpha: widget.isSelected ? 0.15 : 0.08)
+                ? Colors.white
+                    .withValues(alpha: widget.isSelected ? 0.15 : 0.08)
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             border: widget.isSelected
@@ -919,9 +943,7 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
                 height: 16,
                 margin: const EdgeInsets.only(right: 10),
                 decoration: BoxDecoration(
-                  color: widget.isSelected
-                      ? Colors.white
-                      : Colors.transparent,
+                  color: widget.isSelected ? Colors.white : Colors.transparent,
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -941,9 +963,8 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
                         ? Colors.white
                         : Colors.white.withValues(alpha: 0.6),
                     fontSize: 13,
-                    fontWeight: widget.isSelected
-                        ? FontWeight.w600
-                        : FontWeight.w400,
+                    fontWeight:
+                        widget.isSelected ? FontWeight.w600 : FontWeight.w400,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -1345,7 +1366,8 @@ class _HeaderMessageButtonState extends State<_HeaderMessageButton> {
           0,
           (acc, t) => acc + (t.unreadCounts[userId] ?? 0),
         );
-        if (_previousUnreadTotal != null && unreadTotal > _previousUnreadTotal!) {
+        if (_previousUnreadTotal != null &&
+            unreadTotal > _previousUnreadTotal!) {
           playMessageBeep();
         }
         _previousUnreadTotal = unreadTotal;
@@ -1467,7 +1489,8 @@ class _MessagesDropdownCard extends StatelessWidget {
                           orElse: () => '',
                         );
                         final unread = thread.unreadCounts[currentUserId] ?? 0;
-                        return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+                        return FutureBuilder<
+                            DocumentSnapshot<Map<String, dynamic>>>(
                           future: FirebaseFirestore.instance
                               .collection('users')
                               .doc(peerId)
@@ -1479,10 +1502,12 @@ class _MessagesDropdownCard extends StatelessWidget {
                                 child: Container(
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: AppColors.primary.withValues(alpha: 0.08),
+                                    color: AppColors.primary
+                                        .withValues(alpha: 0.08),
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
-                                      color: AppColors.primary.withValues(alpha: 0.22),
+                                      color: AppColors.primary
+                                          .withValues(alpha: 0.22),
                                     ),
                                   ),
                                   child: const Row(
@@ -1506,10 +1531,16 @@ class _MessagesDropdownCard extends StatelessWidget {
                               );
                             }
                             final user = snap.data?.data();
-                            final employeeId = (user?['employeeId'] ?? '').toString();
-                            final name = ((user?['name'] ?? '').toString().trim().isNotEmpty)
+                            final employeeId =
+                                (user?['employeeId'] ?? '').toString();
+                            final name = ((user?['name'] ?? '')
+                                    .toString()
+                                    .trim()
+                                    .isNotEmpty)
                                 ? (user?['name'] ?? '').toString()
-                                : (employeeId.isNotEmpty ? employeeId : 'Unknown user');
+                                : (employeeId.isNotEmpty
+                                    ? employeeId
+                                    : 'Unknown user');
                             return Material(
                               color: Colors.transparent,
                               child: InkWell(
@@ -1518,14 +1549,17 @@ class _MessagesDropdownCard extends StatelessWidget {
                                 child: Container(
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: AppColors.primary.withValues(alpha: 0.08),
+                                    color: AppColors.primary
+                                        .withValues(alpha: 0.08),
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
-                                      color: AppColors.primary.withValues(alpha: 0.22),
+                                      color: AppColors.primary
+                                          .withValues(alpha: 0.22),
                                     ),
                                   ),
                                   child: Row(
-                                    crossAxisAlignment: CrossAxisAlignment.start,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
                                     children: [
                                       const Icon(
                                         Icons.chat_bubble_outline_rounded,
@@ -1535,7 +1569,8 @@ class _MessagesDropdownCard extends StatelessWidget {
                                       const SizedBox(width: 10),
                                       Expanded(
                                         child: Column(
-                                          crossAxisAlignment: CrossAxisAlignment.start,
+                                          crossAxisAlignment:
+                                              CrossAxisAlignment.start,
                                           children: [
                                             Text(
                                               name,
@@ -1544,7 +1579,8 @@ class _MessagesDropdownCard extends StatelessWidget {
                                               ),
                                             ),
                                             if (employeeId.isNotEmpty)
-                                              Text(employeeId, style: AppText.label),
+                                              Text(employeeId,
+                                                  style: AppText.label),
                                             const SizedBox(height: 2),
                                             Text(
                                               thread.lastMessage.isEmpty
@@ -1629,8 +1665,8 @@ class _HeaderNotificationButtonState extends State<_HeaderNotificationButton> {
       '${item.title}|${item.message}|${item.targetRoute ?? ''}';
 
   List<AppNotificationItem> _visibleItems(List<AppNotificationItem> items) {
-    final fallbackOnly =
-        items.length == 1 && items.first.title.trim().toLowerCase() == 'all clear';
+    final fallbackOnly = items.length == 1 &&
+        items.first.title.trim().toLowerCase() == 'all clear';
     if (fallbackOnly) return items;
 
     final filtered =
@@ -1723,7 +1759,8 @@ class _HeaderNotificationButtonState extends State<_HeaderNotificationButton> {
         final rawItems = snap.data ?? const <AppNotificationItem>[];
         final visibleItems = _visibleItems(rawItems);
         final hasAlert = visibleItems.isNotEmpty &&
-            !(visibleItems.length == 1 && visibleItems.first.title == 'All clear');
+            !(visibleItems.length == 1 &&
+                visibleItems.first.title == 'All clear');
 
         return CompositedTransformTarget(
           link: _layerLink,
@@ -1784,7 +1821,8 @@ class _NotificationsDropdownCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasItems = items.isNotEmpty;
     final canClear = hasItems &&
-        !(items.length == 1 && items.first.title.trim().toLowerCase() == 'all clear');
+        !(items.length == 1 &&
+            items.first.title.trim().toLowerCase() == 'all clear');
 
     return ConstrainedBox(
       constraints: const BoxConstraints(maxWidth: 360),
@@ -1832,9 +1870,10 @@ class _NotificationsDropdownCard extends StatelessWidget {
                   return Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      onTap: item.targetRoute == null || item.targetRoute!.isEmpty
-                          ? null
-                          : () => onTapItem(item),
+                      onTap:
+                          item.targetRoute == null || item.targetRoute!.isEmpty
+                              ? null
+                              : () => onTapItem(item),
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
                         padding: const EdgeInsets.all(12),
@@ -1940,9 +1979,7 @@ class _LogoutButtonState extends State<_LogoutButton> {
               Icon(
                 Icons.logout_rounded,
                 size: 16,
-                color: _hovered
-                    ? AppColors.error
-                    : iconColor,
+                color: _hovered ? AppColors.error : iconColor,
               ),
               if (!widget.iconOnly) ...[
                 const SizedBox(width: 6),
@@ -1950,9 +1987,7 @@ class _LogoutButtonState extends State<_LogoutButton> {
                   'Sign Out',
                   style: TextStyle(
                     fontSize: 13,
-                    color: _hovered
-                        ? AppColors.error
-                        : AppColors.textSecondary,
+                    color: _hovered ? AppColors.error : AppColors.textSecondary,
                   ),
                 ),
               ],
@@ -1992,7 +2027,8 @@ class _DailyStatusBanner extends StatelessWidget {
     if (uid == null) return const SizedBox.shrink();
 
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+      stream:
+          FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
       builder: (context, userSnap) {
         return _BannerContent(
           uid: uid,
@@ -2016,13 +2052,14 @@ class _BannerContent extends StatelessWidget {
   Widget build(BuildContext context) {
     final today = DateTime.now();
     final dayStart = DateTime(today.year, today.month, today.day);
-    final dayEnd   = DateTime(today.year, today.month, today.day, 23, 59, 59);
+    final dayEnd = DateTime(today.year, today.month, today.day, 23, 59, 59);
 
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('attendance')
           .where('userId', isEqualTo: uid)
-          .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(dayStart))
+          .where('checkIn',
+              isGreaterThanOrEqualTo: Timestamp.fromDate(dayStart))
           .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(dayEnd))
           .snapshots(),
       builder: (context, attSnap) {
@@ -2037,10 +2074,12 @@ class _BannerContent extends StatelessWidget {
         if (attSnap.hasData && attSnap.data!.docs.isNotEmpty) {
           final docs = [...attSnap.data!.docs];
           docs.sort((a, b) {
-            final aDt = ((a.data() as Map<String, dynamic>)['checkIn'] as Timestamp?)
-                ?.toDate();
-            final bDt = ((b.data() as Map<String, dynamic>)['checkIn'] as Timestamp?)
-                ?.toDate();
+            final aDt =
+                ((a.data() as Map<String, dynamic>)['checkIn'] as Timestamp?)
+                    ?.toDate();
+            final bDt =
+                ((b.data() as Map<String, dynamic>)['checkIn'] as Timestamp?)
+                    ?.toDate();
             if (aDt == null || bDt == null) return 0;
             return bDt.compareTo(aDt);
           });
@@ -2056,8 +2095,8 @@ class _BannerContent extends StatelessWidget {
           longitude = (doc['longitude'] as num?)?.toDouble();
 
           // Reset attendance panel after 9 hours to show a fresh check-in state.
-          final shiftExpired =
-              checkIn != null && DateTime.now().difference(checkIn) >= _shiftDuration;
+          final shiftExpired = checkIn != null &&
+              DateTime.now().difference(checkIn) >= _shiftDuration;
           if (shiftExpired) {
             checkIn = null;
             checkOut = null;
@@ -2209,7 +2248,8 @@ class _AttendancePanel extends StatelessWidget {
             icon: Icons.location_on_outlined,
             label: 'Login Location',
             value: locationText,
-            valueColor: hasLocation ? AppColors.textPrimary : AppColors.textHint,
+            valueColor:
+                hasLocation ? AppColors.textPrimary : AppColors.textHint,
             valueWeight: FontWeight.w500,
           ),
       ];
@@ -2246,8 +2286,7 @@ class _AttendancePanel extends StatelessWidget {
             icon: Icons.access_time_outlined,
             label: 'Check-In Time',
             value: hasCheckin ? _fmt(checkIn!) : '—',
-            valueColor:
-                hasCheckin ? AppColors.textPrimary : AppColors.textHint,
+            valueColor: hasCheckin ? AppColors.textPrimary : AppColors.textHint,
           ),
         ),
         const SizedBox(width: 10),
@@ -2280,7 +2319,8 @@ class _AttendancePanel extends StatelessWidget {
               icon: Icons.location_on_outlined,
               label: 'Login Location',
               value: locationText,
-              valueColor: hasLocation ? AppColors.textPrimary : AppColors.textHint,
+              valueColor:
+                  hasLocation ? AppColors.textPrimary : AppColors.textHint,
               valueWeight: FontWeight.w500,
             ),
           ),
@@ -2351,9 +2391,7 @@ class _AttendanceActionButtonsState extends State<_AttendanceActionButtons> {
   }
 
   Future<void> _doCheckOut() async {
-    if (!widget.hasCheckin ||
-        widget.hasCheckout ||
-        _loadingCheckOut) {
+    if (!widget.hasCheckin || widget.hasCheckout || _loadingCheckOut) {
       return;
     }
     setState(() => _loadingCheckOut = true);
@@ -2380,8 +2418,10 @@ class _AttendanceActionButtonsState extends State<_AttendanceActionButtons> {
   }
 
   Future<void> _doTakeLocation() async {
-    final canTakeLocation =
-        widget.isFse && widget.hasCheckin && !widget.shiftExpired && !widget.hasLocation;
+    final canTakeLocation = widget.isFse &&
+        widget.hasCheckin &&
+        !widget.shiftExpired &&
+        !widget.hasLocation;
     if (!canTakeLocation || _loadingLocation) return;
     setState(() => _loadingLocation = true);
     try {
@@ -2405,8 +2445,10 @@ class _AttendanceActionButtonsState extends State<_AttendanceActionButtons> {
     final canCheckIn = !widget.hasCheckin || widget.shiftExpired;
     final canCheckOut =
         widget.hasCheckin && !widget.hasCheckout && !widget.shiftExpired;
-    final canTakeLocation =
-        widget.isFse && widget.hasCheckin && !widget.shiftExpired && !widget.hasLocation;
+    final canTakeLocation = widget.isFse &&
+        widget.hasCheckin &&
+        !widget.shiftExpired &&
+        !widget.hasLocation;
 
     Widget btn({
       required String label,
@@ -2507,7 +2549,7 @@ class _PerformancePanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final completionRate = total == 0 ? 0.0 : completed / total;
-    final rejectionRate  = total == 0 ? 0.0 : rejected / total;
+    final rejectionRate = total == 0 ? 0.0 : rejected / total;
 
     Widget panel = Wrap(
       spacing: 16,
@@ -2591,8 +2633,8 @@ class _PerfChip extends StatelessWidget {
               style: AppText.label.copyWith(color: AppColors.textSecondary)),
           const SizedBox(width: 4),
           Text(value,
-              style: AppText.label.copyWith(
-                  fontWeight: FontWeight.w800, color: color)),
+              style: AppText.label
+                  .copyWith(fontWeight: FontWeight.w800, color: color)),
           if (rate > 0 && !invert) ...[
             const SizedBox(width: 6),
             SizedBox(
@@ -2633,20 +2675,24 @@ class _LeadsPerformanceChip extends StatelessWidget {
               .where('assignedTo', isEqualTo: employeeId)
               .snapshots(),
       builder: (context, snap) {
-        final docs  = snap.data?.docs ?? [];
+        final docs = snap.data?.docs ?? [];
         final total = docs.length;
-        final won   = docs.where((d) {
+        final won = docs.where((d) {
           final data = d.data() as Map<String, dynamic>;
-          final s = ((data['status'] as String?) ?? '').toLowerCase().replaceAll(' ', '');
+          final s = ((data['status'] as String?) ?? '')
+              .toLowerCase()
+              .replaceAll(' ', '');
           return s == 'ordergenerated';
         }).length;
-        final junk  = docs.where((d) {
+        final junk = docs.where((d) {
           final data = d.data() as Map<String, dynamic>;
-          final s = ((data['status'] as String?) ?? '').toLowerCase().replaceAll(' ', '');
+          final s = ((data['status'] as String?) ?? '')
+              .toLowerCase()
+              .replaceAll(' ', '');
           return s == 'junklead';
         }).length;
 
-        final winRate  = total == 0 ? 0.0 : won / total;
+        final winRate = total == 0 ? 0.0 : won / total;
         final junkRate = total == 0 ? 0.0 : junk / total;
 
         return Row(
@@ -2691,18 +2737,14 @@ class _SidebarUserAvatar extends StatelessWidget {
       );
     }
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .snapshots(),
+      stream:
+          FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
       builder: (context, snap) {
-        final photoUrl =
-            snap.data?.data()?['photoUrl'] as String?;
+        final photoUrl = snap.data?.data()?['photoUrl'] as String?;
         return CircleAvatar(
           radius: 16,
           backgroundColor: Colors.white.withValues(alpha: 0.15),
-          backgroundImage:
-              photoUrl != null ? NetworkImage(photoUrl) : null,
+          backgroundImage: photoUrl != null ? NetworkImage(photoUrl) : null,
           child: photoUrl == null
               ? const Icon(Icons.person, color: Colors.white70, size: 16)
               : null,

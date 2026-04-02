@@ -110,6 +110,18 @@
     height: 0;
   }
 
+  /* Collapsed rail: scroll without visible bars (wheel / trackpad still works). */
+  .sidebar-scroll-none {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  .sidebar-scroll-none::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
+  }
+
   .muted {
     color: var(--admin-text-muted);
   }
