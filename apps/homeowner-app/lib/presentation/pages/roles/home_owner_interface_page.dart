@@ -722,7 +722,13 @@ class _HeroSection extends StatelessWidget {
 
     return Container(
       height: heroHeight,
-      color: const Color(0xFFF2F4F3),
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0xFFF2F4F3), Color(0x00F2F4F3)],
+        ),
+      ),
       child: Stack(
         children: [
           Positioned(
