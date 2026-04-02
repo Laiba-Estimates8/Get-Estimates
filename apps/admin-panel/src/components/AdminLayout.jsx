@@ -403,12 +403,12 @@ function AdminLayout({ user }) {
   return (
     <main
       className={`min-h-screen bg-[var(--admin-bg-deep)] grid ${
-        isCollapsed ? "grid-cols-[72px_1fr]" : "grid-cols-[240px_1fr]"
+        isCollapsed ? "grid-cols-[minmax(0,72px)_minmax(0,1fr)]" : "grid-cols-[minmax(0,240px)_minmax(0,1fr)]"
       }`}
     >
-      <aside className="sticky top-0 h-screen min-w-0 border-r border-[var(--admin-border)] bg-white/90 text-[var(--admin-text)]">
+      <aside className="sticky top-0 h-screen min-w-0 max-w-full overflow-x-hidden border-r border-[var(--admin-border)] bg-white/90 text-[var(--admin-text)]">
         <div
-          className={`relative flex h-full min-h-0 flex-col gap-5 pb-3 pt-6 ${isCollapsed ? "px-2" : "px-4"}`}
+          className={`relative flex h-full min-h-0 min-w-0 flex-col gap-5 pb-3 pt-6 ${isCollapsed ? "px-2" : "px-4"}`}
         >
           <div className={`flex items-center gap-2 ${isCollapsed ? "justify-start pl-0.5" : "justify-start"}`}>
             <h1 className="m-0 flex min-h-[46px] items-center">
@@ -466,8 +466,8 @@ function AdminLayout({ user }) {
                   end={item.to === "/"}
                   className={({ isActive }) =>
                     [
-                      "flex items-center gap-2 rounded-xl border py-3 text-sm font-medium transition",
-                      isCollapsed ? "w-full min-w-0 justify-start px-2" : "justify-start px-3",
+                      "flex min-h-[44px] min-w-0 max-w-full items-center gap-2.5 rounded-xl border py-2.5 text-sm font-medium leading-none transition",
+                      isCollapsed ? "w-full justify-start px-2" : "justify-start px-3",
                       isActive
                         ? "border-transparent bg-[rgba(30,111,159,0.14)] text-[var(--admin-text)]"
                         : "border-transparent text-[color-mix(in srgb, var(--admin-text) 70%, transparent)] hover:bg-[rgba(30,111,159,0.08)] hover:text-[var(--admin-text)]",
@@ -476,24 +476,40 @@ function AdminLayout({ user }) {
                   title={isCollapsed ? item.label : undefined}
                 >
                   {item.iconType === "home" ? (
-                    <HomeIcon />
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                      <HomeIcon />
+                    </span>
                   ) : item.iconType === "gavel" ? (
-                    <GavelIcon />
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                      <GavelIcon />
+                    </span>
                   ) : item.iconType === "inspirationGallery" ? (
-                    <InspirationGalleryIcon />
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                      <InspirationGalleryIcon />
+                    </span>
                   ) : item.iconType === "currency" ? (
-                    <CurrencyIcon />
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                      <CurrencyIcon />
+                    </span>
                   ) : item.iconType === "phone" ? (
-                    <PhoneIcon />
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                      <PhoneIcon />
+                    </span>
                   ) : item.iconType === "profile" ? (
-                    <UserIcon />
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                      <UserIcon />
+                    </span>
                   ) : item.iconType === "builder" ? (
-                    <BuilderIcon />
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                      <BuilderIcon />
+                    </span>
                   ) : item.iconType === "usersGroup" ? (
-                    <UsersGroupIcon />
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                      <UsersGroupIcon />
+                    </span>
                   ) : item.iconImg ? (
                     <span
-                      className="h-5 w-5 shrink-0"
+                      className="inline-flex h-5 w-5 shrink-0 items-center justify-center"
                       aria-hidden="true"
                       style={{
                         background: "var(--admin-primary-gr)",
@@ -509,34 +525,42 @@ function AdminLayout({ user }) {
                     />
                   ) : item.iconSvg ? (
                     <span
-                      className="h-5 w-5 shrink-0 text-[var(--admin-primary-gr-start)] [&_svg]:h-5 [&_svg]:w-5 [&_svg]:block [&_svg]:max-h-full [&_svg]:max-w-full"
+                      className="inline-flex h-5 w-5 shrink-0 items-center justify-center text-[var(--admin-primary-gr-start)] [&_svg]:block [&_svg]:h-5 [&_svg]:w-5 [&_svg]:max-h-full [&_svg]:max-w-full"
                       aria-hidden="true"
                       dangerouslySetInnerHTML={{ __html: normalizeInlineSvg(item.iconSvg) }}
                     />
                   ) : (
-                    <span className="h-5 w-5 shrink-0" aria-hidden="true" />
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true" />
                   )}
-                  <span className={`${isCollapsed ? "sr-only" : "block"} whitespace-nowrap`}>{item.label}</span>
+                  <span
+                    className={`min-w-0 flex-1 truncate ${isCollapsed ? "sr-only" : "block text-left"}`}
+                  >
+                    {item.label}
+                  </span>
                 </NavLink>
               ))}
             </nav>
           </div>
 
-          <div className={`mt-auto grid gap-3 ${isCollapsed ? "min-w-0" : ""}`}>
+          <div className="mt-auto flex w-full min-w-0 max-w-full flex-col gap-3">
             <button
-              className={`flex w-full items-center gap-2 rounded-xl border border-red-800/25 bg-red-600 px-3 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 active:scale-[0.99] ${isCollapsed ? "justify-start px-2" : "justify-start"}`}
+              className={`flex w-full min-w-0 max-w-full items-center gap-2 rounded-full border border-red-800/25 bg-red-600 py-2.5 text-sm font-semibold leading-none text-white shadow-sm transition hover:bg-red-700 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-red-500 active:scale-[0.99] ${isCollapsed ? "justify-center px-2" : "justify-start px-3"}`}
               type="button"
               onClick={onSignOut}
             >
-              <LogOffIcon />
-              <span className={isCollapsed ? "sr-only" : "block"}>Sign Out</span>
+              <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center [&_svg]:block">
+                <LogOffIcon />
+              </span>
+              <span className={`min-w-0 truncate ${isCollapsed ? "sr-only" : "block"}`}>Sign Out</span>
             </button>
 
-            <div className={`${isCollapsed ? "hidden" : "block"} rounded-xl border border-[var(--admin-border)] bg-white/80 px-3 py-2`}>
-              <p className="m-0 text-sm font-semibold text-[var(--admin-text)]">
+            <div
+              className={`${isCollapsed ? "hidden" : "block"} min-w-0 max-w-full rounded-xl border border-[var(--admin-border)] bg-white/80 px-3 py-2.5`}
+            >
+              <p className="m-0 truncate text-sm font-semibold leading-snug text-[var(--admin-text)]">
                 {displayNameFromEmail(user?.email)}
               </p>
-              <p className="muted small m-0">{user?.email ?? "Signed in"}</p>
+              <p className="muted small m-0 mt-0.5 break-all leading-snug">{user?.email ?? "Signed in"}</p>
             </div>
           </div>
 
