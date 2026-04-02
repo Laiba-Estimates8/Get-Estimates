@@ -1549,6 +1549,58 @@ function HomeownerCategoryModulePage() {
                               </div>
 
                               <div className="uploader-field uploader-span-2">
+                                <label className="uploader-label">Tags</label>
+                                <div className="chip-row" aria-label="Pre-selected tags">
+                                  {derivedTags.map((tag) => (
+                                    <span className="chip chip-preselected" key={tag}>
+                                      {tag}
+                                    </span>
+                                  ))}
+                                </div>
+                              </div>
+
+                              <div className="uploader-field uploader-span-2">
+                                <label className="uploader-label" htmlFor="extra-tags">
+                                  Other tags
+                                </label>
+                                <div className="tag-row">
+                                  <input
+                                    id="extra-tags"
+                                    type="text"
+                                    value={productExtraTagInput}
+                                    onChange={(e) => setProductExtraTagInput(e.target.value)}
+                                    placeholder="Type a tag and press Add"
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        e.preventDefault();
+                                        addExtraTag();
+                                      }
+                                    }}
+                                  />
+                                  <button type="button" className="btn btn-outline" onClick={addExtraTag}>
+                                    Add
+                                  </button>
+                                </div>
+                                {productExtraTags.length ? (
+                                  <div className="chip-row" aria-label="Other tags">
+                                    {productExtraTags.map((tag) => (
+                                      <span className="chip chip-custom" key={tag}>
+                                        {tag}
+                                        <button
+                                          type="button"
+                                          className="chip-remove"
+                                          aria-label={`Remove tag ${tag}`}
+                                          onClick={() => removeExtraTag(tag)}
+                                        >
+                                          ×
+                                        </button>
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : null}
+                              </div>
+
+                              <div className="uploader-field uploader-span-2">
                                 <label className="uploader-label" htmlFor="product-title">
                                   Title
                                 </label>
@@ -1992,6 +2044,90 @@ function HomeownerCategoryModulePage() {
 
                           <div className="uploader-grid">
                             <div className="uploader-field uploader-span-2">
+                              <label className="uploader-label">Product images</label>
+                              <div className="photo-upload">
+                                <div className="photo-gallery-strip">
+                                  <div className="photo-main">
+                                    <label className="photo-plus" htmlFor="product-images-safety-grills">
+                                      <span className="photo-plus-icon">＋</span>
+                                      <span className="photo-plus-text">Add photos</span>
+                                    </label>
+                                    <input
+                                      id="product-images-safety-grills"
+                                      className="photo-input"
+                                      type="file"
+                                      accept="image/*"
+                                      multiple
+                                      onChange={(e) => {
+                                        const files = Array.from(e.target.files ?? []);
+                                        if (!files.length) return;
+                                        setProductFiles((current) => [...current, ...files]);
+                                      }}
+                                    />
+                                  </div>
+                                  <div className="photo-thumbs">
+                                    {allImageThumbs.map((item, idx) => (
+                                      <button
+                                        key={`${item.kind}-${item.url}-${idx}`}
+                                        type="button"
+                                        className={idx === primaryImageIndex ? "thumb active" : "thumb"}
+                                        onClick={() => {
+                                          setPreviewZoom(1);
+                                          setPreviewIndex(idx);
+                                        }}
+                                        title="Preview"
+                                      >
+                                        <img src={item.url} alt={`Preview ${idx + 1}`} />
+                                      </button>
+                                    ))}
+                                  </div>
+                                </div>
+                                <div className="photo-link-section">
+                                  <div className="photo-link-heading">Or paste image link</div>
+                                  <div className="tag-row">
+                                    <input
+                                      type="url"
+                                      value={productImageUrlInput}
+                                      onChange={(e) => setProductImageUrlInput(e.target.value)}
+                                      placeholder="https://..."
+                                      onKeyDown={(e) => {
+                                        if (e.key === "Enter") {
+                                          e.preventDefault();
+                                          addImageUrl();
+                                        }
+                                      }}
+                                    />
+                                    <button
+                                      type="button"
+                                      className="btn btn-outline"
+                                      onClick={addImageUrl}
+                                      disabled={uploading}
+                                    >
+                                      Add link
+                                    </button>
+                                  </div>
+                                  {productImageUrls.length ? (
+                                    <div className="chip-row" aria-label="Image links">
+                                      {productImageUrls.map((u) => (
+                                        <span className="chip chip-custom" key={u}>
+                                          {u.length > 36 ? `${u.slice(0, 36)}…` : u}
+                                          <button
+                                            type="button"
+                                            className="chip-remove"
+                                            onClick={() => removeImageUrl(u)}
+                                            aria-label="Remove image link"
+                                          >
+                                            ×
+                                          </button>
+                                        </span>
+                                      ))}
+                                    </div>
+                                  ) : null}
+                                </div>
+                              </div>
+                            </div>
+
+                            <div className="uploader-field uploader-span-2">
                               <label className="uploader-label">Tags</label>
                               <div className="chip-row" aria-label="Pre-selected tags">
                                 {derivedTags.map((tag) => (
@@ -2041,88 +2177,6 @@ function HomeownerCategoryModulePage() {
                                   ))}
                                 </div>
                               ) : null}
-                            </div>
-
-                            <div className="uploader-field uploader-span-2">
-                              <label className="uploader-label">Product images</label>
-                              <div className="photo-upload">
-                                <div className="photo-main">
-                                  <label className="photo-plus" htmlFor="product-images-safety-grills">
-                                    <span className="photo-plus-icon">＋</span>
-                                    <span className="photo-plus-text">Add photos</span>
-                                  </label>
-                                  <input
-                                    id="product-images-safety-grills"
-                                    className="photo-input"
-                                    type="file"
-                                    accept="image/*"
-                                    multiple
-                                    onChange={(e) => {
-                                      const files = Array.from(e.target.files ?? []);
-                                      if (!files.length) return;
-                                      setProductFiles((current) => [...current, ...files]);
-                                    }}
-                                  />
-                                </div>
-                                <div className="photo-link-section">
-                                  <div className="photo-link-heading">Or paste image link</div>
-                                  <div className="tag-row">
-                                    <input
-                                      type="url"
-                                      value={productImageUrlInput}
-                                      onChange={(e) => setProductImageUrlInput(e.target.value)}
-                                      placeholder="https://..."
-                                      onKeyDown={(e) => {
-                                        if (e.key === "Enter") {
-                                          e.preventDefault();
-                                          addImageUrl();
-                                        }
-                                      }}
-                                    />
-                                    <button
-                                      type="button"
-                                      className="btn btn-outline"
-                                      onClick={addImageUrl}
-                                      disabled={uploading}
-                                    >
-                                      Add link
-                                    </button>
-                                  </div>
-                                  {productImageUrls.length ? (
-                                    <div className="chip-row" aria-label="Image links">
-                                      {productImageUrls.map((u) => (
-                                        <span className="chip chip-custom" key={u}>
-                                          {u.length > 36 ? `${u.slice(0, 36)}…` : u}
-                                          <button
-                                            type="button"
-                                            className="chip-remove"
-                                            onClick={() => removeImageUrl(u)}
-                                            aria-label="Remove image link"
-                                          >
-                                            ×
-                                          </button>
-                                        </span>
-                                      ))}
-                                    </div>
-                                  ) : null}
-                                </div>
-                                <div className="photo-thumbs">
-                                  {allImageThumbs.map((item, idx) => (
-                                    <button
-                                      key={`${item.kind}-${item.url}-${idx}`}
-                                      type="button"
-                                      className={idx === primaryImageIndex ? "thumb active" : "thumb"}
-                                      onClick={() => {
-                                        setPreviewZoom(1);
-                                        setPreviewIndex(idx);
-                                      }}
-                                      title="Preview"
-                                    >
-                                      <img src={item.url} alt={`Preview ${idx + 1}`} />
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
                             </div>
 
                             <div className="uploader-field uploader-span-2">
@@ -2400,6 +2454,117 @@ function HomeownerCategoryModulePage() {
                 {activeSubCategory ? (
                   <section className="uploader-card">
                     <div className="uploader-grid uploader-grid--source-order">
+                      <div className="uploader-field uploader-span-2">
+                        <div className="row-spread">
+                          <div>
+                            <h3 className="uploader-title">Upload product</h3>
+                            <p className="muted small">
+                              {activeSubCategory.label}
+                              {" · "}
+                              {WINDOW_MATERIALS.filter((m) => windowMaterials.includes(m.id))
+                                .map((m) => m.label)
+                                .join(", ") || "—"}
+                              {" · "}
+                              {windowPanelCount < 1
+                                ? "panels —"
+                                : `${windowPanelCount} panel${windowPanelCount === 1 ? "" : "s"}`}
+                            </p>
+                          </div>
+                          <button
+                            className="btn btn-accent"
+                            type="button"
+                            onClick={onUploadProduct}
+                            disabled={uploading}
+                          >
+                            {uploading ? "Uploading..." : "Upload"}
+                          </button>
+                        </div>
+                      </div>
+
+                      <div className="uploader-field uploader-span-2">
+                        <label className="uploader-label">Product images</label>
+                        <div className="photo-upload">
+                          <div className="photo-gallery-strip">
+                            <div className="photo-main">
+                              <label className="photo-plus" htmlFor="product-images-windows">
+                                <span className="photo-plus-icon">＋</span>
+                                <span className="photo-plus-text">Add photos</span>
+                              </label>
+                              <input
+                                id="product-images-windows"
+                                className="photo-input"
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                onChange={(e) => {
+                                  const files = Array.from(e.target.files ?? []);
+                                  if (!files.length) return;
+                                  setProductFiles((current) => [...current, ...files]);
+                                }}
+                              />
+                            </div>
+                            <div className="photo-thumbs">
+                              {allImageThumbs.map((item, idx) => (
+                                <button
+                                  key={`${item.kind}-${item.url}-${idx}`}
+                                  type="button"
+                                  className={idx === primaryImageIndex ? "thumb active" : "thumb"}
+                                  onClick={() => {
+                                    setPreviewZoom(1);
+                                    setPreviewIndex(idx);
+                                  }}
+                                  title="Preview"
+                                >
+                                  <img src={item.url} alt={`Preview ${idx + 1}`} />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="photo-link-section">
+                            <div className="photo-link-heading">Or paste image link</div>
+                            <div className="tag-row">
+                              <input
+                                type="url"
+                                value={productImageUrlInput}
+                                onChange={(e) => setProductImageUrlInput(e.target.value)}
+                                placeholder="https://..."
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    addImageUrl();
+                                  }
+                                }}
+                              />
+                              <button
+                                type="button"
+                                className="btn btn-outline"
+                                onClick={addImageUrl}
+                                disabled={uploading}
+                              >
+                                Add link
+                              </button>
+                            </div>
+                            {productImageUrls.length ? (
+                              <div className="chip-row" aria-label="Image links">
+                                {productImageUrls.map((u) => (
+                                  <span className="chip chip-custom" key={u}>
+                                    {u.length > 36 ? `${u.slice(0, 36)}…` : u}
+                                    <button
+                                      type="button"
+                                      className="chip-remove"
+                                      onClick={() => removeImageUrl(u)}
+                                      aria-label="Remove image link"
+                                    >
+                                      ×
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+
                       <div className="uploader-field uploader-span-2 window-config-block">
                         <h4 className="window-config-title">Window options</h4>
                         <p className="muted small">
@@ -2509,115 +2674,6 @@ function HomeownerCategoryModulePage() {
                             >
                               +
                             </button>
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="uploader-field uploader-span-2">
-                        <div className="row-spread">
-                          <div>
-                            <h3 className="uploader-title">Upload product</h3>
-                            <p className="muted small">
-                              {activeSubCategory.label}
-                              {" · "}
-                              {WINDOW_MATERIALS.filter((m) => windowMaterials.includes(m.id))
-                                .map((m) => m.label)
-                                .join(", ") || "—"}
-                              {" · "}
-                              {windowPanelCount < 1
-                                ? "panels —"
-                                : `${windowPanelCount} panel${windowPanelCount === 1 ? "" : "s"}`}
-                            </p>
-                          </div>
-                          <button
-                            className="btn btn-accent"
-                            type="button"
-                            onClick={onUploadProduct}
-                            disabled={uploading}
-                          >
-                            {uploading ? "Uploading..." : "Upload"}
-                          </button>
-                        </div>
-                      </div>
-
-                      <div className="uploader-field uploader-span-2">
-                        <label className="uploader-label">Product images</label>
-                        <div className="photo-upload">
-                          <div className="photo-main">
-                            <label className="photo-plus" htmlFor="product-images-windows">
-                              <span className="photo-plus-icon">＋</span>
-                              <span className="photo-plus-text">Add photos</span>
-                            </label>
-                            <input
-                              id="product-images-windows"
-                              className="photo-input"
-                              type="file"
-                              accept="image/*"
-                              multiple
-                              onChange={(e) => {
-                                const files = Array.from(e.target.files ?? []);
-                                if (!files.length) return;
-                                setProductFiles((current) => [...current, ...files]);
-                              }}
-                            />
-                          </div>
-                          <div className="photo-link-section">
-                            <div className="photo-link-heading">Or paste image link</div>
-                            <div className="tag-row">
-                              <input
-                                type="url"
-                                value={productImageUrlInput}
-                                onChange={(e) => setProductImageUrlInput(e.target.value)}
-                                placeholder="https://..."
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") {
-                                    e.preventDefault();
-                                    addImageUrl();
-                                  }
-                                }}
-                              />
-                              <button
-                                type="button"
-                                className="btn btn-outline"
-                                onClick={addImageUrl}
-                                disabled={uploading}
-                              >
-                                Add link
-                              </button>
-                            </div>
-                            {productImageUrls.length ? (
-                              <div className="chip-row" aria-label="Image links">
-                                {productImageUrls.map((u) => (
-                                  <span className="chip chip-custom" key={u}>
-                                    {u.length > 36 ? `${u.slice(0, 36)}…` : u}
-                                    <button
-                                      type="button"
-                                      className="chip-remove"
-                                      onClick={() => removeImageUrl(u)}
-                                      aria-label="Remove image link"
-                                    >
-                                      ×
-                                    </button>
-                                  </span>
-                                ))}
-                              </div>
-                            ) : null}
-                          </div>
-                          <div className="photo-thumbs">
-                            {allImageThumbs.map((item, idx) => (
-                              <button
-                                key={`${item.kind}-${item.url}-${idx}`}
-                                type="button"
-                                className={idx === primaryImageIndex ? "thumb active" : "thumb"}
-                                onClick={() => {
-                                  setPreviewZoom(1);
-                                  setPreviewIndex(idx);
-                                }}
-                                title="Preview"
-                              >
-                                <img src={item.url} alt={`Preview ${idx + 1}`} />
-                              </button>
-                            ))}
                           </div>
                         </div>
                       </div>
@@ -3048,6 +3104,111 @@ function HomeownerCategoryModulePage() {
                     {activeSubCategoryId === "aluminum_panel" ? (
                       <section className="uploader-card">
                         <div className="uploader-grid uploader-grid--source-order">
+                          <div className="uploader-field uploader-span-2">
+                            <div className="row-spread">
+                              <div>
+                                <h3 className="uploader-title">Upload product</h3>
+                                <p className="muted small">
+                                  {activeSubCategory.label}
+                                  {" · "}
+                                  {aluPanelCount < 1 ? "panels —" : `${aluPanelCount} panel${aluPanelCount === 1 ? "" : "s"}`}
+                                </p>
+                              </div>
+                              <button
+                                className="btn btn-accent"
+                                type="button"
+                                onClick={onUploadProduct}
+                                disabled={uploading}
+                              >
+                                {uploading ? "Uploading..." : "Upload"}
+                              </button>
+                            </div>
+                          </div>
+
+                          <div className="uploader-field uploader-span-2">
+                            <label className="uploader-label">Product images</label>
+                            <div className="photo-upload">
+                              <div className="photo-gallery-strip">
+                                <div className="photo-main">
+                                  <label className="photo-plus" htmlFor="product-images-alu-panel">
+                                    <span className="photo-plus-icon">＋</span>
+                                    <span className="photo-plus-text">Add photos</span>
+                                  </label>
+                                  <input
+                                    id="product-images-alu-panel"
+                                    className="photo-input"
+                                    type="file"
+                                    accept="image/*"
+                                    multiple
+                                    onChange={(e) => {
+                                      const files = Array.from(e.target.files ?? []);
+                                      if (!files.length) return;
+                                      setProductFiles((current) => [...current, ...files]);
+                                    }}
+                                  />
+                                </div>
+                                <div className="photo-thumbs">
+                                  {allImageThumbs.map((item, idx) => (
+                                    <button
+                                      key={`${item.kind}-${item.url}-${idx}`}
+                                      type="button"
+                                      className={idx === primaryImageIndex ? "thumb active" : "thumb"}
+                                      onClick={() => {
+                                        setPreviewZoom(1);
+                                        setPreviewIndex(idx);
+                                      }}
+                                      title="Preview"
+                                    >
+                                      <img src={item.url} alt={`Preview ${idx + 1}`} />
+                                    </button>
+                                  ))}
+                                </div>
+                              </div>
+                              <div className="photo-link-section">
+                                <div className="photo-link-heading">Or paste image link</div>
+                                <div className="tag-row">
+                                  <input
+                                    type="url"
+                                    value={productImageUrlInput}
+                                    onChange={(e) => setProductImageUrlInput(e.target.value)}
+                                    placeholder="https://..."
+                                    onKeyDown={(e) => {
+                                      if (e.key === "Enter") {
+                                        e.preventDefault();
+                                        addImageUrl();
+                                      }
+                                    }}
+                                  />
+                                  <button
+                                    type="button"
+                                    className="btn btn-outline"
+                                    onClick={addImageUrl}
+                                    disabled={uploading}
+                                  >
+                                    Add link
+                                  </button>
+                                </div>
+                                {productImageUrls.length ? (
+                                  <div className="chip-row" aria-label="Image links">
+                                    {productImageUrls.map((u) => (
+                                      <span className="chip chip-custom" key={u}>
+                                        {u.length > 36 ? `${u.slice(0, 36)}…` : u}
+                                        <button
+                                          type="button"
+                                          className="chip-remove"
+                                          onClick={() => removeImageUrl(u)}
+                                          aria-label="Remove image link"
+                                        >
+                                          ×
+                                        </button>
+                                      </span>
+                                    ))}
+                                  </div>
+                                ) : null}
+                              </div>
+                            </div>
+                          </div>
+
                           <div className="uploader-field uploader-span-2 window-config-block">
                             <h4 className="window-config-title">Aluminum panel options</h4>
                             <p className="muted small">
@@ -3111,109 +3272,6 @@ function HomeownerCategoryModulePage() {
                                     }
                                   >
                                     {g.label}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div className="uploader-field uploader-span-2">
-                            <div className="row-spread">
-                              <div>
-                                <h3 className="uploader-title">Upload product</h3>
-                                <p className="muted small">
-                                  {activeSubCategory.label}
-                                  {" · "}
-                                  {aluPanelCount < 1 ? "panels —" : `${aluPanelCount} panel${aluPanelCount === 1 ? "" : "s"}`}
-                                </p>
-                              </div>
-                              <button
-                                className="btn btn-accent"
-                                type="button"
-                                onClick={onUploadProduct}
-                                disabled={uploading}
-                              >
-                                {uploading ? "Uploading..." : "Upload"}
-                              </button>
-                            </div>
-                          </div>
-
-                          <div className="uploader-field uploader-span-2">
-                            <label className="uploader-label">Product images</label>
-                            <div className="photo-upload">
-                              <div className="photo-main">
-                                <label className="photo-plus" htmlFor="product-images-alu-panel">
-                                  <span className="photo-plus-icon">＋</span>
-                                  <span className="photo-plus-text">Add photos</span>
-                                </label>
-                                <input
-                                  id="product-images-alu-panel"
-                                  className="photo-input"
-                                  type="file"
-                                  accept="image/*"
-                                  multiple
-                                  onChange={(e) => {
-                                    const files = Array.from(e.target.files ?? []);
-                                    if (!files.length) return;
-                                    setProductFiles((current) => [...current, ...files]);
-                                  }}
-                                />
-                              </div>
-                              <div className="photo-link-section">
-                                <div className="photo-link-heading">Or paste image link</div>
-                                <div className="tag-row">
-                                  <input
-                                    type="url"
-                                    value={productImageUrlInput}
-                                    onChange={(e) => setProductImageUrlInput(e.target.value)}
-                                    placeholder="https://..."
-                                    onKeyDown={(e) => {
-                                      if (e.key === "Enter") {
-                                        e.preventDefault();
-                                        addImageUrl();
-                                      }
-                                    }}
-                                  />
-                                  <button
-                                    type="button"
-                                    className="btn btn-outline"
-                                    onClick={addImageUrl}
-                                    disabled={uploading}
-                                  >
-                                    Add link
-                                  </button>
-                                </div>
-                                {productImageUrls.length ? (
-                                  <div className="chip-row" aria-label="Image links">
-                                    {productImageUrls.map((u) => (
-                                      <span className="chip chip-custom" key={u}>
-                                        {u.length > 36 ? `${u.slice(0, 36)}…` : u}
-                                        <button
-                                          type="button"
-                                          className="chip-remove"
-                                          onClick={() => removeImageUrl(u)}
-                                          aria-label="Remove image link"
-                                        >
-                                          ×
-                                        </button>
-                                      </span>
-                                    ))}
-                                  </div>
-                                ) : null}
-                              </div>
-                              <div className="photo-thumbs">
-                                {allImageThumbs.map((item, idx) => (
-                                  <button
-                                    key={`${item.kind}-${item.url}-${idx}`}
-                                    type="button"
-                                    className={idx === primaryImageIndex ? "thumb active" : "thumb"}
-                                    onClick={() => {
-                                      setPreviewZoom(1);
-                                      setPreviewIndex(idx);
-                                    }}
-                                    title="Preview"
-                                  >
-                                    <img src={item.url} alt={`Preview ${idx + 1}`} />
                                   </button>
                                 ))}
                               </div>
@@ -3532,6 +3590,90 @@ function HomeownerCategoryModulePage() {
 
                         <div className="uploader-grid">
                       <div className="uploader-field uploader-span-2">
+                        <label className="uploader-label">Product images</label>
+                        <div className="photo-upload">
+                          <div className="photo-gallery-strip">
+                            <div className="photo-main">
+                              <label className="photo-plus" htmlFor="product-images-wardrobe">
+                                <span className="photo-plus-icon">＋</span>
+                                <span className="photo-plus-text">Add photos</span>
+                              </label>
+                              <input
+                                id="product-images-wardrobe"
+                                className="photo-input"
+                                type="file"
+                                accept="image/*"
+                                multiple
+                                onChange={(e) => {
+                                  const files = Array.from(e.target.files ?? []);
+                                  if (!files.length) return;
+                                  setProductFiles((current) => [...current, ...files]);
+                                }}
+                              />
+                            </div>
+                            <div className="photo-thumbs">
+                              {allImageThumbs.map((item, idx) => (
+                                <button
+                                  key={`${item.kind}-${item.url}-${idx}`}
+                                  type="button"
+                                  className={idx === primaryImageIndex ? "thumb active" : "thumb"}
+                                  onClick={() => {
+                                    setPreviewZoom(1);
+                                    setPreviewIndex(idx);
+                                  }}
+                                  title="Preview"
+                                >
+                                  <img src={item.url} alt={`Preview ${idx + 1}`} />
+                                </button>
+                              ))}
+                            </div>
+                          </div>
+                          <div className="photo-link-section">
+                            <div className="photo-link-heading">Or paste image link</div>
+                            <div className="tag-row">
+                              <input
+                                type="url"
+                                value={productImageUrlInput}
+                                onChange={(e) => setProductImageUrlInput(e.target.value)}
+                                placeholder="https://..."
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    addImageUrl();
+                                  }
+                                }}
+                              />
+                              <button
+                                type="button"
+                                className="btn btn-outline"
+                                onClick={addImageUrl}
+                                disabled={uploading}
+                              >
+                                Add link
+                              </button>
+                            </div>
+                            {productImageUrls.length ? (
+                              <div className="chip-row" aria-label="Image links">
+                                {productImageUrls.map((u) => (
+                                  <span className="chip chip-custom" key={u}>
+                                    {u.length > 36 ? `${u.slice(0, 36)}…` : u}
+                                    <button
+                                      type="button"
+                                      className="chip-remove"
+                                      onClick={() => removeImageUrl(u)}
+                                      aria-label="Remove image link"
+                                    >
+                                      ×
+                                    </button>
+                                  </span>
+                                ))}
+                              </div>
+                            ) : null}
+                          </div>
+                        </div>
+                      </div>
+
+                      <div className="uploader-field uploader-span-2">
                         <label className="uploader-label">Tags</label>
                         <div className="chip-row" aria-label="Pre-selected tags">
                           {derivedTags.map((tag) => (
@@ -3581,88 +3723,6 @@ function HomeownerCategoryModulePage() {
                             ))}
                           </div>
                         ) : null}
-                      </div>
-
-                      <div className="uploader-field uploader-span-2">
-                        <label className="uploader-label">Product images</label>
-                        <div className="photo-upload">
-                          <div className="photo-main">
-                            <label className="photo-plus" htmlFor="product-images-wardrobe">
-                              <span className="photo-plus-icon">＋</span>
-                              <span className="photo-plus-text">Add photos</span>
-                            </label>
-                            <input
-                              id="product-images-wardrobe"
-                              className="photo-input"
-                              type="file"
-                              accept="image/*"
-                              multiple
-                              onChange={(e) => {
-                                const files = Array.from(e.target.files ?? []);
-                                if (!files.length) return;
-                                setProductFiles((current) => [...current, ...files]);
-                              }}
-                            />
-                          </div>
-                          <div className="photo-link-section">
-                            <div className="photo-link-heading">Or paste image link</div>
-                            <div className="tag-row">
-                              <input
-                                type="url"
-                                value={productImageUrlInput}
-                                onChange={(e) => setProductImageUrlInput(e.target.value)}
-                                placeholder="https://..."
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") {
-                                    e.preventDefault();
-                                    addImageUrl();
-                                  }
-                                }}
-                              />
-                              <button
-                                type="button"
-                                className="btn btn-outline"
-                                onClick={addImageUrl}
-                                disabled={uploading}
-                              >
-                                Add link
-                              </button>
-                            </div>
-                            {productImageUrls.length ? (
-                              <div className="chip-row" aria-label="Image links">
-                                {productImageUrls.map((u) => (
-                                  <span className="chip chip-custom" key={u}>
-                                    {u.length > 36 ? `${u.slice(0, 36)}…` : u}
-                                    <button
-                                      type="button"
-                                      className="chip-remove"
-                                      onClick={() => removeImageUrl(u)}
-                                      aria-label="Remove image link"
-                                    >
-                                      ×
-                                    </button>
-                                  </span>
-                                ))}
-                              </div>
-                            ) : null}
-                          </div>
-                          <div className="photo-thumbs">
-                            {allImageThumbs.map((item, idx) => (
-                              <button
-                                key={`${item.kind}-${item.url}-${idx}`}
-                                type="button"
-                                className={idx === primaryImageIndex ? "thumb active" : "thumb"}
-                                onClick={() => {
-                                  setPreviewZoom(1);
-                                  setPreviewIndex(idx);
-                                }}
-                                title="Preview"
-                              >
-                                <img src={item.url} alt={`Preview ${idx + 1}`} />
-                              </button>
-                            ))}
-                          </div>
-                        </div>
                       </div>
 
                       <div className="uploader-field uploader-span-2">
@@ -4028,6 +4088,90 @@ function HomeownerCategoryModulePage() {
 
                 <div className="uploader-grid">
                   <div className="uploader-field uploader-span-2">
+                    <label className="uploader-label">Product images</label>
+                    <div className="photo-upload">
+                      <div className="photo-gallery-strip">
+                        <div className="photo-main">
+                          <label className="photo-plus" htmlFor="product-images-space-designer">
+                            <span className="photo-plus-icon">＋</span>
+                            <span className="photo-plus-text">Add photos</span>
+                          </label>
+                          <input
+                            id="product-images-space-designer"
+                            className="photo-input"
+                            type="file"
+                            accept="image/*"
+                            multiple
+                            onChange={(e) => {
+                              const files = Array.from(e.target.files ?? []);
+                              if (!files.length) return;
+                              setProductFiles((current) => [...current, ...files]);
+                            }}
+                          />
+                        </div>
+                        <div className="photo-thumbs">
+                          {allImageThumbs.map((item, idx) => (
+                            <button
+                              key={`${item.kind}-${item.url}-${idx}`}
+                              type="button"
+                              className={idx === primaryImageIndex ? "thumb active" : "thumb"}
+                              onClick={() => {
+                                setPreviewZoom(1);
+                                setPreviewIndex(idx);
+                              }}
+                              title="Preview"
+                            >
+                              <img src={item.url} alt={`Preview ${idx + 1}`} />
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                      <div className="photo-link-section">
+                        <div className="photo-link-heading">Or paste image link</div>
+                        <div className="tag-row">
+                          <input
+                            type="url"
+                            value={productImageUrlInput}
+                            onChange={(e) => setProductImageUrlInput(e.target.value)}
+                            placeholder="https://..."
+                            onKeyDown={(e) => {
+                              if (e.key === "Enter") {
+                                e.preventDefault();
+                                addImageUrl();
+                              }
+                            }}
+                          />
+                          <button
+                            type="button"
+                            className="btn btn-outline"
+                            onClick={addImageUrl}
+                            disabled={uploading}
+                          >
+                            Add link
+                          </button>
+                        </div>
+                        {productImageUrls.length ? (
+                          <div className="chip-row" aria-label="Image links">
+                            {productImageUrls.map((u) => (
+                              <span className="chip chip-custom" key={u}>
+                                {u.length > 36 ? `${u.slice(0, 36)}…` : u}
+                                <button
+                                  type="button"
+                                  className="chip-remove"
+                                  onClick={() => removeImageUrl(u)}
+                                  aria-label="Remove image link"
+                                >
+                                  ×
+                                </button>
+                              </span>
+                            ))}
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="uploader-field uploader-span-2">
                     <label className="uploader-label">Tags</label>
                     <div className="chip-row" aria-label="Pre-selected tags">
                       {derivedTags.map((tag) => (
@@ -4077,88 +4221,6 @@ function HomeownerCategoryModulePage() {
                         ))}
                       </div>
                     ) : null}
-                  </div>
-
-                  <div className="uploader-field uploader-span-2">
-                    <label className="uploader-label">Product images</label>
-                    <div className="photo-upload">
-                      <div className="photo-main">
-                        <label className="photo-plus" htmlFor="product-images-space-designer">
-                          <span className="photo-plus-icon">＋</span>
-                          <span className="photo-plus-text">Add photos</span>
-                        </label>
-                        <input
-                          id="product-images-space-designer"
-                          className="photo-input"
-                          type="file"
-                          accept="image/*"
-                          multiple
-                          onChange={(e) => {
-                            const files = Array.from(e.target.files ?? []);
-                            if (!files.length) return;
-                            setProductFiles((current) => [...current, ...files]);
-                          }}
-                        />
-                      </div>
-                      <div className="photo-link-section">
-                        <div className="photo-link-heading">Or paste image link</div>
-                        <div className="tag-row">
-                          <input
-                            type="url"
-                            value={productImageUrlInput}
-                            onChange={(e) => setProductImageUrlInput(e.target.value)}
-                            placeholder="https://..."
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                addImageUrl();
-                              }
-                            }}
-                          />
-                          <button
-                            type="button"
-                            className="btn btn-outline"
-                            onClick={addImageUrl}
-                            disabled={uploading}
-                          >
-                            Add link
-                          </button>
-                        </div>
-                        {productImageUrls.length ? (
-                          <div className="chip-row" aria-label="Image links">
-                            {productImageUrls.map((u) => (
-                              <span className="chip chip-custom" key={u}>
-                                {u.length > 36 ? `${u.slice(0, 36)}…` : u}
-                                <button
-                                  type="button"
-                                  className="chip-remove"
-                                  onClick={() => removeImageUrl(u)}
-                                  aria-label="Remove image link"
-                                >
-                                  ×
-                                </button>
-                              </span>
-                            ))}
-                          </div>
-                        ) : null}
-                      </div>
-                      <div className="photo-thumbs">
-                        {allImageThumbs.map((item, idx) => (
-                          <button
-                            key={`${item.kind}-${item.url}-${idx}`}
-                            type="button"
-                            className={idx === primaryImageIndex ? "thumb active" : "thumb"}
-                            onClick={() => {
-                              setPreviewZoom(1);
-                              setPreviewIndex(idx);
-                            }}
-                            title="Preview"
-                          >
-                            <img src={item.url} alt={`Preview ${idx + 1}`} />
-                          </button>
-                        ))}
-                      </div>
-                    </div>
                   </div>
 
                   <div className="uploader-field uploader-span-2">
