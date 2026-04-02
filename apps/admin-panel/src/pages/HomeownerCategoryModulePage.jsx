@@ -2375,12 +2375,17 @@ function HomeownerCategoryModulePage() {
               </>
             ) : mainCategoryId === "windows" ? (
               <>
-                <div className="subcat-grid">
+                <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-stretch">
                   {windowsButtons.map((item) => {
                     const isActive = item.id === activeSubCategoryId;
                     return (
                       <button
-                        className={isActive ? "subcat-btn active" : "subcat-btn"}
+                        className={[
+                          "flex min-h-[120px] w-full flex-1 flex-col items-center justify-center gap-2 rounded-xl border px-4 py-4 text-center text-sm font-semibold transition sm:min-h-[132px]",
+                          isActive
+                            ? "border-transparent bg-[rgba(30,111,159,0.14)] text-[var(--admin-text)]"
+                            : "border-[var(--admin-border)] bg-white/80 text-[var(--admin-text)] hover:bg-[rgba(30,111,159,0.08)]",
+                        ].join(" ")}
                         type="button"
                         key={item.id}
                         onClick={() => {
@@ -2390,11 +2395,11 @@ function HomeownerCategoryModulePage() {
                         aria-pressed={isActive}
                       >
                         <span
-                          className="subcat-icon-inline"
+                          className="h-8 w-8 shrink-0 text-[var(--admin-primary-gr-start)] [&_svg]:h-8 [&_svg]:w-8 [&_svg]:block [&_svg]:max-h-full [&_svg]:max-w-full"
                           aria-hidden="true"
                           dangerouslySetInnerHTML={{ __html: normalizeInlineSvg(item.iconSvg) }}
                         />
-                        <span className="subcat-label">{item.label}</span>
+                        <span className="leading-tight">{item.label}</span>
                       </button>
                     );
                   })}

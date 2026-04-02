@@ -91,9 +91,9 @@ class _LoginSignupPageThreeSignUpFormState
       ),
       builder: (context, data) {
         final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-        final keyboardShift = (keyboardInset * 0.35).clamp(0.0, data.sy(120));
-        final topBlockTop = (data.sy(89) - (keyboardShift * 0.25)).clamp(
-          48.0,
+        final keyboardShift = (keyboardInset * 0.5).clamp(0.0, data.sy(180));
+        final topBlockTop = (data.sy(89) - (keyboardShift * 0.4)).clamp(
+          16.0,
           110.0,
         );
         final topBlockHeight = data.sy(193).clamp(150.0, 193.0);
