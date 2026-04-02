@@ -861,6 +861,34 @@ class _HeroSection extends StatelessWidget {
             height: data.sy(49).clamp(42.0, 49.0),
             child: Row(
               children: [
+                // Chat Icon
+                InkWell(
+                  onTap: () {
+                    // TODO: Navigate to chat page
+                  },
+                  borderRadius: BorderRadius.circular(data.sr(24)),
+                  child: Container(
+                    padding: EdgeInsets.all(data.sr(6)),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color(0x1A000000),
+                          blurRadius: 8,
+                          offset: Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      Icons.chat_bubble_outline_rounded,
+                      color: const Color(0xFF2E2D2D),
+                      size: data.sr(20).clamp(18.0, 22.0),
+                    ),
+                  ),
+                ),
+                SizedBox(width: data.sx(12)),
+                // Notification Icon
                 StreamBuilder<QuerySnapshot>(
                   stream: FirebaseFirestore.instance
                       .collection('notifications')
