@@ -724,8 +724,6 @@ class _HeroSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final heroHeight = data.sy(286).clamp(252.0, 298.0);
-    final logoWidth = data.sx(152).clamp(128.0, 152.0).roundToDouble();
-    final logoHeight = data.sy(49).clamp(42.0, 49.0).roundToDouble();
 
     return SizedBox(
       height: heroHeight,
@@ -734,29 +732,66 @@ class _HeroSection extends StatelessWidget {
           Positioned(
             left: data.sx(21).clamp(14.0, 24.0),
             top: data.sy(30).clamp(20.0, 38.0),
-            child: SizedBox(
-              width: logoWidth,
-              height: logoHeight,
-              child: Image.asset(
-                'assets/images/home_owner_logo.png',
-                fit: BoxFit.contain,
-                alignment: Alignment.centerLeft,
-                filterQuality: FilterQuality.high,
-                isAntiAlias: true,
-                errorBuilder: (context, error, stackTrace) {
-                  return Align(
-                    alignment: Alignment.centerLeft,
+            child: StreamBuilder<DocumentSnapshot>(
+              stream: FirebaseAuth.instance.currentUser != null
+                  ? FirebaseFirestore.instance
+                        .collection('users')
+                        .doc(FirebaseAuth.instance.currentUser!.uid)
+                        .snapshots()
+                  : null,
+              builder: (context, snapshot) {
+                String name = 'User';
+                if (snapshot.hasData && snapshot.data!.exists) {
+                  final userData = snapshot.data!.data() as Map<String, dynamic>?;
+                  if (userData != null) {
+                    name =
+                        userData['fullName'] ??
+                        userData['name'] ??
+                        userData['firstName'] ??
+                        'User';
+                  }
+                } else if (FirebaseAuth.instance.currentUser?.displayName !=
+                        null &&
+                    FirebaseAuth
+                        .instance
+                        .currentUser!
+                        .displayName!
+                        .isNotEmpty) {
+                  name = FirebaseAuth.instance.currentUser!.displayName!;
+                }
+
+                String initials = '';
+                final parts = name.trim().split(RegExp(r'\s+'));
+                if (parts.isNotEmpty) {
+                  initials += parts.first.isNotEmpty ? parts.first[0].toUpperCase() : '';
+                  if (parts.length > 1) {
+                    initials += parts.last.isNotEmpty ? parts.last[0].toUpperCase() : '';
+                  }
+                }
+                if (initials.isEmpty) initials = 'U';
+
+                return InkWell(
+                  onTap: () => Navigator.of(context).pushNamed(AppRouter.homeOwnerProfile),
+                  borderRadius: BorderRadius.circular(data.sr(20)),
+                  child: Container(
+                    width: data.sr(40).clamp(36.0, 44.0),
+                    height: data.sr(40).clamp(36.0, 44.0),
+                    decoration: const BoxDecoration(
+                      color: Color(0xFF4B8F6F),
+                      shape: BoxShape.circle,
+                    ),
+                    alignment: Alignment.center,
                     child: Text(
-                      'ESTIMATES',
+                      initials,
                       style: TextStyle(
-                        color: Colors.black,
-                        fontWeight: FontWeight.w700,
-                        fontSize: data.sp(14).clamp(11.0, 14.0),
+                        color: Colors.white,
+                        fontWeight: FontWeight.w500,
+                        fontSize: data.sp(16).clamp(14.0, 18.0),
                       ),
                     ),
-                  );
-                },
-              ),
+                  ),
+                );
+              },
             ),
           ),
           Positioned(
