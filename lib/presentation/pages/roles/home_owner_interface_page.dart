@@ -119,10 +119,12 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                           height:
                               data.sy(286).clamp(252.0, 298.0) - data.sr(24),
                         ),
+                        SizedBox(height: data.sy(12)),
+                        const Center(child: _AnimatedUpArrow()),
                         Padding(
                           padding: EdgeInsets.fromLTRB(
                             contentHorizontalPadding,
-                            data.sy(24),
+                            data.sy(8),
                             contentHorizontalPadding,
                             data.sy(24),
                           ),
@@ -590,6 +592,56 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
       );
     },
   ).whenComplete(allowDropdownInteraction.dispose);
+}
+
+class _AnimatedUpArrow extends StatefulWidget {
+  const _AnimatedUpArrow();
+
+  @override
+  State<_AnimatedUpArrow> createState() => _AnimatedUpArrowState();
+}
+
+class _AnimatedUpArrowState extends State<_AnimatedUpArrow>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller;
+  late final Animation<double> _animation;
+
+  @override
+  void initState() {
+    super.initState();
+    _controller = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1000),
+    )..repeat(reverse: true);
+    _animation = Tween<double>(
+      begin: 0,
+      end: -8,
+    ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeInOut));
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _animation,
+      builder: (context, child) {
+        return Transform.translate(
+          offset: Offset(0, _animation.value),
+          child: child,
+        );
+      },
+      child: const Icon(
+        Icons.keyboard_arrow_up_rounded,
+        color: Colors.black,
+        size: 28,
+      ),
+    );
+  }
 }
 
 class _HeroSection extends StatelessWidget {
