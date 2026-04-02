@@ -1654,14 +1654,15 @@ class _AnimatedHeaderIconsState extends State<_AnimatedHeaderIcons> with SingleT
   @override
   Widget build(BuildContext context) {
     final maxTranslation = widget.data.sx(44).clamp(40.0, 50.0);
-    final scrollProgress = (widget.shrinkOffset / 100.0).clamp(0.0, 1.0);
-    final currentTranslation = maxTranslation * _animation.value * (1.0 - scrollProgress);
     
     return SizedBox(
       width: maxTranslation + widget.data.sr(32).clamp(30.0, 36.0),
       child: AnimatedBuilder(
         animation: _animation,
         builder: (context, child) {
+          final scrollProgress = (widget.shrinkOffset / 100.0).clamp(0.0, 1.0);
+          final currentTranslation = maxTranslation * _animation.value * (1.0 - scrollProgress);
+          
           return Stack(
             alignment: Alignment.centerRight,
             children: [
