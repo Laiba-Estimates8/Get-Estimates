@@ -2,6 +2,8 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 class HomeOwnerProfilePage extends StatelessWidget {
@@ -149,109 +151,153 @@ class HomeOwnerProfilePage extends StatelessWidget {
   }
 
   Widget _buildProfileCard(BuildContext context, ResponsivePageData data) {
-    return _glassCard(
-      data: data,
-      padding: EdgeInsets.all(data.sx(16).clamp(12.0, 18.0)),
-      child: Column(
-        children: [
-          Row(
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseAuth.instance.currentUser != null
+          ? FirebaseFirestore.instance
+              .collection('users')
+              .doc(FirebaseAuth.instance.currentUser!.uid)
+              .snapshots()
+          : null,
+      builder: (context, snapshot) {
+        String name = 'User';
+        String phoneNumber = '+00 000 0000000';
+        
+        if (snapshot.hasData && snapshot.data!.exists) {
+          final userData = snapshot.data!.data() as Map<String, dynamic>?;
+          if (userData != null) {
+            name = userData['fullName'] ??
+                userData['name'] ??
+                userData['firstName'] ??
+                'User';
+            phoneNumber = userData['phoneNumber'] ??
+                userData['phone'] ??
+                FirebaseAuth.instance.currentUser?.phoneNumber ??
+                '+00 000 0000000';
+          }
+        } else if (FirebaseAuth.instance.currentUser?.displayName != null &&
+            FirebaseAuth.instance.currentUser!.displayName!.isNotEmpty) {
+          name = FirebaseAuth.instance.currentUser!.displayName!;
+        }
+        
+        if (phoneNumber == '+00 000 0000000' && FirebaseAuth.instance.currentUser?.phoneNumber != null) {
+            phoneNumber = FirebaseAuth.instance.currentUser!.phoneNumber!;
+        }
+
+        String initials = '';
+        final parts = name.trim().split(RegExp(r'\s+'));
+        if (parts.isNotEmpty) {
+          initials += parts.first.isNotEmpty ? parts.first[0].toUpperCase() : '';
+          if (parts.length > 1) {
+            initials += parts.last.isNotEmpty ? parts.last[0].toUpperCase() : '';
+          }
+        }
+        if (initials.isEmpty) initials = 'U';
+
+        return _glassCard(
+          data: data,
+          padding: EdgeInsets.all(data.sx(16).clamp(12.0, 18.0)),
+          child: Column(
             children: [
-              Container(
-                width: data.sr(58).clamp(52.0, 60.0),
-                height: data.sr(58).clamp(52.0, 60.0),
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    'JD',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(20).clamp(16.0, 20.0),
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(width: data.sx(16)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'John Doe',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.black,
-                        fontSize: data.sp(18).clamp(16.0, 20.0),
-                        fontWeight: FontWeight.w600,
+              Row(
+                children: [
+                  Container(
+                    width: data.sr(58).clamp(52.0, 60.0),
+                    height: data.sr(58).clamp(52.0, 60.0),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
                       ),
                     ),
-                    SizedBox(height: data.sy(4)),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: data.sx(12),
-                        vertical: data.sy(4),
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: AppColors.primaryGrGradient,
-                        borderRadius: BorderRadius.circular(data.sr(8)),
-                      ),
+                    child: Center(
                       child: Text(
-                        'Home Owner',
+                        initials,
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: data.sp(12).clamp(10.0, 12.0),
-                          fontWeight: FontWeight.w500,
+                          fontSize: data.sp(20).clamp(16.0, 20.0),
+                          fontWeight: FontWeight.w400,
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              InkWell(
-                onTap: () => Navigator.of(
-                  context,
-                ).pushNamed(AppRouter.homeOwnerEditProfile),
-                borderRadius: BorderRadius.circular(data.sr(8)),
-                child: Padding(
-                  padding: EdgeInsets.all(data.sr(2)),
-                  child: Icon(
-                    Icons.edit_outlined,
-                    color: Colors.black,
-                    size: data.sr(18),
                   ),
-                ),
+                  SizedBox(width: data.sx(16)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: Colors.black,
+                            fontSize: data.sp(18).clamp(16.0, 20.0),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        SizedBox(height: data.sy(4)),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: data.sx(12),
+                            vertical: data.sy(4),
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: AppColors.primaryGrGradient,
+                            borderRadius: BorderRadius.circular(data.sr(8)),
+                          ),
+                          child: Text(
+                            'Home Owner',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: data.sp(12).clamp(10.0, 12.0),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pushNamed(AppRouter.homeOwnerEditProfile),
+                    borderRadius: BorderRadius.circular(data.sr(8)),
+                    child: Padding(
+                      padding: EdgeInsets.all(data.sr(2)),
+                      child: Icon(
+                        Icons.edit_outlined,
+                        color: Colors.black,
+                        size: data.sr(18),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: data.sy(16)),
+              Row(
+                children: [
+                  Icon(
+                    Icons.phone_outlined,
+                    color: Colors.black,
+                    size: data.sr(16),
+                  ),
+                  SizedBox(width: data.sx(12)),
+                  Text(
+                    phoneNumber,
+                    style: TextStyle(
+                      color: Colors.black,
+                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          SizedBox(height: data.sy(16)),
-          Row(
-            children: [
-              Icon(
-                Icons.phone_outlined,
-                color: Colors.black,
-                size: data.sr(16),
-              ),
-              SizedBox(width: data.sx(12)),
-              Text(
-                '+92 300 1234567',
-                style: TextStyle(
-                  color: Colors.black,
-                  fontSize: data.sp(14).clamp(12.0, 14.0),
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
