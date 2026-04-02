@@ -917,20 +917,23 @@ class _HeroSection extends StatelessWidget {
                         ),
                       ),
                     ),
-                    SizedBox(height: data.sy(2)),
-                    Text(
-                      'Trending designs of 2026',
-                      style: TextStyle(
-                        fontFamily: 'joining writing',
-                        color: Colors.white,
-                        fontSize: data.sp(22).clamp(18.0, 24.0),
-                        shadows: const [
-                          Shadow(
-                            color: Color(0x29000000),
-                            blurRadius: 10,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
+                    SizedBox(height: data.sy(8)),
+                    Transform.translate(
+                      offset: Offset(-data.sx(6).clamp(-10.0, -4.0), 0),
+                      child: Text(
+                        'Trending designs of 2026',
+                        style: TextStyle(
+                          fontFamily: 'joining writing',
+                          color: Colors.white,
+                          fontSize: data.sp(22).clamp(18.0, 24.0),
+                          shadows: const [
+                            Shadow(
+                              color: Color(0x29000000),
+                              blurRadius: 10,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ],
