@@ -241,30 +241,6 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                                 ),
                               ),
                             ),
-                            SizedBox(height: data.sy(30)),
-                            SizedBox(
-                              width: double.infinity,
-                              height: data.sy(46).clamp(44.0, 48.0),
-                              child: ElevatedButton(
-                                style: ElevatedButton.styleFrom(
-                                  backgroundColor: Colors.white,
-                                  foregroundColor: const Color(0xFF121212),
-                                  shape: RoundedRectangleBorder(
-                                    borderRadius: BorderRadius.circular(data.sr(12)),
-                                  ),
-                                  elevation: 0,
-                                ),
-                                onPressed: () => Navigator.of(context).maybePop(),
-                                child: Text(
-                                  'Save',
-                                  style: TextStyle(
-                                    color: const Color(0xFF121212),
-                                    fontWeight: FontWeight.w600,
-                                    fontSize: data.sp(14).clamp(13.0, 14.0),
-                                  ),
-                                ),
-                              ),
-                            ),
                           ],
                         ),
                       ),
@@ -298,6 +274,30 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                         ),
                       ),
                     ],
+                  ),
+                  SizedBox(height: data.sy(30)),
+                  SizedBox(
+                    width: double.infinity,
+                    height: data.sy(46).clamp(44.0, 48.0),
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF121212),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(data.sr(12)),
+                        ),
+                        elevation: 0,
+                      ),
+                      onPressed: () => Navigator.of(context).maybePop(),
+                      child: Text(
+                        'Save',
+                        style: TextStyle(
+                          color: const Color(0xFF121212),
+                          fontWeight: FontWeight.w600,
+                          fontSize: data.sp(14).clamp(13.0, 14.0),
+                        ),
+                      ),
+                    ),
                   ),
                 ],
               ),
