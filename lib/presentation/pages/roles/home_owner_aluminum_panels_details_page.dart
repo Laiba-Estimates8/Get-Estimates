@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/aluminum_glass_color_options.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -20,26 +21,24 @@ class _HomeOwnerAluminumPanelsDetailsPageState
   bool _didInitFromArgs = false;
   int _selectedPanelIndex = 0;
   int _panelCount = 2;
-  int? _selectedHandleProfileIndex;
-  String _selectedHandleProfileQuality = 'Standard (Local)';
-  String _selectedGlassQuality = 'Standard';
+  int _selectedHandleProfileIndex = 0;
   String _selectedGlassType = 'Tampered';
   String _selectedPanelQuality = 'Standard';
-  bool _hingedSelected = true;
-  int _glassColorIndex = 2;
+  int _glassColorIndex = 0;
   int _panelColorIndex = 0;
-
-  static const _glassColors = [
-    _ColorSwatchData(name: 'Gold', color: Color(0xFFFFD700)),
-    _ColorSwatchData(name: 'Rose Gold', color: Color(0xFFB76E79)),
-    _ColorSwatchData(name: 'Black', color: Color(0xFF000000)),
-  ];
 
   static const _panelColors = [
     _ColorSwatchData(name: 'Brown', color: Color(0xFF6B3E2E)),
     _ColorSwatchData(name: 'Brown', color: Color(0xFF000000)),
     _ColorSwatchData(name: 'Grey', color: Color(0xFFD3D3D3)),
     _ColorSwatchData(name: 'Duck', color: Color(0xFF8CA3B5)),
+  ];
+
+  static const _handleProfileOptions = [
+    'Round Collar',
+    'Straight Collar',
+    'Straight Collar with Lines',
+    'Straight Collar with Grains (Imported)',
   ];
 
   @override
@@ -343,59 +342,25 @@ class _HomeOwnerAluminumPanelsDetailsPageState
         children: [
           _sectionTitle(data, 'Handle Profile'),
           SizedBox(height: data.sy(12)),
-          _outlinedOption(
-            data,
-            'Round Collar',
-            selected: _selectedHandleProfileIndex == 0,
-            onTap: () => setState(() => _selectedHandleProfileIndex = 0),
-          ),
-          SizedBox(height: data.sy(8)),
-          _outlinedOption(
-            data,
-            'Straight Collar With Grains',
-            selected: _selectedHandleProfileIndex == 1,
-            onTap: () => setState(() => _selectedHandleProfileIndex = 1),
-          ),
-          SizedBox(height: data.sy(10)),
-          _underlinedDropdown(
-            data,
-            _selectedHandleProfileQuality,
-            options: const ['Standard (Local)', 'Premium (Imported)'],
-            onChanged: (value) => setState(
-              () => _selectedHandleProfileQuality = value ?? 'Standard (Local)',
+          for (int i = 0; i < _handleProfileOptions.length; i++) ...[
+            if (i > 0) SizedBox(height: data.sy(8)),
+            _outlinedOption(
+              data,
+              _handleProfileOptions[i],
+              selected: _selectedHandleProfileIndex == i,
+              onTap: () => setState(() => _selectedHandleProfileIndex = i),
             ),
-          ),
+          ],
           SizedBox(height: data.sy(14)),
           _sectionTitle(data, 'Aesthetics'),
           SizedBox(height: data.sy(10)),
-          Row(
-            children: [
-              _label(data, 'Panel Type'),
-              const Spacer(),
-              _panelTypeToggle(data),
-            ],
-          ),
-          SizedBox(height: data.sy(14)),
-          _sectionTitle(data, 'Glass Color'),
+          _label(data, 'Glass Color'),
           SizedBox(height: data.sy(8)),
-          _underlinedDropdown(
-            data,
-            _selectedGlassQuality,
-            options: const ['Standard', 'Premium'],
-            onChanged: (value) =>
-                setState(() => _selectedGlassQuality = value ?? 'Standard'),
-          ),
-          SizedBox(height: data.sy(10)),
-          _colorSwatches(
-            data,
-            _glassColors,
-            _glassColorIndex,
-            (idx) => setState(() => _glassColorIndex = idx),
-          ),
+          _glassColorSwatchesWindows6mm(data),
           SizedBox(height: data.sy(12)),
           _label(data, 'Custom Color'),
           SizedBox(height: data.sy(8)),
-          _outlinedSmallField(data, 'Custom Hex'),
+          _outlinedSmallField(data, ''),
           SizedBox(height: data.sy(14)),
           _sectionTitle(data, 'Glass Profile'),
           SizedBox(height: data.sy(10)),
@@ -565,70 +530,75 @@ class _HomeOwnerAluminumPanelsDetailsPageState
     );
   }
 
-  Widget _panelTypeToggle(ResponsivePageData data) {
-    final borderRadius = BorderRadius.circular(data.sr(10));
-    return Container(
-      width: data.sx(132).clamp(124.0, 140.0),
-      height: data.sy(32).clamp(30.0, 34.0),
-      decoration: BoxDecoration(
-        gradient: AppColors.primaryGrGradient,
-        borderRadius: borderRadius,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: InkWell(
-              borderRadius: borderRadius,
-              onTap: () => setState(() => _hingedSelected = true),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                margin: EdgeInsets.all(data.sx(2)),
-                decoration: BoxDecoration(
-                  color: _hingedSelected ? Colors.white : Colors.transparent,
-                  borderRadius: BorderRadius.circular(data.sr(8)),
-                ),
-                child: Center(
-                  child: Text(
-                    'Hinged',
-                    style: TextStyle(
-                      color: _hingedSelected
-                          ? const Color(0xFF4A5565)
-                          : Colors.white,
-                      fontSize: data.sp(12).clamp(11.0, 12.0),
-                      fontWeight: FontWeight.w500,
+  Widget _glassColorSwatchesWindows6mm(ResponsivePageData data) {
+    final labels = kAluminumGlassColors6mm;
+    final selectedIndex =
+        _glassColorIndex.clamp(0, labels.length - 1).toInt();
+    final colors = labels.map<Color?>((label) {
+      final key = label.trim().toLowerCase();
+      if (key.contains('white')) return const Color(0xFFFDFEF9);
+      if (key.contains('black')) return const Color(0xFF171717);
+      if (key.contains('silver')) return const Color(0xFFC0C0C0);
+      if (key.contains('champaign')) return const Color(0xFFF3E5D5);
+      if (key.contains('wood')) return null;
+      if (key.contains('texture')) return const Color(0xFFB4B4B4);
+      if (key.contains('grey')) return const Color(0xFF69737E);
+      if (key.contains('blue')) return const Color(0xFF3B82F6);
+      if (key.contains('green')) return const Color(0xFF22C55E);
+      if (key.contains('brown')) return const Color(0xFFA65E2F);
+      if (key.contains('mercury')) return const Color(0xFF9CA3AF);
+      return const Color(0xFFC4C4C4);
+    }).toList();
+    return SizedBox(
+      height: data.sy(64).clamp(60.0, 68.0),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const ClampingScrollPhysics(),
+        itemCount: labels.length,
+        separatorBuilder: (_, _) => SizedBox(width: data.sx(8)),
+        itemBuilder: (context, index) {
+          final isSelected = selectedIndex == index;
+          return InkWell(
+            onTap: () => setState(() => _glassColorIndex = index),
+            borderRadius: BorderRadius.circular(data.sr(6)),
+            child: SizedBox(
+              width: data.sx(72).clamp(68.0, 78.0),
+              child: Column(
+                children: [
+                  Container(
+                    height: data.sy(40).clamp(36.0, 42.0),
+                    decoration: BoxDecoration(
+                      color: colors[index],
+                      borderRadius: BorderRadius.circular(data.sr(6)),
+                      border: Border.all(
+                        color: isSelected
+                            ? const Color(0xFF1F1F39)
+                            : const Color(0xFFD7D7D7),
+                      ),
+                      boxShadow: isSelected
+                          ? const [
+                              BoxShadow(
+                                color: Color(0x33000000),
+                                blurRadius: 6,
+                                offset: Offset(0, 2),
+                              ),
+                            ]
+                          : null,
                     ),
                   ),
-                ),
-              ),
-            ),
-          ),
-          Expanded(
-            child: InkWell(
-              borderRadius: borderRadius,
-              onTap: () => setState(() => _hingedSelected = false),
-              child: AnimatedContainer(
-                duration: const Duration(milliseconds: 160),
-                margin: EdgeInsets.all(data.sx(2)),
-                decoration: BoxDecoration(
-                  color: _hingedSelected ? Colors.transparent : Colors.white,
-                  borderRadius: BorderRadius.circular(data.sr(8)),
-                ),
-                child: Center(
-                  child: Text(
-                    'Sliding',
+                  SizedBox(height: data.sy(2)),
+                  Text(
+                    labels[index],
                     style: TextStyle(
-                      color: _hingedSelected
-                          ? Colors.white
-                          : const Color(0xFF4A5565),
-                      fontSize: data.sp(12).clamp(11.0, 12.0),
-                      fontWeight: FontWeight.w500,
+                      color: Colors.black,
+                      fontSize: data.sp(10).clamp(9.0, 10.0),
                     ),
                   ),
-                ),
+                ],
               ),
             ),
-          ),
-        ],
+          );
+        },
       ),
     );
   }
@@ -639,7 +609,7 @@ class _HomeOwnerAluminumPanelsDetailsPageState
       width: double.infinity,
       child: TextField(
         decoration: InputDecoration(
-          hintText: hintText,
+          hintText: hintText.isEmpty ? null : hintText,
           hintStyle: TextStyle(
             color: const Color(0xFF646464),
             fontSize: data.sp(12).clamp(11.0, 12.0),

@@ -2,7 +2,6 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/presentation/widgets/feet_text_input.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -94,12 +93,16 @@ class _HomeOwnerAluminumPanelsPageState
       designWidth: HomeOwnerAluminumPanelsPage._designWidth,
       designHeight: HomeOwnerAluminumPanelsPage._designHeight,
       backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.white,
+      statusBarForegroundColor: Colors.black,
       builder: (context, data) {
         final footerHeight = data.sy(64).clamp(58.0, 68.0);
         final totalFooterHeight = footerHeight + data.bottomOffset;
         final heroHeight = data.sy(308).clamp(280.0, 320.0);
         final contentStartAtOverlay = heroHeight * 0.62;
+        final topBarTop = data.sy(59);
+        final topBarH = data.sy(32).clamp(30.0, 36.0);
+        final panelTabsTopSpacer =
+            (contentStartAtOverlay - topBarTop - topBarH).clamp(0.0, 9999.0);
         final responsiveNavSpacer = (data.height * 0.24).clamp(130.0, 210.0);
         return Stack(
           children: [
@@ -116,34 +119,48 @@ class _HomeOwnerAluminumPanelsPageState
             ),
             Positioned(left: 0, right: 0, top: 0, child: _buildHero(data)),
             SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(21),
-                0,
-                data.sx(22),
-                totalFooterHeight + data.sy(20),
+              padding: EdgeInsets.only(
+                bottom: totalFooterHeight + data.sy(20),
               ),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(height: contentStartAtOverlay),
-                  Transform.translate(
-                    offset: Offset(0, -data.sy(18)),
-                    child: _buildPanelTabs(data),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      data.sx(16),
+                      topBarTop,
+                      data.sx(16),
+                      0,
+                    ),
+                    child: _buildTopBar(data),
                   ),
-                  Transform.translate(
-                    offset: Offset(0, -data.sy(10)),
-                    child: _buildDimensionsCard(data),
+                  SizedBox(height: panelTabsTopSpacer),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      data.sx(21),
+                      0,
+                      data.sx(22),
+                      0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Transform.translate(
+                          offset: Offset(0, -data.sy(18)),
+                          child: _buildPanelTabs(data),
+                        ),
+                        Transform.translate(
+                          offset: Offset(0, -data.sy(10)),
+                          child: _buildDimensionsCard(data),
+                        ),
+                        SizedBox(height: data.sy(8)),
+                        _buildEstimateNameSection(data),
+                      ],
+                    ),
                   ),
-                  SizedBox(height: data.sy(8)),
-                  _buildEstimateNameSection(data),
                   SizedBox(height: responsiveNavSpacer),
                 ],
               ),
-            ),
-            Positioned(
-              left: data.sx(16),
-              right: data.sx(16),
-              top: data.sy(59),
-              child: _buildTopBar(data),
             ),
             Positioned(
               left: 0,
@@ -158,59 +175,28 @@ class _HomeOwnerAluminumPanelsPageState
   }
 
   Widget _buildHero(ResponsivePageData data) {
+    final heroHeight = data.sy(308).clamp(280.0, 320.0);
     return SizedBox(
-      height: data.sy(308).clamp(280.0, 320.0),
+      height: heroHeight,
       width: double.infinity,
       child: Stack(
         fit: StackFit.expand,
         children: [
-          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-            stream: FirebaseFirestore.instance
-                .collection('app_config')
-                .doc('home_owner_categories')
-                .snapshots(),
-            builder: (context, snapshot) {
-              final data = snapshot.data?.data();
-              final url = (data?['app_pictures']?['homeowner']
-                          ?['aluminum_panel_header_image']?['imageUrl'])
-                      as String? ??
-                  '';
-              if (url.trim().isNotEmpty) {
-                return Image.network(
-                  url,
-                  fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Image.asset(
-                    'assets/images/home_owner_header_bg.png',
-                    fit: BoxFit.cover,
-                  ),
-                );
-              }
-              return Image.asset(
-                'assets/images/home_owner_header_bg.png',
-                fit: BoxFit.cover,
-              );
-            },
-          ),
           const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.bottomCenter,
-                  end: Alignment.topCenter,
-                  colors: [Color(0xFF000000), Color(0x00000000)],
-                  stops: [0.0, 1.0],
-                ),
-              ),
-            ),
+            child: ColoredBox(color: Color(0xFFF0F5F3)),
           ),
-          const Positioned.fill(
-            child: DecoratedBox(
-              decoration: BoxDecoration(
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: heroHeight * 0.38,
+            child: Container(
+              decoration: const BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
                   colors: [Color(0x00F0F5F3), Color(0xFFF0F5F3)],
-                  stops: [0.62, 1.0],
+                  stops: [0.0, 1.0],
                 ),
               ),
             ),
@@ -232,13 +218,13 @@ class _HomeOwnerAluminumPanelsPageState
               width: data.sr(27).clamp(24.0, 27.0),
               height: data.sr(27).clamp(24.0, 27.0),
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.white),
+                border: Border.all(color: const Color(0xFF090909)),
                 borderRadius: BorderRadius.circular(data.sr(10)),
               ),
               child: Icon(
                 Icons.arrow_back_ios_new_rounded,
                 size: data.sr(13).clamp(11.0, 13.0),
-                color: Colors.white,
+                color: const Color(0xFF090909),
               ),
             ),
           ),
@@ -253,7 +239,7 @@ class _HomeOwnerAluminumPanelsPageState
                 softWrap: false,
                 textAlign: TextAlign.right,
                 style: TextStyle(
-                  color: Colors.white,
+                  color: const Color(0xFF090909),
                   fontWeight: FontWeight.w600,
                   fontSize: data.sp(28).clamp(22.0, 28.0),
                   height: 24 / 28,

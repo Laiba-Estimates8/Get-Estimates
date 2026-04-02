@@ -108,27 +108,45 @@ function GalleryPage() {
       <header className="section">
         <h2>App Pictures</h2>
       </header>
-      <div className="card app-pictures-app-picker">
-        <div className="subcat-grid" style={{ gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
-          <button
-            type="button"
-            className={selectedApp === "homeowner" ? "subcat-btn active" : "subcat-btn"}
-            onClick={async () => {
-              setSelectedApp("homeowner");
-              await ensureHomeownerPicturesLoaded();
-            }}
-          >
-            <span className="subcat-label">Home Owner App</span>
-          </button>
-          <button type="button" className="subcat-btn" disabled aria-disabled="true">
-            <span className="subcat-label">Fabricator App (Disabled for now)</span>
-          </button>
+      <div className="card">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div className="inline-flex w-full rounded-xl border border-[var(--admin-border)] bg-white/70 p-1 sm:w-auto">
+            <button
+              type="button"
+              className={[
+                "flex-1 rounded-lg px-4 py-2 text-sm font-semibold transition sm:flex-none",
+                selectedApp === "homeowner"
+                  ? "bg-white text-[var(--admin-text)] shadow-sm"
+                  : "bg-transparent text-[var(--admin-text-muted)] hover:text-[var(--admin-text)]",
+              ].join(" ")}
+              onClick={async () => {
+                setSelectedApp("homeowner");
+                await ensureHomeownerPicturesLoaded();
+              }}
+            >
+              Home Owner App
+            </button>
+            <button
+              type="button"
+              className="flex-1 cursor-not-allowed rounded-lg px-4 py-2 text-sm font-semibold text-[var(--admin-text-muted)] opacity-60 sm:flex-none"
+              disabled
+              aria-disabled="true"
+              title="Disabled for now"
+            >
+              Fabricator App
+            </button>
+          </div>
+          <p className="muted small m-0">Fabricator app slot uploads are disabled for now.</p>
         </div>
       </div>
 
       {selectedApp === "homeowner" ? (
-        <div className="card app-pictures-app-picker" style={{ marginTop: 12 }}>
-          {message ? <p className="admin-flash-success">{message}</p> : null}
+        <div className="card" style={{ marginTop: 12 }}>
+          {message ? (
+            <p className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">
+              {message}
+            </p>
+          ) : null}
           {error ? <p className="error">{error}</p> : null}
 
           <div style={{ display: "grid", gap: 12 }}>
@@ -164,10 +182,10 @@ function GalleryPage() {
                 ];
 
                 return (
-                  <div key={slot.key} className="card" style={{ padding: 14 }}>
-                    <h3 style={{ margin: "0 0 10px", fontSize: 14 }}>{slot.label}</h3>
+                  <div key={slot.key} className="card">
+                    <h3 className="m-0 mb-3 text-sm font-semibold text-[var(--admin-text)]">{slot.label}</h3>
 
-                    <div style={{ display: "grid", gap: 12 }}>
+                    <div className="grid gap-4">
                       {bannerSlots.map((b) => {
                         const rec = resolveSlotRecord(b.key);
                         const url = rec?.imageUrl ?? "";
@@ -177,54 +195,34 @@ function GalleryPage() {
                         const size = { w: 311, h: 165 };
 
                         return (
-                          <div
-                            key={b.key}
-                            style={{
-                              display: "grid",
-                              gridTemplateColumns: `${size.w}px ${size.w}px`,
-                              gap: 12,
-                              alignItems: "start",
-                              justifyContent: "space-between",
-                            }}
-                          >
-                            <div style={{ overflowX: "auto" }}>
-                              <div style={{ display: "grid", gap: 8 }}>
-                                <h4 style={{ margin: "0 0 2px", fontSize: 13, fontWeight: 700 }}>{b.label}</h4>
-                                <img
-                                  src={preview}
-                                  alt=""
-                                  onLoad={(e) => {
-                                    const el = e.currentTarget;
-                                    setDims(b.key, el.naturalWidth, el.naturalHeight);
-                                  }}
-                                  style={{
-                                    width: size.w,
-                                    height: size.h,
-                                    objectFit: "cover",
-                                    borderRadius: 12,
-                                    display: "block",
-                                  }}
-                                />
+                          <div key={b.key} className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_311px] lg:items-start">
+                            <div className="min-w-0">
+                              <div className="grid gap-2">
+                                <h4 className="m-0 text-sm font-semibold text-[var(--admin-text)]">{b.label}</h4>
+                                <div className="overflow-hidden rounded-xl border border-[var(--admin-border)] bg-white/70">
+                                  <img
+                                    src={preview}
+                                    alt=""
+                                    onLoad={(e) => {
+                                      const el = e.currentTarget;
+                                      setDims(b.key, el.naturalWidth, el.naturalHeight);
+                                    }}
+                                    className="block h-[165px] w-full object-cover"
+                                  />
+                                </div>
                                 <div className="muted small">
                                   {dims ? `Image pixels: ${dims.w}×${dims.h}` : "Image pixels: —"}{" "}
-                                  <span className="muted small" style={{ marginLeft: 8 }}>
-                                    Recommended: 933×495 (~1.89:1)
-                                  </span>
+                                  <span className="muted small ml-2">Recommended: 933×495 (~1.89:1)</span>
                                 </div>
                               </div>
                             </div>
 
-                            <div style={{ width: size.w }}>
-                              <div style={{ display: "grid", gap: 10, justifyItems: "start" }}>
-                                <UploadBox
-                                  slotKey={b.key}
-                                  disabled={uploadingSlot === b.key}
-                                  size={size}
-                                />
+                            <div className="w-full lg:w-[311px]">
+                              <div className="grid gap-2.5">
+                                <UploadBox slotKey={b.key} disabled={uploadingSlot === b.key} size={size} />
                                 <button
                                   type="button"
-                                  className="btn btn-accent"
-                                  style={{ width: size.w }}
+                                  className="btn btn-accent w-full"
                                   disabled={!pending || uploadingSlot === b.key}
                                   onClick={() => {
                                     if (pending) onUploadSlot(b.key, pending);
@@ -247,56 +245,39 @@ function GalleryPage() {
                 const windowPreview = currentUrl || windowFallback;
                 const windowDims = imageDims?.[slot.key] ?? null;
                 return (
-                  <div key={slot.key} className="card" style={{ padding: 14 }}>
-                    <h3 style={{ margin: "0 0 10px", fontSize: 14 }}>{slot.label}</h3>
-                    <div
-                      style={{
-                        display: "grid",
-                        gridTemplateColumns: "1fr 311px",
-                        gap: 12,
-                        alignItems: "start",
-                      }}
-                    >
-                      <div style={{ overflowX: "auto" }}>
-                        <div style={{ display: "grid", gap: 8 }}>
-                          <img
-                            src={windowPreview}
-                            alt=""
-                            onLoad={(e) => {
-                              const el = e.currentTarget;
-                              setDims(slot.key, el.naturalWidth, el.naturalHeight);
-                            }}
-                            style={{
-                              width: windowDims?.w ?? 375,
-                              height: windowDims?.h ?? 369,
-                              objectFit: "contain",
-                              borderRadius: 12,
-                              display: "block",
-                              background: "rgba(255,255,255,0.7)",
-                            }}
-                          />
+                  <div key={slot.key} className="card">
+                    <h3 className="m-0 mb-3 text-sm font-semibold text-[var(--admin-text)]">{slot.label}</h3>
+                    <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_311px] lg:items-start">
+                      <div className="min-w-0">
+                        <div className="grid gap-2">
+                          <div className="overflow-hidden rounded-xl border border-[var(--admin-border)] bg-white/70">
+                            <img
+                              src={windowPreview}
+                              alt=""
+                              onLoad={(e) => {
+                                const el = e.currentTarget;
+                                setDims(slot.key, el.naturalWidth, el.naturalHeight);
+                              }}
+                              className="block h-[260px] w-full object-contain"
+                            />
+                          </div>
                           <div className="muted small">
                             {windowDims ? `Image pixels: ${windowDims.w}×${windowDims.h}` : "Image pixels: —"}{" "}
-                            <span className="muted small" style={{ marginLeft: 8 }}>
-                              Recommended: 1125×858 (~1.31:1)
-                            </span>
+                            <span className="muted small ml-2">Recommended: 1125×858 (~1.31:1)</span>
                           </div>
                           {!currentUrl ? (
-                            <div className="muted small">Showing current Window Estimate default header (not uploaded yet).</div>
+                            <div className="muted small">
+                              Showing current Window Estimate default header (not uploaded yet).
+                            </div>
                           ) : null}
                         </div>
                       </div>
-                      <div style={{ width: 311 }}>
-                        <div style={{ display: "grid", gap: 10, justifyItems: "start", width: 311 }}>
-                          <UploadBox
-                            slotKey={slot.key}
-                            disabled={uploadingSlot === slot.key}
-                            size={{ w: 311, h: 165 }}
-                          />
+                      <div className="w-full lg:w-[311px]">
+                        <div className="grid gap-2.5">
+                          <UploadBox slotKey={slot.key} disabled={uploadingSlot === slot.key} size={{ w: 311, h: 165 }} />
                           <button
                             type="button"
-                            className="btn btn-accent"
-                            style={{ width: 311 }}
+                            className="btn btn-accent w-full"
                             disabled={!pending || uploadingSlot === slot.key}
                             onClick={() => {
                               if (pending) onUploadSlot(slot.key, pending);

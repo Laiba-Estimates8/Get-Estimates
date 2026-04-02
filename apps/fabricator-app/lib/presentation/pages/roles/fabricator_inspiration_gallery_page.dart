@@ -27,8 +27,7 @@ class _FabricatorInspirationGalleryPageState
   List<String> _filters = const ['All'];
   List<_GalleryItemData> _items = const [];
 
-  static const _fallbackImageAsset =
-      'assets/images/fabricator_estimate_slide_a.png';
+  // Asset-based fallbacks removed — gallery should show only Firestore images.
 
   @override
   void initState() {
@@ -101,7 +100,7 @@ class _FabricatorInspirationGalleryPageState
               title: title.isEmpty ? 'Design ${doc.id.substring(0, 6)}' : title,
               height: _computeCardHeight(doc.id),
               tag: _extractPrimaryTag(data),
-              imageAsset: _fallbackImageAsset,
+              imageAsset: '',
               imageUrl: imageUrl,
             );
           })
@@ -558,16 +557,18 @@ class _GalleryCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset(item.imageAsset, fit: BoxFit.cover),
             if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
               Positioned.fill(
                 child: Image.network(
                   item.imageUrl!,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      Image.asset(item.imageAsset, fit: BoxFit.cover),
+                  errorBuilder: (context, error, stackTrace) => const ColoredBox(
+                    color: Color(0xFFE5E7EB),
+                  ),
                 ),
-              ),
+              )
+            else
+              const ColoredBox(color: Color(0xFFE5E7EB)),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

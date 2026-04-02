@@ -11,7 +11,8 @@ const firebaseConfig = {
     import.meta.env.VITE_FIREBASE_AUTH_DOMAIN ?? "get-estimates-pk.firebaseapp.com",
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? "get-estimates-pk",
   storageBucket:
-    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ?? "get-estimates-pk.firebasestorage.app",
+    // Firebase Storage bucket name (not the public domain).
+    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ?? "get-estimates-pk.appspot.com",
   messagingSenderId:
     import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? "420021739984",
   appId:
@@ -40,4 +41,5 @@ if (typeof window !== "undefined") {
 
 export const auth = getAuth(app);
 export const db = getFirestore(app);
-export const storage = getStorage(app);
+// Be explicit about bucket to avoid env/bucket mismatches.
+export const storage = getStorage(app, `gs://${firebaseConfig.storageBucket}`);

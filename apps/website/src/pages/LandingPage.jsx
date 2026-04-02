@@ -38,7 +38,7 @@ const ASSETS = {
 /* ── Helper components ── */
 function Stars() {
   return (
-    <div className="testimonial-card__stars">
+    <div className="flex gap-1 mb-4">
       {[1, 2, 3, 4, 5].map((i) => (
         <img key={i} src={ASSETS.star} alt="" width="16" height="16" />
       ))}
@@ -48,24 +48,41 @@ function Stars() {
 
 function CartBtn() {
   return (
-    <button className="product-card__cart-btn" aria-label="Add to cart">
-      <img src={ASSETS.cartIcon} alt="" />
+    <button
+      className="w-[35px] h-[35px] rounded-full bg-[var(--neutral-4)] border-0 flex items-center justify-center shrink-0 transition-colors hover:bg-[var(--brand)]"
+      aria-label="Add to cart"
+    >
+      <img src={ASSETS.cartIcon} alt="" className="w-4 h-4 invert" />
     </button>
   );
 }
 
 function ProductCard({ name, cat, price, oldPrice, badge, label }) {
   return (
-    <div className="product-card">
-      {badge && <span className="product-card__badge">{badge}</span>}
-      {label && <span className="product-card__label">{label}</span>}
-      <div className="product-card__img" />
-      <div className="product-card__body">
-        <div className="product-card__info">
-          <p className="product-card__cat">{cat}</p>
-          <p className="product-card__name">{name}</p>
-          <span className="product-card__price">{price}</span>
-          {oldPrice && <span className="product-card__price--old">{oldPrice}</span>}
+    <div className="bg-[var(--card-bg)] rounded-[var(--r-md)] overflow-hidden relative transition-shadow hover:shadow-[var(--shadow-card)]">
+      {badge && (
+        <span className="absolute top-3 right-3 w-[50px] h-[50px] rounded-full bg-[var(--sale-badge)] text-white text-[var(--text-base)] font-bold flex items-center justify-center z-[2]">
+          {badge}
+        </span>
+      )}
+      {label && (
+        <span className="absolute top-[10px] left-[10px] bg-[var(--brand)] text-white text-[11px] font-bold px-2 py-[2px] rounded z-[2]">
+          {label}
+        </span>
+      )}
+      <div className="w-full aspect-[309/340] bg-[var(--bg-section)]" />
+      <div className="p-[10px_8px_12px] flex items-start justify-between gap-2">
+        <div className="flex-1">
+          <p className="text-[9px] text-[var(--neutral-2)] m-0 mb-[3px]">{cat}</p>
+          <p className="text-[var(--text-base)] font-semibold text-[var(--neutral-4)] m-0 mb-1 leading-[1.3]">
+            {name}
+          </p>
+          <span className="text-[var(--text-md)] font-bold text-[var(--neutral-4)]">{price}</span>
+          {oldPrice && (
+            <span className="text-[var(--text-base)] text-[var(--neutral-2)] line-through ml-[6px]">
+              {oldPrice}
+            </span>
+          )}
         </div>
         <CartBtn />
       </div>
@@ -169,96 +186,151 @@ export function LandingPage() {
     if (email.trim()) setSubscribed(true);
   }
 
+  function adBodyBgClass(color) {
+    switch (color) {
+      case "--warm":
+        return "bg-[#f9f1e8]";
+      case "--teal":
+        return "bg-[#eaf5f3]";
+      case "--green":
+        return "bg-[#eef2e8]";
+      case "--olive":
+        return "bg-[#f2f0e8]";
+      default:
+        return "bg-white";
+    }
+  }
+
   return (
-    <div className="site">
+    <div className="min-h-screen flex flex-col">
 
       {/* ── 1. TOPBAR ── */}
-      <div className="topbar" style={{ position: "relative" }}>
-        <div className="topbar__left">
+      <div className="relative h-10 flex items-center justify-between bg-[var(--topbar-bg)] text-[var(--topbar-text)] px-[var(--gutter)]">
+        <div className="flex gap-5 text-[var(--text-xs)] text-[var(--neutral-1)]">
           <span>United States (USD) ▾</span>
           <span>English ▾</span>
         </div>
-        <span className="topbar__center">FREE RETURNS &amp; 60 DAY RETURN WINDOW</span>
-        <div className="topbar__right">
-          <img src={ASSETS.facebook}  alt="Facebook"  className="topbar__icon" />
-          <img src={ASSETS.twitter}   alt="Twitter"   className="topbar__icon" />
-          <img src={ASSETS.instagram} alt="Instagram" className="topbar__icon" />
+        <span className="absolute left-1/2 -translate-x-1/2 text-[var(--text-xs)] font-normal tracking-[0.55px] uppercase whitespace-nowrap">
+          FREE RETURNS &amp; 60 DAY RETURN WINDOW
+        </span>
+        <div className="flex gap-[10px] items-center">
+          <img src={ASSETS.facebook} alt="Facebook" className="w-[14px] h-[14px] object-contain" />
+          <img src={ASSETS.twitter} alt="Twitter" className="w-[14px] h-[14px] object-contain" />
+          <img src={ASSETS.instagram} alt="Instagram" className="w-[14px] h-[14px] object-contain" />
         </div>
       </div>
 
       {/* ── 2. NAVBAR ── */}
-      <header className="nav">
-        <div className="nav__inner">
-          <div className="nav__logo">
-            <img src={ASSETS.logo} alt="EST'MATES" />
+      <header className="sticky top-0 z-[100] bg-[var(--bg)] border-b border-[var(--border)]">
+        <div className="max-w-[var(--max-w)] mx-auto px-[var(--gutter)] h-[83px] flex items-center justify-between gap-6">
+          <div>
+            <img src={ASSETS.logo} alt="EST'MATES" className="h-[50px] object-contain" />
           </div>
 
-          <nav className="nav__links" aria-label="Primary">
-            <a href="#hero"       className="nav__link--active-pill">Homepages</a>
-            <a href="#categories">Pages</a>
-            <a href="#categories">Collections</a>
-            <a href="#living">Shop</a>
-            <a href="#newsletter">Contact</a>
+          <nav className="hidden md:flex gap-10 text-[var(--text-base)] font-semibold" aria-label="Primary">
+            <a href="#hero" className="bg-[var(--brand)] text-[var(--neutral-1)] px-4 py-[6px] rounded-[5px]">
+              Homepages
+            </a>
+            <a href="#categories" className="text-[var(--neutral-4)] hover:text-[var(--brand)] transition-colors">
+              Pages
+            </a>
+            <a href="#categories" className="text-[var(--neutral-4)] hover:text-[var(--brand)] transition-colors">
+              Collections
+            </a>
+            <a href="#living" className="text-[var(--neutral-4)] hover:text-[var(--brand)] transition-colors">
+              Shop
+            </a>
+            <a href="#newsletter" className="text-[var(--neutral-4)] hover:text-[var(--brand)] transition-colors">
+              Contact
+            </a>
           </nav>
 
-          <div className="nav__actions">
-            <div className="nav__search">
-              <img src={ASSETS.searchIcon} alt="" className="nav__action-icon" style={{ width: 14 }} />
+          <div className="flex items-center gap-4">
+            <div className="hidden lg:flex items-center gap-[6px] border border-[var(--neutral-2)] rounded-full px-3 py-[5px] text-[10px] text-[var(--neutral-3)] w-[161px]">
+              <img src={ASSETS.searchIcon} alt="" className="w-[14px] h-[14px] opacity-60" />
               <span>Search products...</span>
             </div>
-            <img src={ASSETS.wishlistIcon} alt="Wishlist" className="nav__action-icon" />
-            <img src={ASSETS.userIcon}     alt="Account"  className="nav__action-icon" />
-            <div className="nav__cart-wrap">
-              <img src={ASSETS.cartIcon} alt="Cart" className="nav__action-icon" />
-              <span className="nav__cart-badge">1</span>
+            <img src={ASSETS.wishlistIcon} alt="Wishlist" className="w-[22px] h-[22px] object-contain cursor-pointer" />
+            <img src={ASSETS.userIcon} alt="Account" className="w-[22px] h-[22px] object-contain cursor-pointer" />
+            <div className="relative">
+              <img src={ASSETS.cartIcon} alt="Cart" className="w-[22px] h-[22px] object-contain cursor-pointer" />
+              <span className="absolute -top-1 -right-[6px] bg-[var(--brand)] text-white text-[9px] font-bold w-[14px] h-[14px] rounded-full flex items-center justify-center">
+                1
+              </span>
             </div>
           </div>
         </div>
       </header>
 
       {/* ── 3. HERO ── */}
-      <div id="hero" className="hero">
-        <div className="hero__panel">
-          <div className="hero__content">
-            <h1 className="hero__title">Discover Timeless Comfort and Style for Your Home</h1>
-            <p className="hero__sub">
+      <div
+        id="hero"
+        className="bg-[var(--bg)] pt-[18px] px-[var(--gutter)] max-w-[var(--max-w)] mx-auto grid grid-cols-1 lg:grid-cols-2 gap-[10px]"
+      >
+        <div className="relative overflow-hidden rounded-[var(--r-lg)] min-h-[360px] lg:min-h-[569px] p-10 flex flex-col justify-end bg-[var(--hero-bg)]">
+          <div className="relative z-[1] max-w-[440px]">
+            <h1 className="text-[var(--text-3xl)] font-semibold text-[var(--neutral-1)] leading-[1.3] m-0 mb-4">
+              Discover Timeless Comfort and Style for Your Home
+            </h1>
+            <p className="text-[var(--text-md)] font-normal text-[var(--neutral-1)] leading-[1.6] m-0 mb-4">
               Explore our collection of high-quality, handcrafted furniture designed to elevate your living spaces.
             </p>
-            <button className="btn-primary">Shop now</button>
+            <button className="inline-flex items-center justify-center bg-[var(--brand)] text-[var(--neutral-1)] text-[var(--text-md)] font-bold rounded-[var(--r-pill)] h-[50px] px-[30px] min-w-[180px] transition-colors hover:bg-[var(--brand-hover)] whitespace-nowrap">
+              Shop now
+            </button>
           </div>
+          <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[linear-gradient(226deg,rgba(23,23,23,0)_35%,rgb(23,23,23)_105%)]" />
         </div>
-        <div className="hero__panel hero__panel--right">
-          <div className="hero__content">
-            <h2 className="hero__title">Upgrade Your Space and Save Big</h2>
-            <p className="hero__sub--sm">Up to <strong>50% Off Living Room Furniture</strong></p>
-            <button className="btn-outline">Shop now</button>
+        <div className="relative overflow-hidden rounded-[var(--r-lg)] min-h-[360px] lg:min-h-[569px] p-10 flex flex-col justify-end bg-[var(--hero-bg)]">
+          <div className="relative z-[1] max-w-[440px]">
+            <h2 className="text-[var(--text-3xl)] font-semibold text-[var(--neutral-1)] leading-[1.3] m-0 mb-4">
+              Upgrade Your Space and Save Big
+            </h2>
+            <p className="text-[var(--text-md)] font-bold text-[var(--neutral-1)] m-0 mb-5">
+              Up to <strong>50% Off Living Room Furniture</strong>
+            </p>
+            <button className="inline-flex items-center justify-center bg-[rgba(255,255,255,.10)] text-[var(--neutral-1)] text-[var(--text-md)] font-bold border border-[var(--neutral-1)] rounded-[var(--r-pill)] h-[50px] px-[30px] min-w-[180px] whitespace-nowrap">
+              Shop now
+            </button>
           </div>
+          <div className="pointer-events-none absolute inset-0 rounded-[inherit] bg-[linear-gradient(235deg,rgba(23,23,23,0)_21%,rgb(23,23,23)_104%)]" />
         </div>
       </div>
 
       {/* ── 4. GOOD DEAL TODAY ── */}
-      <section id="deals" className="deals-section">
-        <div style={{ maxWidth: "var(--max-w)", margin: "0 auto" }}>
-          <h2 className="section-label">Good Deal Today</h2>
-          <div className="deal-grid">
+      <section id="deals" className="bg-[var(--bg-section)] py-10 px-[var(--gutter)]">
+        <div className="max-w-[var(--max-w)] mx-auto">
+          <h2 className="text-[var(--text-2xl)] font-semibold text-[var(--neutral-4)] m-0 mb-6 tracking-[-.3px]">
+            Good Deal Today
+          </h2>
+          <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mt-5">
             {DEALS.map((d) => (
-              <div key={d.name} className="deal-card">
-                <span className="deal-card__badge">{d.badge}</span>
-                <div className="deal-card__img" />
-                <div className="deal-card__body">
-                  <h3 className="deal-card__name">{d.name}</h3>
-                  <p className="deal-card__desc">{d.desc}</p>
-                  <div className="deal-card__price-row">
-                    <span className="deal-card__from">from</span>
-                    <span className="deal-card__price">{d.price}</span>
+              <div key={d.name} className="bg-[var(--card-bg)] rounded-[var(--r-md)] overflow-hidden relative">
+                <span className="absolute top-3 right-3 w-[58px] h-[58px] rounded-full bg-[var(--sale-badge)] text-white text-[15px] font-bold flex items-center justify-center z-[2]">
+                  {d.badge}
+                </span>
+                <div className="w-full aspect-[411/291] bg-[var(--border)]" />
+                <div className="p-4">
+                  <h3 className="text-[15px] font-semibold m-0 mb-[6px]">{d.name}</h3>
+                  <p className="text-[var(--text-sm)] text-[var(--neutral-2)] m-0 mb-[10px] leading-[1.55]">
+                    {d.desc}
+                  </p>
+                  <div className="flex items-baseline gap-2 mb-1">
+                    <span className="text-[var(--text-xs)] text-[var(--neutral-2)]">from</span>
+                    <span className="text-[var(--text-lg)] font-bold text-[var(--neutral-4)]">{d.price}</span>
                   </div>
-                  <div className="deal-card__progress-label">
-                    <span>Sold {d.sold}/{d.total}</span>
+                  <div className="text-[var(--text-xs)] text-[var(--neutral-2)] flex justify-end mb-1">
+                    <span>
+                      Sold {d.sold}/{d.total}
+                    </span>
                   </div>
-                  <div className="deal-card__progress-bar">
-                    <div className="deal-card__progress-fill" style={{ width: `${Math.round((d.sold / d.total) * 100)}%` }} />
+                  <div className="h-[10px] bg-[var(--border)] rounded-[10px] overflow-hidden">
+                    <div
+                      className="h-full bg-[var(--brand)] rounded-[10px]"
+                      style={{ width: `${Math.round((d.sold / d.total) * 100)}%` }}
+                    />
                   </div>
-                  <div className="deal-card__perks">
+                  <div className="flex gap-3 mt-2 text-[8px] text-[var(--neutral-2)]">
                     <span>✓ Free Deliver</span>
                     <span>✓ 5 Years Guarantee</span>
                     <span>✓ Return within 30 days</span>
@@ -271,169 +343,271 @@ export function LandingPage() {
       </section>
 
       {/* ── 5. POPULAR CATEGORY ── */}
-      <section id="categories" className="section">
-        <h2 className="section-label section-label--center">Popular Category</h2>
-        <div className="categories-grid">
+      <section id="categories" className="max-w-[var(--max-w)] mx-auto px-[var(--gutter)] py-12">
+        <h2 className="text-[var(--text-2xl)] font-semibold text-[var(--neutral-4)] m-0 mb-6 tracking-[-.3px] text-center">
+          Popular Category
+        </h2>
+        <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-4 mt-5">
           {CATEGORIES.map((c, i) => (
-            <div key={c} className="category-item">
-              <div className="category-item__img" style={{ background: `hsl(${(i * 31) % 360},18%,88%)`, aspectRatio: "1", borderRadius: "50%", width: "100%", display: "flex", alignItems: "center", justifyContent: "center", fontSize: 13, color: "#666", marginBottom: 8 }}>
+            <div key={c} className="text-center">
+              <div
+                className="w-full aspect-square rounded-full flex items-center justify-center text-[13px] text-[#666] mb-2 border-[3px] border-transparent transition-colors hover:border-[var(--brand)]"
+                style={{ background: `hsl(${(i * 31) % 360},18%,88%)` }}
+              >
                 {c.charAt(0)}
               </div>
-              <div className="category-item__name">{c}</div>
-              <div className="category-item__count">(32)</div>
+              <div className="text-[var(--text-sm)] font-medium text-[var(--neutral-4)]">{c}</div>
+              <div className="text-[var(--text-sm)] text-[var(--neutral-2)]">(32)</div>
             </div>
           ))}
         </div>
       </section>
 
       {/* ── 6. FOR LIVING ROOM ── */}
-      <section id="living" className="section" style={{ paddingTop: 0 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-          <h2 className="section-label" style={{ margin: 0 }}>For Living Room</h2>
-          <div className="tab-bar">
+      <section id="living" className="max-w-[var(--max-w)] mx-auto px-[var(--gutter)] pb-12">
+        <div className="flex justify-between items-center flex-wrap gap-3">
+          <h2 className="text-[var(--text-2xl)] font-semibold text-[var(--neutral-4)] m-0 tracking-[-.3px]">
+            For Living Room
+          </h2>
+          <div className="flex gap-2">
             {["New arrival", "Special Price", "Best Sellers", "Trend"].map((t, i) => (
-              <button key={t} className={`tab-bar__item${i === 0 ? " tab-bar__item--active" : ""}`}>{t}</button>
+              <button
+                key={t}
+                className={[
+                  "border border-[var(--border)] bg-[var(--bg)] rounded-[var(--r-pill)] px-5 py-2 text-[var(--text-base)] font-semibold text-[var(--neutral-4)] cursor-pointer transition-colors",
+                  i === 0 ? "bg-[var(--neutral-4)] text-[var(--neutral-1)] border-[var(--neutral-4)]" : "hover:bg-[var(--neutral-4)] hover:text-[var(--neutral-1)] hover:border-[var(--neutral-4)]",
+                ].join(" ")}
+              >
+                {t}
+              </button>
             ))}
           </div>
         </div>
-        <div className="product-grid">
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-5 mt-5">
           {LIVING_ROOM_PRODUCTS.map((p, i) => <ProductCard key={i} {...p} />)}
         </div>
-        <div className="view-all-wrap">
-          <button className="btn-primary">View all products</button>
+        <div className="flex justify-center mt-7">
+          <button className="inline-flex items-center justify-center bg-[var(--brand)] text-[var(--neutral-1)] text-[var(--text-md)] font-bold rounded-[var(--r-pill)] h-[50px] px-[30px] min-w-[180px] transition-colors hover:bg-[var(--brand-hover)] whitespace-nowrap">
+            View all products
+          </button>
         </div>
       </section>
 
       {/* ── 7. ADS BANNERS ROW 1 ── */}
-      <div className="ads-row">
+      <div className="max-w-[var(--max-w)] mx-auto px-[var(--gutter)] pb-12 grid grid-cols-1 lg:grid-cols-2 gap-5">
         {ADS_TOP.map((ad) => (
-          <div key={ad.title} className={`ad-card ad-card--${ad.color.replace("--", "")}`}>
-            <div className="ad-card__img" />
-            <div className="ad-card__body">
-              <h3 className="ad-card__title">{ad.title}</h3>
-              <button className="btn-primary" style={{ minWidth: 0, width: 180, fontSize: 14 }}>{ad.cta}</button>
+          <div
+            key={ad.title}
+            className="rounded-[var(--r-lg)] overflow-hidden grid grid-cols-[290px_1fr] min-h-[240px] relative"
+          >
+            <div className="w-full h-full bg-[var(--hero-bg)]" />
+            <div className={["p-6 flex flex-col justify-center gap-4", adBodyBgClass(ad.color)].join(" ")}>
+              <h3 className="text-[var(--text-xl)] font-bold text-[var(--neutral-4)] leading-[1.3] m-0">
+                {ad.title}
+              </h3>
+              <button
+                className="inline-flex items-center justify-center bg-[var(--brand)] text-[var(--neutral-1)] text-[14px] font-bold rounded-[var(--r-pill)] h-[50px] px-[30px] w-[180px] transition-colors hover:bg-[var(--brand-hover)] whitespace-nowrap"
+                style={{ minWidth: 0 }}
+              >
+                {ad.cta}
+              </button>
             </div>
           </div>
         ))}
       </div>
 
       {/* ── 8. FOR BEDROOM ── */}
-      <section id="bedroom" className="section" style={{ paddingTop: 0 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-          <h2 className="section-label" style={{ margin: 0 }}>For Bedroom</h2>
-          <div className="tab-bar">
+      <section id="bedroom" className="max-w-[var(--max-w)] mx-auto px-[var(--gutter)] pb-12">
+        <div className="flex justify-between items-center flex-wrap gap-3">
+          <h2 className="text-[var(--text-2xl)] font-semibold text-[var(--neutral-4)] m-0 tracking-[-.3px]">
+            For Bedroom
+          </h2>
+          <div className="flex gap-2">
             {["New arrival", "Special Price", "Best Sellers", "Trend"].map((t, i) => (
-              <button key={t} className={`tab-bar__item${i === 0 ? " tab-bar__item--active" : ""}`}>{t}</button>
+              <button
+                key={t}
+                className={[
+                  "border border-[var(--border)] bg-[var(--bg)] rounded-[var(--r-pill)] px-5 py-2 text-[var(--text-base)] font-semibold text-[var(--neutral-4)] cursor-pointer transition-colors",
+                  i === 0 ? "bg-[var(--neutral-4)] text-[var(--neutral-1)] border-[var(--neutral-4)]" : "hover:bg-[var(--neutral-4)] hover:text-[var(--neutral-1)] hover:border-[var(--neutral-4)]",
+                ].join(" ")}
+              >
+                {t}
+              </button>
             ))}
           </div>
         </div>
-        <div className="product-grid">
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-5 mt-5">
           {BEDROOM_PRODUCTS.map((p, i) => <ProductCard key={i} {...p} />)}
         </div>
-        <div className="view-all-wrap">
-          <button className="btn-primary">View all products</button>
+        <div className="flex justify-center mt-7">
+          <button className="inline-flex items-center justify-center bg-[var(--brand)] text-[var(--neutral-1)] text-[var(--text-md)] font-bold rounded-[var(--r-pill)] h-[50px] px-[30px] min-w-[180px] transition-colors hover:bg-[var(--brand-hover)] whitespace-nowrap">
+            View all products
+          </button>
         </div>
       </section>
 
       {/* ── 9. ADS BANNERS ROW 2 ── */}
-      <div className="ads-row">
+      <div className="max-w-[var(--max-w)] mx-auto px-[var(--gutter)] pb-12 grid grid-cols-1 lg:grid-cols-2 gap-5">
         {ADS_MID.map((ad) => (
-          <div key={ad.title} className={`ad-card ad-card--${ad.color.replace("--", "")}`}>
-            <div className="ad-card__img" />
-            <div className="ad-card__body">
-              <h3 className="ad-card__title">{ad.title}</h3>
-              <button className="btn-primary" style={{ minWidth: 0, width: 180, fontSize: 14 }}>{ad.cta}</button>
+          <div
+            key={ad.title}
+            className="rounded-[var(--r-lg)] overflow-hidden grid grid-cols-[290px_1fr] min-h-[240px] relative"
+          >
+            <div className="w-full h-full bg-[var(--hero-bg)]" />
+            <div className={["p-6 flex flex-col justify-center gap-4", adBodyBgClass(ad.color)].join(" ")}>
+              <h3 className="text-[var(--text-xl)] font-bold text-[var(--neutral-4)] leading-[1.3] m-0">
+                {ad.title}
+              </h3>
+              <button
+                className="inline-flex items-center justify-center bg-[var(--brand)] text-[var(--neutral-1)] text-[14px] font-bold rounded-[var(--r-pill)] h-[50px] px-[30px] w-[180px] transition-colors hover:bg-[var(--brand-hover)] whitespace-nowrap"
+                style={{ minWidth: 0 }}
+              >
+                {ad.cta}
+              </button>
             </div>
           </div>
         ))}
       </div>
 
       {/* ── 10. DINING & KITCHEN ── */}
-      <section id="dining" className="section" style={{ paddingTop: 0 }}>
-        <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 12 }}>
-          <h2 className="section-label" style={{ margin: 0 }}>Dining &amp; Kitchen</h2>
-          <div className="tab-bar">
+      <section id="dining" className="max-w-[var(--max-w)] mx-auto px-[var(--gutter)] pb-12">
+        <div className="flex justify-between items-center flex-wrap gap-3">
+          <h2 className="text-[var(--text-2xl)] font-semibold text-[var(--neutral-4)] m-0 tracking-[-.3px]">
+            Dining &amp; Kitchen
+          </h2>
+          <div className="flex gap-2">
             {["New arrival", "Special Price", "Best Sellers", "Trend"].map((t, i) => (
-              <button key={t} className={`tab-bar__item${i === 0 ? " tab-bar__item--active" : ""}`}>{t}</button>
+              <button
+                key={t}
+                className={[
+                  "border border-[var(--border)] bg-[var(--bg)] rounded-[var(--r-pill)] px-5 py-2 text-[var(--text-base)] font-semibold text-[var(--neutral-4)] cursor-pointer transition-colors",
+                  i === 0 ? "bg-[var(--neutral-4)] text-[var(--neutral-1)] border-[var(--neutral-4)]" : "hover:bg-[var(--neutral-4)] hover:text-[var(--neutral-1)] hover:border-[var(--neutral-4)]",
+                ].join(" ")}
+              >
+                {t}
+              </button>
             ))}
           </div>
         </div>
-        <div className="product-grid">
+        <div className="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-4 gap-5 mt-5">
           {DINING_PRODUCTS.map((p, i) => <ProductCard key={i} {...p} />)}
         </div>
-        <div className="view-all-wrap">
-          <button className="btn-primary">View all product</button>
+        <div className="flex justify-center mt-7">
+          <button className="inline-flex items-center justify-center bg-[var(--brand)] text-[var(--neutral-1)] text-[var(--text-md)] font-bold rounded-[var(--r-pill)] h-[50px] px-[30px] min-w-[180px] transition-colors hover:bg-[var(--brand-hover)] whitespace-nowrap">
+            View all product
+          </button>
         </div>
       </section>
 
       {/* ── 11. HOME DECOR + BATHROOM (side by side) ── */}
-      <section className="section" style={{ paddingTop: 0 }}>
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 40 }}>
+      <section className="max-w-[var(--max-w)] mx-auto px-[var(--gutter)] pb-12">
+        <div className="grid grid-cols-1 lg:grid-cols-2 gap-10">
           <div>
-            <h2 className="section-label">Home Decor</h2>
-            <div className="product-grid product-grid--2col" style={{ gridTemplateColumns: "repeat(3,1fr)", gap: 12 }}>
+            <h2 className="text-[var(--text-2xl)] font-semibold text-[var(--neutral-4)] m-0 mb-6 tracking-[-.3px]">
+              Home Decor
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {["16x20 Poster Frame Walnut", "Aesthetic Decor Books", "Choi 23\" LED Table Lamp",
                 "Ceramic Decorative Vase", "Nearly Natural Tuscan Urn", "Yankee Candle Balsam"].map((name) => (
-                <div key={name} className="product-card">
-                  <div className="product-card__img" style={{ aspectRatio: "1" }} />
-                  <div className="product-card__body" style={{ flexDirection: "column", gap: 4 }}>
-                    <p className="product-card__cat">Home Decor</p>
-                    <p className="product-card__name" style={{ fontSize: 12, marginBottom: 2 }}>{name}</p>
-                    <span className="product-card__price">$39.99</span>
+                <div
+                  key={name}
+                  className="bg-[var(--card-bg)] rounded-[var(--r-md)] overflow-hidden relative transition-shadow hover:shadow-[var(--shadow-card)]"
+                >
+                  <div className="w-full aspect-square bg-[var(--bg-section)]" />
+                  <div className="p-[10px_8px_12px] flex flex-col gap-1">
+                    <p className="text-[9px] text-[var(--neutral-2)] m-0">Home Decor</p>
+                    <p className="text-[12px] font-semibold text-[var(--neutral-4)] m-0 leading-[1.3]">
+                      {name}
+                    </p>
+                    <span className="text-[var(--text-md)] font-bold text-[var(--neutral-4)]">$39.99</span>
                   </div>
                 </div>
               ))}
             </div>
-            <div className="view-all-wrap" style={{ justifyContent: "flex-start", marginTop: 16 }}>
-              <button className="btn-primary" style={{ minWidth: 0, width: 180, fontSize: 14 }}>View all products</button>
+            <div className="flex justify-start mt-4">
+              <button
+                className="inline-flex items-center justify-center bg-[var(--brand)] text-[var(--neutral-1)] text-[14px] font-bold rounded-[var(--r-pill)] h-[50px] px-[30px] w-[180px] transition-colors hover:bg-[var(--brand-hover)] whitespace-nowrap"
+                style={{ minWidth: 0 }}
+              >
+                View all products
+              </button>
             </div>
           </div>
           <div>
-            <h2 className="section-label">Bathroom</h2>
-            <div className="product-grid product-grid--2col" style={{ gridTemplateColumns: "repeat(3,1fr)", gap: 12 }}>
+            <h2 className="text-[var(--text-2xl)] font-semibold text-[var(--neutral-4)] m-0 mb-6 tracking-[-.3px]">
+              Bathroom
+            </h2>
+            <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
               {["Bathroom Faucets for Sink", "Sem Natural Wood TV Stand", "Barossa Shower Curtain",
                 "Moen Gilcrest Mirror", "Zenna Home Medicine Cabinet", "Alaterre Vanity Cabinet"].map((name) => (
-                <div key={name} className="product-card">
-                  <div className="product-card__img" style={{ aspectRatio: "1" }} />
-                  <div className="product-card__body" style={{ flexDirection: "column", gap: 4 }}>
-                    <p className="product-card__cat">Bathroom</p>
-                    <p className="product-card__name" style={{ fontSize: 12, marginBottom: 2 }}>{name}</p>
-                    <span className="product-card__price">$39.99</span>
+                <div
+                  key={name}
+                  className="bg-[var(--card-bg)] rounded-[var(--r-md)] overflow-hidden relative transition-shadow hover:shadow-[var(--shadow-card)]"
+                >
+                  <div className="w-full aspect-square bg-[var(--bg-section)]" />
+                  <div className="p-[10px_8px_12px] flex flex-col gap-1">
+                    <p className="text-[9px] text-[var(--neutral-2)] m-0">Bathroom</p>
+                    <p className="text-[12px] font-semibold text-[var(--neutral-4)] m-0 leading-[1.3]">
+                      {name}
+                    </p>
+                    <span className="text-[var(--text-md)] font-bold text-[var(--neutral-4)]">$39.99</span>
                   </div>
                 </div>
               ))}
             </div>
-            <div className="view-all-wrap" style={{ justifyContent: "flex-start", marginTop: 16 }}>
-              <button className="btn-primary" style={{ minWidth: 0, width: 180, fontSize: 14 }}>View all products</button>
+            <div className="flex justify-start mt-4">
+              <button
+                className="inline-flex items-center justify-center bg-[var(--brand)] text-[var(--neutral-1)] text-[14px] font-bold rounded-[var(--r-pill)] h-[50px] px-[30px] w-[180px] transition-colors hover:bg-[var(--brand-hover)] whitespace-nowrap"
+                style={{ minWidth: 0 }}
+              >
+                View all products
+              </button>
             </div>
           </div>
         </div>
       </section>
 
       {/* ── 12. ADS BANNERS ROW 3 ── */}
-      <div className="ads-row">
+      <div className="max-w-[var(--max-w)] mx-auto px-[var(--gutter)] pb-12 grid grid-cols-1 lg:grid-cols-2 gap-5">
         {ADS_BOT.map((ad) => (
-          <div key={ad.title} className={`ad-card ad-card--${ad.color.replace("--", "")}`}>
-            <div className="ad-card__img" />
-            <div className="ad-card__body">
-              <h3 className="ad-card__title">{ad.title}</h3>
-              <button className="btn-primary" style={{ minWidth: 0, width: 180, fontSize: 14 }}>{ad.cta}</button>
+          <div
+            key={ad.title}
+            className="rounded-[var(--r-lg)] overflow-hidden grid grid-cols-[290px_1fr] min-h-[240px] relative"
+          >
+            <div className="w-full h-full bg-[var(--hero-bg)]" />
+            <div className={["p-6 flex flex-col justify-center gap-4", adBodyBgClass(ad.color)].join(" ")}>
+              <h3 className="text-[var(--text-xl)] font-bold text-[var(--neutral-4)] leading-[1.3] m-0">
+                {ad.title}
+              </h3>
+              <button
+                className="inline-flex items-center justify-center bg-[var(--brand)] text-[var(--neutral-1)] text-[14px] font-bold rounded-[var(--r-pill)] h-[50px] px-[30px] w-[180px] transition-colors hover:bg-[var(--brand-hover)] whitespace-nowrap"
+                style={{ minWidth: 0 }}
+              >
+                {ad.cta}
+              </button>
             </div>
           </div>
         ))}
       </div>
 
       {/* ── 13. STAFF PICK ── */}
-      <div style={{ maxWidth: "var(--max-w)", margin: "0 auto var(--gutter)", padding: "0 var(--gutter)", width: "100%" }}>
-        <div className="staff-pick">
-          <div className="staff-pick__label-col">
-            <h2 className="staff-pick__title">Staff pick</h2>
+      <div className="max-w-[var(--max-w)] mx-auto mb-[var(--gutter)] px-[var(--gutter)] w-full">
+        <div className="bg-[var(--bg-section)] rounded-[var(--r-xl)] overflow-hidden grid grid-cols-1 lg:grid-cols-[220px_1fr] min-h-[527px]">
+          <div className="flex items-center p-12">
+            <h2
+              className="text-[var(--text-2xl)] font-semibold text-[var(--neutral-4)] m-0"
+              style={{ writingMode: "vertical-rl", transform: "rotate(180deg)" }}
+            >
+              Staff pick
+            </h2>
           </div>
-          <div className="staff-pick__cards">
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-4 p-[40px] pt-[40px] pb-[40px] pr-[40px] lg:pl-0">
             {STAFF_PICKS.map((name) => (
-              <div key={name} className="staff-card">
-                <div className="staff-card__img" />
-                <div className="staff-card__name">{name}</div>
+              <div key={name} className="rounded-[var(--r-md)] overflow-hidden bg-[var(--card-bg)]">
+                <div className="w-full aspect-[287/370] bg-[var(--border)]" />
+                <div className="px-3 py-[10px] text-[var(--text-sm)] font-medium text-[var(--neutral-3)]">
+                  {name}
+                </div>
               </div>
             ))}
           </div>
@@ -441,18 +615,22 @@ export function LandingPage() {
       </div>
 
       {/* ── 14. CUSTOMER REVIEWS ── */}
-      <div className="testimonials">
-        <h2 className="section-label section-label--center">Customer reviews</h2>
-        <div className="testimonial-grid">
+      <div className="max-w-[var(--max-w)] mx-auto px-[var(--gutter)] py-12">
+        <h2 className="text-[var(--text-2xl)] font-semibold text-[var(--neutral-4)] m-0 mb-6 tracking-[-.3px] text-center">
+          Customer reviews
+        </h2>
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mt-8">
           {TESTIMONIALS.map((t) => (
-            <div key={t.name} className="testimonial-card">
+            <div key={t.name} className="border-t border-[var(--divider)] pt-5">
               <Stars />
-              <p className="testimonial-card__text">{t.text}</p>
-              <div className="testimonial-card__reviewer">
-                <img src={t.avatar} alt={t.name} className="testimonial-card__avatar" />
+              <p className="text-[var(--text-md)] text-[var(--neutral-4)] leading-[1.8] m-0 mb-6">
+                {t.text}
+              </p>
+              <div className="flex items-center gap-3">
+                <img src={t.avatar} alt={t.name} className="w-[42px] h-[42px] rounded-full object-cover" />
                 <div>
-                  <div className="testimonial-card__name">{t.name}</div>
-                  <div className="testimonial-card__role">{t.role}</div>
+                  <div className="text-[var(--text-sm)] font-bold text-[var(--neutral-4)]">{t.name}</div>
+                  <div className="text-[var(--text-xs)] text-[var(--neutral-3)]">{t.role}</div>
                 </div>
               </div>
             </div>
@@ -461,68 +639,91 @@ export function LandingPage() {
       </div>
 
       {/* ── 15. NEWSLETTER ── */}
-      <section id="newsletter" className="newsletter section--full">
-        <div className="newsletter__inner">
-          <h2 className="newsletter__title">Join our mailing list</h2>
-          <p className="newsletter__sub">Subscribe today and Get 10% off your first purchase</p>
+      <section
+        id="newsletter"
+        className="relative overflow-hidden bg-[var(--hero-bg)] rounded-bl-[var(--r-xl)] py-16 px-[var(--gutter)] text-center"
+      >
+        <div className="pointer-events-none absolute inset-0 bg-[linear-gradient(221deg,rgba(23,23,23,0)_28%,rgba(23,23,23,.6)_91%)]" />
+        <div className="relative z-[1] max-w-[var(--max-w)] mx-auto">
+          <h2 className="text-[var(--text-2xl)] font-semibold text-[var(--neutral-1)] m-0 mb-2">
+            Join our mailing list
+          </h2>
+          <p className="text-[var(--text-sm)] text-[var(--neutral-1)] m-0 mb-6">
+            Subscribe today and Get 10% off your first purchase
+          </p>
           {subscribed ? (
-            <p style={{ color: "#fff", fontWeight: 700 }}>🎉 You're subscribed!</p>
+            <p className="text-white font-bold">You're subscribed!</p>
           ) : (
-            <form className="newsletter__form" onSubmit={handleSubscribe}>
+            <form
+              className="flex items-center max-w-[570px] mx-auto mb-6 bg-[rgba(255,255,255,.10)] border border-white rounded-[var(--r-pill)] backdrop-blur-[5px] overflow-hidden h-[45px] px-[6px] pl-5"
+              onSubmit={handleSubscribe}
+            >
               <input
-                className="newsletter__input"
+                className="flex-1 bg-transparent border-none outline-none text-[var(--text-sm)] text-white font-[var(--font)]"
                 type="email"
                 placeholder="Email address"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 required
               />
-              <button className="newsletter__btn" type="submit">Subscribe</button>
+              <button className="bg-transparent border-none text-white font-bold text-[var(--text-sm)] px-3" type="submit">
+                Subscribe
+              </button>
             </form>
           )}
-          <div className="newsletter__socials">
-            <img src={ASSETS.facebook}  alt="Facebook"  />
-            <img src={ASSETS.twitter}   alt="Twitter"   />
-            <img src={ASSETS.instagram} alt="Instagram" />
+          <div className="flex gap-3 justify-center">
+            <img src={ASSETS.facebook} alt="Facebook" className="w-[22px] h-[22px] brightness-[10]" />
+            <img src={ASSETS.twitter} alt="Twitter" className="w-[22px] h-[22px] brightness-[10]" />
+            <img src={ASSETS.instagram} alt="Instagram" className="w-[22px] h-[22px] brightness-[10]" />
           </div>
         </div>
       </section>
 
       {/* ── 16. FOOTER ── */}
-      <footer className="footer">
-        <div className="footer__top">
-          <div className="footer__logo-wrap">
-            <img src={ASSETS.muradText} alt="Murad" className="footer__logo-img" />
-            <hr className="footer__logo-rule" />
-            <img src={ASSETS.furnihome} alt="Furnihome" className="footer__logo-img footer__logo-img--sub" />
-            <hr className="footer__logo-rule" />
-            <div className="footer__socials">
-              <img src={ASSETS.facebook}  alt="Facebook"  />
-              <img src={ASSETS.twitter}   alt="Twitter"   />
-              <img src={ASSETS.instagram} alt="Instagram" />
+      <footer className="bg-[var(--footer-bg)] px-[var(--gutter)] pt-[42px] pb-6">
+        <div className="max-w-[var(--max-w)] mx-auto">
+          <div className="grid grid-cols-1 lg:grid-cols-[200px_1fr] gap-8 lg:gap-20 pb-6">
+            <div className="flex flex-col gap-1">
+              <img src={ASSETS.muradText} alt="Murad" className="h-[13px] object-contain" />
+              <hr className="h-[2px] bg-[var(--footer-accent)] border-0 m-0" />
+              <img src={ASSETS.furnihome} alt="Furnihome" className="h-[13px] object-contain" />
+              <hr className="h-[2px] bg-[var(--footer-accent)] border-0 m-0" />
+              <div className="flex gap-[10px] mt-4">
+                <img src={ASSETS.facebook} alt="Facebook" className="w-3 h-3" />
+                <img src={ASSETS.twitter} alt="Twitter" className="w-3 h-3" />
+                <img src={ASSETS.instagram} alt="Instagram" className="w-3 h-3" />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-10">
+              {Object.entries(FOOTER_LINKS).map(([title, links]) => (
+                <div key={title}>
+                  <h3 className="text-[var(--text-sm)] font-bold text-[var(--neutral-4)] uppercase tracking-[.24px] m-0 mb-3">
+                    {title}
+                  </h3>
+                  <ul className="list-none m-0 p-0">
+                    {links.map((link) => (
+                      <li key={link} className="mb-0">
+                        <a href="#" className="text-[var(--text-sm)] font-medium text-[var(--neutral-2)] leading-[2.6] hover:text-[var(--brand)]">
+                          {link}
+                        </a>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              ))}
             </div>
           </div>
 
-          <div className="footer__cols">
-            {Object.entries(FOOTER_LINKS).map(([title, links]) => (
-              <div key={title} className="footer__col">
-                <h3 className="footer__col-title">{title}</h3>
-                <ul>
-                  {links.map((link) => (
-                    <li key={link}><a href="#">{link}</a></li>
-                  ))}
-                </ul>
-              </div>
-            ))}
-          </div>
-        </div>
-
-        <div className="footer__bottom">
-          <span className="footer__copy">© Copyright, Murad 2025. Designed by LA</span>
-          <div className="footer__payments">
-            {PAYMENT_ICONS.map(({ src, alt }) => (
-              <img key={alt} src={src} alt={alt} />
-            ))}
+          <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between border-t border-[var(--divider)] pt-4 mt-4 gap-4">
+            <span className="text-[var(--text-xs)] text-[var(--neutral-2)]">
+              © Copyright, Murad 2025. Designed by LA
+            </span>
+            <div className="flex gap-2">
+              {PAYMENT_ICONS.map(({ src, alt }) => (
+                <img key={alt} src={src} alt={alt} className="h-7 w-7 object-contain" />
+              ))}
+            </div>
           </div>
         </div>
       </footer>

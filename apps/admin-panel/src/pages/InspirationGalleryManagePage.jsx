@@ -267,27 +267,25 @@ function InspirationGalleryManagePage() {
         </button>
       </header>
 
-      {message ? <p className="admin-flash-success">{message}</p> : null}
+      {message ? <p className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{message}</p> : null}
       {error ? <p className="error">{error}</p> : null}
 
-      <div className="card ig-manage-toolbar">
-        <div className="ig-toolbar-row">
-          <label className="ig-field">
-            <span className="ig-field-label">Search</span>
+      <div className="card">
+        <div className="grid gap-3 md:grid-cols-3">
+          <label className="grid gap-1">
+            <span className="text-sm font-medium text-[var(--admin-text)]">Search</span>
             <input
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
               placeholder="Title, tag, category…"
-              className="ig-input"
             />
           </label>
-          <label className="ig-field">
-            <span className="ig-field-label">Category</span>
+          <label className="grid gap-1">
+            <span className="text-sm font-medium text-[var(--admin-text)]">Category</span>
             <select
               value={categoryFilter}
               onChange={(e) => setCategoryFilter(e.target.value)}
-              className="ig-select"
             >
               <option value="">All categories</option>
               {INSPIRATION_GALLERY_CATEGORY_FILTERS.map(({ id, label }) => (
@@ -298,17 +296,17 @@ function InspirationGalleryManagePage() {
               <option value="__empty_cat__">Uncategorized</option>
             </select>
           </label>
-          <label className="ig-field">
-            <span className="ig-field-label">Tag</span>
-            <details className="ig-tag-dropdown">
-              <summary className="ig-select ig-tag-summary">
+          <label className="grid gap-1">
+            <span className="text-sm font-medium text-[var(--admin-text)]">Tag</span>
+            <details className="relative">
+              <summary className="cursor-pointer list-none rounded-[10px] border border-[var(--admin-border)] bg-white/90 px-3 py-2 text-sm text-[var(--admin-text)] shadow-sm">
                 {tagFilters.length ? `${tagFilters.length} selected` : "All tags"}
               </summary>
-              <div className="ig-tag-menu">
+              <div className="absolute z-20 mt-2 max-h-64 w-full overflow-auto rounded-xl border border-[var(--admin-border)] bg-white p-2 shadow-lg">
                 {tagOptions.map((t) => {
                   const checked = tagFilters.includes(t);
                   return (
-                    <label key={t} className="ig-tag-option">
+                    <label key={t} className="flex cursor-pointer items-center gap-2 rounded-lg px-2 py-1 text-sm hover:bg-black/5">
                       <input
                         type="checkbox"
                         checked={checked}
@@ -326,7 +324,7 @@ function InspirationGalleryManagePage() {
             </details>
           </label>
         </div>
-        <p className="muted small ig-toolbar-meta">
+        <p className="muted small mt-3">
           Showing {filteredItems.length} of {items.length} loaded
           {loading ? " · Loading…" : ""}
         </p>
@@ -337,42 +335,47 @@ function InspirationGalleryManagePage() {
       ) : filteredItems.length === 0 ? (
         <p className="muted card">No items match your filters.</p>
       ) : (
-        <div className="ig-grid">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 items-start">
           {filteredItems.map((row) => (
-            <article key={row.id} className="ig-card">
-              <div className="ig-card-image-wrap">
+            <article key={row.id} className="overflow-hidden rounded-[14px] border border-[var(--admin-border)] bg-white/90">
+              <div className="relative grid aspect-square place-items-center bg-black/[0.04]">
                 {row.imageUrl ? (
-                  <img src={row.imageUrl} alt="" className="ig-card-image" loading="lazy" />
+                  <img src={row.imageUrl} alt="" className="h-full w-full object-contain" loading="lazy" />
                 ) : (
-                  <div className="ig-card-image-fallback">No image</div>
+                  <div className="grid h-full w-full place-items-center text-sm text-[var(--admin-text-muted)]">No image</div>
                 )}
                 <span
                   className={
-                    row.status === "archived" ? "ig-status ig-status-archived" : "ig-status ig-status-active"
+                    row.status === "archived"
+                      ? "absolute right-2 top-2 rounded-full bg-slate-600/90 px-2 py-1 text-[11px] font-semibold capitalize text-white"
+                      : "absolute right-2 top-2 rounded-full bg-emerald-600/90 px-2 py-1 text-[11px] font-semibold capitalize text-white"
                   }
                 >
                   {row.status || "active"}
                 </span>
               </div>
-              <div className="ig-card-body">
-                <h3 className="ig-card-title">{row.title || "Untitled"}</h3>
-                <p className="ig-card-meta muted small">
+              <div className="flex flex-col gap-2 p-4">
+                <h3 className="m-0 text-[15px] font-semibold leading-snug text-[var(--admin-text)]">{row.title || "Untitled"}</h3>
+                <p className="muted small m-0">
                   {[row.category, row.subCategory].filter(Boolean).join(" · ") || "—"}
                 </p>
-                <div className="ig-card-tags">
+                <div className="flex flex-wrap gap-1.5">
                   {(row.tags.length ? row.tags : [row.tag]).filter(Boolean).slice(0, 6).map((t) => (
-                    <span className="ig-mini-tag" key={`${row.id}-${t}`}>
+                    <span
+                      className="max-w-full truncate rounded-full bg-[rgba(30,111,159,0.10)] px-2 py-1 text-[11px] text-[var(--admin-text)]"
+                      key={`${row.id}-${t}`}
+                    >
                       {t}
                     </span>
                   ))}
                 </div>
-                <div className="ig-card-actions">
-                  <button type="button" className="btn btn-outline" onClick={() => openEdit(row)}>
+                <div className="mt-1 flex gap-2">
+                  <button type="button" className="btn btn-outline flex-1" onClick={() => openEdit(row)}>
                     Edit
                   </button>
                   <button
                     type="button"
-                    className="btn btn-danger"
+                    className="btn btn-danger flex-1"
                     onClick={() => {
                       setDeleteItem(row);
                       setError("");
@@ -389,43 +392,40 @@ function InspirationGalleryManagePage() {
 
       {editItem ? (
         <div
-          className="ig-modal-backdrop"
+          className="fixed inset-0 z-50 flex items-start justify-center overflow-auto bg-black/40 p-6"
           role="presentation"
           onMouseDown={(e) => {
             if (e.target === e.currentTarget) closeEdit();
           }}
         >
-          <div className="ig-modal card" role="dialog" aria-labelledby="ig-edit-title">
-            <div className="ig-modal-head">
-              <h3 id="ig-edit-title">Edit gallery item</h3>
+          <div className="card w-full max-w-2xl" role="dialog" aria-labelledby="ig-edit-title">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h3 className="m-0 text-lg font-semibold" id="ig-edit-title">Edit gallery item</h3>
               <button type="button" className="btn btn-ghost" onClick={closeEdit}>
                 Close
               </button>
             </div>
-            <form className="ig-modal-form" onSubmit={onSaveEdit}>
-              <label className="uploader-label">
-                Title
+            <form className="grid gap-4" onSubmit={onSaveEdit}>
+              <label className="grid gap-1">
+                <span className="text-sm font-medium">Title</span>
                 <input
-                  className="ig-input"
                   value={editForm.title}
                   onChange={(e) => setEditForm((f) => ({ ...f, title: e.target.value }))}
                   required
                 />
               </label>
-              <label className="uploader-label">
-                Description
+              <label className="grid gap-1">
+                <span className="text-sm font-medium">Description</span>
                 <textarea
-                  className="ig-textarea"
                   rows={3}
                   value={editForm.description}
                   onChange={(e) => setEditForm((f) => ({ ...f, description: e.target.value }))}
                 />
               </label>
-              <div className="ig-form-row">
-                <label className="uploader-label">
-                  Main category
+              <div className="grid gap-3 md:grid-cols-2">
+                <label className="grid gap-1">
+                  <span className="text-sm font-medium">Main category</span>
                   <select
-                    className="ig-select"
                     value={editForm.mainCategoryId}
                     onChange={(e) =>
                       setEditForm((f) => ({
@@ -443,10 +443,9 @@ function InspirationGalleryManagePage() {
                     ))}
                   </select>
                 </label>
-                <label className="uploader-label">
-                  Sub category
+                <label className="grid gap-1">
+                  <span className="text-sm font-medium">Sub category</span>
                   <select
-                    className="ig-select"
                     value={editForm.subCategoryId}
                     onChange={(e) => setEditForm((f) => ({ ...f, subCategoryId: e.target.value }))}
                     disabled={!subCategories.length}
@@ -460,19 +459,17 @@ function InspirationGalleryManagePage() {
                   </select>
                 </label>
               </div>
-              <label className="uploader-label">
-                Tags (comma-separated)
+              <label className="grid gap-1">
+                <span className="text-sm font-medium">Tags (comma-separated)</span>
                 <input
-                  className="ig-input"
                   value={editForm.tagsText}
                   onChange={(e) => setEditForm((f) => ({ ...f, tagsText: e.target.value }))}
                   placeholder="e.g. Sliding, aluminum, wardrobe_subcat:aluminum_panel"
                 />
               </label>
-              <label className="uploader-label">
-                Status
+              <label className="grid gap-1">
+                <span className="text-sm font-medium">Status</span>
                 <select
-                  className="ig-select"
                   value={editForm.status}
                   onChange={(e) => setEditForm((f) => ({ ...f, status: e.target.value }))}
                 >

@@ -46,25 +46,23 @@ export function ContactPage() {
   }
 
   return (
-    <section className="card">
-      <h2 className="sectionTitle" style={{ marginTop: 0 }}>
-        Contact
-      </h2>
-      <p className="sub" style={{ marginTop: 0 }}>
+    <section className="max-w-[800px] mx-auto bg-white border border-[var(--border)] rounded-2xl p-6 sm:p-8 shadow-[0_2px_12px_rgba(0,0,0,0.04)]">
+      <h2 className="text-2xl font-bold text-[var(--neutral-4)] m-0">Contact</h2>
+      <p className="text-[var(--neutral-3)] mt-2 mb-6">
         Send a message and we’ll route it into your Firestore support workflow.
       </p>
 
-      <form className="form" onSubmit={onSubmit}>
-        <div className="row">
+      <form onSubmit={onSubmit} className="space-y-4">
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
           <input
-            className="input"
+            className="w-full h-11 px-4 rounded-xl border border-[var(--border)] outline-none focus:ring-2 focus:ring-[var(--brand)]/30 focus:border-[var(--brand)]"
             value={name}
             onChange={(e) => setName(e.target.value)}
             placeholder="Name (optional)"
             autoComplete="name"
           />
           <input
-            className="input"
+            className="w-full h-11 px-4 rounded-xl border border-[var(--border)] outline-none focus:ring-2 focus:ring-[var(--brand)]/30 focus:border-[var(--brand)]"
             value={email}
             onChange={(e) => setEmail(e.target.value)}
             placeholder="Email (optional)"
@@ -74,21 +72,33 @@ export function ContactPage() {
         </div>
 
         <textarea
-          className="textarea"
+          className="w-full min-h-[140px] px-4 py-3 rounded-xl border border-[var(--border)] outline-none resize-y focus:ring-2 focus:ring-[var(--brand)]/30 focus:border-[var(--brand)]"
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           placeholder="Tell us what you need (min 10 characters)…"
           required
         />
 
-        {error && <div className="error">{error}</div>}
-        {success && <div className="success">{success}</div>}
+        {error && (
+          <div className="rounded-xl border border-red-200 bg-red-50 text-red-700 px-4 py-3 text-sm">
+            {error}
+          </div>
+        )}
+        {success && (
+          <div className="rounded-xl border border-emerald-200 bg-emerald-50 text-emerald-800 px-4 py-3 text-sm">
+            {success}
+          </div>
+        )}
 
-        <div className="row" style={{ justifyContent: "space-between" }}>
-          <span className="muted">
+        <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <span className="text-sm text-[var(--neutral-2)]">
             Writes to: <strong>support_threads</strong>
           </span>
-          <button className="btn btnPrimary" disabled={!canSubmit} type="submit">
+          <button
+            className="inline-flex items-center justify-center bg-[var(--brand)] text-white font-bold rounded-full h-11 px-6 disabled:opacity-50 disabled:cursor-not-allowed hover:bg-[var(--brand-hover)] transition-colors"
+            disabled={!canSubmit}
+            type="submit"
+          >
             {submitting ? "Sending…" : "Send message"}
           </button>
         </div>

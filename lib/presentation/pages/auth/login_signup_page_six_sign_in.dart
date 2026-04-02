@@ -253,6 +253,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                   hint: '300-0000-000',
                                   controller: _phoneController,
                                   prefixText: '+92',
+                                  prefixIcon: null,
                                   keyboardType: TextInputType.phone,
                                   inputFormatters: <TextInputFormatter>[
                                     FilteringTextInputFormatter.digitsOnly,
@@ -265,6 +266,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                   label: 'Password',
                                   hint: '***********',
                                   controller: _passwordController,
+                                  prefixIcon: null,
                                   prefixSvg: _SignInInputField.passwordSvg,
                                   obscureText: _obscurePassword,
                                   obscuringCharacter: '*',

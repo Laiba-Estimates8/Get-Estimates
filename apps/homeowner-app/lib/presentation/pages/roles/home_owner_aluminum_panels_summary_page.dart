@@ -44,6 +44,14 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   static const _fallbackPreviewImageAsset = 'assets/images/frame_12.png';
   static final _pkrNumberFormat = NumberFormat.decimalPattern();
 
+  /// Matches aluminum panel details handle buttons / pricing index 0–3.
+  static const _handleProfileLabels = [
+    'Round Collar',
+    'Straight Collar',
+    'Straight Collar with Lines',
+    'Straight Collar with Grains (Imported)',
+  ];
+
   int _panelCount = 1;
   int _selectedPanelIndex = 0;
   String _lengthText = '0';
@@ -75,6 +83,18 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       return const {};
     }
     return _panelDrafts[_selectedPanelIndex];
+  }
+
+  String _handleProfileDisplay(Map<String, dynamic> draft) {
+    final raw = (draft['handleProfile'] ?? '').toString().trim();
+    if (raw.isNotEmpty) return raw;
+    final idx = draft['handleProfileIndex'];
+    if (idx is int &&
+        idx >= 0 &&
+        idx < _handleProfileLabels.length) {
+      return _handleProfileLabels[idx];
+    }
+    return '-';
   }
 
   String _formatPkr(double value, {int decimals = 2}) {
@@ -400,7 +420,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     required double total,
     required Map<String, dynamic> draft,
   }) {
-    final handle = (draft['handleProfile'] ?? '').toString().trim();
+    final handle = _handleProfileDisplay(draft);
     final glassType = (draft['glassType'] ?? '').toString().trim();
     final glassColor = (draft['glassColor'] ?? '').toString().trim();
     final panelColor = (draft['panelColor'] ?? '').toString().trim();

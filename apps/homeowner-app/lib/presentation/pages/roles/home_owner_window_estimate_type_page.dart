@@ -414,7 +414,7 @@ class _HomeOwnerWindowEstimateTypePageState
       'georgian_bar_design_index': null,
       'frame_width': '60mm',
       'frame_color_index': 0,
-      'glass_type': 'Tempered',
+      'glass_type': 'Non Tampered',
       'glass_color_index': 0,
       'glass_thickness': '60mm',
     };

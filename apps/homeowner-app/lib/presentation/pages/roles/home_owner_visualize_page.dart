@@ -1,4 +1,6 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/aluminum_company_options.dart';
+import 'package:app/core/home_owner/upvc_material_origin_options.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
@@ -24,7 +26,7 @@ class _HomeOwnerWindowEstimatePageState
 
   String _selectedMaterial = 'UPVC';
   int _windowCount = 1;
-  String _selectedOrigin = 'Belgium';
+  String _selectedOrigin = kUpvcMaterialOriginOptions.first;
   String _selectedCompany = 'Chawla';
   IconData _selectedFolderIcon = Icons.folder_rounded;
   final GlobalKey _folderIconButtonKey = GlobalKey();
@@ -36,6 +38,20 @@ class _HomeOwnerWindowEstimatePageState
   ];
   final TextEditingController _estimateNameController = TextEditingController();
   bool _didPrecacheImages = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // Legacy saved state / old default "Belgium" must match current item labels.
+    _selectedOrigin = normalizeUpvcMaterialOrigin(_selectedOrigin);
+  }
+
+  @override
+  void reassemble() {
+    super.reassemble();
+    // Hot reload keeps State; normalize so Dropdown items/value stay in sync.
+    _selectedOrigin = normalizeUpvcMaterialOrigin(_selectedOrigin);
+  }
 
   @override
   void didChangeDependencies() {
@@ -62,12 +78,11 @@ class _HomeOwnerWindowEstimatePageState
       designWidth: _designWidth,
       designHeight: _designHeight,
       backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.white,
+      statusBarForegroundColor: Colors.black,
       builder: (context, data) {
         final footerHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           children: [
-            Positioned.fill(child: _buildHeroBackground(data)),
             Positioned.fill(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
@@ -80,7 +95,7 @@ class _HomeOwnerWindowEstimatePageState
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     _buildTopBar(context, data),
-                    SizedBox(height: data.sy(55)),
+                    SizedBox(height: data.sy(24)),
                     _buildMainCard(data),
                     SizedBox(height: data.sy(16)),
                     _buildEstimateNameSection(data),
@@ -92,57 +107,6 @@ class _HomeOwnerWindowEstimatePageState
           ],
         );
       },
-    );
-  }
-
-  Widget _buildHeroBackground(ResponsivePageData data) {
-    final heroImageHeight = data.sy(286).clamp(252.0, 298.0);
-    final bottomFadeHeight = data.sy(112).clamp(96.0, 118.0);
-    return Stack(
-      children: [
-        const Positioned.fill(child: ColoredBox(color: Color(0xFFF0F5F3))),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
-          height: heroImageHeight,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.asset(
-                'assets/images/home_owner_header_bg.png',
-                fit: BoxFit.cover,
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [Color(0xFF000000), Color(0x00000000)],
-                    stops: [0.0, 1.0],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: heroImageHeight - bottomFadeHeight,
-          height: bottomFadeHeight,
-          child: Container(
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x00F0F5F3), Color(0xFFF0F5F3)],
-                stops: [0.0, 0.55],
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -166,13 +130,13 @@ class _HomeOwnerWindowEstimatePageState
               width: data.sr(27).clamp(24.0, 27.0),
               height: data.sr(27).clamp(24.0, 27.0),
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.white),
+                border: Border.all(color: const Color(0xFF090909)),
                 borderRadius: BorderRadius.circular(data.sr(10)),
               ),
               child: Icon(
                 Icons.arrow_back_ios_new_rounded,
                 size: data.sr(13).clamp(11.0, 13.0),
-                color: Colors.white,
+                color: const Color(0xFF090909),
               ),
             ),
           ),
@@ -187,7 +151,7 @@ class _HomeOwnerWindowEstimatePageState
                 softWrap: false,
                 textAlign: TextAlign.right,
                 style: TextStyle(
-                  color: Colors.white,
+                  color: const Color(0xFF090909),
                   fontSize: data.sp(28).clamp(22.0, 28.0),
                   fontWeight: FontWeight.w600,
                   height: 24 / 28,
@@ -314,7 +278,11 @@ class _HomeOwnerWindowEstimatePageState
                   title: 'UPVC',
                   imageAsset: _upvcImageAsset,
                   selected: _selectedMaterial == 'UPVC',
-                  onTap: () => setState(() => _selectedMaterial = 'UPVC'),
+                  onTap: () => setState(() {
+                    _selectedMaterial = 'UPVC';
+                    _selectedOrigin =
+                        normalizeUpvcMaterialOrigin(_selectedOrigin);
+                  }),
                 ),
               ),
             ],
@@ -365,8 +333,8 @@ class _HomeOwnerWindowEstimatePageState
             ),
             items:
                 (isAluminumSelected
-                        ? const ['Chawla', 'Prime', 'Alco']
-                        : const ['Belgium', 'Germany', 'Turkey', 'India'])
+                        ? kAluminumCompanyOptions
+                        : kUpvcMaterialOriginOptions)
                     .map(
                       (entry) => DropdownMenuItem<String>(
                         value: entry,
@@ -530,6 +498,10 @@ class _HomeOwnerWindowEstimatePageState
                     arguments: {
                       'windowCount': _windowCount,
                       'materialType': _selectedMaterial,
+                      if (_selectedMaterial == 'Aluminum')
+                        'company': _selectedCompany,
+                      if (_selectedMaterial == 'UPVC')
+                        'materialOrigin': _selectedOrigin,
                     },
                   );
                 },

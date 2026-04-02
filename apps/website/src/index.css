@@ -1,1 +1,4 @@
-/* Theme & base styles are in theme.css */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+

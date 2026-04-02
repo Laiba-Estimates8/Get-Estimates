@@ -18,7 +18,7 @@ import {
 import { deleteObject, getDownloadURL, ref, uploadBytes, uploadBytesResumable } from "firebase/storage";
 import { deleteApp, initializeApp } from "firebase/app";
 import { createUserWithEmailAndPassword, getAuth, signOut } from "firebase/auth";
-import { db, storage, resolvedFirebaseConfig } from "./config";
+import { auth, db, storage, resolvedFirebaseConfig } from "./config";
 
 const APP_CONFIG_COLLECTION = "app_config";
 const TAXONOMY_DOCS = {
@@ -47,6 +47,150 @@ const HOMEOWNER_TAG_SCOPES = [
 
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
 const FABRICATORS_COLLECTION = "fabricators";
+const MATERIAL_PRICING_DOC_ID = "material_pricing";
+
+function defaultAluminumRates() {
+  return {
+    chawla: { single: { "0.9mm": 775, "1.2mm": 800, "1.6mm": 850, "2.0mm": 900 }, double: { "1.6mm": 1700, "2.0mm": 1820 } },
+    prime: { single: { "0.9mm": 775, "1.2mm": 800, "1.6mm": 850, "2.0mm": 900 }, double: { "1.6mm": 1700, "2.0mm": 1820 } },
+    pak_alco: { single: { "0.9mm": 750, "1.2mm": 775, "1.6mm": 820, "2.0mm": 875 }, double: { "1.6mm": 1600, "2.0mm": 1750 } },
+    alcon: { single: { "0.9mm": 720, "1.2mm": 750, "1.6mm": 790, "2.0mm": 850 }, double: { "1.6mm": 1550, "2.0mm": 1650 } },
+    metallife: { single: { "0.9mm": 720, "1.2mm": 750, "1.6mm": 790, "2.0mm": 850 }, double: { "1.6mm": 1550, "2.0mm": 1650 } },
+    metallex: { single: { "0.9mm": 720, "1.2mm": 750, "1.6mm": 790, "2.0mm": 850 }, double: { "1.6mm": 1550, "2.0mm": 1650 } },
+    premium: { single: { "0.9mm": 720, "1.2mm": 750, "1.6mm": 790, "2.0mm": 850 }, double: { "1.6mm": 1550, "2.0mm": 1650 } },
+    pak_altech: { single: { "0.9mm": 720, "1.2mm": 750, "1.6mm": 790, "2.0mm": 850 }, double: { "1.6mm": 1550, "2.0mm": 1650 } },
+  };
+}
+
+function defaultAluminumColorAddons() {
+  return {
+    wooden: { single: 200, double: 300 },
+    texture: { single: 200, double: 300 },
+    anodizing: { single: 200, double: 300 },
+  };
+}
+
+function defaultGlassPricing() {
+  return {
+    clear: {
+      nonTampered: {
+        single: { "6mm": 245, "8mm": 420 },
+        double: { "6_6_8sp_aluminum": 610, "6_6_10sp_upvc": 650, "6_8_10sp_upvc": 815 },
+      },
+      tampered: {
+        single: { "6mm": 345, "8mm": 570 },
+        double: { "6_6_8sp_aluminum": 750, "6_6_10sp_upvc": 800, "6_8_10sp_upvc": 1065 },
+      },
+    },
+    colorAddons: {
+      "6mm": {
+        nonTampered: {
+          brown: 75,
+          green: 75,
+          blue: 75,
+          grey: 145,
+          mercury_brown: 175,
+          mercury_green: 175,
+          mercury_blue: 175,
+          mercury_grey: 230,
+        },
+        tampered: {
+          brown: 175,
+          green: 175,
+          blue: 175,
+          grey: 245,
+          mercury_brown: 275,
+          mercury_green: 275,
+          mercury_blue: 275,
+          mercury_grey: 230,
+        },
+      },
+      "8mm": {
+        nonTampered: { brown: 510, green: 510, blue: 630, grey: 630 },
+        tampered: { brown: 660, green: 660, blue: 780, grey: 780 },
+      },
+    },
+  };
+}
+
+function defaultUpvcPricing() {
+  const upvcProfileRows = (rows) => ({
+    "60mm": { sliding: rows[0][0], hinged: rows[0][1], fixed: rows[0][2] },
+    "70mm": { sliding: rows[1][0], hinged: rows[1][1], fixed: rows[1][2] },
+    "80mm": { sliding: rows[2][0], hinged: rows[2][1], fixed: rows[2][2] },
+  });
+  return {
+    belgium_deceuninck: {
+      single: upvcProfileRows([
+        [2155, 2555, 1655],
+        [2355, 2755, 1855],
+        [2655, 3055, 2155],
+      ]),
+      double: upvcProfileRows([
+        [3200, 3700, 2700],
+        [3700, 4000, 3000],
+        [4200, 4500, 3700],
+      ]),
+    },
+    germany_veka: {
+      single: upvcProfileRows([
+        [1955, 2355, 1455],
+        [2155, 2555, 1655],
+        [2455, 2855, 1955],
+      ]),
+      double: upvcProfileRows([
+        [3000, 3500, 2500],
+        [3300, 3800, 2800],
+        [4000, 4300, 3500],
+      ]),
+    },
+    turkey_wintech: {
+      single: upvcProfileRows([
+        [1755, 2155, 1255],
+        [1955, 2355, 1455],
+        [2255, 2655, 1755],
+      ]),
+      double: upvcProfileRows([
+        [2800, 3300, 2300],
+        [3100, 3600, 2600],
+        [3800, 4100, 3300],
+      ]),
+    },
+    china: {
+      single: upvcProfileRows([
+        [1555, 1955, 1055],
+        [1755, 2155, 1255],
+        [2055, 2455, 1555],
+      ]),
+      double: upvcProfileRows([
+        [2600, 3100, 2100],
+        [2900, 3400, 2400],
+        [3600, 3900, 3100],
+      ]),
+    },
+    pakistan: {
+      single: upvcProfileRows([
+        [1355, 1755, 955],
+        [1555, 1955, 1055],
+        [1855, 2255, 1355],
+      ]),
+      double: upvcProfileRows([
+        [2400, 2900, 1900],
+        [2700, 3400, 2200],
+        [3400, 3700, 2900],
+      ]),
+    },
+  };
+}
+
+function defaultAluminumPanelHandleProfiles() {
+  return {
+    round_collar: { local: 600, imported: 650 },
+    straight_collar: { local: 650, imported: 700 },
+    straight_collar_lines: { local: 700, imported: 750 },
+    straight_collar_grains: { local: 0, imported: 800 },
+  };
+}
 
 function normalizePakPhone(raw) {
   const digits = String(raw ?? "").replace(/[^\d]/g, "");
@@ -392,22 +536,15 @@ function withTimeout(promise, timeoutMs, message) {
 }
 
 async function uploadFileToStorage({ file, path, timeoutMs = 120000 }) {
+  // If auth session is missing/expired, Storage SDK may hang on some browsers.
+  if (!auth?.currentUser) {
+    throw new Error("You are signed out. Please sign in again and retry upload.");
+  }
   const storageRef = ref(storage, path);
-  const task = uploadBytesResumable(storageRef, file);
-
+  // Basic upload only (more reliable on restricted networks/proxies).
+  // Note: this intentionally avoids resumable upload which can hang on some setups.
   const snapshot = await withTimeout(
-    new Promise((resolve, reject) => {
-      task.on(
-        "state_changed",
-        () => {},
-        (err) => {
-          const code = typeof err?.code === "string" ? err.code : "unknown";
-          const msg = typeof err?.message === "string" ? err.message : String(err ?? "");
-          reject(new Error(`Storage upload failed (${code}). ${msg}`));
-        },
-        () => resolve(task.snapshot),
-      );
-    }),
+    uploadBytes(storageRef, file),
     timeoutMs,
     "Upload timed out. Please try again (or upload smaller images).",
   );
@@ -850,7 +987,14 @@ export async function listInspirationGalleryItems(maxItems = 500) {
   })
     : [];
 
-  return [...galleryItems, ...productItems].sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+  // De-dupe: products uploaded through admin are also mirrored into inspiration_gallery
+  // with `productId` set. Prefer the inspiration_gallery document in that case.
+  const mirroredProductIds = new Set(
+    galleryItems.map((g) => String(g.productId ?? "").trim()).filter(Boolean),
+  );
+  const dedupedProducts = productItems.filter((p) => !mirroredProductIds.has(String(p.productId ?? "").trim()));
+
+  return [...galleryItems, ...dedupedProducts].sort((a, b) => b.updatedAtMs - a.updatedAtMs);
 }
 
 /**
@@ -1008,8 +1152,11 @@ export async function deleteInspirationGalleryItem(itemOrId, storagePath, option
 
 export async function uploadProduct(files, metadata = {}) {
   const list = Array.isArray(files) ? files.filter(Boolean) : files ? [files] : [];
-  if (!list.length) {
-    throw new Error("Please choose at least one image.");
+  const external = Array.isArray(metadata.externalImageUrls)
+    ? metadata.externalImageUrls.filter(Boolean).map((u) => String(u).trim()).filter(Boolean)
+    : [];
+  if (!list.length && !external.length) {
+    throw new Error("Please choose at least one image (file or link).");
   }
 
   const uploaded = [];
@@ -1018,6 +1165,15 @@ export async function uploadProduct(files, metadata = {}) {
     const { url, storagePath } = await uploadFileToStorage({ file, path, timeoutMs: 180000 });
     uploaded.push({ url, storagePath, name: file.name, type: file.type, size: file.size });
   }
+
+  const externalAsImages = external.map((url) => ({
+    url,
+    storagePath: "",
+    name: "",
+    type: "external",
+    size: 0,
+    external: true,
+  }));
 
   const payload = {
     title: metadata.title ?? list[0]?.name ?? "Untitled",
@@ -1035,9 +1191,13 @@ export async function uploadProduct(files, metadata = {}) {
     styleId: metadata.styleId ?? "",
     styleLabel: metadata.styleLabel ?? "",
     materialId: metadata.materialId ?? "",
-    imageUrls: uploaded.map((u) => u.url),
-    images: uploaded,
-    primaryImageUrl: uploaded[metadata.primaryImageIndex ?? 0]?.url ?? uploaded[0].url,
+    imageUrls: [...uploaded.map((u) => u.url), ...external],
+    images: [...uploaded, ...externalAsImages],
+    primaryImageUrl:
+      [...uploaded.map((u) => u.url), ...external][metadata.primaryImageIndex ?? 0] ??
+      uploaded[0]?.url ??
+      external[0] ??
+      "",
     status: "active",
     source: "admin_panel",
     createdAt: serverTimestamp(),
@@ -1537,4 +1697,75 @@ export async function revokeAdminAccount({ actorUid, targetUid }) {
     adminRevokedBy: actorUid,
     updatedAt: serverTimestamp(),
   });
+}
+
+function _defaultMaterialPricingPayload() {
+  return {
+    unitNote: "All dimensions are in feet (ft). Area is calculated as L × H in sq ft.",
+    baseInstallationFeePkr: 0,
+    lines: [
+      { id: "windows.upvc.single", label: "Windows · UPVC · Single glazing (legacy fallback)", pricePerSqft: 2800 },
+      { id: "windows.upvc.double", label: "Windows · UPVC · Double glazing (legacy fallback)", pricePerSqft: 3200 },
+      { id: "safety_grills.default", label: "Safety grills", pricePerSqft: 2160 },
+      { id: "main_gates.default", label: "Main gates", pricePerSqft: 2160 },
+      { id: "wardrobe_panels.aluminum", label: "Wardrobe & aluminum panels", pricePerSqft: 2160 },
+    ],
+    aluminumRates: defaultAluminumRates(),
+    aluminumColorAddons: defaultAluminumColorAddons(),
+    aluminumPanelHandleProfiles: defaultAluminumPanelHandleProfiles(),
+    glassPricing: defaultGlassPricing(),
+    upvcPricing: defaultUpvcPricing(),
+    meshZigzagHingedPkrSqft: 750,
+    updatedAt: serverTimestamp(),
+  };
+}
+
+export async function getMaterialPricing() {
+  const refDoc = doc(db, APP_CONFIG_COLLECTION, MATERIAL_PRICING_DOC_ID);
+  const snap = await getDoc(refDoc);
+  const defaults = _defaultMaterialPricingPayload();
+  if (!snap.exists()) {
+    const payload = defaults;
+    await setDoc(refDoc, payload, { merge: true });
+    return payload;
+  }
+  const data = snap.data() ?? {};
+  // Backward compatibility for earlier admin schema drafts.
+  const migrated = { ...data };
+  if (!migrated.aluminumRates && migrated.aluminumBrands) migrated.aluminumRates = migrated.aluminumBrands;
+  if (!migrated.aluminumPanelHandleProfiles && migrated.aluminumPanelPricing?.handleProfiles) {
+    migrated.aluminumPanelHandleProfiles = migrated.aluminumPanelPricing.handleProfiles;
+  }
+  const isEmptyObj = (v) => v && typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length;
+  const pickMap = (key) => (migrated[key] == null || isEmptyObj(migrated[key]) ? defaults[key] : migrated[key]);
+
+  // Merge with defaults, but protect against empty maps wiping defaults.
+  return {
+    ...defaults,
+    ...migrated,
+    aluminumRates: pickMap("aluminumRates"),
+    aluminumColorAddons: pickMap("aluminumColorAddons"),
+    glassPricing: pickMap("glassPricing"),
+    upvcPricing: pickMap("upvcPricing"),
+    aluminumPanelHandleProfiles: pickMap("aluminumPanelHandleProfiles"),
+  };
+}
+
+export async function saveMaterialPricing(payload) {
+  const refDoc = doc(db, APP_CONFIG_COLLECTION, MATERIAL_PRICING_DOC_ID);
+  const defaults = _defaultMaterialPricingPayload();
+  const incoming = payload ?? {};
+  const isEmptyObj = (v) => v && typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length;
+  const pickMap = (key) => (incoming[key] == null || isEmptyObj(incoming[key]) ? defaults[key] : incoming[key]);
+  const patch = {
+    ...defaults,
+    ...incoming,
+    aluminumRates: pickMap("aluminumRates"),
+    aluminumColorAddons: pickMap("aluminumColorAddons"),
+    glassPricing: pickMap("glassPricing"),
+    upvcPricing: pickMap("upvcPricing"),
+    aluminumPanelHandleProfiles: pickMap("aluminumPanelHandleProfiles"),
+    updatedAt: serverTimestamp(),
+  };
+  await setDoc(refDoc, patch, { merge: true });
 }

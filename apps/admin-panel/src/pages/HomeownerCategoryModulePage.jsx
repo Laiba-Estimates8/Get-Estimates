@@ -76,41 +76,22 @@ const WINDOW_TYPE_TAG_LABELS = {
   fixed_window: "Fixed",
 };
 
+// Aluminum Panel selections must mirror homeowner app selections used for tags.
 const ALU_HANDLE_PROFILES = [
   { id: "round_collar", label: "Round Collar" },
-  { id: "straight_grains", label: "Straight Collar with Grains" },
-  { id: "standard_local", label: "Standard (Local)" },
-  { id: "premium_imported", label: "Premium (Imported)" },
+  { id: "straight_collar", label: "Straight Collar" },
+  { id: "straight_collar_lines", label: "Straight Collar with lines" },
+  { id: "straight_collar_grains", label: "Straight Collar with Grains (imported)" },
 ];
 
-const ALU_PANEL_TYPES = [
-  { id: "hinged", label: "Hinged" },
-  { id: "slide", label: "Slide" },
-];
-
-const ALU_PANEL_COLORS_STANDARD = [
-  { id: "black", label: "Black" },
-  { id: "silver", label: "Silver" },
-  { id: "any_color", label: "Any color" },
-];
-
-const ALU_PANEL_COLORS_PREMIUM = [
-  { id: "gold", label: "Gold" },
-  { id: "rose_gold", label: "Rose Gold" },
-  { id: "black_texture", label: "Black (Texture)" },
-];
-
+// Aluminum panels: only 6mm glass applies; color is derived from the same glass tables.
+// Keep selection simplified to match requirements: Glass Color (Non Tampered / Tampered, 6mm).
 const ALU_GLASS_TYPES = [
-  { id: "tempered", label: "Tempered" },
-  { id: "non_tempered", label: "Non Tempered" },
+  { id: "non_tampered_6mm", label: "Non Tampered" },
+  { id: "tampered_6mm", label: "Tampered" },
 ];
 
-const ALU_GLASS_COLORS = [
-  { id: "white", label: "White" },
-  { id: "brown", label: "Brown" },
-  { id: "grey", label: "Grey" },
-  { id: "duck", label: "Duck" },
-];
+const ALU_GLASS_COLORS = [];
 
 function toggleKeyInList(list, key, setList) {
   if (list.includes(key)) {
@@ -199,6 +180,41 @@ function hex8ToRgbString(hex) {
 function hex8ToRgbaCss(hex) {
   const { r, g, b, a } = hexAlphaToRgba(hex);
   return `rgba(${r},${g},${b},${a})`;
+}
+
+async function compressImageFile(file, options = {}) {
+  const maxBytes = Number(options.maxBytes ?? 1_200_000); // ~1.2MB
+  const maxDim = Number(options.maxDim ?? 1600);
+  const quality = Number(options.quality ?? 0.82);
+  if (!(file instanceof File) || !file.type?.startsWith("image/")) return file;
+  if (file.size <= maxBytes) return file;
+
+  try {
+    const bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
+    const w = Math.max(1, Math.round(bitmap.width * scale));
+    const h = Math.max(1, Math.round(bitmap.height * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d");
+    if (!ctx) return file;
+    ctx.drawImage(bitmap, 0, 0, w, h);
+    bitmap.close?.();
+
+    const blob = await new Promise((resolve) => {
+      canvas.toBlob(
+        (b) => resolve(b),
+        "image/jpeg",
+        Math.min(0.92, Math.max(0.6, quality)),
+      );
+    });
+    if (!blob) return file;
+    const nameBase = String(file.name || "image").replace(/\.[^.]+$/, "");
+    return new File([blob], `${nameBase}.jpg`, { type: "image/jpeg" });
+  } catch {
+    return file;
+  }
 }
 
 /** Room badge background: 8-digit hex → rgba for reliable browser support. */
@@ -375,22 +391,16 @@ function HomeownerCategoryModulePage() {
   const [windowMaterials, setWindowMaterials] = useState(() => []);
   const [windowGlazing, setWindowGlazing] = useState(() => []);
   const [windowGeorgianBar, setWindowGeorgianBar] = useState("");
-  const [windowFrameWidths, setWindowFrameWidths] = useState(() => []);
-  const [windowFrameColors, setWindowFrameColors] = useState(() => []);
   const [windowGlassTypes, setWindowGlassTypes] = useState(() => []);
-  const [windowGlassThicknesses, setWindowGlassThicknesses] = useState(() => []);
-  const [windowGlassColors, setWindowGlassColors] = useState(() => []);
   const [windowPanelCount, setWindowPanelCount] = useState(0);
   const [aluPanelCount, setAluPanelCount] = useState(0);
   const [aluHandleProfiles, setAluHandleProfiles] = useState(() => []);
-  const [aluPanelTypes, setAluPanelTypes] = useState(() => []);
-  const [aluPanelColorsStd, setAluPanelColorsStd] = useState(() => []);
-  const [aluPanelColorsPrem, setAluPanelColorsPrem] = useState(() => []);
   const [aluGlassTypes, setAluGlassTypes] = useState(() => []);
-  const [aluGlassColors, setAluGlassColors] = useState(() => []);
   const [activeSpaceRoomId, setActiveSpaceRoomId] = useState("");
 
   const [productFiles, setProductFiles] = useState([]);
+  const [productImageUrls, setProductImageUrls] = useState(() => []);
+  const [productImageUrlInput, setProductImageUrlInput] = useState("");
   const [primaryImageIndex, setPrimaryImageIndex] = useState(0);
   const [previewIndex, setPreviewIndex] = useState(-1);
   const [previewZoom, setPreviewZoom] = useState(1);
@@ -453,11 +463,32 @@ function HomeownerCategoryModulePage() {
     }));
   }, [productFiles]);
 
+  const allImageThumbs = useMemo(() => {
+    const fromFiles = productFileUrls.map(({ file, url }) => ({ kind: "file", file, url }));
+    const fromLinks = (Array.isArray(productImageUrls) ? productImageUrls : [])
+      .filter(Boolean)
+      .map((url) => ({ kind: "url", url }));
+    return [...fromFiles, ...fromLinks];
+  }, [productFileUrls, productImageUrls]);
+
   useEffect(() => {
     return () => {
       productFileUrls.forEach((item) => URL.revokeObjectURL(item.url));
     };
   }, [productFileUrls]);
+
+  function addImageUrl() {
+    const raw = String(productImageUrlInput ?? "").trim();
+    if (!raw) return;
+    setProductImageUrls((prev) => [...new Set([...(Array.isArray(prev) ? prev : []), raw])]);
+    setProductImageUrlInput("");
+  }
+
+  function removeImageUrl(url) {
+    const raw = String(url ?? "").trim();
+    if (!raw) return;
+    setProductImageUrls((prev) => (Array.isArray(prev) ? prev.filter((u) => u !== raw) : []));
+  }
 
   async function load() {
     try {
@@ -508,19 +539,11 @@ function HomeownerCategoryModulePage() {
     setWindowMaterials([]);
     setWindowGlazing([]);
     setWindowGeorgianBar("");
-    setWindowFrameWidths([]);
-    setWindowFrameColors([]);
     setWindowGlassTypes([]);
-    setWindowGlassThicknesses([]);
-    setWindowGlassColors([]);
     setWindowPanelCount(0);
     setAluPanelCount(0);
     setAluHandleProfiles([]);
-    setAluPanelTypes([]);
-    setAluPanelColorsStd([]);
-    setAluPanelColorsPrem([]);
     setAluGlassTypes([]);
-    setAluGlassColors([]);
     setActiveSpaceRoomId("");
     setProductFiles([]);
     setPrimaryImageIndex(0);
@@ -548,9 +571,9 @@ function HomeownerCategoryModulePage() {
       setPreviewIndex(-1);
       return;
     }
-    setPrimaryImageIndex((current) => Math.min(current, productFiles.length - 1));
-    setPreviewIndex((current) => (current === -1 ? -1 : Math.min(current, productFiles.length - 1)));
-  }, [productFiles]);
+    setPrimaryImageIndex((current) => Math.min(current, allImageThumbs.length - 1));
+    setPreviewIndex((current) => (current === -1 ? -1 : Math.min(current, allImageThumbs.length - 1)));
+  }, [allImageThumbs]);
 
   const mainCategory = useMemo(() => {
     const list = data?.mainCategories ?? [];
@@ -867,13 +890,9 @@ function HomeownerCategoryModulePage() {
           `georgian_bar:${windowGeorgianBar.toLowerCase() === "yes" ? "yes" : "no"}`,
         );
       }
-      windowFrameWidths.forEach((w) => tags.push(w));
-      windowFrameColors.forEach((c) => tags.push(`Frame ${c}`));
       WINDOW_GLASS_TYPES.filter((g) => windowGlassTypes.includes(g.id)).forEach((g) =>
         tags.push(g.label),
       );
-      windowGlassThicknesses.forEach((t) => tags.push(t));
-      windowGlassColors.forEach((c) => tags.push(`Glass ${c}`));
       if (windowPanelCount >= 1) {
         tags.push(`Panels: ${windowPanelCount}`);
         tags.push(`window_panels:${windowPanelCount}`);
@@ -883,15 +902,7 @@ function HomeownerCategoryModulePage() {
       ALU_HANDLE_PROFILES.filter((h) => aluHandleProfiles.includes(h.id)).forEach((h) =>
         tags.push(h.label),
       );
-      ALU_PANEL_TYPES.filter((p) => aluPanelTypes.includes(p.id)).forEach((p) => tags.push(p.label));
-      ALU_PANEL_COLORS_STANDARD.filter((c) => aluPanelColorsStd.includes(c.id)).forEach((c) =>
-        tags.push(`Standard: ${c.label}`),
-      );
-      ALU_PANEL_COLORS_PREMIUM.filter((c) => aluPanelColorsPrem.includes(c.id)).forEach((c) =>
-        tags.push(`Premium: ${c.label}`),
-      );
       ALU_GLASS_TYPES.filter((g) => aluGlassTypes.includes(g.id)).forEach((g) => tags.push(g.label));
-      ALU_GLASS_COLORS.filter((c) => aluGlassColors.includes(c.id)).forEach((c) => tags.push(c.label));
       if (aluPanelCount >= 1) {
         tags.push(`Panels: ${aluPanelCount}`);
         tags.push(`alu_panels:${aluPanelCount}`);
@@ -915,20 +926,12 @@ function HomeownerCategoryModulePage() {
     windowMaterials,
     windowGlazing,
     windowGeorgianBar,
-    windowFrameWidths,
-    windowFrameColors,
     windowGlassTypes,
-    windowGlassThicknesses,
-    windowGlassColors,
     windowPanelCount,
     activeSubCategoryId,
     aluPanelCount,
     aluHandleProfiles,
-    aluPanelTypes,
-    aluPanelColorsStd,
-    aluPanelColorsPrem,
     aluGlassTypes,
-    aluGlassColors,
   ]);
 
   const combinedTags = useMemo(() => {
@@ -940,11 +943,7 @@ function HomeownerCategoryModulePage() {
       all.push("wardrobe_subcat:aluminum_panel");
       all.push("aluminum");
       aluHandleProfiles.forEach((id) => all.push(`alu_handle:${id}`));
-      aluPanelTypes.forEach((id) => all.push(`alu_panel_type:${id}`));
-      aluPanelColorsStd.forEach((id) => all.push(`alu_panel_std:${id}`));
-      aluPanelColorsPrem.forEach((id) => all.push(`alu_panel_prem:${id}`));
       aluGlassTypes.forEach((id) => all.push(`alu_glass_type:${id}`));
-      aluGlassColors.forEach((id) => all.push(`alu_glass_color:${id}`));
     }
     return [...new Set(all.map((t) => String(t ?? "").trim()).filter(Boolean))];
   }, [
@@ -954,11 +953,7 @@ function HomeownerCategoryModulePage() {
     activeSubCategory?.id,
     activeSubCategoryId,
     aluHandleProfiles,
-    aluPanelTypes,
-    aluPanelColorsStd,
-    aluPanelColorsPrem,
     aluGlassTypes,
-    aluGlassColors,
   ]);
 
   function addExtraTag() {
@@ -1028,24 +1023,8 @@ function HomeownerCategoryModulePage() {
         setError("Select Georgian bar (Yes or No) when Double Glaze is selected.");
         return;
       }
-      if (!windowFrameWidths.length) {
-        setError("Select at least one frame width.");
-        return;
-      }
-      if (!windowFrameColors.length) {
-        setError("Select at least one frame color.");
-        return;
-      }
       if (!windowGlassTypes.length) {
         setError("Select at least one glass type.");
-        return;
-      }
-      if (!windowGlassThicknesses.length) {
-        setError("Select at least one glass thickness.");
-        return;
-      }
-      if (!windowGlassColors.length) {
-        setError("Select at least one glass color.");
         return;
       }
       if (windowPanelCount < 1) {
@@ -1062,25 +1041,13 @@ function HomeownerCategoryModulePage() {
         setError("Select at least one handle profile.");
         return;
       }
-      if (!aluPanelTypes.length) {
-        setError("Select at least one panel type.");
-        return;
-      }
-      if (!aluPanelColorsStd.length && !aluPanelColorsPrem.length) {
-        setError("Select at least one panel color (Standard or Premium).");
-        return;
-      }
       if (!aluGlassTypes.length) {
         setError("Select at least one glass type.");
         return;
       }
-      if (!aluGlassColors.length) {
-        setError("Select at least one glass color.");
-        return;
-      }
     }
-    if (!productFiles.length) {
-      setError("Please choose at least one product image.");
+    if (!productFiles.length && !productImageUrls.length) {
+      setError("Please choose at least one product image or paste an image link.");
       return;
     }
     if (!productTitle.trim()) {
@@ -1098,7 +1065,10 @@ function HomeownerCategoryModulePage() {
       setUploading(true);
       setError("");
       setMessage("");
-      await uploadProduct(productFiles, {
+      setMessage("Optimizing images...");
+      const preparedFiles = await Promise.all(productFiles.map((f) => compressImageFile(f)));
+      setMessage("");
+      await uploadProduct(preparedFiles, {
         title: productTitle.trim(),
         price: priceNumber,
         tags: combinedTags,
@@ -1120,9 +1090,11 @@ function HomeownerCategoryModulePage() {
             : mainCategoryId === "wardrobe_panels" && activeSubCategoryId === "aluminum_panel"
               ? "aluminum"
               : "",
+        externalImageUrls: productImageUrls,
       });
       setMessage("Product uploaded.");
       setProductFiles([]);
+      setProductImageUrls([]);
       setPrimaryImageIndex(0);
       setProductTitle("");
       setProductPrice("");
@@ -1142,11 +1114,7 @@ function HomeownerCategoryModulePage() {
       if (mainCategoryId === "wardrobe_panels" && activeSubCategoryId === "aluminum_panel") {
         setAluPanelCount(0);
         setAluHandleProfiles([]);
-        setAluPanelTypes([]);
-        setAluPanelColorsStd([]);
-        setAluPanelColorsPrem([]);
         setAluGlassTypes([]);
-        setAluGlassColors([]);
       }
       if (editorRef.current) {
         editorRef.current.innerHTML = "";
@@ -1174,7 +1142,7 @@ function HomeownerCategoryModulePage() {
   function showNext() {
     setPreviewIndex((current) => {
       if (current === -1) return current;
-      if (current >= productFileUrls.length - 1) return current;
+      if (current >= allImageThumbs.length - 1) return current;
       return current + 1;
     });
     setPreviewZoom(1);
@@ -1206,7 +1174,7 @@ function HomeownerCategoryModulePage() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [previewIndex, productFileUrls.length]);
+  }, [previewIndex, allImageThumbs.length]);
 
   useEffect(() => {
     if (mainCategoryId !== "windows") return;
@@ -1247,12 +1215,17 @@ function HomeownerCategoryModulePage() {
           <article className="category-card">
             {mainCategoryId === "doors_gate" ? (
               <>
-                <div className="subcat-grid">
+                <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
                   {doorsGateButtons.map((item) => {
                     const isActive = item.id === activeSubCategoryId;
                     return (
                       <button
-                        className={isActive ? "subcat-btn active" : "subcat-btn"}
+                        className={[
+                          "flex items-center gap-3 rounded-xl border px-4 py-3 text-left text-sm font-semibold transition",
+                          isActive
+                            ? "border-transparent bg-[rgba(30,111,159,0.14)] text-[var(--admin-text)]"
+                            : "border-[var(--admin-border)] bg-white/80 text-[var(--admin-text)] hover:bg-[rgba(30,111,159,0.08)]",
+                        ].join(" ")}
                         type="button"
                         key={item.id}
                         onClick={() => {
@@ -1262,24 +1235,31 @@ function HomeownerCategoryModulePage() {
                         }}
                         aria-pressed={isActive}
                       >
-                    {item.iconImg ? (
-                      <span
-                        className="subcat-icon-mask"
-                        aria-hidden="true"
-                        style={{
-                          WebkitMaskImage: `url(${item.iconImg})`,
-                          maskImage: `url(${item.iconImg})`,
-                        }}
-                      />
-                    ) : item.iconSvg ? (
-                      <span
-                        className="subcat-icon-inline"
-                        aria-hidden="true"
-                        dangerouslySetInnerHTML={{ __html: normalizeInlineSvg(item.iconSvg) }}
-                      />
-                    ) : null}
-                    <span className="subcat-label">{item.label}</span>
-                  </button>
+                        {item.iconImg ? (
+                          <span
+                            className="h-6 w-6 shrink-0"
+                            aria-hidden="true"
+                            style={{
+                              background: "var(--admin-primary-gr)",
+                              WebkitMaskRepeat: "no-repeat",
+                              maskRepeat: "no-repeat",
+                              WebkitMaskPosition: "center",
+                              maskPosition: "center",
+                              WebkitMaskSize: "contain",
+                              maskSize: "contain",
+                              WebkitMaskImage: `url(${item.iconImg})`,
+                              maskImage: `url(${item.iconImg})`,
+                            }}
+                          />
+                        ) : item.iconSvg ? (
+                          <span
+                            className="h-6 w-6 shrink-0 text-[var(--admin-primary-gr-start)] [&_svg]:h-6 [&_svg]:w-6 [&_svg]:block [&_svg]:max-h-full [&_svg]:max-w-full"
+                            aria-hidden="true"
+                            dangerouslySetInnerHTML={{ __html: normalizeInlineSvg(item.iconSvg) }}
+                          />
+                        ) : null}
+                        <span className="min-w-0 truncate">{item.label}</span>
+                      </button>
                     );
                   })}
                 </div>
@@ -1565,10 +1545,44 @@ function HomeownerCategoryModulePage() {
                                       }}
                                     />
                                   </div>
+                                  <div style={{ marginTop: 10 }}>
+                                    <div className="muted small" style={{ fontWeight: 700, marginBottom: 6 }}>
+                                      Or paste image link
+                                    </div>
+                                    <div className="tag-row">
+                                      <input
+                                        type="url"
+                                        value={productImageUrlInput}
+                                        onChange={(e) => setProductImageUrlInput(e.target.value)}
+                                        placeholder="https://..."
+                                        onKeyDown={(e) => {
+                                          if (e.key === "Enter") {
+                                            e.preventDefault();
+                                            addImageUrl();
+                                          }
+                                        }}
+                                      />
+                                      <button type="button" className="btn btn-ghost" onClick={addImageUrl} disabled={uploading}>
+                                        Add link
+                                      </button>
+                                    </div>
+                                    {productImageUrls.length ? (
+                                      <div className="chip-row" aria-label="Image links">
+                                        {productImageUrls.map((u) => (
+                                          <span className="chip chip-custom" key={u}>
+                                            {u.length > 36 ? `${u.slice(0, 36)}…` : u}
+                                            <button type="button" className="chip-remove" onClick={() => removeImageUrl(u)} aria-label="Remove image link">
+                                              ×
+                                            </button>
+                                          </span>
+                                        ))}
+                                      </div>
+                                    ) : null}
+                                  </div>
                                   <div className="photo-thumbs">
-                                    {productFileUrls.map(({ file, url }, idx) => (
+                                    {allImageThumbs.map((item, idx) => (
                                       <button
-                                        key={`${file.name}-${idx}`}
+                                        key={`${item.kind}-${item.url}-${idx}`}
                                         type="button"
                                         className={idx === primaryImageIndex ? "thumb active" : "thumb"}
                                         onClick={() => {
@@ -1577,7 +1591,7 @@ function HomeownerCategoryModulePage() {
                                         }}
                                         title="Preview"
                                       >
-                                        <img src={url} alt={`Preview ${idx + 1}`} />
+                                        <img src={item.url} alt={`Preview ${idx + 1}`} />
                                       </button>
                                     ))}
                                   </div>
@@ -1740,7 +1754,7 @@ function HomeownerCategoryModulePage() {
                               </div>
                             </div>
 
-                            {previewIndex !== -1 && productFileUrls[previewIndex] ? (
+                            {previewIndex !== -1 && allImageThumbs[previewIndex] ? (
                               <div
                                 className="img-modal"
                                 role="dialog"
@@ -1765,7 +1779,7 @@ function HomeownerCategoryModulePage() {
                                         type="button"
                                         className="btn btn-ghost"
                                         onClick={showNext}
-                                        disabled={previewIndex >= productFileUrls.length - 1}
+                                        disabled={previewIndex >= allImageThumbs.length - 1}
                                       >
                                         Next
                                       </button>
@@ -1810,7 +1824,7 @@ function HomeownerCategoryModulePage() {
                                     <div className="img-modal-viewport" ref={previewViewportRef}>
                                       <img
                                         className="img-modal-img"
-                                        src={productFileUrls[previewIndex].url}
+                                        src={allImageThumbs[previewIndex].url}
                                         alt="Full preview"
                                         style={{ transform: `scale(${previewZoom})` }}
                                       />
@@ -2275,7 +2289,7 @@ function HomeownerCategoryModulePage() {
                             </div>
                           </div>
 
-                          {previewIndex !== -1 && productFileUrls[previewIndex] ? (
+                          {previewIndex !== -1 && allImageThumbs[previewIndex] ? (
                             <div
                               className="img-modal"
                               role="dialog"
@@ -2300,7 +2314,7 @@ function HomeownerCategoryModulePage() {
                                       type="button"
                                       className="btn btn-ghost"
                                       onClick={showNext}
-                                      disabled={previewIndex >= productFileUrls.length - 1}
+                                      disabled={previewIndex >= allImageThumbs.length - 1}
                                     >
                                       Next
                                     </button>
@@ -2344,7 +2358,7 @@ function HomeownerCategoryModulePage() {
                                   <div className="img-modal-viewport" ref={previewViewportRef}>
                                     <img
                                       className="img-modal-img"
-                                      src={productFileUrls[previewIndex].url}
+                                        src={allImageThumbs[previewIndex].url}
                                       alt="Full preview"
                                       style={{ transform: `scale(${previewZoom})` }}
                                     />
@@ -2453,46 +2467,6 @@ function HomeownerCategoryModulePage() {
                         ) : null}
 
                         <div className="window-config-group">
-                          <span className="uploader-label">Frame width</span>
-                          <div className="multi-opt-grid" role="group" aria-label="Frame width">
-                            {WINDOW_FRAME_WIDTHS.map((w) => (
-                              <button
-                                key={w}
-                                type="button"
-                                className={
-                                  windowFrameWidths.includes(w) ? "multi-opt active" : "multi-opt"
-                                }
-                                onClick={() =>
-                                  toggleLabelInList(windowFrameWidths, w, setWindowFrameWidths)
-                                }
-                              >
-                                {w}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="window-config-group">
-                          <span className="uploader-label">Frame color</span>
-                          <div className="multi-opt-grid" role="group" aria-label="Frame color">
-                            {WINDOW_PALETTE_COLORS.map((c) => (
-                              <button
-                                key={`frame-${c}`}
-                                type="button"
-                                className={
-                                  windowFrameColors.includes(c) ? "multi-opt active" : "multi-opt"
-                                }
-                                onClick={() =>
-                                  toggleLabelInList(windowFrameColors, c, setWindowFrameColors)
-                                }
-                              >
-                                {c}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="window-config-group">
                           <span className="uploader-label">Glass type</span>
                           <div className="multi-opt-grid" role="group" aria-label="Glass type">
                             {WINDOW_GLASS_TYPES.map((g) => (
@@ -2507,52 +2481,6 @@ function HomeownerCategoryModulePage() {
                                 }
                               >
                                 {g.label}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="window-config-group">
-                          <span className="uploader-label">Glass thickness</span>
-                          <div className="multi-opt-grid" role="group" aria-label="Glass thickness">
-                            {WINDOW_GLASS_THICKNESS_OPTS.map((t) => (
-                              <button
-                                key={t}
-                                type="button"
-                                className={
-                                  windowGlassThicknesses.includes(t)
-                                    ? "multi-opt active"
-                                    : "multi-opt"
-                                }
-                                onClick={() =>
-                                  toggleLabelInList(
-                                    windowGlassThicknesses,
-                                    t,
-                                    setWindowGlassThicknesses,
-                                  )
-                                }
-                              >
-                                {t}
-                              </button>
-                            ))}
-                          </div>
-                        </div>
-
-                        <div className="window-config-group">
-                          <span className="uploader-label">Glass color</span>
-                          <div className="multi-opt-grid" role="group" aria-label="Glass color">
-                            {WINDOW_PALETTE_COLORS.map((c) => (
-                              <button
-                                key={`glass-${c}`}
-                                type="button"
-                                className={
-                                  windowGlassColors.includes(c) ? "multi-opt active" : "multi-opt"
-                                }
-                                onClick={() =>
-                                  toggleLabelInList(windowGlassColors, c, setWindowGlassColors)
-                                }
-                              >
-                                {c}
                               </button>
                             ))}
                           </div>
@@ -3123,61 +3051,6 @@ function HomeownerCategoryModulePage() {
                               </div>
                             </div>
                             <div className="window-config-group">
-                              <span className="uploader-label">Panel type</span>
-                              <div className="multi-opt-grid" role="group" aria-label="Panel type">
-                                {ALU_PANEL_TYPES.map((p) => (
-                                  <button
-                                    key={p.id}
-                                    type="button"
-                                    className={
-                                      aluPanelTypes.includes(p.id) ? "multi-opt active" : "multi-opt"
-                                    }
-                                    onClick={() => toggleKeyInList(aluPanelTypes, p.id, setAluPanelTypes)}
-                                  >
-                                    {p.label}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                            <div className="window-config-group">
-                              <span className="uploader-label">Panel color · Standard</span>
-                              <div className="multi-opt-grid" role="group" aria-label="Standard panel colors">
-                                {ALU_PANEL_COLORS_STANDARD.map((c) => (
-                                  <button
-                                    key={c.id}
-                                    type="button"
-                                    className={
-                                      aluPanelColorsStd.includes(c.id) ? "multi-opt active" : "multi-opt"
-                                    }
-                                    onClick={() =>
-                                      toggleKeyInList(aluPanelColorsStd, c.id, setAluPanelColorsStd)
-                                    }
-                                  >
-                                    {c.label}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                            <div className="window-config-group">
-                              <span className="uploader-label">Panel color · Premium</span>
-                              <div className="multi-opt-grid" role="group" aria-label="Premium panel colors">
-                                {ALU_PANEL_COLORS_PREMIUM.map((c) => (
-                                  <button
-                                    key={c.id}
-                                    type="button"
-                                    className={
-                                      aluPanelColorsPrem.includes(c.id) ? "multi-opt active" : "multi-opt"
-                                    }
-                                    onClick={() =>
-                                      toggleKeyInList(aluPanelColorsPrem, c.id, setAluPanelColorsPrem)
-                                    }
-                                  >
-                                    {c.label}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                            <div className="window-config-group">
                               <span className="uploader-label">Glass type</span>
                               <div className="multi-opt-grid" role="group" aria-label="Glass type">
                                 {ALU_GLASS_TYPES.map((g) => (
@@ -3192,25 +3065,6 @@ function HomeownerCategoryModulePage() {
                                     }
                                   >
                                     {g.label}
-                                  </button>
-                                ))}
-                              </div>
-                            </div>
-                            <div className="window-config-group">
-                              <span className="uploader-label">Glass color</span>
-                              <div className="multi-opt-grid" role="group" aria-label="Glass color">
-                                {ALU_GLASS_COLORS.map((c) => (
-                                  <button
-                                    key={c.id}
-                                    type="button"
-                                    className={
-                                      aluGlassColors.includes(c.id) ? "multi-opt active" : "multi-opt"
-                                    }
-                                    onClick={() =>
-                                      toggleKeyInList(aluGlassColors, c.id, setAluGlassColors)
-                                    }
-                                  >
-                                    {c.label}
                                   </button>
                                 ))}
                               </div>

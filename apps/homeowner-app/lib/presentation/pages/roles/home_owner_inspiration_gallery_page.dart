@@ -77,8 +77,7 @@ class _HomeOwnerInspirationGalleryPageState
     return chips;
   }
 
-  static const _fallbackImageAsset =
-      'assets/images/home_owner_estimate_slide_a.png';
+  // Asset-based fallbacks removed — gallery should show only Firestore images.
 
   @override
   void didChangeDependencies() {
@@ -454,7 +453,7 @@ class _HomeOwnerInspirationGalleryPageState
               height: _computeCardHeight(doc.id),
               tag: _extractPrimaryTag(data, allTags),
               allTags: allTags,
-              imageAsset: _fallbackImageAsset,
+              imageAsset: '',
               imageUrl: imageUrl,
               category: (data['category'] ?? '').toString().trim(),
               categoryId: (data['categoryId'] ?? '').toString().trim(),
@@ -990,13 +989,19 @@ class _HomeOwnerInspirationGalleryPageState
         ? baseItems
         : baseItems.where((item) {
             if (_filterCategoryId.isNotEmpty &&
-                item.categoryId != _filterCategoryId) return false;
+                item.categoryId != _filterCategoryId) {
+              return false;
+            }
             if (_filterSubCategoryId.isNotEmpty &&
-                item.subCategoryId != _filterSubCategoryId) return false;
+                item.subCategoryId != _filterSubCategoryId) {
+              return false;
+            }
             if (_filterSelectedTags.isNotEmpty &&
                 !_filterSelectedTags.any(
                   (t) => item.allTags.contains(t) || item.tag == t,
-                )) return false;
+                )) {
+              return false;
+            }
             return true;
           }).toList();
 
@@ -1497,16 +1502,18 @@ class _GalleryCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.asset(item.imageAsset, fit: BoxFit.cover),
             if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
               Positioned.fill(
                 child: Image.network(
                   item.imageUrl!,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      Image.asset(item.imageAsset, fit: BoxFit.cover),
+                  errorBuilder: (context, error, stackTrace) => const ColoredBox(
+                    color: Color(0xFFE5E7EB),
+                  ),
                 ),
-              ),
+              )
+            else
+              const ColoredBox(color: Color(0xFFE5E7EB)),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

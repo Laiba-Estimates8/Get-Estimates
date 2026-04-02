@@ -1,3 +1,5 @@
+import 'package:app/core/home_owner/aluminum_company_options.dart';
+
 /// Centralized category definitions for Home Owner flows.
 class HomeOwnerCategoryItem {
   const HomeOwnerCategoryItem({
@@ -222,7 +224,13 @@ class HomeOwnerCategoryMap {
       'window_estimate': {
         'upvc': {
           'materialType': ['UPVC'],
-          'materialOrigin': ['Belgium', 'Germany', 'Turkey', 'India'],
+          'materialOrigin': [
+            'Belgium (Decqunike)',
+            'German (Veka)',
+            'Turkey (Wintech)',
+            'China',
+            'Pakistan',
+          ],
           'windowType': windowsSubCategories.map((e) => e.label).toList(),
           'mesh': ['Yes', 'No'],
           'panelsCount': {
@@ -236,13 +244,13 @@ class HomeOwnerCategoryMap {
           'georgianBar': ['Yes', 'No'],
           'frameWidth': ['60mm', '70mm', '80mm'],
           'frameColor': ['White', 'Black', 'Grey', 'Wooden'],
-          'glassType': ['Tempered', 'Laminated', 'Tinted'],
+          'glassType': ['Non Tampered', 'Tampered'],
           'glassColor': ['White', 'Black', 'Grey', 'Wooden'],
           'glassThickness': ['60mm', '50mm', '40mm'],
         },
         'aluminum': {
           'materialType': ['Aluminum'],
-          'company': ['Chawla', 'Prime', 'Alco'],
+          'company': [...kAluminumCompanyOptions],
           'windowType': windowsSubCategories.map((e) => e.label).toList(),
           'mesh': ['Yes', 'No'],
           'panelsCount': {
@@ -256,7 +264,7 @@ class HomeOwnerCategoryMap {
           'georgianBar': ['Yes', 'No'],
           'frameWidth': ['60mm', '70mm', '80mm'],
           'frameColor': ['White', 'Black', 'Grey', 'Wooden'],
-          'glassType': ['Tempered', 'Laminated', 'Tinted'],
+          'glassType': ['Non Tampered', 'Tampered'],
           'glassColor': ['White', 'Black', 'Grey', 'Wooden'],
           'glassThickness': ['60mm', '50mm', '40mm'],
           'gauge': {
@@ -289,25 +297,31 @@ class HomeOwnerCategoryMap {
         'windowEstimate': {
           'upvc': {
             'materialType': ['UPVC'],
-            'materialOrigin': ['Belgium', 'Germany', 'Turkey', 'India'],
+            'materialOrigin': [
+              'Belgium (Decqunike)',
+              'German (Veka)',
+              'Turkey (Wintech)',
+              'China',
+              'Pakistan',
+            ],
             'windowType': windowsSubCategories.map((e) => e.label).toList(),
             'mesh': ['Yes', 'No'],
             'glazing': ['Single Glaze', 'Double Glaze'],
             'frameWidth': ['60mm', '70mm', '80mm'],
             'frameColor': ['White', 'Black', 'Grey', 'Wooden'],
-            'glassType': ['Tempered', 'Laminated', 'Tinted'],
+            'glassType': ['Non Tampered', 'Tampered'],
             'glassColor': ['White', 'Black', 'Grey', 'Wooden'],
             'glassThickness': ['60mm', '50mm', '40mm'],
           },
           'aluminum': {
             'materialType': ['Aluminum'],
-            'company': ['Chawla', 'Prime', 'Alco'],
+            'company': [...kAluminumCompanyOptions],
             'windowType': windowsSubCategories.map((e) => e.label).toList(),
             'mesh': ['Yes', 'No'],
             'glazing': ['Single Glaze', 'Double Glaze'],
             'frameWidth': ['60mm', '70mm', '80mm'],
             'frameColor': ['White', 'Black', 'Grey', 'Wooden'],
-            'glassType': ['Tempered', 'Laminated', 'Tinted'],
+            'glassType': ['Non Tampered', 'Tampered'],
             'glassColor': ['White', 'Black', 'Grey', 'Wooden'],
             'glassThickness': ['60mm', '50mm', '40mm'],
             'gauge': ['0.9mm', '1.2mm', '1.6mm', '2.0mm'],

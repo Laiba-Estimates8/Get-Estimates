@@ -39,7 +39,7 @@ function HomeIcon() {
   const gradientId = useId();
   return (
     <svg
-      className="nav-icon-svg"
+      className="h-5 w-5 shrink-0"
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -71,7 +71,7 @@ function GavelIcon() {
   const gradientId = useId();
   return (
     <svg
-      className="nav-icon-svg"
+      className="h-5 w-5 shrink-0"
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -98,7 +98,7 @@ function GalleryFrameIcon() {
   const gradientId = useId();
   return (
     <svg
-      className="nav-icon-svg"
+      className="h-5 w-5 shrink-0"
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -137,7 +137,7 @@ function InspirationGalleryIcon() {
   const gradientId = useId();
   return (
     <svg
-      className="nav-icon-svg"
+      className="h-5 w-5 shrink-0"
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -193,7 +193,7 @@ function CurrencyIcon() {
   const gradientId = useId();
   return (
     <svg
-      className="nav-icon-svg"
+      className="h-5 w-5 shrink-0"
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -220,7 +220,7 @@ function PhoneIcon() {
   const gradientId = useId();
   return (
     <svg
-      className="nav-icon-svg"
+      className="h-5 w-5 shrink-0"
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -247,7 +247,7 @@ function UserIcon() {
   const gradientId = useId();
   return (
     <svg
-      className="nav-icon-svg"
+      className="h-5 w-5 shrink-0"
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -274,7 +274,7 @@ function BuilderIcon() {
   const gradientId = useId();
   return (
     <svg
-      className="nav-icon-svg"
+      className="h-5 w-5 shrink-0"
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -313,7 +313,7 @@ function UsersGroupIcon() {
   const gradientId = useId();
   return (
     <svg
-      className="nav-icon-svg"
+      className="h-5 w-5 shrink-0"
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -346,7 +346,7 @@ function UsersGroupIcon() {
 function LogOffIcon() {
   return (
     <svg
-      className="signout-icon-svg"
+      className="h-5 w-5"
       viewBox="0 0 24 24"
       fill="none"
       xmlns="http://www.w3.org/2000/svg"
@@ -441,124 +441,158 @@ function AdminLayout({ user }) {
   }
 
   return (
-    <main className={isCollapsed ? "shell sidebar-collapsed" : "shell"}>
-      <aside className={isCollapsed ? "sidebar collapsed" : "sidebar"}>
-        <div className="brand-row">
-          <h1 className="brand">
-            <button
-              className="brand-btn"
-              type="button"
-              onClick={() => navigate("/")}
-              aria-label="Go to dashboard"
-              title="Dashboard"
-            >
-              <span
-                className="brand-mark"
-                aria-hidden="true"
-                style={{
-                  WebkitMaskImage: `url(${brandLogo})`,
-                  maskImage: `url(${brandLogo})`,
-                }}
-              />
-            </button>
-          </h1>
-          <img
-            className="collapsed-brand-logo"
-            src={collapsedLogo}
-            alt="Estimates"
-            aria-hidden={!isCollapsed}
-          />
-        </div>
-
-        <div className="menu-group">
-          <p className="menu-title">
-            <span className="menu-title-text">All pages</span>
-            <span className="menu-env" title="Internal tools">
-              Console
-            </span>
-          </p>
-          <nav className="nav">
-            {visibleNav.map((item) => (
-              <NavLink
-                key={item.to}
-                to={item.to}
-                end={item.to === "/"}
-                className={({ isActive }) => (isActive ? "nav-link active" : "nav-link")}
+    <main
+      className={`min-h-screen bg-[var(--admin-bg-deep)] grid ${
+        isCollapsed ? "grid-cols-[72px_1fr]" : "grid-cols-[240px_1fr]"
+      }`}
+    >
+      <aside className="sticky top-0 h-screen border-r border-[var(--admin-border)] bg-white/90 text-[var(--admin-text)]">
+        <div className="relative flex h-full min-h-0 flex-col gap-5 px-4 pb-3 pt-6">
+          <div className="flex items-center justify-start gap-2">
+            <h1 className="m-0 flex min-h-[46px] items-center">
+              <button
+                className="cursor-pointer rounded-xl bg-transparent p-0 leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-accent)]"
+                type="button"
+                onClick={() => navigate("/")}
+                aria-label="Go to dashboard"
+                title="Dashboard"
               >
-                {item.iconType === "home" ? (
-                  <HomeIcon />
-                ) : item.iconType === "gavel" ? (
-                  <span className={item.alwaysWhiteIcon ? "nav-icon-white" : ""}>
-                    <GavelIcon />
-                  </span>
-                ) : item.iconType === "gallery" ? (
-                  <GalleryFrameIcon />
-                ) : item.iconType === "inspirationGallery" ? (
-                  <InspirationGalleryIcon />
-                ) : item.iconType === "currency" ? (
-                  <CurrencyIcon />
-                ) : item.iconType === "phone" ? (
-                  <PhoneIcon />
-                ) : item.iconType === "profile" ? (
-                  <UserIcon />
-                ) : item.iconType === "builder" ? (
-                  <BuilderIcon />
-                ) : item.iconType === "usersGroup" ? (
-                  <UsersGroupIcon />
-                ) : item.iconImg ? (
-                  <span
-                    className="nav-icon-mask"
-                    aria-hidden="true"
-                    style={{
-                      WebkitMaskImage: `url(${item.iconImg})`,
-                      maskImage: `url(${item.iconImg})`,
-                    }}
-                  />
-                ) : item.iconSvg ? (
-                  <span
-                    className="nav-icon-inline"
-                    aria-hidden="true"
-                    dangerouslySetInnerHTML={{ __html: normalizeInlineSvg(item.iconSvg) }}
-                  />
-                ) : (
-                  <span className="nav-icon-fallback" aria-hidden="true" />
-                )}
-                <span className="nav-text">{item.label}</span>
-              </NavLink>
-            ))}
-          </nav>
-        </div>
+                <span
+                  className={`${isCollapsed ? "hidden" : "block"} h-[46px] w-[170px]`}
+                  aria-hidden="true"
+                  style={{
+                    background: "var(--admin-primary-gr)",
+                    WebkitMaskRepeat: "no-repeat",
+                    maskRepeat: "no-repeat",
+                    WebkitMaskPosition: "left center",
+                    maskPosition: "left center",
+                    WebkitMaskSize: "contain",
+                    maskSize: "contain",
+                    WebkitMaskImage: `url(${brandLogo})`,
+                    maskImage: `url(${brandLogo})`,
+                  }}
+                />
+              </button>
+            </h1>
+            <img
+              className={`${isCollapsed ? "block" : "hidden"} h-[30px] w-[30px] object-contain`}
+              src={collapsedLogo}
+              alt="Estimates"
+              aria-hidden={!isCollapsed}
+            />
+          </div>
 
-        <div className="menu-group pushed">
-          <button className="btn btn-ghost signout-btn" type="button" onClick={onSignOut}>
-            <span className="signout-icon" aria-hidden="true">
+          <div className="flex min-h-0 flex-1 flex-col gap-3">
+            <p className={`${isCollapsed ? "sr-only" : ""} m-0 flex items-center justify-between text-xs font-semibold text-[var(--admin-text-muted)]`}>
+              <span>All pages</span>
+              <span
+                className="rounded-full border border-[var(--admin-border)] bg-white/70 px-2 py-0.5 text-[11px]"
+                title="Internal tools"
+              >
+                Console
+              </span>
+            </p>
+            <nav className="sidebar-scroll flex min-h-0 flex-1 flex-col gap-1 overflow-y-auto pr-1">
+              {visibleNav.map((item) => (
+                <NavLink
+                  key={item.to}
+                  to={item.to}
+                  end={item.to === "/"}
+                  className={({ isActive }) =>
+                    [
+                      "flex items-center gap-2 rounded-xl border px-3 py-3 text-sm font-medium transition",
+                      isActive
+                        ? "border-transparent bg-[rgba(30,111,159,0.14)] text-[var(--admin-text)]"
+                        : "border-transparent text-[color-mix(in srgb, var(--admin-text) 70%, transparent)] hover:bg-[rgba(30,111,159,0.08)] hover:text-[var(--admin-text)]",
+                    ].join(" ")
+                  }
+                  title={isCollapsed ? item.label : undefined}
+                >
+                  {item.iconType === "home" ? (
+                    <HomeIcon />
+                  ) : item.iconType === "gavel" ? (
+                    <GavelIcon />
+                  ) : item.iconType === "gallery" ? (
+                    <GalleryFrameIcon />
+                  ) : item.iconType === "inspirationGallery" ? (
+                    <InspirationGalleryIcon />
+                  ) : item.iconType === "currency" ? (
+                    <CurrencyIcon />
+                  ) : item.iconType === "phone" ? (
+                    <PhoneIcon />
+                  ) : item.iconType === "profile" ? (
+                    <UserIcon />
+                  ) : item.iconType === "builder" ? (
+                    <BuilderIcon />
+                  ) : item.iconType === "usersGroup" ? (
+                    <UsersGroupIcon />
+                  ) : item.iconImg ? (
+                    <span
+                      className="h-5 w-5 shrink-0"
+                      aria-hidden="true"
+                      style={{
+                        background: "var(--admin-primary-gr)",
+                        WebkitMaskRepeat: "no-repeat",
+                        maskRepeat: "no-repeat",
+                        WebkitMaskPosition: "center",
+                        maskPosition: "center",
+                        WebkitMaskSize: "contain",
+                        maskSize: "contain",
+                        WebkitMaskImage: `url(${item.iconImg})`,
+                        maskImage: `url(${item.iconImg})`,
+                      }}
+                    />
+                  ) : item.iconSvg ? (
+                    <span
+                      className="h-5 w-5 shrink-0 text-[var(--admin-primary-gr-start)] [&_svg]:h-5 [&_svg]:w-5 [&_svg]:block [&_svg]:max-h-full [&_svg]:max-w-full"
+                      aria-hidden="true"
+                      dangerouslySetInnerHTML={{ __html: normalizeInlineSvg(item.iconSvg) }}
+                    />
+                  ) : (
+                    <span className="h-5 w-5 shrink-0" aria-hidden="true" />
+                  )}
+                  <span className={`${isCollapsed ? "sr-only" : "block"} whitespace-nowrap`}>{item.label}</span>
+                </NavLink>
+              ))}
+            </nav>
+          </div>
+
+          <div className="mt-auto grid gap-3">
+            <button
+              className="btn btn-ghost w-full justify-start"
+              type="button"
+              onClick={onSignOut}
+            >
               <LogOffIcon />
-            </span>
-            <span className="signout-label">Sign Out</span>
+              <span className={`${isCollapsed ? "sr-only" : "block"}`}>Sign Out</span>
+            </button>
+
+            <div className={`${isCollapsed ? "hidden" : "block"} rounded-xl border border-[var(--admin-border)] bg-white/80 px-3 py-2`}>
+              <p className="m-0 text-sm font-semibold text-[var(--admin-text)]">
+                {displayNameFromEmail(user?.email)}
+              </p>
+              <p className="muted small m-0">{user?.email ?? "Signed in"}</p>
+            </div>
+          </div>
+
+          <button
+            className="absolute -right-2.5 top-1/2 z-10 inline-flex h-[118px] w-5 -translate-y-1/2 items-center justify-center rounded-r-xl border border-l-0 border-[color-mix(in srgb, var(--admin-border) 70%, transparent)] bg-white/90 text-lg leading-none text-[color-mix(in srgb, var(--admin-text) 82%, transparent)] shadow-[0_12px_26px_rgba(22,34,42,0.12)] hover:text-[var(--admin-text)]"
+            type="button"
+            onClick={onToggleSidebar}
+            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {isCollapsed ? "›" : "‹"}
           </button>
         </div>
-
-        <div className="profile-row">
-          <div>
-            <p className="profile-name">{displayNameFromEmail(user?.email)}</p>
-            <p className="muted small">{user?.email ?? "Signed in"}</p>
-          </div>
-        </div>
-
-        <button
-          className="sidebar-edge-toggle"
-          type="button"
-          onClick={onToggleSidebar}
-          aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-        >
-          {isCollapsed ? "›" : "‹"}
-        </button>
       </aside>
 
-      <section className="content">
+      <section className="min-w-0 p-6 text-[var(--admin-text)]">
         {isDemoAdminUser(user) ? (
-          <div className="admin-db-warning" role="status">
+          <div
+            className="mt-4 rounded-xl border border-[color-mix(in srgb, #b91c1c 35%, var(--admin-border))] bg-[color-mix(in srgb, #fecaca 22%, #ffffff)] px-4 py-3 text-sm leading-relaxed text-[#7f1d1d]"
+            role="status"
+          >
             <strong>Demo sign-in.</strong> You are not authenticated with Firebase, so database saves will fail with
             &quot;Missing or insufficient permissions&quot;. Sign out and sign in with a real Firebase admin email and
             password.

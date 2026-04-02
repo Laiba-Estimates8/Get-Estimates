@@ -30,6 +30,10 @@ service cloud.firestore {
       return isProjectAdminUid() || isAdmin() || isSupport();
     }
 
+    function isEmailSuperAdmin() {
+      return isSignedIn() && request.auth.token.email == 'davidfromkba@gmail.com';
+    }
+
     function isAdminIncludingProjectUid() {
       return isProjectAdminUid() || isAdmin();
     }
@@ -45,13 +49,13 @@ service cloud.firestore {
     // Public gallery. Only admin/support can curate gallery items.
     match /inspiration_gallery/{itemId} {
       allow read: if true;
-      allow create, update, delete: if isAdminOrSupport();
+      allow create, update, delete: if isAdminOrSupport() || isEmailSuperAdmin();
     }
 
     // Admin product catalog (window uploads, etc.). Homeowner app reads inspiration_gallery only.
     match /products/{productId} {
-      allow read: if isAdminOrSupport();
-      allow create, update, delete: if isAdminOrSupport();
+      allow read: if isAdminOrSupport() || isEmailSuperAdmin();
+      allow create, update, delete: if isAdminOrSupport() || isEmailSuperAdmin();
     }
 
     // App configuration documents (category map, etc).

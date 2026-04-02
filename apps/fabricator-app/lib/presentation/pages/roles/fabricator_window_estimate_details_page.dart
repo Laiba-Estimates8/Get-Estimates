@@ -5,6 +5,17 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+const _kWindowGlassTypes = ['Non Tampered', 'Tampered'];
+
+String _normalizeWindowGlassType(String raw) {
+  final s = raw.trim();
+  if (_kWindowGlassTypes.contains(s)) return s;
+  final lower = s.toLowerCase();
+  if (lower.contains('non') && lower.contains('tamper')) return 'Non Tampered';
+  if (lower.contains('tamper') || lower == 'tempered') return 'Tampered';
+  return 'Non Tampered';
+}
+
 class FabricatorWindowEstimateDetailsPage extends StatefulWidget {
   const FabricatorWindowEstimateDetailsPage({super.key});
 
@@ -33,7 +44,7 @@ class _FabricatorWindowEstimateDetailsPageState
   final _heightController = TextEditingController(text: '0ft');
 
   String _selectedFrameWidth = '60mm';
-  String _selectedGlassType = 'Tempered';
+  String _selectedGlassType = 'Non Tampered';
   String _selectedGlassThickness = '60mm';
   String _selectedGauge = '2.5mm';
 
@@ -43,7 +54,7 @@ class _FabricatorWindowEstimateDetailsPageState
   late List<_WindowEstimateDraft> _windowDrafts;
 
   static const _frameWidths = ['60mm', '70mm', '80mm'];
-  static const _glassTypes = ['Tempered', 'Laminated', 'Tinted'];
+  static const _glassTypes = _kWindowGlassTypes;
   static const _glassThicknesses = ['60mm', '50mm', '40mm'];
 
   @override
@@ -115,7 +126,7 @@ class _FabricatorWindowEstimateDetailsPageState
     _selectedFrameColorIndex = draft.frameColorIndex;
     _selectedGlassColorIndex = draft.glassColorIndex;
     _selectedFrameWidth = draft.frameWidth;
-    _selectedGlassType = draft.glassType;
+    _selectedGlassType = _normalizeWindowGlassType(draft.glassType);
     _selectedGlassThickness = draft.glassThickness;
     _selectedGauge = _selectedMaterial == 'Aluminum' ? draft.gauge : '2.5mm';
     _syncSelectedGaugeForGlazing();
@@ -150,12 +161,13 @@ class _FabricatorWindowEstimateDetailsPageState
   void _syncSelectedGaugeForGlazing() {
     if (_selectedMaterial != 'Aluminum') {
       _selectedGauge = '2.5mm';
-      return;
+    } else {
+      final validOptions = _aluminumGaugeOptionsForSelectedGlaze;
+      if (!validOptions.contains(_selectedGauge)) {
+        _selectedGauge = validOptions.first;
+      }
     }
-    final validOptions = _aluminumGaugeOptionsForSelectedGlaze;
-    if (!validOptions.contains(_selectedGauge)) {
-      _selectedGauge = validOptions.first;
-    }
+    _selectedGlassType = _normalizeWindowGlassType(_selectedGlassType);
   }
 
   void _onWindowNameChanged() {
@@ -524,7 +536,7 @@ class _FabricatorWindowEstimateDetailsPageState
               ),
             ],
           ),
-          if (!isAluminumSelected && _selectedGlazingIndex == 1) ...[
+          if (_selectedGlazingIndex == 1) ...[
             SizedBox(height: data.sy(16)),
             Row(
               children: [
@@ -592,7 +604,7 @@ class _FabricatorWindowEstimateDetailsPageState
               ),
             ),
           ],
-          if (isAluminumSelected || _selectedGlazingIndex != 1) ...[
+          if (_selectedGlazingIndex != 1) ...[
             SizedBox(height: data.sy(12)),
             Container(
               width: double.infinity,
@@ -657,7 +669,7 @@ class _FabricatorWindowEstimateDetailsPageState
           SizedBox(height: data.sy(16)),
           _label(data, 'Glass Type'),
           SizedBox(height: data.sy(8)),
-          _plainUnderlineSelect(data, _selectedGlassType, _glassTypes, (value) {
+          _selectField(data, _selectedGlassType, _glassTypes, (value) {
             if (value == null) return;
             _updateActiveDraft(() => _selectedGlassType = value);
           }),
@@ -923,59 +935,6 @@ class _FabricatorWindowEstimateDetailsPageState
     );
   }
 
-  Widget _plainUnderlineSelect(
-    ResponsivePageData data,
-    String value,
-    List<String> options,
-    ValueChanged<String?> onChanged,
-  ) {
-    final dropdownTheme = Theme.of(context).copyWith(
-      canvasColor: Colors.white,
-      highlightColor: const Color(0xFFEFF4F1),
-      splashColor: Colors.transparent,
-      hoverColor: const Color(0xFFF5F7F6),
-      focusColor: const Color(0xFFEFF4F1),
-    );
-    return Theme(
-      data: dropdownTheme,
-      child: DropdownButtonFormField<String>(
-        initialValue: value,
-        onChanged: (newValue) {
-          onChanged(newValue);
-          _persistActiveDraftFromInputs();
-        },
-        icon: const Icon(
-          Icons.keyboard_arrow_down_rounded,
-          color: Color(0xFF1F1F39),
-        ),
-        borderRadius: BorderRadius.circular(data.sr(12)),
-        dropdownColor: Colors.white,
-        style: TextStyle(
-          color: const Color(0xFF646464),
-          fontSize: data.sp(14).clamp(13.0, 14.0),
-        ),
-        decoration: const InputDecoration(
-          isDense: true,
-          border: UnderlineInputBorder(
-            borderSide: BorderSide(color: Color(0xFFD7D7D7)),
-          ),
-          enabledBorder: UnderlineInputBorder(
-            borderSide: BorderSide(color: Color(0xFFD7D7D7)),
-          ),
-          focusedBorder: UnderlineInputBorder(
-            borderSide: BorderSide(color: Color(0xFF4A5565)),
-          ),
-        ),
-        items: options
-            .map(
-              (item) =>
-                  DropdownMenuItem<String>(value: item, child: Text(item)),
-            )
-            .toList(),
-      ),
-    );
-  }
-
   Widget _glazingTile(
     ResponsivePageData data,
     int index,
@@ -1065,7 +1024,7 @@ class _WindowEstimateDraft {
       georgianBarDesignIndex: null,
       frameWidth: '60mm',
       frameColorIndex: 0,
-      glassType: 'Tempered',
+      glassType: 'Non Tampered',
       glassColorIndex: 0,
       glassThickness: '60mm',
       gauge: '2.5mm',
@@ -1091,7 +1050,9 @@ class _WindowEstimateDraft {
       frameColorIndex: (json['frame_color_index'] is int)
           ? json['frame_color_index'] as int
           : defaults.frameColorIndex,
-      glassType: (json['glass_type'] ?? defaults.glassType).toString(),
+      glassType: _normalizeWindowGlassType(
+        (json['glass_type'] ?? defaults.glassType).toString(),
+      ),
       glassColorIndex: (json['glass_color_index'] is int)
           ? json['glass_color_index'] as int
           : defaults.glassColorIndex,
