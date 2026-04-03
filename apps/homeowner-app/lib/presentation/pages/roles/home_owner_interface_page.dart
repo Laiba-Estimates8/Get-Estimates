@@ -1,12 +1,10 @@
 import 'dart:async';
-import 'dart:convert';
 import 'dart:math';
 import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/pages/roles/home_owner_hero_bg_base64.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
@@ -668,7 +666,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
           left: 0,
           right: 0,
           bottom: 0,
-          height: radius,
+          height: radius + 2, // Slight extra height to hide any gap
           child: Container(
             decoration: BoxDecoration(
               color: Colors.white,
@@ -751,9 +749,10 @@ class _HeroSection extends StatelessWidget {
 
     return Container(
       height: heroHeight,
-      decoration: BoxDecoration(
+      decoration: const BoxDecoration(
+        color: Color(0xFF4C8F70),
         image: DecorationImage(
-          image: MemoryImage(base64Decode(homeOwnerHeroBgBase64)),
+          image: AssetImage('assets/images/home_owner_hero_bg.jpg'),
           fit: BoxFit.cover,
         ),
       ),

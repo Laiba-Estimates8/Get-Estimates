@@ -79,6 +79,7 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/home_owner_hero_bg.jpg
 
   fonts:
     - family: Poppins

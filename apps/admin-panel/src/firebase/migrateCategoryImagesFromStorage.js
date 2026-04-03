@@ -27,11 +27,13 @@ export function parseFirebaseStoragePathFromDownloadUrl(url) {
   }
 }
 
-async function blobToFile(blob, name = "image") {
-  const b = blob instanceof Blob ? blob : new Blob();
-  const type = b.type && b.type.startsWith("image/") ? b.type : "image/jpeg";
+function blobToFile(blob, name = "image") {
+  if (!(blob instanceof Blob)) {
+    throw new TypeError("Expected Blob");
+  }
+  const type = blob.type && blob.type.startsWith("image/") ? blob.type : "image/jpeg";
   const safeName = /\.[a-z0-9]+$/i.test(name) ? name : `${name}.jpg`;
-  return new File([b], safeName, { type });
+  return new File([blob], safeName, { type });
 }
 
 /**
