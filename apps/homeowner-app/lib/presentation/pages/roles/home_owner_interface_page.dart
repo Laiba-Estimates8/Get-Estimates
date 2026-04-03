@@ -1,10 +1,12 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/pages/roles/home_owner_hero_bg_base64.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
@@ -749,9 +751,9 @@ class _HeroSection extends StatelessWidget {
 
     return Container(
       height: heroHeight,
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         image: DecorationImage(
-          image: AssetImage('assets/images/home_owner_hero_bg.jpg'),
+          image: MemoryImage(base64Decode(homeOwnerHeroBgBase64)),
           fit: BoxFit.cover,
         ),
       ),
