@@ -750,10 +750,9 @@ class _HeroSection extends StatelessWidget {
     return Container(
       height: heroHeight,
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+        image: DecorationImage(
+          image: AssetImage('assets/images/home_owner_hero_bg.jpg'),
+          fit: BoxFit.cover,
         ),
       ),
       child: Stack(
