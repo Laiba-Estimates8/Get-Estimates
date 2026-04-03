@@ -796,6 +796,26 @@ export async function getHomeownerCategoriesAdminView() {
   };
 }
 
+const CATEGORIES_COLLECTION = "categories";
+
+/**
+ * Persists a compressed image (typically a data URL string) on `categories/{categoryId}`.
+ * Uses setDoc(merge) so the document is created if missing (same fields as a partial updateDoc).
+ */
+export async function updateCategoryImageCode(categoryId, imageCode) {
+  const id = String(categoryId ?? "").trim();
+  if (!id) throw new Error("categoryId is required.");
+  const ref = doc(db, CATEGORIES_COLLECTION, id);
+  await setDoc(
+    ref,
+    {
+      imageCode: String(imageCode ?? ""),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+}
+
 /**
  * All tag strings surfaced in the homeowner admin (gallery tag pickers, custom tags, category/subcategory labels).
  * Used e.g. for Inspiration Gallery filter dropdowns.

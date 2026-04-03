@@ -15,6 +15,7 @@ import SupportPage from "./pages/SupportPage";
 import FabricatorPage from "./pages/FabricatorPage";
 import RegisteredUsersPage from "./pages/RegisteredUsersPage";
 import UsersPage from "./pages/UsersPage";
+import CategoryImageMigrationPage from "./pages/CategoryImageMigrationPage";
 
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
 
@@ -68,6 +69,16 @@ function App() {
         <Route
           path="users"
           element={user?.uid === PROJECT_OWNER_UID ? <UsersPage /> : <Navigate to="/" replace />}
+        />
+        <Route
+          path="tools/category-image-migration"
+          element={
+            user?.uid === PROJECT_OWNER_UID ? (
+              <CategoryImageMigrationPage />
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
         />
         <Route path="registered-users" element={<RegisteredUsersPage />} />
         <Route path="homeowner/:categoryId" element={<HomeownerCategoryModulePage />} />

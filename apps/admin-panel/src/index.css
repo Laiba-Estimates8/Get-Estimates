@@ -365,8 +365,46 @@
     color: var(--admin-text);
   }
 
+  .opt-upload-picture {
+    @apply absolute left-2 top-2 z-[5] inline-flex h-8 min-w-8 items-center justify-center rounded-lg border text-xs font-semibold shadow-md transition;
+    border-color: var(--admin-border);
+    background: rgba(255, 255, 255, 0.94);
+    color: var(--admin-text);
+  }
+
+  .opt-upload-picture:hover:not(:disabled) {
+    background: rgba(30, 111, 159, 0.08);
+  }
+
+  .opt-upload-picture:disabled {
+    @apply cursor-not-allowed opacity-70;
+  }
+
+  .opt-upload-picture-glyph {
+    @apply leading-none;
+  }
+
   .opt-edit:hover {
     background: rgba(30, 111, 159, 0.08);
+  }
+
+  .opt-upload-picture {
+    @apply absolute left-2 top-2 z-[5] inline-flex h-8 w-8 items-center justify-center rounded-lg border text-sm font-semibold leading-none shadow-md transition;
+    border-color: var(--admin-border);
+    background: rgba(255, 255, 255, 0.94);
+    color: var(--admin-accent-strong);
+  }
+
+  .opt-upload-picture:hover:not(:disabled) {
+    background: rgba(30, 111, 159, 0.1);
+  }
+
+  .opt-upload-picture:disabled {
+    @apply cursor-not-allowed opacity-70;
+  }
+
+  .opt-upload-picture-glyph {
+    @apply block translate-y-px;
   }
 
   .opt-edit-glyph,

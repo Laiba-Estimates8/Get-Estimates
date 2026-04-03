@@ -4,10 +4,13 @@ import {
   addHomeownerSubCategoryOption,
   getHomeownerCategoriesAdminView,
   removeHomeownerSubCategoryOption,
+  updateCategoryImageCode,
   updateHomeownerSubCategoryOption,
   uploadAdminOptionImage,
   uploadProduct,
 } from "../firebase/services";
+import CategoryStylePictureUpload from "../components/CategoryStylePictureUpload.jsx";
+import { fileToBase64DataUrl } from "../utils/categoryImageUpload.js";
 import mainGateIconPng from "../../../../assets/images/home_owner_main_gate_icon.png";
 import entranceDoorIconSvg from "../../../../assets/images/home_owner_entrance_door_icon.svg?raw";
 import roomDoorIconSvg from "../../../../assets/images/home_owner_room_door_icon.svg?raw";
@@ -409,6 +412,8 @@ function HomeownerCategoryModulePage() {
   const [productExtraTags, setProductExtraTags] = useState([]);
   const [productExtraTagInput, setProductExtraTagInput] = useState("");
   const [uploading, setUploading] = useState(false);
+  /** Firestore `categories/{id}` picture upload in progress (leaf category doc id). */
+  const [categoryImageUploadingId, setCategoryImageUploadingId] = useState(null);
   const editorRef = useRef(null);
   const previewStageRef = useRef(null);
   const previewViewportRef = useRef(null);
@@ -500,6 +505,42 @@ function HomeownerCategoryModulePage() {
       setError(err instanceof Error ? err.message : "Failed to load category");
     } finally {
       setLoading(false);
+    }
+  }
+
+  /** Stable id for `categories/{categoryId}` — leaf style row (Main Gate · Straight · Modern, etc.). */
+  function buildLeafCategoryFirestoreId(styleId) {
+    const sid = String(styleId ?? "").trim();
+    if (!sid) return "";
+    const parts = [mainCategoryId, activeSubCategoryId];
+    const needsElevation =
+      mainCategoryId === "safety_grills" ||
+      (mainCategoryId === "doors_gate" && activeSubCategoryId !== "room_door");
+    if (needsElevation) parts.push(activeFrontElevationId);
+    parts.push(sid);
+    return parts.filter(Boolean).join("__");
+  }
+
+  function subCategoryGridDocId(subId) {
+    return [mainCategoryId, String(subId ?? "").trim()].filter(Boolean).join("__");
+  }
+
+  async function handleCategoryUpload(event, categoryId) {
+    const id = String(categoryId ?? "").trim();
+    const file = event.target.files?.[0];
+    if (event.target) event.target.value = "";
+    if (!file || !id) return;
+    try {
+      setCategoryImageUploadingId(id);
+      setError("");
+      setMessage("");
+      const imageCode = await fileToBase64DataUrl(file);
+      await updateCategoryImageCode(id, imageCode);
+      setMessage("Picture saved.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Failed to save picture");
+    } finally {
+      setCategoryImageUploadingId(null);
     }
   }
 
@@ -1486,7 +1527,9 @@ function HomeownerCategoryModulePage() {
                         </div>
 
                         <div className="gate-style-grid">
-                          {mainGateStyles.map((style) => (
+                          {mainGateStyles.map((style) => {
+                            const categoryDocId = buildLeafCategoryFirestoreId(style.id);
+                            return (
                             <div className="opt-wrap" key={style.id}>
                               <button
                                 className={
@@ -1520,23 +1563,32 @@ function HomeownerCategoryModulePage() {
                                 <span className="gate-style-label">{style.label}</span>
                               </button>
                               {removeBucketKey === "" ? (
-                                <button
-                                  type="button"
-                                  className="opt-edit"
-                                  title="Edit"
-                                  onClick={() =>
-                                    openEditModal({
-                                      bucketKey: "safety_grills_styles",
-                                      optionId: style.id,
-                                      optionLabel: style.label,
-                                    })
-                                  }
-                                >
-                                  <span className="opt-edit-glyph" aria-hidden>✎</span>
-                                </button>
+                                <>
+                                  <button
+                                    type="button"
+                                    className="opt-edit"
+                                    title="Edit"
+                                    onClick={() =>
+                                      openEditModal({
+                                        bucketKey: "safety_grills_styles",
+                                        optionId: style.id,
+                                        optionLabel: style.label,
+                                      })
+                                    }
+                                  >
+                                    <span className="opt-edit-glyph" aria-hidden>✎</span>
+                                  </button>
+                                  <CategoryStylePictureUpload
+                                    categoryDocId={categoryDocId}
+                                    uploading={categoryImageUploadingId === categoryDocId}
+                                    disabled={false}
+                                    onUpload={handleCategoryUpload}
+                                  />
+                                </>
                               ) : null}
                             </div>
-                          ))}
+                            );
+                          })}
                         </div>
 
                       {activeStyle ? (
@@ -1983,7 +2035,9 @@ function HomeownerCategoryModulePage() {
                       </div>
 
                       <div className="gate-style-grid">
-                        {mainGateStyles.map((style) => (
+                        {mainGateStyles.map((style) => {
+                          const categoryDocId = buildLeafCategoryFirestoreId(style.id);
+                          return (
                           <div className="opt-wrap" key={style.id}>
                             <button
                               className={
@@ -2017,23 +2071,32 @@ function HomeownerCategoryModulePage() {
                               <span className="gate-style-label">{style.label}</span>
                             </button>
                             {removeBucketKey === "" ? (
-                              <button
-                                type="button"
-                                className="opt-edit"
-                                title="Edit"
-                                onClick={() =>
-                                  openEditModal({
-                                    bucketKey: "safety_grills_styles",
-                                    optionId: style.id,
-                                    optionLabel: style.label,
-                                  })
-                                }
-                              >
-                                <span className="opt-edit-glyph" aria-hidden>✎</span>
-                              </button>
+                              <>
+                                <button
+                                  type="button"
+                                  className="opt-edit"
+                                  title="Edit"
+                                  onClick={() =>
+                                    openEditModal({
+                                      bucketKey: "safety_grills_styles",
+                                      optionId: style.id,
+                                      optionLabel: style.label,
+                                    })
+                                  }
+                                >
+                                  <span className="opt-edit-glyph" aria-hidden>✎</span>
+                                </button>
+                                <CategoryStylePictureUpload
+                                  categoryDocId={categoryDocId}
+                                  uploading={categoryImageUploadingId === categoryDocId}
+                                  disabled={false}
+                                  onUpload={handleCategoryUpload}
+                                />
+                              </>
                             ) : null}
                           </div>
-                        ))}
+                          );
+                        })}
                       </div>
 
                       {activeStyle ? (
@@ -2909,7 +2972,9 @@ function HomeownerCategoryModulePage() {
                               </p>
                             </div>
                           ) : null}
-                          {wardrobeStyles.map((style) => (
+                          {wardrobeStyles.map((style) => {
+                            const categoryDocId = buildLeafCategoryFirestoreId(style.id);
+                            return (
                             <div className="opt-wrap" key={style.id}>
                               <button
                                 className={
@@ -2943,23 +3008,32 @@ function HomeownerCategoryModulePage() {
                                 <span className="gate-style-label">{style.label}</span>
                               </button>
                               {removeBucketKey === "" ? (
-                                <button
-                                  type="button"
-                                  className="opt-edit"
-                                  title="Edit"
-                                  onClick={() =>
-                                    openEditModal({
-                                      bucketKey: "safety_grills_styles",
-                                      optionId: style.id,
-                                      optionLabel: style.label,
-                                    })
-                                  }
-                                >
-                                  <span className="opt-edit-glyph" aria-hidden>✎</span>
-                                </button>
+                                <>
+                                  <button
+                                    type="button"
+                                    className="opt-edit"
+                                    title="Edit"
+                                    onClick={() =>
+                                      openEditModal({
+                                        bucketKey: "safety_grills_styles",
+                                        optionId: style.id,
+                                        optionLabel: style.label,
+                                      })
+                                    }
+                                  >
+                                    <span className="opt-edit-glyph" aria-hidden>✎</span>
+                                  </button>
+                                  <CategoryStylePictureUpload
+                                    categoryDocId={categoryDocId}
+                                    uploading={categoryImageUploadingId === categoryDocId}
+                                    disabled={false}
+                                    onUpload={handleCategoryUpload}
+                                  />
+                                </>
                               ) : null}
                             </div>
-                          ))}
+                            );
+                          })}
                         </div>
                       </div>
                     ) : null}
@@ -4099,12 +4173,26 @@ function HomeownerCategoryModulePage() {
                   </div>
                   <span className="pill neutral">{subCategories.length} sub</span>
                 </div>
-                <div className="chip-row">
-                  {subCategories.map((sub) => (
-                    <span className="chip" key={sub.id} title={sub.id}>
-                      {sub.label}
-                    </span>
-                  ))}
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {subCategories.map((sub) => {
+                    const docId = subCategoryGridDocId(sub.id);
+                    return (
+                      <div
+                        key={sub.id}
+                        className="relative flex flex-col gap-2 rounded-xl border border-[var(--admin-border)] bg-white/90 p-3 pr-4"
+                        title={sub.id}
+                      >
+                        <span className="font-semibold text-[var(--admin-text)]">{sub.label}</span>
+                        <CategoryStylePictureUpload
+                          categoryDocId={docId}
+                          uploading={categoryImageUploadingId === docId}
+                          disabled={false}
+                          onUpload={handleCategoryUpload}
+                          layout="inline"
+                        />
+                      </div>
+                    );
+                  })}
                 </div>
               </>
             ) : (

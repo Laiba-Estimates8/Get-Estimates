@@ -1133,6 +1133,20 @@ class _TabChip extends StatelessWidget {
           gradient: selected ? AppColors.primaryGrGradient : null,
           borderRadius: BorderRadius.circular(data.sr(16)),
           border: selected ? null : Border.all(color: const Color(0xFFE0E3E1)),
+          boxShadow: [
+            if (!selected)
+              const BoxShadow(
+                color: Color(0x14000000),
+                blurRadius: 10,
+                offset: Offset(0, 4),
+              ),
+            if (selected)
+              BoxShadow(
+                color: AppColors.primaryGrStart.withValues(alpha: 0.3),
+                blurRadius: 12,
+                offset: const Offset(0, 6),
+              ),
+          ],
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
