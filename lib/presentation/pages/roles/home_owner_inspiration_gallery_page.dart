@@ -52,9 +52,7 @@ class _HomeOwnerInspirationGalleryPageState
       (_filterSubCategoryId.isNotEmpty ? 1 : 0) +
       _filterSelectedTags.length;
 
-  List<String> get _appliedFilterChips {
-    if (_activeFilterCount == 0) return _filters;
-
+  List<String> get _appliedAdvancedFilters {
     String labelForCategory(String id) {
       final opt = _categoryOptions
           .where((o) => o.id == id)
@@ -68,7 +66,7 @@ class _HomeOwnerInspirationGalleryPageState
       return match.isNotEmpty ? match.first.label : subId;
     }
 
-    final chips = <String>['All'];
+    final chips = <String>[];
     if (_filterCategoryId.isNotEmpty) {
       chips.add(labelForCategory(_filterCategoryId));
     }
@@ -80,6 +78,43 @@ class _HomeOwnerInspirationGalleryPageState
       chips.addAll(tags);
     }
     return chips;
+  }
+
+  void _removeAdvancedFilter(String label) {
+    setState(() {
+      if (_filterCategoryId.isNotEmpty) {
+        final opt = _categoryOptions
+            .where((o) => o.id == _filterCategoryId)
+            .cast<_FilterOption?>();
+        if ((opt.isNotEmpty ? opt.first!.label : _filterCategoryId) == label) {
+          _filterCategoryId = '';
+          _filterSubCategoryId = '';
+          return;
+        }
+      }
+      if (_filterSubCategoryId.isNotEmpty) {
+        final opt = _subCategoryOptionsFor(
+          _filterCategoryId,
+        ).where((o) => o.id == _filterSubCategoryId).toList();
+        if ((opt.isNotEmpty ? opt.first.label : _filterSubCategoryId) ==
+            label) {
+          _filterSubCategoryId = '';
+          return;
+        }
+      }
+      if (_filterSelectedTags.contains(label)) {
+        _filterSelectedTags.remove(label);
+      }
+    });
+  }
+
+  void _clearAllAdvancedFilters() {
+    setState(() {
+      _filterCategoryId = '';
+      _filterSubCategoryId = '';
+      _filterSelectedTags.clear();
+      _activeFilter = 'All';
+    });
   }
 
   // Asset-based fallbacks removed — gallery should show only Firestore images.
@@ -817,7 +852,7 @@ class _HomeOwnerInspirationGalleryPageState
                               ..clear()
                               ..addAll(tempTags);
                             if (_activeFilter != 'All' &&
-                                !_appliedFilterChips.contains(_activeFilter)) {
+                                !_filters.contains(_activeFilter)) {
                               _activeFilter = 'All';
                             }
                           });
@@ -1064,6 +1099,85 @@ class _HomeOwnerInspirationGalleryPageState
                     child: _buildSearchBar(context, data),
                   ),
                   SizedBox(height: data.sy(10)),
+                  if (_activeFilterCount > 0)
+                    Padding(
+                      padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                child: Wrap(
+                                  spacing: data.sx(8),
+                                  runSpacing: data.sy(8),
+                                  children: _appliedAdvancedFilters.map((
+                                    label,
+                                  ) {
+                                    return Container(
+                                      decoration: BoxDecoration(
+                                        color: const Color(0xFFE5E7EB),
+                                        borderRadius: BorderRadius.circular(
+                                          data.sr(16),
+                                        ),
+                                      ),
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: data.sx(12),
+                                        vertical: data.sy(6),
+                                      ),
+                                      child: Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            label,
+                                            style: TextStyle(
+                                              fontSize: data
+                                                  .sp(12)
+                                                  .clamp(10.0, 12.0),
+                                              color: const Color(0xFF374151),
+                                              fontWeight: FontWeight.w500,
+                                            ),
+                                          ),
+                                          SizedBox(width: data.sx(6)),
+                                          InkWell(
+                                            onTap: () =>
+                                                _removeAdvancedFilter(label),
+                                            child: Icon(
+                                              Icons.close_rounded,
+                                              size: data
+                                                  .sr(14)
+                                                  .clamp(12.0, 14.0),
+                                              color: const Color(0xFF6B7280),
+                                            ),
+                                          ),
+                                        ],
+                                      ),
+                                    );
+                                  }).toList(),
+                                ),
+                              ),
+                              SizedBox(width: data.sx(8)),
+                              InkWell(
+                                onTap: _clearAllAdvancedFilters,
+                                child: Padding(
+                                  padding: EdgeInsets.only(top: data.sy(6)),
+                                  child: Text(
+                                    'Clear All',
+                                    style: TextStyle(
+                                      color: const Color(0xFF4E8F70),
+                                      fontSize: data.sp(13).clamp(11.0, 13.0),
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: data.sy(16)),
+                        ],
+                      ),
+                    ),
                   if (_error.isNotEmpty)
                     Padding(
                       padding: EdgeInsets.symmetric(
@@ -1088,11 +1202,11 @@ class _HomeOwnerInspirationGalleryPageState
                       scrollDirection: Axis.horizontal,
                       physics: const ClampingScrollPhysics(),
                       padding: EdgeInsets.symmetric(horizontal: data.sx(8)),
-                      itemCount: _appliedFilterChips.length,
+                      itemCount: _filters.length,
                       separatorBuilder: (context, index) =>
                           SizedBox(width: data.sx(8)),
                       itemBuilder: (context, index) {
-                        final filter = _appliedFilterChips[index];
+                        final filter = _filters[index];
                         final selected = filter == _activeFilter;
                         return InkWell(
                           onTap: () => setState(() => _activeFilter = filter),

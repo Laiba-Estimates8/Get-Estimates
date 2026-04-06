@@ -98,6 +98,18 @@ const ALU_GLASS_TYPES = [
 
 const ALU_GLASS_COLORS = [];
 
+/** Product uploader: reject over-size / wrong type before upload; aligns with Firestore-friendly compression. */
+const MAX_PRODUCT_IMAGE_BYTES = 2 * 1024 * 1024;
+
+function isAllowedProductImageFile(file) {
+  if (!(file instanceof File)) return false;
+  const type = (file.type || "").toLowerCase();
+  const extOk = /\.(png|jpe?g)$/i.test(file.name);
+  if (type === "image/png" || type === "image/jpeg" || type === "image/jpg") return true;
+  if (!type && extOk) return true;
+  return false;
+}
+
 function toggleKeyInList(list, key, setList) {
   if (list.includes(key)) {
     setList(list.filter((k) => k !== key));
@@ -188,7 +200,7 @@ function hex8ToRgbaCss(hex) {
 }
 
 async function compressImageFile(file, options = {}) {
-  const maxBytes = Number(options.maxBytes ?? 1_200_000); // ~1.2MB
+  const maxBytes = Number(options.maxBytes ?? MAX_PRODUCT_IMAGE_BYTES);
   const maxDim = Number(options.maxDim ?? 1600);
   const quality = Number(options.quality ?? 0.82);
   if (!(file instanceof File) || !file.type?.startsWith("image/")) return file;
@@ -404,8 +416,6 @@ function HomeownerCategoryModulePage() {
   const [activeSpaceRoomId, setActiveSpaceRoomId] = useState("");
 
   const [productFiles, setProductFiles] = useState([]);
-  const [productImageUrls, setProductImageUrls] = useState(() => []);
-  const [productImageUrlInput, setProductImageUrlInput] = useState("");
   const [primaryImageIndex, setPrimaryImageIndex] = useState(0);
   const [previewIndex, setPreviewIndex] = useState(-1);
   const [previewZoom, setPreviewZoom] = useState(1);
@@ -473,12 +483,8 @@ function HomeownerCategoryModulePage() {
   }, [productFiles]);
 
   const allImageThumbs = useMemo(() => {
-    const fromFiles = productFileUrls.map(({ file, url }) => ({ kind: "file", file, url }));
-    const fromLinks = (Array.isArray(productImageUrls) ? productImageUrls : [])
-      .filter(Boolean)
-      .map((url) => ({ kind: "url", url }));
-    return [...fromFiles, ...fromLinks];
-  }, [productFileUrls, productImageUrls]);
+    return productFileUrls.map(({ file, url }) => ({ kind: "file", file, url }));
+  }, [productFileUrls]);
 
   useEffect(() => {
     return () => {
@@ -486,17 +492,32 @@ function HomeownerCategoryModulePage() {
     };
   }, [productFileUrls]);
 
-  function addImageUrl() {
-    const raw = String(productImageUrlInput ?? "").trim();
-    if (!raw) return;
-    setProductImageUrls((prev) => [...new Set([...(Array.isArray(prev) ? prev : []), raw])]);
-    setProductImageUrlInput("");
-  }
-
-  function removeImageUrl(url) {
-    const raw = String(url ?? "").trim();
-    if (!raw) return;
-    setProductImageUrls((prev) => (Array.isArray(prev) ? prev.filter((u) => u !== raw) : []));
+  function handleProductImageFilesSelected(event) {
+    const el = event.target;
+    const picked = Array.from(el?.files ?? []);
+    if (el) el.value = "";
+    if (!picked.length) return;
+    const accepted = [];
+    const problems = [];
+    for (const f of picked) {
+      if (!isAllowedProductImageFile(f)) {
+        problems.push(`"${f.name}" must be PNG or JPG.`);
+        continue;
+      }
+      if (f.size > MAX_PRODUCT_IMAGE_BYTES) {
+        problems.push(`"${f.name}" must be 2 MB or smaller.`);
+        continue;
+      }
+      accepted.push(f);
+    }
+    if (problems.length) {
+      setError(
+        problems.slice(0, 5).join(" ") + (problems.length > 5 ? ` (+${problems.length - 5} more)` : ""),
+      );
+    }
+    if (accepted.length) {
+      setProductFiles((current) => [...current, ...accepted]);
+    }
   }
 
   async function load() {
@@ -1153,8 +1174,8 @@ function HomeownerCategoryModulePage() {
         return;
       }
     }
-    if (!productFiles.length && !productImageUrls.length) {
-      setError("Please choose at least one product image or paste an image link.");
+    if (!productFiles.length) {
+      setError("Please choose at least one product image.");
       return;
     }
     if (!productTitle.trim()) {
@@ -1197,11 +1218,10 @@ function HomeownerCategoryModulePage() {
             : mainCategoryId === "wardrobe_panels" && activeSubCategoryId === "aluminum_panel"
               ? "aluminum"
               : "",
-        externalImageUrls: productImageUrls,
+        externalImageUrls: [],
       });
       setMessage("Product uploaded.");
       setProductFiles([]);
-      setProductImageUrls([]);
       setPrimaryImageIndex(0);
       setProductTitle("");
       setProductPrice("");
@@ -1735,38 +1755,7 @@ function HomeownerCategoryModulePage() {
                                       ))}
                                     </div>
                                   </div>
-                                  <div className="photo-link-section">
-                                    <div className="photo-link-heading">Or paste image link</div>
-                                    <div className="tag-row">
-                                      <input
-                                        type="url"
-                                        value={productImageUrlInput}
-                                        onChange={(e) => setProductImageUrlInput(e.target.value)}
-                                        placeholder="https://..."
-                                        onKeyDown={(e) => {
-                                          if (e.key === "Enter") {
-                                            e.preventDefault();
-                                            addImageUrl();
-                                          }
-                                        }}
-                                      />
-                                      <button type="button" className="btn btn-outline" onClick={addImageUrl} disabled={uploading}>
-                                        Add link
-                                      </button>
-                                    </div>
-                                    {productImageUrls.length ? (
-                                      <div className="chip-row" aria-label="Image links">
-                                        {productImageUrls.map((u) => (
-                                          <span className="chip chip-custom" key={u}>
-                                            {u.length > 36 ? `${u.slice(0, 36)}…` : u}
-                                            <button type="button" className="chip-remove" onClick={() => removeImageUrl(u)} aria-label="Remove image link">
-                                              ×
-                                            </button>
-                                          </span>
-                                        ))}
-                                      </div>
-                                    ) : null}
-                                  </div>
+                                  
                                 </div>
                               </div>
 
@@ -2248,48 +2237,7 @@ function HomeownerCategoryModulePage() {
                                     ))}
                                   </div>
                                 </div>
-                                <div className="photo-link-section">
-                                  <div className="photo-link-heading">Or paste image link</div>
-                                  <div className="tag-row">
-                                    <input
-                                      type="url"
-                                      value={productImageUrlInput}
-                                      onChange={(e) => setProductImageUrlInput(e.target.value)}
-                                      placeholder="https://..."
-                                      onKeyDown={(e) => {
-                                        if (e.key === "Enter") {
-                                          e.preventDefault();
-                                          addImageUrl();
-                                        }
-                                      }}
-                                    />
-                                    <button
-                                      type="button"
-                                      className="btn btn-outline"
-                                      onClick={addImageUrl}
-                                      disabled={uploading}
-                                    >
-                                      Add link
-                                    </button>
-                                  </div>
-                                  {productImageUrls.length ? (
-                                    <div className="chip-row" aria-label="Image links">
-                                      {productImageUrls.map((u) => (
-                                        <span className="chip chip-custom" key={u}>
-                                          {u.length > 36 ? `${u.slice(0, 36)}…` : u}
-                                          <button
-                                            type="button"
-                                            className="chip-remove"
-                                            onClick={() => removeImageUrl(u)}
-                                            aria-label="Remove image link"
-                                          >
-                                            ×
-                                          </button>
-                                        </span>
-                                      ))}
-                                    </div>
-                                  ) : null}
-                                </div>
+                                
                               </div>
                             </div>
 
@@ -2609,48 +2557,7 @@ function HomeownerCategoryModulePage() {
                               ))}
                             </div>
                           </div>
-                          <div className="photo-link-section">
-                            <div className="photo-link-heading">Or paste image link</div>
-                            <div className="tag-row">
-                              <input
-                                type="url"
-                                value={productImageUrlInput}
-                                onChange={(e) => setProductImageUrlInput(e.target.value)}
-                                placeholder="https://..."
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") {
-                                    e.preventDefault();
-                                    addImageUrl();
-                                  }
-                                }}
-                              />
-                              <button
-                                type="button"
-                                className="btn btn-outline"
-                                onClick={addImageUrl}
-                                disabled={uploading}
-                              >
-                                Add link
-                              </button>
-                            </div>
-                            {productImageUrls.length ? (
-                              <div className="chip-row" aria-label="Image links">
-                                {productImageUrls.map((u) => (
-                                  <span className="chip chip-custom" key={u}>
-                                    {u.length > 36 ? `${u.slice(0, 36)}…` : u}
-                                    <button
-                                      type="button"
-                                      className="chip-remove"
-                                      onClick={() => removeImageUrl(u)}
-                                      aria-label="Remove image link"
-                                    >
-                                      ×
-                                    </button>
-                                  </span>
-                                ))}
-                              </div>
-                            ) : null}
-                          </div>
+                          
                         </div>
                       </div>
 
@@ -3200,48 +3107,7 @@ function HomeownerCategoryModulePage() {
                                   ))}
                                 </div>
                               </div>
-                              <div className="photo-link-section">
-                                <div className="photo-link-heading">Or paste image link</div>
-                                <div className="tag-row">
-                                  <input
-                                    type="url"
-                                    value={productImageUrlInput}
-                                    onChange={(e) => setProductImageUrlInput(e.target.value)}
-                                    placeholder="https://..."
-                                    onKeyDown={(e) => {
-                                      if (e.key === "Enter") {
-                                        e.preventDefault();
-                                        addImageUrl();
-                                      }
-                                    }}
-                                  />
-                                  <button
-                                    type="button"
-                                    className="btn btn-outline"
-                                    onClick={addImageUrl}
-                                    disabled={uploading}
-                                  >
-                                    Add link
-                                  </button>
-                                </div>
-                                {productImageUrls.length ? (
-                                  <div className="chip-row" aria-label="Image links">
-                                    {productImageUrls.map((u) => (
-                                      <span className="chip chip-custom" key={u}>
-                                        {u.length > 36 ? `${u.slice(0, 36)}…` : u}
-                                        <button
-                                          type="button"
-                                          className="chip-remove"
-                                          onClick={() => removeImageUrl(u)}
-                                          aria-label="Remove image link"
-                                        >
-                                          ×
-                                        </button>
-                                      </span>
-                                    ))}
-                                  </div>
-                                ) : null}
-                              </div>
+                              
                             </div>
                           </div>
 
@@ -3589,48 +3455,7 @@ function HomeownerCategoryModulePage() {
                               ))}
                             </div>
                           </div>
-                          <div className="photo-link-section">
-                            <div className="photo-link-heading">Or paste image link</div>
-                            <div className="tag-row">
-                              <input
-                                type="url"
-                                value={productImageUrlInput}
-                                onChange={(e) => setProductImageUrlInput(e.target.value)}
-                                placeholder="https://..."
-                                onKeyDown={(e) => {
-                                  if (e.key === "Enter") {
-                                    e.preventDefault();
-                                    addImageUrl();
-                                  }
-                                }}
-                              />
-                              <button
-                                type="button"
-                                className="btn btn-outline"
-                                onClick={addImageUrl}
-                                disabled={uploading}
-                              >
-                                Add link
-                              </button>
-                            </div>
-                            {productImageUrls.length ? (
-                              <div className="chip-row" aria-label="Image links">
-                                {productImageUrls.map((u) => (
-                                  <span className="chip chip-custom" key={u}>
-                                    {u.length > 36 ? `${u.slice(0, 36)}…` : u}
-                                    <button
-                                      type="button"
-                                      className="chip-remove"
-                                      onClick={() => removeImageUrl(u)}
-                                      aria-label="Remove image link"
-                                    >
-                                      ×
-                                    </button>
-                                  </span>
-                                ))}
-                              </div>
-                            ) : null}
-                          </div>
+                          
                         </div>
                       </div>
 
@@ -4012,48 +3837,7 @@ function HomeownerCategoryModulePage() {
                           ))}
                         </div>
                       </div>
-                      <div className="photo-link-section">
-                        <div className="photo-link-heading">Or paste image link</div>
-                        <div className="tag-row">
-                          <input
-                            type="url"
-                            value={productImageUrlInput}
-                            onChange={(e) => setProductImageUrlInput(e.target.value)}
-                            placeholder="https://..."
-                            onKeyDown={(e) => {
-                              if (e.key === "Enter") {
-                                e.preventDefault();
-                                addImageUrl();
-                              }
-                            }}
-                          />
-                          <button
-                            type="button"
-                            className="btn btn-outline"
-                            onClick={addImageUrl}
-                            disabled={uploading}
-                          >
-                            Add link
-                          </button>
-                        </div>
-                        {productImageUrls.length ? (
-                          <div className="chip-row" aria-label="Image links">
-                            {productImageUrls.map((u) => (
-                              <span className="chip chip-custom" key={u}>
-                                {u.length > 36 ? `${u.slice(0, 36)}…` : u}
-                                <button
-                                  type="button"
-                                  className="chip-remove"
-                                  onClick={() => removeImageUrl(u)}
-                                  aria-label="Remove image link"
-                                >
-                                  ×
-                                </button>
-                              </span>
-                            ))}
-                          </div>
-                        ) : null}
-                      </div>
+                      
                     </div>
                   </div>
 
