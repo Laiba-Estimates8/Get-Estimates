@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
@@ -452,7 +453,7 @@ class _HomeOwnerInspirationGalleryPageState
             }
 
             final title = (data['title'] ?? '').toString().trim();
-            final imageUrl = (data['imageUrl'] ?? '').toString().trim();
+            final imageUrl = resolveFirestoreImageUri(data) ?? '';
             final allTags = _collectAllTags(data);
             return _GalleryItemData(
               id: doc.id,
@@ -1497,11 +1498,10 @@ class _GalleryCard extends StatelessWidget {
           children: [
             if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
               Positioned.fill(
-                child: Image.network(
-                  item.imageUrl!,
+                child: FirestoreImage(
+                  uri: item.imageUrl,
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) =>
-                      const ColoredBox(color: Color(0xFFE5E7EB)),
+                  placeholder: const ColoredBox(color: Color(0xFFE5E7EB)),
                 ),
               )
             else

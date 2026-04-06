@@ -20,6 +20,7 @@ import { deleteObject, getDownloadURL, ref, uploadBytes, uploadBytesResumable } 
 import { deleteApp, initializeApp } from "firebase/app";
 import { createUserWithEmailAndPassword, getAuth, signOut } from "firebase/auth";
 import { auth, db, storage, resolvedFirebaseConfig } from "./config";
+import { fileToBase64DataUrl } from "../utils/categoryImageUpload.js";
 
 const APP_CONFIG_COLLECTION = "app_config";
 const TAXONOMY_DOCS = {
@@ -930,9 +931,17 @@ export async function getInspirationGalleryTaxonomy() {
   };
 }
 
+async function externalHttpUrlToBase64DataUrl(url) {
+  const res = await fetch(url, { mode: "cors", credentials: "omit" });
+  if (!res.ok) throw new Error(`Could not fetch image (HTTP ${res.status}).`);
+  const blob = await res.blob();
+  const file = new File([blob], "linked-image.jpg", { type: blob.type?.startsWith("image/") ? blob.type : "image/jpeg" });
+  return fileToBase64DataUrl(file);
+}
+
 export async function uploadGalleryImage(file, metadata = {}) {
-  const path = `inspiration_gallery/${Date.now()}-${file.name}`;
-  const { url } = await uploadFileToStorage({ file, path, timeoutMs: 120000 });
+  if (!(file instanceof File)) throw new Error("Please choose an image file.");
+  const imageCode = await fileToBase64DataUrl(file);
 
   const payload = {
     title: metadata.title ?? file.name,
@@ -945,8 +954,9 @@ export async function uploadGalleryImage(file, metadata = {}) {
     tags: Array.isArray(metadata.tags) ? metadata.tags : [],
     targetApps: Array.isArray(metadata.targetApps) ? metadata.targetApps : ["homeowner"],
     source: "admin_panel",
-    imageUrl: url,
-    storagePath: path,
+    imageCode,
+    imageUrl: imageCode,
+    storagePath: "",
     status: "active",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -1006,7 +1016,7 @@ export async function listInspirationGalleryItems(maxItems = 500) {
       tag: data.tag ?? "",
       tags: Array.isArray(data.tags) ? data.tags : [],
       targetApps: Array.isArray(data.targetApps) ? data.targetApps : [],
-      imageUrl: data.imageUrl ?? "",
+      imageUrl: data.imageCode ?? data.imageUrl ?? "",
       storagePath: data.storagePath ?? "",
       status: data.status ?? "active",
       source: data.source ?? "",
@@ -1021,10 +1031,15 @@ export async function listInspirationGalleryItems(maxItems = 500) {
     const data = d.data();
     const updatedAtMs = typeof data.updatedAt?.toMillis === "function" ? data.updatedAt.toMillis() : 0;
     const tags = Array.isArray(data.tags) ? data.tags : [];
+    const codes = Array.isArray(data.imageCodes) ? data.imageCodes : [];
     const firstImage =
+      data.primaryImageCode ??
+      codes[0] ??
       data.primaryImageUrl ??
       data.imageUrls?.[0] ??
-      (Array.isArray(data.images) ? data.images[0]?.url ?? "" : "");
+      (Array.isArray(data.images)
+        ? data.images[0]?.imageCode ?? data.images[0]?.url ?? ""
+        : "");
     const firstStoragePath = Array.isArray(data.images) ? data.images[0]?.storagePath ?? "" : "";
     return {
       id: `products:${d.id}`,
@@ -1106,6 +1121,7 @@ export async function updateInspirationGalleryItem(itemId, fields, options = {})
     "targetApps",
     "status",
     "imageUrl",
+    "imageCode",
     "storagePath",
   ];
   for (const key of pick) {
@@ -1130,11 +1146,11 @@ export async function replaceInspirationGalleryImage(itemId, file, previousStora
     throw new Error("Replace image is only available for inspiration_gallery items.");
   }
   const sourceDocId = options.sourceDocId || itemId;
-  const path = `inspiration_gallery/${Date.now()}-${file.name}`;
-  const { url } = await uploadFileToStorage({ file, path, timeoutMs: 120000 });
+  const imageCode = await fileToBase64DataUrl(file);
   await updateDoc(doc(db, INSPIRATION_GALLERY_COLLECTION, sourceDocId), {
-    imageUrl: url,
-    storagePath: path,
+    imageCode,
+    imageUrl: imageCode,
+    storagePath: "",
     updatedAt: serverTimestamp(),
   });
   const prev = String(previousStoragePath ?? "").trim();
@@ -1224,19 +1240,56 @@ export async function uploadProduct(files, metadata = {}) {
 
   const uploaded = [];
   for (const file of list) {
-    const path = `products/${Date.now()}-${file.name}`;
-    const { url, storagePath } = await uploadFileToStorage({ file, path, timeoutMs: 180000 });
-    uploaded.push({ url, storagePath, name: file.name, type: file.type, size: file.size });
+    const imageCode = await fileToBase64DataUrl(file);
+    uploaded.push({
+      imageCode,
+      url: imageCode,
+      storagePath: "",
+      name: file.name,
+      type: file.type,
+      size: file.size,
+    });
   }
 
-  const externalAsImages = external.map((url) => ({
-    url,
-    storagePath: "",
-    name: "",
-    type: "external",
-    size: 0,
-    external: true,
-  }));
+  const externalAsImages = [];
+  for (const url of external) {
+    try {
+      const imageCode = await externalHttpUrlToBase64DataUrl(url);
+      externalAsImages.push({
+        imageCode,
+        url: imageCode,
+        storagePath: "",
+        name: "",
+        type: "image/jpeg",
+        size: 0,
+        external: true,
+        originalUrl: url,
+      });
+    } catch {
+      externalAsImages.push({
+        imageCode: "",
+        url,
+        storagePath: "",
+        name: "",
+        type: "external",
+        size: 0,
+        external: true,
+        originalUrl: url,
+      });
+    }
+  }
+
+  const allSlides = [...uploaded, ...externalAsImages];
+  const rawPrimaryIdx = metadata.primaryImageIndex;
+  const primaryIdx =
+    typeof rawPrimaryIdx === "number" && !Number.isNaN(rawPrimaryIdx)
+      ? Math.max(0, Math.floor(rawPrimaryIdx))
+      : 0;
+  const primary = allSlides[primaryIdx] ?? allSlides[0];
+  const primaryCode = primary?.imageCode || primary?.url || "";
+
+  const imageCodes = allSlides.map((s) => s.imageCode || s.url).filter(Boolean);
+  const imageUrls = allSlides.map((s) => s.imageCode || s.url);
 
   const payload = {
     title: metadata.title ?? list[0]?.name ?? "Untitled",
@@ -1254,13 +1307,20 @@ export async function uploadProduct(files, metadata = {}) {
     styleId: metadata.styleId ?? "",
     styleLabel: metadata.styleLabel ?? "",
     materialId: metadata.materialId ?? "",
-    imageUrls: [...uploaded.map((u) => u.url), ...external],
-    images: [...uploaded, ...externalAsImages],
-    primaryImageUrl:
-      [...uploaded.map((u) => u.url), ...external][metadata.primaryImageIndex ?? 0] ??
-      uploaded[0]?.url ??
-      external[0] ??
-      "",
+    imageCodes,
+    imageUrls,
+    images: allSlides.map((s) => ({
+      imageCode: s.imageCode || s.url,
+      url: s.imageCode || s.url,
+      storagePath: "",
+      name: s.name ?? "",
+      type: s.type ?? "",
+      size: s.size ?? 0,
+      external: Boolean(s.external),
+      originalUrl: s.originalUrl ?? "",
+    })),
+    primaryImageCode: primaryCode,
+    primaryImageUrl: primaryCode,
     status: "active",
     source: "admin_panel",
     createdAt: serverTimestamp(),
@@ -1273,28 +1333,32 @@ export async function uploadProduct(files, metadata = {}) {
     "Saving product timed out.",
   );
 
-  // Homeowner inspiration gallery reads `inspiration_gallery` only (products are admin/catalog).
+  const galleryMirrorBase = {
+    title: payload.title,
+    description: String(payload.descriptionText ?? "").slice(0, 800),
+    categoryId: payload.categoryId,
+    subCategory: payload.subCategoryLabel ?? "",
+    subCategoryId: payload.subCategoryId ?? "",
+    tags: Array.isArray(payload.tags) ? payload.tags : [],
+    targetApps: ["homeowner"],
+    source: "admin_panel",
+    productId: productRef.id,
+    materialId: payload.materialId ?? "",
+    imageCode: primaryCode,
+    imageUrl: primaryCode,
+    storagePath: "",
+    status: "active",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
   if (metadata.categoryId === "windows") {
     const tags = Array.isArray(payload.tags) ? payload.tags : [];
     await withTimeout(
       addDoc(collection(db, "inspiration_gallery"), {
-      title: payload.title,
-      description: String(payload.descriptionText ?? "").slice(0, 800),
-      category: payload.categoryLabel || "Windows",
-      categoryId: payload.categoryId,
-      subCategory: payload.subCategoryLabel ?? "",
-      subCategoryId: payload.subCategoryId ?? "",
-      tag: tags.length ? tags[0] : "Windows",
-      tags,
-      targetApps: ["homeowner"],
-      source: "admin_panel",
-      productId: productRef.id,
-      materialId: payload.materialId ?? "",
-      imageUrl: payload.primaryImageUrl ?? "",
-      storagePath: payload.images?.[0]?.storagePath ?? "",
-      status: "active",
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+        ...galleryMirrorBase,
+        category: payload.categoryLabel || "Windows",
+        tag: tags.length ? tags[0] : "Windows",
       }),
       30000,
       "Saving to inspiration gallery timed out.",
@@ -1305,23 +1369,9 @@ export async function uploadProduct(files, metadata = {}) {
     const tags = Array.isArray(payload.tags) ? payload.tags : [];
     await withTimeout(
       addDoc(collection(db, "inspiration_gallery"), {
-      title: payload.title,
-      description: String(payload.descriptionText ?? "").slice(0, 800),
-      category: payload.categoryLabel || "Wardrobe & Panels",
-      categoryId: payload.categoryId,
-      subCategory: payload.subCategoryLabel ?? "",
-      subCategoryId: payload.subCategoryId ?? "",
-      tag: tags.length ? tags[0] : "Aluminum Panel",
-      tags,
-      targetApps: ["homeowner"],
-      source: "admin_panel",
-      productId: productRef.id,
-      materialId: payload.materialId ?? "",
-      imageUrl: payload.primaryImageUrl ?? "",
-      storagePath: payload.images?.[0]?.storagePath ?? "",
-      status: "active",
-      createdAt: serverTimestamp(),
-      updatedAt: serverTimestamp(),
+        ...galleryMirrorBase,
+        category: payload.categoryLabel || "Wardrobe & Panels",
+        tag: tags.length ? tags[0] : "Aluminum Panel",
       }),
       30000,
       "Saving to inspiration gallery timed out.",

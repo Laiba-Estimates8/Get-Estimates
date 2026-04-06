@@ -6,6 +6,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -923,10 +924,11 @@ class _HeroSection extends StatelessWidget {
                       child: _AnimatedWelcomeSequence(
                         style: TextStyle(
                           color: textColor,
-                          fontWeight: FontWeight.w600,
+                          fontFamily: 'Poppins',
+                          fontWeight: FontWeight.bold,
                           fontSize: data
-                              .sp(20)
-                              .clamp(16.0, 20.0), // Smaller font size
+                              .sp(26)
+                              .clamp(20.0, 28.0), // Increased font size
                           shadows: [
                             Shadow(
                               color: Color.fromRGBO(0, 0, 0, shadowOpacity),
@@ -1021,14 +1023,14 @@ class _AnimatedWelcomeSequenceState extends State<_AnimatedWelcomeSequence>
   late final AnimationController _waveController;
   late final Animation<double> _waveAnimation;
 
-  int _textIndex = -1; // -1 means "Welcome", 0, 1, 2 for repeating text
+  int _textIndex = -1; // -1 means "Welcome.", 0, 1, 2 for repeating text
   int _visibleChars = 0;
   Timer? _typingTimer;
 
   final List<String> _sequenceTexts = [
-    "Trending designs of 2026",
-    "Give soul to your dream",
-    "Get smarter, get estimates",
+    "Trending designs of 2026. 💖",
+    "Give soul to your dream. 😍",
+    "Get smarter, Get estimates 😎",
   ];
 
   @override
@@ -1088,7 +1090,7 @@ class _AnimatedWelcomeSequenceState extends State<_AnimatedWelcomeSequence>
     if (!mounted) return;
 
     setState(() => _textIndex = -1);
-    _typeText("Welcome", () async {
+    _typeText("Welcome.", () async {
       if (!mounted) return;
 
       // Wave two times
@@ -1139,7 +1141,7 @@ class _AnimatedWelcomeSequenceState extends State<_AnimatedWelcomeSequence>
 
   @override
   Widget build(BuildContext context) {
-    final fullText = _textIndex == -1 ? "Welcome" : _sequenceTexts[_textIndex];
+    final fullText = _textIndex == -1 ? "Welcome." : _sequenceTexts[_textIndex];
     final safeChars = _visibleChars.clamp(0, fullText.length).toInt();
     final visibleText = fullText.substring(0, safeChars);
 
@@ -1343,7 +1345,7 @@ class _EstimatorCardState extends State<_EstimatorCard> {
                 .toSet();
             return normalized.isEmpty || normalized.contains('homeowner');
           })
-          .map((data) => (data['imageUrl'] ?? '').toString().trim())
+          .map((data) => resolveFirestoreImageUri(data) ?? '')
           .where((url) => url.isNotEmpty)
           .toSet()
           .toList();
@@ -1560,29 +1562,19 @@ class _CarouselCardItemState extends State<_CarouselCardItem>
       child: ClipRRect(
         borderRadius: BorderRadius.circular(data.sr(20)),
         child: widget.isNetwork
-            ? Image.network(
-                widget.imageAsset,
+            ? FirestoreImage(
+                uri: widget.imageAsset,
                 fit: BoxFit.cover,
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) return child;
-                  return Container(
-                    color: const Color(0xFFF2F4F3),
-                    child: const Center(
-                      child: CircularProgressIndicator(
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          Color(0xFF4B8F6F),
-                        ),
+                placeholder: Container(
+                  color: const Color(0xFFF2F4F3),
+                  child: const Center(
+                    child: CircularProgressIndicator(
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        Color(0xFF4B8F6F),
                       ),
                     ),
-                  );
-                },
-                errorBuilder: (context, error, stackTrace) {
-                  final fallback =
-                      widget.fallbackSlides[Random().nextInt(
-                        widget.fallbackSlides.length,
-                      )];
-                  return Image.asset(fallback, fit: BoxFit.cover);
-                },
+                  ),
+                ),
               )
             : Image.asset(widget.imageAsset, fit: BoxFit.cover),
       ),

@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
 import 'package:flutter/material.dart';
@@ -185,11 +186,10 @@ class _HomeOwnerInspirationProductDetailsPageState
                   if (_galleryImages.isEmpty) {
                     return const ColoredBox(color: Color(0xFFE5E7EB));
                   }
-                  return Image.network(
-                    _galleryImages[index],
+                  return FirestoreImage(
+                    uri: _galleryImages[index],
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        const ColoredBox(color: Color(0xFFE5E7EB)),
+                    placeholder: const ColoredBox(color: Color(0xFFE5E7EB)),
                   );
                 },
               ),
@@ -690,12 +690,11 @@ class _FullScreenImageGalleryState extends State<_FullScreenImageGallery> {
                   child: InteractiveViewer(
                     minScale: 1,
                     maxScale: 4,
-                    child: Image.network(
-                      widget.images[index],
+                    child: FirestoreImage(
+                      uri: widget.images[index],
                       fit: BoxFit.contain,
                       width: double.infinity,
-                      errorBuilder: (context, error, stackTrace) =>
-                          const ColoredBox(color: Color(0xFFE5E7EB)),
+                      placeholder: const ColoredBox(color: Color(0xFFE5E7EB)),
                     ),
                   ),
                 );

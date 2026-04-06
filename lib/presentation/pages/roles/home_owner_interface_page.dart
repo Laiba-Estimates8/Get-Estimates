@@ -6,6 +6,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -90,9 +91,9 @@ class HomeOwnerInterfacePage extends StatelessWidget {
 
         return Stack(
           children: [
-            NestedScrollView(
+            CustomScrollView(
               physics: const ClampingScrollPhysics(),
-              headerSliverBuilder: (context, innerBoxIsScrolled) => [
+              slivers: [
                 SliverPersistentHeader(
                   pinned: true,
                   delegate: _HeaderDelegate(
@@ -102,117 +103,83 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                     data: data,
                   ),
                 ),
-              ],
-              body: Container(
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                ),
-                clipBehavior: Clip.hardEdge,
-                child: Stack(
-                  children: [
-                    CustomScrollView(
-                      physics: const ClampingScrollPhysics(),
-                      slivers: [
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              contentHorizontalPadding,
-                              data.sy(8),
-                              contentHorizontalPadding,
-                              bottomNavHeight + data.sy(16) + data.sy(24),
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                _QuickTabs(
-                                  data: data,
-                                  onChanged: (index) async {
-                                    if (index != null) {
-                                      await _navigateFromQuickTab(
-                                        context,
-                                        index,
-                                      );
-                                    }
-                                  },
-                                ),
-                                SizedBox(height: data.sy(26)),
-                                Align(
-                                  alignment: Alignment.center,
-                                  child: SizedBox(
-                                    width: estimatorWidth,
-                                    child: _EstimatorCard(
-                                      data: data,
-                                      isTablet: isTablet,
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(height: data.sy(14)),
-                                Row(
-                                  children: [
-                                    Text(
-                                      'My Estimates',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: data.sp(18).clamp(14.0, 18.0),
-                                        color: const Color(0xFF101010),
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    Text(
-                                      '6 Folders',
-                                      style: TextStyle(
-                                        fontWeight: FontWeight.w400,
-                                        fontSize: data.sp(11).clamp(9.0, 11.0),
-                                        color: const Color(0xFF6B6B6B),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                                SizedBox(height: data.sy(8)),
-                                ListView.separated(
-                                  shrinkWrap: true,
-                                  physics: const NeverScrollableScrollPhysics(),
-                                  itemCount: _homeEstimates.length,
-                                  separatorBuilder: (context, index) =>
-                                      SizedBox(
-                                        height: data.sy(10).clamp(8.0, 14.0),
-                                      ),
-                                  itemBuilder: (context, index) {
-                                    final item = _homeEstimates[index];
-                                    return _EstimateListTile(
-                                      data: data,
-                                      designId: item.designId,
-                                      title: item.title,
-                                      dateText: item.dateText,
-                                    );
-                                  },
-                                ),
-                              ],
+                SliverToBoxAdapter(
+                  child: Container(
+                    decoration: const BoxDecoration(color: Colors.white),
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        contentHorizontalPadding,
+                        data.sy(8),
+                        contentHorizontalPadding,
+                        bottomNavHeight + data.sy(16) + data.sy(24),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          _QuickTabs(
+                            data: data,
+                            onChanged: (index) async {
+                              if (index != null) {
+                                await _navigateFromQuickTab(context, index);
+                              }
+                            },
+                          ),
+                          SizedBox(height: data.sy(26)),
+                          Align(
+                            alignment: Alignment.center,
+                            child: SizedBox(
+                              width: estimatorWidth,
+                              child: _EstimatorCard(
+                                data: data,
+                                isTablet: isTablet,
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      height: data.sy(40).clamp(20.0, 40.0),
-                      child: IgnorePointer(
-                        child: Container(
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              begin: Alignment.topCenter,
-                              end: Alignment.bottomCenter,
-                              colors: [Colors.white, Color(0x00FFFFFF)],
-                            ),
+                          SizedBox(height: data.sy(14)),
+                          Row(
+                            children: [
+                              Text(
+                                'My Estimates',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: data.sp(18).clamp(14.0, 18.0),
+                                  color: const Color(0xFF101010),
+                                ),
+                              ),
+                              const Spacer(),
+                              Text(
+                                '6 Folders',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w400,
+                                  fontSize: data.sp(11).clamp(9.0, 11.0),
+                                  color: const Color(0xFF6B6B6B),
+                                ),
+                              ),
+                            ],
                           ),
-                        ),
+                          SizedBox(height: data.sy(8)),
+                          ListView.separated(
+                            shrinkWrap: true,
+                            physics: const NeverScrollableScrollPhysics(),
+                            itemCount: _homeEstimates.length,
+                            separatorBuilder: (context, index) =>
+                                SizedBox(height: data.sy(10).clamp(8.0, 14.0)),
+                            itemBuilder: (context, index) {
+                              final item = _homeEstimates[index];
+                              return _EstimateListTile(
+                                data: data,
+                                designId: item.designId,
+                                title: item.title,
+                                dateText: item.dateText,
+                              );
+                            },
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
                 ),
-              ),
+              ],
             ),
             Positioned(
               left: 0,
@@ -642,18 +609,27 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
+    // Prevent shrinkOffset from overflowing when user scrolls past the pinned header min height
+    final currentHeight = max(minExtent, maxExtent - shrinkOffset);
     final arrowOpacity = (1.0 - (shrinkOffset / 30)).clamp(0.0, 1.0);
 
     return Stack(
       fit: StackFit.expand,
-      clipBehavior: Clip.hardEdge,
+      clipBehavior:
+          Clip.none, // Allow painting outside bounds for fade gradient
       children: [
         Positioned(
           top: 0,
           left: 0,
           right: 0,
-          height: maxHeight,
-          child: _HeroSection(data: data),
+          bottom: 0,
+          child: ClipRect(
+            child: OverflowBox(
+              alignment: Alignment.topCenter,
+              maxHeight: maxHeight,
+              child: _HeroSection(data: data, shrinkOffset: shrinkOffset),
+            ),
+          ),
         ),
         if (arrowOpacity > 0)
           Positioned(
@@ -665,15 +641,40 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
               child: const Center(child: _AnimatedUpArrow(color: Colors.white)),
             ),
           ),
+        // The fading gradient hanging below the header
         Positioned(
           left: 0,
           right: 0,
-          bottom: -1,
-          height: radius + 1,
+          top: currentHeight, // Exactly below the current header height
+          height: data.sy(40).clamp(20.0, 40.0), // The height of the fade
+          child: IgnorePointer(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Colors.white, Color(0x00FFFFFF)],
+                ),
+              ),
+            ),
+          ),
+        ),
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          height: radius + 2, // Slight extra height to hide any gap
           child: Container(
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x14000000),
+                  blurRadius: 10,
+                  offset: Offset(0, -4),
+                ),
+              ],
             ),
           ),
         ),
@@ -734,21 +735,33 @@ class _AnimatedUpArrowState extends State<_AnimatedUpArrow>
 }
 
 class _HeroSection extends StatelessWidget {
-  const _HeroSection({required this.data});
+  const _HeroSection({required this.data, required this.shrinkOffset});
 
   final ResponsivePageData data;
+  final double shrinkOffset;
 
   @override
   Widget build(BuildContext context) {
     final heroHeight = data.sy(286).clamp(252.0, 298.0);
 
+    // Text remains white on scroll
+    final double textScrollProgress = (shrinkOffset / 100.0).clamp(0.0, 1.0);
+    const Color textColor = Colors.white;
+    final double shadowOpacity = (1.0 - textScrollProgress) * 0.16;
+
+    // Animation for top icons (Profile, Chat, Notifications)
+    // Starts hidden (opacity 0, translated Y upwards).
+    // Animates in from top (Y down to 0, opacity up to 1) when user scrolls.
+    final double iconScrollProgress = (shrinkOffset / 40.0).clamp(0.0, 1.0);
+    final double iconOffsetY = -20.0 * (1.0 - iconScrollProgress);
+
     return Container(
       height: heroHeight,
       decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+        color: Color(0xFF4C8F70),
+        image: DecorationImage(
+          image: AssetImage('assets/images/home_owner_hero_bg.jpg'),
+          fit: BoxFit.cover,
         ),
       ),
       child: Stack(
@@ -775,6 +788,104 @@ class _HeroSection extends StatelessWidget {
           Positioned(
             left: data.sx(21).clamp(14.0, 24.0),
             top: data.sy(30).clamp(20.0, 38.0),
+            child: Transform.translate(
+              offset: Offset(0, iconOffsetY),
+              child: Opacity(
+                opacity: iconScrollProgress,
+                child: StreamBuilder<DocumentSnapshot>(
+                  stream: FirebaseAuth.instance.currentUser != null
+                      ? FirebaseFirestore.instance
+                            .collection('users')
+                            .doc(FirebaseAuth.instance.currentUser!.uid)
+                            .snapshots()
+                      : null,
+                  builder: (context, snapshot) {
+                    String name = 'User';
+                    if (snapshot.hasData && snapshot.data!.exists) {
+                      final userData =
+                          snapshot.data!.data() as Map<String, dynamic>?;
+                      if (userData != null) {
+                        name =
+                            userData['fullName'] ??
+                            userData['name'] ??
+                            userData['firstName'] ??
+                            'User';
+                      }
+                    } else if (FirebaseAuth.instance.currentUser?.displayName !=
+                            null &&
+                        FirebaseAuth
+                            .instance
+                            .currentUser!
+                            .displayName!
+                            .isNotEmpty) {
+                      name = FirebaseAuth.instance.currentUser!.displayName!;
+                    }
+
+                    String initials = '';
+                    final parts = name.trim().split(RegExp(r'\s+'));
+                    if (parts.isNotEmpty) {
+                      initials += parts.first.isNotEmpty
+                          ? parts.first[0].toUpperCase()
+                          : '';
+                      if (parts.length > 1) {
+                        initials += parts.last.isNotEmpty
+                            ? parts.last[0].toUpperCase()
+                            : '';
+                      }
+                    }
+                    if (initials.isEmpty) initials = 'U';
+
+                    return InkWell(
+                      onTap: () => Navigator.of(
+                        context,
+                      ).pushNamed(AppRouter.homeOwnerProfile),
+                      borderRadius: BorderRadius.circular(data.sr(20)),
+                      child: Container(
+                        width: data.sr(40).clamp(36.0, 44.0),
+                        height: data.sr(40).clamp(36.0, 44.0),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF4B8F6F),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Color(0x1A000000),
+                              blurRadius: 8,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
+                        ),
+                        alignment: Alignment.center,
+                        child: Text(
+                          initials,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w500,
+                            fontSize: data.sp(16).clamp(14.0, 18.0),
+                          ),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            right: data.sx(12),
+            top: data.sy(30).clamp(20.0, 38.0),
+            height: data.sy(49).clamp(42.0, 49.0),
+            child: Transform.translate(
+              offset: Offset(0, iconOffsetY),
+              child: Opacity(
+                opacity: iconScrollProgress,
+                child: _HeaderIcons(data: data),
+              ),
+            ),
+          ),
+          Positioned(
+            left: data.sx(21).clamp(14.0, 24.0),
+            right: data.sx(32).clamp(20.0, 36.0),
+            top: data.sy(85).clamp(70.0, 95.0),
             child: StreamBuilder<DocumentSnapshot>(
               stream: FirebaseAuth.instance.currentUser != null
                   ? FirebaseFirestore.instance
@@ -785,12 +896,12 @@ class _HeroSection extends StatelessWidget {
               builder: (context, snapshot) {
                 String name = 'User';
                 if (snapshot.hasData && snapshot.data!.exists) {
-                  final userData = snapshot.data!.data() as Map<String, dynamic>?;
-                  if (userData != null) {
+                  final data = snapshot.data!.data() as Map<String, dynamic>?;
+                  if (data != null) {
                     name =
-                        userData['fullName'] ??
-                        userData['name'] ??
-                        userData['firstName'] ??
+                        data['fullName'] ??
+                        data['name'] ??
+                        data['firstName'] ??
                         'User';
                   }
                 } else if (FirebaseAuth.instance.currentUser?.displayName !=
@@ -803,175 +914,33 @@ class _HeroSection extends StatelessWidget {
                   name = FirebaseAuth.instance.currentUser!.displayName!;
                 }
 
-                String initials = '';
-                final parts = name.trim().split(RegExp(r'\s+'));
-                if (parts.isNotEmpty) {
-                  initials += parts.first.isNotEmpty ? parts.first[0].toUpperCase() : '';
-                  if (parts.length > 1) {
-                    initials += parts.last.isNotEmpty ? parts.last[0].toUpperCase() : '';
-                  }
-                }
-                if (initials.isEmpty) initials = 'U';
-
-                return InkWell(
-                  onTap: () => Navigator.of(context).pushNamed(AppRouter.homeOwnerProfile),
-                  borderRadius: BorderRadius.circular(data.sr(20)),
-                  child: Container(
-                    width: data.sr(40).clamp(36.0, 44.0),
-                    height: data.sr(40).clamp(36.0, 44.0),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF4B8F6F),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Color(0x1A000000),
-                          blurRadius: 8,
-                          offset: Offset(0, 4),
+                return Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      alignment: Alignment.centerLeft,
+                      child: _AnimatedWelcomeSequence(
+                        style: TextStyle(
+                          color: textColor,
+                          fontWeight: FontWeight.w600,
+                          fontSize: data
+                              .sp(20)
+                              .clamp(16.0, 20.0), // Smaller font size
+                          shadows: [
+                            Shadow(
+                              color: Color.fromRGBO(0, 0, 0, shadowOpacity),
+                              blurRadius: 10,
+                              offset: const Offset(0, 4),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      initials,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w500,
-                        fontSize: data.sp(16).clamp(14.0, 18.0),
                       ),
                     ),
-                  ),
+                  ],
                 );
               },
-            ),
-          ),
-          Positioned(
-            right: data.sx(12),
-            top: data.sy(30).clamp(20.0, 38.0),
-            height: data.sy(49).clamp(42.0, 49.0),
-            child: Row(
-              children: [
-                StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection('notifications')
-                      .where(
-                        'targetUserId',
-                        isEqualTo: 'default_homeowner', // Or actual user ID
-                      )
-                      .where('isRead', isEqualTo: false)
-                      .snapshots(),
-                  builder: (context, snapshot) {
-                    final unreadCount = snapshot.data?.docs.length ?? 0;
-                    final hasUnread = unreadCount > 0;
-
-                    return InkWell(
-                      onTap: () => Navigator.of(
-                        context,
-                      ).pushNamed(AppRouter.homeOwnerNotification),
-                      borderRadius: BorderRadius.circular(data.sr(24)),
-                      child: Container(
-                        padding: EdgeInsets.all(data.sr(6)),
-                        decoration: const BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Color(0x1A000000),
-                              blurRadius: 8,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: Stack(
-                          clipBehavior: Clip.none,
-                          children: [
-                            Icon(
-                              Icons.notifications,
-                              color: hasUnread
-                                  ? const Color(
-                                      0xFF4B8F6F,
-                                    ) // AppColors.primaryGrStart
-                                  : const Color(0xFF2E2D2D),
-                              size: data.sr(20).clamp(18.0, 22.0),
-                            ),
-                            if (hasUnread)
-                              Positioned(
-                                right: 0,
-                                top: 0,
-                                child: Container(
-                                  width: data.sr(7).clamp(5.0, 9.0),
-                                  height: data.sr(7).clamp(5.0, 9.0),
-                                  decoration: BoxDecoration(
-                                    color: Colors.red,
-                                    shape: BoxShape.circle,
-                                    border: Border.all(
-                                      color: Colors.white,
-                                      width: 1.5,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ],
-            ),
-          ),
-          Positioned(
-            left: data.sx(60).clamp(36.0, 64.0),
-            right: data.sx(32).clamp(20.0, 36.0),
-            top: data.sy(94).clamp(80.0, 106.0),
-            height: data.sy(34).clamp(28.0, 34.0),
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerLeft,
-              child: StreamBuilder<DocumentSnapshot>(
-                stream: FirebaseAuth.instance.currentUser != null
-                    ? FirebaseFirestore.instance
-                          .collection('users')
-                          .doc(FirebaseAuth.instance.currentUser!.uid)
-                          .snapshots()
-                    : null,
-                builder: (context, snapshot) {
-                  String name = 'User';
-                  if (snapshot.hasData && snapshot.data!.exists) {
-                    final data = snapshot.data!.data() as Map<String, dynamic>?;
-                    if (data != null) {
-                      name =
-                          data['fullName'] ??
-                          data['name'] ??
-                          data['firstName'] ??
-                          'User';
-                    }
-                  } else if (FirebaseAuth.instance.currentUser?.displayName !=
-                          null &&
-                      FirebaseAuth
-                          .instance
-                          .currentUser!
-                          .displayName!
-                          .isNotEmpty) {
-                    name = FirebaseAuth.instance.currentUser!.displayName!;
-                  }
-
-                  return _DelayedTypingGreeting(
-                    name: name,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.w600,
-                      fontSize: data.sp(33).clamp(22.0, 33.0),
-                      shadows: const [
-                        Shadow(
-                          color: Color(0x29000000),
-                          blurRadius: 10,
-                          offset: Offset(0, 4),
-                        ),
-                      ],
-                    ),
-                  );
-                },
-              ),
             ),
           ),
         ],
@@ -1038,24 +1007,30 @@ class _QuickTabsState extends State<_QuickTabs> {
   }
 }
 
-class _DelayedTypingGreeting extends StatefulWidget {
-  const _DelayedTypingGreeting({required this.name, required this.style});
+class _AnimatedWelcomeSequence extends StatefulWidget {
+  const _AnimatedWelcomeSequence({required this.style});
 
-  final String name;
   final TextStyle style;
 
   @override
-  State<_DelayedTypingGreeting> createState() => _DelayedTypingGreetingState();
+  State<_AnimatedWelcomeSequence> createState() =>
+      _AnimatedWelcomeSequenceState();
 }
 
-class _DelayedTypingGreetingState extends State<_DelayedTypingGreeting>
+class _AnimatedWelcomeSequenceState extends State<_AnimatedWelcomeSequence>
     with TickerProviderStateMixin {
-  Timer? _replayTimer;
-  Timer? _typingTimer;
-  int _visibleChars = 0;
-
   late final AnimationController _waveController;
   late final Animation<double> _waveAnimation;
+
+  int _textIndex = -1; // -1 means "Welcome", 0, 1, 2 for repeating text
+  int _visibleChars = 0;
+  Timer? _typingTimer;
+
+  final List<String> _sequenceTexts = [
+    "Trending designs of 2026",
+    "Give soul to your dream",
+    "Get smarter, get estimates",
+  ];
 
   @override
   void initState() {
@@ -1065,54 +1040,99 @@ class _DelayedTypingGreetingState extends State<_DelayedTypingGreeting>
       vsync: this,
       duration: const Duration(milliseconds: 300),
     );
-    _waveAnimation = Tween<double>(begin: 0.0, end: 0.35).animate(
+    // 0.0 to 0.4 represents a wave rotation
+    _waveAnimation = Tween<double>(begin: 0.0, end: 0.4).animate(
       CurvedAnimation(parent: _waveController, curve: Curves.easeInOut),
     );
 
-    _restartTypingCycle();
-    _replayTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (!mounted) return;
-      _restartTypingCycle();
-    });
+    _startSequence();
   }
 
-  void _restartTypingCycle() {
+  void _typeText(String text, VoidCallback onComplete) {
     _typingTimer?.cancel();
-    _waveController.stop();
-    setState(() {
-      _visibleChars = 0;
-    });
-    _startTyping();
-  }
-
-  void _startTyping() {
-    final text = 'Hi ${widget.name}!';
-    _typingTimer = Timer.periodic(const Duration(milliseconds: 85), (timer) {
-      if (!mounted) return;
+    setState(() => _visibleChars = 0);
+    _typingTimer = Timer.periodic(const Duration(milliseconds: 120), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
       if (_visibleChars >= text.length) {
         timer.cancel();
-        _waveController.forward().then((_) {
-          if (mounted) _waveController.reverse();
-        });
+        onComplete();
         return;
       }
       setState(() {
-        _visibleChars += 1;
+        _visibleChars++;
+      });
+    });
+  }
+
+  void _eraseText(VoidCallback onComplete) {
+    _typingTimer?.cancel();
+    _typingTimer = Timer.periodic(const Duration(milliseconds: 40), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_visibleChars <= 0) {
+        timer.cancel();
+        onComplete();
+        return;
+      }
+      setState(() {
+        _visibleChars--;
+      });
+    });
+  }
+
+  void _startSequence() {
+    if (!mounted) return;
+
+    setState(() => _textIndex = -1);
+    _typeText("Welcome", () async {
+      if (!mounted) return;
+
+      // Wave two times
+      for (int i = 0; i < 2; i++) {
+        if (!mounted) return;
+        await _waveController.forward();
+        if (!mounted) return;
+        await _waveController.reverse();
+      }
+
+      // Small pause after welcome
+      await Future.delayed(const Duration(milliseconds: 800));
+
+      if (!mounted) return;
+
+      _eraseText(() {
+        if (!mounted) return;
+        _nextSequence();
+      });
+    });
+  }
+
+  void _nextSequence() {
+    setState(() {
+      _textIndex = (_textIndex + 1) % _sequenceTexts.length;
+    });
+    final text = _sequenceTexts[_textIndex];
+
+    _typeText(text, () async {
+      if (!mounted) return;
+      // Pause to read the text
+      await Future.delayed(const Duration(seconds: 3));
+      if (!mounted) return;
+
+      _eraseText(() {
+        if (!mounted) return;
+        _nextSequence();
       });
     });
   }
 
   @override
-  void didUpdateWidget(covariant _DelayedTypingGreeting oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.name != widget.name) {
-      _restartTypingCycle();
-    }
-  }
-
-  @override
   void dispose() {
-    _replayTimer?.cancel();
     _typingTimer?.cancel();
     _waveController.dispose();
     super.dispose();
@@ -1120,14 +1140,15 @@ class _DelayedTypingGreetingState extends State<_DelayedTypingGreeting>
 
   @override
   Widget build(BuildContext context) {
-    final text = 'Hi ${widget.name}!';
-    final visibleText = text.substring(0, min(_visibleChars, text.length));
+    final fullText = _textIndex == -1 ? "Welcome" : _sequenceTexts[_textIndex];
+    final safeChars = _visibleChars.clamp(0, fullText.length).toInt();
+    final visibleText = fullText.substring(0, safeChars);
 
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(visibleText, maxLines: 1, style: widget.style),
-        if (_visibleChars >= text.length)
+        Text(visibleText, style: widget.style),
+        if (_textIndex == -1 && _visibleChars >= fullText.length)
           AnimatedBuilder(
             animation: _waveAnimation,
             builder: (context, child) {
@@ -1178,6 +1199,20 @@ class _TabChip extends StatelessWidget {
           gradient: selected ? AppColors.primaryGrGradient : null,
           borderRadius: BorderRadius.circular(data.sr(16)),
           border: selected ? null : Border.all(color: const Color(0xFFE0E3E1)),
+          boxShadow: [
+            if (!selected)
+              const BoxShadow(
+                color: Color(0x14000000),
+                blurRadius: 10,
+                offset: Offset(0, 4),
+              ),
+            if (selected)
+              BoxShadow(
+                color: AppColors.primaryGrStart.withValues(alpha: 0.3),
+                blurRadius: 12,
+                offset: const Offset(0, 6),
+              ),
+          ],
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -1283,7 +1318,7 @@ class _EstimatorCardState extends State<_EstimatorCard> {
     _currentIndex = midpoint - (midpoint % _slides.length);
     _pageController = PageController(
       initialPage: _currentIndex,
-      viewportFraction: widget.isTablet ? 0.46 : 0.80,
+      viewportFraction: widget.isTablet ? 0.46 : 0.92,
     );
     _configureAutoSlide();
     _loadRandomGallerySlides();
@@ -1309,7 +1344,7 @@ class _EstimatorCardState extends State<_EstimatorCard> {
                 .toSet();
             return normalized.isEmpty || normalized.contains('homeowner');
           })
-          .map((data) => (data['imageUrl'] ?? '').toString().trim())
+          .map((data) => resolveFirestoreImageUri(data) ?? '')
           .where((url) => url.isNotEmpty)
           .toSet()
           .toList();
@@ -1340,7 +1375,7 @@ class _EstimatorCardState extends State<_EstimatorCard> {
       _pageController.dispose();
       _pageController = PageController(
         initialPage: _currentIndex,
-        viewportFraction: widget.isTablet ? 0.46 : 0.80,
+        viewportFraction: widget.isTablet ? 0.46 : 0.92,
       );
     }
   }
@@ -1349,12 +1384,12 @@ class _EstimatorCardState extends State<_EstimatorCard> {
     _timer?.cancel();
     if (_slides.isEmpty) return;
 
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
+    _timer = Timer.periodic(const Duration(seconds: 8), (_) {
       if (_pageController.hasClients) {
         final nextPage = _currentIndex + 1;
         _pageController.animateToPage(
           nextPage,
-          duration: const Duration(milliseconds: 800),
+          duration: const Duration(milliseconds: 1200),
           curve: Curves.easeInOutQuart,
         );
       }
@@ -1509,7 +1544,7 @@ class _CarouselCardItemState extends State<_CarouselCardItem>
   Widget build(BuildContext context) {
     super.build(context);
     final data = widget.data;
-    
+
     return Container(
       margin: EdgeInsets.symmetric(horizontal: data.sx(6)),
       decoration: BoxDecoration(
@@ -1519,34 +1554,26 @@ class _CarouselCardItemState extends State<_CarouselCardItem>
           BoxShadow(
             color: Color(0x22000000),
             blurRadius: 14,
-            offset: Offset(0, 6),
+            offset: Offset(0, 8),
           ),
         ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(data.sr(20)),
         child: widget.isNetwork
-            ? Image.network(
-                widget.imageAsset,
+            ? FirestoreImage(
+                uri: widget.imageAsset,
                 fit: BoxFit.cover,
-                loadingBuilder: (context, child, loadingProgress) {
-                  if (loadingProgress == null) return child;
-                  return Container(
-                    color: const Color(0xFFF2F4F3),
-                    child: const Center(
-                      child: CircularProgressIndicator(
-                        valueColor: AlwaysStoppedAnimation<Color>(
-                          Color(0xFF4B8F6F),
-                        ),
+                placeholder: Container(
+                  color: const Color(0xFFF2F4F3),
+                  child: const Center(
+                    child: CircularProgressIndicator(
+                      valueColor: AlwaysStoppedAnimation<Color>(
+                        Color(0xFF4B8F6F),
                       ),
                     ),
-                  );
-                },
-                errorBuilder: (context, error, stackTrace) {
-                  final fallback = widget.fallbackSlides[
-                      Random().nextInt(widget.fallbackSlides.length)];
-                  return Image.asset(fallback, fit: BoxFit.cover);
-                },
+                  ),
+                ),
               )
             : Image.asset(widget.imageAsset, fit: BoxFit.cover),
       ),
@@ -1674,4 +1701,104 @@ class _EstimateItemData {
   final String designId;
   final String title;
   final String dateText;
+}
+
+class _HeaderIcons extends StatelessWidget {
+  const _HeaderIcons({required this.data});
+  final ResponsivePageData data;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Chat Icon
+        InkWell(
+          onTap: () {
+            // TODO: Navigate to chat page
+          },
+          borderRadius: BorderRadius.circular(data.sr(24)),
+          child: Container(
+            padding: EdgeInsets.all(data.sr(6)),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x1A000000),
+                  blurRadius: 8,
+                  offset: Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Icon(
+              Icons.chat_bubble_rounded,
+              color: const Color(0xFF2E2D2D),
+              size: data.sr(20).clamp(18.0, 22.0),
+            ),
+          ),
+        ),
+        SizedBox(width: data.sx(10)),
+        // Notification Icon
+        StreamBuilder<QuerySnapshot>(
+          stream: FirebaseFirestore.instance
+              .collection('notifications')
+              .where('targetUserId', isEqualTo: 'default_homeowner')
+              .where('isRead', isEqualTo: false)
+              .snapshots(),
+          builder: (context, snapshot) {
+            final unreadCount = snapshot.data?.docs.length ?? 0;
+            final hasUnread = unreadCount > 0;
+
+            return InkWell(
+              onTap: () => Navigator.of(
+                context,
+              ).pushNamed(AppRouter.homeOwnerNotification),
+              borderRadius: BorderRadius.circular(data.sr(24)),
+              child: Container(
+                padding: EdgeInsets.all(data.sr(6)),
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Color(0x1A000000),
+                      blurRadius: 8,
+                      offset: Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(
+                      Icons.notifications,
+                      color: hasUnread
+                          ? const Color(0xFF4B8F6F)
+                          : const Color(0xFF2E2D2D),
+                      size: data.sr(20).clamp(18.0, 22.0),
+                    ),
+                    if (hasUnread)
+                      Positioned(
+                        right: 0,
+                        top: 0,
+                        child: Container(
+                          width: data.sr(7).clamp(5.0, 9.0),
+                          height: data.sr(7).clamp(5.0, 9.0),
+                          decoration: BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                            border: Border.all(color: Colors.white, width: 1.5),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
 }
