@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
+import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
@@ -47,10 +48,11 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
       if (id == null || label == null) continue;
       final def = byId[id];
       final asset = def?.imageAsset ?? defaults.first.imageAsset!;
-      final urlRaw = item['imageUrl'];
-      final urlStr = urlRaw is String && urlRaw.trim().isNotEmpty
-          ? urlRaw.trim()
-          : null;
+      final resolved = resolveFirestoreImageUri(
+        Map<String, dynamic>.from(item),
+      )?.trim();
+      final urlStr =
+          (resolved != null && resolved.isNotEmpty) ? resolved : null;
       out.add(
         _FrontElevationStyle(
           id: id,
@@ -93,7 +95,9 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
         if (!mounted) return;
         for (final s in _styles) {
           final u = s.imageUrl;
-          if (u != null && u.isNotEmpty) {
+          if (u != null &&
+              u.isNotEmpty &&
+              !u.trim().startsWith('data:image/')) {
             precacheImage(NetworkImage(u), context);
           }
         }
@@ -116,12 +120,12 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
   Widget _buildImageLayer(_FrontElevationStyle style) {
     final url = style.imageUrl;
     if (url != null && url.isNotEmpty) {
-      return Image.network(
-        url,
+      return FirestoreImage(
+        uri: url,
         fit: BoxFit.cover,
         width: double.infinity,
         height: double.infinity,
-        errorBuilder: (context, error, stackTrace) => Image.asset(
+        placeholder: Image.asset(
           style.imageAsset,
           fit: BoxFit.cover,
           width: double.infinity,

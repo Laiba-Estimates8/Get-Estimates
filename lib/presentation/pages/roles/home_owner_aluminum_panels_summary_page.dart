@@ -1,10 +1,15 @@
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/data/services/material_pricing_service.dart';
+import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:app/core/navigation/route_args.dart';
+import 'package:intl/intl.dart';
 
 class HomeOwnerAluminumPanelsSummaryPage extends StatefulWidget {
   const HomeOwnerAluminumPanelsSummaryPage({
@@ -12,6 +17,7 @@ class HomeOwnerAluminumPanelsSummaryPage extends StatefulWidget {
     required this.designId,
     required this.title,
     this.previewImageAsset,
+    this.previewImageUrl,
     this.flowLabel = 'Aluminum Panels',
     this.lengthText = '0',
     this.heightText = '0',
@@ -23,6 +29,7 @@ class HomeOwnerAluminumPanelsSummaryPage extends StatefulWidget {
   final String designId;
   final String title;
   final String? previewImageAsset;
+  final String? previewImageUrl;
   final String flowLabel;
   final String lengthText;
   final String heightText;
@@ -35,16 +42,73 @@ class HomeOwnerAluminumPanelsSummaryPage extends StatefulWidget {
 class _HomeOwnerAluminumPanelsSummaryPageState
     extends State<HomeOwnerAluminumPanelsSummaryPage> {
   static const _fallbackPreviewImageAsset = 'assets/images/frame_12.png';
-  static const _baseFee = 50.0;
-  static const _pricePerSqUnit = 15.0;
+  static final _pkrNumberFormat = NumberFormat.decimalPattern();
+
+  /// Matches aluminum panel details handle buttons / pricing index 0–3.
+  static const _handleProfileLabels = [
+    'Round Collar',
+    'Straight Collar',
+    'Straight Collar with Lines',
+    'Straight Collar with Grains (Imported)',
+  ];
+
+  int _panelCount = 1;
+  int _selectedPanelIndex = 0;
+  String _lengthText = '0';
+  String _heightText = '0';
+  List<Map<String, dynamic>> _panelDrafts = const [];
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final args = RouteArgs.fromObject(
+      ModalRoute.of(context)?.settings.arguments,
+    );
+    final count = RouteArgs.intValue(args, 'panelCount') ?? 1;
+    final idx = RouteArgs.intValue(args, 'selectedPanelIndex') ?? 0;
+    _panelCount = count < 1 ? 1 : count;
+    _selectedPanelIndex = idx.clamp(0, _panelCount - 1).toInt();
+    _lengthText = RouteArgs.string(args, 'length') ?? widget.lengthText;
+    _heightText = RouteArgs.string(args, 'height') ?? widget.heightText;
+    final rawDrafts = args['panelDrafts'];
+    _panelDrafts = rawDrafts is List
+        ? rawDrafts
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList()
+        : const [];
+  }
+
+  Map<String, dynamic> _activeDraft() {
+    if (_panelDrafts.isEmpty) return const {};
+    if (_selectedPanelIndex < 0 || _selectedPanelIndex >= _panelDrafts.length) {
+      return const {};
+    }
+    return _panelDrafts[_selectedPanelIndex];
+  }
+
+  String _handleProfileDisplay(Map<String, dynamic> draft) {
+    final raw = (draft['handleProfile'] ?? '').toString().trim();
+    if (raw.isNotEmpty) return raw;
+    final idx = draft['handleProfileIndex'];
+    if (idx is int && idx >= 0 && idx < _handleProfileLabels.length) {
+      return _handleProfileLabels[idx];
+    }
+    return '-';
+  }
+
+  String _formatPkr(double value, {int decimals = 2}) {
+    final fixed = value.toStringAsFixed(decimals);
+    final parts = fixed.split('.');
+    final whole = double.tryParse(parts.first) ?? value;
+    final formattedWhole = _pkrNumberFormat.format(whole);
+    if (decimals <= 0) return 'PKR $formattedWhole';
+    final frac = parts.length > 1 ? parts[1] : '0' * decimals;
+    return 'PKR $formattedWhole.$frac';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final length = _parseDimension(widget.lengthText);
-    final height = _parseDimension(widget.heightText);
-    final area = length * height;
-    final total = _baseFee + (area * _pricePerSqUnit);
-
     return ResponsivePage(
       designWidth: HomeOwnerAluminumPanelsSummaryPage._designWidth,
       designHeight: HomeOwnerAluminumPanelsSummaryPage._designHeight,
@@ -65,9 +129,13 @@ class _HomeOwnerAluminumPanelsSummaryPageState
                 children: [
                   _buildTopBar(data),
                   SizedBox(height: data.sy(24)),
+                  if (_panelCount > 1) ...[
+                    _buildPanelTabs(data),
+                    SizedBox(height: data.sy(14)),
+                  ],
                   _buildDesignPreviewCard(data),
                   SizedBox(height: data.sy(18)),
-                  _buildPriceCard(data, area, total),
+                  _buildFigmaSummaryCardLive(data),
                   SizedBox(height: data.sy(16)),
                   _buildBottomActions(data),
                 ],
@@ -87,6 +155,65 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           ],
         );
       },
+    );
+  }
+
+  Widget _buildPanelTabs(ResponsivePageData data) {
+    return Align(
+      alignment: Alignment.center,
+      child: SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        physics: const ClampingScrollPhysics(),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            for (int i = 0; i < _panelCount; i++) ...[
+              if (i > 0) SizedBox(width: data.sx(12)),
+              InkWell(
+                onTap: () => setState(() => _selectedPanelIndex = i),
+                borderRadius: BorderRadius.circular(data.sr(14)),
+                child: Container(
+                  width: data.sx(95.3).clamp(90.0, 100.0),
+                  height: data.sy(60).clamp(54.0, 64.0),
+                  decoration: BoxDecoration(
+                    gradient: _selectedPanelIndex == i
+                        ? AppColors.primaryGrGradient
+                        : null,
+                    color: _selectedPanelIndex == i
+                        ? null
+                        : Colors.white.withValues(alpha: 0.72),
+                    borderRadius: BorderRadius.circular(data.sr(14)),
+                    border: Border.all(
+                      color: _selectedPanelIndex == i
+                          ? Colors.transparent
+                          : Colors.white.withValues(alpha: 0.6),
+                    ),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x10000000),
+                        blurRadius: 4,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                  child: Center(
+                    child: Text(
+                      'Panel ${i + 1}',
+                      style: TextStyle(
+                        color: _selectedPanelIndex == i
+                            ? Colors.white
+                            : const Color(0xFF4A5565),
+                        fontWeight: FontWeight.w500,
+                        fontSize: data.sp(12).clamp(11.0, 12.0),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
     );
   }
 
@@ -138,75 +265,147 @@ class _HomeOwnerAluminumPanelsSummaryPageState
 
   Widget _buildDesignPreviewCard(ResponsivePageData data) {
     return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        data.sx(21),
-        data.sy(20),
-        data.sx(21),
-        data.sy(20),
-      ),
+      height: data.sy(203).clamp(170.0, 213.0),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0F5F3),
+        color: Colors.white,
         borderRadius: BorderRadius.circular(data.sr(25)),
         border: Border.all(color: const Color(0xFF4C8F70)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.info_rounded,
-                size: data.sr(16),
-                color: const Color(0xFF4A5565),
-              ),
-              SizedBox(width: data.sx(10)),
-              Text(
-                'Your Design Preview',
-                style: TextStyle(
-                  color: const Color(0xFF4A5565),
-                  fontSize: data.sp(16).clamp(14.0, 16.0),
-                  fontWeight: FontWeight.w500,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(data.sr(18)),
+        child: AspectRatio(
+          aspectRatio: 16 / 9,
+          child: (widget.previewImageUrl ?? '').trim().isNotEmpty
+              ? FirestoreImage(
+                  uri: widget.previewImageUrl!.trim(),
+                  fit: BoxFit.cover,
+                  placeholder: Image.asset(
+                    widget.previewImageAsset ?? _fallbackPreviewImageAsset,
+                    fit: BoxFit.cover,
+                  ),
+                )
+              : Image.asset(
+                  widget.previewImageAsset ?? _fallbackPreviewImageAsset,
+                  fit: BoxFit.cover,
                 ),
-              ),
-            ],
-          ),
-          SizedBox(height: data.sy(12)),
-          Text(
-            'You Choose ${widget.flowLabel}',
-            style: TextStyle(
-              color: const Color(0xFF4A5565),
-              fontSize: data.sp(12).clamp(11.0, 12.0),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          SizedBox(height: data.sy(4)),
-          Text(
-            'This will be a design picture selected from inspiration gallery.',
-            style: TextStyle(
-              color: const Color(0xFF646464),
-              fontSize: data.sp(12).clamp(11.0, 12.0),
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-          SizedBox(height: data.sy(12)),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(data.sr(12)),
-            child: SizedBox(
-              width: double.infinity,
-              height: data.sy(105).clamp(96.0, 110.0),
-              child: Image.asset(
-                widget.previewImageAsset ?? _fallbackPreviewImageAsset,
-                fit: BoxFit.cover,
-              ),
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Widget _buildPriceCard(ResponsivePageData data, double area, double total) {
+  Widget _buildFigmaSummaryCardLive(ResponsivePageData data) {
+    final lengthFt = _parseDimension(_lengthText);
+    final heightFt = _parseDimension(_heightText);
+    final perPanelAreaSqFt = MaterialPricingDoc.rectAreaSqFtFromFeet(
+      lengthFt,
+      heightFt,
+    );
+    final totalAreaSqFt = perPanelAreaSqFt * _panelCount;
+
+    return StreamBuilder<MaterialPricingDoc>(
+      stream: MaterialPricingService.watch(),
+      builder: (context, snap) {
+        final doc = snap.data ?? MaterialPricingDoc.defaults();
+        final draft = _activeDraft();
+        final handleIdx = draft['handleProfileIndex'] as int?;
+        final glassType = (draft['glassType'] ?? '').toString().trim();
+        final glassColor = (draft['glassColor'] ?? '').toString().trim();
+
+        final glassPricingInput = <String, dynamic>{
+          'glass_type': glassType.isEmpty ? 'Non Tampered' : glassType,
+          'glass_color': glassColor.isEmpty ? 'Clear' : glassColor,
+        };
+
+        final panelRate = doc.rateFor('wardrobe_panels.aluminum');
+        final clearGlass = doc.clearGlassPkrSqft('aluminum', glassPricingInput);
+        final tint = doc.glassColorAddonPkrSqft(glassPricingInput);
+        final handleRate = doc.aluminumPanelHandleProfilePkrSqft(handleIdx);
+        final ratePerSqFt = panelRate + handleRate + clearGlass + tint;
+        final total = totalAreaSqFt * ratePerSqFt;
+
+        return _buildFigmaSummaryCard(
+          data,
+          baseFee: doc.baseInstallationFeePkr,
+          ratePerSqFt: ratePerSqFt,
+          widthFt: lengthFt,
+          heightFt: heightFt,
+          areaSqFt: totalAreaSqFt,
+          total: total,
+          draft: draft,
+        );
+      },
+    );
+  }
+
+  Widget _buildFigmaSummaryCard(
+    ResponsivePageData data, {
+    required double baseFee,
+    required double ratePerSqFt,
+    required double widthFt,
+    required double heightFt,
+    required double areaSqFt,
+    required double total,
+    required Map<String, dynamic> draft,
+  }) {
+    final handle = _handleProfileDisplay(draft);
+    final glassType = (draft['glassType'] ?? '').toString().trim();
+    final glassColor = (draft['glassColor'] ?? '').toString().trim();
+    final panelColor = (draft['panelColor'] ?? '').toString().trim();
+
+    Widget labelValue({
+      required String label,
+      required String value,
+      CrossAxisAlignment align = CrossAxisAlignment.start,
+      TextAlign valueAlign = TextAlign.left,
+    }) {
+      return Column(
+        crossAxisAlignment: align,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: data.sp(14).clamp(12.0, 14.0),
+              fontWeight: FontWeight.w400,
+              height: 20 / 14,
+            ),
+          ),
+          SizedBox(height: data.sy(2)),
+          Text(
+            value,
+            textAlign: valueAlign,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: data.sp(16).clamp(14.0, 16.0),
+              fontWeight: FontWeight.w500,
+              height: 24 / 16,
+              letterSpacing: -0.3,
+            ),
+          ),
+        ],
+      );
+    }
+
+    Widget twoColRow({
+      required String leftLabel,
+      required String leftValue,
+      required String rightLabel,
+      required String rightValue,
+    }) {
+      return Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: labelValue(label: leftLabel, value: leftValue),
+          ),
+          SizedBox(width: data.sx(16)),
+          Expanded(
+            child: labelValue(label: rightLabel, value: rightValue),
+          ),
+        ],
+      );
+    }
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -227,6 +426,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
         ],
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
@@ -236,6 +436,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
                   color: Colors.white,
                   fontSize: data.sp(16).clamp(14.0, 16.0),
                   fontWeight: FontWeight.w600,
+                  height: 24 / 16,
                 ),
               ),
               const Spacer(),
@@ -254,12 +455,72 @@ class _HomeOwnerAluminumPanelsSummaryPageState
                     color: Colors.white,
                     fontSize: data.sp(10).clamp(9.0, 10.0),
                     fontWeight: FontWeight.w500,
+                    height: 15 / 10,
                   ),
                 ),
               ),
             ],
           ),
-          SizedBox(height: data.sy(12)),
+          SizedBox(height: data.sy(16)),
+          Text(
+            'Aluminum Panels Final Specifications',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: data.sp(16).clamp(14.0, 16.0),
+              fontWeight: FontWeight.w500,
+              letterSpacing: -0.3,
+              height: 16 / 16,
+            ),
+          ),
+          SizedBox(height: data.sy(16)),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: labelValue(
+                  label: 'Dimensions',
+                  value: '${areaSqFt.toStringAsFixed(2)} sq ft',
+                ),
+              ),
+              SizedBox(width: data.sx(16)),
+              Expanded(
+                child: labelValue(
+                  label: 'Material',
+                  value: 'Aluminum',
+                  align: CrossAxisAlignment.end,
+                  valueAlign: TextAlign.right,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: data.sy(14)),
+          Container(
+            width: double.infinity,
+            height: 1,
+            color: const Color(0x80FFFFFF),
+          ),
+          SizedBox(height: data.sy(16)),
+          twoColRow(
+            leftLabel: 'Panels',
+            leftValue: '$_panelCount',
+            rightLabel: 'Selected Panel',
+            rightValue: 'Panel ${_selectedPanelIndex + 1}',
+          ),
+          SizedBox(height: data.sy(16)),
+          twoColRow(
+            leftLabel: 'Handle Profile',
+            leftValue: handle.isEmpty ? '-' : handle,
+            rightLabel: 'Glass Type',
+            rightValue: glassType.isEmpty ? '-' : glassType,
+          ),
+          SizedBox(height: data.sy(16)),
+          twoColRow(
+            leftLabel: 'Glass Color',
+            leftValue: glassColor.isEmpty ? '-' : glassColor,
+            rightLabel: 'Panel Color',
+            rightValue: panelColor.isEmpty ? '-' : panelColor,
+          ),
+          SizedBox(height: data.sy(16)),
           Container(
             width: double.infinity,
             padding: EdgeInsets.all(data.sx(16)),
@@ -269,14 +530,14 @@ class _HomeOwnerAluminumPanelsSummaryPageState
             ),
             child: Column(
               children: [
-                _priceRow(data, 'Base Installation Fee', 'PKR. 50.00'),
+                _priceRow(data, 'Base Installation Fee', _formatPkr(baseFee)),
                 SizedBox(height: data.sy(8)),
-                _priceRow(data, 'Price per sq. inches', 'PKR. 15.00'),
+                _priceRow(data, 'Price per sq ft', _formatPkr(ratePerSqFt)),
                 SizedBox(height: data.sy(8)),
                 _priceRow(
                   data,
-                  'Area (${widget.lengthText} x ${widget.heightText})',
-                  '${area.toStringAsFixed(2)} sq. inches',
+                  'Area (${widthFt.toStringAsFixed(2)} × ${heightFt.toStringAsFixed(2)})',
+                  '${areaSqFt.toStringAsFixed(2)} sq ft',
                 ),
               ],
             ),
@@ -292,15 +553,17 @@ class _HomeOwnerAluminumPanelsSummaryPageState
                   color: Colors.white,
                   fontSize: data.sp(18).clamp(16.0, 18.0),
                   fontWeight: FontWeight.w600,
+                  height: 27 / 18,
                 ),
               ),
               const Spacer(),
               Text(
-                'PKR. ${total.toStringAsFixed(2)}',
+                _formatPkr(total),
                 style: TextStyle(
                   color: Colors.white,
-                  fontSize: data.sp(40).clamp(26.0, 40.0),
+                  fontSize: data.sp(24).clamp(20.0, 24.0),
                   fontWeight: FontWeight.w700,
+                  height: 36 / 24,
                 ),
               ),
             ],
@@ -323,6 +586,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
                 color: const Color(0xB3FFFFFF),
                 fontSize: data.sp(10).clamp(9.0, 10.0),
                 fontWeight: FontWeight.w400,
+                height: 15 / 10,
               ),
             ),
           ),
@@ -525,7 +789,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     );
   }
 
-  void _postInMarketplace() {
+  Future<void> _postInMarketplace() async {
     SavedEstimatesStore.instance.saveEstimate(
       designId: widget.designId,
       title: widget.title,
@@ -535,5 +799,28 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       designId: widget.designId,
       title: widget.title,
     );
+
+    try {
+      await MarketplaceBidService().postBidProject(
+        scope: 'wardrobe_panels_aluminum',
+        projectTitle: widget.title,
+        designId: widget.designId,
+        estimatedAmountByApp: 85000,
+        estimatePayload: {
+          'flowLabel': widget.flowLabel,
+          'lengthText': widget.lengthText,
+          'heightText': widget.heightText,
+        },
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Posted in marketplace.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to post: $e')));
+    }
   }
 }

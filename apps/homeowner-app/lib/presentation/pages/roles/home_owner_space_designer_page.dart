@@ -1,6 +1,7 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
+import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
@@ -183,7 +184,9 @@ class _HomeOwnerSpaceDesignerPageState
     for (final def in _defaultRoomItems) {
       final fromDb = byId[def.id];
       final label = (fromDb?['label'] as String?)?.trim();
-      final imageUrl = (fromDb?['imageUrl'] as String?)?.trim() ?? '';
+      final imageUrl = fromDb != null
+          ? (resolveFirestoreImageUri(fromDb)?.trim() ?? '')
+          : '';
       final iconColor = _parseHexColor(fromDb?['iconColor'] as String?);
       final baseColor = iconColor ?? def.iconColor;
       merged.add(
@@ -203,7 +206,7 @@ class _HomeOwnerSpaceDesignerPageState
       if (id == 'space_designer' || defaultIds.contains(id)) continue;
       final m = entry.value;
       final label = (m['label'] as String?)?.trim();
-      final imageUrl = (m['imageUrl'] as String?)?.trim() ?? '';
+      final imageUrl = resolveFirestoreImageUri(m)?.trim() ?? '';
       final iconColor =
           _parseHexColor(m['iconColor'] as String?) ?? const Color(0xFF3A7057);
       merged.add(
@@ -389,10 +392,10 @@ class _RoomCard extends StatelessWidget {
               ),
               clipBehavior: Clip.antiAlias,
               child: url != null && url.isNotEmpty
-                  ? Image.network(
-                      url,
+                  ? FirestoreImage(
+                      uri: url,
                       fit: BoxFit.cover,
-                      errorBuilder: (context, error, stackTrace) => Icon(
+                      placeholder: Icon(
                         item.icon,
                         color: item.iconColor,
                         size: data.sr(24).clamp(20.0, 24.0),

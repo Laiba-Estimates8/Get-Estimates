@@ -2,6 +2,7 @@ import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/material_pricing_service.dart';
+import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
@@ -275,10 +276,10 @@ class _HomeOwnerAluminumPanelsSummaryPageState
         child: AspectRatio(
           aspectRatio: 16 / 9,
           child: (widget.previewImageUrl ?? '').trim().isNotEmpty
-              ? Image.network(
-                  widget.previewImageUrl!.trim(),
+              ? FirestoreImage(
+                  uri: widget.previewImageUrl!.trim(),
                   fit: BoxFit.cover,
-                  errorBuilder: (context, error, stackTrace) => Image.asset(
+                  placeholder: Image.asset(
                     widget.previewImageAsset ?? _fallbackPreviewImageAsset,
                     fit: BoxFit.cover,
                   ),
