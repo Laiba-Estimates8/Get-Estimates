@@ -3,12 +3,14 @@ import {
   deleteField,
   doc,
   getDocs,
+  query,
   serverTimestamp,
   updateDoc,
+  where,
 } from "firebase/firestore";
 import { deleteObject, getBlob, ref } from "firebase/storage";
 import { db, storage } from "./config";
-import { fileToBase64DataUrl } from "../utils/categoryImageUpload.js";
+import { fileToBase64DataUrlForMigration } from "../utils/categoryImageUpload.js";
 
 const CATEGORIES_COLLECTION = "categories";
 const PRODUCTS_COLLECTION = "products";
@@ -30,11 +32,18 @@ export function parseFirebaseStoragePathFromDownloadUrl(url) {
   if (!raw) return null;
   try {
     const u = new URL(raw);
-    if (!u.hostname.includes("firebasestorage.googleapis.com")) return null;
+    const host = u.hostname.toLowerCase();
+    const looksFirebaseStorage =
+      host.includes("firebasestorage.googleapis.com") ||
+      host.endsWith(".firebasestorage.app") ||
+      host === "firebasestorage.app" ||
+      host === "storage.googleapis.com";
+    if (!looksFirebaseStorage) return null;
     const idx = u.pathname.indexOf("/o/");
     if (idx === -1) return null;
     const encoded = u.pathname.slice(idx + 3);
-    return decodeURIComponent(encoded);
+    const decoded = decodeURIComponent(encoded);
+    return decoded || null;
   } catch {
     return null;
   }
@@ -117,7 +126,7 @@ async function migrateSingleImageFirestoreDoc(collectionName, docSnap, summary, 
   }
 
   const file = await blobToFile(blob, storagePath ? storagePath.split("/").pop() : "from-url");
-  const imageCode = await fileToBase64DataUrl(file);
+  const imageCode = await fileToBase64DataUrlForMigration(file);
 
   if (imageCode.length > MAX_IMAGECODE_CHARS) {
     throw new Error(
@@ -168,23 +177,49 @@ async function migrateSingleImageFirestoreDoc(collectionName, docSnap, summary, 
   }
 }
 
+/**
+ * Merges `images[]` with parallel `imageUrls` / `imageCodes` by index.
+ * Old saves sometimes had only `imageUrls` populated while `images` was empty or shorter — without merging,
+ * Storage URLs were never migrated.
+ */
 function buildProductImagesList(data) {
-  let images = Array.isArray(data.images) ? data.images.map((x) => ({ ...x })) : [];
-  if (images.length === 0) {
-    const urls = Array.isArray(data.imageUrls) ? data.imageUrls : [];
-    const codes = Array.isArray(data.imageCodes) ? data.imageCodes : [];
-    const n = Math.max(urls.length, codes.length);
-    for (let i = 0; i < n; i += 1) {
-      const u = urls[i] ?? "";
-      const c = codes[i] ?? "";
-      images.push({
-        url: u || c,
-        imageCode: c || u,
-        storagePath: "",
-      });
-    }
+  const fromImages = Array.isArray(data.images)
+    ? data.images.map((x) => (x && typeof x === "object" ? { ...x } : {}))
+    : [];
+  const urls = Array.isArray(data.imageUrls) ? data.imageUrls : [];
+  const codes = Array.isArray(data.imageCodes) ? data.imageCodes : [];
+  const n = Math.max(fromImages.length, urls.length, codes.length, 0);
+  if (n === 0) return [];
+
+  const out = [];
+  for (let i = 0; i < n; i += 1) {
+    const slot = fromImages[i] ?? {};
+    const slotUrl =
+      (typeof slot.url === "string" && slot.url.trim()) ||
+      (typeof slot.imageUrl === "string" && slot.imageUrl.trim()) ||
+      "";
+    const flatUrl = typeof urls[i] === "string" ? urls[i].trim() : "";
+    const flatCode = typeof codes[i] === "string" ? codes[i].trim() : "";
+    const slotCode = typeof slot.imageCode === "string" ? slot.imageCode.trim() : "";
+
+    const resolvedUrl = slotUrl || flatUrl || "";
+    const resolvedCode = slotCode || flatCode || "";
+    const url = resolvedUrl || (isDataImageString(flatCode) ? flatCode : "") || resolvedCode;
+    const imageCode =
+      (isDataImageString(resolvedCode) ? resolvedCode : "") ||
+      (isDataImageString(resolvedUrl) ? resolvedUrl : "") ||
+      url;
+
+    const storagePath = typeof slot.storagePath === "string" ? slot.storagePath.trim() : "";
+
+    out.push({
+      ...slot,
+      url,
+      imageCode,
+      storagePath,
+    });
   }
-  return images;
+  return out;
 }
 
 /**
@@ -269,11 +304,61 @@ export async function runInspirationGalleryImageMigration(options = {}) {
 }
 
 /**
+ * After a product doc is rewritten with base64 slots, push the same primary image into any
+ * `inspiration_gallery` rows with matching `productId` so the app reads `imageCode` (not Storage URLs).
+ */
+async function syncInspirationGalleryMirrorsForProduct(productId, primaryCode, summary, log) {
+  if (!productId || !primaryCode || !isDataImageString(primaryCode)) return;
+
+  const q = query(
+    collection(db, INSPIRATION_GALLERY_COLLECTION),
+    where("productId", "==", productId),
+  );
+  const snap = await getDocs(q);
+
+  for (const gDoc of snap.docs) {
+    const gd = gDoc.data() ?? {};
+    const paths = new Set();
+    if (typeof gd.storagePath === "string" && gd.storagePath.trim()) {
+      paths.add(gd.storagePath.trim());
+    }
+    const gu = typeof gd.imageUrl === "string" ? gd.imageUrl.trim() : "";
+    if (gu && !gu.startsWith("data:")) {
+      const parsed = parseFirebaseStoragePathFromDownloadUrl(gu);
+      if (parsed) paths.add(parsed);
+    }
+
+    await updateDoc(doc(db, INSPIRATION_GALLERY_COLLECTION, gDoc.id), {
+      imageCode: primaryCode,
+      imageUrl: primaryCode,
+      storagePath: deleteField(),
+      updatedAt: serverTimestamp(),
+    });
+    log(`Synced inspiration_gallery/${gDoc.id} ← product ${productId} (primary imageCode).`);
+
+    for (const pth of paths) {
+      try {
+        await deleteObject(ref(storage, pth));
+        summary.storageDeleted += 1;
+        log(`Deleted Storage (gallery mirror): ${pth}`);
+      } catch (delErr) {
+        log(
+          `Warning (gallery ${gDoc.id}): could not delete Storage "${pth}": ${
+            delErr instanceof Error ? delErr.message : String(delErr)
+          }`,
+        );
+      }
+    }
+  }
+}
+
+/**
  * Migrate **`products`** collection only. Mirrored rows in **`inspiration_gallery`** (same image, `productId` set)
  * are separate documents — run {@link runInspirationGalleryImageMigration} or use the admin “Run products + gallery”
- * flow which runs both.
+ * flow which runs both. Successful product migrations also **sync matching gallery mirrors** via
+ * {@link syncInspirationGalleryMirrorsForProduct}.
  *
- * Each `images[]` slot (and flat `imageUrls`/`imageCodes` when `images` is empty) becomes compressed base64
+ * Each `images[]` slot merged with `imageUrls`/`imageCodes` by index becomes compressed base64
  * `imageCode` / `url`; legacy `storagePath` removed; Storage objects deleted when possible.
  */
 export async function runProductImageMigration(options = {}) {
@@ -373,7 +458,7 @@ export async function runProductImageMigration(options = {}) {
         }
 
         const file = blobToFile(blob, storagePath ? storagePath.split("/").pop() : `slot-${i}.jpg`);
-        imageCode = await fileToBase64DataUrl(file);
+        imageCode = await fileToBase64DataUrlForMigration(file);
         if (imageCode.length > MAX_IMAGECODE_CHARS) {
           throw new Error(`Slot ${i}: compressed imageCode too large (${imageCode.length} chars)`);
         }
@@ -440,6 +525,8 @@ export async function runProductImageMigration(options = {}) {
         primaryImageUrl: primaryCode,
         updatedAt: serverTimestamp(),
       });
+
+      await syncInspirationGalleryMirrorsForProduct(id, primaryCode, summary, log);
 
       if (anyMigrate) summary.migrated += 1;
       else if (anyCleanup) summary.cleaned += 1;

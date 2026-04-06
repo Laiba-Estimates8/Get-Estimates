@@ -926,9 +926,7 @@ class _HeroSection extends StatelessWidget {
                           color: textColor,
                           fontFamily: 'Poppins',
                           fontWeight: FontWeight.bold,
-                          fontSize: data
-                              .sp(26)
-                              .clamp(20.0, 28.0), // Increased font size
+                          fontSize: data.sp(22).clamp(18.0, 24.0),
                           shadows: [
                             Shadow(
                               color: Color.fromRGBO(0, 0, 0, shadowOpacity),

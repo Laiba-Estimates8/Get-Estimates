@@ -924,10 +924,9 @@ class _HeroSection extends StatelessWidget {
                       child: _AnimatedWelcomeSequence(
                         style: TextStyle(
                           color: textColor,
-                          fontWeight: FontWeight.w600,
-                          fontSize: data
-                              .sp(20)
-                              .clamp(16.0, 20.0), // Smaller font size
+                          fontFamily: 'Poppins',
+                          fontWeight: FontWeight.bold,
+                          fontSize: data.sp(22).clamp(18.0, 24.0),
                           shadows: [
                             Shadow(
                               color: Color.fromRGBO(0, 0, 0, shadowOpacity),
