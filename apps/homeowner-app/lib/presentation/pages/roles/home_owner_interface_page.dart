@@ -1364,63 +1364,76 @@ class _EstimatorCardState extends State<_EstimatorCard> {
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
-    return Container(
-      height: widget.isTablet
-          ? data.sy(316).clamp(280.0, 360.0)
-          : data.sy(214).clamp(192.0, 236.0),
-      color: Colors.transparent,
-      child: Column(
-        children: [
-          SizedBox(
-            height: widget.isTablet
-                ? data.sy(252).clamp(220.0, 288.0)
-                : data.sy(154).clamp(140.0, 170.0),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                PageView.builder(
-                  controller: _pageController,
-                  physics: const BouncingScrollPhysics(),
-                  onPageChanged: (index) {
-                    setState(() => _currentIndex = index);
-                    _configureAutoSlide();
-                  },
-                  itemCount: _virtualItemCount,
-                  itemBuilder: (context, index) {
-                    return AnimatedBuilder(
-                      animation: _pageController,
-                      builder: (context, child) {
-                        double distance = (_currentIndex - index)
-                            .abs()
-                            .toDouble();
-                        if (_pageController.hasClients &&
-                            _pageController.position.hasContentDimensions) {
-                          final page =
-                              _pageController.page ?? _currentIndex.toDouble();
-                          distance = (page - index).abs();
-                        }
-                        final isFocused = distance < 0.45;
-                        final scale = (1 - (distance * 0.12)).clamp(0.86, 1.0);
-                        final opacity = isFocused ? 1.0 : 0.42;
-                        return Transform.scale(
-                          scale: scale,
-                          child: Opacity(opacity: opacity, child: child),
+    final viewportFraction = widget.isTablet ? 0.46 : 0.80;
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final totalWidth = constraints.maxWidth;
+        // To match the exact width of the focused PageView item:
+        // PageView item width = totalWidth * viewportFraction
+        // Focused item margin is data.sx(6) on each side
+        final horizontalMargin = (totalWidth * (1 - viewportFraction) / 2) + data.sx(6);
+
+        return Container(
+          height: widget.isTablet
+              ? data.sy(316).clamp(280.0, 360.0).roundToDouble()
+              : data.sy(214).clamp(192.0, 236.0).roundToDouble(),
+          color: Colors.transparent,
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              SizedBox(
+                height: widget.isTablet
+                    ? data.sy(252).clamp(220.0, 288.0).roundToDouble()
+                    : data.sy(154).clamp(140.0, 170.0).roundToDouble(),
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
+                    PageView.builder(
+                      controller: _pageController,
+                      physics: const BouncingScrollPhysics(),
+                      onPageChanged: (index) {
+                        setState(() => _currentIndex = index);
+                        _configureAutoSlide();
+                      },
+                      itemCount: _virtualItemCount,
+                      itemBuilder: (context, index) {
+                        return AnimatedBuilder(
+                          animation: _pageController,
+                          builder: (context, child) {
+                            double distance = (_currentIndex - index)
+                                .abs()
+                                .toDouble();
+                            if (_pageController.hasClients &&
+                                _pageController.position.hasContentDimensions) {
+                              final page =
+                                  _pageController.page ?? _currentIndex.toDouble();
+                              distance = (page - index).abs();
+                            }
+                            final isFocused = distance < 0.45;
+                            final scale = (1 - (distance * 0.12)).clamp(0.86, 1.0);
+                            final opacity = isFocused ? 1.0 : 0.42;
+                            return Transform.scale(
+                              scale: scale,
+                              child: Opacity(opacity: opacity, child: child),
+                            );
+                          },
+                          child: _buildCarouselCard(
+                            data,
+                            _slides[index % _slides.length],
+                          ),
                         );
                       },
-                      child: _buildCarouselCard(
-                        data,
-                        _slides[index % _slides.length],
-                      ),
-                    );
-                  },
+                    ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+              _buildCalculateButton(context, data, horizontalMargin),
+            ],
           ),
-          SizedBox(height: data.sy(12)),
-          _buildCalculateButton(context, data),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -1433,43 +1446,49 @@ class _EstimatorCardState extends State<_EstimatorCard> {
     );
   }
 
-  Widget _buildCalculateButton(BuildContext context, ResponsivePageData data) {
-    return InkWell(
-      onTap: () {
-        Navigator.of(context).pushNamed(AppRouter.homeOwnerInspirationGallery);
-      },
-      borderRadius: BorderRadius.circular(data.sr(10)),
-      child: Container(
-        height: data.sy(40).clamp(36.0, 44.0),
-        decoration: BoxDecoration(
-          gradient: AppColors.primaryGrGradient,
-          borderRadius: BorderRadius.circular(data.sr(10)),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.primaryGrStart.withValues(alpha: 0.3),
-              blurRadius: 12,
-              offset: const Offset(0, 6),
+  Widget _buildCalculateButton(BuildContext context, ResponsivePageData data, double horizontalMargin) {
+    return Transform.translate(
+      offset: const Offset(0, -0.5),
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: horizontalMargin),
+        child: InkWell(
+          onTap: () {
+            Navigator.of(context).pushNamed(AppRouter.homeOwnerInspirationGallery);
+          },
+          borderRadius: BorderRadius.vertical(bottom: Radius.circular(data.sr(20))),
+          child: Container(
+            height: data.sy(40).clamp(36.0, 44.0).roundToDouble(),
+            decoration: BoxDecoration(
+              gradient: AppColors.primaryGrGradient,
+              borderRadius: BorderRadius.vertical(bottom: Radius.circular(data.sr(20))),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primaryGrStart.withValues(alpha: 0.3),
+                  blurRadius: 12,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.photo_library_outlined,
-              color: Colors.white,
-              size: data.sr(18).clamp(16.0, 20.0),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  Icons.photo_library_outlined,
+                  color: Colors.white,
+                  size: data.sr(18).clamp(16.0, 20.0),
+                ),
+                SizedBox(width: data.sx(10)),
+                Text(
+                  'Inspiration Gallery',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w600,
+                    fontSize: data.sp(16).clamp(14.0, 16.0),
+                  ),
+                ),
+              ],
             ),
-            SizedBox(width: data.sx(10)),
-            Text(
-              'Inspiration Gallery',
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w600,
-                fontSize: data.sp(16).clamp(14.0, 16.0),
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
@@ -1506,18 +1525,23 @@ class _CarouselCardItemState extends State<_CarouselCardItem>
     return Container(
       margin: EdgeInsets.symmetric(horizontal: data.sx(6)),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(data.sr(20)),
-        border: Border.all(color: const Color(0x220F172A), width: 1),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(data.sr(20))),
+        border: const Border(
+          top: BorderSide(color: Color(0x220F172A), width: 1),
+          left: BorderSide(color: Color(0x220F172A), width: 1),
+          right: BorderSide(color: Color(0x220F172A), width: 1),
+          bottom: BorderSide.none,
+        ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x22000000),
             blurRadius: 14,
-            offset: Offset(0, 6),
+            offset: Offset(0, 4), // Shifted so shadow isn't leaking gap
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(data.sr(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(data.sr(20))),
         child: widget.isNetwork
             ? Image.network(
                 widget.imageAsset,
