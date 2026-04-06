@@ -35,6 +35,7 @@ class _HomeOwnerInspirationGalleryPageState
   String _routeSafetyGrillsFrontElevationId = '';
   String _routeSafetyGrillsStyleId = '';
   String _routeSafetyGrillsStyleLabel = '';
+  String _routeMainGateStyle = '';
   String _routeWindowTypeId = '';
   String _routeWindowMaterialType = '';
   int _routeWindowPanelCount = 0;
@@ -101,6 +102,7 @@ class _HomeOwnerInspirationGalleryPageState
     _routeSafetyGrillsStyleLabel = (args['safetyGrillsStyle'] ?? '')
         .toString()
         .trim();
+    _routeMainGateStyle = (args['mainGateStyle'] ?? '').toString().trim();
     _routeWindowTypeId = RouteArgs.string(args, 'windowTypeId') ?? '';
     _routeWindowMaterialType = RouteArgs.string(args, 'materialType') ?? '';
     _routeWindowPanelCount = RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
@@ -128,7 +130,10 @@ class _HomeOwnerInspirationGalleryPageState
         _filterSelectedTags.add(_routeSafetyGrillsStyleLabel);
       }
     } else if (_routeFlowKind == 'mainGate') {
-      _filterCategoryId = 'safety_grills';
+      _filterCategoryId = 'main_gate';
+      if (_routeMainGateStyle.isNotEmpty) {
+        _filterSelectedTags.add(_routeMainGateStyle);
+      }
     } else if (_routeFlowKind == 'aluminumPanel') {
       _filterCategoryId = 'wardrobe_panels';
     } else if (_routeFlowKind == 'kitchenWardrobe' ||

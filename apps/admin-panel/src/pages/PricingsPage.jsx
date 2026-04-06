@@ -247,25 +247,47 @@ function PricingsPage() {
             </div>
 
               {section === "windows_aluminum" ? (
-                <div style={{ marginTop: 14 }}>
-                  <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>Aluminum Windows (PKR / sq ft)</h3>
+                <div className="mt-4 space-y-4">
+                  <h3 className="mb-0 mt-0 text-base font-semibold text-[var(--admin-text)]">
+                    Aluminum Windows (PKR / sq ft)
+                  </h3>
                   {Object.entries(aluminumRates).map(([brandId, byGlazing]) => (
-                    <div key={brandId} style={{ marginTop: 12 }}>
-                      <div style={{ fontWeight: 700, marginBottom: 6 }}>{aluminumBrandLabel(brandId)}</div>
+                    <div
+                      key={brandId}
+                      className="rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-elevated)] p-4 shadow-sm"
+                    >
+                      <div className="mb-3 text-sm font-bold text-[var(--admin-text)]">
+                        {aluminumBrandLabel(brandId)}
+                      </div>
                       {["single", "double"].map((gk) => {
                         const gauges = byGlazing?.[gk] ?? {};
                         const keys = Object.keys(gauges);
                         if (!keys.length) return null;
                         return (
-                          <div key={gk} style={{ marginBottom: 10 }}>
-                            <div className="muted small" style={{ fontWeight: 700, marginBottom: 6 }}>
-                              {glazingLabel(gk)}
-                            </div>
-                            <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(140px, 1fr))", gap: 8 }}>
+                          <div
+                            key={gk}
+                            className="mb-4 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg-deep)]/55 p-3 last:mb-0"
+                          >
+                            <div className="muted small mb-3 font-bold">{glazingLabel(gk)}</div>
+                            <div className="grid grid-cols-[repeat(auto-fit,minmax(140px,1fr))] gap-3">
                               {keys.map((gaugeKey) => (
-                                <label key={gaugeKey} className="muted small" style={{ display: "grid", gap: 6 }}>
-                                  <span style={{ fontWeight: 700 }}>{gaugeKey}</span>
-                                  <input className="input" value={String(gauges[gaugeKey] ?? 0)} onChange={(e) => setPricingAtPath(`aluminumRates.${brandId}.${gk}.${gaugeKey}`, e.target.value)} disabled={saving} inputMode="decimal" />
+                                <label
+                                  key={gaugeKey}
+                                  className="flex min-w-0 flex-col gap-2 rounded-lg border border-[var(--admin-border)] bg-white p-3 text-xs text-[var(--admin-text-muted)]"
+                                >
+                                  <span className="font-semibold text-[var(--admin-text)]">{gaugeKey}</span>
+                                  <input
+                                    className="input"
+                                    value={String(gauges[gaugeKey] ?? 0)}
+                                    onChange={(e) =>
+                                      setPricingAtPath(
+                                        `aluminumRates.${brandId}.${gk}.${gaugeKey}`,
+                                        e.target.value,
+                                      )
+                                    }
+                                    disabled={saving}
+                                    inputMode="decimal"
+                                  />
                                 </label>
                               ))}
                             </div>
@@ -275,7 +297,9 @@ function PricingsPage() {
                     </div>
                   ))}
 
-                  <h3 style={{ margin: "18px 0 10px", fontSize: 15 }}>Windows · Aluminum color add-ons (extra PKR / sq ft)</h3>
+                  <h3 className="mb-2 mt-6 text-base font-semibold text-[var(--admin-text)]">
+                    Windows · Aluminum color add-ons (extra PKR / sq ft)
+                  </h3>
                   <div style={{ overflowX: "auto" }}>
                     <table className="table">
                       <thead>
@@ -301,7 +325,7 @@ function PricingsPage() {
 
               {section === "windows_upvc" ? (
                 <div style={{ marginTop: 14 }}>
-                  <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>Windows · uPVC profile matrix (PKR / sq ft)</h3>
+                  <h3 className="mb-2 mt-4 text-base font-semibold text-[var(--admin-text)]">Windows · uPVC profile matrix (PKR / sq ft)</h3>
                   {Object.entries(upvcPricing).map(([brandId, byGlazing]) => (
                     <div key={brandId} style={{ marginTop: 14 }}>
                       <div style={{ fontWeight: 700, marginBottom: 6 }}>{brandId.replaceAll("_", " ")}</div>
@@ -347,7 +371,7 @@ function PricingsPage() {
 
               {section === "glass" ? (
                 <div style={{ marginTop: 14 }}>
-                  <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>Glass — clear (PKR / sq ft)</h3>
+                  <h3 className="mb-2 mt-0 text-base font-semibold text-[var(--admin-text)]">Glass — clear (PKR / sq ft)</h3>
                   <div style={{ overflowX: "auto" }}>
                     <table className="table">
                       <thead>
@@ -375,7 +399,7 @@ function PricingsPage() {
                     </table>
                   </div>
 
-                  <h3 style={{ margin: "18px 0 10px", fontSize: 15 }}>Glass — color add-ons (extra PKR / sq ft)</h3>
+                  <h3 className="mb-2 mt-6 text-base font-semibold text-[var(--admin-text)]">Glass — color add-ons (extra PKR / sq ft)</h3>
                   <div className="muted small" style={{ marginBottom: 10 }}>
                     Color add-ons are extra PKR / sq ft on top of clear glass.
                   </div>
@@ -478,7 +502,7 @@ function PricingsPage() {
 
               {section === "zigzag" ? (
                 <div style={{ marginTop: 14 }}>
-                  <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>Zigzag fly mesh add-on</h3>
+                  <h3 className="mb-2 mt-0 text-base font-semibold text-[var(--admin-text)]">Zigzag fly mesh add-on</h3>
                   <div className="muted small" style={{ marginBottom: 10 }}>
                     Extra PKR / sq ft for hinged windows (Aluminum & uPVC) when mesh (zigzag) is selected.
                   </div>
@@ -493,7 +517,7 @@ function PricingsPage() {
 
               {section === "wardrobe_panel" ? (
                 <div style={{ marginTop: 14 }}>
-                  <h3 style={{ margin: "0 0 10px", fontSize: 15 }}>Wardrobe aluminum panel — handle profile (PKR / sq ft)</h3>
+                  <h3 className="mb-2 mt-0 text-base font-semibold text-[var(--admin-text)]">Wardrobe aluminum panel — handle profile (PKR / sq ft)</h3>
                   <div style={{ overflowX: "auto" }}>
                     <table className="table">
                       <thead>
