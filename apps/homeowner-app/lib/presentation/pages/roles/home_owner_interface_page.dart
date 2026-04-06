@@ -1050,7 +1050,7 @@ class _AnimatedWelcomeSequenceState extends State<_AnimatedWelcomeSequence>
   void _typeText(String text, VoidCallback onComplete) {
     _typingTimer?.cancel();
     setState(() => _visibleChars = 0);
-    _typingTimer = Timer.periodic(const Duration(milliseconds: 60), (timer) {
+    _typingTimer = Timer.periodic(const Duration(milliseconds: 120), (timer) {
       if (!mounted) {
         timer.cancel();
         return;
@@ -1068,7 +1068,7 @@ class _AnimatedWelcomeSequenceState extends State<_AnimatedWelcomeSequence>
 
   void _eraseText(VoidCallback onComplete) {
     _typingTimer?.cancel();
-    _typingTimer = Timer.periodic(const Duration(milliseconds: 30), (timer) {
+    _typingTimer = Timer.periodic(const Duration(milliseconds: 40), (timer) {
       if (!mounted) {
         timer.cancel();
         return;
