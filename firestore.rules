@@ -139,6 +139,21 @@ service cloud.firestore {
       allow update, delete: if isAdminOrSupport();
     }
 
+    // User notifications. Each user can only read/update their own notifications.
+    // Admin/support can read and write all notifications.
+    match /notifications/{notificationId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        resource.data.targetUserId == request.auth.uid
+      );
+      allow create: if isSignedIn() && isAdminOrSupport();
+      allow update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        resource.data.targetUserId == request.auth.uid
+      );
+      allow delete: if isAdminOrSupport();
+    }
+
     // Default deny for any future collection until rules are defined.
     match /{document=**} {
       allow read, write: if false;

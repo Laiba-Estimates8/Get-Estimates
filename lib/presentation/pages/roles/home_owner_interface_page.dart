@@ -65,6 +65,8 @@ class HomeOwnerInterfacePage extends StatelessWidget {
       await Navigator.of(context).pushNamed(AppRouter.homeOwnerWardrobePanels);
     } else if (index == 4) {
       await Navigator.of(context).pushNamed(AppRouter.homeOwnerSpaceDesigner);
+    } else if (index == 5) {
+      await Navigator.of(context).pushNamed(AppRouter.homeOwnerCeilings);
     }
   }
 
@@ -609,8 +611,6 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    // Prevent shrinkOffset from overflowing when user scrolls past the pinned header min height
-    final currentHeight = max(minExtent, maxExtent - shrinkOffset);
     final arrowOpacity = (1.0 - (shrinkOffset / 30)).clamp(0.0, 1.0);
 
     return Stack(
@@ -641,24 +641,6 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
               child: const Center(child: _AnimatedUpArrow(color: Colors.white)),
             ),
           ),
-        // The fading gradient hanging below the header
-        Positioned(
-          left: 0,
-          right: 0,
-          top: currentHeight, // Exactly below the current header height
-          height: data.sy(40).clamp(20.0, 40.0), // The height of the fade
-          child: IgnorePointer(
-            child: Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Colors.white, Color(0x00FFFFFF)],
-                ),
-              ),
-            ),
-          ),
-        ),
         Positioned(
           left: 0,
           right: 0,
@@ -894,26 +876,6 @@ class _HeroSection extends StatelessWidget {
                         .snapshots()
                   : null,
               builder: (context, snapshot) {
-                String name = 'User';
-                if (snapshot.hasData && snapshot.data!.exists) {
-                  final data = snapshot.data!.data() as Map<String, dynamic>?;
-                  if (data != null) {
-                    name =
-                        data['fullName'] ??
-                        data['name'] ??
-                        data['firstName'] ??
-                        'User';
-                  }
-                } else if (FirebaseAuth.instance.currentUser?.displayName !=
-                        null &&
-                    FirebaseAuth
-                        .instance
-                        .currentUser!
-                        .displayName!
-                        .isNotEmpty) {
-                  name = FirebaseAuth.instance.currentUser!.displayName!;
-                }
-
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
@@ -1021,14 +983,14 @@ class _AnimatedWelcomeSequenceState extends State<_AnimatedWelcomeSequence>
   late final AnimationController _waveController;
   late final Animation<double> _waveAnimation;
 
-  int _textIndex = -1; // -1 means "Welcome", 0, 1, 2 for repeating text
+  int _textIndex = -1; // -1 means "Welcome.", 0, 1, 2 for repeating text
   int _visibleChars = 0;
   Timer? _typingTimer;
 
   final List<String> _sequenceTexts = [
-    "Trending designs of 2026",
-    "Give soul to your dream",
-    "Get smarter, get estimates",
+    "Trending designs of 2026.",
+    "Give soul to your dream.",
+    "Get smarter, Get estimates",
   ];
 
   @override
@@ -1088,7 +1050,7 @@ class _AnimatedWelcomeSequenceState extends State<_AnimatedWelcomeSequence>
     if (!mounted) return;
 
     setState(() => _textIndex = -1);
-    _typeText("Welcome", () async {
+    _typeText("Welcome.", () async {
       if (!mounted) return;
 
       // Wave two times
@@ -1139,7 +1101,7 @@ class _AnimatedWelcomeSequenceState extends State<_AnimatedWelcomeSequence>
 
   @override
   Widget build(BuildContext context) {
-    final fullText = _textIndex == -1 ? "Welcome" : _sequenceTexts[_textIndex];
+    final fullText = _textIndex == -1 ? "Welcome." : _sequenceTexts[_textIndex];
     final safeChars = _visibleChars.clamp(0, fullText.length).toInt();
     final visibleText = fullText.substring(0, safeChars);
 
@@ -1194,7 +1156,7 @@ class _TabChip extends StatelessWidget {
         width: size,
         height: size,
         decoration: BoxDecoration(
-          color: selected ? null : const Color(0xFFF0F5F3),
+          color: selected ? null : Colors.white,
           gradient: selected ? AppColors.primaryGrGradient : null,
           borderRadius: BorderRadius.circular(data.sr(16)),
           border: selected ? null : Border.all(color: const Color(0xFFE0E3E1)),
@@ -1724,9 +1686,9 @@ class _HeaderIcons extends StatelessWidget {
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Color(0x1A000000),
-                  blurRadius: 8,
-                  offset: Offset(0, 4),
+                  color: Color.fromRGBO(0, 0, 0, 0.4), // Darker drop shadow
+                  blurRadius: 10,
+                  offset: Offset(0, 5),
                 ),
               ],
             ),
@@ -1734,66 +1696,91 @@ class _HeaderIcons extends StatelessWidget {
               Icons.chat_bubble_rounded,
               color: const Color(0xFF2E2D2D),
               size: data.sr(20).clamp(18.0, 22.0),
+              shadows: const [
+                Shadow(
+                  color: Color.fromRGBO(0, 0, 0, 0.4),
+                  blurRadius: 4,
+                  offset: Offset(0, 2),
+                ),
+              ],
             ),
           ),
         ),
         SizedBox(width: data.sx(10)),
         // Notification Icon
-        StreamBuilder<QuerySnapshot>(
-          stream: FirebaseFirestore.instance
-              .collection('notifications')
-              .where('targetUserId', isEqualTo: 'default_homeowner')
-              .where('isRead', isEqualTo: false)
-              .snapshots(),
-          builder: (context, snapshot) {
-            final unreadCount = snapshot.data?.docs.length ?? 0;
-            final hasUnread = unreadCount > 0;
+        StreamBuilder<User?>(
+          stream: FirebaseAuth.instance.authStateChanges(),
+          builder: (context, authSnap) {
+            final uid = authSnap.data?.uid;
+            return StreamBuilder<QuerySnapshot>(
+              stream: uid == null
+                  ? const Stream.empty()
+                  : FirebaseFirestore.instance
+                        .collection('notifications')
+                        .where('targetUserId', isEqualTo: uid)
+                        .where('isRead', isEqualTo: false)
+                        .snapshots(),
+              builder: (context, snapshot) {
+                final unreadCount = snapshot.data?.docs.length ?? 0;
+                final hasUnread = unreadCount > 0;
 
-            return InkWell(
-              onTap: () => Navigator.of(
-                context,
-              ).pushNamed(AppRouter.homeOwnerNotification),
-              borderRadius: BorderRadius.circular(data.sr(24)),
-              child: Container(
-                padding: EdgeInsets.all(data.sr(6)),
-                decoration: const BoxDecoration(
-                  color: Colors.white,
-                  shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: Color(0x1A000000),
-                      blurRadius: 8,
-                      offset: Offset(0, 4),
-                    ),
-                  ],
-                ),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(
-                      Icons.notifications,
-                      color: hasUnread
-                          ? const Color(0xFF4B8F6F)
-                          : const Color(0xFF2E2D2D),
-                      size: data.sr(20).clamp(18.0, 22.0),
-                    ),
-                    if (hasUnread)
-                      Positioned(
-                        right: 0,
-                        top: 0,
-                        child: Container(
-                          width: data.sr(7).clamp(5.0, 9.0),
-                          height: data.sr(7).clamp(5.0, 9.0),
-                          decoration: BoxDecoration(
-                            color: Colors.red,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 1.5),
-                          ),
+                return InkWell(
+                  onTap: () => Navigator.of(
+                    context,
+                  ).pushNamed(AppRouter.homeOwnerNotification),
+                  borderRadius: BorderRadius.circular(data.sr(24)),
+                  child: Container(
+                    padding: EdgeInsets.all(data.sr(6)),
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      shape: BoxShape.circle,
+                      boxShadow: [
+                        BoxShadow(
+                          color: Color.fromRGBO(0, 0, 0, 0.4),
+                          blurRadius: 10,
+                          offset: Offset(0, 5),
                         ),
-                      ),
-                  ],
-                ),
-              ),
+                      ],
+                    ),
+                    child: Stack(
+                      clipBehavior: Clip.none,
+                      children: [
+                        Icon(
+                          Icons.notifications,
+                          color: hasUnread
+                              ? const Color(0xFF4B8F6F)
+                              : const Color(0xFF2E2D2D),
+                          size: data.sr(20).clamp(18.0, 22.0),
+                          shadows: const [
+                            Shadow(
+                              color: Color.fromRGBO(0, 0, 0, 0.4),
+                              blurRadius: 4,
+                              offset: Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        if (hasUnread)
+                          Positioned(
+                            right: 0,
+                            top: 0,
+                            child: Container(
+                              width: data.sr(7).clamp(5.0, 9.0),
+                              height: data.sr(7).clamp(5.0, 9.0),
+                              decoration: BoxDecoration(
+                                color: Colors.red,
+                                shape: BoxShape.circle,
+                                border: Border.all(
+                                  color: Colors.white,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                );
+              },
             );
           },
         ),

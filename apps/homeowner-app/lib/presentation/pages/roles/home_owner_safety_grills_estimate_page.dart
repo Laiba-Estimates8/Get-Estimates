@@ -15,6 +15,7 @@ class HomeOwnerSafetyGrillsEstimatePage extends StatefulWidget {
     this.heightText = '0',
     this.previewImageAsset,
     this.flowLabel,
+    this.materialPricePerSqft,
   });
 
   static const _designWidth = 375.0;
@@ -26,6 +27,10 @@ class HomeOwnerSafetyGrillsEstimatePage extends StatefulWidget {
   final String? previewImageAsset;
   final String? flowLabel;
 
+  /// From admin product upload (PKR / sq. ft.); estimate uses this instead of
+  /// the default area rate when the user picked a gallery design with a price.
+  final double? materialPricePerSqft;
+
   @override
   State<HomeOwnerSafetyGrillsEstimatePage> createState() =>
       _HomeOwnerSafetyGrillsEstimatePageState();
@@ -35,14 +40,17 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     extends State<HomeOwnerSafetyGrillsEstimatePage> {
   static const _fallbackPreviewImageAsset = 'assets/images/frame_12.png';
   static const _baseFee = 50.0;
-  static const _pricePerSqUnit = 15.0;
+  static const _defaultPricePerSqft = 15.0;
 
   @override
   Widget build(BuildContext context) {
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
-    final area = length * height;
-    final total = _baseFee + (area * _pricePerSqUnit);
+    final areaSqft = length * height;
+    final ratePerSqft =
+        widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final useGalleryMaterialRate = widget.materialPricePerSqft != null;
+    final total = _baseFee + (areaSqft * ratePerSqft);
 
     return ResponsivePage(
       designWidth: HomeOwnerSafetyGrillsEstimatePage._designWidth,
@@ -67,7 +75,13 @@ class _HomeOwnerSafetyGrillsEstimatePageState
                   SizedBox(height: data.sy(98)),
                   _buildDesignPreviewCard(data),
                   SizedBox(height: data.sy(18)),
-                  _buildPriceCard(data, area, total),
+                  _buildPriceCard(
+                    data,
+                    areaSqft: areaSqft,
+                    total: total,
+                    ratePerSqft: ratePerSqft,
+                    useGalleryMaterialRate: useGalleryMaterialRate,
+                  ),
                   SizedBox(height: data.sy(16)),
                   _buildBottomActions(data),
                 ],
@@ -259,7 +273,13 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     );
   }
 
-  Widget _buildPriceCard(ResponsivePageData data, double area, double total) {
+  Widget _buildPriceCard(
+    ResponsivePageData data, {
+    required double areaSqft,
+    required double total,
+    required double ratePerSqft,
+    required bool useGalleryMaterialRate,
+  }) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -324,12 +344,18 @@ class _HomeOwnerSafetyGrillsEstimatePageState
               children: [
                 _priceRow(data, 'Base Installation Fee', 'PKR. 50.00'),
                 SizedBox(height: data.sy(8)),
-                _priceRow(data, 'Price per sq. inches', 'PKR. 15.00'),
+                _priceRow(
+                  data,
+                  useGalleryMaterialRate
+                      ? 'Design rate (per sq. ft.)'
+                      : 'Standard rate (per sq. ft.)',
+                  'PKR. ${ratePerSqft.toStringAsFixed(2)}',
+                ),
                 SizedBox(height: data.sy(8)),
                 _priceRow(
                   data,
-                  'Area (${widget.lengthText} x ${widget.heightText})',
-                  '${area.toStringAsFixed(2)} sq. inches',
+                  'Area (${widget.lengthText} × ${widget.heightText})',
+                  '${areaSqft.toStringAsFixed(2)} sq. ft.',
                 ),
               ],
             ),
@@ -589,6 +615,13 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
+    final length = _parseDimension(widget.lengthText);
+    final height = _parseDimension(widget.heightText);
+    final areaSqft = length * height;
+    final ratePerSqft =
+        widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final total = _baseFee + (areaSqft * ratePerSqft);
+
     SavedEstimatesStore.instance.saveEstimate(
       designId: '$normalizedFlow-estimate',
       title: title,
@@ -604,11 +637,13 @@ class _HomeOwnerSafetyGrillsEstimatePageState
         scope: 'safety_grills',
         projectTitle: title,
         designId: '$normalizedFlow-estimate',
-        estimatedAmountByApp: 85000,
+        estimatedAmountByApp: total.round(),
         estimatePayload: {
           'flowLabel': flowLabel,
           'lengthText': widget.lengthText,
           'heightText': widget.heightText,
+          if (widget.materialPricePerSqft != null)
+            'usedGalleryMaterialRate': true,
         },
       );
       if (!mounted) return;

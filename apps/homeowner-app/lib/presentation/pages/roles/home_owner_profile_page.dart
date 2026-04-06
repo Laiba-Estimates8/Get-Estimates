@@ -1,16 +1,129 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/auth/biometric_auth_service.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-class HomeOwnerProfilePage extends StatelessWidget {
+class HomeOwnerProfilePage extends StatefulWidget {
   const HomeOwnerProfilePage({super.key});
 
+  @override
+  State<HomeOwnerProfilePage> createState() => _HomeOwnerProfilePageState();
+}
+
+class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+
+  bool _isQuickSignInEnabled = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _checkQuickSignInState();
+  }
+
+  Future<void> _checkQuickSignInState() async {
+    final enabled = await BiometricAuthService.instance.hasSetupQuickSignIn();
+    if (mounted) setState(() => _isQuickSignInEnabled = enabled);
+  }
+
+  void _toggleQuickSignIn() async {
+    final authService = BiometricAuthService.instance;
+    final canAuth = await authService.canAuthenticate();
+    if (!canAuth) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Biometrics are not supported or enrolled on this device.'),
+          backgroundColor: Color(0xFFD9534F),
+        ),
+      );
+      return;
+    }
+
+    if (_isQuickSignInEnabled) {
+      await authService.disableQuickSignIn();
+      if (!mounted) return;
+      setState(() => _isQuickSignInEnabled = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Quick Sign-In disabled.'),
+          backgroundColor: Color(0xFF4C8F70),
+        ),
+      );
+    } else {
+      // Need password to set it up, but since they're logged in, we don't have it here natively.
+      // A full implementation might prompt for password, or since Firebase is logged in, we might just need to store their phone and ask for password once. 
+      // For this demo, let's just prompt for password.
+      _showPasswordPrompt();
+    }
+  }
+
+  Future<void> _showPasswordPrompt() async {
+    final passwordCtrl = TextEditingController();
+    final currentUser = FirebaseAuth.instance.currentUser;
+    if (currentUser == null) return;
+    
+    // Get the phone number without +92 prefix from email
+    final phone = currentUser.email?.replaceAll('@getestimates.app', '').replaceFirst('92', '') ?? '';
+
+    final shouldEnable = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Enable Quick Sign-In'),
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text('Please enter your password to enable Quick Sign-In.'),
+            const SizedBox(height: 16),
+            TextField(
+              controller: passwordCtrl,
+              obscureText: true,
+              decoration: const InputDecoration(
+                labelText: 'Password',
+                border: OutlineInputBorder(),
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor: const Color(0xFF4C8F70),
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () {
+              if (passwordCtrl.text.isNotEmpty) {
+                Navigator.of(ctx).pop(true);
+              }
+            },
+            child: const Text('Enable'),
+          ),
+        ],
+      ),
+    );
+
+    if (shouldEnable == true && mounted) {
+      final success = await BiometricAuthService.instance.setupQuickSignIn(phone, passwordCtrl.text);
+      if (success && mounted) {
+        setState(() => _isQuickSignInEnabled = true);
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Quick Sign-In enabled successfully!'),
+            backgroundColor: Color(0xFF4C8F70),
+          ),
+        );
+      }
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -320,6 +433,12 @@ class HomeOwnerProfilePage extends StatelessWidget {
             icon: Icons.fingerprint,
             title: 'Setup Biometric / FaceID',
             subtitle: 'Enable quick sign in',
+            onTap: _toggleQuickSignIn,
+            trailingWidget: Switch(
+              value: _isQuickSignInEnabled,
+              onChanged: (_) => _toggleQuickSignIn(),
+              activeThumbColor: const Color(0xFF4C8F70),
+            ),
           ),
         ],
       ),
@@ -428,6 +547,7 @@ class HomeOwnerProfilePage extends StatelessWidget {
     required String title,
     required String subtitle,
     IconData? trailing,
+    Widget? trailingWidget,
     VoidCallback? onTap,
   }) {
     return SizedBox(
@@ -463,8 +583,9 @@ class HomeOwnerProfilePage extends StatelessWidget {
                 ],
               ),
             ),
-            if (trailing != null)
+            if (trailing != null && trailingWidget == null)
               Icon(trailing, color: Colors.black, size: data.sr(18)),
+            ?trailingWidget,
           ],
         ),
       ),

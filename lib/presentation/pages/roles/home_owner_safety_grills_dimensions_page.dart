@@ -851,6 +851,8 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                           'previewImageAsset',
                         ),
                         'flowLabel': RouteArgs.string(args, 'flowLabel'),
+                        if (args['materialPricePerSqft'] != null)
+                          'materialPricePerSqft': args['materialPricePerSqft'],
                       },
                     );
                   },

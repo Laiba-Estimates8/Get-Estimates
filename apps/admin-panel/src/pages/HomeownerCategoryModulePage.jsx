@@ -34,7 +34,10 @@ const CATEGORY_CONFIG = {
   safety_grills: { label: "Safety Grills", scopeRoots: ["safetyGrills"] },
   wardrobe_panels: { label: "Wardrobe & Panels", scopeRoots: ["wardrobePanels"] },
   space_designer: { label: "Space Designer", scopeRoots: [] },
+  ceilings: { label: "Ceilings", scopeRoots: [] },
 };
+
+const CEILINGS_ROOM_DEFAULTS = SPACE_DESIGNER_ROOMS;
 
 const SPACE_DESIGNER_ROOMS = [
   { id: "kitchen", label: "Kitchen", icon: "🍽" },
@@ -414,6 +417,7 @@ function HomeownerCategoryModulePage() {
   const [aluHandleProfiles, setAluHandleProfiles] = useState(() => []);
   const [aluGlassTypes, setAluGlassTypes] = useState(() => []);
   const [activeSpaceRoomId, setActiveSpaceRoomId] = useState("");
+  const [activeCeilingsRoomId, setActiveCeilingsRoomId] = useState("");
 
   const [productFiles, setProductFiles] = useState([]);
   const [primaryImageIndex, setPrimaryImageIndex] = useState(0);
@@ -421,6 +425,8 @@ function HomeownerCategoryModulePage() {
   const [previewZoom, setPreviewZoom] = useState(1);
   const [productTitle, setProductTitle] = useState("");
   const [productPrice, setProductPrice] = useState("");
+  /** PKR per sqft for estimate math (products only; not shown in homeowner gallery UI). */
+  const [productMaterialPrice, setProductMaterialPrice] = useState("");
   const [productExtraTags, setProductExtraTags] = useState([]);
   const [productExtraTagInput, setProductExtraTagInput] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -775,39 +781,15 @@ function HomeownerCategoryModulePage() {
     return styleOptions.find((s) => s.id === activeStyleId) ?? null;
   }, [activeStyleId, styleOptions]);
 
-  /** Firestore `categories/{id}` doc ids that need `price` loaded for cards (sub-category grid + style tiles). */
+  /** Firestore `categories/{id}` doc ids that need `price` loaded — sub-category cards only (not style tiles). */
   const categoryPriceDocIds = useMemo(() => {
     const out = [];
-    const add = (docId) => {
+    subCategories.forEach((s) => {
+      const docId = subCategoryGridDocId(s.id);
       if (docId) out.push(docId);
-    };
-    subCategories.forEach((s) => add(subCategoryGridDocId(s.id)));
-
-    const needsElevation =
-      mainCategoryId === "safety_grills" ||
-      (mainCategoryId === "doors_gate" && activeSubCategoryId !== "room_door");
-    const canResolveStyleLeafIds =
-      (mainCategoryId === "doors_gate" || mainCategoryId === "safety_grills") &&
-      (!needsElevation || Boolean(activeFrontElevationId));
-    const wardrobeStyleBranch =
-      mainCategoryId === "wardrobe_panels" &&
-      (activeSubCategoryId === "kitchen_wardrobe" || activeSubCategoryId === "clothing_wardrobe");
-
-    if (canResolveStyleLeafIds) {
-      mainGateStyles.forEach((s) => add(buildLeafCategoryFirestoreId(s.id)));
-    }
-    if (wardrobeStyleBranch) {
-      wardrobeStyles.forEach((s) => add(buildLeafCategoryFirestoreId(s.id)));
-    }
+    });
     return [...new Set(out)];
-  }, [
-    subCategories,
-    mainCategoryId,
-    mainGateStyles,
-    wardrobeStyles,
-    activeSubCategoryId,
-    activeFrontElevationId,
-  ]);
+  }, [subCategories, mainCategoryId]);
 
   useEffect(() => {
     let cancelled = false;
@@ -846,7 +828,7 @@ function HomeownerCategoryModulePage() {
       const name = optionName.trim();
       if (!bucket) throw new Error("Missing option scope.");
       if (!name) throw new Error("Please enter a name.");
-      const isSpace = bucket === "space_designer";
+      const isSpace = bucket === "space_designer" || bucket === "ceilings";
       if (!isSpace && !optionFile) throw new Error("Please choose an image.");
 
       const uploaded = !isSpace
@@ -921,7 +903,7 @@ function HomeownerCategoryModulePage() {
       if (!editBucketKey || !editOptionId) throw new Error("Missing edit target.");
       const nextName = editName.trim();
       if (!nextName) throw new Error("Please enter a name.");
-      const isSpace = editBucketKey === "space_designer";
+      const isSpace = editBucketKey === "space_designer" || editBucketKey === "ceilings";
 
       if (!isSpace && editFile) {
         const uploaded = await uploadAdminOptionImage({ scopeKey: editBucketKey, file: editFile });
@@ -994,10 +976,53 @@ function HomeownerCategoryModulePage() {
     return merged;
   }, [data]);
 
+  const ceilingsButtons = useMemo(() => {
+    const raw = data?.subCategoriesByMain?.ceilings ?? [];
+    const byId = new Map(
+      raw.filter((item) => item?.id).map((item) => [item.id, item]),
+    );
+    const defaultIds = new Set(CEILINGS_ROOM_DEFAULTS.map((r) => r.id));
+    const merged = CEILINGS_ROOM_DEFAULTS.map((room) => {
+      const fromDb = byId.get(room.id);
+      return {
+        id: room.id,
+        label: fromDb?.label ?? room.label,
+        icon: room.icon,
+        imageUrl: fromDb?.imageUrl ?? "",
+        iconSvg: fromDb?.iconSvg ?? "",
+        iconColor: fromDb?.iconColor ?? "",
+      };
+    });
+    raw.forEach((item) => {
+      const id = item?.id;
+      if (!id || id === "ceilings" || defaultIds.has(id)) return;
+      merged.push({
+        id,
+        label: item.label ?? id,
+        icon: "🏷",
+        imageUrl: item.imageUrl ?? "",
+        iconSvg: item.iconSvg ?? "",
+        iconColor: item.iconColor ?? "",
+      });
+    });
+    return merged;
+  }, [data]);
+
   const activeSpaceRoom = useMemo(() => {
     if (!activeSpaceRoomId) return null;
     return spaceDesignerButtons.find((r) => r.id === activeSpaceRoomId) ?? null;
   }, [activeSpaceRoomId, spaceDesignerButtons]);
+
+  const activeCeilingsRoom = useMemo(() => {
+    if (!activeCeilingsRoomId) return null;
+    return ceilingsButtons.find((r) => r.id === activeCeilingsRoomId) ?? null;
+  }, [activeCeilingsRoomId, ceilingsButtons]);
+
+  const activePickerRoom = useMemo(() => {
+    if (mainCategoryId === "ceilings") return activeCeilingsRoom;
+    if (mainCategoryId === "space_designer") return activeSpaceRoom;
+    return null;
+  }, [mainCategoryId, activeCeilingsRoom, activeSpaceRoom]);
 
   const derivedTags = useMemo(() => {
     const tags = [];
@@ -1038,8 +1063,11 @@ function HomeownerCategoryModulePage() {
     } else if (activeSubCategory?.label) {
       tags.push(activeSubCategory.label);
     }
-    if (mainCategoryId === "space_designer" && activeSpaceRoom?.label) {
-      tags.push(activeSpaceRoom.label);
+    if (
+      (mainCategoryId === "space_designer" || mainCategoryId === "ceilings") &&
+      activePickerRoom?.label
+    ) {
+      tags.push(activePickerRoom.label);
     }
     if (activeFrontElevation?.label) tags.push(activeFrontElevation.label);
     if (activeStyle?.label) tags.push(activeStyle.label);
@@ -1050,7 +1078,7 @@ function HomeownerCategoryModulePage() {
     activeSubCategory,
     categoryMeta?.label,
     mainCategoryId,
-    activeSpaceRoom?.label,
+    activePickerRoom?.label,
     windowMaterials,
     windowGlazing,
     windowGeorgianBar,
@@ -1097,6 +1125,44 @@ function HomeownerCategoryModulePage() {
     setProductExtraTags((current) => current.filter((t) => t !== normalized));
   }
 
+  function renderMaterialPriceField(inputId) {
+    return (
+      <div className="uploader-field">
+        <label className="uploader-label" htmlFor={inputId}>
+          Material Price
+        </label>
+        <p className="muted small mt-0 mb-1 max-w-2xl">
+          PKR per sqft — used on estimate summary only (not shown in the homeowner inspiration gallery or product
+          page).
+        </p>
+        <div
+          className={
+            productMaterialPrice.trim() ? "price-input-wrap has-prefix" : "price-input-wrap"
+          }
+        >
+          {productMaterialPrice.trim() ? (
+            <span className="price-prefix" aria-hidden="true">
+              PKR
+            </span>
+          ) : null}
+          <input
+            id={inputId}
+            type="text"
+            min="0"
+            inputMode="decimal"
+            value={productMaterialPrice}
+            onChange={(e) => {
+              const next = e.target.value.replace(/[^\d.]/g, "");
+              setProductMaterialPrice(next);
+            }}
+            placeholder="Material Price"
+          />
+        </div>
+        <p className="muted small">Optional · per sqft</p>
+      </div>
+    );
+  }
+
   function runEditorCommand(command, value = null) {
     // eslint-disable-next-line deprecation/deprecation
     document.execCommand(command, false, value);
@@ -1119,13 +1185,20 @@ function HomeownerCategoryModulePage() {
       mainCategoryId === "wardrobe_panels" &&
       (activeSubCategoryId === "kitchen_wardrobe" || activeSubCategoryId === "clothing_wardrobe");
 
-    if (mainCategoryId !== "safety_grills" && mainCategoryId !== "space_designer") {
+    if (
+      mainCategoryId !== "safety_grills" &&
+      mainCategoryId !== "space_designer" &&
+      mainCategoryId !== "ceilings"
+    ) {
       if (!activeSubCategoryId) {
         setError("Please select a sub category first.");
         return;
       }
     }
-    if (mainCategoryId === "space_designer" && !activeSpaceRoom) {
+    if (
+      (mainCategoryId === "space_designer" || mainCategoryId === "ceilings") &&
+      !activePickerRoom
+    ) {
       setError("Please select a room first.");
       return;
     }
@@ -1189,25 +1262,49 @@ function HomeownerCategoryModulePage() {
       return;
     }
 
+    const useMaterialPriceField =
+      mainCategoryId === "safety_grills" ||
+      mainCategoryId === "ceilings" ||
+      (mainCategoryId === "doors_gate" && activeSubCategoryId === "main_gate");
+    let materialPricePerSqft = null;
+    if (useMaterialPriceField && productMaterialPrice.trim()) {
+      const mp = Number(productMaterialPrice);
+      if (Number.isNaN(mp) || mp < 0) {
+        setError("Enter a valid material price (PKR / sqft), or leave it empty.");
+        return;
+      }
+      materialPricePerSqft = mp;
+    }
+
     try {
       setUploading(true);
       setError("");
       setMessage("");
       setMessage("Optimizing images...");
-      const preparedFiles = await Promise.all(productFiles.map((f) => compressImageFile(f)));
+      const preparedFiles = await Promise.all(
+        productFiles.map((f) =>
+          compressImageFile(f, { maxBytes: MAX_PRODUCT_IMAGE_BYTES, maxDim: 1600, quality: 0.82 }),
+        ),
+      );
       setMessage("");
       await uploadProduct(preparedFiles, {
         title: productTitle.trim(),
         price: priceNumber,
+        materialPricePerSqft,
         tags: combinedTags,
         descriptionHtml: getEditorHtml(),
         descriptionText: getEditorText(),
         primaryImageIndex,
         categoryId: mainCategoryId,
         categoryLabel: categoryMeta?.label ?? "",
-        subCategoryId: mainCategoryId === "space_designer" ? activeSpaceRoom?.id ?? "" : activeSubCategoryId,
+        subCategoryId:
+          mainCategoryId === "space_designer" || mainCategoryId === "ceilings"
+            ? activePickerRoom?.id ?? ""
+            : activeSubCategoryId,
         subCategoryLabel:
-          mainCategoryId === "space_designer" ? activeSpaceRoom?.label ?? "" : activeSubCategory?.label ?? "",
+          mainCategoryId === "space_designer" || mainCategoryId === "ceilings"
+            ? activePickerRoom?.label ?? ""
+            : activeSubCategory?.label ?? "",
         frontElevationId: activeFrontElevation?.id ?? "",
         frontElevationLabel: activeFrontElevation?.label ?? "",
         styleId: activeStyle?.id ?? "",
@@ -1225,6 +1322,7 @@ function HomeownerCategoryModulePage() {
       setPrimaryImageIndex(0);
       setProductTitle("");
       setProductPrice("");
+      setProductMaterialPrice("");
       setProductExtraTags([]);
       setProductExtraTagInput("");
       if (mainCategoryId === "windows") {
@@ -1674,15 +1772,6 @@ function HomeownerCategoryModulePage() {
                                   </>
                                 ) : null}
                               </div>
-                              <CategoryCardPriceField
-                                categoryDocId={categoryDocId}
-                                savedPrice={categoryPricesByDocId[categoryDocId] ?? null}
-                                label="PKR"
-                                compact
-                                onSaved={(id, price) =>
-                                  setCategoryPricesByDocId((prev) => ({ ...prev, [id]: price }))
-                                }
-                              />
                             </div>
                             );
                           })}
@@ -1718,24 +1807,23 @@ function HomeownerCategoryModulePage() {
                             <div className="uploader-grid">
                               <div className="uploader-field uploader-span-2">
                                 <label className="uploader-label">Product images</label>
+                                <p className="muted small mt-1 mb-2 max-w-2xl leading-snug">PNG or JPG only, max 2 MB per file. On upload, images are compressed to a small size, encoded as base64, and stored in Firestore (not Cloud Storage).</p>
                                 <div className="photo-upload">
                                   <div className="photo-gallery-strip">
                                     <div className="photo-main">
                                       <label className="photo-plus" htmlFor="product-images-doors-gate">
                                         <span className="photo-plus-icon">＋</span>
                                         <span className="photo-plus-text">Add photos</span>
+                                        <span className="photo-plus-sub">PNG/JPG · max 2 MB</span>
                                       </label>
                                       <input
                                         id="product-images-doors-gate"
                                         className="photo-input"
                                         type="file"
-                                        accept="image/*"
+                                        accept="image/png,image/jpeg"
                                         multiple
-                                        onChange={(e) => {
-                                          const files = Array.from(e.target.files ?? []);
-                                          if (!files.length) return;
-                                          setProductFiles((current) => [...current, ...files]);
-                                        }}
+                                        title="PNG or JPG, max 2 MB per file"
+                                        onChange={handleProductImageFilesSelected}
                                       />
                                     </div>
                                     <div className="photo-thumbs">
@@ -1855,6 +1943,10 @@ function HomeownerCategoryModulePage() {
                                   {productPrice.trim() ? "Charged" : "Free"}
                                 </p>
                               </div>
+
+                              {activeSubCategoryId === "main_gate"
+                                ? renderMaterialPriceField("product-material-price-dg")
+                                : null}
 
                               <div className="uploader-field uploader-span-2">
                                 <label className="uploader-label">Description</label>
@@ -2162,15 +2254,6 @@ function HomeownerCategoryModulePage() {
                                 </>
                               ) : null}
                             </div>
-                            <CategoryCardPriceField
-                              categoryDocId={categoryDocId}
-                              savedPrice={categoryPricesByDocId[categoryDocId] ?? null}
-                              label="PKR"
-                              compact
-                              onSaved={(id, price) =>
-                                setCategoryPricesByDocId((prev) => ({ ...prev, [id]: price }))
-                              }
-                            />
                           </div>
                           );
                         })}
@@ -2200,24 +2283,23 @@ function HomeownerCategoryModulePage() {
                           <div className="uploader-grid">
                             <div className="uploader-field uploader-span-2">
                               <label className="uploader-label">Product images</label>
+                              <p className="muted small mt-1 mb-2 max-w-2xl leading-snug">PNG or JPG only, max 2 MB per file. On upload, images are compressed to a small size, encoded as base64, and stored in Firestore (not Cloud Storage).</p>
                               <div className="photo-upload">
                                 <div className="photo-gallery-strip">
                                   <div className="photo-main">
                                     <label className="photo-plus" htmlFor="product-images-safety-grills">
                                       <span className="photo-plus-icon">＋</span>
                                       <span className="photo-plus-text">Add photos</span>
+                                        <span className="photo-plus-sub">PNG/JPG · max 2 MB</span>
                                     </label>
                                     <input
                                       id="product-images-safety-grills"
                                       className="photo-input"
                                       type="file"
-                                      accept="image/*"
+                                      accept="image/png,image/jpeg"
                                       multiple
-                                      onChange={(e) => {
-                                        const files = Array.from(e.target.files ?? []);
-                                        if (!files.length) return;
-                                        setProductFiles((current) => [...current, ...files]);
-                                      }}
+                                      title="PNG or JPG, max 2 MB per file"
+                                      onChange={handleProductImageFilesSelected}
                                     />
                                   </div>
                                   <div className="photo-thumbs">
@@ -2335,6 +2417,8 @@ function HomeownerCategoryModulePage() {
                               </div>
                               <p className="muted small">{productPrice.trim() ? "Charged" : "Free"}</p>
                             </div>
+
+                            {renderMaterialPriceField("product-material-price-sg")}
 
                             <div className="uploader-field uploader-span-2">
                               <label className="uploader-label">Description</label>
@@ -2520,24 +2604,23 @@ function HomeownerCategoryModulePage() {
 
                       <div className="uploader-field uploader-span-2">
                         <label className="uploader-label">Product images</label>
+                        <p className="muted small mt-1 mb-2 max-w-2xl leading-snug">PNG or JPG only, max 2 MB per file. On upload, images are compressed to a small size, encoded as base64, and stored in Firestore (not Cloud Storage).</p>
                         <div className="photo-upload">
                           <div className="photo-gallery-strip">
                             <div className="photo-main">
                               <label className="photo-plus" htmlFor="product-images-windows">
                                 <span className="photo-plus-icon">＋</span>
                                 <span className="photo-plus-text">Add photos</span>
+                                        <span className="photo-plus-sub">PNG/JPG · max 2 MB</span>
                               </label>
                               <input
                                 id="product-images-windows"
                                 className="photo-input"
                                 type="file"
-                                accept="image/*"
+                                accept="image/png,image/jpeg"
                                 multiple
-                                onChange={(e) => {
-                                  const files = Array.from(e.target.files ?? []);
-                                  if (!files.length) return;
-                                  setProductFiles((current) => [...current, ...files]);
-                                }}
+                                title="PNG or JPG, max 2 MB per file"
+                                onChange={handleProductImageFilesSelected}
                               />
                             </div>
                             <div className="photo-thumbs">
@@ -3028,15 +3111,6 @@ function HomeownerCategoryModulePage() {
                                   </>
                                 ) : null}
                               </div>
-                              <CategoryCardPriceField
-                                categoryDocId={categoryDocId}
-                                savedPrice={categoryPricesByDocId[categoryDocId] ?? null}
-                                label="PKR"
-                                compact
-                                onSaved={(id, price) =>
-                                  setCategoryPricesByDocId((prev) => ({ ...prev, [id]: price }))
-                                }
-                              />
                             </div>
                             );
                           })}
@@ -3070,24 +3144,23 @@ function HomeownerCategoryModulePage() {
 
                           <div className="uploader-field uploader-span-2">
                             <label className="uploader-label">Product images</label>
+                            <p className="muted small mt-1 mb-2 max-w-2xl leading-snug">PNG or JPG only, max 2 MB per file. On upload, images are compressed to a small size, encoded as base64, and stored in Firestore (not Cloud Storage).</p>
                             <div className="photo-upload">
                               <div className="photo-gallery-strip">
                                 <div className="photo-main">
                                   <label className="photo-plus" htmlFor="product-images-alu-panel">
                                     <span className="photo-plus-icon">＋</span>
                                     <span className="photo-plus-text">Add photos</span>
+                                        <span className="photo-plus-sub">PNG/JPG · max 2 MB</span>
                                   </label>
                                   <input
                                     id="product-images-alu-panel"
                                     className="photo-input"
                                     type="file"
-                                    accept="image/*"
+                                    accept="image/png,image/jpeg"
                                     multiple
-                                    onChange={(e) => {
-                                      const files = Array.from(e.target.files ?? []);
-                                      if (!files.length) return;
-                                      setProductFiles((current) => [...current, ...files]);
-                                    }}
+                                    title="PNG or JPG, max 2 MB per file"
+                                    onChange={handleProductImageFilesSelected}
                                   />
                                 </div>
                                 <div className="photo-thumbs">
@@ -3418,24 +3491,23 @@ function HomeownerCategoryModulePage() {
                         <div className="uploader-grid">
                       <div className="uploader-field uploader-span-2">
                         <label className="uploader-label">Product images</label>
+                        <p className="muted small mt-1 mb-2 max-w-2xl leading-snug">PNG or JPG only, max 2 MB per file. On upload, images are compressed to a small size, encoded as base64, and stored in Firestore (not Cloud Storage).</p>
                         <div className="photo-upload">
                           <div className="photo-gallery-strip">
                             <div className="photo-main">
                               <label className="photo-plus" htmlFor="product-images-wardrobe">
                                 <span className="photo-plus-icon">＋</span>
                                 <span className="photo-plus-text">Add photos</span>
+                                        <span className="photo-plus-sub">PNG/JPG · max 2 MB</span>
                               </label>
                               <input
                                 id="product-images-wardrobe"
                                 className="photo-input"
                                 type="file"
-                                accept="image/*"
+                                accept="image/png,image/jpeg"
                                 multiple
-                                onChange={(e) => {
-                                  const files = Array.from(e.target.files ?? []);
-                                  if (!files.length) return;
-                                  setProductFiles((current) => [...current, ...files]);
-                                }}
+                                title="PNG or JPG, max 2 MB per file"
+                                onChange={handleProductImageFilesSelected}
                               />
                             </div>
                             <div className="photo-thumbs">
@@ -3669,28 +3741,37 @@ function HomeownerCategoryModulePage() {
                   </>
                 ) : null}
               </>
-            ) : mainCategoryId === "space_designer" ? (
+            ) : mainCategoryId === "space_designer" || mainCategoryId === "ceilings" ? (
               <>
                 <div className="row-spread">
                   <div>
-                    <h3 className="gate-style-title">Room</h3>
+                    <h3 className="gate-style-title">
+                      {mainCategoryId === "ceilings" ? "Ceiling room" : "Room"}
+                    </h3>
                     <p className="muted">Choose your room</p>
                   </div>
                   <div className="row-inline">
                     <button
                       type="button"
                       className="btn btn-ghost"
-                      onClick={() => openAddModal("space_designer")}
+                      onClick={() =>
+                        openAddModal(mainCategoryId === "ceilings" ? "ceilings" : "space_designer")
+                      }
                       title="Add room"
                     >
                       +
                     </button>
                     <button
                       type="button"
-                      className={removeBucketKey === "space_designer" ? "btn btn-outline" : "btn btn-ghost"}
+                      className={
+                        removeBucketKey === "space_designer" || removeBucketKey === "ceilings"
+                          ? "btn btn-outline"
+                          : "btn btn-ghost"
+                      }
                       onClick={() =>
                         setRemoveBucketKey((current) => {
-                          const next = current === "space_designer" ? "" : "space_designer";
+                          const bucket = mainCategoryId === "ceilings" ? "ceilings" : "space_designer";
+                          const next = current === bucket ? "" : bucket;
                           if (!next) setPendingRemoval(null);
                           return next;
                         })
@@ -3703,14 +3784,17 @@ function HomeownerCategoryModulePage() {
                 </div>
 
                 <div className="subcat-grid">
-                  {spaceDesignerButtons.map((room) => {
-                    const isActive = room.id === activeSpaceRoomId;
+                  {(mainCategoryId === "ceilings" ? ceilingsButtons : spaceDesignerButtons).map((room) => {
+                    const activeRoomId =
+                      mainCategoryId === "ceilings" ? activeCeilingsRoomId : activeSpaceRoomId;
+                    const roomBucket = mainCategoryId === "ceilings" ? "ceilings" : "space_designer";
+                    const isActive = room.id === activeRoomId;
                     return (
                       <div className="opt-wrap" key={room.id}>
                         <button
                           className={
-                            removeBucketKey === "space_designer" &&
-                            pendingRemoval?.bucketKey === "space_designer" &&
+                            removeBucketKey === roomBucket &&
+                            pendingRemoval?.bucketKey === roomBucket &&
                             pendingRemoval?.optionId === room.id
                               ? "subcat-btn active elevation-remove-pick"
                               : isActive
@@ -3719,15 +3803,19 @@ function HomeownerCategoryModulePage() {
                           }
                           type="button"
                           onClick={() => {
-                            if (removeBucketKey === "space_designer") {
+                            if (removeBucketKey === roomBucket) {
                               setPendingRemoval({
-                                bucketKey: "space_designer",
+                                bucketKey: roomBucket,
                                 optionId: room.id,
                                 optionLabel: room.label,
                               });
                               return;
                             }
-                            setActiveSpaceRoomId(room.id);
+                            if (mainCategoryId === "ceilings") {
+                              setActiveCeilingsRoomId(room.id);
+                            } else {
+                              setActiveSpaceRoomId(room.id);
+                            }
                           }}
                           aria-pressed={isActive}
                         >
@@ -3764,7 +3852,7 @@ function HomeownerCategoryModulePage() {
                             title="Edit"
                             onClick={() =>
                               openEditModal({
-                                bucketKey: "space_designer",
+                                bucketKey: roomBucket,
                                 optionId: room.id,
                                 optionLabel: room.label,
                                 iconSvg: room.iconSvg ?? "",
@@ -3780,12 +3868,12 @@ function HomeownerCategoryModulePage() {
                   })}
                 </div>
 
-                {activeSpaceRoom ? (
+                {activePickerRoom ? (
               <section className="uploader-card">
                 <div className="row-spread">
                   <div>
                     <h3 className="uploader-title">Upload product</h3>
-                    <p className="muted small">{activeSpaceRoom.label}</p>
+                    <p className="muted small">{activePickerRoom.label}</p>
                   </div>
                   <button
                     className="btn btn-accent"
@@ -3800,24 +3888,23 @@ function HomeownerCategoryModulePage() {
                 <div className="uploader-grid">
                   <div className="uploader-field uploader-span-2">
                     <label className="uploader-label">Product images</label>
+                    <p className="muted small mt-1 mb-2 max-w-2xl leading-snug">PNG or JPG only, max 2 MB per file. On upload, images are compressed to a small size, encoded as base64, and stored in Firestore (not Cloud Storage).</p>
                     <div className="photo-upload">
                       <div className="photo-gallery-strip">
                         <div className="photo-main">
                           <label className="photo-plus" htmlFor="product-images-space-designer">
                             <span className="photo-plus-icon">＋</span>
                             <span className="photo-plus-text">Add photos</span>
+                                        <span className="photo-plus-sub">PNG/JPG · max 2 MB</span>
                           </label>
                           <input
                             id="product-images-space-designer"
                             className="photo-input"
                             type="file"
-                            accept="image/*"
+                            accept="image/png,image/jpeg"
                             multiple
-                            onChange={(e) => {
-                              const files = Array.from(e.target.files ?? []);
-                              if (!files.length) return;
-                              setProductFiles((current) => [...current, ...files]);
-                            }}
+                            title="PNG or JPG, max 2 MB per file"
+                            onChange={handleProductImageFilesSelected}
                           />
                         </div>
                         <div className="photo-thumbs">
@@ -3931,6 +4018,10 @@ function HomeownerCategoryModulePage() {
                     </div>
                     <p className="muted small">{productPrice.trim() ? "Charged" : "Free"}</p>
                   </div>
+
+                  {mainCategoryId === "ceilings"
+                    ? renderMaterialPriceField("product-material-price-cl")
+                    : null}
 
                   <div className="uploader-field uploader-span-2">
                     <label className="uploader-label">Description</label>
@@ -4108,14 +4199,14 @@ function HomeownerCategoryModulePage() {
               <div>
                 <h3 className="uploader-title">
                   Add{" "}
-                  {optionBucketKey === "space_designer"
+                  {optionBucketKey === "space_designer" || optionBucketKey === "ceilings"
                     ? "Room"
                     : optionBucketKey === "safety_grills_styles"
                       ? "Style"
                       : "Front Elevation"}
                 </h3>
                 <p className="muted small">
-                  {optionBucketKey === "space_designer"
+                  {optionBucketKey === "space_designer" || optionBucketKey === "ceilings"
                     ? "Paste an SVG icon and pick a color."
                     : optionBucketKey === "safety_grills_styles"
                     ? "Recommended image size: 800×844 (aspect 128:135)"
@@ -4133,7 +4224,7 @@ function HomeownerCategoryModulePage() {
             </div>
 
             <div className="opt-form">
-              {optionBucketKey === "space_designer" ? (
+              {optionBucketKey === "space_designer" || optionBucketKey === "ceilings" ? (
                 <div className="uploader-field">
                   <label className="uploader-label">Icon SVG + color</label>
                   <div className="opt-row">
@@ -4210,7 +4301,7 @@ function HomeownerCategoryModulePage() {
                   value={optionName}
                   onChange={(e) => setOptionName(e.target.value)}
                   placeholder={
-                    optionBucketKey === "space_designer"
+                    optionBucketKey === "space_designer" || optionBucketKey === "ceilings"
                       ? "e.g. Kitchen"
                       : optionBucketKey === "safety_grills_styles"
                         ? "e.g. Minimal"
@@ -4294,14 +4385,14 @@ function HomeownerCategoryModulePage() {
               <div>
                 <h3 className="uploader-title">
                   Edit{" "}
-                  {editBucketKey === "space_designer"
+                  {editBucketKey === "space_designer" || editBucketKey === "ceilings"
                     ? "Room"
                     : editBucketKey === "safety_grills_styles"
                       ? "Style"
                       : "Front Elevation"}
                 </h3>
                 <p className="muted small">
-                  {editBucketKey === "space_designer"
+                  {editBucketKey === "space_designer" || editBucketKey === "ceilings"
                     ? "Paste an SVG icon and pick a color."
                     : editBucketKey === "safety_grills_styles"
                     ? "Recommended image size: 800×844 (aspect 128:135)"
@@ -4319,7 +4410,7 @@ function HomeownerCategoryModulePage() {
             </div>
 
             <div className="opt-form">
-              {editBucketKey === "space_designer" ? (
+              {editBucketKey === "space_designer" || editBucketKey === "ceilings" ? (
                 <div className="uploader-field">
                   <label className="uploader-label">Icon SVG + color</label>
                   <div className="opt-row">

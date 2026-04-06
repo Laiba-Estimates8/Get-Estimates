@@ -29,7 +29,7 @@ const TAXONOMY_DOCS = {
 };
 
 const TAG_SCOPE_BY_MAIN_CATEGORY = {
-  doors_gate: ["mainGate"],
+  doors_gate: ["mainGate", "entranceDoor", "roomDoor"],
   windows: ["windowEstimate"],
   safety_grills: ["safetyGrills"],
   wardrobe_panels: ["wardrobePanels"],
@@ -43,6 +43,8 @@ const HOMEOWNER_TAG_SCOPES = [
   { scopePath: ["safetyGrills", "style"], label: "Safety Grills · Style" },
   { scopePath: ["mainGate", "frontElevation"], label: "Main Gate · Front elevation" },
   { scopePath: ["mainGate", "style"], label: "Main Gate · Style" },
+  { scopePath: ["entranceDoor", "style"], label: "Entrance Door · Style" },
+  { scopePath: ["roomDoor", "style"], label: "Room Door · Style" },
   { scopePath: ["wardrobePanels", "subCategories"], label: "Wardrobe & Panels · Sub categories" },
   { scopePath: ["wardrobePanels", "styles"], label: "Wardrobe & Panels · Styles" },
 ];
@@ -1235,7 +1237,7 @@ export async function uploadProduct(files, metadata = {}) {
     ? metadata.externalImageUrls.filter(Boolean).map((u) => String(u).trim()).filter(Boolean)
     : [];
   if (!list.length && !external.length) {
-    throw new Error("Please choose at least one image (file or link).");
+    throw new Error("Please choose at least one image file.");
   }
 
   const uploaded = [];
@@ -1291,11 +1293,16 @@ export async function uploadProduct(files, metadata = {}) {
   const imageCodes = allSlides.map((s) => s.imageCode || s.url).filter(Boolean);
   const imageUrls = allSlides.map((s) => s.imageCode || s.url);
 
+  const rawMat = metadata.materialPricePerSqft;
+  const materialPricePerSqft =
+    typeof rawMat === "number" && !Number.isNaN(rawMat) && rawMat >= 0 ? rawMat : null;
+
   const payload = {
     title: metadata.title ?? list[0]?.name ?? "Untitled",
     descriptionHtml: metadata.descriptionHtml ?? "",
     descriptionText: metadata.descriptionText ?? "",
     price: typeof metadata.price === "number" ? metadata.price : null,
+    materialPricePerSqft,
     currency: metadata.currency ?? "PKR",
     tags: Array.isArray(metadata.tags) ? metadata.tags : [],
     categoryId: metadata.categoryId ?? "",
@@ -1333,13 +1340,18 @@ export async function uploadProduct(files, metadata = {}) {
     "Saving product timed out.",
   );
 
+  const _galleryTags = Array.isArray(payload.tags) ? payload.tags : [];
+  const _categoryFallbackLabel = payload.categoryLabel || payload.categoryId || "General";
+  const _subCategoryFallbackLabel = payload.subCategoryLabel || payload.subCategoryId || "";
   const galleryMirrorBase = {
     title: payload.title,
     description: String(payload.descriptionText ?? "").slice(0, 800),
+    category: _categoryFallbackLabel,
     categoryId: payload.categoryId,
-    subCategory: payload.subCategoryLabel ?? "",
+    subCategory: _subCategoryFallbackLabel,
     subCategoryId: payload.subCategoryId ?? "",
-    tags: Array.isArray(payload.tags) ? payload.tags : [],
+    tag: _galleryTags.length ? _galleryTags[0] : _subCategoryFallbackLabel || _categoryFallbackLabel,
+    tags: _galleryTags,
     targetApps: ["homeowner"],
     source: "admin_panel",
     productId: productRef.id,
@@ -1352,33 +1364,97 @@ export async function uploadProduct(files, metadata = {}) {
     updatedAt: serverTimestamp(),
   };
 
-  if (metadata.categoryId === "windows") {
-    const tags = Array.isArray(payload.tags) ? payload.tags : [];
+  // Mirror every product upload into inspiration_gallery so the homeowner app
+  // gallery shows all admin-uploaded products regardless of category.
+  if (payload.categoryId) {
     await withTimeout(
-      addDoc(collection(db, "inspiration_gallery"), {
-        ...galleryMirrorBase,
-        category: payload.categoryLabel || "Windows",
-        tag: tags.length ? tags[0] : "Windows",
-      }),
-      30000,
-      "Saving to inspiration gallery timed out.",
-    );
-  }
-
-  if (metadata.categoryId === "wardrobe_panels" && metadata.subCategoryId === "aluminum_panel") {
-    const tags = Array.isArray(payload.tags) ? payload.tags : [];
-    await withTimeout(
-      addDoc(collection(db, "inspiration_gallery"), {
-        ...galleryMirrorBase,
-        category: payload.categoryLabel || "Wardrobe & Panels",
-        tag: tags.length ? tags[0] : "Aluminum Panel",
-      }),
+      addDoc(collection(db, "inspiration_gallery"), galleryMirrorBase),
       30000,
       "Saving to inspiration gallery timed out.",
     );
   }
 
   return productRef;
+}
+
+/**
+ * One-time migration: copies every document in `products` that is NOT yet
+ * represented in `inspiration_gallery` (matched by `productId`) into
+ * `inspiration_gallery` so the homeowner app can discover them.
+ *
+ * Returns { synced: number, skipped: number, errors: string[] }.
+ */
+export async function syncProductsToGallery() {
+  // 1. Load all existing gallery docs to find already-mirrored productIds.
+  const gallerySnap = await getDocs(collection(db, "inspiration_gallery"));
+  const mirroredIds = new Set(
+    gallerySnap.docs
+      .map((d) => String(d.data().productId ?? "").trim())
+      .filter(Boolean),
+  );
+
+  // 2. Load all products.
+  const productsSnap = await getDocs(
+    query(collection(db, "products"), orderBy("updatedAt", "desc")),
+  );
+
+  let synced = 0;
+  let skipped = 0;
+  const errors = [];
+
+  for (const d of productsSnap.docs) {
+    const pid = d.id;
+    if (mirroredIds.has(pid)) { skipped++; continue; }
+
+    const data = d.data();
+    const categoryId = String(data.categoryId ?? "").trim();
+    if (!categoryId) { skipped++; continue; }
+
+    const tags = Array.isArray(data.tags) ? data.tags : [];
+    const codes = Array.isArray(data.imageCodes) ? data.imageCodes : [];
+    const primaryCode =
+      data.primaryImageCode ??
+      codes[0] ??
+      data.primaryImageUrl ??
+      (Array.isArray(data.images) ? data.images[0]?.imageCode ?? data.images[0]?.url ?? "" : "");
+
+    const categoryLabel = data.categoryLabel || categoryId;
+    const subCategoryLabel = data.subCategoryLabel || data.subCategoryId || "";
+
+    const galleryDoc = {
+      title: data.title ?? "",
+      description: String(data.descriptionText ?? "").slice(0, 800),
+      category: categoryLabel,
+      categoryId,
+      subCategory: subCategoryLabel,
+      subCategoryId: String(data.subCategoryId ?? "").trim(),
+      tag: tags.length ? tags[0] : subCategoryLabel || categoryLabel,
+      tags,
+      targetApps: ["homeowner"],
+      source: "admin_panel",
+      productId: pid,
+      materialId: String(data.materialId ?? "").trim(),
+      imageCode: primaryCode,
+      imageUrl: primaryCode,
+      storagePath: "",
+      status: data.status ?? "active",
+      createdAt: data.createdAt ?? serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    };
+
+    try {
+      await withTimeout(
+        addDoc(collection(db, "inspiration_gallery"), galleryDoc),
+        30000,
+        `Mirror of product ${pid} timed out.`,
+      );
+      synced++;
+    } catch (err) {
+      errors.push(`Product ${pid}: ${err?.message ?? err}`);
+    }
+  }
+
+  return { synced, skipped, errors };
 }
 
 export async function getLatestBids(maxItems = 20) {

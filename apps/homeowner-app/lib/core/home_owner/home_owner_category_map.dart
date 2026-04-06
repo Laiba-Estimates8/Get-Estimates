@@ -207,6 +207,82 @@ class HomeOwnerCategoryMap {
     HomeOwnerCategoryItem(id: 'space_designer', label: 'Space Designer'),
   ];
 
+  /// Room types under Ceilings (Inspiration Gallery path: Ceilings → room → products).
+  static const ceilingsSubCategories = <HomeOwnerCategoryItem>[
+    HomeOwnerCategoryItem(
+      id: 'kitchen',
+      label: 'Kitchen',
+      flowKind: 'ceilings',
+      flowLabel: 'Kitchen',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'living_room',
+      label: 'Living Room',
+      flowKind: 'ceilings',
+      flowLabel: 'Living Room',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'bedroom',
+      label: 'Bedroom',
+      flowKind: 'ceilings',
+      flowLabel: 'Bedroom',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'home_office',
+      label: 'Home Office',
+      flowKind: 'ceilings',
+      flowLabel: 'Home Office',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'bathroom',
+      label: 'Bathroom',
+      flowKind: 'ceilings',
+      flowLabel: 'Bathroom',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'dining_room',
+      label: 'Dining Room',
+      flowKind: 'ceilings',
+      flowLabel: 'Dining Room',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'study_room',
+      label: 'Study Room',
+      flowKind: 'ceilings',
+      flowLabel: 'Study Room',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'restaurant',
+      label: 'Restaurant',
+      flowKind: 'ceilings',
+      flowLabel: 'Restaurant',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'gaming_room',
+      label: 'Gaming Room',
+      flowKind: 'ceilings',
+      flowLabel: 'Gaming Room',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'office',
+      label: 'Office',
+      flowKind: 'ceilings',
+      flowLabel: 'Office',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'attic',
+      label: 'Attic',
+      flowKind: 'ceilings',
+      flowLabel: 'Attic',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'toilet',
+      label: 'Toilet',
+      flowKind: 'ceilings',
+      flowLabel: 'Toilet',
+    ),
+  ];
+
   static Map<String, dynamic> toBackendDocument() {
     Map<String, dynamic> mapItem(HomeOwnerCategoryItem item) => {
       'id': item.id,
@@ -227,6 +303,7 @@ class HomeOwnerCategoryMap {
         'safety_grills_styles': safetyGrillsStyles.map(mapItem).toList(),
         'wardrobe_panels': wardrobePanelsSubCategories.map(mapItem).toList(),
         'space_designer': spaceDesignerSubCategories.map(mapItem).toList(),
+        'ceilings': ceilingsSubCategories.map(mapItem).toList(),
       },
       'window_estimate': {
         'upvc': {
@@ -346,6 +423,18 @@ class HomeOwnerCategoryMap {
               .toList(),
           'style': safetyGrillsStyles.map((e) => e.label).toList(),
         },
+        'entranceDoor': {
+          'frontElevation': safetyGrillsFrontElevation
+              .map((e) => e.label)
+              .toList(),
+          'style': safetyGrillsStyles.map((e) => e.label).toList(),
+        },
+        'roomDoor': {
+          'frontElevation': safetyGrillsFrontElevation
+              .map((e) => e.label)
+              .toList(),
+          'style': safetyGrillsStyles.map((e) => e.label).toList(),
+        },
         'wardrobePanels': {
           'subCategories': wardrobePanelsSubCategories
               .map((e) => e.label)
@@ -362,12 +451,16 @@ class HomeOwnerCategoryMap {
           'windowEstimate': ['upvc', 'aluminum'],
           'safetyGrills': ['frontElevation', 'style'],
           'mainGate': ['frontElevation', 'style'],
+          'entranceDoor': ['frontElevation', 'style'],
+          'roomDoor': ['frontElevation', 'style'],
           'wardrobePanels': ['subCategories', 'styles'],
         },
         'customTags': {
           'windowEstimate': {'upvc': <String>[], 'aluminum': <String>[]},
           'safetyGrills': {'frontElevation': <String>[], 'style': <String>[]},
           'mainGate': {'frontElevation': <String>[], 'style': <String>[]},
+          'entranceDoor': {'frontElevation': <String>[], 'style': <String>[]},
+          'roomDoor': {'frontElevation': <String>[], 'style': <String>[]},
           'wardrobePanels': {'subCategories': <String>[], 'styles': <String>[]},
         },
       },

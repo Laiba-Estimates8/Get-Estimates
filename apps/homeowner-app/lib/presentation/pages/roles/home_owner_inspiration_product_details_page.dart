@@ -5,16 +5,20 @@ import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
   const HomeOwnerInspirationProductDetailsPage({
     super.key,
     required this.designId,
+    this.productId,
     required this.title,
     this.windowEstimates,
     this.previewImageAsset,
     this.previewImageUrl,
+    this.description = '',
+    this.displayTags = const [],
     this.materialType = 'UPVC',
     this.isSafetyGrillsFlow = false,
     this.isMainGateFlow = false,
@@ -27,10 +31,14 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
   final String designId;
+  /// When set, loads `materialPricePerSqft` from `products/{productId}` (not shown in UI).
+  final String? productId;
   final String title;
   final List<dynamic>? windowEstimates;
   final String? previewImageAsset;
   final String? previewImageUrl;
+  final String description;
+  final List<String> displayTags;
   final String materialType;
   final bool isSafetyGrillsFlow;
   final bool isMainGateFlow;
@@ -38,7 +46,6 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
   final String? flowLabel;
   final bool hideActionButtons;
 
-  /// Route arguments to restore inspiration gallery when the stack has no back entry.
   final Map<String, dynamic> inspirationGalleryBackArguments;
 
   @override
@@ -48,19 +55,40 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
 
 class _HomeOwnerInspirationProductDetailsPageState
     extends State<HomeOwnerInspirationProductDetailsPage> {
+  double? _materialPricePerSqft;
+
   bool _isReadMoreExpanded = false;
   final PageController _imagePageController = PageController();
   final ScrollController _pageScrollController = ScrollController();
   int _activeImageIndex = 0;
-
-  static const _descriptionText =
-      "Metallic silver offers a sleek and modern look, reflecting light and adding a sense of space. It's an excellent choice for homes with modern architecture.";
   List<String> get _galleryImages {
     final url = widget.previewImageUrl;
     if (url != null && url.isNotEmpty) {
       return [url];
     }
     return [];
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _loadMaterialPriceFromProduct();
+  }
+
+  Future<void> _loadMaterialPriceFromProduct() async {
+    final pid = widget.productId?.trim() ?? '';
+    if (pid.isEmpty) return;
+    try {
+      final snap =
+          await FirebaseFirestore.instance.collection('products').doc(pid).get();
+      final v = snap.data()?['materialPricePerSqft'];
+      if (!mounted) return;
+      if (v is num && v >= 0) {
+        setState(() => _materialPricePerSqft = v.toDouble());
+      }
+    } catch (_) {
+      /* ignore */
+    }
   }
 
   @override
@@ -196,7 +224,6 @@ class _HomeOwnerInspirationProductDetailsPageState
             ),
           ),
           IgnorePointer(
-            // Keep gradient visible but let swipe gestures pass through.
             child: Container(
               decoration: const BoxDecoration(
                 gradient: LinearGradient(
@@ -338,57 +365,74 @@ class _HomeOwnerInspirationProductDetailsPageState
               ),
             ],
           ),
-          SizedBox(height: data.sy(8)),
-          Wrap(
-            spacing: data.sx(8),
-            runSpacing: data.sy(6),
-            children: const [
-              _TagChip(label: 'Aluminum'),
-              _TagChip(label: 'uPVC'),
-              _TagChip(label: 'Sliding'),
-              _TagChip(label: 'Hinged'),
-            ],
-          ),
+          if (widget.displayTags.isNotEmpty) ...[
+            SizedBox(height: data.sy(8)),
+            Wrap(
+              spacing: data.sx(8),
+              runSpacing: data.sy(6),
+              children: widget.displayTags
+                  .map((t) => _TagChip(label: t))
+                  .toList(),
+            ),
+          ],
           SizedBox(height: data.sy(12)),
-          Text(
-            _descriptionText,
-            style: TextStyle(
-              color: const Color(0xFF22141E),
-              fontSize: data.sp(14).clamp(12.0, 14.0),
-              height: 1.4,
-              fontWeight: FontWeight.w500,
-            ),
-            maxLines: _isReadMoreExpanded ? null : 4,
-            overflow: _isReadMoreExpanded
-                ? TextOverflow.visible
-                : TextOverflow.ellipsis,
-          ),
-          SizedBox(height: data.sy(4)),
-          InkWell(
-            onTap: () {
-              setState(() {
-                _isReadMoreExpanded = !_isReadMoreExpanded;
-              });
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (!mounted || !_pageScrollController.hasClients) return;
-                final targetOffset = _isReadMoreExpanded
-                    ? _pageScrollController.position.maxScrollExtent
-                    : 0.0;
-                _pageScrollController.animateTo(
-                  targetOffset,
-                  duration: const Duration(milliseconds: 260),
-                  curve: Curves.easeOutCubic,
-                );
-              });
+          Builder(
+            builder: (ctx) {
+              final desc = widget.description.trim();
+              final hasDesc = desc.isNotEmpty;
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    hasDesc ? desc : 'No details',
+                    style: TextStyle(
+                      color: hasDesc
+                          ? const Color(0xFF22141E)
+                          : const Color(0xFF9CA3AF),
+                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                      height: 1.4,
+                      fontWeight: FontWeight.w500,
+                    ),
+                    maxLines: _isReadMoreExpanded ? null : 4,
+                    overflow: _isReadMoreExpanded
+                        ? TextOverflow.visible
+                        : TextOverflow.ellipsis,
+                  ),
+                  if (hasDesc) ...[
+                    SizedBox(height: data.sy(4)),
+                    InkWell(
+                      onTap: () {
+                        setState(() {
+                          _isReadMoreExpanded = !_isReadMoreExpanded;
+                        });
+                        WidgetsBinding.instance.addPostFrameCallback((_) {
+                          if (!mounted || !_pageScrollController.hasClients) {
+                            return;
+                          }
+                          final targetOffset = _isReadMoreExpanded
+                              ? _pageScrollController
+                                  .position.maxScrollExtent
+                              : 0.0;
+                          _pageScrollController.animateTo(
+                            targetOffset,
+                            duration: const Duration(milliseconds: 260),
+                            curve: Curves.easeOutCubic,
+                          );
+                        });
+                      },
+                      child: Text(
+                        _isReadMoreExpanded ? 'Read Less' : 'Read More',
+                        style: TextStyle(
+                          color: const Color(0xFF4A5565),
+                          fontSize: data.sp(14).clamp(12.0, 14.0),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ],
+                ],
+              );
             },
-            child: Text(
-              _isReadMoreExpanded ? 'Read Less' : 'Read More',
-              style: TextStyle(
-                color: const Color(0xFF4A5565),
-                fontSize: data.sp(14).clamp(12.0, 14.0),
-                fontWeight: FontWeight.w700,
-              ),
-            ),
           ),
         ],
       ),
@@ -478,6 +522,103 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
+  void _showComingSoon(BuildContext context, ResponsivePageData data) {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      barrierColor: Colors.black54,
+      builder: (_) => Container(
+        padding: EdgeInsets.fromLTRB(
+          data.sx(24),
+          data.sy(28),
+          data.sx(24),
+          data.sy(36),
+        ),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(
+            top: Radius.circular(data.sr(24)),
+          ),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: data.sx(40),
+              height: data.sy(4),
+              decoration: BoxDecoration(
+                color: const Color(0xFFE5E7EB),
+                borderRadius: BorderRadius.circular(data.sr(4)),
+              ),
+            ),
+            SizedBox(height: data.sy(24)),
+            Container(
+              width: data.sr(64),
+              height: data.sr(64),
+              decoration: BoxDecoration(
+                gradient: AppColors.primaryGrGradient,
+                shape: BoxShape.circle,
+              ),
+              child: Icon(
+                Icons.view_in_ar_rounded,
+                color: Colors.white,
+                size: data.sr(32),
+              ),
+            ),
+            SizedBox(height: data.sy(16)),
+            Text(
+              'Coming Soon',
+              style: TextStyle(
+                color: const Color(0xFF22141E),
+                fontSize: data.sp(20).clamp(18.0, 22.0),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            SizedBox(height: data.sy(8)),
+            Text(
+              'The AR wall visualizer is on its way.\nStay tuned for an exciting update!',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: const Color(0xFF6B7280),
+                fontSize: data.sp(14).clamp(12.0, 14.0),
+                height: 1.5,
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+            SizedBox(height: data.sy(28)),
+            SizedBox(
+              width: double.infinity,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => Navigator.of(context).pop(),
+                  borderRadius: BorderRadius.circular(data.sr(12)),
+                  child: Container(
+                    height: data.sy(46).clamp(42.0, 46.0),
+                    decoration: BoxDecoration(
+                      gradient: AppColors.primaryGrGradient,
+                      borderRadius: BorderRadius.circular(data.sr(12)),
+                    ),
+                    child: Center(
+                      child: Text(
+                        'Got it',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: data.sp(15).clamp(13.0, 15.0),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _buildActionButtons(BuildContext context, ResponsivePageData data) {
     return Padding(
       padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
@@ -499,6 +640,8 @@ class _HomeOwnerInspirationProductDetailsPageState
                             ? 'mainGate'
                             : 'safetyGrills',
                         'flowLabel': widget.flowLabel,
+                        if (_materialPricePerSqft != null)
+                          'materialPricePerSqft': _materialPricePerSqft,
                       },
                     );
                     return;
@@ -553,9 +696,7 @@ class _HomeOwnerInspirationProductDetailsPageState
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () => Navigator.of(
-                  context,
-                ).pushNamed(AppRouter.homeOwnerWindowEstimate),
+                onTap: () => _showComingSoon(context, data),
                 borderRadius: BorderRadius.circular(data.sr(12)),
                 child: Container(
                   height: data.sy(46).clamp(42.0, 46.0),

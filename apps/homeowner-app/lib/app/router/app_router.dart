@@ -18,6 +18,7 @@ import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_details_
 import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_design_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_summary_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_space_designer_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_ceilings_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_safety_grills_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_safety_grills_style_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_safety_grills_dimensions_page.dart';
@@ -69,6 +70,7 @@ class AppRouter {
       '/role/home-owner/page-2-aluminum-panels-summary';
   static const homeOwnerSpaceDesigner =
       '/role/home-owner/page-2-space-designer';
+  static const homeOwnerCeilings = '/role/home-owner/page-2-ceilings';
   static const homeOwnerSafetyGrills = '/role/home-owner/page-2-safety-grills';
   static const homeOwnerSafetyGrillsStyle =
       '/role/home-owner/page-2-safety-grills-style';
@@ -251,6 +253,11 @@ class AppRouter {
           child: const HomeOwnerSpaceDesignerPage(),
           settings: settings,
         );
+      case homeOwnerCeilings:
+        return _buildRoute(
+          child: const HomeOwnerCeilingsPage(),
+          settings: settings,
+        );
       case homeOwnerSafetyGrills:
         return _buildRoute(
           child: const HomeOwnerSafetyGrillsPage(),
@@ -276,6 +283,8 @@ class AppRouter {
             heightText: RouteArgs.string(args, 'height') ?? '0',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
             flowLabel: RouteArgs.string(args, 'flowLabel'),
+            materialPricePerSqft:
+                RouteArgs.doubleValue(args, 'materialPricePerSqft'),
           ),
           settings: settings,
         );
@@ -290,14 +299,24 @@ class AppRouter {
           ..remove('designId')
           ..remove('title')
           ..remove('previewImageAsset')
-          ..remove('previewImageUrl');
+          ..remove('previewImageUrl')
+          ..remove('description')
+          ..remove('displayTags');
+        final rawDisplayTags = args['displayTags'];
+        final displayTags = rawDisplayTags is List
+            ? rawDisplayTags.map((e) => e.toString()).toList()
+            : <String>[];
         return _buildRoute(
           child: HomeOwnerInspirationProductDetailsPage(
             designId:
                 RouteArgs.string(args, 'designId') ?? 'metallic-silver-gate',
+            productId: RouteArgs.string(args, 'productId'),
             title: RouteArgs.string(args, 'title') ?? 'Metallic Silver Gate',
             windowEstimates: RouteArgs.list(args, 'windowEstimates'),
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            previewImageUrl: RouteArgs.string(args, 'previewImageUrl'),
+            description: RouteArgs.string(args, 'description') ?? '',
+            displayTags: displayTags,
             materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
             isSafetyGrillsFlow:
                 RouteArgs.boolValue(args, 'isSafetyGrillsFlow') ?? false,

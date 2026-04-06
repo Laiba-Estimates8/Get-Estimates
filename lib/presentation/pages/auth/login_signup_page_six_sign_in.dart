@@ -1,6 +1,12 @@
+import 'dart:math' as math;
+
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/core/auth/biometric_auth_service.dart';
+import 'package:app/presentation/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -22,6 +28,140 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
   final _phoneFormatter = _PakistanPhoneFormatter();
   bool _obscurePassword = true;
   bool _hasAcceptedTerms = true;
+  bool _isLoading = false;
+  bool _hasSubmitted = false;
+
+  String get _rawPhone =>
+      _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+  bool get _phoneHasError => _hasSubmitted && _rawPhone.length < 10;
+  bool get _passwordHasError =>
+      _hasSubmitted && _passwordController.text.isEmpty;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkQuickSignIn();
+    });
+  }
+
+  Future<void> _checkQuickSignIn() async {
+    final biometricAuth = BiometricAuthService.instance;
+    final isSetup = await biometricAuth.hasSetupQuickSignIn();
+    if (isSetup && mounted) {
+      final credentials = await biometricAuth.performQuickSignIn();
+      if (credentials != null && mounted) {
+        _phoneController.text = credentials['phone'] ?? '';
+        _passwordController.text = credentials['password'] ?? '';
+        _doSignIn();
+      }
+    }
+  }
+
+  void _showLegalDialog(String title) => showLegalDialog(context, title);
+
+  Future<void> _doSignIn() async {
+    FocusScope.of(context).unfocus();
+    setState(() => _hasSubmitted = true);
+
+    if (_rawPhone.length < 10 || _passwordController.text.isEmpty) return;
+    if (!_hasAcceptedTerms) return;
+
+    setState(() => _isLoading = true);
+    try {
+      final email = '92$_rawPhone@getestimates.app';
+      await FirebaseAuth.instance.signInWithEmailAndPassword(
+        email: email,
+        password: _passwordController.text,
+      );
+      if (!mounted) return;
+      
+      // Check if Biometrics can be set up
+      final biometricAuth = BiometricAuthService.instance;
+      final canAuth = await biometricAuth.canAuthenticate();
+      final hasSetup = await biometricAuth.hasSetupQuickSignIn();
+      
+      if (canAuth && !hasSetup && mounted) {
+        final biometricType = await biometricAuth.getBiometricTypeLabel();
+        if (!mounted) return;
+        final shouldEnable = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Enable Quick Sign-In'),
+            content: Text('Would you like to enable Quick Sign-In using your $biometricType?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Not Now'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF4C8F70),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Enable'),
+              ),
+            ],
+          ),
+        );
+        
+        if (shouldEnable == true) {
+          final success = await biometricAuth.setupQuickSignIn(_rawPhone, _passwordController.text);
+          if (success && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Quick Sign-In enabled successfully!'),
+                backgroundColor: Color(0xFF4C8F70),
+              ),
+            );
+          }
+        }
+      }
+
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed(_routeForSelectedRole());
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(_authErrorMessage(e.code)),
+          backgroundColor: const Color(0xFFD9534F),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Something went wrong. Please try again.'),
+          backgroundColor: Color(0xFFD9534F),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } finally {
+      if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  String _authErrorMessage(String code) {
+    switch (code) {
+      case 'user-not-found':
+        return 'No account found for this phone number.';
+      case 'wrong-password':
+        return 'Incorrect password. Please try again.';
+      case 'invalid-credential':
+        return 'Invalid phone number or password.';
+      case 'invalid-email':
+        return 'Invalid phone number format.';
+      case 'too-many-requests':
+        return 'Too many attempts. Please try again later.';
+      case 'network-request-failed':
+        return 'No internet connection. Please check your network.';
+      default:
+        return 'Sign in failed. Please try again.';
+    }
+  }
 
   String _routeForSelectedRole() {
     switch (SignUpFlow.instance.selectedRole) {
@@ -55,8 +195,9 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
         ),
       ),
       builder: (context, data) {
-        final canLogin = _hasAcceptedTerms;
+        final canLogin = _hasAcceptedTerms && !_isLoading;
         final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+        final navBarHeight = MediaQuery.viewPaddingOf(context).bottom;
         final keyboardShift = (keyboardInset * 0.5).clamp(0.0, data.sy(180));
         final topBlockTop = (data.sy(89) - (keyboardShift * 0.4)).clamp(
           16.0,
@@ -65,7 +206,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
         final topBlockHeight = data.sy(190).clamp(150.0, 190.0);
         final desiredCardHeight = data.sy(380).clamp(325.0, 420.0);
         final cardTopMin = topBlockTop + topBlockHeight + data.sy(16);
-        const cardBottomGap = 24.0;
+        final cardBottomGap = math.max(navBarHeight + 16.0, 28.0);
         final cardHeight = data.fitHeight(
           preferredHeight: desiredCardHeight,
           top: cardTopMin,
@@ -79,338 +220,445 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
           bottomSpacing: cardBottomGap,
         );
 
-        return Stack(
-          children: [
-            Positioned(
-              top: data.sy(-28),
-              left: data.sx(-190),
-              child: SizedBox(
-                width: data.sx(649),
-                height: data.sy(840),
+        return PopScope(
+          canPop: false,
+          onPopInvokedWithResult: (didPop, _) {
+            if (!didPop) {
+              Navigator.of(
+                context,
+              ).pushReplacementNamed(AppRouter.loginSignupOne);
+            }
+          },
+          child: Stack(
+            children: [
+              Positioned(
+                top: data.sy(-28),
+                left: data.sx(-190),
+                child: SizedBox(
+                  width: data.sx(649),
+                  height: data.sy(840),
+                  child: IgnorePointer(
+                    child: Image.asset(
+                      'assets/images/onboarding_page_2_bg_effect.png',
+                      fit: BoxFit.fill,
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                top: data.sy(-8),
+                left: 0,
                 child: IgnorePointer(
-                  child: Image.asset(
-                    'assets/images/onboarding_page_2_bg_effect.png',
-                    fit: BoxFit.fill,
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: data.sy(-8),
-              left: 0,
-              child: IgnorePointer(
-                child: Container(
-                  width: data.width,
-                  height: data.sy(445),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      stops: const [0.08, 1.0],
-                      colors: [
-                        Colors.black.withValues(alpha: 0.5),
-                        Colors.black.withValues(alpha: 0.0),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            ),
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              top: topBlockTop,
-              left: data.sx(32),
-              child: SizedBox(
-                width: data.sx(311),
-                child: Column(
-                  children: [
-                    SizedBox(
-                      width: data.sy(74).clamp(58.0, 74.0),
-                      height: data.sy(74).clamp(58.0, 74.0),
-                      child: Image.asset(
-                        'assets/images/ls_page_3_logo.png',
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
-                              shape: BoxShape.circle,
-                            ),
-                            alignment: Alignment.center,
-                            child: Icon(
-                              Icons.shield_rounded,
-                              color: Colors.white,
-                              size: data.sr(30).clamp(22.0, 30.0),
-                            ),
-                          );
-                        },
+                  child: Container(
+                    width: data.width,
+                    height: data.sy(445),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        stops: const [0.08, 1.0],
+                        colors: [
+                          Colors.black.withValues(alpha: 0.5),
+                          Colors.black.withValues(alpha: 0.0),
+                        ],
                       ),
                     ),
-                    SizedBox(height: data.sy(15)),
-                    Text(
-                      'Login to Estimates',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
+                  ),
+                ),
+              ),
+              // Back button — top left
+              Positioned(
+                top: data.sy(54).clamp(44.0, 60.0),
+                left: data.sx(20),
+                child: SafeArea(
+                  bottom: false,
+                  child: GestureDetector(
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pushReplacementNamed(AppRouter.loginSignupOne),
+                    child: Container(
+                      width: data.sr(34).clamp(30.0, 36.0),
+                      height: data.sr(34).clamp(30.0, 36.0),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.18),
+                        borderRadius: BorderRadius.circular(data.sr(10)),
+                        border: Border.all(
+                          color: Colors.white.withValues(alpha: 0.45),
+                        ),
+                      ),
+                      child: Icon(
+                        Icons.arrow_back_ios_new_rounded,
                         color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: data.sy(22).clamp(18.0, 22.0),
-                        height: 32 / 22,
+                        size: data.sr(15).clamp(13.0, 16.0),
                       ),
                     ),
-                    SizedBox(height: data.sy(3)),
-                    Text(
-                      'Please enter your details to Log in and\naccess to your dashboard.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: const Color(0xFFE6E6E6),
-                        fontWeight: FontWeight.w400,
-                        fontSize: data.sy(14).clamp(11.0, 14.0),
-                        height: 24 / 14,
-                      ),
-                    ),
-                  ],
+                  ),
                 ),
               ),
-            ),
-            AnimatedPositioned(
-              duration: const Duration(milliseconds: 180),
-              curve: Curves.easeOutCubic,
-              top: cardTop,
-              left: data.sx(10),
-              child: Container(
-                width: data.sx(353),
-                height: cardHeight,
-                padding: EdgeInsets.fromLTRB(
-                  data.sx(21),
-                  data.sy(15),
-                  data.sx(21),
-                  data.sy(15),
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                top: topBlockTop,
+                left: data.sx(32),
+                child: SizedBox(
+                  width: data.sx(311),
+                  child: Column(
+                    children: [
+                      SizedBox(
+                        width: data.sy(74).clamp(58.0, 74.0),
+                        height: data.sy(74).clamp(58.0, 74.0),
+                        child: Image.asset(
+                          'assets/images/ls_page_3_logo.png',
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) {
+                            return Container(
+                              decoration: BoxDecoration(
+                                color: Colors.white.withValues(alpha: 0.2),
+                                shape: BoxShape.circle,
+                              ),
+                              alignment: Alignment.center,
+                              child: Icon(
+                                Icons.shield_rounded,
+                                color: Colors.white,
+                                size: data.sr(30).clamp(22.0, 30.0),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                      SizedBox(height: data.sy(15)),
+                      Text(
+                        'Login to Estimates',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontWeight: FontWeight.w600,
+                          fontSize: data.sy(22).clamp(18.0, 22.0),
+                          height: 32 / 22,
+                        ),
+                      ),
+                      SizedBox(height: data.sy(3)),
+                      Text(
+                        'Please enter your details to Log in and\naccess to your dashboard.',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          color: const Color(0xFFE6E6E6),
+                          fontWeight: FontWeight.w400,
+                          fontSize: data.sy(14).clamp(11.0, 14.0),
+                          height: 24 / 14,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: const Color(0xFFD7D7D7)),
-                  borderRadius: BorderRadius.circular(data.sy(25)),
-                ),
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return Column(
-                      children: [
-                        Flexible(
-                          fit: FlexFit.loose,
-                          child: SingleChildScrollView(
-                            physics: const ClampingScrollPhysics(),
-                            child: Column(
-                              children: [
-                                Text.rich(
-                                  TextSpan(
-                                    style: TextStyle(
-                                      color: const Color(0xFF999999),
-                                      fontWeight: FontWeight.w400,
-                                      fontSize: data.sy(14).clamp(11.0, 14.0),
-                                      height: 24 / 14,
-                                    ),
-                                    children: [
-                                      const TextSpan(
-                                        text: 'Don’t have an account? ',
+              ),
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 180),
+                curve: Curves.easeOutCubic,
+                top: cardTop,
+                left: data.sx(10),
+                child: Container(
+                  width: data.sx(353),
+                  height: cardHeight,
+                  padding: EdgeInsets.fromLTRB(
+                    data.sx(21),
+                    data.sy(10),
+                    data.sx(21),
+                    data.sy(10),
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    border: Border.all(color: const Color(0xFFD7D7D7)),
+                    borderRadius: BorderRadius.circular(data.sy(25)),
+                  ),
+                  child: LayoutBuilder(
+                    builder: (context, constraints) {
+                      return Column(
+                        children: [
+                          Flexible(
+                            fit: FlexFit.loose,
+                            child: SingleChildScrollView(
+                              physics: const ClampingScrollPhysics(),
+                              child: Column(
+                                children: [
+                                  Text.rich(
+                                    TextSpan(
+                                      style: TextStyle(
+                                        color: const Color(0xFF999999),
+                                        fontWeight: FontWeight.w400,
+                                        fontSize: data.sy(14).clamp(11.0, 14.0),
+                                        height: 24 / 14,
                                       ),
-                                      WidgetSpan(
-                                        alignment:
-                                            PlaceholderAlignment.baseline,
-                                        baseline: TextBaseline.alphabetic,
-                                        child: GestureDetector(
-                                          onTap: () {
-                                            SignUpFlow.instance.setRole(
-                                              UserRole.homeOwner,
-                                            );
-                                            Navigator.of(
-                                              context,
-                                            ).pushReplacementNamed(
-                                              AppRouter
-                                                  .loginSignupThreeSignUpForm,
-                                            );
-                                          },
-                                          child: Text(
-                                            'Sign Up',
-                                            style: TextStyle(
-                                              color: const Color(0xFF2F7C5C),
-                                              fontWeight: FontWeight.w500,
-                                              fontSize: data
-                                                  .sy(14)
-                                                  .clamp(11.0, 14.0),
-                                              height: 24 / 14,
+                                      children: [
+                                        const TextSpan(
+                                          text: 'Don’t have an account? ',
+                                        ),
+                                        WidgetSpan(
+                                          alignment:
+                                              PlaceholderAlignment.baseline,
+                                          baseline: TextBaseline.alphabetic,
+                                          child: GestureDetector(
+                                            onTap: () {
+                                              SignUpFlow.instance.setRole(
+                                                UserRole.homeOwner,
+                                              );
+                                              Navigator.of(
+                                                context,
+                                              ).pushReplacementNamed(
+                                                AppRouter
+                                                    .loginSignupThreeSignUpForm,
+                                              );
+                                            },
+                                            child: Text(
+                                              'Sign Up',
+                                              style: TextStyle(
+                                                color: const Color(0xFF2F7C5C),
+                                                fontWeight: FontWeight.w500,
+                                                fontSize: data
+                                                    .sy(14)
+                                                    .clamp(11.0, 14.0),
+                                                height: 24 / 14,
+                                              ),
                                             ),
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                  SizedBox(
+                                    height: data.sy(16).clamp(12.0, 20.0),
+                                  ),
+                                  _SignInInputField(
+                                    data: data,
+                                    label: 'Phone Number',
+                                    hint: '300-0000-000',
+                                    controller: _phoneController,
+                                    prefixText: '+92',
+                                    prefixIcon: null,
+                                    keyboardType: TextInputType.phone,
+                                    isError: _phoneHasError,
+                                    inputFormatters: <TextInputFormatter>[
+                                      FilteringTextInputFormatter.digitsOnly,
+                                      _phoneFormatter,
+                                    ],
+                                    onChanged: (_) => setState(() {}),
+                                  ),
+                                  if (_phoneHasError) ...[
+                                    SizedBox(
+                                      height: data.sy(4).clamp(3.0, 5.0),
+                                    ),
+                                    Padding(
+                                      padding: EdgeInsets.only(
+                                        left: data.sx(2),
+                                      ),
+                                      child: Text(
+                                        'Please enter a valid phone number.',
+                                        style: TextStyle(
+                                          color: const Color(0xFFD13E3E),
+                                          fontSize: data
+                                              .sy(11)
+                                              .clamp(9.0, 11.0),
+                                          fontWeight: FontWeight.w400,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  SizedBox(
+                                    height: data.sy(16).clamp(12.0, 20.0),
+                                  ),
+                                  _SignInInputField(
+                                    data: data,
+                                    label: 'Password',
+                                    hint: '***********',
+                                    controller: _passwordController,
+                                    prefixIcon: null,
+                                    prefixSvg: _SignInInputField.passwordSvg,
+                                    obscureText: _obscurePassword,
+                                    isError: _passwordHasError,
+                                    obscuringCharacter: '*',
+                                    suffixIcon: _obscurePassword
+                                        ? Icons.remove_red_eye_outlined
+                                        : Icons.visibility_off_outlined,
+                                    onSuffixTap: () {
+                                      setState(() {
+                                        _obscurePassword = !_obscurePassword;
+                                      });
+                                    },
+                                    onChanged: (_) => setState(() {}),
+                                  ),
+                                  if (_passwordHasError) ...[
+                                    SizedBox(
+                                      height: data.sy(4).clamp(3.0, 5.0),
+                                    ),
+                                    Padding(
+                                      padding: EdgeInsets.only(
+                                        left: data.sx(2),
+                                      ),
+                                      child: Text(
+                                        'Password is required.',
+                                        style: TextStyle(
+                                          color: const Color(0xFFD13E3E),
+                                          fontSize: data
+                                              .sy(11)
+                                              .clamp(9.0, 11.0),
+                                          fontWeight: FontWeight.w400,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  SizedBox(
+                                    height: data.sy(16).clamp(12.0, 20.0),
+                                  ),
+                                  Row(
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      _MiniToggle(
+                                        data: data,
+                                        isChecked: _hasAcceptedTerms,
+                                        onChanged: (value) {
+                                          setState(() {
+                                            _hasAcceptedTerms = value;
+                                          });
+                                        },
+                                      ),
+                                      SizedBox(width: data.sx(10)),
+                                      Expanded(
+                                        child: Text.rich(
+                                          TextSpan(
+                                            style: TextStyle(
+                                              color: const Color(0xFF090A0A),
+                                              fontWeight: FontWeight.w400,
+                                              fontSize: data
+                                                  .sy(12)
+                                                  .clamp(10.0, 12.0),
+                                              height: 16 / 12,
+                                            ),
+                                            children: [
+                                              const TextSpan(
+                                                text:
+                                                    'By continuing, you agree to our ',
+                                              ),
+                                              TextSpan(
+                                                text: 'Terms Conditions',
+                                                style: const TextStyle(
+                                                  color: Color(0xFF2F7C5C),
+                                                ),
+                                                recognizer:
+                                                    TapGestureRecognizer()
+                                                      ..onTap = () =>
+                                                          _showLegalDialog(
+                                                            'Terms Conditions',
+                                                          ),
+                                              ),
+                                              const TextSpan(text: ' and '),
+                                              TextSpan(
+                                                text: 'Privacy Policy.',
+                                                style: const TextStyle(
+                                                  color: Color(0xFF2F7C5C),
+                                                ),
+                                                recognizer:
+                                                    TapGestureRecognizer()
+                                                      ..onTap = () =>
+                                                          _showLegalDialog(
+                                                            'Privacy Policy',
+                                                          ),
+                                              ),
+                                            ],
                                           ),
                                         ),
                                       ),
                                     ],
                                   ),
-                                ),
-                                SizedBox(height: data.sy(25)),
-                                _SignInInputField(
-                                  data: data,
-                                  label: 'Phone Number',
-                                  hint: '300-0000-000',
-                                  controller: _phoneController,
-                                  prefixText: '+92',
-                                  prefixIcon: null,
-                                  keyboardType: TextInputType.phone,
-                                  inputFormatters: <TextInputFormatter>[
-                                    FilteringTextInputFormatter.digitsOnly,
-                                    _phoneFormatter,
-                                  ],
-                                ),
-                                SizedBox(height: data.sy(25)),
-                                _SignInInputField(
-                                  data: data,
-                                  label: 'Password',
-                                  hint: '***********',
-                                  controller: _passwordController,
-                                  prefixIcon: null,
-                                  prefixSvg: _SignInInputField.passwordSvg,
-                                  obscureText: _obscurePassword,
-                                  obscuringCharacter: '*',
-                                  suffixIcon: _obscurePassword
-                                      ? Icons.remove_red_eye_outlined
-                                      : Icons.visibility_off_outlined,
-                                  onSuffixTap: () {
-                                    setState(() {
-                                      _obscurePassword = !_obscurePassword;
-                                    });
-                                  },
-                                ),
-                                SizedBox(height: data.sy(25)),
-                                Row(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    _MiniToggle(
-                                      data: data,
-                                      isChecked: _hasAcceptedTerms,
-                                      onChanged: (value) {
-                                        setState(() {
-                                          _hasAcceptedTerms = value;
-                                        });
-                                      },
-                                    ),
-                                    SizedBox(width: data.sx(10)),
-                                    Expanded(
-                                      child: Text.rich(
-                                        TextSpan(
-                                          style: TextStyle(
-                                            color: const Color(0xFF090A0A),
-                                            fontWeight: FontWeight.w400,
-                                            fontSize: data
-                                                .sy(12)
-                                                .clamp(10.0, 12.0),
-                                            height: 16 / 12,
-                                          ),
-                                          children: const [
-                                            TextSpan(
-                                              text:
-                                                  'By continuing, you agree to our ',
-                                            ),
-                                            TextSpan(
-                                              text: 'Terms of Service',
-                                              style: TextStyle(
-                                                color: Color(0xFF2F7C5C),
-                                              ),
-                                            ),
-                                            TextSpan(text: ' and '),
-                                            TextSpan(
-                                              text: 'Privacy Policy.',
-                                              style: TextStyle(
-                                                color: Color(0xFF2F7C5C),
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
                           ),
-                        ),
-                        SizedBox(height: data.sy(25).clamp(16.0, 25.0)),
-                        SizedBox(
-                          width: constraints.maxWidth,
-                          height: data.sy(50).clamp(44.0, 50.0),
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                begin: Alignment.centerLeft,
-                                end: Alignment.centerRight,
-                                colors: canLogin
-                                    ? const [
-                                        Color(0xFF4C8F70),
-                                        Color(0xFF3A7057),
-                                      ]
-                                    : const [
-                                        Color(0xFFB6C2BD),
-                                        Color(0xFFA9B7B1),
-                                      ],
-                              ),
-                              borderRadius: BorderRadius.circular(data.sy(14)),
-                            ),
-                            child: Material(
-                              color: Colors.transparent,
-                              child: InkWell(
+                          SizedBox(height: data.sy(16).clamp(12.0, 20.0)),
+                          SizedBox(
+                            width: constraints.maxWidth,
+                            height: data.sy(50).clamp(44.0, 50.0),
+                            child: DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.centerLeft,
+                                  end: Alignment.centerRight,
+                                  colors: canLogin
+                                      ? const [
+                                          Color(0xFF4C8F70),
+                                          Color(0xFF3A7057),
+                                        ]
+                                      : const [
+                                          Color(0xFFB6C2BD),
+                                          Color(0xFFA9B7B1),
+                                        ],
+                                ),
                                 borderRadius: BorderRadius.circular(
                                   data.sy(14),
                                 ),
-                                onTap: canLogin
-                                    ? () {
-                                        Navigator.of(
-                                          context,
-                                        ).pushReplacementNamed(
-                                          _routeForSelectedRole(),
-                                        );
-                                      }
-                                    : null,
-                                child: Center(
-                                  child: Text(
-                                    'Log in',
-                                    style: TextStyle(
-                                      color: canLogin
-                                          ? const Color(0xFFF0F5F3)
-                                          : const Color(0xFFDCE5E1),
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: data.sy(14).clamp(12.0, 14.0),
-                                    ),
+                              ),
+                              child: Material(
+                                color: Colors.transparent,
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                    data.sy(14),
+                                  ),
+                                  onTap: canLogin ? _doSignIn : null,
+                                  child: Center(
+                                    child: _isLoading
+                                        ? const SizedBox(
+                                            width: 22,
+                                            height: 22,
+                                            child: CircularProgressIndicator(
+                                              color: Colors.white,
+                                              strokeWidth: 2.5,
+                                            ),
+                                          )
+                                        : Text(
+                                            'Log in',
+                                            style: TextStyle(
+                                              color: canLogin
+                                                  ? const Color(0xFFF0F5F3)
+                                                  : const Color(0xFFDCE5E1),
+                                              fontWeight: FontWeight.w600,
+                                              fontSize: data
+                                                  .sy(14)
+                                                  .clamp(12.0, 14.0),
+                                            ),
+                                          ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        SizedBox(height: data.sy(16).clamp(10.0, 16.0)),
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.of(
-                              context,
-                            ).pushNamed(AppRouter.resetPassword);
-                          },
-                          child: Text(
-                            'Forgot password?',
-                            style: TextStyle(
-                              color: const Color(0xFF2F7C5C),
-                              fontWeight: FontWeight.w600,
-                              fontSize: data.sy(12).clamp(10.0, 12.0),
-                              height: 16 / 12,
-                              decoration: TextDecoration.underline,
-                              decorationColor: const Color(0xFF2F7C5C),
+                          SizedBox(height: data.sy(16).clamp(10.0, 16.0)),
+                          GestureDetector(
+                            onTap: () {
+                              Navigator.of(
+                                context,
+                              ).pushNamed(AppRouter.resetPassword);
+                            },
+                            child: Text(
+                              'Forgot password?',
+                              style: TextStyle(
+                                color: const Color(0xFF2F7C5C),
+                                fontWeight: FontWeight.w600,
+                                fontSize: data.sy(12).clamp(10.0, 12.0),
+                                height: 16 / 12,
+                                decoration: TextDecoration.underline,
+                                decorationColor: const Color(0xFF2F7C5C),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
-                    );
-                  },
+                        ],
+                      );
+                    },
+                  ),
                 ),
               ),
-            ),
-          ],
-        );
+            ],
+          ), // Stack
+        ); // PopScope
       },
     );
   }
@@ -461,7 +709,6 @@ class _MiniToggle extends StatelessWidget {
   }
 }
 
-// ignore: unused_element_parameter
 class _SignInInputField extends StatelessWidget {
   const _SignInInputField({
     required this.data,
@@ -469,9 +716,7 @@ class _SignInInputField extends StatelessWidget {
     required this.hint,
     required this.controller,
     this.prefixText,
-
     this.prefixSvg,
-    // ignore: unused_element_parameter
     this.prefixIcon,
     this.suffixIcon,
     this.onSuffixTap,
@@ -479,6 +724,8 @@ class _SignInInputField extends StatelessWidget {
     this.inputFormatters,
     this.obscureText = false,
     this.obscuringCharacter = '•',
+    this.isError = false,
+    this.onChanged,
   });
 
   final ResponsivePageData data;
@@ -494,22 +741,29 @@ class _SignInInputField extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
   final bool obscureText;
   final String obscuringCharacter;
+  final bool isError;
+  final ValueChanged<String>? onChanged;
 
   static const passwordSvg =
       '''<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 24 24"><path fill="#979797" d="m10.758 11.828l7.849-7.849l1.414 1.414l-1.414 1.414l2.474 2.475l-1.414 1.415l-2.475-2.475l-1.414 1.414l2.121 2.121l-1.414 1.414l-2.121-2.12l-2.192 2.191a5.002 5.002 0 0 1-7.708 6.293a5 5 0 0 1 6.294-7.707Zm-.637 6.293A3 3 0 1 0 5.88 13.88a3 3 0 0 0 4.242 4.242Z"/></svg>''';
 
   @override
   Widget build(BuildContext context) {
+    final borderColor = isError
+        ? const Color(0xFFD13E3E)
+        : const Color(0xFFD7D7D7);
     return SizedBox(
       width: data.sx(311),
-      height: data.sy(63).clamp(56.0, 63.0),
       child: Column(
+        mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
             label,
             style: TextStyle(
-              color: const Color(0xFF1F1F39),
+              color: isError
+                  ? const Color(0xFFD13E3E)
+                  : const Color(0xFF1F1F39),
               fontWeight: FontWeight.w600,
               fontSize: data.sy(12).clamp(10.0, 12.0),
               height: 16 / 12,
@@ -560,6 +814,7 @@ class _SignInInputField extends StatelessWidget {
                   inputFormatters: inputFormatters,
                   obscureText: obscureText,
                   obscuringCharacter: obscuringCharacter,
+                  onChanged: onChanged,
                   style: TextStyle(
                     color: const Color(0xFF646464),
                     fontWeight: FontWeight.w400,
@@ -593,8 +848,8 @@ class _SignInInputField extends StatelessWidget {
                 ),
             ],
           ),
-          const Spacer(),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFD7D7D7)),
+          SizedBox(height: data.sy(6)),
+          Divider(height: 1, thickness: 1, color: borderColor),
         ],
       ),
     );

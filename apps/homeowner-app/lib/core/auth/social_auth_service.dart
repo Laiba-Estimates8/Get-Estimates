@@ -18,13 +18,30 @@ class SocialAuthService {
 
   final FirebaseAuth _auth = FirebaseAuth.instance;
 
-  Future<SocialAuthResult?> signInWithGoogle() async {
-    final googleUser = await GoogleSignIn().signIn();
-    if (googleUser == null) return null;
+  // google_sign_in 7.x: initialize() must be called exactly once.
+  // We track it here so the service can be self-initializing.
+  static bool _googleInitialized = false;
 
-    final googleAuth = await googleUser.authentication;
+  Future<void> _ensureGoogleInitialized() async {
+    if (_googleInitialized) return;
+    // On Android the client ID comes from google-services.json; no explicit
+    // clientId is needed. On iOS it comes from GoogleService-Info.plist.
+    await GoogleSignIn.instance.initialize();
+    _googleInitialized = true;
+  }
+
+  Future<SocialAuthResult?> signInWithGoogle() async {
+    await _ensureGoogleInitialized();
+
+    // google_sign_in 7.x: use authenticate() — the singleton replaces GoogleSignIn().
+    // authentication is now a sync getter that returns only idToken.
+    // accessToken is available separately via authorizationClient if needed.
+    final GoogleSignInAccount googleUser =
+        await GoogleSignIn.instance.authenticate();
+
+    final GoogleSignInAuthentication googleAuth = googleUser.authentication;
+
     final credential = GoogleAuthProvider.credential(
-      accessToken: googleAuth.accessToken,
       idToken: googleAuth.idToken,
     );
 

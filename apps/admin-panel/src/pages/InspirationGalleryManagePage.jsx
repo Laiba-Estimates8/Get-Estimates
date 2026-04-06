@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   deleteInspirationGalleryItem,
-  getHomeownerAdminPanelTagVocabulary,
-  getInspirationGalleryTaxonomy,
+  getHomeownerCategoriesAdminView,
   listInspirationGalleryItems,
   replaceInspirationGalleryImage,
+  syncProductsToGallery,
   updateInspirationGalleryItem,
 } from "../firebase/services";
 
@@ -15,6 +15,147 @@ function parseTagsInput(value) {
     .filter(Boolean);
 }
 
+function collectTagsFromRows(rows) {
+  const set = new Set();
+  rows.forEach((row) => {
+    (row.tags ?? []).forEach((t) => set.add(t));
+    if (row.tag) set.add(row.tag);
+  });
+  return set;
+}
+
+/**
+ * Tag checkboxes for the filter row: vocabulary from `tagsByScope` / `tagsByMainCategory`
+ * for the selected main + sub category, falling back to tags used on matching rows.
+ */
+function resolveGalleryFilterTagOptions({
+  categoryFilter,
+  subCategoryFilter,
+  filterSubCategoryOptions,
+  tagsByScope,
+  tagsByMainCategory,
+  items,
+}) {
+  const tagsByMain = tagsByMainCategory ?? {};
+  const scopeList = tagsByScope ?? [];
+
+  const unionCombined = (scopes) => {
+    const set = new Set();
+    scopes.forEach((s) => (s.combined ?? []).forEach((t) => set.add(t)));
+    return set;
+  };
+
+  const itemTagsForCategorySub = () => {
+    const rows = items.filter((row) => {
+      if (categoryFilter === "__empty_cat__") {
+        if (row.categoryId?.trim()) return false;
+      } else if (categoryFilter && row.categoryId !== categoryFilter) {
+        return false;
+      }
+      if (subCategoryFilter === "__empty_sub__") {
+        const hasSub =
+          Boolean(String(row.subCategoryId ?? "").trim()) ||
+          Boolean(String(row.subCategory ?? "").trim());
+        if (hasSub) return false;
+      } else if (subCategoryFilter) {
+        const sid = String(row.subCategoryId ?? "").trim();
+        if (sid === subCategoryFilter) {
+          /* ok */
+        } else {
+          const opt = filterSubCategoryOptions.find((o) => o.id === subCategoryFilter);
+          const rowSub = String(row.subCategory ?? "").trim();
+          if (!opt || rowSub !== opt.label) return false;
+        }
+      }
+      return true;
+    });
+    return collectTagsFromRows(rows);
+  };
+
+  if (!categoryFilter || categoryFilter === "__empty_cat__") {
+    const set = new Set();
+    scopeList.forEach((s) => (s.combined ?? []).forEach((t) => set.add(t)));
+    Object.values(tagsByMain).forEach((arr) => {
+      if (Array.isArray(arr)) arr.forEach((t) => set.add(t));
+    });
+    items.forEach((row) => {
+      (row.tags ?? []).forEach((t) => set.add(t));
+      if (row.tag) set.add(row.tag);
+    });
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }
+
+  const opt =
+    subCategoryFilter && subCategoryFilter !== "__empty_sub__"
+      ? filterSubCategoryOptions.find((o) => o.id === subCategoryFilter)
+      : null;
+
+  let scopes = [];
+
+  switch (categoryFilter) {
+    case "doors_gate": {
+      if (!subCategoryFilter || subCategoryFilter === "__empty_sub__") {
+        scopes = scopeList.filter((s) => s.scopePath?.[0] === "mainGate");
+      } else if (opt?.id === "main_gate") {
+        scopes = scopeList.filter((s) => s.scopePath?.[0] === "mainGate");
+      } else {
+        scopes = [];
+      }
+      break;
+    }
+    case "windows": {
+      scopes = scopeList.filter(
+        (s) =>
+          s.scopePath?.[0] === "windowEstimate" &&
+          (s.scopePath?.[1] === "upvc" || s.scopePath?.[1] === "aluminum"),
+      );
+      break;
+    }
+    case "safety_grills": {
+      if (!subCategoryFilter || subCategoryFilter === "__empty_sub__") {
+        scopes = scopeList.filter((s) => s.scopePath?.[0] === "safetyGrills");
+      } else if (opt?.safetyGrillsBucket === "frontElevation") {
+        scopes = scopeList.filter(
+          (s) => s.scopePath?.[0] === "safetyGrills" && s.scopePath?.[1] === "frontElevation",
+        );
+      } else if (opt?.safetyGrillsBucket === "style") {
+        scopes = scopeList.filter(
+          (s) => s.scopePath?.[0] === "safetyGrills" && s.scopePath?.[1] === "style",
+        );
+      } else {
+        scopes = scopeList.filter((s) => s.scopePath?.[0] === "safetyGrills");
+      }
+      break;
+    }
+    case "wardrobe_panels": {
+      scopes = scopeList.filter((s) => s.scopePath?.[0] === "wardrobePanels");
+      break;
+    }
+    case "space_designer": {
+      const set = new Set(tagsByMain.space_designer ?? []);
+      itemTagsForCategorySub().forEach((t) => set.add(t));
+      return [...set].sort((a, b) => a.localeCompare(b));
+    }
+    case "ceilings": {
+      scopes = [];
+      break;
+    }
+    default: {
+      scopes = [];
+    }
+  }
+
+  let allowed = unionCombined(scopes);
+  const fromItems = itemTagsForCategorySub();
+  if (!allowed.size) {
+    allowed = fromItems;
+  } else {
+    fromItems.forEach((t) => allowed.add(t));
+  }
+
+  return [...allowed].sort((a, b) => a.localeCompare(b));
+}
+
 /** Main homeowner modules — same IDs as sidebar routes (`/homeowner/:categoryId`). */
 const INSPIRATION_GALLERY_CATEGORY_FILTERS = [
   { id: "doors_gate", label: "Doors & Gate" },
@@ -22,6 +163,7 @@ const INSPIRATION_GALLERY_CATEGORY_FILTERS = [
   { id: "safety_grills", label: "Safety Grills" },
   { id: "wardrobe_panels", label: "Wardrobe & Panels" },
   { id: "space_designer", label: "Space Designer" },
+  { id: "ceilings", label: "Ceilings" },
 ];
 
 /** Shared inputs/selects/textarea in the edit modal (aligned single-column layout). */
@@ -63,14 +205,16 @@ function InspirationGalleryManagePage() {
   const [message, setMessage] = useState("");
   const [search, setSearch] = useState("");
   const [categoryFilter, setCategoryFilter] = useState("");
+  const [subCategoryFilter, setSubCategoryFilter] = useState("");
   const [tagFilters, setTagFilters] = useState([]);
   const [taxonomy, setTaxonomy] = useState(null);
-  const [adminPanelTags, setAdminPanelTags] = useState([]);
+  const [tagsByScope, setTagsByScope] = useState([]);
   const [editItem, setEditItem] = useState(null);
   const [deleteItem, setDeleteItem] = useState(null);
   /** Full-screen image preview (blurred backdrop + centered icon). */
   const [lightboxItem, setLightboxItem] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [syncing, setSyncing] = useState(false);
   const [replacePreviewUrl, setReplacePreviewUrl] = useState("");
   const [editForm, setEditForm] = useState({
     title: "",
@@ -105,10 +249,19 @@ function InspirationGalleryManagePage() {
     let cancelled = false;
     (async () => {
       try {
-        const tax = await getInspirationGalleryTaxonomy();
-        if (!cancelled) setTaxonomy(tax.homeowner ?? tax.fabricator ?? null);
+        const view = await getHomeownerCategoriesAdminView();
+        if (cancelled || !view) return;
+        setTaxonomy({
+          mainCategories: view.mainCategories,
+          subCategoriesByMain: view.subCategoriesByMain,
+          tagsByMainCategory: view.tagsByMainCategory,
+        });
+        setTagsByScope(view.tagsByScope ?? []);
       } catch {
-        if (!cancelled) setTaxonomy(null);
+        if (!cancelled) {
+          setTaxonomy(null);
+          setTagsByScope([]);
+        }
       }
     })();
     return () => {
@@ -125,21 +278,6 @@ function InspirationGalleryManagePage() {
   }, [replacePreviewUrl]);
 
   useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        const list = await getHomeownerAdminPanelTagVocabulary();
-        if (!cancelled) setAdminPanelTags(list);
-      } catch {
-        if (!cancelled) setAdminPanelTags([]);
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, []);
-
-  useEffect(() => {
     if (!lightboxItem) return undefined;
     function onKeyDown(e) {
       if (e.key === "Escape") setLightboxItem(null);
@@ -154,15 +292,39 @@ function InspirationGalleryManagePage() {
     return taxonomy?.subCategoriesByMain?.[editForm.mainCategoryId] ?? [];
   }, [taxonomy, editForm.mainCategoryId]);
 
-  const tagOptions = useMemo(() => {
-    const set = new Set();
-    adminPanelTags.forEach((t) => set.add(t));
-    items.forEach((row) => {
-      row.tags.forEach((t) => set.add(t));
-      if (row.tag) set.add(row.tag);
-    });
-    return [...set].sort((a, b) => a.localeCompare(b));
-  }, [adminPanelTags, items]);
+  /** Sub-categories for the gallery filter row (driven by selected main category). */
+  const filterSubCategoryOptions = useMemo(() => {
+    if (!categoryFilter || categoryFilter === "__empty_cat__") return [];
+    return taxonomy?.subCategoriesByMain?.[categoryFilter] ?? [];
+  }, [taxonomy, categoryFilter]);
+
+  useEffect(() => {
+    setSubCategoryFilter("");
+  }, [categoryFilter]);
+
+  const tagOptions = useMemo(
+    () =>
+      resolveGalleryFilterTagOptions({
+        categoryFilter,
+        subCategoryFilter,
+        filterSubCategoryOptions,
+        tagsByScope,
+        tagsByMainCategory: taxonomy?.tagsByMainCategory,
+        items,
+      }),
+    [
+      categoryFilter,
+      subCategoryFilter,
+      filterSubCategoryOptions,
+      tagsByScope,
+      taxonomy?.tagsByMainCategory,
+      items,
+    ],
+  );
+
+  useEffect(() => {
+    setTagFilters((prev) => prev.filter((t) => tagOptions.includes(t)));
+  }, [tagOptions]);
 
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
@@ -172,6 +334,23 @@ function InspirationGalleryManagePage() {
           if (row.categoryId?.trim()) return false;
         } else if (row.categoryId !== categoryFilter) {
           return false;
+        }
+      }
+      if (subCategoryFilter) {
+        if (subCategoryFilter === "__empty_sub__") {
+          const hasSub =
+            Boolean(String(row.subCategoryId ?? "").trim()) ||
+            Boolean(String(row.subCategory ?? "").trim());
+          if (hasSub) return false;
+        } else {
+          const sid = String(row.subCategoryId ?? "").trim();
+          if (sid === subCategoryFilter) {
+            /* ok */
+          } else {
+            const opt = filterSubCategoryOptions.find((o) => o.id === subCategoryFilter);
+            const rowSub = String(row.subCategory ?? "").trim();
+            if (!opt || rowSub !== opt.label) return false;
+          }
         }
       }
       if (tagFilters.length) {
@@ -187,7 +366,7 @@ function InspirationGalleryManagePage() {
       if (row.tag.toLowerCase().includes(q)) return true;
       return false;
     });
-  }, [items, search, categoryFilter, tagFilters]);
+  }, [items, search, categoryFilter, subCategoryFilter, filterSubCategoryOptions, tagFilters]);
 
   function openEdit(row) {
     const mainId = row.categoryId || "";
@@ -307,14 +486,39 @@ function InspirationGalleryManagePage() {
             Browse, search, and curate items in Inspiration Gallery (homeowner app feed).
           </p>
         </div>
-        <button
-          className="btn btn-outline shrink-0 transition-colors duration-150 hover:border-[var(--admin-accent)]/45 hover:bg-[rgba(30,111,159,0.07)] active:scale-[0.98] disabled:opacity-50 disabled:hover:bg-transparent"
-          type="button"
-          onClick={() => loadItems()}
-          disabled={loading}
-        >
-          Refresh
-        </button>
+        <div className="flex shrink-0 gap-2">
+          <button
+            className="btn btn-primary shrink-0 transition-colors duration-150 active:scale-[0.98] disabled:opacity-50"
+            type="button"
+            disabled={syncing || loading}
+            onClick={async () => {
+              if (!window.confirm("This will copy all products not yet in the gallery into Inspiration Gallery. Continue?")) return;
+              setSyncing(true);
+              setError("");
+              setMessage("");
+              try {
+                const result = await syncProductsToGallery();
+                const errNote = result.errors.length ? ` (${result.errors.length} error(s): ${result.errors[0]})` : "";
+                setMessage(`Sync complete — ${result.synced} added, ${result.skipped} already present.${errNote}`);
+                await loadItems();
+              } catch (err) {
+                setError(`Sync failed: ${err?.message ?? err}`);
+              } finally {
+                setSyncing(false);
+              }
+            }}
+          >
+            {syncing ? "Syncing…" : "Sync Products → Gallery"}
+          </button>
+          <button
+            className="btn btn-outline shrink-0 transition-colors duration-150 hover:border-[var(--admin-accent)]/45 hover:bg-[rgba(30,111,159,0.07)] active:scale-[0.98] disabled:opacity-50 disabled:hover:bg-transparent"
+            type="button"
+            onClick={() => loadItems()}
+            disabled={loading}
+          >
+            Refresh
+          </button>
+        </div>
       </header>
 
       {message ? <p className="mb-3 rounded-xl border border-emerald-200 bg-emerald-50 px-3 py-2 text-sm text-emerald-800">{message}</p> : null}
@@ -346,6 +550,32 @@ function InspirationGalleryManagePage() {
                 </option>
               ))}
               <option value="__empty_cat__">Uncategorized</option>
+            </select>
+          </label>
+          <label className="flex min-w-0 flex-1 items-center gap-2 sm:basis-[min(100%,220px)] sm:min-w-[180px]">
+            <span className="shrink-0 text-sm font-medium text-[var(--admin-text)]">Sub category</span>
+            <select
+              className="min-w-0 flex-1"
+              value={subCategoryFilter}
+              onChange={(e) => setSubCategoryFilter(e.target.value)}
+              disabled={!categoryFilter || categoryFilter === "__empty_cat__"}
+              title={
+                !categoryFilter || categoryFilter === "__empty_cat__"
+                  ? "Select a category first"
+                  : "Filter by sub-category"
+              }
+            >
+              <option value="">
+                {!categoryFilter || categoryFilter === "__empty_cat__"
+                  ? "—"
+                  : "All sub-categories"}
+              </option>
+              {filterSubCategoryOptions.map((s) => (
+                <option key={s.id} value={s.id}>
+                  {s.label}
+                </option>
+              ))}
+              <option value="__empty_sub__">No sub-category</option>
             </select>
           </label>
           <label className="flex min-w-0 flex-1 items-center gap-2 sm:basis-[min(100%,240px)] sm:min-w-[200px]">

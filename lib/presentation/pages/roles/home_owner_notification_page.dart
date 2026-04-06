@@ -17,6 +17,9 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
+  // Tracks whether _markAllAsRead is in progress so the button shows a loader.
+  bool _markingRead = false;
+
   String _formatTimeAgo(DateTime? date) {
     if (date == null) return '';
     final now = DateTime.now();
@@ -25,38 +28,65 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
     if (difference.inDays > 7) {
       return '${date.day}/${date.month}/${date.year}';
     } else if (difference.inDays > 0) {
-      return '${difference.inDays} d ago';
+      return '${difference.inDays}d ago';
     } else if (difference.inHours > 0) {
-      return '${difference.inHours} h ago';
+      return '${difference.inHours}h ago';
     } else if (difference.inMinutes > 0) {
-      return '${difference.inMinutes} m ago';
+      return '${difference.inMinutes}m ago';
     } else {
       return 'Just now';
     }
   }
 
-  Future<void> _markAllAsRead() async {
-    final userId =
-        FirebaseAuth.instance.currentUser?.uid ?? 'default_homeowner';
-    final batch = FirebaseFirestore.instance.batch();
-    final snapshot = await FirebaseFirestore.instance
-        .collection('notifications')
-        .where('targetUserId', isEqualTo: userId)
-        .where('isRead', isEqualTo: false)
-        .get();
-
-    for (final doc in snapshot.docs) {
-      batch.update(doc.reference, {'isRead': true});
+  Future<void> _markAllAsRead(List<QueryDocumentSnapshot> unreadDocs) async {
+    if (unreadDocs.isEmpty || _markingRead) return;
+    setState(() => _markingRead = true);
+    try {
+      // Batch-write in chunks of 500 (Firestore batch limit).
+      const chunkSize = 500;
+      for (int i = 0; i < unreadDocs.length; i += chunkSize) {
+        final batch = FirebaseFirestore.instance.batch();
+        final chunk = unreadDocs.skip(i).take(chunkSize);
+        for (final doc in chunk) {
+          batch.update(doc.reference, {'isRead': true});
+        }
+        await batch.commit();
+      }
+    } catch (_) {
+      // Silently ignore — the stream will reflect the updated state.
+    } finally {
+      if (mounted) setState(() => _markingRead = false);
     }
+  }
 
-    await batch.commit();
+  ({Color bubble, Color icon, IconData iconData}) _resolveStyle(
+    String type,
+    String title,
+  ) {
+    final t = title.toLowerCase();
+    if (type == 'success' || t.contains('completed') || t.contains('success')) {
+      return (
+        bubble: const Color(0xFFDCFCE7),
+        icon: const Color(0xFF166534),
+        iconData: Icons.done_all_rounded,
+      );
+    }
+    if (type == 'warning' || t.contains('different') || t.contains('cost')) {
+      return (
+        bubble: const Color(0xFFFEFBDA),
+        icon: const Color(0xFFCC7A00),
+        iconData: Icons.warning_amber_rounded,
+      );
+    }
+    return (
+      bubble: const Color(0xFFE0F2FE),
+      icon: const Color(0xFF0369A1),
+      iconData: Icons.info_outline_rounded,
+    );
   }
 
   @override
   Widget build(BuildContext context) {
-    final userId =
-        FirebaseAuth.instance.currentUser?.uid ?? 'default_homeowner';
-
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
@@ -66,110 +96,120 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
         final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(16),
-                data.sy(59),
-                data.sx(16),
-                bottomNavHeight + data.sy(14),
-              ),
-              child: Column(
-                children: [
-                  _buildTopBar(context, data),
-                  SizedBox(height: data.sy(20)),
-                  Expanded(
-                    child: StreamBuilder<QuerySnapshot>(
-                      stream: FirebaseFirestore.instance
-                          .collection('notifications')
-                          .where('targetUserId', isEqualTo: userId)
-                          .orderBy('createdAt', descending: true)
-                          .snapshots(),
-                      builder: (context, snapshot) {
-                        if (snapshot.hasError) {
-                          return const Center(
-                            child: Text('Error loading notifications'),
-                          );
-                        }
-                        if (snapshot.connectionState ==
-                            ConnectionState.waiting) {
-                          return const Center(
+            // Wait for Firebase Auth to restore the session before querying
+            // Firestore. Using currentUser synchronously in build() can give
+            // null on the first frame, causing a fallback UID that the
+            // security rules deny.
+            StreamBuilder<User?>(
+              stream: FirebaseAuth.instance.authStateChanges(),
+              builder: (context, authSnap) {
+                // Still resolving auth — show a centered loader.
+                if (authSnap.connectionState == ConnectionState.waiting) {
+                  return Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      data.sx(16),
+                      data.sy(59),
+                      data.sx(16),
+                      bottomNavHeight + data.sy(14),
+                    ),
+                    child: Column(
+                      children: [
+                        _buildTopBar(context, data, []),
+                        SizedBox(height: data.sy(20)),
+                        const Expanded(
+                          child: Center(
                             child: CircularProgressIndicator(
                               color: Color(0xFF4C8F70),
                             ),
-                          );
-                        }
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                }
 
-                        final docs = snapshot.data?.docs ?? [];
-                        if (docs.isEmpty) {
-                          return Center(
+                final userId = authSnap.data?.uid;
+
+                // Not signed in — show a prompt instead of a broken query.
+                if (userId == null) {
+                  return Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      data.sx(16),
+                      data.sy(59),
+                      data.sx(16),
+                      bottomNavHeight + data.sy(14),
+                    ),
+                    child: Column(
+                      children: [
+                        _buildTopBar(context, data, []),
+                        SizedBox(height: data.sy(20)),
+                        Expanded(
+                          child: Center(
                             child: Text(
-                              'No notifications yet',
+                              'Sign in to view notifications',
                               style: TextStyle(
+                                fontSize: data.sp(15).clamp(13.0, 15.0),
                                 color: const Color(0xFF6B7280),
-                                fontSize: data.sp(16).clamp(14.0, 18.0),
                               ),
                             ),
-                          );
-                        }
-
-                        return ListView.separated(
-                          physics: const ClampingScrollPhysics(),
-                          itemCount: docs.length,
-                          separatorBuilder: (_, _) =>
-                              SizedBox(height: data.sy(16)),
-                          itemBuilder: (context, index) {
-                            final doc = docs[index];
-                            final Map<String, dynamic> docData =
-                                doc.data() as Map<String, dynamic>;
-
-                            final title = docData['title'] ?? 'Notification';
-                            final message =
-                                docData['message'] ?? docData['body'] ?? '';
-                            final timestamp =
-                                docData['createdAt'] as Timestamp?;
-                            final isRead = docData['isRead'] ?? false;
-                            final type = docData['type'] ?? 'info';
-
-                            Color bubbleColor = const Color(0xFFE0F2FE);
-                            Color iconColor = const Color(0xFF0369A1);
-                            IconData icon = Icons.info_outline_rounded;
-
-                            if (type == 'success' ||
-                                title.toLowerCase().contains('completed') ||
-                                title.toLowerCase().contains('success')) {
-                              bubbleColor = const Color(0xFFDCFCE7);
-                              iconColor = const Color(0xFF4A5565);
-                              icon = Icons.done_all_rounded;
-                            } else if (type == 'warning' ||
-                                title.toLowerCase().contains('different') ||
-                                title.toLowerCase().contains('cost')) {
-                              bubbleColor = const Color(0xFFFEFBDA);
-                              iconColor = const Color(0xFFCC7A00);
-                              icon = Icons.warning_amber_rounded;
-                            }
-
-                            return _NotificationCard(
-                              data: data,
-                              title: title,
-                              message: message,
-                              time: _formatTimeAgo(timestamp?.toDate()),
-                              bubbleColor: bubbleColor,
-                              iconColor: iconColor,
-                              icon: icon,
-                              isRead: isRead,
-                              onTap: () {
-                                if (!isRead) {
-                                  doc.reference.update({'isRead': true});
-                                }
-                              },
-                            );
-                          },
-                        );
-                      },
+                          ),
+                        ),
+                      ],
                     ),
-                  ),
-                ],
-              ),
+                  );
+                }
+
+                // Query without orderBy to avoid requiring a composite
+                // Firestore index. Results are sorted client-side.
+                return StreamBuilder<QuerySnapshot>(
+                  stream: FirebaseFirestore.instance
+                      .collection('notifications')
+                      .where('targetUserId', isEqualTo: userId)
+                      .snapshots(),
+                  builder: (context, snapshot) {
+                    final rawDocs = snapshot.data?.docs ?? [];
+                    final docs = [...rawDocs]..sort((a, b) {
+                      final aTs =
+                          (a.data() as Map<String, dynamic>)['createdAt']
+                              as Timestamp?;
+                      final bTs =
+                          (b.data() as Map<String, dynamic>)['createdAt']
+                              as Timestamp?;
+                      if (aTs == null && bTs == null) return 0;
+                      if (aTs == null) return 1;
+                      if (bTs == null) return -1;
+                      return bTs.compareTo(aTs);
+                    });
+
+                    final unreadDocs = docs
+                        .where(
+                          (d) =>
+                              ((d.data() as Map<String, dynamic>)['isRead'] ??
+                                  false) ==
+                              false,
+                        )
+                        .toList();
+
+                    return Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        data.sx(16),
+                        data.sy(59),
+                        data.sx(16),
+                        bottomNavHeight + data.sy(14),
+                      ),
+                      child: Column(
+                        children: [
+                          _buildTopBar(context, data, unreadDocs),
+                          SizedBox(height: data.sy(20)),
+                          Expanded(
+                            child: _buildBody(context, data, snapshot, docs),
+                          ),
+                        ],
+                      ),
+                    );
+                  },
+                );
+              },
             ),
             Positioned(
               left: 0,
@@ -186,7 +226,115 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
     );
   }
 
-  Widget _buildTopBar(BuildContext context, ResponsivePageData data) {
+  Widget _buildBody(
+    BuildContext context,
+    ResponsivePageData data,
+    AsyncSnapshot<QuerySnapshot> snapshot,
+    List<QueryDocumentSnapshot> docs,
+  ) {
+    if (snapshot.connectionState == ConnectionState.waiting && docs.isEmpty) {
+      return const Center(
+        child: CircularProgressIndicator(color: Color(0xFF4C8F70)),
+      );
+    }
+
+    if (snapshot.hasError) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.wifi_off_rounded,
+              size: data.sr(48).clamp(40.0, 52.0),
+              color: const Color(0xFFD1D5DB),
+            ),
+            SizedBox(height: data.sy(16)),
+            Text(
+              'Could not load notifications',
+              style: TextStyle(
+                fontSize: data.sp(15).clamp(13.0, 15.0),
+                color: const Color(0xFF6B7280),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+            SizedBox(height: data.sy(6)),
+            Text(
+              'Check your connection and try again',
+              style: TextStyle(
+                fontSize: data.sp(13).clamp(11.0, 13.0),
+                color: const Color(0xFF9CA3AF),
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (docs.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              Icons.notifications_none_rounded,
+              size: data.sr(52).clamp(44.0, 56.0),
+              color: const Color(0xFFD1D5DB),
+            ),
+            SizedBox(height: data.sy(14)),
+            Text(
+              'No notifications yet',
+              style: TextStyle(
+                fontSize: data.sp(16).clamp(14.0, 16.0),
+                color: const Color(0xFF6B7280),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return ListView.separated(
+      physics: const ClampingScrollPhysics(),
+      itemCount: docs.length,
+      separatorBuilder: (_, _) => SizedBox(height: data.sy(12)),
+      itemBuilder: (context, index) {
+        final doc = docs[index];
+        final docData = doc.data() as Map<String, dynamic>;
+
+        final title = (docData['title'] ?? 'Notification').toString();
+        final message =
+            (docData['message'] ?? docData['body'] ?? '').toString();
+        final timestamp = docData['createdAt'] as Timestamp?;
+        final isRead = (docData['isRead'] ?? false) as bool;
+        final type = (docData['type'] ?? 'info').toString();
+
+        final style = _resolveStyle(type, title);
+
+        return _NotificationCard(
+          data: data,
+          title: title,
+          message: message,
+          time: _formatTimeAgo(timestamp?.toDate()),
+          bubbleColor: style.bubble,
+          iconColor: style.icon,
+          icon: style.iconData,
+          isRead: isRead,
+          onTap: () {
+            if (!isRead) {
+              doc.reference.update({'isRead': true});
+            }
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildTopBar(
+    BuildContext context,
+    ResponsivePageData data,
+    List<QueryDocumentSnapshot> unreadDocs,
+  ) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -238,35 +386,38 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                 ),
               ),
               SizedBox(height: data.sy(4)),
-              InkWell(
-                onTap: _markAllAsRead,
-                borderRadius: BorderRadius.circular(data.sr(10)),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 4.0,
-                    vertical: 2.0,
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        'Mark all as read',
-                        style: TextStyle(
-                          fontSize: data.sp(12).clamp(10.0, 12.0),
-                          color: const Color(0xFF4C8F70),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                      SizedBox(width: data.sx(4)),
-                      Icon(
-                        Icons.playlist_add_check_rounded,
-                        color: const Color(0xFF4C8F70),
-                        size: data.sr(20).clamp(18.0, 20.0),
-                      ),
-                    ],
+              // "Mark all as read" — only shown when there are unread items.
+              // Icon removed per design. Shows a tiny spinner while in progress.
+              if (unreadDocs.isNotEmpty)
+                InkWell(
+                  onTap: _markingRead
+                      ? null
+                      : () => _markAllAsRead(unreadDocs),
+                  borderRadius: BorderRadius.circular(data.sr(10)),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 4.0,
+                      vertical: 2.0,
+                    ),
+                    child: _markingRead
+                        ? SizedBox(
+                            width: data.sr(14),
+                            height: data.sr(14),
+                            child: const CircularProgressIndicator(
+                              strokeWidth: 1.5,
+                              color: Color(0xFF4C8F70),
+                            ),
+                          )
+                        : Text(
+                            'Mark all as read',
+                            style: TextStyle(
+                              fontSize: data.sp(12).clamp(10.0, 12.0),
+                              color: const Color(0xFF4C8F70),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
                   ),
                 ),
-              ),
             ],
           ),
         ),

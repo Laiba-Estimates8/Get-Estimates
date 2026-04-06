@@ -521,6 +521,10 @@
     @apply mt-2 font-medium text-[var(--admin-text)];
   }
 
+  .photo-plus-sub {
+    @apply mt-1 block max-w-[160px] text-center text-[10px] font-normal leading-tight text-[var(--admin-text-muted)];
+  }
+
   .photo-link-section {
     @apply mt-1 border-t border-[var(--admin-border)] pt-4;
   }

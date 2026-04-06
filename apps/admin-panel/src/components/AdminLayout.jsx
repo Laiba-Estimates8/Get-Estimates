@@ -338,6 +338,7 @@ const mainNav = [
   { to: "/homeowner/safety_grills", label: "Safety Grills", iconSvg: safetyGrillsIconSvg },
   { to: "/homeowner/wardrobe_panels", label: "Wardrobe & Panels", iconSvg: wardrobePanelsIconSvg },
   { to: "/homeowner/space_designer", label: "Space Designer", iconSvg: spaceDesignerIconSvg },
+  { to: "/homeowner/ceilings", label: "Ceilings", iconSvg: spaceDesignerIconSvg },
   { to: "/inspiration-gallery", label: "Inspiration Gallery", iconType: "inspirationGallery" },
   { to: "/pricing-of-material", label: "Pricing of Material", iconType: "currency" },
   { to: "/bid-eye", label: "Bid Eye", iconType: "gavel" },

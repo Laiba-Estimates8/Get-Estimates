@@ -1,3 +1,5 @@
+import 'package:app/core/home_owner/aluminum_company_options.dart';
+
 /// Centralized category definitions for Home Owner flows.
 class HomeOwnerCategoryItem {
   const HomeOwnerCategoryItem({
@@ -205,6 +207,82 @@ class HomeOwnerCategoryMap {
     HomeOwnerCategoryItem(id: 'space_designer', label: 'Space Designer'),
   ];
 
+  /// Room types under Ceilings (Inspiration Gallery path: Ceilings → room → products).
+  static const ceilingsSubCategories = <HomeOwnerCategoryItem>[
+    HomeOwnerCategoryItem(
+      id: 'kitchen',
+      label: 'Kitchen',
+      flowKind: 'ceilings',
+      flowLabel: 'Kitchen',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'living_room',
+      label: 'Living Room',
+      flowKind: 'ceilings',
+      flowLabel: 'Living Room',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'bedroom',
+      label: 'Bedroom',
+      flowKind: 'ceilings',
+      flowLabel: 'Bedroom',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'home_office',
+      label: 'Home Office',
+      flowKind: 'ceilings',
+      flowLabel: 'Home Office',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'bathroom',
+      label: 'Bathroom',
+      flowKind: 'ceilings',
+      flowLabel: 'Bathroom',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'dining_room',
+      label: 'Dining Room',
+      flowKind: 'ceilings',
+      flowLabel: 'Dining Room',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'study_room',
+      label: 'Study Room',
+      flowKind: 'ceilings',
+      flowLabel: 'Study Room',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'restaurant',
+      label: 'Restaurant',
+      flowKind: 'ceilings',
+      flowLabel: 'Restaurant',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'gaming_room',
+      label: 'Gaming Room',
+      flowKind: 'ceilings',
+      flowLabel: 'Gaming Room',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'office',
+      label: 'Office',
+      flowKind: 'ceilings',
+      flowLabel: 'Office',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'attic',
+      label: 'Attic',
+      flowKind: 'ceilings',
+      flowLabel: 'Attic',
+    ),
+    HomeOwnerCategoryItem(
+      id: 'toilet',
+      label: 'Toilet',
+      flowKind: 'ceilings',
+      flowLabel: 'Toilet',
+    ),
+  ];
+
   static Map<String, dynamic> toBackendDocument() {
     Map<String, dynamic> mapItem(HomeOwnerCategoryItem item) => {
       'id': item.id,
@@ -225,11 +303,18 @@ class HomeOwnerCategoryMap {
         'safety_grills_styles': safetyGrillsStyles.map(mapItem).toList(),
         'wardrobe_panels': wardrobePanelsSubCategories.map(mapItem).toList(),
         'space_designer': spaceDesignerSubCategories.map(mapItem).toList(),
+        'ceilings': ceilingsSubCategories.map(mapItem).toList(),
       },
       'window_estimate': {
         'upvc': {
           'materialType': ['UPVC'],
-          'materialOrigin': ['Belgium', 'Germany', 'Turkey', 'India'],
+          'materialOrigin': [
+            'Belgium (Decqunike)',
+            'German (Veka)',
+            'Turkey (Wintech)',
+            'China',
+            'Pakistan',
+          ],
           'windowType': windowsSubCategories.map((e) => e.label).toList(),
           'mesh': ['Yes', 'No'],
           'panelsCount': {
@@ -243,13 +328,13 @@ class HomeOwnerCategoryMap {
           'georgianBar': ['Yes', 'No'],
           'frameWidth': ['60mm', '70mm', '80mm'],
           'frameColor': ['White', 'Black', 'Grey', 'Wooden'],
-          'glassType': ['Tempered', 'Laminated', 'Tinted'],
+          'glassType': ['Non Tampered', 'Tampered'],
           'glassColor': ['White', 'Black', 'Grey', 'Wooden'],
           'glassThickness': ['60mm', '50mm', '40mm'],
         },
         'aluminum': {
           'materialType': ['Aluminum'],
-          'company': ['Chawla', 'Prime', 'Alco'],
+          'company': [...kAluminumCompanyOptions],
           'windowType': windowsSubCategories.map((e) => e.label).toList(),
           'mesh': ['Yes', 'No'],
           'panelsCount': {
@@ -263,7 +348,7 @@ class HomeOwnerCategoryMap {
           'georgianBar': ['Yes', 'No'],
           'frameWidth': ['60mm', '70mm', '80mm'],
           'frameColor': ['White', 'Black', 'Grey', 'Wooden'],
-          'glassType': ['Tempered', 'Laminated', 'Tinted'],
+          'glassType': ['Non Tampered', 'Tampered'],
           'glassColor': ['White', 'Black', 'Grey', 'Wooden'],
           'glassThickness': ['60mm', '50mm', '40mm'],
           'gauge': {
@@ -296,25 +381,31 @@ class HomeOwnerCategoryMap {
         'windowEstimate': {
           'upvc': {
             'materialType': ['UPVC'],
-            'materialOrigin': ['Belgium', 'Germany', 'Turkey', 'India'],
+            'materialOrigin': [
+              'Belgium (Decqunike)',
+              'German (Veka)',
+              'Turkey (Wintech)',
+              'China',
+              'Pakistan',
+            ],
             'windowType': windowsSubCategories.map((e) => e.label).toList(),
             'mesh': ['Yes', 'No'],
             'glazing': ['Single Glaze', 'Double Glaze'],
             'frameWidth': ['60mm', '70mm', '80mm'],
             'frameColor': ['White', 'Black', 'Grey', 'Wooden'],
-            'glassType': ['Tempered', 'Laminated', 'Tinted'],
+            'glassType': ['Non Tampered', 'Tampered'],
             'glassColor': ['White', 'Black', 'Grey', 'Wooden'],
             'glassThickness': ['60mm', '50mm', '40mm'],
           },
           'aluminum': {
             'materialType': ['Aluminum'],
-            'company': ['Chawla', 'Prime', 'Alco'],
+            'company': [...kAluminumCompanyOptions],
             'windowType': windowsSubCategories.map((e) => e.label).toList(),
             'mesh': ['Yes', 'No'],
             'glazing': ['Single Glaze', 'Double Glaze'],
             'frameWidth': ['60mm', '70mm', '80mm'],
             'frameColor': ['White', 'Black', 'Grey', 'Wooden'],
-            'glassType': ['Tempered', 'Laminated', 'Tinted'],
+            'glassType': ['Non Tampered', 'Tampered'],
             'glassColor': ['White', 'Black', 'Grey', 'Wooden'],
             'glassThickness': ['60mm', '50mm', '40mm'],
             'gauge': ['0.9mm', '1.2mm', '1.6mm', '2.0mm'],
@@ -327,6 +418,18 @@ class HomeOwnerCategoryMap {
           'style': safetyGrillsStyles.map((e) => e.label).toList(),
         },
         'mainGate': {
+          'frontElevation': safetyGrillsFrontElevation
+              .map((e) => e.label)
+              .toList(),
+          'style': safetyGrillsStyles.map((e) => e.label).toList(),
+        },
+        'entranceDoor': {
+          'frontElevation': safetyGrillsFrontElevation
+              .map((e) => e.label)
+              .toList(),
+          'style': safetyGrillsStyles.map((e) => e.label).toList(),
+        },
+        'roomDoor': {
           'frontElevation': safetyGrillsFrontElevation
               .map((e) => e.label)
               .toList(),
@@ -348,12 +451,16 @@ class HomeOwnerCategoryMap {
           'windowEstimate': ['upvc', 'aluminum'],
           'safetyGrills': ['frontElevation', 'style'],
           'mainGate': ['frontElevation', 'style'],
+          'entranceDoor': ['frontElevation', 'style'],
+          'roomDoor': ['frontElevation', 'style'],
           'wardrobePanels': ['subCategories', 'styles'],
         },
         'customTags': {
           'windowEstimate': {'upvc': <String>[], 'aluminum': <String>[]},
           'safetyGrills': {'frontElevation': <String>[], 'style': <String>[]},
           'mainGate': {'frontElevation': <String>[], 'style': <String>[]},
+          'entranceDoor': {'frontElevation': <String>[], 'style': <String>[]},
+          'roomDoor': {'frontElevation': <String>[], 'style': <String>[]},
           'wardrobePanels': {'subCategories': <String>[], 'styles': <String>[]},
         },
       },

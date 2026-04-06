@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/core/auth/biometric_auth_service.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -36,6 +37,27 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
   bool get _passwordHasError =>
       _hasSubmitted && _passwordController.text.isEmpty;
 
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _checkQuickSignIn();
+    });
+  }
+
+  Future<void> _checkQuickSignIn() async {
+    final biometricAuth = BiometricAuthService.instance;
+    final isSetup = await biometricAuth.hasSetupQuickSignIn();
+    if (isSetup && mounted) {
+      final credentials = await biometricAuth.performQuickSignIn();
+      if (credentials != null && mounted) {
+        _phoneController.text = credentials['phone'] ?? '';
+        _passwordController.text = credentials['password'] ?? '';
+        _doSignIn();
+      }
+    }
+  }
+
   void _showLegalDialog(String title) => showLegalDialog(context, title);
 
   Future<void> _doSignIn() async {
@@ -52,6 +74,51 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
         email: email,
         password: _passwordController.text,
       );
+      if (!mounted) return;
+      
+      // Check if Biometrics can be set up
+      final biometricAuth = BiometricAuthService.instance;
+      final canAuth = await biometricAuth.canAuthenticate();
+      final hasSetup = await biometricAuth.hasSetupQuickSignIn();
+      
+      if (canAuth && !hasSetup && mounted) {
+        final biometricType = await biometricAuth.getBiometricTypeLabel();
+        if (!mounted) return;
+        final shouldEnable = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: const Text('Enable Quick Sign-In'),
+            content: Text('Would you like to enable Quick Sign-In using your $biometricType?'),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(ctx).pop(false),
+                child: const Text('Not Now'),
+              ),
+              ElevatedButton(
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF4C8F70),
+                  foregroundColor: Colors.white,
+                ),
+                onPressed: () => Navigator.of(ctx).pop(true),
+                child: const Text('Enable'),
+              ),
+            ],
+          ),
+        );
+        
+        if (shouldEnable == true) {
+          final success = await biometricAuth.setupQuickSignIn(_rawPhone, _passwordController.text);
+          if (success && mounted) {
+            ScaffoldMessenger.of(context).showSnackBar(
+              const SnackBar(
+                content: Text('Quick Sign-In enabled successfully!'),
+                backgroundColor: Color(0xFF4C8F70),
+              ),
+            );
+          }
+        }
+      }
+
       if (!mounted) return;
       Navigator.of(context).pushReplacementNamed(_routeForSelectedRole());
     } on FirebaseAuthException catch (e) {
