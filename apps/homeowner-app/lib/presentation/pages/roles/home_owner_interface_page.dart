@@ -1264,7 +1264,7 @@ class _EstimatorCardState extends State<_EstimatorCard> {
     _currentIndex = midpoint - (midpoint % _slides.length);
     _pageController = PageController(
       initialPage: _currentIndex,
-      viewportFraction: widget.isTablet ? 0.46 : 0.80,
+      viewportFraction: widget.isTablet ? 0.46 : 0.92,
     );
     _configureAutoSlide();
     _loadRandomGallerySlides();
@@ -1321,7 +1321,7 @@ class _EstimatorCardState extends State<_EstimatorCard> {
       _pageController.dispose();
       _pageController = PageController(
         initialPage: _currentIndex,
-        viewportFraction: widget.isTablet ? 0.46 : 0.80,
+        viewportFraction: widget.isTablet ? 0.46 : 0.92,
       );
     }
   }
@@ -1330,12 +1330,12 @@ class _EstimatorCardState extends State<_EstimatorCard> {
     _timer?.cancel();
     if (_slides.isEmpty) return;
 
-    _timer = Timer.periodic(const Duration(seconds: 5), (_) {
+    _timer = Timer.periodic(const Duration(seconds: 8), (_) {
       if (_pageController.hasClients) {
         final nextPage = _currentIndex + 1;
         _pageController.animateToPage(
           nextPage,
-          duration: const Duration(milliseconds: 800),
+          duration: const Duration(milliseconds: 1200),
           curve: Curves.easeInOutQuart,
         );
       }
