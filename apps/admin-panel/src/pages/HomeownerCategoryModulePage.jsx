@@ -529,35 +529,6 @@ function HomeownerCategoryModulePage() {
     return [mainCategoryId, String(subId ?? "").trim()].filter(Boolean).join("__");
   }
 
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      const ids = subCategories.map((s) => subCategoryGridDocId(s.id));
-      if (!ids.length) {
-        setCategoryPricesByDocId({});
-        return;
-      }
-      const entries = await Promise.all(
-        ids.map(async (docId) => {
-          try {
-            const data = await getCategoryDoc(docId);
-            const p = data?.price;
-            const num = typeof p === "number" && !Number.isNaN(p) ? p : null;
-            return [docId, num];
-          } catch {
-            return [docId, null];
-          }
-        }),
-      );
-      if (!cancelled) {
-        setCategoryPricesByDocId(Object.fromEntries(entries));
-      }
-    })();
-    return () => {
-      cancelled = true;
-    };
-  }, [subCategories, mainCategoryId]);
-
   async function handleCategoryUpload(event, categoryId) {
     const id = String(categoryId ?? "").trim();
     const file = event.target.files?.[0];
@@ -782,6 +753,68 @@ function HomeownerCategoryModulePage() {
     if (!activeStyleId) return null;
     return styleOptions.find((s) => s.id === activeStyleId) ?? null;
   }, [activeStyleId, styleOptions]);
+
+  /** Firestore `categories/{id}` doc ids that need `price` loaded for cards (sub-category grid + style tiles). */
+  const categoryPriceDocIds = useMemo(() => {
+    const out = [];
+    const add = (docId) => {
+      if (docId) out.push(docId);
+    };
+    subCategories.forEach((s) => add(subCategoryGridDocId(s.id)));
+
+    const needsElevation =
+      mainCategoryId === "safety_grills" ||
+      (mainCategoryId === "doors_gate" && activeSubCategoryId !== "room_door");
+    const canResolveStyleLeafIds =
+      (mainCategoryId === "doors_gate" || mainCategoryId === "safety_grills") &&
+      (!needsElevation || Boolean(activeFrontElevationId));
+    const wardrobeStyleBranch =
+      mainCategoryId === "wardrobe_panels" &&
+      (activeSubCategoryId === "kitchen_wardrobe" || activeSubCategoryId === "clothing_wardrobe");
+
+    if (canResolveStyleLeafIds) {
+      mainGateStyles.forEach((s) => add(buildLeafCategoryFirestoreId(s.id)));
+    }
+    if (wardrobeStyleBranch) {
+      wardrobeStyles.forEach((s) => add(buildLeafCategoryFirestoreId(s.id)));
+    }
+    return [...new Set(out)];
+  }, [
+    subCategories,
+    mainCategoryId,
+    mainGateStyles,
+    wardrobeStyles,
+    activeSubCategoryId,
+    activeFrontElevationId,
+  ]);
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      if (!categoryPriceDocIds.length) {
+        if (!cancelled) setCategoryPricesByDocId({});
+        return;
+      }
+      const entries = await Promise.all(
+        categoryPriceDocIds.map(async (docId) => {
+          try {
+            const docData = await getCategoryDoc(docId);
+            const p = docData?.price;
+            const num = typeof p === "number" && !Number.isNaN(p) ? p : null;
+            return [docId, num];
+          } catch {
+            return [docId, null];
+          }
+        }),
+      );
+      if (!cancelled) {
+        setCategoryPricesByDocId(Object.fromEntries(entries));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [categoryPriceDocIds]);
 
   async function onAddOption() {
     try {
@@ -1563,62 +1596,73 @@ function HomeownerCategoryModulePage() {
                           {mainGateStyles.map((style) => {
                             const categoryDocId = buildLeafCategoryFirestoreId(style.id);
                             return (
-                            <div className="opt-wrap" key={style.id}>
-                              <button
-                                className={
-                                  removeBucketKey === "safety_grills_styles" &&
-                                  pendingRemoval?.bucketKey === "safety_grills_styles" &&
-                                  pendingRemoval?.optionId === style.id
-                                    ? "gate-style-btn gate-style-remove-pick"
-                                    : style.id === activeStyleId
-                                      ? "gate-style-btn gate-style-active"
-                                      : "gate-style-btn"
-                                }
-                                type="button"
-                                onClick={() => {
-                                  if (removeBucketKey === "safety_grills_styles") {
-                                    setPendingRemoval({
-                                      bucketKey: "safety_grills_styles",
-                                      optionId: style.id,
-                                      optionLabel: style.label,
-                                    });
-                                    return;
+                            <div className="opt-wrap flex w-[128px] flex-col gap-1.5" key={style.id}>
+                              <div className="relative">
+                                <button
+                                  className={
+                                    removeBucketKey === "safety_grills_styles" &&
+                                    pendingRemoval?.bucketKey === "safety_grills_styles" &&
+                                    pendingRemoval?.optionId === style.id
+                                      ? "gate-style-btn gate-style-remove-pick"
+                                      : style.id === activeStyleId
+                                        ? "gate-style-btn gate-style-active"
+                                        : "gate-style-btn"
                                   }
-                                  setActiveStyleId(style.id);
-                                }}
-                                aria-pressed={style.id === activeStyleId}
-                              >
-                                <img
-                                  className="gate-style-img"
-                                  src={style.imageUrl || italianElevationImg}
-                                  alt={style.label}
-                                />
-                                <span className="gate-style-label">{style.label}</span>
-                              </button>
-                              {removeBucketKey === "" ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    className="opt-edit"
-                                    title="Edit"
-                                    onClick={() =>
-                                      openEditModal({
+                                  type="button"
+                                  onClick={() => {
+                                    if (removeBucketKey === "safety_grills_styles") {
+                                      setPendingRemoval({
                                         bucketKey: "safety_grills_styles",
                                         optionId: style.id,
                                         optionLabel: style.label,
-                                      })
+                                      });
+                                      return;
                                     }
-                                  >
-                                    <span className="opt-edit-glyph" aria-hidden>✎</span>
-                                  </button>
-                                  <CategoryStylePictureUpload
-                                    categoryDocId={categoryDocId}
-                                    uploading={categoryImageUploadingId === categoryDocId}
-                                    disabled={false}
-                                    onUpload={handleCategoryUpload}
+                                    setActiveStyleId(style.id);
+                                  }}
+                                  aria-pressed={style.id === activeStyleId}
+                                >
+                                  <img
+                                    className="gate-style-img"
+                                    src={style.imageUrl || italianElevationImg}
+                                    alt={style.label}
                                   />
-                                </>
-                              ) : null}
+                                  <span className="gate-style-label">{style.label}</span>
+                                </button>
+                                {removeBucketKey === "" ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="opt-edit"
+                                      title="Edit"
+                                      onClick={() =>
+                                        openEditModal({
+                                          bucketKey: "safety_grills_styles",
+                                          optionId: style.id,
+                                          optionLabel: style.label,
+                                        })
+                                      }
+                                    >
+                                      <span className="opt-edit-glyph" aria-hidden>✎</span>
+                                    </button>
+                                    <CategoryStylePictureUpload
+                                      categoryDocId={categoryDocId}
+                                      uploading={categoryImageUploadingId === categoryDocId}
+                                      disabled={false}
+                                      onUpload={handleCategoryUpload}
+                                    />
+                                  </>
+                                ) : null}
+                              </div>
+                              <CategoryCardPriceField
+                                categoryDocId={categoryDocId}
+                                savedPrice={categoryPricesByDocId[categoryDocId] ?? null}
+                                label="PKR"
+                                compact
+                                onSaved={(id, price) =>
+                                  setCategoryPricesByDocId((prev) => ({ ...prev, [id]: price }))
+                                }
+                              />
                             </div>
                             );
                           })}
@@ -2071,62 +2115,73 @@ function HomeownerCategoryModulePage() {
                         {mainGateStyles.map((style) => {
                           const categoryDocId = buildLeafCategoryFirestoreId(style.id);
                           return (
-                          <div className="opt-wrap" key={style.id}>
-                            <button
-                              className={
-                                removeBucketKey === "safety_grills_styles" &&
-                                pendingRemoval?.bucketKey === "safety_grills_styles" &&
-                                pendingRemoval?.optionId === style.id
-                                  ? "gate-style-btn gate-style-remove-pick"
-                                  : style.id === activeStyleId
-                                    ? "gate-style-btn gate-style-active"
-                                    : "gate-style-btn"
-                              }
-                              type="button"
-                              onClick={() => {
-                                if (removeBucketKey === "safety_grills_styles") {
-                                  setPendingRemoval({
-                                    bucketKey: "safety_grills_styles",
-                                    optionId: style.id,
-                                    optionLabel: style.label,
-                                  });
-                                  return;
+                          <div className="opt-wrap flex w-[128px] flex-col gap-1.5" key={style.id}>
+                            <div className="relative">
+                              <button
+                                className={
+                                  removeBucketKey === "safety_grills_styles" &&
+                                  pendingRemoval?.bucketKey === "safety_grills_styles" &&
+                                  pendingRemoval?.optionId === style.id
+                                    ? "gate-style-btn gate-style-remove-pick"
+                                    : style.id === activeStyleId
+                                      ? "gate-style-btn gate-style-active"
+                                      : "gate-style-btn"
                                 }
-                                setActiveStyleId(style.id);
-                              }}
-                              aria-pressed={style.id === activeStyleId}
-                            >
-                              <img
-                                className="gate-style-img"
-                                src={style.imageUrl || italianElevationImg}
-                                alt={style.label}
-                              />
-                              <span className="gate-style-label">{style.label}</span>
-                            </button>
-                            {removeBucketKey === "" ? (
-                              <>
-                                <button
-                                  type="button"
-                                  className="opt-edit"
-                                  title="Edit"
-                                  onClick={() =>
-                                    openEditModal({
+                                type="button"
+                                onClick={() => {
+                                  if (removeBucketKey === "safety_grills_styles") {
+                                    setPendingRemoval({
                                       bucketKey: "safety_grills_styles",
                                       optionId: style.id,
                                       optionLabel: style.label,
-                                    })
+                                    });
+                                    return;
                                   }
-                                >
-                                  <span className="opt-edit-glyph" aria-hidden>✎</span>
-                                </button>
-                                <CategoryStylePictureUpload
-                                  categoryDocId={categoryDocId}
-                                  uploading={categoryImageUploadingId === categoryDocId}
-                                  disabled={false}
-                                  onUpload={handleCategoryUpload}
+                                  setActiveStyleId(style.id);
+                                }}
+                                aria-pressed={style.id === activeStyleId}
+                              >
+                                <img
+                                  className="gate-style-img"
+                                  src={style.imageUrl || italianElevationImg}
+                                  alt={style.label}
                                 />
-                              </>
-                            ) : null}
+                                <span className="gate-style-label">{style.label}</span>
+                              </button>
+                              {removeBucketKey === "" ? (
+                                <>
+                                  <button
+                                    type="button"
+                                    className="opt-edit"
+                                    title="Edit"
+                                    onClick={() =>
+                                      openEditModal({
+                                        bucketKey: "safety_grills_styles",
+                                        optionId: style.id,
+                                        optionLabel: style.label,
+                                      })
+                                    }
+                                  >
+                                    <span className="opt-edit-glyph" aria-hidden>✎</span>
+                                  </button>
+                                  <CategoryStylePictureUpload
+                                    categoryDocId={categoryDocId}
+                                    uploading={categoryImageUploadingId === categoryDocId}
+                                    disabled={false}
+                                    onUpload={handleCategoryUpload}
+                                  />
+                                </>
+                              ) : null}
+                            </div>
+                            <CategoryCardPriceField
+                              categoryDocId={categoryDocId}
+                              savedPrice={categoryPricesByDocId[categoryDocId] ?? null}
+                              label="PKR"
+                              compact
+                              onSaved={(id, price) =>
+                                setCategoryPricesByDocId((prev) => ({ ...prev, [id]: price }))
+                              }
+                            />
                           </div>
                           );
                         })}
@@ -3008,62 +3063,73 @@ function HomeownerCategoryModulePage() {
                           {wardrobeStyles.map((style) => {
                             const categoryDocId = buildLeafCategoryFirestoreId(style.id);
                             return (
-                            <div className="opt-wrap" key={style.id}>
-                              <button
-                                className={
-                                  removeBucketKey === "safety_grills_styles" &&
-                                  pendingRemoval?.bucketKey === "safety_grills_styles" &&
-                                  pendingRemoval?.optionId === style.id
-                                    ? "gate-style-btn gate-style-remove-pick"
-                                    : style.id === activeStyleId
-                                      ? "gate-style-btn gate-style-active"
-                                      : "gate-style-btn"
-                                }
-                                type="button"
-                                onClick={() => {
-                                  if (removeBucketKey === "safety_grills_styles") {
-                                    setPendingRemoval({
-                                      bucketKey: "safety_grills_styles",
-                                      optionId: style.id,
-                                      optionLabel: style.label,
-                                    });
-                                    return;
+                            <div className="opt-wrap flex w-[128px] flex-col gap-1.5" key={style.id}>
+                              <div className="relative">
+                                <button
+                                  className={
+                                    removeBucketKey === "safety_grills_styles" &&
+                                    pendingRemoval?.bucketKey === "safety_grills_styles" &&
+                                    pendingRemoval?.optionId === style.id
+                                      ? "gate-style-btn gate-style-remove-pick"
+                                      : style.id === activeStyleId
+                                        ? "gate-style-btn gate-style-active"
+                                        : "gate-style-btn"
                                   }
-                                  setActiveStyleId(style.id);
-                                }}
-                                aria-pressed={style.id === activeStyleId}
-                              >
-                                <img
-                                  className="gate-style-img"
-                                  src={style.imageUrl || italianElevationImg}
-                                  alt={style.label}
-                                />
-                                <span className="gate-style-label">{style.label}</span>
-                              </button>
-                              {removeBucketKey === "" ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    className="opt-edit"
-                                    title="Edit"
-                                    onClick={() =>
-                                      openEditModal({
+                                  type="button"
+                                  onClick={() => {
+                                    if (removeBucketKey === "safety_grills_styles") {
+                                      setPendingRemoval({
                                         bucketKey: "safety_grills_styles",
                                         optionId: style.id,
                                         optionLabel: style.label,
-                                      })
+                                      });
+                                      return;
                                     }
-                                  >
-                                    <span className="opt-edit-glyph" aria-hidden>✎</span>
-                                  </button>
-                                  <CategoryStylePictureUpload
-                                    categoryDocId={categoryDocId}
-                                    uploading={categoryImageUploadingId === categoryDocId}
-                                    disabled={false}
-                                    onUpload={handleCategoryUpload}
+                                    setActiveStyleId(style.id);
+                                  }}
+                                  aria-pressed={style.id === activeStyleId}
+                                >
+                                  <img
+                                    className="gate-style-img"
+                                    src={style.imageUrl || italianElevationImg}
+                                    alt={style.label}
                                   />
-                                </>
-                              ) : null}
+                                  <span className="gate-style-label">{style.label}</span>
+                                </button>
+                                {removeBucketKey === "" ? (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="opt-edit"
+                                      title="Edit"
+                                      onClick={() =>
+                                        openEditModal({
+                                          bucketKey: "safety_grills_styles",
+                                          optionId: style.id,
+                                          optionLabel: style.label,
+                                        })
+                                      }
+                                    >
+                                      <span className="opt-edit-glyph" aria-hidden>✎</span>
+                                    </button>
+                                    <CategoryStylePictureUpload
+                                      categoryDocId={categoryDocId}
+                                      uploading={categoryImageUploadingId === categoryDocId}
+                                      disabled={false}
+                                      onUpload={handleCategoryUpload}
+                                    />
+                                  </>
+                                ) : null}
+                              </div>
+                              <CategoryCardPriceField
+                                categoryDocId={categoryDocId}
+                                savedPrice={categoryPricesByDocId[categoryDocId] ?? null}
+                                label="PKR"
+                                compact
+                                onSaved={(id, price) =>
+                                  setCategoryPricesByDocId((prev) => ({ ...prev, [id]: price }))
+                                }
+                              />
                             </div>
                             );
                           })}

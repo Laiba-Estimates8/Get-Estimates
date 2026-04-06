@@ -1021,11 +1021,9 @@ class _AnimatedWelcomeSequenceState extends State<_AnimatedWelcomeSequence>
   late final AnimationController _waveController;
   late final Animation<double> _waveAnimation;
 
-  late final AnimationController _fadeController;
-  late final Animation<double> _fadeAnimation;
-
   int _textIndex = -1; // -1 means "Welcome", 0, 1, 2 for repeating text
-  Timer? _sequenceTimer;
+  int _visibleChars = 0;
+  Timer? _typingTimer;
 
   final List<String> _sequenceTexts = [
     "Trending designs of 2026",
@@ -1046,91 +1044,125 @@ class _AnimatedWelcomeSequenceState extends State<_AnimatedWelcomeSequence>
       CurvedAnimation(parent: _waveController, curve: Curves.easeInOut),
     );
 
-    _fadeController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 500),
-    );
-    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
-      CurvedAnimation(parent: _fadeController, curve: Curves.easeInOut),
-    );
-
     _startSequence();
   }
 
-  void _startSequence() async {
+  void _typeText(String text, VoidCallback onComplete) {
+    _typingTimer?.cancel();
+    setState(() => _visibleChars = 0);
+    _typingTimer = Timer.periodic(const Duration(milliseconds: 60), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_visibleChars >= text.length) {
+        timer.cancel();
+        onComplete();
+        return;
+      }
+      setState(() {
+        _visibleChars++;
+      });
+    });
+  }
+
+  void _eraseText(VoidCallback onComplete) {
+    _typingTimer?.cancel();
+    _typingTimer = Timer.periodic(const Duration(milliseconds: 30), (timer) {
+      if (!mounted) {
+        timer.cancel();
+        return;
+      }
+      if (_visibleChars <= 0) {
+        timer.cancel();
+        onComplete();
+        return;
+      }
+      setState(() {
+        _visibleChars--;
+      });
+    });
+  }
+
+  void _startSequence() {
     if (!mounted) return;
 
-    // 1. Initial State: "Welcome 👋🏻"
     setState(() => _textIndex = -1);
-    await _fadeController.forward();
-
-    // 2. Wave two times
-    for (int i = 0; i < 2; i++) {
+    _typeText("Welcome", () async {
       if (!mounted) return;
-      await _waveController.forward();
-      if (!mounted) return;
-      await _waveController.reverse();
-    }
 
-    // Give it a small pause to be readable
-    await Future.delayed(const Duration(milliseconds: 800));
-
-    if (!mounted) return;
-
-    // 3. Start Repeating Sequence
-    _fadeController.reverse().then((_) {
-      if (!mounted) return;
-      setState(() => _textIndex = 0);
-      _fadeController.forward();
-
-      // 4. Timer to cycle through the 3 strings
-      _sequenceTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
+      // Wave two times
+      for (int i = 0; i < 2; i++) {
         if (!mounted) return;
-        _fadeController.reverse().then((_) {
-          if (!mounted) return;
-          setState(() {
-            _textIndex = (_textIndex + 1) % _sequenceTexts.length;
-          });
-          _fadeController.forward();
-        });
+        await _waveController.forward();
+        if (!mounted) return;
+        await _waveController.reverse();
+      }
+
+      // Small pause after welcome
+      await Future.delayed(const Duration(milliseconds: 800));
+
+      if (!mounted) return;
+
+      _eraseText(() {
+        if (!mounted) return;
+        _nextSequence();
+      });
+    });
+  }
+
+  void _nextSequence() {
+    setState(() {
+      _textIndex = (_textIndex + 1) % _sequenceTexts.length;
+    });
+    final text = _sequenceTexts[_textIndex];
+
+    _typeText(text, () async {
+      if (!mounted) return;
+      // Pause to read the text
+      await Future.delayed(const Duration(seconds: 3));
+      if (!mounted) return;
+
+      _eraseText(() {
+        if (!mounted) return;
+        _nextSequence();
       });
     });
   }
 
   @override
   void dispose() {
-    _sequenceTimer?.cancel();
+    _typingTimer?.cancel();
     _waveController.dispose();
-    _fadeController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _fadeAnimation,
-      child: _textIndex == -1
-          ? Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text("Welcome", style: widget.style),
-                AnimatedBuilder(
-                  animation: _waveAnimation,
-                  builder: (context, child) {
-                    return Transform.rotate(
-                      angle: _waveAnimation.value,
-                      alignment: Alignment.bottomRight,
-                      child: child,
-                    );
-                  },
-                  child: Padding(
-                    padding: const EdgeInsets.only(left: 6.0),
-                    child: Text('👋🏻', style: widget.style),
-                  ),
-                ),
-              ],
-            )
-          : Text(_sequenceTexts[_textIndex], style: widget.style),
+    final fullText = _textIndex == -1 ? "Welcome" : _sequenceTexts[_textIndex];
+    final safeChars = _visibleChars.clamp(0, fullText.length).toInt();
+    final visibleText = fullText.substring(0, safeChars);
+
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(visibleText, style: widget.style),
+        if (_textIndex == -1 && _visibleChars >= fullText.length)
+          AnimatedBuilder(
+            animation: _waveAnimation,
+            builder: (context, child) {
+              return Transform.rotate(
+                angle: _waveAnimation.value,
+                alignment: Alignment.bottomRight,
+                child: child,
+              );
+            },
+            child: Padding(
+              padding: const EdgeInsets.only(left: 6.0),
+              child: Text('👋🏻', style: widget.style),
+            ),
+          ),
+      ],
     );
   }
 }
