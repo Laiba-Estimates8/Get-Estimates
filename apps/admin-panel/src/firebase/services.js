@@ -4,6 +4,7 @@ import {
   arrayUnion,
   collection,
   deleteDoc,
+  deleteField,
   getDoc,
   getDocs,
   limit,
@@ -810,6 +811,48 @@ export async function updateCategoryImageCode(categoryId, imageCode) {
     ref,
     {
       imageCode: String(imageCode ?? ""),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+}
+
+/** Read a single `categories/{categoryId}` document (price, imageCode, etc.). */
+export async function getCategoryDoc(categoryId) {
+  const id = String(categoryId ?? "").trim();
+  if (!id) return null;
+  const snap = await getDoc(doc(db, CATEGORIES_COLLECTION, id));
+  if (!snap.exists()) return null;
+  return snap.data();
+}
+
+/**
+ * Persists numeric PKR price on `categories/{categoryId}` (merge upsert).
+ * Pass `null` to clear the price field.
+ */
+export async function updateCategoryPrice(categoryId, price) {
+  const id = String(categoryId ?? "").trim();
+  if (!id) throw new Error("categoryId is required.");
+  const ref = doc(db, CATEGORIES_COLLECTION, id);
+  if (price === null || price === undefined) {
+    await setDoc(
+      ref,
+      {
+        price: deleteField(),
+        updatedAt: serverTimestamp(),
+      },
+      { merge: true },
+    );
+    return;
+  }
+  const n = Number(price);
+  if (Number.isNaN(n) || n < 0) {
+    throw new Error("Please enter a valid price.");
+  }
+  await setDoc(
+    ref,
+    {
+      price: n,
       updatedAt: serverTimestamp(),
     },
     { merge: true },

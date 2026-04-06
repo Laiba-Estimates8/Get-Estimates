@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { useParams } from "react-router-dom";
 import {
   addHomeownerSubCategoryOption,
+  getCategoryDoc,
   getHomeownerCategoriesAdminView,
   removeHomeownerSubCategoryOption,
   updateCategoryImageCode,
@@ -9,6 +10,7 @@ import {
   uploadAdminOptionImage,
   uploadProduct,
 } from "../firebase/services";
+import CategoryCardPriceField from "../components/CategoryCardPriceField.jsx";
 import CategoryStylePictureUpload from "../components/CategoryStylePictureUpload.jsx";
 import { fileToBase64DataUrl } from "../utils/categoryImageUpload.js";
 import mainGateIconPng from "../../../../assets/images/home_owner_main_gate_icon.png";
@@ -414,6 +416,8 @@ function HomeownerCategoryModulePage() {
   const [uploading, setUploading] = useState(false);
   /** Firestore `categories/{id}` picture upload in progress (leaf category doc id). */
   const [categoryImageUploadingId, setCategoryImageUploadingId] = useState(null);
+  /** Cached PKR amounts from `categories/{docId}.price` for sub-category cards. */
+  const [categoryPricesByDocId, setCategoryPricesByDocId] = useState(() => ({}));
   const editorRef = useRef(null);
   const previewStageRef = useRef(null);
   const previewViewportRef = useRef(null);
@@ -524,6 +528,35 @@ function HomeownerCategoryModulePage() {
   function subCategoryGridDocId(subId) {
     return [mainCategoryId, String(subId ?? "").trim()].filter(Boolean).join("__");
   }
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      const ids = subCategories.map((s) => subCategoryGridDocId(s.id));
+      if (!ids.length) {
+        setCategoryPricesByDocId({});
+        return;
+      }
+      const entries = await Promise.all(
+        ids.map(async (docId) => {
+          try {
+            const data = await getCategoryDoc(docId);
+            const p = data?.price;
+            const num = typeof p === "number" && !Number.isNaN(p) ? p : null;
+            return [docId, num];
+          } catch {
+            return [docId, null];
+          }
+        }),
+      );
+      if (!cancelled) {
+        setCategoryPricesByDocId(Object.fromEntries(entries));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [subCategories, mainCategoryId]);
 
   async function handleCategoryUpload(event, categoryId) {
     const id = String(categoryId ?? "").trim();
@@ -4183,6 +4216,14 @@ function HomeownerCategoryModulePage() {
                         title={sub.id}
                       >
                         <span className="font-semibold text-[var(--admin-text)]">{sub.label}</span>
+                        <CategoryCardPriceField
+                          categoryDocId={docId}
+                          savedPrice={categoryPricesByDocId[docId] ?? null}
+                          label="PKR"
+                          onSaved={(id, price) =>
+                            setCategoryPricesByDocId((prev) => ({ ...prev, [id]: price }))
+                          }
+                        />
                         <CategoryStylePictureUpload
                           categoryDocId={docId}
                           uploading={categoryImageUploadingId === docId}

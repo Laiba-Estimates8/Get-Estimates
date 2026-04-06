@@ -747,9 +747,9 @@ class _HeroSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final heroHeight = data.sy(286).clamp(252.0, 298.0);
 
-    // Adaptive color for text based on scroll (shrinkOffset)
+    // Text remains white on scroll
     final double textScrollProgress = (shrinkOffset / 100.0).clamp(0.0, 1.0);
-    final Color textColor = Color.lerp(Colors.white, const Color(0xFF2E2D2D), textScrollProgress) ?? Colors.white;
+    const Color textColor = Colors.white;
     final double shadowOpacity = (1.0 - textScrollProgress) * 0.16;
 
     // Animation for top icons (Profile, Chat, Notifications)
