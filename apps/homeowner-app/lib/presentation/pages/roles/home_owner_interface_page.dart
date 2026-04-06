@@ -747,6 +747,17 @@ class _HeroSection extends StatelessWidget {
   Widget build(BuildContext context) {
     final heroHeight = data.sy(286).clamp(252.0, 298.0);
 
+    // Adaptive color for text based on scroll (shrinkOffset)
+    final double textScrollProgress = (shrinkOffset / 100.0).clamp(0.0, 1.0);
+    final Color textColor = Color.lerp(Colors.white, const Color(0xFF2E2D2D), textScrollProgress) ?? Colors.white;
+    final double shadowOpacity = (1.0 - textScrollProgress) * 0.16;
+
+    // Animation for top icons (Profile, Chat, Notifications)
+    // Starts hidden (opacity 0, translated Y upwards).
+    // Animates in from top (Y down to 0, opacity up to 1) when user scrolls.
+    final double iconScrollProgress = (shrinkOffset / 40.0).clamp(0.0, 1.0);
+    final double iconOffsetY = -20.0 * (1.0 - iconScrollProgress);
+
     return Container(
       height: heroHeight,
       decoration: const BoxDecoration(
@@ -780,87 +791,99 @@ class _HeroSection extends StatelessWidget {
           Positioned(
             left: data.sx(21).clamp(14.0, 24.0),
             top: data.sy(30).clamp(20.0, 38.0),
-            child: StreamBuilder<DocumentSnapshot>(
-              stream: FirebaseAuth.instance.currentUser != null
-                  ? FirebaseFirestore.instance
-                        .collection('users')
-                        .doc(FirebaseAuth.instance.currentUser!.uid)
-                        .snapshots()
-                  : null,
-              builder: (context, snapshot) {
-                String name = 'User';
-                if (snapshot.hasData && snapshot.data!.exists) {
-                  final userData =
-                      snapshot.data!.data() as Map<String, dynamic>?;
-                  if (userData != null) {
-                    name =
-                        userData['fullName'] ??
-                        userData['name'] ??
-                        userData['firstName'] ??
-                        'User';
-                  }
-                } else if (FirebaseAuth.instance.currentUser?.displayName !=
-                        null &&
-                    FirebaseAuth
-                        .instance
-                        .currentUser!
-                        .displayName!
-                        .isNotEmpty) {
-                  name = FirebaseAuth.instance.currentUser!.displayName!;
-                }
+            child: Transform.translate(
+              offset: Offset(0, iconOffsetY),
+              child: Opacity(
+                opacity: iconScrollProgress,
+                child: StreamBuilder<DocumentSnapshot>(
+                  stream: FirebaseAuth.instance.currentUser != null
+                      ? FirebaseFirestore.instance
+                            .collection('users')
+                            .doc(FirebaseAuth.instance.currentUser!.uid)
+                            .snapshots()
+                      : null,
+                  builder: (context, snapshot) {
+                    String name = 'User';
+                    if (snapshot.hasData && snapshot.data!.exists) {
+                      final userData =
+                          snapshot.data!.data() as Map<String, dynamic>?;
+                      if (userData != null) {
+                        name =
+                            userData['fullName'] ??
+                            userData['name'] ??
+                            userData['firstName'] ??
+                            'User';
+                      }
+                    } else if (FirebaseAuth.instance.currentUser?.displayName !=
+                            null &&
+                        FirebaseAuth
+                            .instance
+                            .currentUser!
+                            .displayName!
+                            .isNotEmpty) {
+                      name = FirebaseAuth.instance.currentUser!.displayName!;
+                    }
 
-                String initials = '';
-                final parts = name.trim().split(RegExp(r'\s+'));
-                if (parts.isNotEmpty) {
-                  initials += parts.first.isNotEmpty
-                      ? parts.first[0].toUpperCase()
-                      : '';
-                  if (parts.length > 1) {
-                    initials += parts.last.isNotEmpty
-                        ? parts.last[0].toUpperCase()
-                        : '';
-                  }
-                }
-                if (initials.isEmpty) initials = 'U';
+                    String initials = '';
+                    final parts = name.trim().split(RegExp(r'\s+'));
+                    if (parts.isNotEmpty) {
+                      initials += parts.first.isNotEmpty
+                          ? parts.first[0].toUpperCase()
+                          : '';
+                      if (parts.length > 1) {
+                        initials += parts.last.isNotEmpty
+                            ? parts.last[0].toUpperCase()
+                            : '';
+                      }
+                    }
+                    if (initials.isEmpty) initials = 'U';
 
-                return InkWell(
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pushNamed(AppRouter.homeOwnerProfile),
-                  borderRadius: BorderRadius.circular(data.sr(20)),
-                  child: Container(
-                    width: data.sr(40).clamp(36.0, 44.0),
-                    height: data.sr(40).clamp(36.0, 44.0),
-                    decoration: const BoxDecoration(
-                      color: Color(0xFF4B8F6F),
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Color(0x1A000000),
-                          blurRadius: 8,
-                          offset: Offset(0, 4),
+                    return InkWell(
+                      onTap: () => Navigator.of(
+                        context,
+                      ).pushNamed(AppRouter.homeOwnerProfile),
+                      borderRadius: BorderRadius.circular(data.sr(20)),
+                      child: Container(
+                        width: data.sr(40).clamp(36.0, 44.0),
+                        height: data.sr(40).clamp(36.0, 44.0),
+                        decoration: const BoxDecoration(
+                          color: Color(0xFF4B8F6F),
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Color(0x1A000000),
+                              blurRadius: 8,
+                              offset: Offset(0, 4),
+                            ),
+                          ],
                         ),
-                      ],
-                    ),
-                    alignment: Alignment.center,
-                    child: Text(
-                      initials,
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w500,
-                        fontSize: data.sp(16).clamp(14.0, 18.0),
+                        alignment: Alignment.center,
+                        child: Text(
+                          initials,
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontWeight: FontWeight.w500,
+                            fontSize: data.sp(16).clamp(14.0, 18.0),
+                          ),
+                        ),
                       ),
-                    ),
-                  ),
-                );
-              },
+                    );
+                  },
+                ),
+              ),
             ),
           ),
           Positioned(
             right: data.sx(12),
             top: data.sy(30).clamp(20.0, 38.0),
             height: data.sy(49).clamp(42.0, 49.0),
-            child: _AnimatedHeaderIcons(data: data, shrinkOffset: shrinkOffset),
+            child: Transform.translate(
+              offset: Offset(0, iconOffsetY),
+              child: Opacity(
+                opacity: iconScrollProgress,
+                child: _HeaderIcons(data: data),
+              ),
+            ),
           ),
           Positioned(
             left: data.sx(21).clamp(14.0, 24.0),
@@ -904,14 +927,14 @@ class _HeroSection extends StatelessWidget {
                       child: _DelayedTypingGreeting(
                         name: name,
                         style: TextStyle(
-                          color: Colors.white,
+                          color: textColor,
                           fontWeight: FontWeight.w600,
-                          fontSize: data.sp(33).clamp(22.0, 33.0),
-                          shadows: const [
+                          fontSize: data.sp(26).clamp(18.0, 26.0),
+                          shadows: [
                             Shadow(
-                              color: Color(0x29000000),
+                              color: Color.fromRGBO(0, 0, 0, shadowOpacity),
                               blurRadius: 10,
-                              offset: Offset(0, 4),
+                              offset: const Offset(0, 4),
                             ),
                           ],
                         ),
@@ -922,6 +945,8 @@ class _HeroSection extends StatelessWidget {
                       data: data,
                       shrinkOffset: shrinkOffset,
                       text: 'Trending designs of 2026',
+                      textColor: textColor,
+                      shadowOpacity: shadowOpacity,
                     ),
                   ],
                 );
@@ -1646,89 +1671,44 @@ class _EstimateItemData {
   final String dateText;
 }
 
-class _AnimatedHeaderIcons extends StatefulWidget {
-  const _AnimatedHeaderIcons({required this.data, required this.shrinkOffset});
+class _HeaderIcons extends StatelessWidget {
+  const _HeaderIcons({required this.data});
   final ResponsivePageData data;
-  final double shrinkOffset;
-
-  @override
-  State<_AnimatedHeaderIcons> createState() => _AnimatedHeaderIconsState();
-}
-
-class _AnimatedHeaderIconsState extends State<_AnimatedHeaderIcons> with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _animation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 800),
-    );
-    _animation = CurvedAnimation(parent: _controller, curve: Curves.easeOutBack);
-    _controller.forward();
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
 
   @override
   Widget build(BuildContext context) {
-    final maxTranslation = widget.data.sx(44).clamp(40.0, 50.0);
-    
-    return SizedBox(
-      width: maxTranslation + widget.data.sr(32).clamp(30.0, 36.0),
-      child: AnimatedBuilder(
-        animation: _animation,
-        builder: (context, child) {
-          final scrollProgress = (widget.shrinkOffset / 100.0).clamp(0.0, 1.0);
-          final currentTranslation = maxTranslation * _animation.value * (1.0 - scrollProgress);
-          
-          return Stack(
-            alignment: Alignment.centerRight,
-            children: [
-              // Chat Icon
-              Transform.translate(
-                offset: Offset(-currentTranslation, 0),
-                child: Opacity(
-                  opacity: (currentTranslation / maxTranslation).clamp(0.0, 1.0),
-                  child: InkWell(
-                    onTap: () {
-                      // TODO: Navigate to chat page
-                    },
-                    borderRadius: BorderRadius.circular(widget.data.sr(24)),
-                    child: Container(
-                      padding: EdgeInsets.all(widget.data.sr(6)),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Color(0x1A000000),
-                            blurRadius: 8,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        Icons.chat_bubble_rounded,
-                        color: const Color(0xFF2E2D2D),
-                        size: widget.data.sr(20).clamp(18.0, 22.0),
-                      ),
-                    ),
-                  ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        // Chat Icon
+        InkWell(
+          onTap: () {
+            // TODO: Navigate to chat page
+          },
+          borderRadius: BorderRadius.circular(data.sr(24)),
+          child: Container(
+            padding: EdgeInsets.all(data.sr(6)),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Color(0x1A000000),
+                  blurRadius: 8,
+                  offset: Offset(0, 4),
                 ),
-              ),
-              // Notification Icon
-              child!,
-            ],
-          );
-        },
-        child: StreamBuilder<QuerySnapshot>(
+              ],
+            ),
+            child: Icon(
+              Icons.chat_bubble_rounded,
+              color: const Color(0xFF2E2D2D),
+              size: data.sr(20).clamp(18.0, 22.0),
+            ),
+          ),
+        ),
+        SizedBox(width: data.sx(10)),
+        // Notification Icon
+        StreamBuilder<QuerySnapshot>(
           stream: FirebaseFirestore.instance
               .collection('notifications')
               .where('targetUserId', isEqualTo: 'default_homeowner')
@@ -1740,9 +1720,9 @@ class _AnimatedHeaderIconsState extends State<_AnimatedHeaderIcons> with SingleT
 
             return InkWell(
               onTap: () => Navigator.of(context).pushNamed(AppRouter.homeOwnerNotification),
-              borderRadius: BorderRadius.circular(widget.data.sr(24)),
+              borderRadius: BorderRadius.circular(data.sr(24)),
               child: Container(
-                padding: EdgeInsets.all(widget.data.sr(6)),
+                padding: EdgeInsets.all(data.sr(6)),
                 decoration: const BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
@@ -1760,15 +1740,15 @@ class _AnimatedHeaderIconsState extends State<_AnimatedHeaderIcons> with SingleT
                     Icon(
                       Icons.notifications,
                       color: hasUnread ? const Color(0xFF4B8F6F) : const Color(0xFF2E2D2D),
-                      size: widget.data.sr(20).clamp(18.0, 22.0),
+                      size: data.sr(20).clamp(18.0, 22.0),
                     ),
                     if (hasUnread)
                       Positioned(
                         right: 0,
                         top: 0,
                         child: Container(
-                          width: widget.data.sr(7).clamp(5.0, 9.0),
-                          height: widget.data.sr(7).clamp(5.0, 9.0),
+                          width: data.sr(7).clamp(5.0, 9.0),
+                          height: data.sr(7).clamp(5.0, 9.0),
                           decoration: BoxDecoration(
                             color: Colors.red,
                             shape: BoxShape.circle,
@@ -1782,7 +1762,7 @@ class _AnimatedHeaderIconsState extends State<_AnimatedHeaderIcons> with SingleT
             );
           },
         ),
-      ),
+      ],
     );
   }
 }
@@ -1792,11 +1772,15 @@ class _AnimatedTrendingText extends StatefulWidget {
     required this.data,
     required this.shrinkOffset,
     required this.text,
+    required this.textColor,
+    required this.shadowOpacity,
   });
 
   final ResponsivePageData data;
   final double shrinkOffset;
   final String text;
+  final Color textColor;
+  final double shadowOpacity;
 
   @override
   State<_AnimatedTrendingText> createState() => _AnimatedTrendingTextState();
@@ -1856,14 +1840,14 @@ class _AnimatedTrendingTextState extends State<_AnimatedTrendingText>
       child: Text(
         widget.text,
         style: TextStyle(
-          fontFamily: 'joining writing',
-          color: Colors.white,
-          fontSize: widget.data.sp(22).clamp(18.0, 24.0),
-          shadows: const [
+          color: widget.textColor,
+          fontWeight: FontWeight.w500,
+          fontSize: widget.data.sp(18).clamp(16.0, 20.0),
+          shadows: [
             Shadow(
-              color: Color(0x29000000),
+              color: Color.fromRGBO(0, 0, 0, widget.shadowOpacity),
               blurRadius: 10,
-              offset: Offset(0, 4),
+              offset: const Offset(0, 4),
             ),
           ],
         ),
