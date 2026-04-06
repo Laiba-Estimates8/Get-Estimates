@@ -940,14 +940,6 @@ class _HeroSection extends StatelessWidget {
                         ),
                       ),
                     ),
-                    SizedBox(height: data.sy(50).clamp(40.0, 65.0)),
-                    _AnimatedTrendingText(
-                      data: data,
-                      shrinkOffset: shrinkOffset,
-                      text: 'Trending designs of 2026',
-                      textColor: textColor,
-                      shadowOpacity: shadowOpacity,
-                    ),
                   ],
                 );
               },
@@ -1791,92 +1783,4 @@ class _HeaderIcons extends StatelessWidget {
   }
 }
 
-class _AnimatedTrendingText extends StatefulWidget {
-  const _AnimatedTrendingText({
-    required this.data,
-    required this.shrinkOffset,
-    required this.text,
-    required this.textColor,
-    required this.shadowOpacity,
-  });
-
-  final ResponsivePageData data;
-  final double shrinkOffset;
-  final String text;
-  final Color textColor;
-  final double shadowOpacity;
-
-  @override
-  State<_AnimatedTrendingText> createState() => _AnimatedTrendingTextState();
-}
-
-class _AnimatedTrendingTextState extends State<_AnimatedTrendingText>
-    with SingleTickerProviderStateMixin {
-  late final AnimationController _controller;
-  late final Animation<double> _animation;
-
-  @override
-  void initState() {
-    super.initState();
-    _controller = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1200),
-    );
-    _animation = CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic);
-    
-    // Slight delay before animating in from left
-    Future.delayed(const Duration(milliseconds: 150), () {
-      if (mounted) _controller.forward();
-    });
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: _animation,
-      builder: (context, child) {
-        // As shrinkOffset increases (user scrolls up), this progress goes 0 -> 1
-        final scrollProgress = (widget.shrinkOffset / 60.0).clamp(0.0, 1.0);
-        
-        // Horizontal offset based on load animation (starts far left, moves to 0)
-        final loadTranslationX = widget.data.sx(60) * (1.0 - _animation.value);
-        
-        // Fading out as user scrolls up
-        final loadOpacity = _animation.value;
-        final scrollOpacity = 1.0 - scrollProgress;
-        
-        final currentOpacity = (loadOpacity * scrollOpacity).clamp(0.0, 1.0);
-        
-        return Transform.translate(
-          offset: Offset(-loadTranslationX, 0),
-          child: Opacity(
-            opacity: currentOpacity,
-            child: child,
-          ),
-        );
-      },
-      child: Text(
-        widget.text,
-        style: TextStyle(
-          color: widget.textColor,
-          fontWeight: FontWeight.w500,
-          fontSize: widget.data.sp(18).clamp(16.0, 20.0),
-          shadows: [
-            Shadow(
-              color: Color.fromRGBO(0, 0, 0, widget.shadowOpacity),
-              blurRadius: 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
 
