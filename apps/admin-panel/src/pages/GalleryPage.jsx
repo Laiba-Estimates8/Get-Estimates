@@ -461,8 +461,8 @@ function GalleryPage() {
                           disabled={uploadingSlot === slot.key}
                           size={{ w: 311, h: 165 }}
                         />
-                        <button
-                          type="button"
+              <button
+                type="button"
                           className="btn btn-accent"
                           style={{ width: 311 }}
                           disabled={!pendingFiles?.[slot.key] || uploadingSlot === slot.key}
@@ -472,7 +472,7 @@ function GalleryPage() {
                           }}
                         >
                           {uploadingSlot === slot.key ? "Updating…" : "Update"}
-                        </button>
+              </button>
                       </div>
                     </div>
                   )}
@@ -480,8 +480,8 @@ function GalleryPage() {
               );
             })}
           </div>
-        </div>
-      ) : null}
+          </div>
+        ) : null}
     </>
   );
 }

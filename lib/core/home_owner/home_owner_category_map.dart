@@ -61,8 +61,8 @@ class HomeOwnerCategoryMap {
     windowsMain,
     safetyGrillsMain,
     wardrobePanelsMain,
-    ceilingsMain,
     spaceDesignerMain,
+    ceilingsMain,
   ];
 
   // Doors & Gate sub-categories

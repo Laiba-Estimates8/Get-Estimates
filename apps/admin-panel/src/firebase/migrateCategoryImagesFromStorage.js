@@ -269,8 +269,12 @@ export async function runInspirationGalleryImageMigration(options = {}) {
 }
 
 /**
- * Migrate `products` docs: each `images[]` slot (and flat `imageUrls`/`imageCodes` when `images` is empty)
- * into compressed base64 `imageCode` / `url`, strip `storagePath`, delete Storage objects when possible.
+ * Migrate **`products`** collection only. Mirrored rows in **`inspiration_gallery`** (same image, `productId` set)
+ * are separate documents — run {@link runInspirationGalleryImageMigration} or use the admin “Run products + gallery”
+ * flow which runs both.
+ *
+ * Each `images[]` slot (and flat `imageUrls`/`imageCodes` when `images` is empty) becomes compressed base64
+ * `imageCode` / `url`; legacy `storagePath` removed; Storage objects deleted when possible.
  */
 export async function runProductImageMigration(options = {}) {
   const { onLog } = options;

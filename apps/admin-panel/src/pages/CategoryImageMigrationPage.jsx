@@ -37,7 +37,27 @@ export default function CategoryImageMigrationPage() {
     runOne("Categories", runCategoryImageMigration);
   const onRunGallery = () =>
     runOne("Inspiration gallery", runInspirationGalleryImageMigration);
-  const onRunProducts = () => runOne("Products", runProductImageMigration);
+  /** `products` docs + `inspiration_gallery` rows (mirrors use Storage URLs until migrated). */
+  const onRunProducts = async () => {
+    if (running) return;
+    setRunning(true);
+    setLastSummary(null);
+    setLines([]);
+    try {
+      append("—— Step 1: `products` collection ——");
+      const p = await runProductImageMigration({ onLog: append });
+      append("—— Step 2: `inspiration_gallery` (mirrors & standalone items) ——");
+      const g = await runInspirationGalleryImageMigration({ onLog: append });
+      setLastSummary({
+        label: "Products + inspiration gallery",
+        result: { products: p, gallery: g },
+      });
+    } catch (e) {
+      append(`Fatal: ${e instanceof Error ? e.message : String(e)}`);
+    } finally {
+      setRunning(false);
+    }
+  };
 
   const onRunAll = async () => {
     if (running) return;
@@ -47,12 +67,12 @@ export default function CategoryImageMigrationPage() {
     try {
       append("—— All: categories ——");
       const c = await runCategoryImageMigration({ onLog: append });
+      append("—— All: products collection ——");
+      const p = await runProductImageMigration({ onLog: append });
       append("—— All: inspiration gallery ——");
       const g = await runInspirationGalleryImageMigration({ onLog: append });
-      append("—— All: products ——");
-      const p = await runProductImageMigration({ onLog: append });
       setLastSummary({
-        label: "All (categories + gallery + products)",
+        label: "All (categories + products + inspiration gallery)",
         result: { categories: c, gallery: g, products: p },
       });
     } catch (e) {
@@ -64,7 +84,9 @@ export default function CategoryImageMigrationPage() {
 
   const summaryLine =
     lastSummary &&
-    (lastSummary.result.products !== undefined ? (
+    (lastSummary.result.categories !== undefined &&
+    lastSummary.result.gallery !== undefined &&
+    lastSummary.result.products !== undefined ? (
       <p className="muted small">
         Last run — <strong>{lastSummary.label}</strong>
         <br />
@@ -73,13 +95,25 @@ export default function CategoryImageMigrationPage() {
         {lastSummary.result.categories.failed}, storage deleted{" "}
         {lastSummary.result.categories.storageDeleted}
         <br />
-        Gallery: migrated {lastSummary.result.gallery.migrated}, cleaned {lastSummary.result.gallery.cleaned},
-        skipped {lastSummary.result.gallery.skipped}, failed {lastSummary.result.gallery.failed}, storage
-        deleted {lastSummary.result.gallery.storageDeleted}
+        Products: migrated {lastSummary.result.products.migrated}, cleaned {lastSummary.result.products.cleaned},
+        skipped {lastSummary.result.products.skipped}, failed {lastSummary.result.products.failed}, storage
+        deleted {lastSummary.result.products.storageDeleted}
+        <br />
+        Inspiration gallery: migrated {lastSummary.result.gallery.migrated}, cleaned{" "}
+        {lastSummary.result.gallery.cleaned}, skipped {lastSummary.result.gallery.skipped}, failed{" "}
+        {lastSummary.result.gallery.failed}, storage deleted {lastSummary.result.gallery.storageDeleted}
+      </p>
+    ) : lastSummary.result.products !== undefined && lastSummary.result.gallery !== undefined ? (
+      <p className="muted small">
+        Last run — <strong>{lastSummary.label}</strong>
         <br />
         Products: migrated {lastSummary.result.products.migrated}, cleaned {lastSummary.result.products.cleaned},
         skipped {lastSummary.result.products.skipped}, failed {lastSummary.result.products.failed}, storage
         deleted {lastSummary.result.products.storageDeleted}
+        <br />
+        Inspiration gallery: migrated {lastSummary.result.gallery.migrated}, cleaned{" "}
+        {lastSummary.result.gallery.cleaned}, skipped {lastSummary.result.gallery.skipped}, failed{" "}
+        {lastSummary.result.gallery.failed}, storage deleted {lastSummary.result.gallery.storageDeleted}
       </p>
     ) : (
       <p className="muted small">
@@ -98,6 +132,14 @@ export default function CategoryImageMigrationPage() {
           Firestore <code className="mono text-sm">imageCode</code> (compressed base64), removes legacy fields,
           then deletes Storage objects when possible. Safe to re-run: documents that already only use base64 are
           skipped.
+        </p>
+        <p className="muted small">
+          <strong>Note:</strong> Admin uploads create a <code className="mono text-sm">products</code> document
+          and a separate <code className="mono text-sm">inspiration_gallery</code> row (with{" "}
+          <code className="mono text-sm">productId</code>). <strong>Run products</strong> migrates both
+          collections. If you only ran <code className="mono text-sm">products</code> before, gallery rows could
+          still show Storage URLs until you run <strong>Run inspiration gallery</strong> or{" "}
+          <strong>Run products</strong> again (now includes both steps).
         </p>
       </header>
 
@@ -125,7 +167,7 @@ export default function CategoryImageMigrationPage() {
             onClick={onRunProducts}
             disabled={running}
           >
-            {running ? "Running…" : "Run products"}
+            {running ? "Running…" : "Run products + gallery"}
           </button>
           <button
             type="button"
