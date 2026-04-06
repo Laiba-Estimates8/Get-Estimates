@@ -5,8 +5,13 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:intl/intl.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
 class HomeOwnerWindowEstimateSummaryPage extends StatefulWidget {
   const HomeOwnerWindowEstimateSummaryPage({
@@ -839,7 +844,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
                 icon: Icons.download_rounded,
                 svgAsset: 'assets/images/material-symbols_download.svg',
                 label: 'Download & Share',
-                onTap: () {},
+                onTap: _downloadAndShare,
               ),
             ),
           ],
@@ -977,23 +982,137 @@ class _HomeOwnerWindowEstimateSummaryPageState
     );
   }
 
-  void _saveEstimate() {
+  Future<void> _saveToFirebaseAndLocal({bool triggerGlow = true}) async {
     SavedEstimatesStore.instance.saveEstimate(
       designId: widget.designId,
       title: widget.title,
+      triggerGlow: triggerGlow,
+    );
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      try {
+        final docId = '${user.uid}_${widget.designId}';
+        await FirebaseFirestore.instance
+            .collection('saved_estimates')
+            .doc(docId)
+            .set({
+          'userId': user.uid,
+          'designId': widget.designId,
+          'title': widget.title,
+          'type': 'Windows',
+          'materialType': widget.materialType,
+          'windowEstimates': _windowEstimatesData,
+          'updatedAt': FieldValue.serverTimestamp(),
+          'createdAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+        await FirebaseFirestore.instance.collection('notifications').add({
+          'targetUserId': user.uid,
+          'title': 'Estimate Saved',
+          'message':
+              'Your estimate "${widget.title}" has been saved to My Estimates.',
+          'createdAt': FieldValue.serverTimestamp(),
+          'isRead': false,
+          'type': 'success',
+        });
+      } catch (e) {
+        debugPrint('Firebase save error: $e');
+      }
+    }
+  }
+
+  Future<void> _saveEstimate() async {
+    await _saveToFirebaseAndLocal();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Estimate saved successfully.')),
+    );
+  }
+
+  Future<void> _downloadAndShare() async {
+    await _saveToFirebaseAndLocal();
+
+    final doc = pw.Document();
+    final fmt = NumberFormat('#,##0.00');
+
+    doc.addPage(
+      pw.Page(
+        build: (pw.Context ctx) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text(
+                'Estimate: ${widget.title}',
+                style: pw.TextStyle(
+                  fontSize: 24,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              pw.SizedBox(height: 8),
+              pw.Text(
+                'Material: ${widget.materialType}',
+                style: const pw.TextStyle(fontSize: 14),
+              ),
+              pw.SizedBox(height: 20),
+              pw.Text(
+                'Windows (${_windowNames.length})',
+                style: pw.TextStyle(
+                  fontSize: 16,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
+              pw.SizedBox(height: 8),
+              for (int i = 0; i < _windowNames.length; i++) ...[
+                pw.Text(
+                  _windowNames[i],
+                  style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
+                ),
+                if (i < _windowEstimatesData.length) ...[
+                  pw.Text(
+                    'Size: ${_windowEstimatesData[i]['widthText'] ?? '-'} x ${_windowEstimatesData[i]['heightText'] ?? '-'}',
+                  ),
+                  if (_windowEstimatesData[i]['total'] != null)
+                    pw.Text(
+                      'Price: PKR ${fmt.format(_windowEstimatesData[i]['total'])}',
+                    ),
+                ],
+                pw.SizedBox(height: 6),
+              ],
+            ],
+          );
+        },
+      ),
+    );
+
+    await Printing.sharePdf(
+      bytes: await doc.save(),
+      filename: '${widget.title.replaceAll(' ', '_')}_estimate.pdf',
     );
   }
 
   Future<void> _postInMarketplace() async {
-    SavedEstimatesStore.instance.saveEstimate(
-      designId: widget.designId,
-      title: widget.title,
-      triggerGlow: false,
-    );
+    await _saveToFirebaseAndLocal(triggerGlow: false);
+
     SavedProjectsStore.instance.saveProject(
       designId: widget.designId,
       title: widget.title,
     );
+
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      try {
+        await FirebaseFirestore.instance.collection('notifications').add({
+          'targetUserId': user.uid,
+          'title': 'Project Posted',
+          'message':
+              'Your project "${widget.title}" is now live in the Marketplace. Fabricators can bid for 7 days.',
+          'createdAt': FieldValue.serverTimestamp(),
+          'isRead': false,
+          'type': 'info',
+        });
+      } catch (e) {
+        debugPrint('Firebase notification error: $e');
+      }
+    }
 
     try {
       await MarketplaceBidService().postBidProject(
@@ -1008,14 +1127,14 @@ class _HomeOwnerWindowEstimateSummaryPageState
         },
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(const SnackBar(content: Text('Posted in marketplace.')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Posted in marketplace.')),
+      );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to post: $e')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Failed to post: $e')),
+      );
     }
   }
 

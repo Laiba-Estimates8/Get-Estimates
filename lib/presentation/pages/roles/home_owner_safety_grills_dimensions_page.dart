@@ -4,8 +4,10 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/presentation/widgets/feet_text_input.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class HomeOwnerSafetyGrillsDimensionsPage extends StatefulWidget {
   const HomeOwnerSafetyGrillsDimensionsPage({super.key});
@@ -32,6 +34,8 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   final TextEditingController _estimateNameController = TextEditingController();
   final TextEditingController _lengthController = TextEditingController();
   final TextEditingController _heightController = TextEditingController();
+  final FocusNode _lengthFocusNode = FocusNode();
+  final FocusNode _heightFocusNode = FocusNode();
   final TextEditingController _consultationNoteController =
       TextEditingController();
   static const List<String> _pillarOptions = [
@@ -46,6 +50,24 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     super.initState();
     _lengthController.text = '0ft';
     _heightController.text = '0ft';
+
+    void selectNumeric(TextEditingController c) {
+      final text = c.text;
+      final end = text.toLowerCase().endsWith(FeetTextInputFormatter.unit)
+          ? text.length - FeetTextInputFormatter.unit.length
+          : text.length;
+      c.selection = TextSelection(
+        baseOffset: 0,
+        extentOffset: end.clamp(0, text.length),
+      );
+    }
+
+    _lengthFocusNode.addListener(() {
+      if (_lengthFocusNode.hasFocus) selectNumeric(_lengthController);
+    });
+    _heightFocusNode.addListener(() {
+      if (_heightFocusNode.hasFocus) selectNumeric(_heightController);
+    });
     _reachTeamRecognizer = TapGestureRecognizer()
       ..onTap = () {
         final data = _pageData;
@@ -60,6 +82,8 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     _lengthController.dispose();
     _heightController.dispose();
     _consultationNoteController.dispose();
+    _lengthFocusNode.dispose();
+    _heightFocusNode.dispose();
     _reachTeamRecognizer.dispose();
     super.dispose();
   }
@@ -273,6 +297,14 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   }
 
   Widget _buildMainGateDropdownPlaceholder(ResponsivePageData data) {
+    final dropdownTheme = Theme.of(context).copyWith(
+      canvasColor: Colors.white,
+      highlightColor: const Color(0xFFEFF4F1),
+      splashColor: Colors.transparent,
+      hoverColor: const Color(0xFFF5F7F6),
+      focusColor: const Color(0xFFEFF4F1),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -287,33 +319,37 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         SizedBox(height: data.sy(8)),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: data.sx(6)),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              isExpanded: true,
-              value: _selectedPillarOption,
-              icon: Icon(
-                Icons.keyboard_arrow_down_rounded,
-                color: const Color(0xFF090909),
-                size: data.sr(24).clamp(20.0, 24.0),
+          child: Theme(
+            data: dropdownTheme,
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                isExpanded: true,
+                value: _selectedPillarOption,
+                borderRadius: BorderRadius.circular(data.sr(12)),
+                icon: Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: const Color(0xFF090909),
+                  size: data.sr(24).clamp(20.0, 24.0),
+                ),
+                style: TextStyle(
+                  color: const Color(0xFF646464),
+                  fontSize: data.sp(14).clamp(13.0, 14.0),
+                  fontWeight: FontWeight.w400,
+                ),
+                dropdownColor: Colors.white,
+                items: _pillarOptions
+                    .map(
+                      (option) => DropdownMenuItem<String>(
+                        value: option,
+                        child: Text(option),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() => _selectedPillarOption = value);
+                },
               ),
-              style: TextStyle(
-                color: const Color(0xFF646464),
-                fontSize: data.sp(14).clamp(13.0, 14.0),
-                fontWeight: FontWeight.w400,
-              ),
-              dropdownColor: Colors.white,
-              items: _pillarOptions
-                  .map(
-                    (option) => DropdownMenuItem<String>(
-                      value: option,
-                      child: Text(option),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value == null) return;
-                setState(() => _selectedPillarOption = value);
-              },
             ),
           ),
         ),
@@ -761,6 +797,11 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     required String label,
     required TextEditingController controller,
   }) {
+    final focusNode = controller == _lengthController
+        ? _lengthFocusNode
+        : controller == _heightController
+        ? _heightFocusNode
+        : null;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -778,6 +819,11 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
           height: data.sy(49).clamp(46.0, 50.0),
           child: TextField(
             controller: controller,
+            focusNode: focusNode,
+            keyboardType: const TextInputType.numberWithOptions(decimal: true),
+            inputFormatters: const <TextInputFormatter>[
+              FeetTextInputFormatter(),
+            ],
             decoration: InputDecoration(
               contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
               border: OutlineInputBorder(
@@ -840,8 +886,13 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                 child: InkWell(
                   borderRadius: BorderRadius.circular(data.sr(12)),
                   onTap: () {
+                    final flowKind =
+                        RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
+                    final isMainGate = flowKind == 'mainGate';
                     Navigator.of(context).pushNamed(
-                      AppRouter.homeOwnerSafetyGrillsEstimate,
+                      isMainGate
+                          ? AppRouter.homeOwnerMainGateEstimate
+                          : AppRouter.homeOwnerSafetyGrillsEstimate,
                       arguments: {
                         'estimateName': _estimateNameController.text.trim(),
                         'length': _lengthController.text.trim(),

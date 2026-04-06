@@ -974,6 +974,28 @@ export async function uploadGalleryImage(file, metadata = {}) {
 const INSPIRATION_GALLERY_COLLECTION = "inspiration_gallery";
 
 /**
+ * `materialPricePerSqft` may be stored as number, string, or other numeric-like values.
+ * @returns {number | null} finite value ≥ 0, or null
+ */
+export function normalizeMaterialPricePerSqft(raw) {
+  if (raw === undefined || raw === null || raw === "") return null;
+  if (typeof raw === "number") {
+    if (Number.isNaN(raw) || raw < 0) return null;
+    return raw;
+  }
+  if (typeof raw === "string") {
+    const n = parseFloat(raw.trim());
+    if (Number.isNaN(n) || n < 0) return null;
+    return n;
+  }
+  if (typeof raw === "object" && raw !== null && typeof raw.valueOf === "function") {
+    const v = raw.valueOf();
+    if (typeof v === "number" && !Number.isNaN(v) && v >= 0) return v;
+  }
+  return null;
+}
+
+/**
  * List gallery documents for admin grid (newest first).
  * @param {number} maxItems
  */
@@ -1024,6 +1046,7 @@ export async function listInspirationGalleryItems(maxItems = 500) {
       source: data.source ?? "",
       productId: data.productId ?? "",
       materialId: data.materialId ?? "",
+      materialPricePerSqft: normalizeMaterialPricePerSqft(data.materialPricePerSqft),
       updatedAtMs,
     };
   });
@@ -1062,6 +1085,7 @@ export async function listInspirationGalleryItems(maxItems = 500) {
       source: data.source ?? "",
       productId: d.id,
       materialId: data.materialId ?? "",
+      materialPricePerSqft: normalizeMaterialPricePerSqft(data.materialPricePerSqft),
       updatedAtMs,
     };
   })
@@ -1074,7 +1098,62 @@ export async function listInspirationGalleryItems(maxItems = 500) {
   );
   const dedupedProducts = productItems.filter((p) => !mirroredProductIds.has(String(p.productId ?? "").trim()));
 
-  return [...galleryItems, ...dedupedProducts].sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+  const merged = [...galleryItems, ...dedupedProducts].sort((a, b) => b.updatedAtMs - a.updatedAtMs);
+
+  /** Mirrored gallery rows do not store material price; read from `products/{productId}`. */
+  const productIdsForMaterial = new Set();
+  for (const row of merged) {
+    if (row.sourceCollection !== "inspiration_gallery") continue;
+    const pid = String(row.productId ?? "").trim();
+    if (!pid) continue;
+    if (normalizeMaterialPricePerSqft(row.materialPricePerSqft) != null) continue;
+    productIdsForMaterial.add(pid);
+  }
+  const materialByProductId = new Map();
+  await Promise.all(
+    [...productIdsForMaterial].map(async (pid) => {
+      try {
+        const snap = await getDoc(doc(db, "products", pid));
+        const n = normalizeMaterialPricePerSqft(snap.data()?.materialPricePerSqft);
+        if (n != null) materialByProductId.set(pid, n);
+      } catch {
+        /* ignore */
+      }
+    }),
+  );
+
+  return merged.map((row) => {
+    let next = row;
+    if (normalizeMaterialPricePerSqft(row.materialPricePerSqft) == null && row.sourceCollection === "inspiration_gallery") {
+      const pid = String(row.productId ?? "").trim();
+      if (pid && materialByProductId.has(pid)) {
+        next = { ...row, materialPricePerSqft: materialByProductId.get(pid) };
+      }
+    }
+    return {
+      ...next,
+      materialPricePerSqft: normalizeMaterialPricePerSqft(next.materialPricePerSqft),
+    };
+  });
+}
+
+/**
+ * Update `materialPricePerSqft` on `products/{productId}` (gallery mirror docs do not store it).
+ * @param {string} productId
+ * @param {number | null | undefined} raw — `null` or `undefined` clears the field
+ */
+export async function patchProductMaterialPricePerSqft(productId, raw) {
+  const id = String(productId ?? "").trim();
+  if (!id) throw new Error("Missing product id.");
+  const patch = { updatedAt: serverTimestamp() };
+  if (raw === null || raw === undefined || raw === "") {
+    patch.materialPricePerSqft = deleteField();
+  } else {
+    const n = typeof raw === "number" ? raw : Number(raw);
+    if (Number.isNaN(n) || n < 0) throw new Error("Invalid material price (PKR / sqft).");
+    patch.materialPricePerSqft = n;
+  }
+  await updateDoc(doc(db, "products", id), patch);
 }
 
 /**
@@ -1103,6 +1182,15 @@ export async function updateInspirationGalleryItem(itemId, fields, options = {})
       Object.prototype.hasOwnProperty.call(fields, "tag")
     ) {
       patch.tags = fields.tag ? [fields.tag] : [];
+    }
+    if (Object.prototype.hasOwnProperty.call(fields, "materialPricePerSqft")) {
+      const raw = fields.materialPricePerSqft;
+      if (raw === null || raw === undefined || raw === "") {
+        patch.materialPricePerSqft = deleteField();
+      } else {
+        const n = Number(raw);
+        if (!Number.isNaN(n) && n >= 0) patch.materialPricePerSqft = n;
+      }
     }
     if (!Object.keys(patch).length) return;
     patch.updatedAt = serverTimestamp();

@@ -3,6 +3,8 @@ import {
   deleteInspirationGalleryItem,
   getHomeownerCategoriesAdminView,
   listInspirationGalleryItems,
+  normalizeMaterialPricePerSqft,
+  patchProductMaterialPricePerSqft,
   replaceInspirationGalleryImage,
   syncProductsToGallery,
   updateInspirationGalleryItem,
@@ -166,6 +168,25 @@ const INSPIRATION_GALLERY_CATEGORY_FILTERS = [
   { id: "ceilings", label: "Ceilings" },
 ];
 
+/** Same rules as homeowner product upload: material PKR/sqft for estimate math only. */
+function categorySupportsMaterialPrice(mainCategoryId, subCategoryId) {
+  const m = String(mainCategoryId ?? "").trim();
+  const s = String(subCategoryId ?? "").trim();
+  if (m === "safety_grills" || m === "ceilings") return true;
+  if (m === "doors_gate" && s === "main_gate") return true;
+  return false;
+}
+
+/** Gallery rows are usually `inspiration_gallery` with `productId`; material lives on `products/{id}`. */
+function canEditMaterialPriceOnRow(editItem, mainCategoryId, subCategoryId) {
+  if (!categorySupportsMaterialPrice(mainCategoryId, subCategoryId)) return false;
+  if (editItem.sourceCollection === "products") return true;
+  if (editItem.sourceCollection === "inspiration_gallery") {
+    return Boolean(String(editItem.productId ?? "").trim());
+  }
+  return false;
+}
+
 /** Shared inputs/selects/textarea in the edit modal (aligned single-column layout). */
 const igEditFieldClass =
   "w-full min-w-0 rounded-[10px] border border-[var(--admin-border)] bg-white px-3 py-2.5 text-sm text-[var(--admin-text)] shadow-[inset_0_1px_1px_rgba(22,34,42,0.04)] outline-none transition focus:border-[rgba(30,111,159,0.65)] focus:shadow-[0_0_0_3px_rgba(30,111,159,0.18)] disabled:cursor-not-allowed disabled:opacity-60";
@@ -226,6 +247,7 @@ function InspirationGalleryManagePage() {
     targetHomeowner: true,
     targetFabricator: false,
     replaceFile: null,
+    materialPricePerSqft: "",
   });
 
   const loadItems = useCallback(async () => {
@@ -381,6 +403,10 @@ function InspirationGalleryManagePage() {
       targetHomeowner: row.targetApps.length === 0 || row.targetApps.includes("homeowner"),
       targetFabricator: row.targetApps.includes("fabricator"),
       replaceFile: null,
+      materialPricePerSqft: (() => {
+        const n = normalizeMaterialPricePerSqft(row.materialPricePerSqft);
+        return n != null ? String(n) : "";
+      })(),
     });
     setEditItem(row);
     setReplacePreviewUrl(row.imageUrl || "");
@@ -404,6 +430,7 @@ function InspirationGalleryManagePage() {
       targetHomeowner: true,
       targetFabricator: false,
       replaceFile: null,
+      materialPricePerSqft: "",
     });
   }
 
@@ -422,7 +449,37 @@ function InspirationGalleryManagePage() {
       if (editForm.targetFabricator) targetApps.push("fabricator");
       if (!targetApps.length) targetApps.push("homeowner");
 
-      await updateInspirationGalleryItem(editItem.id, {
+      const prevMat = categorySupportsMaterialPrice(editItem.categoryId, editItem.subCategoryId);
+      const nextMat = categorySupportsMaterialPrice(editForm.mainCategoryId, editForm.subCategoryId);
+
+      const linkedProductId =
+        editItem.sourceCollection === "products"
+          ? String(editItem.sourceDocId ?? "").trim()
+          : String(editItem.productId ?? "").trim();
+
+      /** `undefined` = leave product field unchanged; `null` = clear; `number` = set */
+      let materialProductUpdate = undefined;
+      if (
+        linkedProductId &&
+        (editItem.sourceCollection === "products" || editItem.sourceCollection === "inspiration_gallery")
+      ) {
+        if (nextMat) {
+          const rawMp = String(editForm.materialPricePerSqft ?? "").trim();
+          if (!rawMp) {
+            materialProductUpdate = null;
+          } else {
+            const mp = Number(rawMp);
+            if (Number.isNaN(mp) || mp < 0) {
+              throw new Error("Enter a valid material price (PKR / sqft), or leave it empty.");
+            }
+            materialProductUpdate = mp;
+          }
+        } else if (prevMat) {
+          materialProductUpdate = null;
+        }
+      }
+
+      const patch = {
         title: editForm.title.trim(),
         description: editForm.description.trim(),
         categoryId: editForm.mainCategoryId,
@@ -433,10 +490,25 @@ function InspirationGalleryManagePage() {
         tag: tags[0] ?? editItem.tag ?? "General",
         status: editForm.status,
         targetApps,
-      }, {
+      };
+
+      if (editItem.sourceCollection === "products" && materialProductUpdate !== undefined) {
+        patch.materialPricePerSqft =
+          materialProductUpdate === null ? null : materialProductUpdate;
+      }
+
+      await updateInspirationGalleryItem(editItem.id, patch, {
         sourceCollection: editItem.sourceCollection,
         sourceDocId: editItem.sourceDocId,
       });
+
+      if (
+        materialProductUpdate !== undefined &&
+        editItem.sourceCollection === "inspiration_gallery" &&
+        linkedProductId
+      ) {
+        await patchProductMaterialPricePerSqft(linkedProductId, materialProductUpdate);
+      }
 
       if (editForm.replaceFile && editItem.sourceCollection !== "products") {
         await replaceInspirationGalleryImage(
@@ -640,11 +712,23 @@ function InspirationGalleryManagePage() {
                 ) : (
                   <span className="text-sm text-[var(--admin-text-muted)]">No image</span>
                 )}
+                {(() => {
+                  const mp = normalizeMaterialPricePerSqft(row.materialPricePerSqft);
+                  if (mp == null) return null;
+                  return (
+                    <span
+                      className="pointer-events-none absolute left-2 top-2 z-20 max-w-[calc(100%-5.5rem)] truncate rounded-full bg-teal-600/90 px-2 py-1 text-[11px] font-semibold text-white shadow-sm"
+                      title={`Material price · PKR ${mp.toLocaleString()} / sqft`}
+                    >
+                      Material · PKR {mp.toLocaleString()}
+                    </span>
+                  );
+                })()}
                 <span
                   className={
                     row.status === "archived"
-                      ? "absolute right-2 top-2 rounded-full bg-slate-600/90 px-2 py-1 text-[11px] font-semibold capitalize text-white"
-                      : "absolute right-2 top-2 rounded-full bg-emerald-600/90 px-2 py-1 text-[11px] font-semibold capitalize text-white"
+                      ? "absolute right-2 top-2 z-10 rounded-full bg-slate-600/90 px-2 py-1 text-[11px] font-semibold capitalize text-white"
+                      : "absolute right-2 top-2 z-10 rounded-full bg-emerald-600/90 px-2 py-1 text-[11px] font-semibold capitalize text-white"
                   }
                 >
                   {row.status || "active"}
@@ -779,6 +863,34 @@ function InspirationGalleryManagePage() {
                   placeholder="e.g. Sliding, aluminum, wardrobe_subcat:aluminum_panel"
                 />
               </label>
+              {editItem && canEditMaterialPriceOnRow(editItem, editForm.mainCategoryId, editForm.subCategoryId) ? (
+                <div className="grid w-full gap-1.5">
+                  <span className={igEditLabelClass}>Material Price</span>
+                  <p className="m-0 text-[13px] leading-relaxed text-[var(--admin-text-muted)]">
+                    PKR per sqft — used on estimate summary only (not shown in the homeowner inspiration gallery or
+                    product page).
+                  </p>
+                  {editItem.sourceCollection === "inspiration_gallery" &&
+                  String(editItem.productId ?? "").trim() ? (
+                    <p className="m-0 text-[12px] text-[var(--admin-text-muted)]">
+                      Stored on linked product{" "}
+                      <code className="rounded bg-[var(--admin-bg-deep)] px-1 py-0.5 text-[11px]">
+                        products/{String(editItem.productId).trim()}
+                      </code>
+                    </p>
+                  ) : null}
+                  <input
+                    className={igEditFieldClass}
+                    type="text"
+                    inputMode="decimal"
+                    value={editForm.materialPricePerSqft}
+                    onChange={(e) => setEditForm((f) => ({ ...f, materialPricePerSqft: e.target.value }))}
+                    placeholder="Material Price"
+                    autoComplete="off"
+                  />
+                  <p className="muted m-0 text-xs">Optional · per sqft</p>
+                </div>
+              ) : null}
               <label className="grid w-full gap-1.5">
                 <span className={igEditLabelClass}>Status</span>
                 <select

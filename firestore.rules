@@ -139,14 +139,38 @@ service cloud.firestore {
       allow update, delete: if isAdminOrSupport();
     }
 
+    // Saved estimates — homeowners store and retrieve their own estimates.
+    match /saved_estimates/{docId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        resource.data.userId == request.auth.uid
+      );
+      allow create: if isSignedIn() && (
+        isAdminOrSupport() ||
+        request.resource.data.userId == request.auth.uid
+      );
+      allow update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        resource.data.userId == request.auth.uid
+      );
+      allow delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        resource.data.userId == request.auth.uid
+      );
+    }
+
     // User notifications. Each user can only read/update their own notifications.
+    // Homeowners can create notifications for themselves (e.g., estimate saved).
     // Admin/support can read and write all notifications.
     match /notifications/{notificationId} {
       allow read: if isSignedIn() && (
         isAdminOrSupport() ||
         resource.data.targetUserId == request.auth.uid
       );
-      allow create: if isSignedIn() && isAdminOrSupport();
+      allow create: if isSignedIn() && (
+        isAdminOrSupport() ||
+        request.resource.data.targetUserId == request.auth.uid
+      );
       allow update: if isSignedIn() && (
         isAdminOrSupport() ||
         resource.data.targetUserId == request.auth.uid

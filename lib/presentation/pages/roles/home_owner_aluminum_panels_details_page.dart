@@ -34,6 +34,7 @@ class _HomeOwnerAluminumPanelsDetailsPageState
     _ColorSwatchData(name: 'Duck', color: Color(0xFF8CA3B5)),
   ];
 
+  /// Order matches [MaterialPricingDoc.aluminumPanelHandleProfilePkrSqft] indices 0–3.
   static const _handleProfileOptions = [
     'Round Collar',
     'Straight Collar',
@@ -66,35 +67,51 @@ class _HomeOwnerAluminumPanelsDetailsPageState
         final totalFooterHeight = footerHeight + data.bottomOffset;
         final heroHeight = data.sy(308).clamp(280.0, 320.0);
         final contentStartAtOverlay = heroHeight * 0.62;
+        final topBarTop = data.sy(59);
+        final topBarH = data.sy(32).clamp(30.0, 36.0);
+        final panelTabsTopSpacer = (contentStartAtOverlay - topBarTop - topBarH)
+            .clamp(0.0, 9999.0);
         return Stack(
           children: [
             Positioned(left: 0, right: 0, top: 0, child: _buildHero(data)),
             SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(21),
-                0,
-                data.sx(22),
-                totalFooterHeight + data.sy(20),
-              ),
+              padding: EdgeInsets.only(bottom: totalFooterHeight + data.sy(20)),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  SizedBox(height: contentStartAtOverlay),
-                  Transform.translate(
-                    offset: Offset(0, -data.sy(18)),
-                    child: _buildPanelTabs(data),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      data.sx(16),
+                      topBarTop,
+                      data.sx(16),
+                      0,
+                    ),
+                    child: _buildTopBar(data),
                   ),
-                  Transform.translate(
-                    offset: Offset(0, -data.sy(14)),
-                    child: _buildDetailsCard(data),
+                  SizedBox(height: panelTabsTopSpacer),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      data.sx(21),
+                      0,
+                      data.sx(22),
+                      0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Transform.translate(
+                          offset: Offset(0, -data.sy(18)),
+                          child: _buildPanelTabs(data),
+                        ),
+                        Transform.translate(
+                          offset: Offset(0, -data.sy(14)),
+                          child: _buildDetailsCard(data),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-            ),
-            Positioned(
-              left: data.sx(16),
-              right: data.sx(16),
-              top: data.sy(59),
-              child: _buildTopBar(data),
             ),
             Positioned(
               left: 0,
@@ -465,6 +482,14 @@ class _HomeOwnerAluminumPanelsDetailsPageState
     List<String>? options,
     ValueChanged<String?>? onChanged,
   }) {
+    final dropdownTheme = Theme.of(context).copyWith(
+      canvasColor: Colors.white,
+      highlightColor: const Color(0xFFEFF4F1),
+      splashColor: Colors.transparent,
+      hoverColor: const Color(0xFFF5F7F6),
+      focusColor: const Color(0xFFEFF4F1),
+    );
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.only(bottom: data.sy(6)),
@@ -491,34 +516,40 @@ class _HomeOwnerAluminumPanelsDetailsPageState
                 ),
               ],
             )
-          : DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: value,
-                isExpanded: true,
-                onChanged: onChanged,
-                icon: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: const Color(0xFF090909),
-                  size: data.sr(18).clamp(16.0, 18.0),
+          : Theme(
+              data: dropdownTheme,
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: value,
+                  isExpanded: true,
+                  onChanged: onChanged,
+                  borderRadius: BorderRadius.circular(data.sr(12)),
+                  icon: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: const Color(0xFF090909),
+                    size: data.sr(18).clamp(16.0, 18.0),
+                  ),
+                  style: TextStyle(
+                    color: const Color(0xFF646464),
+                    fontSize: data.sp(14).clamp(13.0, 14.0),
+                    fontWeight: FontWeight.w400,
+                  ),
+                  dropdownColor: Colors.white,
+                  items: options
+                      .map(
+                        (item) => DropdownMenuItem<String>(
+                          value: item,
+                          child: Text(item),
+                        ),
+                      )
+                      .toList(),
                 ),
-                style: TextStyle(
-                  color: const Color(0xFF646464),
-                  fontSize: data.sp(14).clamp(13.0, 14.0),
-                  fontWeight: FontWeight.w400,
-                ),
-                items: options
-                    .map(
-                      (item) => DropdownMenuItem<String>(
-                        value: item,
-                        child: Text(item),
-                      ),
-                    )
-                    .toList(),
               ),
             ),
     );
   }
 
+  /// Same horizontal swatches + labels as Windows → 6mm glass colors.
   Widget _glassColorSwatchesWindows6mm(ResponsivePageData data) {
     final labels = kAluminumGlassColors6mm;
     final selectedIndex = _glassColorIndex.clamp(0, labels.length - 1).toInt();

@@ -635,7 +635,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                       arguments: {
                         'designId': widget.designId,
                         'title': widget.title,
-                        'previewImageAsset': widget.previewImageAsset,
+                        'previewImageAsset': widget.previewImageUrl ?? widget.previewImageAsset,
                         'flowKind': widget.isMainGateFlow
                             ? 'mainGate'
                             : 'safetyGrills',

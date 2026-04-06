@@ -5,6 +5,7 @@ import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/auth/biometric_auth_service.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -119,6 +120,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
         }
       }
 
+      await _ensureQuickSignInSetupNotification();
+
       if (!mounted) return;
       Navigator.of(context).pushReplacementNamed(_routeForSelectedRole());
     } on FirebaseAuthException catch (e) {
@@ -141,6 +144,44 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
       );
     } finally {
       if (mounted) setState(() => _isLoading = false);
+    }
+  }
+
+  Future<void> _ensureQuickSignInSetupNotification() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    switch (SignUpFlow.instance.selectedRole) {
+      case UserRole.fabricator:
+        return;
+      case UserRole.architect:
+      case UserRole.homeOwner:
+      case null:
+        break;
+    }
+
+    final biometricAuth = BiometricAuthService.instance;
+    if (await biometricAuth.hasSetupQuickSignIn()) return;
+    if (!await biometricAuth.canAuthenticate()) return;
+
+    try {
+      final ref = FirebaseFirestore.instance
+          .collection('notifications')
+          .doc('${user.uid}_quick_sign_in_setup');
+      final existing = await ref.get();
+      if (existing.exists) return;
+
+      await ref.set({
+        'targetUserId': user.uid,
+        'title': 'Set up Quick Sign-In',
+        'message':
+            'Sign in faster with fingerprint or face recognition. Open Profile and enable Quick Sign-In.',
+        'createdAt': FieldValue.serverTimestamp(),
+        'isRead': false,
+        'type': 'info',
+      });
+    } catch (e) {
+      debugPrint('Quick sign-in notification: $e');
     }
   }
 

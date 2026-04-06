@@ -62,13 +62,35 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
   ({Color bubble, Color icon, IconData iconData}) _resolveStyle(
     String type,
     String title,
+    String message,
   ) {
     final t = title.toLowerCase();
+    final m = message.toLowerCase();
+
+    if (t.contains('estimate saved') ||
+        (t.contains('estimate') && m.contains('my estimates'))) {
+      return (
+        bubble: const Color(0xFFDCFCE7),
+        icon: const Color(0xFF166534),
+        iconData: Icons.folder_rounded,
+      );
+    }
+
+    if (t.contains('project posted') ||
+        m.contains('marketplace') ||
+        m.contains('fabricators can bid')) {
+      return (
+        bubble: const Color(0xFFE0F2FE),
+        icon: const Color(0xFF0369A1),
+        iconData: Icons.storefront_outlined,
+      );
+    }
+
     if (type == 'success' || t.contains('completed') || t.contains('success')) {
       return (
         bubble: const Color(0xFFDCFCE7),
         icon: const Color(0xFF166534),
-        iconData: Icons.done_all_rounded,
+        iconData: Icons.task_alt_rounded,
       );
     }
     if (type == 'warning' || t.contains('different') || t.contains('cost')) {
@@ -309,7 +331,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
         final isRead = (docData['isRead'] ?? false) as bool;
         final type = (docData['type'] ?? 'info').toString();
 
-        final style = _resolveStyle(type, title);
+        final style = _resolveStyle(type, title, message);
 
         return _NotificationCard(
           data: data,

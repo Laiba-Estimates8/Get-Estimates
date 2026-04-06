@@ -23,6 +23,7 @@ import 'package:app/presentation/pages/roles/home_owner_safety_grills_page.dart'
 import 'package:app/presentation/pages/roles/home_owner_safety_grills_style_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_safety_grills_dimensions_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_safety_grills_estimate_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_main_gate_estimate_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_inspiration_gallery_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_inspiration_product_details_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_visualize_page.dart';
@@ -78,6 +79,8 @@ class AppRouter {
       '/role/home-owner/page-2-safety-grills-dimensions';
   static const homeOwnerSafetyGrillsEstimate =
       '/role/home-owner/page-2-safety-grills-estimate';
+  static const homeOwnerMainGateEstimate =
+      '/role/home-owner/page-2-main-gate-estimate';
   static const homeOwnerInspirationGallery =
       '/role/home-owner/page-2-inspiration-gallery';
   static const homeOwnerInspirationProductDetails =
@@ -149,7 +152,7 @@ class AppRouter {
       case splash:
         return _buildRoute(
           child: kDebugMode
-              ? const FabricatorInterfacePage()
+              ? const HomeOwnerInterfacePage()
               : const SplashPage(),
           settings: settings,
         );
@@ -241,7 +244,10 @@ class AppRouter {
                 RouteArgs.string(args, 'designId') ?? 'aluminum-panel-design',
             title: RouteArgs.string(args, 'title') ?? 'Aluminum Panel Design',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            previewImageUrl: RouteArgs.string(args, 'previewImageUrl'),
             flowLabel: RouteArgs.string(args, 'flowLabel') ?? 'Aluminum Panels',
+            lengthText: RouteArgs.string(args, 'length') ?? '0',
+            heightText: RouteArgs.string(args, 'height') ?? '0',
           ),
           settings: settings,
         );
@@ -278,6 +284,23 @@ class AppRouter {
                 RouteArgs.string(args, 'estimateName') ?? 'Safety Grills',
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',
+            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            flowLabel: RouteArgs.string(args, 'flowLabel'),
+            materialPricePerSqft:
+                RouteArgs.doubleValue(args, 'materialPricePerSqft'),
+          ),
+          settings: settings,
+        );
+      case homeOwnerMainGateEstimate:
+        final args = RouteArgs.fromObject(settings.arguments);
+        return _buildRoute(
+          child: HomeOwnerMainGateEstimatePage(
+            estimateName:
+                RouteArgs.string(args, 'estimateName') ?? 'Main Gate',
+            lengthText: RouteArgs.string(args, 'length') ?? '0',
+            heightText: RouteArgs.string(args, 'height') ?? '0',
+            pillarOption: RouteArgs.string(args, 'pillarOption') ??
+                'Without MS Pillar',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
             flowLabel: RouteArgs.string(args, 'flowLabel'),
             materialPricePerSqft:

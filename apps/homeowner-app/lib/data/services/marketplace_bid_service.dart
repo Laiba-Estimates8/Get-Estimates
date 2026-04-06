@@ -45,6 +45,7 @@ class MarketplaceBidService {
       'status': 'Live',
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
+      'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(days: 7))),
       'source': 'homeowner_app',
     });
     return ref.id;

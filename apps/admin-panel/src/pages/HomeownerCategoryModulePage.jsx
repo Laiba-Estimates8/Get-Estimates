@@ -37,8 +37,6 @@ const CATEGORY_CONFIG = {
   ceilings: { label: "Ceilings", scopeRoots: [] },
 };
 
-const CEILINGS_ROOM_DEFAULTS = SPACE_DESIGNER_ROOMS;
-
 const SPACE_DESIGNER_ROOMS = [
   { id: "kitchen", label: "Kitchen", icon: "🍽" },
   { id: "living_room", label: "Living Room", icon: "🛋" },
@@ -53,6 +51,8 @@ const SPACE_DESIGNER_ROOMS = [
   { id: "attic", label: "Attic", icon: "🏠" },
   { id: "toilet", label: "Toilet", icon: "🚻" },
 ];
+
+const CEILINGS_ROOM_DEFAULTS = SPACE_DESIGNER_ROOMS;
 
 const WINDOW_MATERIALS = [
   { id: "aluminum", label: "Aluminum" },
@@ -83,6 +83,12 @@ const WINDOW_TYPE_TAG_LABELS = {
   open_hinged_window: "Hinged",
   fixed_window: "Fixed",
 };
+
+/** Main Gate product upload — matches homeowner app pillar labels. */
+const MAIN_GATE_PILLAR_OPTIONS = [
+  { id: "with_ms_pillar", label: "With MS Pillar" },
+  { id: "without_ms_pillar", label: "Without MS Pillar" },
+];
 
 // Aluminum Panel selections must mirror homeowner app selections used for tags.
 const ALU_HANDLE_PROFILES = [
@@ -427,6 +433,8 @@ function HomeownerCategoryModulePage() {
   const [productPrice, setProductPrice] = useState("");
   /** PKR per sqft for estimate math (products only; not shown in homeowner gallery UI). */
   const [productMaterialPrice, setProductMaterialPrice] = useState("");
+  /** Main Gate only — stored as product tags (labels + `pillar:*` id). No default; user must choose. */
+  const [mainGatePillarOptionId, setMainGatePillarOptionId] = useState("");
   const [productExtraTags, setProductExtraTags] = useState([]);
   const [productExtraTagInput, setProductExtraTagInput] = useState("");
   const [uploading, setUploading] = useState(false);
@@ -633,10 +641,18 @@ function HomeownerCategoryModulePage() {
     setOptionSpaceColorOpen(false);
     setEditSpaceColorOpen(false);
     setRemoveBucketKey("");
+    setMainGatePillarOptionId("");
     if (editorRef.current) {
       editorRef.current.innerHTML = "";
     }
   }, [mainCategoryId]);
+
+  useEffect(() => {
+    if (activeSubCategoryId !== "main_gate") {
+      setMainGatePillarOptionId("");
+    }
+  }, [activeSubCategoryId]);
+
   useEffect(() => {
     if (!productFiles.length) {
       setPrimaryImageIndex(0);
@@ -1071,6 +1087,17 @@ function HomeownerCategoryModulePage() {
     }
     if (activeFrontElevation?.label) tags.push(activeFrontElevation.label);
     if (activeStyle?.label) tags.push(activeStyle.label);
+    if (
+      mainCategoryId === "doors_gate" &&
+      activeSubCategoryId === "main_gate" &&
+      String(mainGatePillarOptionId ?? "").trim()
+    ) {
+      const pillar = MAIN_GATE_PILLAR_OPTIONS.find((o) => o.id === mainGatePillarOptionId);
+      if (pillar) {
+        tags.push(pillar.label);
+        tags.push(`pillar:${pillar.id}`);
+      }
+    }
     return [...new Set(tags)].filter(Boolean);
   }, [
     activeFrontElevation?.label,
@@ -1078,13 +1105,14 @@ function HomeownerCategoryModulePage() {
     activeSubCategory,
     categoryMeta?.label,
     mainCategoryId,
+    activeSubCategoryId,
+    mainGatePillarOptionId,
     activePickerRoom?.label,
     windowMaterials,
     windowGlazing,
     windowGeorgianBar,
     windowGlassTypes,
     windowPanelCount,
-    activeSubCategoryId,
     aluPanelCount,
     aluHandleProfiles,
     aluGlassTypes,
@@ -1247,6 +1275,12 @@ function HomeownerCategoryModulePage() {
         return;
       }
     }
+    if (mainCategoryId === "doors_gate" && activeSubCategoryId === "main_gate") {
+      if (!String(mainGatePillarOptionId ?? "").trim()) {
+        setError("Please select a Pillar Option.");
+        return;
+      }
+    }
     if (!productFiles.length) {
       setError("Please choose at least one product image.");
       return;
@@ -1323,6 +1357,7 @@ function HomeownerCategoryModulePage() {
       setProductTitle("");
       setProductPrice("");
       setProductMaterialPrice("");
+      setMainGatePillarOptionId("");
       setProductExtraTags([]);
       setProductExtraTagInput("");
       if (mainCategoryId === "windows") {
@@ -1898,6 +1933,31 @@ function HomeownerCategoryModulePage() {
                                   </div>
                                 ) : null}
                               </div>
+
+                              {activeSubCategoryId === "main_gate" ? (
+                                <div className="uploader-field uploader-span-2">
+                                  <label className="uploader-label" htmlFor="main-gate-pillar">
+                                    Pillar Option
+                                  </label>
+                                  <select
+                                    id="main-gate-pillar"
+                                    value={mainGatePillarOptionId}
+                                    onChange={(e) => setMainGatePillarOptionId(e.target.value)}
+                                    required
+                                  >
+                                    <option value="">Select pillar option</option>
+                                    {MAIN_GATE_PILLAR_OPTIONS.map((o) => (
+                                      <option key={o.id} value={o.id}>
+                                        {o.label}
+                                      </option>
+                                    ))}
+                                  </select>
+                                  <p className="muted small mt-1 mb-0">
+                                    Required for upload. Added to product tags for the homeowner app (same labels as
+                                    estimate flow).
+                                  </p>
+                                </div>
+                              ) : null}
 
                               <div className="uploader-field uploader-span-2">
                                 <label className="uploader-label" htmlFor="product-title">

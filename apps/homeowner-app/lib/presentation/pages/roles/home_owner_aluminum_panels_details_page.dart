@@ -482,6 +482,14 @@ class _HomeOwnerAluminumPanelsDetailsPageState
     List<String>? options,
     ValueChanged<String?>? onChanged,
   }) {
+    final dropdownTheme = Theme.of(context).copyWith(
+      canvasColor: Colors.white,
+      highlightColor: const Color(0xFFEFF4F1),
+      splashColor: Colors.transparent,
+      hoverColor: const Color(0xFFF5F7F6),
+      focusColor: const Color(0xFFEFF4F1),
+    );
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.only(bottom: data.sy(6)),
@@ -508,29 +516,34 @@ class _HomeOwnerAluminumPanelsDetailsPageState
                 ),
               ],
             )
-          : DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                value: value,
-                isExpanded: true,
-                onChanged: onChanged,
-                icon: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: const Color(0xFF090909),
-                  size: data.sr(18).clamp(16.0, 18.0),
+          : Theme(
+              data: dropdownTheme,
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  value: value,
+                  isExpanded: true,
+                  onChanged: onChanged,
+                  borderRadius: BorderRadius.circular(data.sr(12)),
+                  icon: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: const Color(0xFF090909),
+                    size: data.sr(18).clamp(16.0, 18.0),
+                  ),
+                  style: TextStyle(
+                    color: const Color(0xFF646464),
+                    fontSize: data.sp(14).clamp(13.0, 14.0),
+                    fontWeight: FontWeight.w400,
+                  ),
+                  dropdownColor: Colors.white,
+                  items: options
+                      .map(
+                        (item) => DropdownMenuItem<String>(
+                          value: item,
+                          child: Text(item),
+                        ),
+                      )
+                      .toList(),
                 ),
-                style: TextStyle(
-                  color: const Color(0xFF646464),
-                  fontSize: data.sp(14).clamp(13.0, 14.0),
-                  fontWeight: FontWeight.w400,
-                ),
-                items: options
-                    .map(
-                      (item) => DropdownMenuItem<String>(
-                        value: item,
-                        child: Text(item),
-                      ),
-                    )
-                    .toList(),
               ),
             ),
     );

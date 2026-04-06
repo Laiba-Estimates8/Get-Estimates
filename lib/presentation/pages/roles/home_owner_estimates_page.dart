@@ -4,6 +4,8 @@ import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 class HomeOwnerEstimatesPage extends StatefulWidget {
@@ -21,47 +23,6 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
-  static const _baseItems = [
-    _EstimateData(
-      designId: 'residential-project',
-      title: 'Residential Project',
-      dateText: 'Jan 15, 2024',
-      icon: Icons.home_work_outlined,
-      isPrimaryTitle: true,
-    ),
-    _EstimateData(
-      designId: 'villa-windows',
-      title: 'Villa Windows',
-      dateText: 'Jan 15, 2024',
-      icon: Icons.folder_rounded,
-    ),
-    _EstimateData(
-      designId: 'office-renovation',
-      title: 'Office Renovation',
-      dateText: 'Jan 20, 2024',
-      icon: Icons.folder_rounded,
-    ),
-    _EstimateData(
-      designId: 'park-landscaping',
-      title: 'Park Landscaping',
-      dateText: 'Jan 22, 2024',
-      icon: Icons.folder_rounded,
-    ),
-    _EstimateData(
-      designId: 'shopping-mall',
-      title: 'Shopping Mall',
-      dateText: 'Jan 25, 2024',
-      icon: Icons.folder_rounded,
-    ),
-    _EstimateData(
-      designId: 'commercial-building',
-      title: 'Commercial Building',
-      dateText: 'Jan 15, 2024',
-      icon: Icons.apartment_rounded,
-      isPrimaryTitle: true,
-    ),
-  ];
-
   static const _designItems = [
     _DesignData(title: 'Residential Project'),
     _DesignData(title: 'Villa Windows'),
@@ -70,15 +31,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
   ];
 
   void _onWishlistChanged() {
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
-  void _onSavedEstimatesChanged() {
-    if (mounted) {
-      setState(() {});
-    }
+    if (mounted) setState(() {});
   }
 
   @override
@@ -86,9 +39,6 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
     super.initState();
     DesignWishlist.instance.savedDesignsListenable.addListener(
       _onWishlistChanged,
-    );
-    SavedEstimatesStore.instance.estimatesListenable.addListener(
-      _onSavedEstimatesChanged,
     );
     SavedEstimatesStore.instance.clearGlow();
   }
@@ -98,11 +48,62 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
     DesignWishlist.instance.savedDesignsListenable.removeListener(
       _onWishlistChanged,
     );
-    SavedEstimatesStore.instance.estimatesListenable.removeListener(
-      _onSavedEstimatesChanged,
-    );
     _searchController.dispose();
     super.dispose();
+  }
+
+  String _resolveRoute(Map<String, dynamic> doc) {
+    final type = (doc['type'] ?? '').toString().toLowerCase();
+    if (type.contains('main gate') || type.contains('main-gate')) {
+      return AppRouter.homeOwnerMainGateEstimate;
+    }
+    if (type.contains('safety') || type.contains('grills')) {
+      return AppRouter.homeOwnerSafetyGrillsEstimate;
+    }
+    if (type.contains('aluminum') || type.contains('aluminium') ||
+        type.contains('panel')) {
+      return AppRouter.homeOwnerAluminumPanelsSummary;
+    }
+    return AppRouter.homeOwnerWindowEstimateSummary;
+  }
+
+  Map<String, dynamic> _buildRouteArgs(Map<String, dynamic> doc) {
+    final type = (doc['type'] ?? '').toString().toLowerCase();
+    if (type.contains('main gate') || type.contains('main-gate')) {
+      return {
+        'estimateName': doc['title'] ?? 'Main Gate',
+        'length': doc['lengthText'] ?? '0',
+        'height': doc['heightText'] ?? '0',
+        'flowLabel': doc['type'],
+        'pillarOption': doc['pillarOption'] ?? 'Without MS Pillar',
+      };
+    }
+    if (type.contains('safety') || type.contains('grills')) {
+      return {
+        'estimateName': doc['title'] ?? 'Safety Grills',
+        'length': doc['lengthText'] ?? '0',
+        'height': doc['heightText'] ?? '0',
+        'flowLabel': doc['type'],
+      };
+    }
+    if (type.contains('aluminum') || type.contains('aluminium') ||
+        type.contains('panel')) {
+      return {
+        'designId': doc['designId'] ?? 'aluminum-panel-design',
+        'title': doc['title'] ?? 'Aluminum Panel Design',
+        'flowLabel': doc['type'] ?? 'Aluminum Panels',
+        'length': doc['lengthText'] ?? '0',
+        'height': doc['heightText'] ?? '0',
+        'panelCount': doc['panelCount'] ?? 1,
+        'panelDrafts': doc['panelDrafts'] ?? [],
+      };
+    }
+    return {
+      'designId': doc['designId'] ?? 'window-design',
+      'title': doc['title'] ?? 'Window Estimate',
+      'materialType': doc['materialType'] ?? 'UPVC',
+      'windowEstimates': doc['windowEstimates'] ?? [],
+    };
   }
 
   @override
@@ -115,23 +116,6 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
       builder: (context, data) {
         final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         final normalizedQuery = _searchQuery.trim().toLowerCase();
-        final savedEstimates = SavedEstimatesStore
-            .instance
-            .estimatesListenable
-            .value
-            .map(
-              (item) => _EstimateData(
-                designId: item.designId,
-                title: item.title,
-                dateText: item.dateText,
-                icon: Icons.folder_rounded,
-              ),
-            )
-            .toList();
-        final allEstimates = <_EstimateData>[...savedEstimates, ..._baseItems];
-        final filteredEstimates = allEstimates
-            .where((item) => item.title.toLowerCase().contains(normalizedQuery))
-            .toList();
         final wishlistDesigns = DesignWishlist
             .instance
             .savedDesignsListenable
@@ -297,46 +281,109 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                   Expanded(
                     child: _showDesigns
                         ? (filteredDesigns.isEmpty
-                              ? _EmptySearchState(data: data)
+                              ? _EmptyState(data: data)
                               : _DesignsGrid(
                                   data: data,
                                   items: filteredDesigns,
                                 ))
-                        : (filteredEstimates.isEmpty
-                              ? _EmptySearchState(data: data)
-                              : ListView.separated(
-                                  physics: const ClampingScrollPhysics(),
-                                  padding: EdgeInsets.fromLTRB(
-                                    data.sx(16),
-                                    data.sy(2),
-                                    data.sx(16),
-                                    data.sy(10),
-                                  ),
-                                  itemCount: filteredEstimates.length,
-                                  separatorBuilder: (_, _) =>
-                                      SizedBox(height: data.sy(12)),
-                                  itemBuilder: (context, index) =>
-                                      _EstimateCard(
-                                        data: data,
-                                        item: filteredEstimates[index],
-                                        onView: () =>
-                                            Navigator.of(context).pushNamed(
-                                              AppRouter
-                                                  .homeOwnerEstimatePreview,
-                                              arguments: {
-                                                'designId':
-                                                    filteredEstimates[index]
-                                                        .designId,
-                                                'title':
-                                                    filteredEstimates[index]
-                                                        .title,
-                                                'dateText':
-                                                    filteredEstimates[index]
-                                                        .dateText,
-                                              },
-                                            ),
+                        : StreamBuilder<User?>(
+                            stream: FirebaseAuth.instance.authStateChanges(),
+                            builder: (context, authSnap) {
+                              final uid = authSnap.data?.uid;
+                              if (uid == null) {
+                                return _EmptyState(
+                                  data: data,
+                                  message: 'Sign in to view your estimates',
+                                );
+                              }
+                              return StreamBuilder<QuerySnapshot>(
+                                stream: FirebaseFirestore.instance
+                                    .collection('saved_estimates')
+                                    .where('userId', isEqualTo: uid)
+                                    .snapshots(),
+                                builder: (context, snap) {
+                                  if (snap.connectionState ==
+                                      ConnectionState.waiting) {
+                                    return const Center(
+                                      child: CircularProgressIndicator(
+                                        color: Color(0xFF4C8F70),
                                       ),
-                                )),
+                                    );
+                                  }
+                                  final rawDocs = snap.data?.docs ?? [];
+                                  final sorted = [...rawDocs]..sort((a, b) {
+                                    final aTs = (a.data()
+                                            as Map<String, dynamic>)['updatedAt']
+                                        as Timestamp?;
+                                    final bTs = (b.data()
+                                            as Map<String, dynamic>)['updatedAt']
+                                        as Timestamp?;
+                                    if (aTs == null && bTs == null) return 0;
+                                    if (aTs == null) return 1;
+                                    if (bTs == null) return -1;
+                                    return bTs.compareTo(aTs);
+                                  });
+                                  final filtered = sorted.where((doc) {
+                                    final d = doc.data()
+                                        as Map<String, dynamic>;
+                                    final t = (d['title'] ?? '')
+                                        .toString()
+                                        .toLowerCase();
+                                    return t.contains(normalizedQuery);
+                                  }).toList();
+
+                                  if (filtered.isEmpty) {
+                                    return _EmptyState(
+                                      data: data,
+                                      message: normalizedQuery.isEmpty
+                                          ? 'No saved estimates yet'
+                                          : 'No matching results',
+                                    );
+                                  }
+
+                                  return ListView.separated(
+                                    physics: const ClampingScrollPhysics(),
+                                    padding: EdgeInsets.fromLTRB(
+                                      data.sx(16),
+                                      data.sy(2),
+                                      data.sx(16),
+                                      data.sy(10),
+                                    ),
+                                    itemCount: filtered.length,
+                                    separatorBuilder: (_, _) =>
+                                        SizedBox(height: data.sy(12)),
+                                    itemBuilder: (context, index) {
+                                      final doc = filtered[index];
+                                      final d = doc.data()
+                                          as Map<String, dynamic>;
+                                      final ts =
+                                          d['updatedAt'] as Timestamp?;
+                                      final date = ts != null
+                                          ? _formatDate(ts.toDate())
+                                          : '';
+                                      return _EstimateCard(
+                                        data: data,
+                                        item: _EstimateData(
+                                          designId: d['designId']?.toString() ??
+                                              doc.id,
+                                          title: d['title']?.toString() ??
+                                              'Estimate',
+                                          dateText: date,
+                                          icon: Icons.folder_rounded,
+                                        ),
+                                        onView: () => Navigator.of(
+                                          context,
+                                        ).pushNamed(
+                                          _resolveRoute(d),
+                                          arguments: _buildRouteArgs(d),
+                                        ),
+                                      );
+                                    },
+                                  );
+                                },
+                              );
+                            },
+                          ),
                   ),
                 ],
               ),
@@ -354,6 +401,14 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
         );
       },
     );
+  }
+
+  String _formatDate(DateTime date) {
+    const months = [
+      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    ];
+    return '${months[date.month - 1]} ${date.day.toString().padLeft(2, '0')}, ${date.year}';
   }
 
   Widget _buildTopBar(BuildContext context, ResponsivePageData data) {
@@ -483,16 +538,17 @@ class _DesignsGrid extends StatelessWidget {
   }
 }
 
-class _EmptySearchState extends StatelessWidget {
-  const _EmptySearchState({required this.data});
+class _EmptyState extends StatelessWidget {
+  const _EmptyState({required this.data, this.message = 'No matching results'});
 
   final ResponsivePageData data;
+  final String message;
 
   @override
   Widget build(BuildContext context) {
     return Center(
       child: Text(
-        'No matching results',
+        message,
         style: TextStyle(
           color: const Color(0xFF8C95A3),
           fontSize: data.sp(14).clamp(12.0, 14.0),
@@ -591,9 +647,7 @@ class _EstimateCard extends StatelessWidget {
                 Text(
                   item.title,
                   style: TextStyle(
-                    color: item.isPrimaryTitle
-                        ? Colors.black
-                        : const Color(0xFF4A5565),
+                    color: const Color(0xFF4A5565),
                     fontSize: data.sp(14).clamp(12.0, 14.0),
                     fontWeight: FontWeight.w600,
                   ),
@@ -652,14 +706,12 @@ class _EstimateData {
     required this.title,
     required this.dateText,
     required this.icon,
-    this.isPrimaryTitle = false,
   });
 
   final String designId;
   final String title;
   final String dateText;
   final IconData icon;
-  final bool isPrimaryTitle;
 }
 
 class _DesignData {
