@@ -1,0 +1,752 @@
+import 'package:app/app/router/app_router.dart';
+import 'package:app/core/fabricator/design_wishlist.dart';
+import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
+import 'package:app/presentation/widgets/responsive_page.dart';
+
+import 'package:flutter/material.dart';
+
+class FabricatorInspirationProductDetailsPage extends StatefulWidget {
+  const FabricatorInspirationProductDetailsPage({
+    super.key,
+    required this.designId,
+    required this.title,
+    this.windowEstimates,
+    this.previewImageAsset,
+    this.previewImageUrl,
+    this.materialType = 'UPVC',
+    this.isSafetyGrillsFlow = false,
+    this.isMainGateFlow = false,
+    this.flowKind,
+    this.flowLabel,
+    this.hideActionButtons = false,
+  });
+
+  static const _designWidth = 375.0;
+  static const _designHeight = 812.0;
+  final String designId;
+  final String title;
+  final List<dynamic>? windowEstimates;
+  final String? previewImageAsset;
+  final String? previewImageUrl;
+  final String materialType;
+  final bool isSafetyGrillsFlow;
+  final bool isMainGateFlow;
+  final String? flowKind;
+  final String? flowLabel;
+  final bool hideActionButtons;
+
+  @override
+  State<FabricatorInspirationProductDetailsPage> createState() =>
+      _FabricatorInspirationProductDetailsPageState();
+}
+
+class _FabricatorInspirationProductDetailsPageState
+    extends State<FabricatorInspirationProductDetailsPage> {
+  bool _isReadMoreExpanded = false;
+  final PageController _imagePageController = PageController();
+  final ScrollController _pageScrollController = ScrollController();
+  int _activeImageIndex = 0;
+
+  static const _descriptionText =
+      "Metallic silver offers a sleek and modern look, reflecting light and adding a sense of space. It's an excellent choice for homes with modern architecture.";
+  List<String> get _galleryImages {
+    final url = widget.previewImageUrl;
+    if (url != null && url.isNotEmpty) {
+      return [url];
+    }
+    return [];
+  }
+
+  @override
+  void dispose() {
+    _imagePageController.dispose();
+    _pageScrollController.dispose();
+    super.dispose();
+  }
+
+  void _openFullScreenGallery() {
+    Navigator.of(context).push(
+      AppRouter.buildDefaultRoute<void>(
+        settings: const RouteSettings(name: 'full-screen-image-gallery'),
+        child: _FullScreenImageGallery(
+          images: _galleryImages,
+          initialIndex: _activeImageIndex,
+          title: widget.title,
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ResponsivePage(
+      designWidth: FabricatorInspirationProductDetailsPage._designWidth,
+      designHeight: FabricatorInspirationProductDetailsPage._designHeight,
+      backgroundColor: const Color(0xFFF0F5F3),
+      statusBarForegroundColor: Colors.white,
+      builder: (context, data) {
+        final showActionSection = !widget.hideActionButtons;
+        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
+        final stickySectionBottomOffset = showActionSection
+            ? bottomNavHeight + data.sy(8)
+            : 0.0;
+        final stickySectionReservedHeight = showActionSection
+            ? data.sy(170).clamp(150.0, 190.0)
+            : 0.0;
+        final gapBetweenContainers = data.sy(24);
+        final responsiveNavSpacer = data.height * 0.2;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            SingleChildScrollView(
+              controller: _pageScrollController,
+              physics: const NeverScrollableScrollPhysics(),
+              padding: EdgeInsets.only(
+                bottom:
+                    stickySectionBottomOffset +
+                    stickySectionReservedHeight +
+                    gapBetweenContainers +
+                    responsiveNavSpacer,
+              ),
+              child: Column(
+                children: [
+                  _buildHero(context, data),
+                  _buildDetailsCard(context, data),
+                  SizedBox(height: responsiveNavSpacer),
+                ],
+              ),
+            ),
+            if (showActionSection)
+              Positioned(
+                left: data.sx(8),
+                right: data.sx(8),
+                bottom: stickySectionBottomOffset,
+                child: Container(
+                  padding: EdgeInsets.symmetric(vertical: data.sy(12)),
+                  decoration: BoxDecoration(
+                    color: Colors.transparent,
+                    borderRadius: BorderRadius.circular(data.sr(16)),
+                  ),
+                  child: Column(
+                    children: [
+                      _buildStoreSection(data),
+                      SizedBox(height: data.sy(12)),
+                      _buildActionButtons(context, data),
+                    ],
+                  ),
+                ),
+              ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: FabricatorBottomNav(
+                data: data,
+                activeTab: FabricatorNavTab.home,
+                includeBottomInset: false,
+                disableActiveState: true,
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
+  Widget _buildHero(BuildContext context, ResponsivePageData data) {
+    return SizedBox(
+      width: double.infinity,
+      height: data.sy(380).clamp(320.0, 390.0),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          ClipRRect(
+            borderRadius: BorderRadius.vertical(
+              bottom: Radius.circular(data.sr(10)),
+            ),
+            child: GestureDetector(
+              onTap: _openFullScreenGallery,
+              child: PageView.builder(
+                controller: _imagePageController,
+                itemCount: _galleryImages.isNotEmpty
+                    ? _galleryImages.length
+                    : 1,
+                onPageChanged: (index) {
+                  setState(() {
+                    _activeImageIndex = index;
+                  });
+                },
+                itemBuilder: (context, index) {
+                  if (_galleryImages.isEmpty) {
+                    return const ColoredBox(color: Color(0xFFE5E7EB));
+                  }
+                  return Image.network(
+                    _galleryImages[index],
+                    fit: BoxFit.cover,
+                    errorBuilder: (context, error, stackTrace) =>
+                        const ColoredBox(color: Color(0xFFE5E7EB)),
+                  );
+                },
+              ),
+            ),
+          ),
+          IgnorePointer(
+            // Keep gradient visible but let swipe gestures pass through.
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0xD9000000), Color(0x00000000)],
+                  stops: [0.0, 0.35],
+                ),
+              ),
+            ),
+          ),
+          Positioned(
+            top: data.sy(59),
+            left: data.sx(16),
+            right: data.sx(16),
+            child: Row(
+              children: [
+                InkWell(
+                  onTap: () {
+                    if (Navigator.of(context).canPop()) {
+                      Navigator.of(context).pop();
+                      return;
+                    }
+                    Navigator.of(context).pushReplacementNamed(
+                      AppRouter.fabricatorInspirationGallery,
+                    );
+                  },
+                  borderRadius: BorderRadius.circular(data.sr(10)),
+                  child: Container(
+                    width: data.sr(27).clamp(24.0, 27.0),
+                    height: data.sr(27).clamp(24.0, 27.0),
+                    decoration: BoxDecoration(
+                      border: Border.all(color: Colors.white),
+                      borderRadius: BorderRadius.circular(data.sr(10)),
+                    ),
+                    child: Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      size: data.sr(13).clamp(11.0, 13.0),
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                SizedBox(width: data.sx(12)),
+                Expanded(
+                  child: Text(
+                    ' ${widget.title}',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: data.sp(16).clamp(14.0, 16.0),
+                      color: Colors.white,
+                    ),
+                  ),
+                ),
+                SizedBox(width: data.sx(39)),
+              ],
+            ),
+          ),
+          if (_galleryImages.length > 1)
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: data.sy(12),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: List.generate(_galleryImages.length, (index) {
+                  final active = index == _activeImageIndex;
+                  return AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    margin: EdgeInsets.symmetric(horizontal: data.sx(3)),
+                    width: active ? data.sx(16).clamp(12.0, 16.0) : data.sx(6),
+                    height: data.sy(6),
+                    decoration: BoxDecoration(
+                      color: active
+                          ? Colors.white
+                          : Color.fromRGBO(255, 255, 255, 0.5),
+                      borderRadius: BorderRadius.circular(data.sr(6)),
+                    ),
+                  );
+                }),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildDetailsCard(BuildContext context, ResponsivePageData data) {
+    return Container(
+      width: double.infinity,
+      margin: EdgeInsets.only(top: data.sy(16)),
+      padding: EdgeInsets.fromLTRB(
+        data.sx(16),
+        data.sy(20),
+        data.sx(16),
+        data.sy(16),
+      ),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(data.sr(18)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  widget.title,
+                  style: TextStyle(
+                    color: const Color(0xFF22141E),
+                    fontSize: data.sp(20).clamp(16.0, 20.0),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+              InkWell(
+                onTap: () {
+                  setState(() {
+                    DesignWishlist.instance.toggle(
+                      designId: widget.designId,
+                      title: widget.title,
+                    );
+                  });
+                },
+                child: Icon(
+                  DesignWishlist.instance.isSaved(widget.designId)
+                      ? Icons.favorite
+                      : Icons.favorite_border_rounded,
+                  color: DesignWishlist.instance.isSaved(widget.designId)
+                      ? const Color(0xFFE74C5B)
+                      : const Color(0xFFD7D7D7),
+                  size: data.sr(24),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: data.sy(8)),
+          Wrap(
+            spacing: data.sx(8),
+            runSpacing: data.sy(6),
+            children: const [
+              _TagChip(label: 'Aluminum'),
+              _TagChip(label: 'uPVC'),
+              _TagChip(label: 'Sliding'),
+              _TagChip(label: 'Hinged'),
+            ],
+          ),
+          SizedBox(height: data.sy(12)),
+          Text(
+            _descriptionText,
+            style: TextStyle(
+              color: const Color(0xFF22141E),
+              fontSize: data.sp(14).clamp(12.0, 14.0),
+              height: 1.4,
+              fontWeight: FontWeight.w500,
+            ),
+            maxLines: _isReadMoreExpanded ? null : 4,
+            overflow: _isReadMoreExpanded
+                ? TextOverflow.visible
+                : TextOverflow.ellipsis,
+          ),
+          SizedBox(height: data.sy(4)),
+          InkWell(
+            onTap: () {
+              setState(() {
+                _isReadMoreExpanded = !_isReadMoreExpanded;
+              });
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (!mounted || !_pageScrollController.hasClients) return;
+                final targetOffset = _isReadMoreExpanded
+                    ? _pageScrollController.position.maxScrollExtent
+                    : 0.0;
+                _pageScrollController.animateTo(
+                  targetOffset,
+                  duration: const Duration(milliseconds: 260),
+                  curve: Curves.easeOutCubic,
+                );
+              });
+            },
+            child: Text(
+              _isReadMoreExpanded ? 'Read Less' : 'Read More',
+              style: TextStyle(
+                color: const Color(0xFF4A5565),
+                fontSize: data.sp(14).clamp(12.0, 14.0),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStoreSection(ResponsivePageData data) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: data.sr(20),
+            backgroundColor: const Color(0xFFE8EEEC),
+            child: Icon(
+              Icons.storefront_outlined,
+              color: AppColors.primaryGrStart,
+              size: data.sr(20),
+            ),
+          ),
+          SizedBox(width: data.sx(12)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Get Estimates',
+                      style: TextStyle(
+                        color: const Color(0xFF22141E),
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: data.sx(6),
+                        vertical: data.sy(2),
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF059669),
+                        borderRadius: BorderRadius.circular(data.sr(16)),
+                      ),
+                      child: Text(
+                        'Verified',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: data.sp(9).clamp(8.0, 9.0),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                Text(
+                  '12 returning customers',
+                  style: TextStyle(
+                    color: const Color(0x8022141E),
+                    fontSize: data.sp(12).clamp(10.0, 12.0),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(
+            height: data.sy(28).clamp(26.0, 30.0),
+            padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
+            decoration: BoxDecoration(
+              color: const Color(0x334A5565),
+              borderRadius: BorderRadius.circular(data.sr(8)),
+            ),
+            child: Center(
+              child: Text(
+                'Visit',
+                style: TextStyle(
+                  color: const Color(0xFF4A5565),
+                  fontSize: data.sp(12).clamp(10.0, 12.0),
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionButtons(BuildContext context, ResponsivePageData data) {
+    return Padding(
+      padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
+      child: Row(
+        children: [
+          Expanded(
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () {
+                  if (widget.isSafetyGrillsFlow || widget.isMainGateFlow) {
+                    Navigator.of(context).pushNamed(
+                      AppRouter.fabricatorSafetyGrillsDimensions,
+                      arguments: {
+                        'designId': widget.designId,
+                        'title': widget.title,
+                        'previewImageAsset': widget.previewImageUrl ?? widget.previewImageAsset,
+                        'flowKind': widget.isMainGateFlow
+                            ? 'mainGate'
+                            : 'safetyGrills',
+                        'flowLabel': widget.flowLabel,
+                      },
+                    );
+                    return;
+                  }
+                  if (widget.flowKind == 'aluminumPanel') {
+                    Navigator.of(context).pushNamed(
+                      AppRouter.fabricatorAluminumPanelsSummary,
+                      arguments: {
+                        'designId': widget.designId,
+                        'title': widget.title,
+                        'previewImageAsset': widget.previewImageAsset,
+                        'flowLabel': widget.flowLabel ?? 'Aluminum Panels',
+                      },
+                    );
+                    return;
+                  }
+                  Navigator.of(context).pushNamed(
+                    AppRouter.fabricatorWindowEstimateSummary,
+                    arguments: {
+                      'designId': widget.designId,
+                      'title': widget.title,
+                      'windowEstimates': widget.windowEstimates,
+                      'previewImageAsset': widget.previewImageAsset,
+                      'materialType': widget.materialType,
+                    },
+                  );
+                },
+                borderRadius: BorderRadius.circular(data.sr(12)),
+                child: Container(
+                  height: data.sy(46).clamp(42.0, 46.0),
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(data.sr(12)),
+                    border: Border.all(color: AppColors.primaryGrStart),
+                  ),
+                  child: Center(
+                    child: Text(
+                      'Select Design',
+                      style: TextStyle(
+                        color: Colors.black,
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+          SizedBox(width: data.sx(16)),
+          Expanded(
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: () => Navigator.of(
+                  context,
+                ).pushNamed(AppRouter.fabricatorWindowEstimate),
+                borderRadius: BorderRadius.circular(data.sr(12)),
+                child: Container(
+                  height: data.sy(46).clamp(42.0, 46.0),
+                  decoration: BoxDecoration(
+                    gradient: AppColors.primaryGrGradient,
+                    borderRadius: BorderRadius.circular(data.sr(12)),
+                  ),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      Text(
+                        'Apply On Wall',
+                        style: TextStyle(
+                          color: Colors.white,
+                          fontSize: data.sp(14).clamp(12.0, 14.0),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      SizedBox(width: data.sx(4)),
+                      Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: data.sx(4),
+                          vertical: data.sy(1),
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(
+                            color: Color.fromRGBO(255, 255, 255, 0.7),
+                          ),
+                          borderRadius: BorderRadius.circular(data.sr(8)),
+                        ),
+                        child: Text(
+                          'AR',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: data.sp(9).clamp(8.0, 9.0),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _TagChip extends StatelessWidget {
+  const _TagChip({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF0F5F3),
+        borderRadius: BorderRadius.circular(20),
+      ),
+      child: Text(
+        label,
+        style: const TextStyle(
+          color: Color(0xFF646464),
+          fontSize: 10,
+          fontWeight: FontWeight.w500,
+        ),
+      ),
+    );
+  }
+}
+
+class _FullScreenImageGallery extends StatefulWidget {
+  const _FullScreenImageGallery({
+    required this.images,
+    required this.initialIndex,
+    required this.title,
+  });
+
+  final List<String> images;
+  final int initialIndex;
+  final String title;
+
+  @override
+  State<_FullScreenImageGallery> createState() =>
+      _FullScreenImageGalleryState();
+}
+
+class _FullScreenImageGalleryState extends State<_FullScreenImageGallery> {
+  late final PageController _controller;
+  late int _currentIndex;
+
+  @override
+  void initState() {
+    super.initState();
+    _currentIndex = widget.initialIndex.clamp(0, widget.images.length - 1);
+    _controller = PageController(initialPage: _currentIndex);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black,
+      body: SafeArea(
+        child: Stack(
+          children: [
+            PageView.builder(
+              controller: _controller,
+              itemCount: widget.images.isNotEmpty ? widget.images.length : 1,
+              onPageChanged: (index) {
+                setState(() {
+                  _currentIndex = index;
+                });
+              },
+              itemBuilder: (context, index) {
+                if (widget.images.isEmpty) {
+                  return const Center(
+                    child: ColoredBox(color: Color(0xFFE5E7EB)),
+                  );
+                }
+                return Center(
+                  child: InteractiveViewer(
+                    minScale: 1,
+                    maxScale: 4,
+                    child: Image.network(
+                      widget.images[index],
+                      fit: BoxFit.contain,
+                      width: double.infinity,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const ColoredBox(color: Color(0xFFE5E7EB)),
+                    ),
+                  ),
+                );
+              },
+            ),
+            Positioned(
+              top: 8,
+              left: 8,
+              right: 8,
+              child: Row(
+                children: [
+                  IconButton(
+                    onPressed: () => Navigator.of(context).pop(),
+                    icon: const Icon(Icons.close_rounded, color: Colors.white),
+                  ),
+                  Expanded(
+                    child: Text(
+                      widget.title,
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 48),
+                ],
+              ),
+            ),
+            if (widget.images.length > 1)
+              Positioned(
+                bottom: 20,
+                left: 0,
+                right: 0,
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: List.generate(widget.images.length, (index) {
+                    final active = index == _currentIndex;
+                    return AnimatedContainer(
+                      duration: const Duration(milliseconds: 180),
+                      margin: const EdgeInsets.symmetric(horizontal: 4),
+                      width: active ? 16 : 6,
+                      height: 6,
+                      decoration: BoxDecoration(
+                        color: active
+                            ? Colors.white
+                            : Color.fromRGBO(255, 255, 255, 0.45),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                    );
+                  }),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}

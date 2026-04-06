@@ -5,6 +5,7 @@ import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:intl/intl.dart';
 
 class FabricatorSafetyGrillsEstimatePage extends StatefulWidget {
   const FabricatorSafetyGrillsEstimatePage({
@@ -14,6 +15,7 @@ class FabricatorSafetyGrillsEstimatePage extends StatefulWidget {
     this.heightText = '0',
     this.previewImageAsset,
     this.flowLabel,
+    this.materialPricePerSqft,
   });
 
   static const _designWidth = 375.0;
@@ -24,6 +26,7 @@ class FabricatorSafetyGrillsEstimatePage extends StatefulWidget {
   final String heightText;
   final String? previewImageAsset;
   final String? flowLabel;
+  final double? materialPricePerSqft;
 
   @override
   State<FabricatorSafetyGrillsEstimatePage> createState() =>
@@ -33,15 +36,16 @@ class FabricatorSafetyGrillsEstimatePage extends StatefulWidget {
 class _FabricatorSafetyGrillsEstimatePageState
     extends State<FabricatorSafetyGrillsEstimatePage> {
   static const _fallbackPreviewImageAsset = 'assets/images/frame_12.png';
-  static const _baseFee = 50.0;
-  static const _pricePerSqUnit = 15.0;
+  static const _defaultPricePerSqft = 15.0;
 
   @override
   Widget build(BuildContext context) {
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
-    final area = length * height;
-    final total = _baseFee + (area * _pricePerSqUnit);
+    final areaSqft = length * height;
+    final ratePerSqft =
+        widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final total = (areaSqft * ratePerSqft);
 
     return ResponsivePage(
       designWidth: FabricatorSafetyGrillsEstimatePage._designWidth,
@@ -188,72 +192,36 @@ class _FabricatorSafetyGrillsEstimatePageState
   }
 
   Widget _buildDesignPreviewCard(ResponsivePageData data) {
-    final flowLabel = widget.flowLabel ?? 'Safety Grills';
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        data.sx(21),
-        data.sy(20),
-        data.sx(21),
-        data.sy(20),
-      ),
+      height: data.sy(180).clamp(160.0, 200.0),
       decoration: BoxDecoration(
         color: const Color(0xFFF0F5F3),
         borderRadius: BorderRadius.circular(data.sr(25)),
         border: Border.all(color: const Color(0xFF4C8F70)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(
-                Icons.info_rounded,
-                size: data.sr(16),
-                color: const Color(0xFF4A5565),
-              ),
-              SizedBox(width: data.sx(10)),
-              Text(
-                'Your Design Preview',
-                style: TextStyle(
-                  color: const Color(0xFF4A5565),
-                  fontSize: data.sp(16).clamp(14.0, 16.0),
-                  fontWeight: FontWeight.w500,
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(data.sr(24)),
+        child: widget.previewImageAsset != null &&
+                widget.previewImageAsset!.startsWith('http')
+            ? Image.network(
+                widget.previewImageAsset!,
+                fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
+                errorBuilder: (context, error, stackTrace) => Image.asset(
+                  _fallbackPreviewImageAsset,
+                  fit: BoxFit.cover,
+                  width: double.infinity,
+                  height: double.infinity,
                 ),
-              ),
-            ],
-          ),
-          SizedBox(height: data.sy(12)),
-          Text(
-            'You Choose $flowLabel',
-            style: TextStyle(
-              color: const Color(0xFF4A5565),
-              fontSize: data.sp(12).clamp(11.0, 12.0),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          SizedBox(height: data.sy(4)),
-          Text(
-            'This will be a design picture selected from inspiration gallery.',
-            style: TextStyle(
-              color: const Color(0xFF646464),
-              fontSize: data.sp(12).clamp(11.0, 12.0),
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-          SizedBox(height: data.sy(12)),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(data.sr(12)),
-            child: SizedBox(
-              width: double.infinity,
-              height: data.sy(105).clamp(96.0, 110.0),
-              child: Image.asset(
+              )
+            : Image.asset(
                 widget.previewImageAsset ?? _fallbackPreviewImageAsset,
                 fit: BoxFit.cover,
+                width: double.infinity,
+                height: double.infinity,
               ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -321,13 +289,9 @@ class _FabricatorSafetyGrillsEstimatePageState
             ),
             child: Column(
               children: [
-                _priceRow(data, 'Base Installation Fee', 'PKR. 50.00'),
-                SizedBox(height: data.sy(8)),
-                _priceRow(data, 'Price per sq. inches', 'PKR. 15.00'),
-                SizedBox(height: data.sy(8)),
                 _priceRow(
                   data,
-                  'Area (${widget.lengthText} x ${widget.heightText})',
+                  'Dimensions (${widget.lengthText} × ${widget.heightText})',
                   '${area.toStringAsFixed(2)} sq. inches',
                 ),
               ],
@@ -347,13 +311,26 @@ class _FabricatorSafetyGrillsEstimatePageState
                 ),
               ),
               const Spacer(),
-              Text(
-                'PKR. ${total.toStringAsFixed(2)}',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: data.sp(24).clamp(20.0, 24.0),
-                  fontWeight: FontWeight.w700,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    'APPROX',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: data.sp(8).clamp(7.0, 8.0),
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    'PKR. ${NumberFormat('#,##0.00').format(total)}',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: data.sp(24).clamp(20.0, 24.0),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -427,7 +404,7 @@ class _FabricatorSafetyGrillsEstimatePageState
                 icon: Icons.download_rounded,
                 svgAsset: 'assets/images/material-symbols_download.svg',
                 label: 'Download & Share',
-                onTap: () {},
+                onTap: _downloadAndShare,
               ),
             ),
           ],
@@ -570,32 +547,162 @@ class _FabricatorSafetyGrillsEstimatePageState
     return double.tryParse(normalized) ?? 0;
   }
 
-  void _saveEstimate() {
+  Future<void> _saveEstimateToFirebaseAndLocal() async {
     final flowLabel = widget.flowLabel ?? 'Safety Grills';
     final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
+
     SavedEstimatesStore.instance.saveEstimate(
       designId: '$normalizedFlow-estimate',
       title: title,
+    );
+
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      final length = _parseDimension(widget.lengthText);
+      final height = _parseDimension(widget.heightText);
+      final areaSqft = length * height;
+      final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
+      final total = areaSqft * ratePerSqft;
+
+      try {
+        await FirebaseFirestore.instance.collection('saved_estimates').add({
+          'userId': user.uid,
+          'title': title,
+          'type': flowLabel,
+          'lengthText': widget.lengthText,
+          'heightText': widget.heightText,
+          'total': total,
+          'createdAt': FieldValue.serverTimestamp(),
+        });
+
+        await FirebaseFirestore.instance.collection('notifications').add({
+          'userId': user.uid,
+          'title': 'Estimate Saved',
+          'body': 'Your estimate "$title" has been saved to My Estimates.',
+          'createdAt': FieldValue.serverTimestamp(),
+          'read': false,
+          'type': 'estimate_saved',
+        });
+      } catch (e) {
+        debugPrint('Firebase save error: $e');
+      }
+    }
+  }
+
+  Future<void> _saveEstimate() async {
+    await _saveEstimateToFirebaseAndLocal();
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(content: Text('Estimate saved successfully.')),
     );
   }
 
-  void _postInMarketplace() {
+  Future<void> _downloadAndShare() async {
+    await _saveEstimateToFirebaseAndLocal();
+    final flowLabel = widget.flowLabel ?? 'Safety Grills';
+    final title = widget.estimateName.trim().isEmpty
+        ? flowLabel
+        : widget.estimateName.trim();
+    final length = _parseDimension(widget.lengthText);
+    final height = _parseDimension(widget.heightText);
+    final areaSqft = length * height;
+    final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final total = areaSqft * ratePerSqft;
+
+    final doc = pw.Document();
+    doc.addPage(
+      pw.Page(
+        build: (pw.Context context) {
+          return pw.Column(
+            crossAxisAlignment: pw.CrossAxisAlignment.start,
+            children: [
+              pw.Text('Estimate: $title',
+                  style: pw.TextStyle(
+                      fontSize: 24, fontWeight: pw.FontWeight.bold)),
+              pw.SizedBox(height: 20),
+              pw.Text('Type: $flowLabel',
+                  style: const pw.TextStyle(fontSize: 18)),
+              pw.SizedBox(height: 10),
+              pw.Text(
+                  'Dimensions: ${widget.lengthText} x ${widget.heightText}'),
+              pw.Text('Area: ${areaSqft.toStringAsFixed(2)} sq. inches'),
+              pw.SizedBox(height: 20),
+              pw.Text(
+                  'Total Price: PKR. ${NumberFormat('#,##0.00').format(total)}',
+                  style: pw.TextStyle(
+                      fontSize: 20, fontWeight: pw.FontWeight.bold)),
+            ],
+          );
+        },
+      ),
+    );
+
+    await Printing.sharePdf(
+        bytes: await doc.save(), filename: '${title.replaceAll(' ', '_')}_estimate.pdf');
+  }
+
+  Future<void> _postInMarketplace() async {
+    await _saveEstimateToFirebaseAndLocal();
+
     final flowLabel = widget.flowLabel ?? 'Safety Grills';
     final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
-    SavedEstimatesStore.instance.saveEstimate(
-      designId: '$normalizedFlow-estimate',
-      title: title,
-      triggerGlow: false,
-    );
+    final length = _parseDimension(widget.lengthText);
+    final height = _parseDimension(widget.heightText);
+    final areaSqft = length * height;
+    final ratePerSqft =
+        widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final total = (areaSqft * ratePerSqft);
+
     SavedProjectsStore.instance.saveProject(
       designId: '$normalizedFlow-estimate',
       title: title,
     );
+
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      try {
+        await FirebaseFirestore.instance.collection('notifications').add({
+          'userId': user.uid,
+          'title': 'Project Posted',
+          'body': 'Your project "$title" has been posted to the Marketplace.',
+          'createdAt': FieldValue.serverTimestamp(),
+          'read': false,
+          'type': 'project_posted',
+        });
+      } catch (e) {
+        debugPrint('Firebase notification error: $e');
+      }
+    }
+
+    try {
+      await MarketplaceBidService().postBidProject(
+        scope: 'safety_grills',
+        projectTitle: title,
+        designId: '$normalizedFlow-estimate',
+        estimatedAmountByApp: total.round(),
+        estimatePayload: {
+          'flowLabel': flowLabel,
+          'lengthText': widget.lengthText,
+          'heightText': widget.heightText,
+          if (widget.materialPricePerSqft != null)
+            'usedGalleryMaterialRate': true,
+        },
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Posted in marketplace.')));
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Failed to post: $e')));
+    }
   }
 }

@@ -20,6 +20,7 @@ import 'package:app/presentation/pages/roles/fabricator_safety_grills_page.dart'
 import 'package:app/presentation/pages/roles/fabricator_safety_grills_style_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_safety_grills_dimensions_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_safety_grills_estimate_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_main_gate_estimate_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_inspiration_gallery_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_inspiration_product_details_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_visualize_page.dart';
@@ -75,6 +76,8 @@ class AppRouter {
       '/role/fabricator/page-2-safety-grills-dimensions';
   static const fabricatorSafetyGrillsEstimate =
       '/role/fabricator/page-2-safety-grills-estimate';
+  static const fabricatorMainGateEstimate =
+      '/role/fabricator/page-2-main-gate-estimate';
   static const fabricatorInspirationGallery =
       '/role/fabricator/page-2-inspiration-gallery';
   static const fabricatorInspirationProductDetails =
@@ -266,6 +269,19 @@ class AppRouter {
           child: FabricatorSafetyGrillsEstimatePage(
             estimateName:
                 RouteArgs.string(args, 'estimateName') ?? 'Safety Grills',
+            lengthText: RouteArgs.string(args, 'length') ?? '0',
+            heightText: RouteArgs.string(args, 'height') ?? '0',
+            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            flowLabel: RouteArgs.string(args, 'flowLabel'),
+          ),
+          settings: settings,
+        );
+      case fabricatorMainGateEstimate:
+        final args = RouteArgs.fromObject(settings.arguments);
+        return _buildRoute(
+          child: FabricatorMainGateEstimatePage(
+            estimateName:
+                RouteArgs.string(args, 'estimateName') ?? 'Main Gate',
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),

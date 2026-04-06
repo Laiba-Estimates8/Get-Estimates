@@ -273,6 +273,14 @@ class _FabricatorSafetyGrillsDimensionsPageState
   }
 
   Widget _buildMainGateDropdownPlaceholder(ResponsivePageData data) {
+    final dropdownTheme = Theme.of(context).copyWith(
+      canvasColor: Colors.white,
+      highlightColor: const Color(0xFFEFF4F1),
+      splashColor: Colors.transparent,
+      hoverColor: const Color(0xFFF5F7F6),
+      focusColor: const Color(0xFFEFF4F1),
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -287,33 +295,37 @@ class _FabricatorSafetyGrillsDimensionsPageState
         SizedBox(height: data.sy(8)),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: data.sx(6)),
-          child: DropdownButtonHideUnderline(
-            child: DropdownButton<String>(
-              isExpanded: true,
-              value: _selectedPillarOption,
-              icon: Icon(
-                Icons.keyboard_arrow_down_rounded,
-                color: const Color(0xFF090909),
-                size: data.sr(24).clamp(20.0, 24.0),
+          child: Theme(
+            data: dropdownTheme,
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                isExpanded: true,
+                value: _selectedPillarOption,
+                borderRadius: BorderRadius.circular(data.sr(12)),
+                icon: Icon(
+                  Icons.keyboard_arrow_down_rounded,
+                  color: const Color(0xFF090909),
+                  size: data.sr(24).clamp(20.0, 24.0),
+                ),
+                style: TextStyle(
+                  color: const Color(0xFF646464),
+                  fontSize: data.sp(14).clamp(13.0, 14.0),
+                  fontWeight: FontWeight.w400,
+                ),
+                dropdownColor: Colors.white,
+                items: _pillarOptions
+                    .map(
+                      (option) => DropdownMenuItem<String>(
+                        value: option,
+                        child: Text(option),
+                      ),
+                    )
+                    .toList(),
+                onChanged: (value) {
+                  if (value == null) return;
+                  setState(() => _selectedPillarOption = value);
+                },
               ),
-              style: TextStyle(
-                color: const Color(0xFF646464),
-                fontSize: data.sp(14).clamp(13.0, 14.0),
-                fontWeight: FontWeight.w400,
-              ),
-              dropdownColor: Colors.white,
-              items: _pillarOptions
-                  .map(
-                    (option) => DropdownMenuItem<String>(
-                      value: option,
-                      child: Text(option),
-                    ),
-                  )
-                  .toList(),
-              onChanged: (value) {
-                if (value == null) return;
-                setState(() => _selectedPillarOption = value);
-              },
             ),
           ),
         ),
@@ -840,12 +852,18 @@ class _FabricatorSafetyGrillsDimensionsPageState
                 child: InkWell(
                   borderRadius: BorderRadius.circular(data.sr(12)),
                   onTap: () {
+                    final flowKind =
+                        RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
+                    final isMainGate = flowKind == 'mainGate';
                     Navigator.of(context).pushNamed(
-                      AppRouter.fabricatorSafetyGrillsEstimate,
+                      isMainGate
+                          ? AppRouter.fabricatorMainGateEstimate
+                          : AppRouter.fabricatorSafetyGrillsEstimate,
                       arguments: {
                         'estimateName': _estimateNameController.text.trim(),
                         'length': _lengthController.text.trim(),
                         'height': _heightController.text.trim(),
+                        'pillarOption': _selectedPillarOption,
                         'previewImageAsset': RouteArgs.string(
                           args,
                           'previewImageAsset',
