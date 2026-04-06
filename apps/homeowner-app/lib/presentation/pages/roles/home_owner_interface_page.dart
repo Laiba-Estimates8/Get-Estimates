@@ -920,12 +920,13 @@ class _HeroSection extends StatelessWidget {
                     FittedBox(
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
-                      child: _DelayedTypingGreeting(
-                        name: name,
+                      child: _AnimatedWelcomeSequence(
                         style: TextStyle(
                           color: textColor,
                           fontWeight: FontWeight.w600,
-                          fontSize: data.sp(26).clamp(18.0, 26.0),
+                          fontSize: data
+                              .sp(20)
+                              .clamp(16.0, 20.0), // Smaller font size
                           shadows: [
                             Shadow(
                               color: Color.fromRGBO(0, 0, 0, shadowOpacity),
@@ -1005,24 +1006,32 @@ class _QuickTabsState extends State<_QuickTabs> {
   }
 }
 
-class _DelayedTypingGreeting extends StatefulWidget {
-  const _DelayedTypingGreeting({required this.name, required this.style});
+class _AnimatedWelcomeSequence extends StatefulWidget {
+  const _AnimatedWelcomeSequence({required this.style});
 
-  final String name;
   final TextStyle style;
 
   @override
-  State<_DelayedTypingGreeting> createState() => _DelayedTypingGreetingState();
+  State<_AnimatedWelcomeSequence> createState() =>
+      _AnimatedWelcomeSequenceState();
 }
 
-class _DelayedTypingGreetingState extends State<_DelayedTypingGreeting>
+class _AnimatedWelcomeSequenceState extends State<_AnimatedWelcomeSequence>
     with TickerProviderStateMixin {
-  Timer? _replayTimer;
-  Timer? _typingTimer;
-  int _visibleChars = 0;
-
   late final AnimationController _waveController;
   late final Animation<double> _waveAnimation;
+
+  late final AnimationController _fadeController;
+  late final Animation<double> _fadeAnimation;
+
+  int _textIndex = -1; // -1 means "Welcome", 0, 1, 2 for repeating text
+  Timer? _sequenceTimer;
+
+  final List<String> _sequenceTexts = [
+    "Trending designs of 2026",
+    "Give soul to your dream",
+    "Get smarter, get estimates",
+  ];
 
   @override
   void initState() {
@@ -1032,84 +1041,96 @@ class _DelayedTypingGreetingState extends State<_DelayedTypingGreeting>
       vsync: this,
       duration: const Duration(milliseconds: 300),
     );
-    _waveAnimation = Tween<double>(begin: 0.0, end: 0.35).animate(
+    // 0.0 to 0.4 represents a wave rotation
+    _waveAnimation = Tween<double>(begin: 0.0, end: 0.4).animate(
       CurvedAnimation(parent: _waveController, curve: Curves.easeInOut),
     );
 
-    _restartTypingCycle();
-    _replayTimer = Timer.periodic(const Duration(seconds: 15), (_) {
-      if (!mounted) return;
-      _restartTypingCycle();
-    });
+    _fadeController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 500),
+    );
+    _fadeAnimation = Tween<double>(begin: 0.0, end: 1.0).animate(
+      CurvedAnimation(parent: _fadeController, curve: Curves.easeInOut),
+    );
+
+    _startSequence();
   }
 
-  void _restartTypingCycle() {
-    _typingTimer?.cancel();
-    _waveController.stop();
-    setState(() {
-      _visibleChars = 0;
-    });
-    _startTyping();
-  }
+  void _startSequence() async {
+    if (!mounted) return;
 
-  void _startTyping() {
-    final text = 'Hi ${widget.name}!';
-    _typingTimer = Timer.periodic(const Duration(milliseconds: 85), (timer) {
+    // 1. Initial State: "Welcome 👋🏻"
+    setState(() => _textIndex = -1);
+    await _fadeController.forward();
+
+    // 2. Wave two times
+    for (int i = 0; i < 2; i++) {
       if (!mounted) return;
-      if (_visibleChars >= text.length) {
-        timer.cancel();
-        _waveController.forward().then((_) {
-          if (mounted) _waveController.reverse();
+      await _waveController.forward();
+      if (!mounted) return;
+      await _waveController.reverse();
+    }
+
+    // Give it a small pause to be readable
+    await Future.delayed(const Duration(milliseconds: 800));
+
+    if (!mounted) return;
+
+    // 3. Start Repeating Sequence
+    _fadeController.reverse().then((_) {
+      if (!mounted) return;
+      setState(() => _textIndex = 0);
+      _fadeController.forward();
+
+      // 4. Timer to cycle through the 3 strings
+      _sequenceTimer = Timer.periodic(const Duration(seconds: 4), (timer) {
+        if (!mounted) return;
+        _fadeController.reverse().then((_) {
+          if (!mounted) return;
+          setState(() {
+            _textIndex = (_textIndex + 1) % _sequenceTexts.length;
+          });
+          _fadeController.forward();
         });
-        return;
-      }
-      setState(() {
-        _visibleChars += 1;
       });
     });
   }
 
   @override
-  void didUpdateWidget(covariant _DelayedTypingGreeting oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.name != widget.name) {
-      _restartTypingCycle();
-    }
-  }
-
-  @override
   void dispose() {
-    _replayTimer?.cancel();
-    _typingTimer?.cancel();
+    _sequenceTimer?.cancel();
     _waveController.dispose();
+    _fadeController.dispose();
     super.dispose();
   }
 
   @override
   Widget build(BuildContext context) {
-    final text = 'Hi ${widget.name}!';
-    final visibleText = text.substring(0, min(_visibleChars, text.length));
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(visibleText, maxLines: 1, style: widget.style),
-        if (_visibleChars >= text.length)
-          AnimatedBuilder(
-            animation: _waveAnimation,
-            builder: (context, child) {
-              return Transform.rotate(
-                angle: _waveAnimation.value,
-                alignment: Alignment.bottomRight,
-                child: child,
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.only(left: 6.0),
-              child: Text('👋🏻', style: widget.style),
-            ),
-          ),
-      ],
+    return FadeTransition(
+      opacity: _fadeAnimation,
+      child: _textIndex == -1
+          ? Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text("Welcome", style: widget.style),
+                AnimatedBuilder(
+                  animation: _waveAnimation,
+                  builder: (context, child) {
+                    return Transform.rotate(
+                      angle: _waveAnimation.value,
+                      alignment: Alignment.bottomRight,
+                      child: child,
+                    );
+                  },
+                  child: Padding(
+                    padding: const EdgeInsets.only(left: 6.0),
+                    child: Text('👋🏻', style: widget.style),
+                  ),
+                ),
+              ],
+            )
+          : Text(_sequenceTexts[_textIndex], style: widget.style),
     );
   }
 }
