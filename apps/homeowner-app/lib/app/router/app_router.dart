@@ -99,6 +99,10 @@ class AppRouter {
   static const homeOwnerEstimates = '/role/home-owner/estimates';
   static const homeOwnerProjects = '/role/home-owner/projects';
   static const homeOwnerProfile = '/role/home-owner/profile';
+
+  /// Arguments key when opening profile via [pushReplacementNamed] so back restores the prior tab.
+  static const String homeOwnerProfilePopRouteKey = 'profilePopRoute';
+
   static const homeOwnerEditProfile = '/role/home-owner/profile/edit';
   static const homeOwnerHelp = '/role/home-owner/help';
   static const homeOwnerLiveChat = '/role/home-owner/help/live-chat';

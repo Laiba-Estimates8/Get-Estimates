@@ -1,7 +1,9 @@
 import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -109,6 +111,31 @@ class _LoginSignupPageFiveOtpVerificationState
     setState(() {});
   }
 
+  /// Google/Apple signup: link phone to the existing user. Phone-only: sign in.
+  Future<void> _applyPhoneCredential(PhoneAuthCredential credential) async {
+    if (_isSocialSignupFlow) {
+      final user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        throw FirebaseAuthException(
+          code: 'no-current-user',
+          message: 'Session expired.',
+        );
+      }
+      await user.linkWithCredential(credential);
+      final phone = _phoneNumber;
+      if (phone.isNotEmpty) {
+        await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+          'phoneNumber': phone,
+          'phone': phone,
+          'role': SignUpFlow.instance.selectedRole?.name ?? 'homeOwner',
+          'updatedAt': FieldValue.serverTimestamp(),
+        }, SetOptions(merge: true));
+      }
+    } else {
+      await FirebaseAuth.instance.signInWithCredential(credential);
+    }
+  }
+
   // ─── Verify ─────────────────────────────────────────────────────────────────
 
   Future<void> _verifyOtp() async {
@@ -133,21 +160,15 @@ class _LoginSignupPageFiveOtpVerificationState
         verificationId: verificationId,
         smsCode: otp,
       );
-      await FirebaseAuth.instance.signInWithCredential(credential);
+      await _applyPhoneCredential(credential);
 
       if (!mounted) return;
       setState(() => _isLoading = false);
 
       if (_isResetFlow) {
         Navigator.of(context).pushReplacementNamed(AppRouter.changePassword);
-      } else if (_isSocialSignupFlow) {
-        Navigator.of(
-          context,
-        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
       } else {
-        Navigator.of(
-          context,
-        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
+        Navigator.of(context).pushReplacementNamed(AppRouter.homeOwnerInterface);
       }
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
@@ -184,12 +205,24 @@ class _LoginSignupPageFiveOtpVerificationState
         verificationCompleted: (PhoneAuthCredential credential) async {
           if (!mounted) return;
           try {
-            await FirebaseAuth.instance.signInWithCredential(credential);
+            await _applyPhoneCredential(credential);
             if (!mounted) return;
             setState(() => _isLoading = false);
-            Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.homeOwnerInterface);
+            if (_isResetFlow) {
+              Navigator.of(context).pushReplacementNamed(
+                AppRouter.changePassword,
+              );
+            } else {
+              Navigator.of(context).pushReplacementNamed(
+                AppRouter.homeOwnerInterface,
+              );
+            }
+          } on FirebaseAuthException catch (e) {
+            if (!mounted) return;
+            setState(() {
+              _isLoading = false;
+              _errorMessage = _phoneLinkErrorMessage(e.code);
+            });
           } catch (_) {
             if (!mounted) return;
             setState(() => _isLoading = false);
@@ -235,10 +268,18 @@ class _LoginSignupPageFiveOtpVerificationState
         return 'Session expired. Please go back and resend.';
       case 'too-many-requests':
         return 'Too many attempts. Please try again later.';
+      case 'no-current-user':
+        return 'Session expired. Go back and sign in with Google or Apple again.';
+      case 'credential-already-in-use':
+        return 'This number is already on another account. Sign in with that account or use a different number.';
+      case 'provider-already-linked':
+        return 'This phone is already linked. Continue to the app or sign in again.';
       default:
         return 'Verification failed. Please try again.';
     }
   }
+
+  String _phoneLinkErrorMessage(String code) => _otpErrorMessage(code);
 
   // ─── Build ───────────────────────────────────────────────────────────────────
 

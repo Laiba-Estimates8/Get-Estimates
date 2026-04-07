@@ -407,9 +407,8 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                   ),
                 ),
               ),
-              SizedBox(height: data.sy(4)),
-              // "Mark all as read" — only shown when there are unread items.
-              // Icon removed per design. Shows a tiny spinner while in progress.
+              SizedBox(height: data.sy(6)),
+              // Right-aligned under title; brush + label. Only when unread exist.
               if (unreadDocs.isNotEmpty)
                 InkWell(
                   onTap: _markingRead
@@ -417,26 +416,40 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                       : () => _markAllAsRead(unreadDocs),
                   borderRadius: BorderRadius.circular(data.sr(10)),
                   child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 4.0,
-                      vertical: 2.0,
+                    padding: EdgeInsets.symmetric(
+                      horizontal: data.sx(4),
+                      vertical: data.sy(2),
                     ),
                     child: _markingRead
                         ? SizedBox(
-                            width: data.sr(14),
-                            height: data.sr(14),
-                            child: const CircularProgressIndicator(
-                              strokeWidth: 1.5,
-                              color: Color(0xFF4C8F70),
+                            width: data.sr(18),
+                            height: data.sr(18),
+                            child: const Center(
+                              child: CircularProgressIndicator(
+                                strokeWidth: 1.5,
+                                color: Color(0xFF4C8F70),
+                              ),
                             ),
                           )
-                        : Text(
-                            'Mark all as read',
-                            style: TextStyle(
-                              fontSize: data.sp(12).clamp(10.0, 12.0),
-                              color: const Color(0xFF4C8F70),
-                              fontWeight: FontWeight.w500,
-                            ),
+                        : Row(
+                            mainAxisSize: MainAxisSize.min,
+                            mainAxisAlignment: MainAxisAlignment.end,
+                            children: [
+                              Icon(
+                                Icons.brush_rounded,
+                                size: data.sr(17).clamp(15.0, 19.0),
+                                color: const Color(0xFF4C8F70),
+                              ),
+                              SizedBox(width: data.sx(6)),
+                              Text(
+                                'Mark all as read',
+                                style: TextStyle(
+                                  fontSize: data.sp(12).clamp(10.0, 12.0),
+                                  color: const Color(0xFF4C8F70),
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ],
                           ),
                   ),
                 ),

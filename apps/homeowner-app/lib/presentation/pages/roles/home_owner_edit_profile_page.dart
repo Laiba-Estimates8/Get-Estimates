@@ -1,3 +1,4 @@
+import 'package:app/core/auth/synthetic_auth_email.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -26,6 +27,10 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
   bool _obscureNew = true;
   bool _obscureRetype = true;
 
+  /// False for Google/Apple-only accounts until they link email/password.
+  late bool _hasPasswordProvider;
+  bool _saving = false;
+
   @override
   void initState() {
     super.initState();
@@ -35,17 +40,29 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
     _newPasswordController = TextEditingController();
     _retypePasswordController = TextEditingController();
 
+    final u = FirebaseAuth.instance.currentUser;
+    _hasPasswordProvider =
+        u?.providerData.any((p) => p.providerId == 'password') ?? true;
+
     _loadUserData();
   }
 
   Future<void> _loadUserData() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
-      String name = user.displayName ?? '';
-      String phone = user.phoneNumber ?? '';
+      try {
+        await user.reload();
+      } catch (_) {}
+      final refreshed = FirebaseAuth.instance.currentUser ?? user;
+
+      String name = refreshed.displayName ?? '';
+      String phone = refreshed.phoneNumber ?? '';
 
       try {
-        final doc = await FirebaseFirestore.instance.collection('users').doc(user.uid).get();
+        final doc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(refreshed.uid)
+            .get();
         if (doc.exists) {
           final data = doc.data();
           if (data != null) {
@@ -61,9 +78,160 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
         setState(() {
           _nameController.text = name;
           _phoneController.text = phone;
+          _hasPasswordProvider = refreshed.providerData
+              .any((p) => p.providerId == 'password');
         });
       }
     }
+  }
+
+  Future<void> _onSave() async {
+    if (_saving) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      _toast('Sign in again to save changes.');
+      return;
+    }
+
+    final name = _nameController.text.trim();
+    final newPass = _newPasswordController.text.trim();
+    final retype = _retypePasswordController.text.trim();
+    final current = _currentPasswordController.text;
+
+    final wantsPassword = newPass.isNotEmpty || retype.isNotEmpty;
+    if (wantsPassword) {
+      if (newPass.length < 6) {
+        _toast('New password must be at least 6 characters.');
+        return;
+      }
+      if (newPass != retype) {
+        _toast('New password and confirmation do not match.');
+        return;
+      }
+      if (_hasPasswordProvider && current.isEmpty) {
+        _toast('Enter your current password.');
+        return;
+      }
+    }
+
+    setState(() => _saving = true);
+    try {
+      await user.reload();
+      var u = FirebaseAuth.instance.currentUser;
+      if (u == null) {
+        if (mounted) setState(() => _saving = false);
+        _toast('Session expired. Sign in again.');
+        return;
+      }
+
+      if (wantsPassword) {
+        if (_hasPasswordProvider) {
+          var email = resolveAuthEmailForPasswordProvider(u);
+          email ??= await fetchSyntheticEmailFromUserFirestore(u.uid);
+          if (email == null || email.isEmpty) {
+            _toast('Could not verify your account email. Try again later.');
+            if (mounted) setState(() => _saving = false);
+            return;
+          }
+          final cred =
+              EmailAuthProvider.credential(email: email, password: current);
+          await u.reauthenticateWithCredential(cred);
+          await u.updatePassword(newPass);
+        } else {
+          final ten = await resolveTenDigitPhoneForUser(u);
+          if (ten == null || ten.length != 10) {
+            _toast(
+              'Add a verified phone number before setting a password.',
+            );
+            if (mounted) setState(() => _saving = false);
+            return;
+          }
+          final syn = syntheticEmailFromTenDigits(ten);
+          if (syn.isEmpty) {
+            _toast('Invalid phone on file. Update your phone and retry.');
+            if (mounted) setState(() => _saving = false);
+            return;
+          }
+          final cred = EmailAuthProvider.credential(email: syn, password: newPass);
+          await u.linkWithCredential(cred);
+          await u.reload();
+        }
+        _currentPasswordController.clear();
+        _newPasswordController.clear();
+        _retypePasswordController.clear();
+      }
+
+      u = FirebaseAuth.instance.currentUser;
+      if (u == null) {
+        if (mounted) setState(() => _saving = false);
+        return;
+      }
+
+      if (name.isNotEmpty) {
+        try {
+          await u.updateDisplayName(name);
+        } catch (_) {}
+      }
+
+      await FirebaseFirestore.instance.collection('users').doc(u.uid).set({
+        'fullName': name,
+        'name': name,
+        'phoneNumber': _phoneController.text.trim(),
+        'phone': _phoneController.text.trim(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          if (wantsPassword) {
+            _hasPasswordProvider = true;
+          }
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Saved successfully.'),
+            backgroundColor: Color(0xFF4C8F70),
+          ),
+        );
+        Navigator.of(context).maybePop();
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) setState(() => _saving = false);
+      _toast(_firebasePasswordMessage(e.code));
+    } catch (_) {
+      if (mounted) setState(() => _saving = false);
+      _toast('Something went wrong. Check your connection.');
+    }
+  }
+
+  String _firebasePasswordMessage(String code) {
+    switch (code) {
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Current password is incorrect.';
+      case 'weak-password':
+        return 'Password is too weak. Use at least 6 characters.';
+      case 'requires-recent-login':
+        return 'Please sign out, sign in again, then change your password.';
+      case 'email-already-in-use':
+      case 'credential-already-in-use':
+        return 'This phone already has a password account. Sign in with phone or contact support.';
+      case 'provider-already-linked':
+        return 'A password is already set. Use current password to change it.';
+      default:
+        return 'Could not update password. Try again.';
+    }
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: const Color(0xFFD9534F),
+      ),
+    );
   }
 
   String get _initials {
@@ -171,30 +339,32 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                               icon: Icons.phone_android_outlined,
                               controller: _phoneController,
                             ),
-                            SizedBox(height: data.sy(25)),
-                            _editableField(
-                              data: data,
-                              label: 'Current password',
-                              icon: Icons.vpn_key_outlined,
-                              controller: _currentPasswordController,
-                              hintText: 'Your current password here',
-                              obscureText: _obscureCurrent,
-                              suffix: IconButton(
-                                onPressed: () {
-                                  setState(
-                                    () => _obscureCurrent = !_obscureCurrent,
-                                  );
-                                },
-                                padding: EdgeInsets.zero,
-                                icon: Icon(
-                                  _obscureCurrent
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  color: Color.fromRGBO(0, 0, 0, 0.65),
-                                  size: data.sr(20),
+                            if (_hasPasswordProvider) ...[
+                              SizedBox(height: data.sy(25)),
+                              _editableField(
+                                data: data,
+                                label: 'Current password',
+                                icon: Icons.vpn_key_outlined,
+                                controller: _currentPasswordController,
+                                hintText: 'Your current password here',
+                                obscureText: _obscureCurrent,
+                                suffix: IconButton(
+                                  onPressed: () {
+                                    setState(
+                                      () => _obscureCurrent = !_obscureCurrent,
+                                    );
+                                  },
+                                  padding: EdgeInsets.zero,
+                                  icon: Icon(
+                                    _obscureCurrent
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                    color: Color.fromRGBO(0, 0, 0, 0.65),
+                                    size: data.sr(20),
+                                  ),
                                 ),
                               ),
-                            ),
+                            ],
                             SizedBox(height: data.sy(25)),
                             _editableField(
                               data: data,
@@ -287,16 +457,27 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                           borderRadius: BorderRadius.circular(data.sr(12)),
                         ),
                         elevation: 0,
+                        disabledBackgroundColor:
+                            Colors.white.withValues(alpha: 0.65),
                       ),
-                      onPressed: () => Navigator.of(context).maybePop(),
-                      child: Text(
-                        'Save',
-                        style: TextStyle(
-                          color: const Color(0xFF121212),
-                          fontWeight: FontWeight.w600,
-                          fontSize: data.sp(14).clamp(13.0, 14.0),
-                        ),
-                      ),
+                      onPressed: _saving ? null : _onSave,
+                      child: _saving
+                          ? SizedBox(
+                              width: data.sr(22),
+                              height: data.sr(22),
+                              child: const CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: Color(0xFF121212),
+                              ),
+                            )
+                          : Text(
+                              'Save',
+                              style: TextStyle(
+                                color: const Color(0xFF121212),
+                                fontWeight: FontWeight.w600,
+                                fontSize: data.sp(14).clamp(13.0, 14.0),
+                              ),
+                            ),
                     ),
                   ),
                 ],

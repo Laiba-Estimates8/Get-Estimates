@@ -1686,22 +1686,6 @@ export async function getRegisteredUsers(maxItems = 200) {
       .trim()
       .toLowerCase()
       .replace(/[_\s-]/g, "");
-  const STAFF_ROLES = new Set([
-    "admin",
-    "superadmin",
-    "support",
-    "operationsmanager",
-    "mag",
-    "salesmanager",
-    "fse",
-    "qc",
-    "vettingofficer",
-    "cx",
-    "hr",
-    "financeaccounts",
-    "fabricator",
-    "architect",
-  ]);
   return snapshot.docs.map((item) => {
     const data = item.data() ?? {};
     const roleNormalized = normalizeRole(data.role);
@@ -1713,9 +1697,10 @@ export async function getRegisteredUsers(maxItems = 200) {
     const employeeId = String(data.employeeId ?? "").trim();
     const email = String(data.email ?? "").trim().toLowerCase();
     const hasCorporateEmail = email.endsWith("@crm.pk");
-    const isKnownStaff = STAFF_ROLES.has(roleNormalized) || Boolean(employeeId) || hasCorporateEmail;
-    const isHomeownerRole = roleNormalized === "homeowner";
-    const isHomeownerSignup = isHomeownerRole || (!isKnownStaff && roleNormalized !== "fabricator");
+    // Homeowner mobile app writes role "homeOwner" → normalized "homeowner".
+    // Admin panel users get admin/support roles; office suite users have employeeId / @crm.pk.
+    const isHomeownerSignup =
+      roleNormalized === "homeowner" && !employeeId && !hasCorporateEmail && !isAdmin;
     return {
       id: item.id,
       uid: data.uid ?? item.id,

@@ -70,11 +70,11 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
 
     final phone = await resolveTenDigitPhoneForUser(currentUser);
     if (!mounted) return;
-    if (phone == null) {
+    if (phone == null || phone.length != 10) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text(
-            'Could not read your phone for Quick Sign-In. Sign out and sign in again, then retry.',
+            'Add or verify your phone number on your account, then try again.',
           ),
           backgroundColor: Color(0xFFD9534F),
         ),
@@ -666,9 +666,17 @@ class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
     super.dispose();
   }
 
+  bool get _userNeedsPasswordLink {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null) return true;
+    return !u.providerData.any((p) => p.providerId == 'password');
+  }
+
   InputDecoration _fieldDecoration() {
     return InputDecoration(
-      hintText: 'Current Password',
+      hintText: _userNeedsPasswordLink
+          ? 'Password (min. 6 characters)'
+          : 'Current password',
       errorText: _error,
       filled: true,
       fillColor: _greenFill,
@@ -711,7 +719,11 @@ class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
   Future<void> _onEnable() async {
     final pwd = _controller.text.trim();
     if (pwd.isEmpty) {
-      setState(() => _error = 'Enter your current password');
+      setState(() {
+        _error = _userNeedsPasswordLink
+            ? 'Enter a password (at least 6 characters)'
+            : 'Enter your current password';
+      });
       return;
     }
 
@@ -721,11 +733,18 @@ class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
       return;
     }
 
+    final needsLink = !user.providerData.any((p) => p.providerId == 'password');
+    if (needsLink && pwd.length < 6) {
+      setState(() => _error = 'Use at least 6 characters for your password.');
+      return;
+    }
+
     setState(() {
       _loading = true;
       _error = null;
     });
 
+    var usedReauthenticate = false;
     try {
       await user.reload();
       user = FirebaseAuth.instance.currentUser;
@@ -738,19 +757,53 @@ class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
         return;
       }
 
-      var email = resolveAuthEmailForPasswordProvider(user);
-      email ??= await fetchSyntheticEmailFromUserFirestore(user.uid);
-      if (email == null || email.isEmpty) {
-        if (!mounted) return;
-        setState(() {
-          _loading = false;
-          _error = 'Unable to verify account. Sign in again.';
-        });
-        return;
+      final hasPassword =
+          user.providerData.any((p) => p.providerId == 'password');
+      usedReauthenticate = hasPassword;
+
+      late final String emailForCred;
+      if (hasPassword) {
+        var email = resolveAuthEmailForPasswordProvider(user);
+        email ??= await fetchSyntheticEmailFromUserFirestore(user.uid);
+        if (email == null || email.isEmpty) {
+          if (!mounted) return;
+          setState(() {
+            _loading = false;
+            _error = 'Unable to verify account. Sign in again.';
+          });
+          return;
+        }
+        emailForCred = email;
+      } else {
+        final ten = await resolveTenDigitPhoneForUser(user);
+        if (ten == null || ten.length != 10) {
+          if (!mounted) return;
+          setState(() {
+            _loading = false;
+            _error =
+                'Could not read your phone number. Verify your phone, then retry.';
+          });
+          return;
+        }
+        final syn = syntheticEmailFromTenDigits(ten);
+        if (syn.isEmpty) {
+          if (!mounted) return;
+          setState(() {
+            _loading = false;
+            _error = 'Invalid phone on file. Update your profile and retry.';
+          });
+          return;
+        }
+        emailForCred = syn;
       }
 
-      final cred = EmailAuthProvider.credential(email: email, password: pwd);
-      await user.reauthenticateWithCredential(cred);
+      final cred =
+          EmailAuthProvider.credential(email: emailForCred, password: pwd);
+      if (hasPassword) {
+        await user.reauthenticateWithCredential(cred);
+      } else {
+        await user.linkWithCredential(cred);
+      }
       if (!mounted) return;
       Navigator.of(context).pop(pwd);
     } on FirebaseAuthException catch (e) {
@@ -758,13 +811,21 @@ class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
       setState(() {
         _loading = false;
         if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
-          _error = 'Password does not match your account.';
+          _error = usedReauthenticate
+              ? 'Password does not match your account.'
+              : 'Could not add this password. Try a different one.';
+        } else if (e.code == 'email-already-in-use' ||
+            e.code == 'credential-already-in-use') {
+          _error =
+              'This phone may already have a password account. Sign in with phone and password, or contact support.';
+        } else if (e.code == 'weak-password') {
+          _error = 'Password is too weak. Use at least 6 characters.';
         } else if (e.code == 'too-many-requests') {
           _error = 'Too many attempts. Try again later.';
         } else if (e.code == 'requires-recent-login') {
           _error = 'Please sign out and sign in again, then retry.';
         } else {
-          _error = 'Could not verify password. Try again.';
+          _error = 'Could not verify. Try again.';
         }
       });
     } catch (_) {
@@ -839,7 +900,9 @@ class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Enter your current password to confirm. It must match your account before you can use fingerprint or face to sign in.',
+                      _userNeedsPasswordLink
+                          ? 'You signed in with Google or Apple (or phone without a password). Choose a password (at least 6 characters) for your phone number — it is used with Quick Sign-In and does not change your Google or Apple sign-in.'
+                          : 'Enter the password you use to sign in with your phone number. It must match your account before you can use fingerprint or face to sign in.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13,

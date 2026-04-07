@@ -1,6 +1,7 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/auth/biometric_auth_service.dart';
+import 'package:app/core/auth/synthetic_auth_email.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -67,10 +68,19 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) return;
 
-    final phone = currentUser.email
-            ?.replaceAll('@getestimates.app', '')
-            .replaceFirst('92', '') ??
-        '';
+    final phone = await resolveTenDigitPhoneForUser(currentUser);
+    if (!mounted) return;
+    if (phone == null || phone.length != 10) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Add or verify your phone number on your account, then try again.',
+          ),
+          backgroundColor: Color(0xFFD9534F),
+        ),
+      );
+      return;
+    }
 
     final password = await showDialog<String>(
       context: context,
@@ -102,92 +112,120 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     }
   }
 
+  void _onProfileBackPressed(BuildContext context) {
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+      return;
+    }
+    var target = AppRouter.homeOwnerInterface;
+    final args = ModalRoute.of(context)?.settings.arguments;
+    if (args is Map) {
+      final r = args[AppRouter.homeOwnerProfilePopRouteKey];
+      if (r is String &&
+          r.isNotEmpty &&
+          r != AppRouter.homeOwnerProfile) {
+        target = r;
+      }
+    }
+    nav.pushReplacementNamed(target);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ResponsivePage(
-      designWidth: _designWidth,
-      designHeight: _designHeight,
-      statusBarForegroundColor: Colors.white,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+    final canPop = Navigator.of(context).canPop();
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _onProfileBackPressed(context);
+        }
+      },
+      child: ResponsivePage(
+        designWidth: _designWidth,
+        designHeight: _designHeight,
+        statusBarForegroundColor: Colors.white,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+          ),
         ),
-      ),
-      builder: (context, data) {
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
-        return Stack(
-          children: [
-            Positioned(
-              top: data.sy(-8),
-              left: 0,
-              child: Container(
-                width: data.width,
-                height: data.sy(445),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: [0.1105, 1],
-                    colors: [
-                      Color.fromRGBO(0, 0, 0, 0.5),
-                      Color.fromRGBO(0, 0, 0, 0),
-                    ],
+        builder: (context, data) {
+          final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
+          return Stack(
+            children: [
+              Positioned(
+                top: data.sy(-8),
+                left: 0,
+                child: Container(
+                  width: data.width,
+                  height: data.sy(445),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: [0.1105, 1],
+                      colors: [
+                        Color.fromRGBO(0, 0, 0, 0.5),
+                        Color.fromRGBO(0, 0, 0, 0),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(16),
-                data.sy(59),
-                data.sx(16),
-                bottomNavHeight + data.sy(20),
-              ),
-              child: Column(
-                children: [
-                  _buildTopBar(context, data),
-                  SizedBox(height: data.sy(36)),
-                  _buildProfileCard(context, data),
-                  SizedBox(height: data.sy(24)),
-                  _buildSettingsCard(data),
-                  SizedBox(height: data.sy(24)),
-                  _buildHelpCard(context, data),
-                  SizedBox(height: data.sy(24)),
-                  _buildAccountCard(context, data),
-                  SizedBox(height: data.sy(60)),
-                  Text(
-                    'Get Estimates v1.0.0ia',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                      fontWeight: FontWeight.w400,
+              SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  data.sx(16),
+                  data.sy(59),
+                  data.sx(16),
+                  bottomNavHeight + data.sy(20),
+                ),
+                child: Column(
+                  children: [
+                    _buildTopBar(context, data),
+                    SizedBox(height: data.sy(36)),
+                    _buildProfileCard(context, data),
+                    SizedBox(height: data.sy(24)),
+                    _buildSettingsCard(data),
+                    SizedBox(height: data.sy(24)),
+                    _buildHelpCard(context, data),
+                    SizedBox(height: data.sy(24)),
+                    _buildAccountCard(context, data),
+                    SizedBox(height: data.sy(60)),
+                    Text(
+                      'Get Estimates v1.0.0ia',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
-                  ),
-                  Text(
-                    '© 2025 Get Estimates',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                      fontWeight: FontWeight.w400,
+                    Text(
+                      '© 2025 Get Estimates',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: HomeOwnerBottomNav(
-                data: data,
-                activeTab: HomeOwnerNavTab.profile,
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: HomeOwnerBottomNav(
+                  data: data,
+                  activeTab: HomeOwnerNavTab.profile,
+                ),
               ),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -197,7 +235,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
       child: Row(
         children: [
           InkWell(
-            onTap: () => Navigator.of(context).maybePop(),
+            onTap: () => _onProfileBackPressed(context),
             borderRadius: BorderRadius.circular(data.sr(10)),
             child: Container(
               width: data.sr(27).clamp(24.0, 27.0),
@@ -628,9 +666,17 @@ class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
     super.dispose();
   }
 
+  bool get _userNeedsPasswordLink {
+    final u = FirebaseAuth.instance.currentUser;
+    if (u == null) return true;
+    return !u.providerData.any((p) => p.providerId == 'password');
+  }
+
   InputDecoration _fieldDecoration() {
     return InputDecoration(
-      hintText: 'Current Password',
+      hintText: _userNeedsPasswordLink
+          ? 'Password (min. 6 characters)'
+          : 'Current password',
       errorText: _error,
       filled: true,
       fillColor: _greenFill,
@@ -673,14 +719,23 @@ class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
   Future<void> _onEnable() async {
     final pwd = _controller.text.trim();
     if (pwd.isEmpty) {
-      setState(() => _error = 'Enter your current password');
+      setState(() {
+        _error = _userNeedsPasswordLink
+            ? 'Enter a password (at least 6 characters)'
+            : 'Enter your current password';
+      });
       return;
     }
 
-    final user = FirebaseAuth.instance.currentUser;
-    final email = user?.email;
-    if (user == null || email == null || email.isEmpty) {
+    var user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
       setState(() => _error = 'Unable to verify account. Sign in again.');
+      return;
+    }
+
+    final needsLink = !user.providerData.any((p) => p.providerId == 'password');
+    if (needsLink && pwd.length < 6) {
+      setState(() => _error = 'Use at least 6 characters for your password.');
       return;
     }
 
@@ -689,9 +744,66 @@ class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
       _error = null;
     });
 
+    var usedReauthenticate = false;
     try {
-      final cred = EmailAuthProvider.credential(email: email, password: pwd);
-      await user.reauthenticateWithCredential(cred);
+      await user.reload();
+      user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        if (!mounted) return;
+        setState(() {
+          _loading = false;
+          _error = 'Unable to verify account. Sign in again.';
+        });
+        return;
+      }
+
+      final hasPassword =
+          user.providerData.any((p) => p.providerId == 'password');
+      usedReauthenticate = hasPassword;
+
+      late final String emailForCred;
+      if (hasPassword) {
+        var email = resolveAuthEmailForPasswordProvider(user);
+        email ??= await fetchSyntheticEmailFromUserFirestore(user.uid);
+        if (email == null || email.isEmpty) {
+          if (!mounted) return;
+          setState(() {
+            _loading = false;
+            _error = 'Unable to verify account. Sign in again.';
+          });
+          return;
+        }
+        emailForCred = email;
+      } else {
+        final ten = await resolveTenDigitPhoneForUser(user);
+        if (ten == null || ten.length != 10) {
+          if (!mounted) return;
+          setState(() {
+            _loading = false;
+            _error =
+                'Could not read your phone number. Verify your phone, then retry.';
+          });
+          return;
+        }
+        final syn = syntheticEmailFromTenDigits(ten);
+        if (syn.isEmpty) {
+          if (!mounted) return;
+          setState(() {
+            _loading = false;
+            _error = 'Invalid phone on file. Update your profile and retry.';
+          });
+          return;
+        }
+        emailForCred = syn;
+      }
+
+      final cred =
+          EmailAuthProvider.credential(email: emailForCred, password: pwd);
+      if (hasPassword) {
+        await user.reauthenticateWithCredential(cred);
+      } else {
+        await user.linkWithCredential(cred);
+      }
       if (!mounted) return;
       Navigator.of(context).pop(pwd);
     } on FirebaseAuthException catch (e) {
@@ -699,13 +811,21 @@ class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
       setState(() {
         _loading = false;
         if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
-          _error = 'Password does not match your account.';
+          _error = usedReauthenticate
+              ? 'Password does not match your account.'
+              : 'Could not add this password. Try a different one.';
+        } else if (e.code == 'email-already-in-use' ||
+            e.code == 'credential-already-in-use') {
+          _error =
+              'This phone may already have a password account. Sign in with phone and password, or contact support.';
+        } else if (e.code == 'weak-password') {
+          _error = 'Password is too weak. Use at least 6 characters.';
         } else if (e.code == 'too-many-requests') {
           _error = 'Too many attempts. Try again later.';
         } else if (e.code == 'requires-recent-login') {
           _error = 'Please sign out and sign in again, then retry.';
         } else {
-          _error = 'Could not verify password. Try again.';
+          _error = 'Could not verify. Try again.';
         }
       });
     } catch (_) {
@@ -780,7 +900,9 @@ class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
                     ),
                     const SizedBox(height: 8),
                     Text(
-                      'Enter your current password to confirm. It must match your account before you can use fingerprint or face to sign in.',
+                      _userNeedsPasswordLink
+                          ? 'You signed in with Google or Apple (or phone without a password). Choose a password (at least 6 characters) for your phone number — it is used with Quick Sign-In and does not change your Google or Apple sign-in.'
+                          : 'Enter the password you use to sign in with your phone number. It must match your account before you can use fingerprint or face to sign in.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontSize: 13,

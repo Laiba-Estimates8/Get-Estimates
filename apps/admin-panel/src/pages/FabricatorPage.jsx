@@ -115,7 +115,7 @@ function FabricatorPage() {
       </header>
 
       <section className="card" style={{ marginBottom: 16 }}>
-        <h3 style={{ marginTop: 0 }}>Create Fabricator</h3>
+        <h3 className="admin-form-section-title">Create Fabricator</h3>
         <form className="uploader-grid uploader-grid--source-order" onSubmit={onCreate}>
           <label className="uploader-field">
             <span className="uploader-label">Company Name *</span>
@@ -199,8 +199,8 @@ function FabricatorPage() {
       </section>
 
       <section className="card">
-        <div className="row-inline" style={{ justifyContent: "space-between", marginBottom: 10 }}>
-          <label className="ig-field" style={{ maxWidth: 360, margin: 0 }}>
+        <div className="admin-page-toolbar">
+          <label className="ig-field">
             <span className="ig-field-label">Search</span>
             <input
               className="ig-input"
@@ -210,7 +210,7 @@ function FabricatorPage() {
               placeholder="Search by name, phone, NTN, or location"
             />
           </label>
-          <p className="muted small" style={{ margin: 0 }}>
+          <p className="muted small admin-toolbar-stat">
             Total: {rows.length} · Showing: {filtered.length}
           </p>
         </div>

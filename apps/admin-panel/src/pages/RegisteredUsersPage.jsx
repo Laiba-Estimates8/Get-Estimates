@@ -130,25 +130,27 @@ function RegisteredUsersPage() {
       </header>
 
       <section className="card">
-        <div className="row-inline" style={{ justifyContent: "space-between", marginBottom: 10 }}>
-          <p className="muted small" style={{ margin: 0 }}>
-            Showing homeowner app signups only
+        <div className="admin-meta-lines">
+          <p className="muted small">
+            Showing homeowner-app customer accounts only. Admin panel and office suite users are not listed here.
+          </p>
+          <p className="muted small">
+            {`Total homeowner signups: ${totalRegisteredUsers} · Showing: ${filteredUsers.length}`}
           </p>
         </div>
-        <p className="muted small" style={{ marginTop: 0, marginBottom: 10 }}>
-          {`Total homeowner signups: ${totalRegisteredUsers} · Showing: ${filteredUsers.length}`}
-        </p>
 
-        <label className="ig-field" style={{ maxWidth: 360 }}>
-          <span className="ig-field-label">Search</span>
-          <input
-            className="ig-input"
-            type="search"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, phone, or UID"
-          />
-        </label>
+        <div className="admin-page-toolbar">
+          <label className="ig-field">
+            <span className="ig-field-label">Search</span>
+            <input
+              className="ig-input"
+              type="search"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Search by name, phone, or UID"
+            />
+          </label>
+        </div>
 
         {message ? <p className="admin-flash-success">{message}</p> : null}
         {error ? <p className="error">{error}</p> : null}
@@ -175,10 +177,12 @@ function RegisteredUsersPage() {
                   return (
                     <tr key={uid}>
                       <td>{row.fullName || "—"}</td>
-                      <td>{row.phoneNumber || "—"}</td>
-                      <td className="mono">{uid}</td>
-                      <td>{formatDate(row.createdAt)}</td>
-                      <td className="row-inline" style={{ gap: 8 }}>
+                      <td className="admin-tabular-nums">{row.phoneNumber || "—"}</td>
+                      <td className="mono admin-table-cell-uid" title={uid}>
+                        {uid}
+                      </td>
+                      <td className="admin-table-nowrap">{formatDate(row.createdAt)}</td>
+                      <td className="admin-table-actions">
                         <button
                           type="button"
                           className="btn btn-outline"

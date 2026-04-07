@@ -99,8 +99,8 @@ function BidsPage() {
       </header>
 
       <section className="card">
-        <div className="row-inline" style={{ justifyContent: "space-between", marginBottom: 10 }}>
-          <label className="ig-field" style={{ maxWidth: 420, margin: 0 }}>
+        <div className="admin-page-toolbar">
+          <label className="ig-field">
             <span className="ig-field-label">Search</span>
             <input
               className="ig-input"
@@ -110,7 +110,7 @@ function BidsPage() {
               placeholder="Search by project, homeowner, phone, or status"
             />
           </label>
-          <p className="muted small" style={{ margin: 0 }}>
+          <p className="muted small admin-toolbar-stat">
             Total: {projects.length} · Showing: {filtered.length}
           </p>
         </div>
@@ -139,17 +139,19 @@ function BidsPage() {
                   <tr key={p.id}>
                     <td>
                       <strong>{p.projectTitle || "—"}</strong>
-                      <div className="muted small mono">{p.id}</div>
+                      <div className="muted small mono admin-table-cell-uid admin-subline-id" title={p.id}>
+                        {p.id}
+                      </div>
                     </td>
                     <td>
                       <div>{p.homeownerName || "—"}</div>
                       <div className="muted small">{p.homeownerPhone || "—"}</div>
                     </td>
-                    <td>PKR {formatPkr(p.estimatedAmount)}</td>
-                    <td>PKR {formatPkr(p.acceptedAmount)}</td>
+                    <td className="admin-tabular-nums admin-table-nowrap">PKR {formatPkr(p.estimatedAmount)}</td>
+                    <td className="admin-tabular-nums admin-table-nowrap">PKR {formatPkr(p.acceptedAmount)}</td>
                     <td>{p.status || "Live"}</td>
-                    <td>{formatDate(p.createdAt)}</td>
-                    <td>
+                    <td className="admin-table-nowrap">{formatDate(p.createdAt)}</td>
+                    <td className="admin-table-actions">
                       <button type="button" className="btn btn-outline" onClick={() => openDetails(p)}>
                         View
                       </button>

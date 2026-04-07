@@ -45,8 +45,15 @@ Future<String?> resolveTenDigitPhoneForUser(User user) async {
   }
 }
 
-/// Firebase may omit [User.email] briefly; providerData / Firestore can recover it.
+/// Email for [EmailAuthProvider] / re-auth. Prefers **password** provider
+/// (synthetic email) when [User.email] is a Google/Apple address.
 String? resolveAuthEmailForPasswordProvider(User user) {
+  for (final p in user.providerData) {
+    if (p.providerId == 'password') {
+      final e = p.email?.trim();
+      if (e != null && e.isNotEmpty) return e;
+    }
+  }
   final direct = user.email?.trim();
   if (direct != null && direct.isNotEmpty) return direct;
   for (final p in user.providerData) {

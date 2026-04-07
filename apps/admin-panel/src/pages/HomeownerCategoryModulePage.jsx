@@ -3803,7 +3803,8 @@ function HomeownerCategoryModulePage() {
               </>
             ) : mainCategoryId === "space_designer" || mainCategoryId === "ceilings" ? (
               <>
-                <div className="row-spread">
+                <section className="card admin-room-picker-card">
+                  <div className="row-spread">
                   <div>
                     <h3 className="gate-style-title">
                       {mainCategoryId === "ceilings" ? "Ceiling room" : "Room"}
@@ -3927,6 +3928,7 @@ function HomeownerCategoryModulePage() {
                     );
                   })}
                 </div>
+                </section>
 
                 {activePickerRoom ? (
               <section className="uploader-card">

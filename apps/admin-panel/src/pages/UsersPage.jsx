@@ -99,63 +99,70 @@ function UsersPage() {
       </header>
 
       <section className="card">
-        <p className="muted small" style={{ marginTop: 0 }}>
-          Total admin accounts: {adminsCount}
-        </p>
-        {!isProjectOwner ? (
-          <p className="muted small">
-            Only UID <code>{PROJECT_OWNER_UID}</code> can create/remove admin accounts.
-          </p>
-        ) : null}
+        <div className="admin-meta-lines">
+          <p className="muted small">Total admin accounts: {adminsCount}</p>
+          {!isProjectOwner ? (
+            <p className="muted small">
+              Only UID <code>{PROJECT_OWNER_UID}</code> can create/remove admin accounts.
+            </p>
+          ) : null}
+        </div>
         {message ? <p className="admin-flash-success">{message}</p> : null}
         {error ? <p className="error">{error}</p> : null}
 
-        <form className="row-inline" onSubmit={onCreateAdmin} style={{ gap: 12, alignItems: "end" }}>
-          <label className="ig-field" style={{ minWidth: 220 }}>
-            <span className="ig-field-label">Full Name</span>
-            <input
-              className="ig-input"
-              value={form.fullName}
-              onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
-              disabled={!isProjectOwner || saving}
-            />
-          </label>
-          <label className="ig-field" style={{ minWidth: 240 }}>
-            <span className="ig-field-label">Email</span>
-            <input
-              className="ig-input"
-              type="email"
-              value={form.email}
-              onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-              disabled={!isProjectOwner || saving}
-            />
-          </label>
-          <label className="ig-field" style={{ minWidth: 180 }}>
-            <span className="ig-field-label">Password</span>
-            <input
-              className="ig-input"
-              type="password"
-              value={form.password}
-              onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-              disabled={!isProjectOwner || saving}
-            />
-          </label>
-          <label className="ig-field" style={{ minWidth: 160 }}>
-            <span className="ig-field-label">Role</span>
-            <select
-              className="ig-input"
-              value={form.role}
-              onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-              disabled={!isProjectOwner || saving}
-            >
-              <option value="admin">Admin</option>
-              <option value="super_admin">Super Admin</option>
-              <option value="support">Support</option>
-            </select>
-          </label>
-          <button type="submit" className="btn btn-accent" disabled={!isProjectOwner || saving}>
-            {saving ? "Creating..." : "Create Admin"}
-          </button>
+        <form className="admin-form-panel" onSubmit={onCreateAdmin}>
+          <div className="admin-form-panel-grid">
+            <label className="ig-field">
+              <span className="ig-field-label">Full Name</span>
+              <input
+                className="ig-input"
+                value={form.fullName}
+                onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
+                disabled={!isProjectOwner || saving}
+                autoComplete="name"
+              />
+            </label>
+            <label className="ig-field">
+              <span className="ig-field-label">Email</span>
+              <input
+                className="ig-input"
+                type="email"
+                value={form.email}
+                onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
+                disabled={!isProjectOwner || saving}
+                autoComplete="email"
+              />
+            </label>
+            <label className="ig-field">
+              <span className="ig-field-label">Password</span>
+              <input
+                className="ig-input"
+                type="password"
+                value={form.password}
+                onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
+                disabled={!isProjectOwner || saving}
+                autoComplete="new-password"
+              />
+            </label>
+            <label className="ig-field">
+              <span className="ig-field-label">Role</span>
+              <select
+                className="ig-input"
+                value={form.role}
+                onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
+                disabled={!isProjectOwner || saving}
+              >
+                <option value="admin">Admin</option>
+                <option value="super_admin">Super Admin</option>
+                <option value="support">Support</option>
+              </select>
+            </label>
+          </div>
+          <div className="admin-form-panel-actions">
+            <button type="submit" className="btn btn-accent" disabled={!isProjectOwner || saving}>
+              {saving ? "Creating..." : "Create Admin"}
+            </button>
+          </div>
         </form>
 
         {loading ? <p className="muted">Loading admin accounts...</p> : null}
@@ -179,10 +186,12 @@ function UsersPage() {
                   <tr key={row.uid}>
                     <td>{row.fullName || "—"}</td>
                     <td>{row.email || "—"}</td>
-                    <td className="mono">{row.uid}</td>
+                    <td className="mono admin-table-cell-uid" title={row.uid}>
+                      {row.uid}
+                    </td>
                     <td>{row.role || "admin"}</td>
-                    <td>{formatDate(row.createdAt)}</td>
-                    <td>
+                    <td className="admin-table-nowrap">{formatDate(row.createdAt)}</td>
+                    <td className="admin-table-actions">
                       <button
                         type="button"
                         className="btn btn-danger"
