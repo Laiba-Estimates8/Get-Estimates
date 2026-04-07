@@ -1,9 +1,9 @@
 import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/phone_signup_profile_sync.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -43,6 +43,8 @@ class _LoginSignupPageFiveOtpVerificationState
   bool _isResetFlow = false;
   bool _isSocialSignupFlow = false;
   bool _routeArgsRead = false;
+  /// Carried from phone step so name survives app restart during OTP.
+  String _routeFullName = '';
 
   @override
   void didChangeDependencies() {
@@ -56,8 +58,17 @@ class _LoginSignupPageFiveOtpVerificationState
       final flow = (args['flow'] as String?) ?? '';
       _isResetFlow = flow == 'reset-password';
       _isSocialSignupFlow = flow == 'social-signup';
+      final fn = args['fullName'];
+      if (fn is String) {
+        _routeFullName = fn.trim();
+      }
     }
     _startResendTimer();
+  }
+
+  String _resolvedSignupFullName() {
+    if (_routeFullName.isNotEmpty) return _routeFullName;
+    return SignUpFlow.instance.fullName?.trim() ?? '';
   }
 
   @override
@@ -113,6 +124,9 @@ class _LoginSignupPageFiveOtpVerificationState
 
   /// Google/Apple signup: link phone to the existing user. Phone-only: sign in.
   Future<void> _applyPhoneCredential(PhoneAuthCredential credential) async {
+    final signupName = _resolvedSignupFullName();
+    final nameArg = signupName.isNotEmpty ? signupName : null;
+
     if (_isSocialSignupFlow) {
       final user = FirebaseAuth.instance.currentUser;
       if (user == null) {
@@ -124,15 +138,23 @@ class _LoginSignupPageFiveOtpVerificationState
       await user.linkWithCredential(credential);
       final phone = _phoneNumber;
       if (phone.isNotEmpty) {
-        await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
-          'phoneNumber': phone,
-          'phone': phone,
-          'role': SignUpFlow.instance.selectedRole?.name ?? 'homeOwner',
-          'updatedAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+        final u = FirebaseAuth.instance.currentUser ?? user;
+        await mergeUserDocAfterPhoneSignIn(
+          user: u,
+          phoneNumber: phone,
+          fullNameFromSignup: nameArg,
+        );
       }
     } else {
       await FirebaseAuth.instance.signInWithCredential(credential);
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null && _phoneNumber.isNotEmpty) {
+        await mergeUserDocAfterPhoneSignIn(
+          user: user,
+          phoneNumber: _phoneNumber,
+          fullNameFromSignup: nameArg,
+        );
+      }
     }
   }
 

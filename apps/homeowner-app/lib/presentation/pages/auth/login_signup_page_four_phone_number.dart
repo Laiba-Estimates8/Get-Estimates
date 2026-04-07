@@ -1,7 +1,7 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/phone_signup_profile_sync.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -63,28 +63,39 @@ class _LoginSignupPageFourPhoneNumberState
           // Android instant/auto verification
           if (!mounted) return;
           try {
+            final signupName = SignUpFlow.instance.fullName?.trim() ?? '';
+            final nameArg = signupName.isNotEmpty ? signupName : null;
             if (_flowKind == 'social-signup') {
               final user = FirebaseAuth.instance.currentUser;
               if (user != null) {
                 await user.linkWithCredential(credential);
-                await FirebaseFirestore.instance
-                    .collection('users')
-                    .doc(user.uid)
-                    .set(
-                  {
-                    'phoneNumber': phoneNumber,
-                    'phone': phoneNumber,
-                    'role':
-                        SignUpFlow.instance.selectedRole?.name ?? 'homeOwner',
-                    'updatedAt': FieldValue.serverTimestamp(),
-                  },
-                  SetOptions(merge: true),
+                final u = FirebaseAuth.instance.currentUser ?? user;
+                await mergeUserDocAfterPhoneSignIn(
+                  user: u,
+                  phoneNumber: phoneNumber,
+                  fullNameFromSignup: nameArg,
                 );
               } else {
                 await FirebaseAuth.instance.signInWithCredential(credential);
+                final u = FirebaseAuth.instance.currentUser;
+                if (u != null) {
+                  await mergeUserDocAfterPhoneSignIn(
+                    user: u,
+                    phoneNumber: phoneNumber,
+                    fullNameFromSignup: nameArg,
+                  );
+                }
               }
             } else {
               await FirebaseAuth.instance.signInWithCredential(credential);
+              final u = FirebaseAuth.instance.currentUser;
+              if (u != null) {
+                await mergeUserDocAfterPhoneSignIn(
+                  user: u,
+                  phoneNumber: phoneNumber,
+                  fullNameFromSignup: nameArg,
+                );
+              }
             }
             if (!mounted) return;
             setState(() => _isLoading = false);
@@ -111,6 +122,7 @@ class _LoginSignupPageFourPhoneNumberState
               'verificationId': verificationId,
               'phoneNumber': phoneNumber,
               if (_flowKind.isNotEmpty) 'flow': _flowKind,
+              'fullName': SignUpFlow.instance.fullName ?? '',
             },
           );
         },

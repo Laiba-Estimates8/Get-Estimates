@@ -293,19 +293,21 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
         if (snapshot.hasData && snapshot.data!.exists) {
           final userData = snapshot.data!.data() as Map<String, dynamic>?;
           if (userData != null) {
-            name = userData['fullName'] ??
+            final fn = userData['fullName'] ??
                 userData['name'] ??
-                userData['firstName'] ??
-                'User';
+                userData['firstName'];
+            name = fn?.toString().trim() ?? '';
             phoneNumber = userData['phoneNumber'] ??
                 userData['phone'] ??
                 FirebaseAuth.instance.currentUser?.phoneNumber ??
                 '+00 000 0000000';
           }
-        } else if (FirebaseAuth.instance.currentUser?.displayName != null &&
-            FirebaseAuth.instance.currentUser!.displayName!.isNotEmpty) {
-          name = FirebaseAuth.instance.currentUser!.displayName!;
         }
+        if (name.isEmpty) {
+          final dn = FirebaseAuth.instance.currentUser?.displayName?.trim();
+          if (dn != null && dn.isNotEmpty) name = dn;
+        }
+        if (name.isEmpty) name = 'User';
         
         if (phoneNumber == '+00 000 0000000' && FirebaseAuth.instance.currentUser?.phoneNumber != null) {
             phoneNumber = FirebaseAuth.instance.currentUser!.phoneNumber!;
