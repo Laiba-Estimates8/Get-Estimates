@@ -1,0 +1,209 @@
+================================================================================
+HOMEOWNER APP — Categories, Subcategories & Tags (by main category)
+================================================================================
+Read top to bottom: each MAIN CATEGORY block lists its subcategories, then every
+tag group that applies to that area so newcomers see the full picture in one place.
+
+Source: lib/core/home_owner/home_owner_category_map.dart,
+        lib/presentation/pages/roles/home_owner_inspiration_gallery_page.dart
+Optional Firestore config: app_config/home_owner_categories
+
+
+================================================================================
+▼ MAIN CATEGORY: doors_gate  |  Label: "Doors & Gate"  (gallery filter: "Doors & Gates")
+================================================================================
+
+  Subcategories (pick one type of door/gate)
+  -----------------------------------------
+    main_gate         → Main Gate
+    entrance_door     → Entrance Door
+    room_door         → Room Door
+
+  Tags used with this category (inspiration gallery / products)
+  -------------------------------------------------------------
+    • Front elevation (labels): Italian, Spanish, Victorian, Straight
+    • Style (labels): Modern, Traditional, Classic, Luxury
+
+    These same two groups apply to Main Gate, Entrance Door, and Room Door flows
+    in the backend tag taxonomy (mainGate / entranceDoor / roomDoor).
+
+  Structured tokens (for matching in code; often hidden from chip UI)
+  --------------------------------------------------------------------
+    safety_fe:{id}       examples: safety_fe:front_italian, safety_fe:front_spanish,
+                                    safety_fe:front_victorian, safety_fe:front_straight
+    safety_style:{id}      examples: safety_style:style_modern, safety_style:style_luxury
+    (Style may also appear as plain text tags like "Modern" for matching.)
+
+
+================================================================================
+▼ MAIN CATEGORY: windows  |  Label: "Windows"
+================================================================================
+
+  Subcategories (window type)
+  ---------------------------
+    sliding_window       → Sliding
+    open_hinged_window   → Open Hinged
+    fixed_window         → Fixed
+
+  Tags used with this category
+  -----------------------------
+    Material / product type (common filters): UPVC, Aluminum
+
+    When material is UPVC — tag values include:
+      • materialType: UPVC
+      • materialOrigin: Belgium (Decqunike), German (Veka), Turkey (Wintech),
+                        China, Pakistan
+      • windowType: Sliding, Open Hinged, Fixed  (same as subcategory labels)
+      • mesh: Yes, No
+      • glazing: Single Glaze, Double Glaze
+      • frameWidth: 60mm, 70mm, 80mm
+      • frameColor: White, Black, Grey, Wooden
+      • glassType: Non Tampered, Tampered
+      • glassColor: White, Black, Grey, Wooden
+      • glassThickness: 60mm, 50mm, 40mm
+
+    When material is Aluminum — same window/mesh/glazing/frame/glass fields as UPVC,
+    plus:
+      • materialType: Aluminum
+      • company: Chawla, Prime, PAK - Alco, Alcon, Metallife, Metallex, Premium,
+                 PAK - Altech
+      • gauge: 0.9mm, 1.2mm, 1.6mm, 2.0mm
+
+  Structured tokens
+  -----------------
+    window_type:{subCategoryId}   examples: window_type:sliding_window,
+                                            window_type:open_hinged_window,
+                                            window_type:fixed_window
+
+
+================================================================================
+▼ MAIN CATEGORY: safety_grills  |  Label: "Safety Grills"
+================================================================================
+
+  Subcategories (gallery filter combines both kinds in one list)
+  --------------------------------------------------------------
+    Front elevation (ids / labels):
+      front_italian      → Italian
+      front_spanish      → Spanish
+      front_victorian    → Victorian
+      front_straight     → Straight
+
+    Style (ids / labels):
+      style_modern         → Modern
+      style_traditional    → Traditional
+      style_classic        → Classic
+      style_luxury         → Luxury
+
+  Tags used with this category
+  ----------------------------
+    • frontElevation: Italian, Spanish, Victorian, Straight
+    • style: Modern, Traditional, Classic, Luxury
+
+  Structured tokens
+  -----------------
+    safety_fe:{id}         same front_* ids as above
+    safety_style:{id}      same style_* ids as above
+
+
+================================================================================
+▼ MAIN CATEGORY: wardrobe_panels  |  Label: "Wardrobe & Panels"
+================================================================================
+
+  Subcategories
+  -------------
+    kitchen_wardrobe    → Kitchen Wardrobe
+    clothing_wardrobe   → Clothing Wardrobe
+    aluminum_panel      → Aluminum Panel
+
+  Tags used with this category
+  ----------------------------
+    • Subcategory names as labels: Kitchen Wardrobe, Clothing Wardrobe, Aluminum Panel
+    • styles: Modern, Traditional, Classic, Luxury
+
+  Structured tokens
+  -----------------
+    wardrobe_subcat:{id}     examples: wardrobe_subcat:kitchen_wardrobe,
+                                       wardrobe_subcat:clothing_wardrobe,
+                                       wardrobe_subcat:aluminum_panel
+    wardrobe_flow:{flowKind} examples: wardrobe_flow:kitchenWardrobe,
+                                       wardrobe_flow:clothingWardrobe
+
+
+================================================================================
+▼ MAIN CATEGORY: space_designer  |  Label: "Space Designer"
+================================================================================
+
+  Subcategories (formal)
+  ------------------------
+    space_designer  → Space Designer
+
+  Room types (same ids as Ceilings; used as tiles / flow labels — e.g. Kitchen,
+  Living Room, Bedroom, Home Office, Bathroom, Dining Room, Study Room, Restaurant,
+  Gaming Room, Office, Attic, Toilet)
+    Labels can be overridden from Firestore: subCategories.space_designer.
+
+  Tags used with this category
+  ----------------------------
+    • Room name as plain tag when routing by flow (e.g. flow label text)
+    • Any custom tags on gallery items that do not use ":"
+
+  Structured tokens
+  -----------------
+    space_room:{roomId}    links items to a Space Designer room id
+
+
+================================================================================
+▼ MAIN CATEGORY: ceilings  |  Label: "Ceilings"
+================================================================================
+
+  Subcategories (room / space type — same ids as Space Designer rooms)
+  --------------------------------------------------------------------
+    kitchen       → Kitchen
+    living_room   → Living Room
+    bedroom       → Bedroom
+    home_office   → Home Office
+    bathroom      → Bathroom
+    dining_room   → Dining Room
+    study_room    → Study Room
+    restaurant    → Restaurant
+    gaming_room   → Gaming Room
+    office        → Office
+    attic         → Attic
+    toilet        → Toilet
+
+  Tags used with this category
+  ----------------------------
+    • Room label text (e.g. "Kitchen") for filtering by ceiling design context
+    • Other free-form tags on documents without ":"
+
+  Structured tokens
+  -----------------
+    ceiling_room:{subCategoryId}   examples: ceiling_room:kitchen, ceiling_room:bedroom
+
+
+================================================================================
+HOW TAGS ARE STORED (all categories)
+================================================================================
+  Firestore inspiration_gallery documents may include:
+    tags (array), tag (single), category, subCategory, categoryId, subCategoryId
+
+  The app merges those into one list for filtering. Product detail chips only show
+  tag strings that do NOT contain ":" (structured tokens stay for logic only).
+
+  Default tag vocabularies are also in Firestore document app_config/home_owner_categories
+  under inspiration_gallery_tags (seeded from the app). Admins may add extra tags under
+  admin_tag_management.customTags without changing app code — see docs/admin-tags-backend.md
+
+
+================================================================================
+REFERENCE FILES
+================================================================================
+  lib/core/home_owner/home_owner_category_map.dart
+  lib/core/home_owner/aluminum_company_options.dart
+  lib/presentation/pages/roles/home_owner_inspiration_gallery_page.dart
+  lib/data/services/home_owner_category_backend_service.dart
+  docs/admin-tags-backend.md
+
+================================================================================
+End of document
+================================================================================

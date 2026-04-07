@@ -9,13 +9,66 @@ bool isFirestoreDataImageUri(String s) {
   return t.startsWith('data:image/') && t.contains('base64,');
 }
 
-/// Prefer Firestore `imageCode`, then `imageUrl` (may be data URI or https).
+/// Prefer Firestore `imageCode`, then common URL fields (https or data URI).
 String? resolveFirestoreImageUri(Map<String, dynamic>? data) {
   if (data == null) return null;
   final code = (data['imageCode'] ?? '').toString().trim();
   if (code.isNotEmpty) return code;
-  final url = (data['imageUrl'] ?? '').toString().trim();
-  if (url.isNotEmpty) return url;
+  for (final key in [
+    'imageUrl',
+    'photoUrl',
+    'thumbnailUrl',
+    'url',
+    'image',
+    'src',
+    'previewUrl',
+  ]) {
+    final v = (data[key] ?? '').toString().trim();
+    if (v.isNotEmpty) return v;
+  }
+  return null;
+}
+
+bool _isNetworkImageRef(String v) {
+  final t = v.trim();
+  return t.startsWith('http://') ||
+      t.startsWith('https://') ||
+      t.startsWith('//');
+}
+
+/// Full-size image URL only (Firebase Storage / CDN). Skips `imageCode` so the
+/// grid can load a small preview first and fetch the large file separately.
+String? resolveGalleryFullImageUrl(Map<String, dynamic>? data) {
+  if (data == null) return null;
+  for (final key in [
+    'imageUrl',
+    'photoUrl',
+    'url',
+    'image',
+    'src',
+    'imageURL',
+  ]) {
+    final v = (data[key] ?? '').toString().trim();
+    if (v.isNotEmpty && _isNetworkImageRef(v)) return v;
+  }
+  return null;
+}
+
+/// Low-res preview: embedded `imageCode` (data URI) or explicit thumbnail fields.
+String? resolveGalleryPreviewUri(Map<String, dynamic>? data) {
+  if (data == null) return null;
+  final code = (data['imageCode'] ?? '').toString().trim();
+  if (code.isNotEmpty && isFirestoreDataImageUri(code)) return code;
+  for (final key in [
+    'thumbnailUrl',
+    'thumbnail',
+    'previewUrl',
+    'preview',
+    'thumbUrl',
+  ]) {
+    final v = (data[key] ?? '').toString().trim();
+    if (v.isNotEmpty && _isNetworkImageRef(v)) return v;
+  }
   return null;
 }
 
@@ -73,9 +126,13 @@ class FirestoreImage extends StatelessWidget {
       fit: fit,
       width: width,
       height: height,
+      headers: const {
+        'Accept': 'image/*',
+      },
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;
-        return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+        return placeholder ??
+            const Center(child: CircularProgressIndicator(strokeWidth: 2));
       },
       errorBuilder: (context, error, stack) => placeholder ??
           ColoredBox(

@@ -21,6 +21,9 @@ class _LoginSignupPageFourPhoneNumberState
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
+  String get _rawPhone =>
+      _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+
   @override
   void dispose() {
     _phoneController.dispose();
@@ -251,6 +254,8 @@ class _LoginSignupPageFourPhoneNumberState
                             borderRadius: BorderRadius.circular(data.sr(6)),
                             onTap: () {
                               FocusScope.of(context).unfocus();
+                              SignUpFlow.instance
+                                  .setSignUpPhoneDigits(_rawPhone);
                               Navigator.of(context).pushReplacementNamed(
                                 AppRouter.loginSignupFiveOtpVerification,
                               );

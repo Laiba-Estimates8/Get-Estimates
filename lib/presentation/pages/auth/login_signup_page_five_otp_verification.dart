@@ -1,7 +1,11 @@
 import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/core/auth/synthetic_auth_email.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -30,6 +34,7 @@ class _LoginSignupPageFiveOtpVerificationState
   );
   int _secondsRemaining = _initialResendSeconds;
   Timer? _resendTimer;
+  bool _registering = false;
 
   @override
   void initState() {
@@ -75,6 +80,113 @@ class _LoginSignupPageFiveOtpVerificationState
     _startResendTimer();
   }
 
+  String _signupErrorMessage(String code) {
+    switch (code) {
+      case 'weak-password':
+        return 'Password is too weak (use at least 6 characters).';
+      case 'invalid-email':
+        return 'Invalid phone number format.';
+      default:
+        return 'Registration failed. Try again.';
+    }
+  }
+
+  Future<void> _completeSignupRegistration() async {
+    final flow = SignUpFlow.instance;
+    final digits = flow.signUpPhoneDigits ?? '';
+    final password = flow.signUpPassword ?? '';
+
+    if (digits.length != 10 || password.length < 6) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Please go back and enter a valid 10-digit phone and password.',
+            ),
+          ),
+        );
+      }
+      return;
+    }
+
+    setState(() => _registering = true);
+    try {
+      final email = syntheticEmailFromTenDigits(digits);
+      if (email.isEmpty) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Invalid phone number.')),
+          );
+        }
+        return;
+      }
+
+      final cred = await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        email: email,
+        password: password,
+      );
+      final u = cred.user;
+      if (u == null) return;
+
+      final name = (flow.fullName?.trim().isNotEmpty ?? false)
+          ? flow.fullName!.trim()
+          : 'User';
+
+      try {
+        await u.updateDisplayName(name);
+      } catch (_) {}
+
+      await FirebaseFirestore.instance.collection('users').doc(u.uid).set({
+        'fullName': name,
+        'name': name,
+        'phoneNumber': '+92$digits',
+        'phone': '+92$digits',
+        'role': flow.selectedRole?.name ?? 'homeOwner',
+        'createdAt': FieldValue.serverTimestamp(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      flow.clearSignUpCredentials();
+
+      final route = switch (flow.selectedRole) {
+        UserRole.fabricator => AppRouter.fabricatorInterface,
+        _ => AppRouter.homeOwnerInterface,
+      };
+
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil(route, (route) => false);
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      if (e.code == 'email-already-in-use') {
+        flow.clearSignUpCredentials();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'This number is already registered. Sign in instead.',
+            ),
+          ),
+        );
+        Navigator.of(context).pushReplacementNamed(
+          AppRouter.loginSignupSixSignIn,
+        );
+      } else {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(_signupErrorMessage(e.code))),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Could not create account. Check connection.'),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _registering = false);
+    }
+  }
+
   void _onOtpChanged(int index, String value) {
     if (value.isNotEmpty && index < _otpLength - 1) {
       _otpFocusNodes[index + 1].requestFocus();
@@ -101,9 +213,10 @@ class _LoginSignupPageFiveOtpVerificationState
         ),
       ),
       builder: (context, data) {
-        final canConfirm = _otpControllers.every(
+        final otpComplete = _otpControllers.every(
           (controller) => controller.text.isNotEmpty,
         );
+        final canConfirm = otpComplete && !_registering;
         final bottomSafeInset = data.bottomOffset;
         final otpBoxSize = data.sr(52).clamp(42.0, 58.0);
         final buttonHeight = data.sy(44).clamp(38.0, 44.0);
@@ -293,7 +406,7 @@ class _LoginSignupPageFiveOtpVerificationState
                       height: buttonHeight,
                       child: DecoratedBox(
                         decoration: BoxDecoration(
-                          color: canConfirm
+                          color: otpComplete
                               ? Colors.white
                               : Colors.white.withValues(alpha: 0.7),
                           borderRadius: BorderRadius.circular(data.sr(8)),
@@ -311,23 +424,29 @@ class _LoginSignupPageFiveOtpVerificationState
                                         AppRouter.changePassword,
                                       );
                                     } else {
-                                      Navigator.of(
-                                        context,
-                                      ).pushReplacementNamed(
-                                        AppRouter.loginSignupSixSignIn,
-                                      );
+                                      _completeSignupRegistration();
                                     }
                                   }
                                 : null,
                             child: Center(
-                              child: Text(
-                                'Confirm',
-                                style: TextStyle(
-                                  color: const Color(0xFF1F242C),
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: data.sp(14).clamp(12.0, 14.0),
-                                ),
-                              ),
+                              child: _registering
+                                  ? SizedBox(
+                                      width: data.sr(22).clamp(18.0, 22.0),
+                                      height: data.sr(22).clamp(18.0, 22.0),
+                                      child: const CircularProgressIndicator(
+                                        color: Color(0xFF1F242C),
+                                        strokeWidth: 2.2,
+                                      ),
+                                    )
+                                  : Text(
+                                      'Confirm',
+                                      style: TextStyle(
+                                        color: const Color(0xFF1F242C),
+                                        fontWeight: FontWeight.w600,
+                                        fontSize:
+                                            data.sp(14).clamp(12.0, 14.0),
+                                      ),
+                                    ),
                             ),
                           ),
                         ),

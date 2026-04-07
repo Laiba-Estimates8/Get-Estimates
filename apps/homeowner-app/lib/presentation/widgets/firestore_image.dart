@@ -9,13 +9,23 @@ bool isFirestoreDataImageUri(String s) {
   return t.startsWith('data:image/') && t.contains('base64,');
 }
 
-/// Prefer Firestore `imageCode`, then `imageUrl` (may be data URI or https).
+/// Prefer Firestore `imageCode`, then common URL fields (https or data URI).
 String? resolveFirestoreImageUri(Map<String, dynamic>? data) {
   if (data == null) return null;
   final code = (data['imageCode'] ?? '').toString().trim();
   if (code.isNotEmpty) return code;
-  final url = (data['imageUrl'] ?? '').toString().trim();
-  if (url.isNotEmpty) return url;
+  for (final key in [
+    'imageUrl',
+    'photoUrl',
+    'thumbnailUrl',
+    'url',
+    'image',
+    'src',
+    'previewUrl',
+  ]) {
+    final v = (data[key] ?? '').toString().trim();
+    if (v.isNotEmpty) return v;
+  }
   return null;
 }
 
@@ -73,9 +83,14 @@ class FirestoreImage extends StatelessWidget {
       fit: fit,
       width: width,
       height: height,
+      // Helps some CDNs / Firebase Storage on mobile.
+      headers: const {
+        'Accept': 'image/*',
+      },
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;
-        return const Center(child: CircularProgressIndicator(strokeWidth: 2));
+        return placeholder ??
+            const Center(child: CircularProgressIndicator(strokeWidth: 2));
       },
       errorBuilder: (context, error, stack) => placeholder ??
           ColoredBox(

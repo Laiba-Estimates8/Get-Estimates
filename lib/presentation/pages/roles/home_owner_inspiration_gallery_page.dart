@@ -3,6 +3,7 @@ import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
+import 'package:app/presentation/widgets/inspiration_gallery_grid_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
@@ -565,7 +566,14 @@ class _HomeOwnerInspirationGalleryPageState
             }
 
             final title = (data['title'] ?? '').toString().trim();
-            final imageUrl = resolveFirestoreImageUri(data) ?? '';
+            final fullNet = resolveGalleryFullImageUrl(data);
+            final preview = resolveGalleryPreviewUri(data);
+            final legacy = resolveFirestoreImageUri(data);
+            final imageUrl = [
+              fullNet,
+              preview,
+              legacy,
+            ].map((e) => e?.trim() ?? '').firstWhere((s) => s.isNotEmpty, orElse: () => '');
             final allTags = _collectAllTags(data);
             final description =
                 (data['description'] ?? '').toString().trim();
@@ -582,7 +590,13 @@ class _HomeOwnerInspirationGalleryPageState
               allTags: allTags,
               displayTags: displayTags,
               description: description,
-              imageUrl: imageUrl,
+              imageUrl: imageUrl.isEmpty ? null : imageUrl,
+              galleryFullImageUrl: (fullNet ?? '').trim().isEmpty
+                  ? null
+                  : (fullNet ?? '').trim(),
+              galleryPreviewUri: (preview ?? '').trim().isEmpty
+                  ? null
+                  : (preview ?? '').trim(),
               category: (data['category'] ?? '').toString().trim(),
               categoryId: (data['categoryId'] ?? '').toString().trim(),
               subCategory: (data['subCategory'] ?? '').toString().trim(),
@@ -1418,7 +1432,9 @@ class _HomeOwnerInspirationGalleryPageState
                     ),
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: data.sx(8)),
-                    child: Row(
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
@@ -1515,6 +1531,7 @@ class _HomeOwnerInspirationGalleryPageState
                           ),
                         ),
                       ],
+                    ),
                     ),
                   ),
                   // Responsive transparent spacer keeps bottom nav pinned
@@ -1712,21 +1729,26 @@ class _GalleryColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: items.length,
-      separatorBuilder: (context, index) => SizedBox(height: data.sy(12)),
-      itemBuilder: (context, index) {
-        final item = items[index];
-        return _GalleryCard(
-          data: data,
-          item: item,
-          isLiked: DesignWishlist.instance.isSaved(item.id),
-          onTap: () => onTapItem(item),
-          onToggleLike: () => onToggleLike(item),
-        );
-      },
+    // Use Column (not shrinkWrap ListView) so each column gets full half-width
+    // on all devices and RTL locales. ListView + Expanded could size to zero width.
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < items.length; i++) ...[
+            if (i > 0) SizedBox(height: data.sy(12)),
+            _GalleryCard(
+              data: data,
+              item: items[i],
+              isLiked: DesignWishlist.instance.isSaved(items[i].id),
+              onTap: () => onTapItem(items[i]),
+              onToggleLike: () => onToggleLike(items[i]),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -1748,6 +1770,10 @@ class _GalleryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final hasTile = (item.galleryFullImageUrl ?? '').trim().isNotEmpty ||
+        (item.galleryPreviewUri ?? '').trim().isNotEmpty ||
+        (item.imageUrl ?? '').trim().isNotEmpty;
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(data.sr(12)),
@@ -1761,12 +1787,23 @@ class _GalleryCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
+            if (hasTile)
               Positioned.fill(
-                child: FirestoreImage(
-                  uri: item.imageUrl,
-                  fit: BoxFit.cover,
-                  placeholder: const ColoredBox(color: Color(0xFFE5E7EB)),
+                child: LayoutBuilder(
+                  builder: (context, constraints) {
+                    final dpr = MediaQuery.devicePixelRatioOf(context);
+                    final memW =
+                        (constraints.maxWidth * dpr).round().clamp(120, 600);
+                    final memH =
+                        (constraints.maxHeight * dpr).round().clamp(120, 900);
+                    return InspirationGalleryGridImage(
+                      previewUri: item.galleryPreviewUri,
+                      fullImageUrl: item.galleryFullImageUrl,
+                      memCacheWidth: memW,
+                      memCacheHeight: memH,
+                      fit: BoxFit.cover,
+                    );
+                  },
                 ),
               )
             else
@@ -1820,6 +1857,8 @@ class _GalleryItemData {
     required this.subCategory,
     required this.subCategoryId,
     this.imageUrl,
+    this.galleryFullImageUrl,
+    this.galleryPreviewUri,
     this.productId = '',
   });
 
@@ -1831,6 +1870,10 @@ class _GalleryItemData {
   final List<String> displayTags;
   final String description;
   final String? imageUrl;
+  /// HTTPS full-resolution Storage URL (not base64).
+  final String? galleryFullImageUrl;
+  /// Data-URI `imageCode` or HTTPS thumbnail for instant / low-bandwidth paint.
+  final String? galleryPreviewUri;
   final String category;
   final String categoryId;
   final String subCategory;

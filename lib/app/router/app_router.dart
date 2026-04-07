@@ -99,6 +99,10 @@ class AppRouter {
   static const homeOwnerEstimates = '/role/home-owner/estimates';
   static const homeOwnerProjects = '/role/home-owner/projects';
   static const homeOwnerProfile = '/role/home-owner/profile';
+
+  /// [arguments] key when pushing profile via bottom nav ([pushReplacementNamed])
+  /// so the back button can restore the previous main tab or screen.
+  static const String homeOwnerProfilePopRouteKey = 'profilePopRoute';
   static const homeOwnerEditProfile = '/role/home-owner/profile/edit';
   static const homeOwnerHelp = '/role/home-owner/help';
   static const homeOwnerLiveChat = '/role/home-owner/help/live-chat';

@@ -1418,13 +1418,15 @@ class _HomeOwnerInspirationGalleryPageState
                     ),
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: data.sx(8)),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _GalleryColumn(
-                            data: data,
-                            items: leftColumn,
+                    child: Directionality(
+                      textDirection: TextDirection.ltr,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _GalleryColumn(
+                              data: data,
+                              items: leftColumn,
                             onTapItem: (item) =>
                                 Navigator.of(context).pushNamed(
                                   AppRouter.homeOwnerInspirationProductDetails,
@@ -1515,6 +1517,7 @@ class _HomeOwnerInspirationGalleryPageState
                           ),
                         ),
                       ],
+                    ),
                     ),
                   ),
                   // Responsive transparent spacer keeps bottom nav pinned
@@ -1712,21 +1715,26 @@ class _GalleryColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListView.separated(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: items.length,
-      separatorBuilder: (context, index) => SizedBox(height: data.sy(12)),
-      itemBuilder: (context, index) {
-        final item = items[index];
-        return _GalleryCard(
-          data: data,
-          item: item,
-          isLiked: DesignWishlist.instance.isSaved(item.id),
-          onTap: () => onTapItem(item),
-          onToggleLike: () => onToggleLike(item),
-        );
-      },
+    // Use Column (not shrinkWrap ListView) so each column gets full half-width
+    // on all devices and RTL locales. ListView + Expanded could size to zero width.
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          for (int i = 0; i < items.length; i++) ...[
+            if (i > 0) SizedBox(height: data.sy(12)),
+            _GalleryCard(
+              data: data,
+              item: items[i],
+              isLiked: DesignWishlist.instance.isSaved(items[i].id),
+              onTap: () => onTapItem(items[i]),
+              onToggleLike: () => onToggleLike(items[i]),
+            ),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -1761,7 +1769,7 @@ class _GalleryCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (item.imageUrl != null && item.imageUrl!.isNotEmpty)
+            if ((item.imageUrl ?? '').trim().isNotEmpty)
               Positioned.fill(
                 child: FirestoreImage(
                   uri: item.imageUrl,

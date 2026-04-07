@@ -103,9 +103,21 @@ class HomeOwnerBottomNav extends StatelessWidget {
             label: 'Profile',
             svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
             active: !disableActiveState && activeTab == HomeOwnerNavTab.profile,
-            onTap: () => Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.homeOwnerProfile),
+            onTap: () {
+              final prev = ModalRoute.of(context)?.settings.name;
+              final returnTo =
+                  (prev != null &&
+                          prev.isNotEmpty &&
+                          prev != AppRouter.homeOwnerProfile)
+                      ? prev
+                      : AppRouter.homeOwnerInterface;
+              Navigator.of(context).pushReplacementNamed(
+                AppRouter.homeOwnerProfile,
+                arguments: {
+                  AppRouter.homeOwnerProfilePopRouteKey: returnTo,
+                },
+              );
+            },
           ),
         ],
       ),

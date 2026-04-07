@@ -42,6 +42,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
   @override
   void initState() {
     super.initState();
+    SignUpFlow.instance.clearSignUpCredentials();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkQuickSignIn();
     });

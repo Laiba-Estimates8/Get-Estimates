@@ -1,6 +1,7 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/auth/biometric_auth_service.dart';
+import 'package:app/core/auth/synthetic_auth_email.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -67,10 +68,19 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) return;
 
-    final phone = currentUser.email
-            ?.replaceAll('@getestimates.app', '')
-            .replaceFirst('92', '') ??
-        '';
+    final phone = await resolveTenDigitPhoneForUser(currentUser);
+    if (!mounted) return;
+    if (phone == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Could not read your phone for Quick Sign-In. Sign out and sign in again, then retry.',
+          ),
+          backgroundColor: Color(0xFFD9534F),
+        ),
+      );
+      return;
+    }
 
     final password = await showDialog<String>(
       context: context,
@@ -102,9 +112,36 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     }
   }
 
+  void _onProfileBackPressed(BuildContext context) {
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+      return;
+    }
+    var target = AppRouter.homeOwnerInterface;
+    final args = ModalRoute.of(context)?.settings.arguments;
+    if (args is Map) {
+      final r = args[AppRouter.homeOwnerProfilePopRouteKey];
+      if (r is String &&
+          r.isNotEmpty &&
+          r != AppRouter.homeOwnerProfile) {
+        target = r;
+      }
+    }
+    nav.pushReplacementNamed(target);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ResponsivePage(
+    final canPop = Navigator.of(context).canPop();
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _onProfileBackPressed(context);
+        }
+      },
+      child: ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
       statusBarForegroundColor: Colors.white,
@@ -188,6 +225,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
           ],
         );
       },
+    ),
     );
   }
 
@@ -197,7 +235,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
       child: Row(
         children: [
           InkWell(
-            onTap: () => Navigator.of(context).maybePop(),
+            onTap: () => _onProfileBackPressed(context),
             borderRadius: BorderRadius.circular(data.sr(10)),
             child: Container(
               width: data.sr(27).clamp(24.0, 27.0),
@@ -677,9 +715,8 @@ class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
       return;
     }
 
-    final user = FirebaseAuth.instance.currentUser;
-    final email = user?.email;
-    if (user == null || email == null || email.isEmpty) {
+    var user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
       setState(() => _error = 'Unable to verify account. Sign in again.');
       return;
     }
@@ -690,6 +727,28 @@ class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
     });
 
     try {
+      await user.reload();
+      user = FirebaseAuth.instance.currentUser;
+      if (user == null) {
+        if (!mounted) return;
+        setState(() {
+          _loading = false;
+          _error = 'Unable to verify account. Sign in again.';
+        });
+        return;
+      }
+
+      var email = resolveAuthEmailForPasswordProvider(user);
+      email ??= await fetchSyntheticEmailFromUserFirestore(user.uid);
+      if (email == null || email.isEmpty) {
+        if (!mounted) return;
+        setState(() {
+          _loading = false;
+          _error = 'Unable to verify account. Sign in again.';
+        });
+        return;
+      }
+
       final cred = EmailAuthProvider.credential(email: email, password: pwd);
       await user.reauthenticateWithCredential(cred);
       if (!mounted) return;
