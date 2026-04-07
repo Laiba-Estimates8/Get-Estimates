@@ -44,8 +44,9 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            // R8 keeps size down; resource shrink can break sideload installs ("invalid package").
             isMinifyEnabled = true
-            isShrinkResources = true
+            isShrinkResources = false
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
@@ -55,8 +56,10 @@ android {
 
     packaging {
         jniLibs {
-            useLegacyPackaging = false
-            // Drop x86 / x86_64 so the universal APK is phone-only and smaller.
+            // Uncompressed native libs in the APK — required on many devices (API < 23 and
+            // several OEM installers) or PackageManager reports "invalid package" / corrupt.
+            useLegacyPackaging = true
+            // Phone-only ABIs (smaller APK; x86 is for emulators only).
             excludes += listOf("**/x86/**", "**/x86_64/**")
         }
     }
