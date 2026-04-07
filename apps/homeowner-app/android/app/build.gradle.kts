@@ -32,6 +32,11 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+
+        // Single universal APK: real devices only (smaller than including x86/x86_64).
+        ndk {
+            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+        }
     }
 
     buildTypes {
@@ -39,16 +44,40 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro",
+            )
         }
     }
 
     packaging {
         jniLibs {
             useLegacyPackaging = false
+            // Drop x86 / x86_64 so the universal APK is phone-only and smaller.
+            excludes += listOf("**/x86/**", "**/x86_64/**")
         }
     }
 }
 
 flutter {
     source = "../.."
+}
+
+// Flutter writes release APKs under <project>/build/app/outputs/flutter-apk/ (not android/app/build).
+val flutterApkOutputDir =
+    rootProject.projectDir.resolve("../build/app/outputs/flutter-apk").normalize()
+
+tasks.register<Copy>("copyUniversalReleaseApk") {
+    group = "build"
+    description =
+        "After `flutter build apk --release`, copies app-release.apk to Get Estimates-universal.apk"
+    onlyIf { flutterApkOutputDir.resolve("app-release.apk").isFile }
+    from(flutterApkOutputDir)
+    include("app-release.apk")
+    rename { "Get Estimates-universal.apk" }
+    into(flutterApkOutputDir)
+    duplicatesStrategy = DuplicatesStrategy.INCLUDE
 }
