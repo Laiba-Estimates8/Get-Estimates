@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
+import 'package:app/core/home_owner/saved_estimate_navigation.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
@@ -19,38 +20,6 @@ class HomeOwnerInterfacePage extends StatelessWidget {
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
-  static const _homeEstimates = [
-    _EstimateItemData(
-      designId: 'residential-project',
-      title: 'Residential Project',
-      dateText: 'Jan 15, 2024',
-    ),
-    _EstimateItemData(
-      designId: 'villa-windows',
-      title: 'Villa Windows',
-      dateText: 'Jan 15, 2024',
-    ),
-    _EstimateItemData(
-      designId: 'office-renovation',
-      title: 'Office Renovation',
-      dateText: 'Jan 20, 2024',
-    ),
-    _EstimateItemData(
-      designId: 'park-landscaping',
-      title: 'Park Landscaping',
-      dateText: 'Jan 22, 2024',
-    ),
-    _EstimateItemData(
-      designId: 'shopping-mall',
-      title: 'Shopping Mall',
-      dateText: 'Jan 25, 2024',
-    ),
-    _EstimateItemData(
-      designId: 'commercial-building',
-      title: 'Commercial Building',
-      dateText: 'Jan 15, 2024',
-    ),
-  ];
 
   Future<void> _navigateFromQuickTab(BuildContext context, int index) async {
     if (index == 0) {
@@ -138,44 +107,7 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                             ),
                           ),
                           SizedBox(height: data.sy(14)),
-                          Row(
-                            children: [
-                              Text(
-                                'My Estimates',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: data.sp(18).clamp(14.0, 18.0),
-                                  color: const Color(0xFF101010),
-                                ),
-                              ),
-                              const Spacer(),
-                              Text(
-                                '6 Folders',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w400,
-                                  fontSize: data.sp(11).clamp(9.0, 11.0),
-                                  color: const Color(0xFF6B6B6B),
-                                ),
-                              ),
-                            ],
-                          ),
-                          SizedBox(height: data.sy(8)),
-                          ListView.separated(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: _homeEstimates.length,
-                            separatorBuilder: (context, index) =>
-                                SizedBox(height: data.sy(10).clamp(8.0, 14.0)),
-                            itemBuilder: (context, index) {
-                              final item = _homeEstimates[index];
-                              return _EstimateListTile(
-                                data: data,
-                                designId: item.designId,
-                                title: item.title,
-                                dateText: item.dateText,
-                              );
-                            },
-                          ),
+                          _HomeSavedEstimatesSection(data: data),
                         ],
                       ),
                     ),
@@ -1542,18 +1474,180 @@ class _CarouselCardItemState extends State<_CarouselCardItem>
   }
 }
 
+class _HomeSavedEstimatesSection extends StatelessWidget {
+  const _HomeSavedEstimatesSection({required this.data});
+
+  final ResponsivePageData data;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<User?>(
+      stream: FirebaseAuth.instance.authStateChanges(),
+      builder: (context, authSnap) {
+        final uid = authSnap.data?.uid;
+        if (uid == null) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Text(
+                    'My Estimates',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: data.sp(18).clamp(14.0, 18.0),
+                      color: const Color(0xFF101010),
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: data.sy(8)),
+              Text(
+                'Sign in to see your saved estimates here.',
+                style: TextStyle(
+                  fontWeight: FontWeight.w400,
+                  fontSize: data.sp(12).clamp(11.0, 12.0),
+                  color: const Color(0xFF6B6B6B),
+                ),
+              ),
+            ],
+          );
+        }
+
+        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance
+              .collection('saved_estimates')
+              .where('userId', isEqualTo: uid)
+              .snapshots(),
+          builder: (context, snap) {
+            if (snap.connectionState == ConnectionState.waiting) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Text(
+                        'My Estimates',
+                        style: TextStyle(
+                          fontWeight: FontWeight.w600,
+                          fontSize: data.sp(18).clamp(14.0, 18.0),
+                          color: const Color(0xFF101010),
+                        ),
+                      ),
+                    ],
+                  ),
+                  SizedBox(height: data.sy(16)),
+                  const Center(
+                    child: SizedBox(
+                      width: 28,
+                      height: 28,
+                      child: CircularProgressIndicator(
+                        color: Color(0xFF4C8F70),
+                        strokeWidth: 2.5,
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            }
+
+            final rawDocs = snap.data?.docs ?? [];
+            final sorted = [...rawDocs]..sort((a, b) {
+                final aTs = a.data()['updatedAt'] as Timestamp?;
+                final bTs = b.data()['updatedAt'] as Timestamp?;
+                if (aTs == null && bTs == null) return 0;
+                if (aTs == null) return 1;
+                if (bTs == null) return -1;
+                return bTs.compareTo(aTs);
+              });
+
+            final folderLabel = sorted.isEmpty
+                ? 'No folders yet'
+                : (sorted.length == 1 ? '1 Folder' : '${sorted.length} Folders');
+
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'My Estimates',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: data.sp(18).clamp(14.0, 18.0),
+                        color: const Color(0xFF101010),
+                      ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      folderLabel,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w400,
+                        fontSize: data.sp(11).clamp(9.0, 11.0),
+                        color: const Color(0xFF6B6B6B),
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: data.sy(8)),
+                if (sorted.isEmpty)
+                  Text(
+                    'No saved estimates yet. Save one from the Estimates tab.',
+                    style: TextStyle(
+                      fontWeight: FontWeight.w400,
+                      fontSize: data.sp(12).clamp(11.0, 12.0),
+                      color: const Color(0xFF6B6B6B),
+                    ),
+                  )
+                else
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: sorted.length,
+                    separatorBuilder: (context, index) =>
+                        SizedBox(height: data.sy(10).clamp(8.0, 14.0)),
+                    itemBuilder: (context, index) {
+                      final doc = sorted[index];
+                      final d = doc.data();
+                      final ts = d['updatedAt'] as Timestamp?;
+                      final title = d['title']?.toString() ?? 'Estimate';
+                      final designId = d['designId']?.toString() ?? doc.id;
+                      final dateText = formatSavedEstimateListDate(ts);
+                      return _EstimateListTile(
+                        data: data,
+                        designId: designId,
+                        title: title,
+                        dateText: dateText,
+                        onView: () => Navigator.of(context).pushNamed(
+                          savedEstimateDetailRoute(d),
+                          arguments: savedEstimateDetailArguments(d),
+                        ),
+                      );
+                    },
+                  ),
+              ],
+            );
+          },
+        );
+      },
+    );
+  }
+}
+
 class _EstimateListTile extends StatelessWidget {
   const _EstimateListTile({
     required this.data,
     required this.designId,
     required this.title,
     required this.dateText,
+    required this.onView,
   });
 
   final ResponsivePageData data;
   final String designId;
   final String title;
   final String dateText;
+  final VoidCallback onView;
 
   @override
   Widget build(BuildContext context) {
@@ -1610,14 +1704,7 @@ class _EstimateListTile extends StatelessWidget {
             ),
           ),
           InkWell(
-            onTap: () => Navigator.of(context).pushNamed(
-              AppRouter.homeOwnerEstimatePreview,
-              arguments: {
-                'designId': designId,
-                'title': title,
-                'dateText': dateText,
-              },
-            ),
+            onTap: onView,
             borderRadius: BorderRadius.circular(data.sr(8)),
             child: Container(
               height: data.sy(30).clamp(28.0, 32.0),
@@ -1652,18 +1739,6 @@ class _EstimateListTile extends StatelessWidget {
   }
 }
 
-class _EstimateItemData {
-  const _EstimateItemData({
-    required this.designId,
-    required this.title,
-    required this.dateText,
-  });
-
-  final String designId;
-  final String title;
-  final String dateText;
-}
-
 class _HeaderIcons extends StatelessWidget {
   const _HeaderIcons({required this.data});
   final ResponsivePageData data;
@@ -1676,7 +1751,7 @@ class _HeaderIcons extends StatelessWidget {
         // Chat Icon
         InkWell(
           onTap: () {
-            // TODO: Navigate to chat page
+            Navigator.of(context).pushNamed(AppRouter.homeOwnerChatThreads);
           },
           borderRadius: BorderRadius.circular(data.sr(24)),
           child: Container(

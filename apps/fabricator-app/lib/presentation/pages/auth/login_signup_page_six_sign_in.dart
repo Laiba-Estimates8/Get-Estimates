@@ -50,9 +50,10 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
       builder: (context, data) {
         final canLogin = _hasAcceptedTerms;
         final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-        final keyboardShift = (keyboardInset * 0.5).clamp(0.0, data.sy(180));
-        final topBlockTop = (data.sy(89) - (keyboardShift * 0.4)).clamp(
-          16.0,
+        // Move content up by the full keyboard height so the sign-in card stays visible.
+        final keyboardShift = keyboardInset;
+        final topBlockTop = (data.sy(89) - (keyboardShift * 0.55)).clamp(
+          8.0,
           98.0,
         );
         final topBlockHeight = data.sy(190).clamp(150.0, 190.0);

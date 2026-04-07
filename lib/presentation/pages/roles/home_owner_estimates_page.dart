@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
+import 'package:app/core/home_owner/saved_estimate_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
@@ -50,60 +51,6 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
     );
     _searchController.dispose();
     super.dispose();
-  }
-
-  String _resolveRoute(Map<String, dynamic> doc) {
-    final type = (doc['type'] ?? '').toString().toLowerCase();
-    if (type.contains('main gate') || type.contains('main-gate')) {
-      return AppRouter.homeOwnerMainGateEstimate;
-    }
-    if (type.contains('safety') || type.contains('grills')) {
-      return AppRouter.homeOwnerSafetyGrillsEstimate;
-    }
-    if (type.contains('aluminum') || type.contains('aluminium') ||
-        type.contains('panel')) {
-      return AppRouter.homeOwnerAluminumPanelsSummary;
-    }
-    return AppRouter.homeOwnerWindowEstimateSummary;
-  }
-
-  Map<String, dynamic> _buildRouteArgs(Map<String, dynamic> doc) {
-    final type = (doc['type'] ?? '').toString().toLowerCase();
-    if (type.contains('main gate') || type.contains('main-gate')) {
-      return {
-        'estimateName': doc['title'] ?? 'Main Gate',
-        'length': doc['lengthText'] ?? '0',
-        'height': doc['heightText'] ?? '0',
-        'flowLabel': doc['type'],
-        'pillarOption': doc['pillarOption'] ?? 'Without MS Pillar',
-      };
-    }
-    if (type.contains('safety') || type.contains('grills')) {
-      return {
-        'estimateName': doc['title'] ?? 'Safety Grills',
-        'length': doc['lengthText'] ?? '0',
-        'height': doc['heightText'] ?? '0',
-        'flowLabel': doc['type'],
-      };
-    }
-    if (type.contains('aluminum') || type.contains('aluminium') ||
-        type.contains('panel')) {
-      return {
-        'designId': doc['designId'] ?? 'aluminum-panel-design',
-        'title': doc['title'] ?? 'Aluminum Panel Design',
-        'flowLabel': doc['type'] ?? 'Aluminum Panels',
-        'length': doc['lengthText'] ?? '0',
-        'height': doc['heightText'] ?? '0',
-        'panelCount': doc['panelCount'] ?? 1,
-        'panelDrafts': doc['panelDrafts'] ?? [],
-      };
-    }
-    return {
-      'designId': doc['designId'] ?? 'window-design',
-      'title': doc['title'] ?? 'Window Estimate',
-      'materialType': doc['materialType'] ?? 'UPVC',
-      'windowEstimates': doc['windowEstimates'] ?? [],
-    };
   }
 
   @override
@@ -358,9 +305,8 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                           as Map<String, dynamic>;
                                       final ts =
                                           d['updatedAt'] as Timestamp?;
-                                      final date = ts != null
-                                          ? _formatDate(ts.toDate())
-                                          : '';
+                                      final date =
+                                          formatSavedEstimateListDate(ts);
                                       return _EstimateCard(
                                         data: data,
                                         item: _EstimateData(
@@ -374,8 +320,9 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                         onView: () => Navigator.of(
                                           context,
                                         ).pushNamed(
-                                          _resolveRoute(d),
-                                          arguments: _buildRouteArgs(d),
+                                          savedEstimateDetailRoute(d),
+                                          arguments:
+                                              savedEstimateDetailArguments(d),
                                         ),
                                       );
                                     },
@@ -401,14 +348,6 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
         );
       },
     );
-  }
-
-  String _formatDate(DateTime date) {
-    const months = [
-      'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-      'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
-    ];
-    return '${months[date.month - 1]} ${date.day.toString().padLeft(2, '0')}, ${date.year}';
   }
 
   Widget _buildTopBar(BuildContext context, ResponsivePageData data) {

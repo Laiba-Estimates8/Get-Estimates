@@ -38,6 +38,7 @@ import 'package:app/presentation/pages/roles/home_owner_profile_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_edit_profile_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_help_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_live_chat_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_chat_threads_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_project_bids_page.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:flutter/foundation.dart';
@@ -101,6 +102,7 @@ class AppRouter {
   static const homeOwnerEditProfile = '/role/home-owner/profile/edit';
   static const homeOwnerHelp = '/role/home-owner/help';
   static const homeOwnerLiveChat = '/role/home-owner/help/live-chat';
+  static const homeOwnerChatThreads = '/role/home-owner/messages';
   static const homeOwnerProjectBids = '/role/home-owner/projects/bids';
   static const fabricatorInterface = '/role/fabricator';
   static const fabricatorMainGate = '/role/fabricator/main-gate';
@@ -421,6 +423,11 @@ class AppRouter {
       case homeOwnerLiveChat:
         return _buildRoute(
           child: const HomeOwnerLiveChatPage(),
+          settings: settings,
+        );
+      case homeOwnerChatThreads:
+        return _buildRoute(
+          child: const HomeOwnerChatThreadsPage(),
           settings: settings,
         );
       case homeOwnerProjectBids:

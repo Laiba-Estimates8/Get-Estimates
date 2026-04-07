@@ -1,0 +1,71 @@
+import 'package:app/app/router/app_router.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+
+/// Route name for opening a saved estimate detail screen (matches Estimates tab).
+String savedEstimateDetailRoute(Map<String, dynamic> doc) {
+  final type = (doc['type'] ?? '').toString().toLowerCase();
+  if (type.contains('main gate') || type.contains('main-gate')) {
+    return AppRouter.homeOwnerMainGateEstimate;
+  }
+  if (type.contains('safety') || type.contains('grills')) {
+    return AppRouter.homeOwnerSafetyGrillsEstimate;
+  }
+  if (type.contains('aluminum') ||
+      type.contains('aluminium') ||
+      type.contains('panel')) {
+    return AppRouter.homeOwnerAluminumPanelsSummary;
+  }
+  return AppRouter.homeOwnerWindowEstimateSummary;
+}
+
+/// `Navigator.pushNamed` arguments for [savedEstimateDetailRoute].
+Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
+  final type = (doc['type'] ?? '').toString().toLowerCase();
+  if (type.contains('main gate') || type.contains('main-gate')) {
+    return {
+      'estimateName': doc['title'] ?? 'Main Gate',
+      'length': doc['lengthText'] ?? '0',
+      'height': doc['heightText'] ?? '0',
+      'flowLabel': doc['type'],
+      'pillarOption': doc['pillarOption'] ?? 'Without MS Pillar',
+    };
+  }
+  if (type.contains('safety') || type.contains('grills')) {
+    return {
+      'estimateName': doc['title'] ?? 'Safety Grills',
+      'length': doc['lengthText'] ?? '0',
+      'height': doc['heightText'] ?? '0',
+      'flowLabel': doc['type'],
+    };
+  }
+  if (type.contains('aluminum') ||
+      type.contains('aluminium') ||
+      type.contains('panel')) {
+    return {
+      'designId': doc['designId'] ?? 'aluminum-panel-design',
+      'title': doc['title'] ?? 'Aluminum Panel Design',
+      'flowLabel': doc['type'] ?? 'Aluminum Panels',
+      'length': doc['lengthText'] ?? '0',
+      'height': doc['heightText'] ?? '0',
+      'panelCount': doc['panelCount'] ?? 1,
+      'panelDrafts': doc['panelDrafts'] ?? [],
+    };
+  }
+  return {
+    'designId': doc['designId'] ?? 'window-design',
+    'title': doc['title'] ?? 'Window Estimate',
+    'materialType': doc['materialType'] ?? 'UPVC',
+    'windowEstimates': doc['windowEstimates'] ?? [],
+  };
+}
+
+/// Formats Firestore [updatedAt] for estimate list rows.
+String formatSavedEstimateListDate(Timestamp? updatedAt) {
+  if (updatedAt == null) return '';
+  final date = updatedAt.toDate();
+  const months = <String>[
+    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+  ];
+  return '${months[date.month - 1]} ${date.day.toString().padLeft(2, '0')}, ${date.year}';
+}

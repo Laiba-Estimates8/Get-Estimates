@@ -64,64 +64,41 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
   }
 
   Future<void> _showPasswordPrompt() async {
-    final passwordCtrl = TextEditingController();
     final currentUser = FirebaseAuth.instance.currentUser;
     if (currentUser == null) return;
-    
-    // Get the phone number without +92 prefix from email
-    final phone = currentUser.email?.replaceAll('@getestimates.app', '').replaceFirst('92', '') ?? '';
 
-    final shouldEnable = await showDialog<bool>(
+    final phone = currentUser.email
+            ?.replaceAll('@getestimates.app', '')
+            .replaceFirst('92', '') ??
+        '';
+
+    final password = await showDialog<String>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Enable Quick Sign-In'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Text('Please enter your password to enable Quick Sign-In.'),
-            const SizedBox(height: 16),
-            TextField(
-              controller: passwordCtrl,
-              obscureText: true,
-              decoration: const InputDecoration(
-                labelText: 'Password',
-                border: OutlineInputBorder(),
-              ),
-            ),
-          ],
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          ElevatedButton(
-            style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4C8F70),
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () {
-              if (passwordCtrl.text.isNotEmpty) {
-                Navigator.of(ctx).pop(true);
-              }
-            },
-            child: const Text('Enable'),
-          ),
-        ],
-      ),
+      barrierDismissible: false,
+      builder: (ctx) => const _EnableQuickSignInDialog(),
     );
 
-    if (shouldEnable == true && mounted) {
-      final success = await BiometricAuthService.instance.setupQuickSignIn(phone, passwordCtrl.text);
-      if (success && mounted) {
-        setState(() => _isQuickSignInEnabled = true);
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Quick Sign-In enabled successfully!'),
-            backgroundColor: Color(0xFF4C8F70),
+    if (password == null || !mounted) return;
+
+    final success =
+        await BiometricAuthService.instance.setupQuickSignIn(phone, password);
+    if (success && mounted) {
+      setState(() => _isQuickSignInEnabled = true);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Quick Sign-In enabled successfully!'),
+          backgroundColor: Color(0xFF4C8F70),
+        ),
+      );
+    } else if (mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Biometric verification was cancelled or failed. Try again.',
           ),
-        );
-      }
+          backgroundColor: Color(0xFFD9534F),
+        ),
+      );
     }
   }
 
@@ -616,6 +593,247 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
                   color: labelColor,
                   fontSize: data.sp(14).clamp(12.0, 14.0),
                   fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Quick Sign-In password confirmation — verified via Firebase re-authentication.
+class _EnableQuickSignInDialog extends StatefulWidget {
+  const _EnableQuickSignInDialog();
+
+  @override
+  State<_EnableQuickSignInDialog> createState() =>
+      _EnableQuickSignInDialogState();
+}
+
+class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
+  final _controller = TextEditingController();
+  bool _obscure = true;
+  bool _loading = false;
+  String? _error;
+
+  static const _green = Color(0xFF4C8F70);
+  static const _greenDark = Color(0xFF3A7057);
+  static const _greenFill = Color(0xFFE8F2EC);
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  InputDecoration _fieldDecoration() {
+    return InputDecoration(
+      hintText: 'Current Password',
+      errorText: _error,
+      filled: true,
+      fillColor: _greenFill,
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
+      hintStyle: const TextStyle(
+        color: Color(0xFF6B7280),
+        fontWeight: FontWeight.w400,
+      ),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: _green.withValues(alpha: 0.35)),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: BorderSide(color: _green.withValues(alpha: 0.5)),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: _green, width: 1.5),
+      ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFD9534F)),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: Color(0xFFD9534F), width: 1.5),
+      ),
+      suffixIcon: IconButton(
+        icon: Icon(
+          _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+          color: const Color(0xFF6B7280),
+          size: 22,
+        ),
+        onPressed: _loading ? null : () => setState(() => _obscure = !_obscure),
+      ),
+    );
+  }
+
+  Future<void> _onEnable() async {
+    final pwd = _controller.text.trim();
+    if (pwd.isEmpty) {
+      setState(() => _error = 'Enter your current password');
+      return;
+    }
+
+    final user = FirebaseAuth.instance.currentUser;
+    final email = user?.email;
+    if (user == null || email == null || email.isEmpty) {
+      setState(() => _error = 'Unable to verify account. Sign in again.');
+      return;
+    }
+
+    setState(() {
+      _loading = true;
+      _error = null;
+    });
+
+    try {
+      final cred = EmailAuthProvider.credential(email: email, password: pwd);
+      await user.reauthenticateWithCredential(cred);
+      if (!mounted) return;
+      Navigator.of(context).pop(pwd);
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+          _error = 'Password does not match your account.';
+        } else if (e.code == 'too-many-requests') {
+          _error = 'Too many attempts. Try again later.';
+        } else if (e.code == 'requires-recent-login') {
+          _error = 'Please sign out and sign in again, then retry.';
+        } else {
+          _error = 'Could not verify password. Try again.';
+        }
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _loading = false;
+        _error = 'Something went wrong. Check your connection.';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24),
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(20, 8, 8, 20),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Align(
+                alignment: Alignment.centerRight,
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
+                  icon: const Icon(Icons.close_rounded, color: Color(0xFF6B7280)),
+                  tooltip: 'Close',
+                  onPressed: _loading ? null : () => Navigator.of(context).pop(),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 12),
+                child: Column(
+                  children: [
+                    SizedBox(
+                      height: 56,
+                      child: Image.asset(
+                        'assets/images/ls_page_3_logo.png',
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) {
+                          return Container(
+                            width: 56,
+                            height: 56,
+                            decoration: BoxDecoration(
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [_green, _greenDark],
+                              ),
+                              borderRadius: BorderRadius.circular(16),
+                            ),
+                            child: const Icon(
+                              Icons.fingerprint_rounded,
+                              color: Colors.white,
+                              size: 32,
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    const Text(
+                      'Enable Quick Sign-In',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 18,
+                        color: Color(0xFF111827),
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'Enter your current password to confirm. It must match your account before you can use fingerprint or face to sign in.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: 13,
+                        height: 1.45,
+                        color: Colors.grey.shade600,
+                      ),
+                    ),
+                    const SizedBox(height: 20),
+                    TextField(
+                      controller: _controller,
+                      obscureText: _obscure,
+                      enabled: !_loading,
+                      onChanged: (_) {
+                        if (_error != null) setState(() => _error = null);
+                      },
+                      onSubmitted: (_) => _onEnable(),
+                      decoration: _fieldDecoration(),
+                    ),
+                    const SizedBox(height: 20),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        style: ElevatedButton.styleFrom(
+                          elevation: 0,
+                          backgroundColor: _green,
+                          foregroundColor: Colors.white,
+                          disabledBackgroundColor:
+                              _green.withValues(alpha: 0.55),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                        ),
+                        onPressed: _loading ? null : _onEnable,
+                        child: _loading
+                            ? const SizedBox(
+                                height: 22,
+                                width: 22,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2.5,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text(
+                                'Enable',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: 16,
+                                ),
+                              ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ],

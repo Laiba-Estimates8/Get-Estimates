@@ -31,6 +31,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
   bool _hasAcceptedTerms = true;
   bool _isLoading = false;
   bool _hasSubmitted = false;
+  String? _signInAuthError;
 
   String get _rawPhone =>
       _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
@@ -63,7 +64,10 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
 
   Future<void> _doSignIn() async {
     FocusScope.of(context).unfocus();
-    setState(() => _hasSubmitted = true);
+    setState(() {
+      _hasSubmitted = true;
+      _signInAuthError = null;
+    });
 
     if (_rawPhone.length < 10 || _passwordController.text.isEmpty) return;
     if (!_hasAcceptedTerms) return;
@@ -87,23 +91,85 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
         if (!mounted) return;
         final shouldEnable = await showDialog<bool>(
           context: context,
-          builder: (ctx) => AlertDialog(
-            title: const Text('Enable Quick Sign-In'),
-            content: Text('Would you like to enable Quick Sign-In using your $biometricType?'),
-            actions: [
-              TextButton(
-                onPressed: () => Navigator.of(ctx).pop(false),
-                child: const Text('Not Now'),
+          builder: (ctx) => Dialog(
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(16),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(20, 8, 8, 20),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Align(
+                    alignment: Alignment.centerRight,
+                    child: IconButton(
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 40,
+                        minHeight: 40,
+                      ),
+                      icon: const Icon(Icons.close_rounded),
+                      color: const Color(0xFF6B7280),
+                      tooltip: 'Not now',
+                      onPressed: () => Navigator.of(ctx).pop(false),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Column(
+                      children: [
+                        SizedBox(
+                          height: 64,
+                          child: Image.asset(
+                            'assets/images/ls_page_3_logo.png',
+                            fit: BoxFit.contain,
+                            errorBuilder: (context, error, stackTrace) {
+                              return Icon(
+                                Icons.shield_rounded,
+                                size: 48,
+                                color: Theme.of(context).colorScheme.primary,
+                              );
+                            },
+                          ),
+                        ),
+                        const SizedBox(height: 16),
+                        Text(
+                          'Enable Quick Sign-In',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.w600,
+                              ),
+                        ),
+                        const SizedBox(height: 12),
+                        Text(
+                          'Would you like to enable Quick Sign-In using your $biometricType?',
+                          textAlign: TextAlign.center,
+                          style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
+                                color: const Color(0xFF6B7280),
+                              ),
+                        ),
+                        const SizedBox(height: 24),
+                        SizedBox(
+                          width: double.infinity,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFF4C8F70),
+                              foregroundColor: Colors.white,
+                              padding: const EdgeInsets.symmetric(vertical: 14),
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                            ),
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: const Text('Enable'),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-              ElevatedButton(
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4C8F70),
-                  foregroundColor: Colors.white,
-                ),
-                onPressed: () => Navigator.of(ctx).pop(true),
-                child: const Text('Enable'),
-              ),
-            ],
+            ),
           ),
         );
         
@@ -126,22 +192,14 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
       Navigator.of(context).pushReplacementNamed(_routeForSelectedRole());
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_authErrorMessage(e.code)),
-          backgroundColor: const Color(0xFFD9534F),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      setState(() {
+        _signInAuthError = _messageForFirebaseAuthCode(e.code);
+      });
     } catch (_) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Something went wrong. Please try again.'),
-          backgroundColor: Color(0xFFD9534F),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+      setState(() {
+        _signInAuthError = 'Something went wrong. Please try again.';
+      });
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
@@ -185,7 +243,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
     }
   }
 
-  String _authErrorMessage(String code) {
+  String _messageForFirebaseAuthCode(String code) {
     switch (code) {
       case 'user-not-found':
         return 'No account found for this phone number.';
@@ -239,9 +297,10 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
         final canLogin = _hasAcceptedTerms && !_isLoading;
         final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
         final navBarHeight = MediaQuery.viewPaddingOf(context).bottom;
-        final keyboardShift = (keyboardInset * 0.5).clamp(0.0, data.sy(180));
-        final topBlockTop = (data.sy(89) - (keyboardShift * 0.4)).clamp(
-          16.0,
+        // Move content up by the full keyboard height so the sign-in card stays visible.
+        final keyboardShift = keyboardInset;
+        final topBlockTop = (data.sy(89) - (keyboardShift * 0.55)).clamp(
+          8.0,
           98.0,
         );
         final topBlockHeight = data.sy(190).clamp(150.0, 190.0);
@@ -307,31 +366,22 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                   ),
                 ),
               ),
-              // Back button — top left
+              // Back button — top left (icon only, no border / background)
               Positioned(
                 top: data.sy(54).clamp(44.0, 60.0),
                 left: data.sx(20),
                 child: SafeArea(
                   bottom: false,
-                  child: GestureDetector(
-                    onTap: () => Navigator.of(
+                  child: IconButton(
+                    padding: EdgeInsets.zero,
+                    constraints: const BoxConstraints(),
+                    onPressed: () => Navigator.of(
                       context,
                     ).pushReplacementNamed(AppRouter.loginSignupOne),
-                    child: Container(
-                      width: data.sr(34).clamp(30.0, 36.0),
-                      height: data.sr(34).clamp(30.0, 36.0),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(data.sr(10)),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.45),
-                        ),
-                      ),
-                      child: Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        color: Colors.white,
-                        size: data.sr(15).clamp(13.0, 16.0),
-                      ),
+                    icon: Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      color: Colors.white,
+                      size: data.sr(22).clamp(18.0, 24.0),
                     ),
                   ),
                 ),
@@ -477,12 +527,15 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                     prefixText: '+92',
                                     prefixIcon: null,
                                     keyboardType: TextInputType.phone,
-                                    isError: _phoneHasError,
+                                    isError:
+                                        _phoneHasError || _signInAuthError != null,
                                     inputFormatters: <TextInputFormatter>[
                                       FilteringTextInputFormatter.digitsOnly,
                                       _phoneFormatter,
                                     ],
-                                    onChanged: (_) => setState(() {}),
+                                    onChanged: (_) => setState(() {
+                                      _signInAuthError = null;
+                                    }),
                                   ),
                                   if (_phoneHasError) ...[
                                     SizedBox(
@@ -515,7 +568,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                     prefixIcon: null,
                                     prefixSvg: _SignInInputField.passwordSvg,
                                     obscureText: _obscurePassword,
-                                    isError: _passwordHasError,
+                                    isError: _passwordHasError ||
+                                        _signInAuthError != null,
                                     obscuringCharacter: '*',
                                     suffixIcon: _obscurePassword
                                         ? Icons.remove_red_eye_outlined
@@ -525,7 +579,9 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                         _obscurePassword = !_obscurePassword;
                                       });
                                     },
-                                    onChanged: (_) => setState(() {}),
+                                    onChanged: (_) => setState(() {
+                                      _signInAuthError = null;
+                                    }),
                                   ),
                                   if (_passwordHasError) ...[
                                     SizedBox(
@@ -537,6 +593,26 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                       ),
                                       child: Text(
                                         'Password is required.',
+                                        style: TextStyle(
+                                          color: const Color(0xFFD13E3E),
+                                          fontSize: data
+                                              .sy(11)
+                                              .clamp(9.0, 11.0),
+                                          fontWeight: FontWeight.w400,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                  if (_signInAuthError != null) ...[
+                                    SizedBox(
+                                      height: data.sy(6).clamp(4.0, 8.0),
+                                    ),
+                                    Padding(
+                                      padding: EdgeInsets.only(
+                                        left: data.sx(2),
+                                      ),
+                                      child: Text(
+                                        _signInAuthError!,
                                         style: TextStyle(
                                           color: const Color(0xFFD13E3E),
                                           fontSize: data
@@ -866,7 +942,9 @@ class _SignInInputField extends StatelessWidget {
                     isDense: true,
                     hintText: hint,
                     hintStyle: TextStyle(
-                      color: const Color(0xFF646464),
+                      color: isError
+                          ? const Color(0xFFD13E3E).withValues(alpha: 0.85)
+                          : const Color(0xFF646464),
                       fontWeight: FontWeight.w400,
                       fontSize: data.sy(14).clamp(12.0, 14.0),
                       height: 24 / 14,

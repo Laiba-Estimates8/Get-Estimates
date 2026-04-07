@@ -46,6 +46,18 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
+        final routeArgs = ModalRoute.of(context)?.settings.arguments;
+        var chatTitle = 'Support';
+        if (routeArgs is Map) {
+          final t = routeArgs['title'];
+          if (t != null && t.toString().trim().isNotEmpty) {
+            chatTitle = t.toString().trim();
+          }
+        }
+        final headerIcon = chatTitle.toLowerCase().contains('support')
+            ? Icons.support_agent_rounded
+            : Icons.chat_bubble_rounded;
+
         return Column(
           children: [
             Container(
@@ -83,18 +95,22 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      Icons.support_agent_rounded,
+                      headerIcon,
                       color: Color(0xFF4F9672),
                       size: data.sr(20).clamp(18.0, 20.0),
                     ),
                   ),
                   SizedBox(width: data.sx(12)),
-                  Text(
-                    'Support',
-                    style: TextStyle(
-                      color: const Color(0xFF4A5565),
-                      fontSize: data.sp(24).clamp(18.0, 24.0),
-                      fontWeight: FontWeight.w600,
+                  Expanded(
+                    child: Text(
+                      chatTitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: const Color(0xFF4A5565),
+                        fontSize: data.sp(24).clamp(18.0, 24.0),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
