@@ -1697,10 +1697,34 @@ export async function getRegisteredUsers(maxItems = 200) {
     const employeeId = String(data.employeeId ?? "").trim();
     const email = String(data.email ?? "").trim().toLowerCase();
     const hasCorporateEmail = email.endsWith("@crm.pk");
-    // Homeowner mobile app writes role "homeOwner" → normalized "homeowner".
-    // Admin panel users get admin/support roles; office suite users have employeeId / @crm.pk.
+    const phone = String(data.phoneNumber ?? data.phone ?? "").trim();
+    const hasPhone = phone.length > 0;
+    // Roles that are never "homeowner app customer" rows in this list.
+    const excludedRoles = new Set([
+      "fabricator",
+      "architect",
+      "admin",
+      "superadmin",
+      "support",
+      "operationsmanager",
+      "mag",
+      "salesmanager",
+      "fse",
+      "qc",
+      "vettingofficer",
+      "cx",
+      "hr",
+      "financeaccounts",
+    ]);
+    const isStaffOrOtherApp =
+      isAdmin ||
+      Boolean(employeeId) ||
+      hasCorporateEmail ||
+      excludedRoles.has(roleNormalized);
+    // App writes "homeOwner" → "homeowner". Older / partial profiles may omit role but have phone.
     const isHomeownerSignup =
-      roleNormalized === "homeowner" && !employeeId && !hasCorporateEmail && !isAdmin;
+      !isStaffOrOtherApp &&
+      (roleNormalized === "homeowner" || (roleNormalized === "" && hasPhone));
     return {
       id: item.id,
       uid: data.uid ?? item.id,
