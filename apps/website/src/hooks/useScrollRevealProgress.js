@@ -1,14 +1,28 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 
+/** Below this width, slide distance uses % of the element (not vw) so motion stays visible and doesn’t overshoot the viewport. */
+const NARROW_SLIDE_MQ = "(max-width: 1024px)";
+
 /**
- * Returns 0→1 as the observed element moves through the viewport while the user scrolls.
- * Listeners are attached to window, document, documentElement, and body (capture) because
- * overflow rules can make any of these the effective scroll target across browsers.
+ * Returns [ref, progress, slideUnit].
+ * - progress: 0→1 from scroll position
+ * - slideUnit: "vw" on wide screens (Figma-style), "%" on narrow (mobile/tablet) for reliable in-view animation
  */
 export function useScrollRevealProgress() {
   const ref = useRef(null);
   const rafRef = useRef(0);
   const [progress, setProgress] = useState(0);
+  const [slideUnit, setSlideUnit] = useState(
+    () => (typeof window !== "undefined" && window.matchMedia(NARROW_SLIDE_MQ).matches ? "%" : "vw"),
+  );
+
+  useEffect(() => {
+    const mq = window.matchMedia(NARROW_SLIDE_MQ);
+    const sync = () => setSlideUnit(mq.matches ? "%" : "vw");
+    sync();
+    mq.addEventListener("change", sync);
+    return () => mq.removeEventListener("change", sync);
+  }, []);
 
   const compute = useCallback(() => {
     rafRef.current = 0;
@@ -71,7 +85,6 @@ export function useScrollRevealProgress() {
     attach();
     window.addEventListener("resize", schedule, { passive: true });
 
-    /* Double rAF: first layout pass after paint (fonts, images, nested transforms). */
     requestAnimationFrame(() => {
       requestAnimationFrame(schedule);
     });
@@ -87,5 +100,5 @@ export function useScrollRevealProgress() {
     };
   }, [schedule]);
 
-  return [ref, progress];
+  return [ref, progress, slideUnit];
 }

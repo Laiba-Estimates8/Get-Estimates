@@ -2,10 +2,10 @@ import { estimatesAssets as a } from "../../figma/assets";
 import { FEATURED } from "../../data/furnitureDemo";
 import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 
-/** Slide in from the right viewport edge (use vw so offset is not limited by element width). */
+/** Slide in from the full right viewport edge (always vw — one viewport width off-screen at progress 0). */
 export function FeaturedSection() {
   const [outerRef, progress] = useScrollRevealProgress();
-  const txVw = (1 - progress) * 100;
+  const tx = (1 - progress) * 100;
 
   return (
     <div ref={outerRef} className="est-furn-featured-outer">
@@ -13,7 +13,7 @@ export function FeaturedSection() {
         className="est-furn-featured"
         id="featured"
         aria-labelledby="est-furn-featured-title"
-        style={{ transform: `translateX(${txVw}vw)` }}
+        style={{ transform: `translateX(${tx}vw)` }}
       >
         <button type="button" className="est-furn-featured__chev est-furn-featured__chev--left" aria-label="Previous">
           <img src={a.featuredChevron} alt="" width={48} height={48} />

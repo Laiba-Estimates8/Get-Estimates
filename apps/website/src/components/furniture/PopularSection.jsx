@@ -3,13 +3,13 @@ import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 
 /** Slide in from the left viewport edge (use vw so offset is not limited by element width). */
 export function PopularSection() {
-  const [outerRef, progress] = useScrollRevealProgress();
-  const txVw = -(1 - progress) * 100;
+  const [outerRef, progress, slideUnit] = useScrollRevealProgress();
+  const tx = -(1 - progress) * 100;
 
   return (
     <div ref={outerRef} className="est-furn-popular-outer">
       <section className="est-furn-popular" id="popular" aria-labelledby="est-furn-popular-title">
-        <div className="est-furn-popular__inner" style={{ transform: `translateX(${txVw}vw)` }}>
+        <div className="est-furn-popular__inner" style={{ transform: `translateX(${tx}${slideUnit})` }}>
           <h2 id="est-furn-popular-title" className="est-furn-h2 est-furn-h2--center">
             Popular Category
           </h2>

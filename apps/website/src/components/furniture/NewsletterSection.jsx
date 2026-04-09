@@ -3,12 +3,12 @@ import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 
 /** Green panel scroll-linked: slides in from left (vw). Observer on outer. */
 export function NewsletterSection() {
-  const [outerRef, progress] = useScrollRevealProgress();
-  const txVw = -(1 - progress) * 100;
+  const [outerRef, progress, slideUnit] = useScrollRevealProgress();
+  const tx = -(1 - progress) * 100;
 
   return (
     <div ref={outerRef} className="est-furn-news-outer">
-      <div className="est-furn-news-outer__shift" style={{ transform: `translateX(${txVw}vw)` }}>
+      <div className="est-furn-news-outer__shift" style={{ transform: `translateX(${tx}${slideUnit})` }}>
       <section className="est-furn-news" id="newsletter" aria-labelledby="est-furn-news-title">
         <div className="est-furn-news__panel">
           <div className="est-furn-news__bg" aria-hidden />

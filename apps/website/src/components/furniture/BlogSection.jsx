@@ -4,12 +4,12 @@ import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 
 /** Dark strip scroll-linked: slides in from right (vw). Observer on outer. */
 export function BlogSection() {
-  const [outerRef, progress] = useScrollRevealProgress();
-  const txVw = (1 - progress) * 100;
+  const [outerRef, progress, slideUnit] = useScrollRevealProgress();
+  const tx = (1 - progress) * 100;
 
   return (
     <div ref={outerRef} className="est-furn-blog-outer">
-      <div className="est-furn-blog-outer__shift" style={{ transform: `translateX(${txVw}vw)` }}>
+      <div className="est-furn-blog-outer__shift" style={{ transform: `translateX(${tx}${slideUnit})` }}>
       <section className="est-furn-blog" id="blog" aria-labelledby="est-furn-blog-title">
         <div className="est-furn-blog__inner">
           <div className="est-furn-blog__head">

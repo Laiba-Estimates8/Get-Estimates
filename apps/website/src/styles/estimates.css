@@ -5,6 +5,10 @@
   width: 100%;
   max-width: 100%;
   overflow-x: hidden;
+  /* Fixed topbar + nav stack — in-flow content starts below */
+  --est-topbar-h: 60px;
+  --est-nav-stack-h: 84px;
+  padding-top: calc(var(--est-topbar-h) + var(--est-nav-stack-h) + 15px);
   /* Primary brand: linear gradient (Figma) */
   --est-brand: #4c8f70;
   --est-brand-end: #3a7057;
@@ -42,10 +46,16 @@
 
 /* ----- Top bar ----- */
 .est-topbar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 60;
   display: flex;
   align-items: center;
   justify-content: center;
-  min-height: 40px;
+  box-sizing: border-box;
+  min-height: var(--est-topbar-h);
   padding: 10px clamp(16px, 4vw, 41px);
   background: #000;
   text-align: center;
@@ -61,13 +71,19 @@
   color: rgba(255, 255, 255, 0.92);
 }
 
-/* ----- Nav ----- */
+/* ----- Nav: fixed under topbar, frosted glass (always); slightly stronger when scrolled ----- */
 .est-nav {
-  background: #fff;
-  border-bottom: 1px solid #e5e5e5;
-  position: sticky;
-  top: 0;
+  position: fixed;
+  top: var(--est-topbar-h);
+  left: 0;
+  right: 0;
+  width: 100%;
   z-index: 50;
+  background: rgba(255, 255, 255, 0.28);
+  border-bottom: 1px solid rgba(0, 0, 0, 0.06);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.28) inset;
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
   transition:
     background 0.28s ease,
     border-color 0.28s ease,
@@ -77,22 +93,23 @@
 }
 
 .est-nav--scrolled {
-  background: rgba(255, 255, 255, 0.28);
-  border-bottom-color: rgba(0, 0, 0, 0.05);
-  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.25) inset;
-  backdrop-filter: blur(14px);
-  -webkit-backdrop-filter: blur(14px);
+  background: rgba(255, 255, 255, 0.42);
+  border-bottom-color: rgba(0, 0, 0, 0.08);
+  box-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.35) inset,
+    0 10px 40px rgba(0, 0, 0, 0.07);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .est-nav {
     transition: none;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+    background: rgba(255, 255, 255, 0.92);
   }
 
   .est-nav--scrolled {
-    backdrop-filter: none;
-    -webkit-backdrop-filter: none;
-    background: rgba(255, 255, 255, 0.88);
+    background: rgba(255, 255, 255, 0.96);
   }
 }
 
@@ -105,6 +122,35 @@
   min-height: 83px;
   padding: 0 clamp(16px, 4vw, 41px);
   gap: 16px;
+}
+
+/* Mobile / tablet header: logo only — hide primary links, hamburger, and action buttons */
+@media (max-width: 1099px) {
+  .estimates-page {
+    --est-nav-stack-h: 92px;
+  }
+
+  .est-nav button,
+  .est-nav input[type="button"],
+  .est-nav input[type="submit"],
+  .est-nav__burger,
+  .est-nav__burger-icon,
+  .est-nav__actions {
+    display: none !important;
+  }
+
+  .est-nav__center {
+    display: none !important;
+  }
+
+  .est-nav__inner {
+    flex-wrap: nowrap;
+    align-items: center;
+    justify-content: flex-start;
+    min-height: 72px;
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
 }
 
 .est-nav__logo img {
@@ -366,6 +412,24 @@
   .est-hero-card__hotspot,
   .est-hero-card__pointer {
     display: none;
+  }
+}
+
+/* Mobile / tablet: taller hero so the featured band sits lower and scroll-reveal can trigger cleanly from the viewport edge */
+@media (max-width: 1024px) {
+  .est-hero {
+    padding-bottom: clamp(12px, 3vw, 20px);
+  }
+
+  .est-hero-card {
+    aspect-ratio: auto;
+    max-height: none;
+    min-height: clamp(320px, 58vh, 540px);
+  }
+
+  .est-hero-card__body {
+    padding-top: clamp(36px, 12vw, 72px);
+    padding-bottom: clamp(20px, 5vw, 40px);
   }
 }
 
@@ -655,6 +719,20 @@
   .est-furn-featured__tooltip,
   .est-furn-featured__dot {
     display: none;
+  }
+}
+
+@media (max-width: 1024px) {
+  .est-furn-featured {
+    aspect-ratio: auto;
+    min-height: min(380px, 85vw);
+  }
+
+  .est-furn-featured__photo {
+    margin-left: 0;
+    margin-right: auto;
+    max-width: 100%;
+    width: 100%;
   }
 }
 
