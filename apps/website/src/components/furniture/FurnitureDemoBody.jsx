@@ -207,13 +207,23 @@ export function FurnitureDemoBody() {
               <img src="/murad-furnihome-logo.png" alt="Murad Furnihome" className="est-furn-footer__logo-img" />
             </div>
             <div className="est-furn-footer__social">
-              <a href="#fb" aria-label="Facebook">
+              <a
+                href="https://www.facebook.com/getestimates.pk/"
+                aria-label="Facebook"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 <img src={a.footerFacebook} alt="" width={7} height={11} />
               </a>
-              <a href="#tw" aria-label="Twitter">
+              <a href="https://x.com/getestimates" aria-label="X" target="_blank" rel="noopener noreferrer">
                 <img src={a.footerTwitter} alt="" width={12} height={11} />
               </a>
-              <a href="#ig" aria-label="Instagram">
+              <a
+                href="https://www.instagram.com/getestimates.pk/"
+                aria-label="Instagram"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 <img src={a.footerInstagram} alt="" width={12} height={11} />
               </a>
             </div>

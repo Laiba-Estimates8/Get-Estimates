@@ -1,5 +1,3 @@
-import { estimatesAssets as a } from "../../figma/assets";
-
 export function EstimatesHero() {
   return (
     <section className="est-hero" id="hero" aria-label="Featured">
@@ -14,16 +12,8 @@ export function EstimatesHero() {
             <button type="button" className="est-hero-card__btn">
               Shop now
             </button>
-            <img className="est-hero-card__pointer" src={a.heroPointer} alt="" width={34} height={34} />
           </div>
         </div>
-
-        <div className="est-hero-card__tooltip">
-          <p className="est-hero-card__tooltip-label">Dinning Table</p>
-          <p className="est-hero-card__tooltip-price">$995.99</p>
-          <img className="est-hero-card__tooltip-dot" src={a.heroHotspotOuter} alt="" width={17} height={17} />
-        </div>
-        <img className="est-hero-card__hotspot est-hero-card__hotspot--a" src={a.heroHotspotInner} alt="" width={17} height={17} />
       </article>
     </section>
   );

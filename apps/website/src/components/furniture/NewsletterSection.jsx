@@ -27,13 +27,23 @@ export function NewsletterSection() {
               </button>
             </form>
             <div className="est-furn-news__social">
-              <a href="#facebook" aria-label="Facebook">
+              <a
+                href="https://www.facebook.com/getestimates.pk/"
+                aria-label="Facebook"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 <img src={a.newsletterFacebook} alt="" width={14} height={24} />
               </a>
-              <a href="#twitter" aria-label="Twitter">
+              <a href="https://x.com/getestimates" aria-label="X" target="_blank" rel="noopener noreferrer">
                 <img src={a.newsletterTwitter} alt="" width={24} height={24} />
               </a>
-              <a href="#instagram" aria-label="Instagram">
+              <a
+                href="https://www.instagram.com/getestimates.pk/"
+                aria-label="Instagram"
+                target="_blank"
+                rel="noopener noreferrer"
+              >
                 <img src={a.newsletterInstagram} alt="" width={26} height={24} />
               </a>
             </div>

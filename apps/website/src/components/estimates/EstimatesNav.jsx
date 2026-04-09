@@ -2,10 +2,9 @@ import { useEffect, useState } from "react";
 import { estimatesAssets as a } from "../../figma/assets";
 
 const LINKS = [
-  { href: "#hero", label: "Homepages", active: true },
-  { href: "#featured", label: "Pages", active: false },
-  { href: "#popular", label: "Collections", active: false },
-  { href: "#shop", label: "Shop", active: false },
+  { href: "#hero", label: "Home", active: true },
+  { href: "#featured", label: "About", active: false },
+  { href: "#popular", label: "Inspiration Gallery", active: false },
   { href: "#footer", label: "Contact", active: false },
 ];
 

@@ -1,4 +1,3 @@
-import { estimatesAssets as a } from "../../figma/assets";
 import { FEATURED } from "../../data/furnitureDemo";
 import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 
@@ -15,12 +14,6 @@ export function FeaturedSection() {
         aria-labelledby="est-furn-featured-title"
         style={{ transform: `translateX(${tx}vw)` }}
       >
-        <button type="button" className="est-furn-featured__chev est-furn-featured__chev--left" aria-label="Previous">
-          <img src={a.featuredChevron} alt="" width={48} height={48} />
-        </button>
-        <button type="button" className="est-furn-featured__chev est-furn-featured__chev--right" aria-label="Next">
-          <img src={a.featuredChevron} alt="" width={48} height={48} style={{ transform: "rotate(180deg)" }} />
-        </button>
         <div className="est-furn-featured__inner">
           <div className="est-furn-featured__copy">
             <p className="est-furn-kicker est-furn-featured__kicker">{FEATURED.kicker}</p>
@@ -34,15 +27,6 @@ export function FeaturedSection() {
           </div>
           <div className="est-furn-featured__stage">
             <div className="est-furn-featured__photo" aria-hidden />
-            <div className="est-furn-featured__tooltip">
-              <p className="est-furn-featured__tooltip-name">{FEATURED.tooltip.name}</p>
-              <p className="est-furn-featured__tooltip-price">{FEATURED.tooltip.price}</p>
-              <img className="est-furn-featured__tooltip-dot" src={a.featuredHotspotOuter} alt="" width={17} height={17} />
-            </div>
-            <img className="est-furn-featured__dot est-furn-featured__dot--a" src={a.featuredHotspotInner} alt="" width={17} height={17} />
-            <img className="est-furn-featured__dot est-furn-featured__dot--b" src={a.featuredHotspotInner} alt="" width={17} height={17} />
-            <img className="est-furn-featured__dot est-furn-featured__dot--c" src={a.featuredHotspotInner} alt="" width={17} height={17} />
-            <img className="est-furn-featured__dot est-furn-featured__dot--d" src={a.featuredHotspotInner} alt="" width={17} height={17} />
           </div>
         </div>
       </section>

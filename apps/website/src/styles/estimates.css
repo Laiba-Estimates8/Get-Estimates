@@ -19,7 +19,7 @@
   --est-topbar-bg: #161616;
   --est-hero-mint: #c4ded8;
   --est-price: #ff3d00;
-  font-family: Inter, system-ui, -apple-system, sans-serif;
+  font-family: "Poppins", system-ui, -apple-system, sans-serif;
   color: var(--est-neutral-4);
   background: #f5f5f5;
   min-height: 100%;
@@ -36,7 +36,7 @@
   text-decoration: none;
 }
 
-.estimates-page button {
+.estimates-page button:not(.est-furn-news__submit) {
   font: inherit;
   cursor: pointer;
   border: none;
@@ -335,17 +335,6 @@
   border: 1px solid #fff;
 }
 
-.est-hero-card__pointer {
-  position: absolute;
-  left: calc(100% - 8px);
-  top: 55%;
-  width: 34px;
-  height: 34px;
-  transform: rotate(-22deg);
-  box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
-  pointer-events: none;
-}
-
 .est-hero-card__sub {
   margin: 0 0 1.5rem;
   font-size: 16px;
@@ -355,64 +344,6 @@
 
 .est-hero-card__sub strong {
   font-weight: 700;
-}
-
-.est-hero-card__tooltip {
-  position: absolute;
-  z-index: 3;
-  left: 71%;
-  top: 48%;
-  transform: translate(-50%, -50%);
-  width: 72px;
-  padding: 8px 8px 6px;
-  background: #fff;
-  border-radius: 5px;
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
-}
-
-.est-hero-card__tooltip-label {
-  margin: 0;
-  font-size: 12px;
-  line-height: 1.3;
-  color: var(--est-neutral-4);
-}
-
-.est-hero-card__tooltip-price {
-  margin: 2px 0 0;
-  font-size: 10px;
-  font-weight: 600;
-  line-height: 1.3;
-  color: var(--est-price);
-}
-
-.est-hero-card__tooltip-dot {
-  position: absolute;
-  left: 50%;
-  bottom: -14px;
-  transform: translateX(-50%);
-  width: 17px;
-  height: 17px;
-}
-
-.est-hero-card__hotspot {
-  position: absolute;
-  z-index: 3;
-  width: 17px;
-  height: 17px;
-}
-
-.est-hero-card__hotspot--a {
-  left: 79.5%;
-  top: 18%;
-  transform: translate(-50%, -50%);
-}
-
-@media (max-width: 899px) {
-  .est-hero-card__tooltip,
-  .est-hero-card__hotspot,
-  .est-hero-card__pointer {
-    display: none;
-  }
 }
 
 /* Mobile / tablet: taller hero so the featured band sits lower and scroll-reveal can trigger cleanly from the viewport edge */
@@ -454,7 +385,7 @@
 
 .est-furn-h2 {
   margin: 0;
-  font-family: Arsenal, Georgia, serif;
+  font-family: "Poppins", system-ui, -apple-system, sans-serif;
   font-size: clamp(1.5rem, 3vw, 42px);
   font-weight: 400;
   line-height: 1.2;
@@ -563,7 +494,7 @@
 
 .est-furn-featured__title {
   margin: 0 0 16px;
-  font-family: Arsenal, Georgia, serif;
+  font-family: "Poppins", system-ui, -apple-system, sans-serif;
   font-size: clamp(1.75rem, 3.5vw, 42px);
   font-weight: 400;
   line-height: 1.2;
@@ -626,100 +557,6 @@
   box-shadow:
     0 6px 16px rgba(0, 0, 0, 0.45),
     0 20px 48px rgba(0, 0, 0, 0.4);
-}
-
-.est-furn-featured__tooltip {
-  position: absolute;
-  right: 8%;
-  top: 38%;
-  width: 88px;
-  padding: 10px 8px 8px;
-  background: #fff;
-  border-radius: 6px;
-  box-shadow: 0 8px 28px rgba(0, 0, 0, 0.1);
-  text-align: center;
-}
-
-.est-furn-featured__tooltip-name {
-  margin: 0;
-  font-size: 11px;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
-.est-furn-featured__tooltip-price {
-  margin: 4px 0 0;
-  font-size: 10px;
-  font-weight: 700;
-  color: var(--est-price);
-}
-
-.est-furn-featured__tooltip-dot {
-  margin: 8px auto 0;
-}
-
-.est-furn-featured__dot {
-  position: absolute;
-  width: 17px;
-  height: 17px;
-}
-
-.est-furn-featured__dot--a {
-  right: 22%;
-  top: 28%;
-}
-
-.est-furn-featured__dot--b {
-  right: 35%;
-  top: 18%;
-}
-
-.est-furn-featured__dot--c {
-  right: 40%;
-  top: 55%;
-}
-
-.est-furn-featured__dot--d {
-  right: 15%;
-  top: 48%;
-}
-
-.est-furn-featured__chev {
-  position: absolute;
-  z-index: 2;
-  top: 50%;
-  transform: translateY(-50%);
-  padding: 8px;
-  opacity: 0.75;
-  background: none;
-  border: none;
-  cursor: pointer;
-}
-
-.est-furn-featured__chev img {
-  display: block;
-  filter: brightness(0) invert(1);
-  opacity: 0.92;
-}
-
-.est-furn-featured__chev:hover {
-  opacity: 1;
-}
-
-.est-furn-featured__chev--left {
-  left: 8px;
-}
-
-.est-furn-featured__chev--right {
-  right: 8px;
-}
-
-@media (max-width: 768px) {
-  .est-furn-featured__chev,
-  .est-furn-featured__tooltip,
-  .est-furn-featured__dot {
-    display: none;
-  }
 }
 
 @media (max-width: 1024px) {
@@ -1226,7 +1063,7 @@
 .est-furn-staff__heading {
   margin: 0;
   flex-shrink: 0;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "Poppins", system-ui, -apple-system, sans-serif;
   font-size: clamp(22px, 2.5vw, 32px);
   font-weight: 700;
   color: #fff;
@@ -1295,7 +1132,7 @@
   margin: 0;
   padding: 14px 12px 16px;
   width: 100%;
-  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  font-family: "Poppins", system-ui, -apple-system, sans-serif;
   font-size: clamp(13px, 1.2vw, 15px);
   font-weight: 600;
   text-align: center;
@@ -1488,7 +1325,7 @@
 
 .est-furn-blog__title {
   margin: 0;
-  font-family: Arsenal, Georgia, serif;
+  font-family: "Poppins", system-ui, -apple-system, sans-serif;
   font-size: clamp(24px, 3vw, 32px);
   font-weight: 400;
   line-height: 1.15;
@@ -1639,10 +1476,10 @@
     min-width: 100%;
   }
 
-  .est-furn-news__submit {
+  .estimates-page .est-furn-news__submit {
     width: 100%;
     border-radius: 8px;
-    border: 1px solid rgba(255, 255, 255, 0.35);
+    border: 1px solid rgba(0, 0, 0, 0.08);
   }
 }
 
@@ -1676,7 +1513,7 @@
 
 .est-furn-news__title {
   margin: 0 0 12px;
-  font-family: Arsenal, Georgia, serif;
+  font-family: "Poppins", system-ui, -apple-system, sans-serif;
   font-size: clamp(28px, 4vw, 42px);
   font-weight: 400;
   color: var(--est-neutral-4);
@@ -1708,23 +1545,38 @@
   border-radius: 8px 0 0 8px;
 }
 
-.est-furn-news__submit {
+/* Must beat `.estimates-page button { background: none }` — use two classes */
+.estimates-page .est-furn-news__submit {
   padding: 14px 28px;
-  border: none;
-  background: rgba(255, 255, 255, 0.35);
-  color: #fff;
+  background: #fff;
+  color: var(--est-brand);
+  font-family: "Poppins", system-ui, -apple-system, sans-serif;
   font-weight: 600;
   font-size: 14px;
   cursor: pointer;
   border-radius: 0 8px 8px 0;
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
-  border: 1px solid rgba(255, 255, 255, 0.35);
+  border: 1px solid rgba(0, 0, 0, 0.08);
   border-left: none;
+  box-shadow:
+    0 2px 8px rgba(0, 0, 0, 0.1),
+    0 4px 14px rgba(0, 0, 0, 0.08);
+  transition:
+    background 0.2s ease,
+    color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
-.est-furn-news__submit:hover {
-  background: rgba(255, 255, 255, 0.5);
+.estimates-page .est-furn-news__submit:hover {
+  background: var(--est-brand);
+  color: #fff;
+  box-shadow:
+    0 4px 14px rgba(76, 143, 112, 0.45),
+    0 8px 22px rgba(0, 0, 0, 0.12);
+}
+
+.estimates-page .est-furn-news__submit:focus-visible {
+  outline: 2px solid var(--est-brand);
+  outline-offset: 2px;
 }
 
 .est-furn-news__social {
