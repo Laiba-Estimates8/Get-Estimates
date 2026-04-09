@@ -10,7 +10,6 @@ const LINKS = [
 ];
 
 export function EstimatesNav() {
-  const [open, setOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -40,31 +39,6 @@ export function EstimatesNav() {
             </a>
           ))}
         </nav>
-
-        <div className="est-nav__actions">
-          <button
-            type="button"
-            className="est-nav__burger"
-            aria-expanded={open}
-            aria-label={open ? "Close menu" : "Open menu"}
-            onClick={() => setOpen((v) => !v)}
-          >
-            <span className="est-nav__burger-icon" />
-          </button>
-        </div>
-      </div>
-
-      <div className={`est-nav__drawer${open ? " est-nav__drawer--open" : ""}`}>
-        {LINKS.map((item) => (
-          <a
-            key={item.label}
-            href={item.href}
-            className={item.active ? "est-nav__link est-nav__link--active" : "est-nav__link"}
-            onClick={() => setOpen(false)}
-          >
-            {item.label}
-          </a>
-        ))}
       </div>
     </header>
   );

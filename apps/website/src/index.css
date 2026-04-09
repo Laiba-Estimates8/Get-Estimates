@@ -4,14 +4,27 @@
   box-sizing: border-box;
 }
 
+/*
+ * Avoid overflow-x: hidden on html/body: with height: 100% it forces overflow-y to compute
+ * to "auto", making body the scroll container so window scroll events may not fire and
+ * scroll-linked animations stay stuck (progress never updates).
+ * Horizontal clipping lives on .estimates-page + section wrappers in estimates.css.
+ */
+html {
+  min-height: 100%;
+}
+
 html,
-body,
-#root {
-  height: 100%;
+body {
   margin: 0;
 }
 
 body {
   line-height: 1.5;
   background: #f5f5f5;
+  min-height: 100%;
+}
+
+#root {
+  min-height: 100%;
 }

@@ -8,7 +8,8 @@ export function BlogSection() {
   const txVw = (1 - progress) * 100;
 
   return (
-    <div ref={outerRef} className="est-furn-blog-outer" style={{ transform: `translateX(${txVw}vw)` }}>
+    <div ref={outerRef} className="est-furn-blog-outer">
+      <div className="est-furn-blog-outer__shift" style={{ transform: `translateX(${txVw}vw)` }}>
       <section className="est-furn-blog" id="blog" aria-labelledby="est-furn-blog-title">
         <div className="est-furn-blog__inner">
           <div className="est-furn-blog__head">
@@ -39,6 +40,7 @@ export function BlogSection() {
           </div>
         </div>
       </section>
+      </div>
     </div>
   );
 }

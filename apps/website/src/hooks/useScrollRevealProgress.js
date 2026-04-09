@@ -1,9 +1,9 @@
-import { useCallback, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 /**
  * Returns 0→1 as the observed element moves through the viewport while the user scrolls.
- * 0 = element below / entering; 1 = element far enough into view.
- * Pair with translateX in vw so panels start fully off-screen at the viewport edges (not % of element width).
+ * Listeners are attached to window, document, documentElement, and body (capture) because
+ * overflow rules can make any of these the effective scroll target across browsers.
  */
 export function useScrollRevealProgress() {
   const ref = useRef(null);
@@ -11,6 +11,7 @@ export function useScrollRevealProgress() {
   const [progress, setProgress] = useState(0);
 
   const compute = useCallback(() => {
+    rafRef.current = 0;
     const el = ref.current;
     if (!el) return;
 
@@ -33,26 +34,58 @@ export function useScrollRevealProgress() {
     setProgress(p);
   }, []);
 
-  useLayoutEffect(() => {
-    const schedule = () => {
-      if (rafRef.current) return;
-      rafRef.current = requestAnimationFrame(() => {
-        rafRef.current = 0;
-        compute();
-      });
+  const schedule = useCallback(() => {
+    if (rafRef.current) return;
+    rafRef.current = requestAnimationFrame(compute);
+  }, [compute]);
+
+  useEffect(() => {
+    const scrollOpts = { passive: true, capture: true };
+    const targets = [
+      window,
+      document,
+      document.documentElement,
+      document.body,
+    ].filter(Boolean);
+
+    const attach = () => {
+      for (const t of targets) {
+        t.addEventListener("scroll", schedule, scrollOpts);
+      }
+      if (window.visualViewport) {
+        window.visualViewport.addEventListener("scroll", schedule, scrollOpts);
+        window.visualViewport.addEventListener("resize", schedule, scrollOpts);
+      }
     };
 
-    compute();
+    const detach = () => {
+      for (const t of targets) {
+        t.removeEventListener("scroll", schedule, scrollOpts);
+      }
+      if (window.visualViewport) {
+        window.visualViewport.removeEventListener("scroll", schedule, scrollOpts);
+        window.visualViewport.removeEventListener("resize", schedule, scrollOpts);
+      }
+    };
 
-    window.addEventListener("scroll", schedule, { passive: true });
+    attach();
     window.addEventListener("resize", schedule, { passive: true });
 
+    /* Double rAF: first layout pass after paint (fonts, images, nested transforms). */
+    requestAnimationFrame(() => {
+      requestAnimationFrame(schedule);
+    });
+    schedule();
+
     return () => {
-      window.removeEventListener("scroll", schedule);
-      window.removeEventListener("resize", schedule);
-      if (rafRef.current) cancelAnimationFrame(rafRef.current);
+      detach();
+      window.removeEventListener("resize", schedule, { passive: true });
+      if (rafRef.current) {
+        cancelAnimationFrame(rafRef.current);
+        rafRef.current = 0;
+      }
     };
-  }, [compute]);
+  }, [schedule]);
 
   return [ref, progress];
 }
