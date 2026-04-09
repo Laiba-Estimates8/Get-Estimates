@@ -1,5 +1,5 @@
-import { LandingPage } from "./pages/LandingPage";
+import { EstimatesLandingChrome } from "./components/estimates/EstimatesLandingChrome";
 
 export default function App() {
-  return <LandingPage />;
+  return <EstimatesLandingChrome />;
 }

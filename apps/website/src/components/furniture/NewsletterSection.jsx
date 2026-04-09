@@ -1,0 +1,44 @@
+import { estimatesAssets as a } from "../../figma/assets";
+import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
+
+/** Green panel scroll-linked: slides in from left (vw). Observer on outer. */
+export function NewsletterSection() {
+  const [outerRef, progress] = useScrollRevealProgress();
+  const txVw = -(1 - progress) * 100;
+
+  return (
+    <div ref={outerRef} className="est-furn-news-outer" style={{ transform: `translateX(${txVw}vw)` }}>
+      <section className="est-furn-news" id="newsletter" aria-labelledby="est-furn-news-title">
+        <div className="est-furn-news__panel">
+          <div className="est-furn-news__bg" aria-hidden />
+          <div className="est-furn-news__inner">
+            <h2 id="est-furn-news-title" className="est-furn-news__title">
+              Join our mailing list
+            </h2>
+            <p className="est-furn-news__sub">Subscribe today and Get 10% off your first purchase</p>
+            <form className="est-furn-news__form" onSubmit={(e) => e.preventDefault()}>
+              <label className="visually-hidden" htmlFor="est-news-email">
+                Email address
+              </label>
+              <input id="est-news-email" type="email" className="est-furn-news__input" placeholder="Email address" autoComplete="email" />
+              <button type="submit" className="est-furn-news__submit">
+                Subscribe
+              </button>
+            </form>
+            <div className="est-furn-news__social">
+              <a href="#facebook" aria-label="Facebook">
+                <img src={a.newsletterFacebook} alt="" width={14} height={24} />
+              </a>
+              <a href="#twitter" aria-label="Twitter">
+                <img src={a.newsletterTwitter} alt="" width={24} height={24} />
+              </a>
+              <a href="#instagram" aria-label="Instagram">
+                <img src={a.newsletterInstagram} alt="" width={26} height={24} />
+              </a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+  );
+}
