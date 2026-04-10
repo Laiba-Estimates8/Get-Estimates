@@ -4,6 +4,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
+import 'package:app/data/services/material_estimate_pricing_subscription.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +23,7 @@ class HomeOwnerMainGateEstimatePage extends StatefulWidget {
     this.previewImageAsset,
     this.flowLabel,
     this.materialPricePerSqft,
+    this.productId,
   });
 
   static const _designWidth = 375.0;
@@ -38,6 +40,9 @@ class HomeOwnerMainGateEstimatePage extends StatefulWidget {
   /// the default area rate when the user picked a gallery design with a price.
   final double? materialPricePerSqft;
 
+  /// When set, [materialPricePerSqft] is read from `products/{productId}` if not passed above.
+  final String? productId;
+
   @override
   State<HomeOwnerMainGateEstimatePage> createState() =>
       _HomeOwnerMainGateEstimatePageState();
@@ -47,16 +52,67 @@ class _HomeOwnerMainGateEstimatePageState
     extends State<HomeOwnerMainGateEstimatePage> {
   static const _fallbackPreviewImageAsset = 'assets/images/frame_12.png';
   static const _defaultPricePerSqft = 15.0;
+  static const _adminPricingLineId = 'main_gates.default';
+
+  double _ratePerSqft = 0;
+  bool _rateReady = false;
+  MaterialEstimateRateSource _rateSource =
+      MaterialEstimateRateSource.codeFallback;
+  MaterialEstimatePricingSubscription? _pricingSub;
+
+  @override
+  void initState() {
+    super.initState();
+    final ex = widget.materialPricePerSqft;
+    if (ex != null && ex > 0) {
+      _ratePerSqft = ex;
+      _rateReady = true;
+      _rateSource = MaterialEstimateRateSource.explicitRouteArg;
+      return;
+    }
+    _pricingSub = MaterialEstimatePricingSubscription(
+      productId: widget.productId,
+      adminPricingLineId: _adminPricingLineId,
+      codeFallbackPerSqft: _defaultPricePerSqft,
+      onChanged: (rate, source) {
+        if (!mounted) return;
+        setState(() {
+          _ratePerSqft = rate;
+          _rateReady = true;
+          _rateSource = source;
+        });
+      },
+    )..start();
+  }
+
+  @override
+  void dispose() {
+    _pricingSub?.dispose();
+    super.dispose();
+  }
+
+  bool _usedProductOrGalleryRate() {
+    return _rateSource == MaterialEstimateRateSource.explicitRouteArg ||
+        _rateSource == MaterialEstimateRateSource.productFirestore;
+  }
+
+  bool _ensureRateReadyForActions() {
+    if (_rateReady) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Resolving material price… please try again in a moment.'),
+      ),
+    );
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
-    final ratePerSqft =
-        widget.materialPricePerSqft ?? _defaultPricePerSqft;
-    final useGalleryMaterialRate = widget.materialPricePerSqft != null;
-    final total = (areaSqft * ratePerSqft);
+    final ratePerSqft = _ratePerSqft;
+    final total = _rateReady ? (areaSqft * ratePerSqft) : 0.0;
 
     return ResponsivePage(
       designWidth: HomeOwnerMainGateEstimatePage._designWidth,
@@ -86,7 +142,7 @@ class _HomeOwnerMainGateEstimatePageState
                     areaSqft: areaSqft,
                     total: total,
                     ratePerSqft: ratePerSqft,
-                    useGalleryMaterialRate: useGalleryMaterialRate,
+                    rateReady: _rateReady,
                   ),
                   SizedBox(height: data.sy(16)),
                   _buildBottomActions(data),
@@ -248,7 +304,7 @@ class _HomeOwnerMainGateEstimatePageState
     required double areaSqft,
     required double total,
     required double ratePerSqft,
-    required bool useGalleryMaterialRate,
+    required bool rateReady,
   }) {
     return Container(
       width: double.infinity,
@@ -347,14 +403,24 @@ class _HomeOwnerMainGateEstimatePageState
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  Text(
-                    'PKR. ${NumberFormat('#,##0.00').format(total)}',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(24).clamp(20.0, 24.0),
-                      fontWeight: FontWeight.w700,
+                  if (!rateReady)
+                    SizedBox(
+                      width: data.sr(28),
+                      height: data.sr(28),
+                      child: const CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  else
+                    Text(
+                      'PKR. ${NumberFormat('#,##0.00').format(total)}',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(24).clamp(20.0, 24.0),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ],
@@ -573,6 +639,7 @@ class _HomeOwnerMainGateEstimatePageState
   }
 
   Future<void> _saveEstimateToFirebaseAndLocal() async {
+    if (!_rateReady) return;
     final flowLabel = widget.flowLabel ?? 'Main Gate';
     final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
     final title = widget.estimateName.trim().isEmpty
@@ -589,7 +656,7 @@ class _HomeOwnerMainGateEstimatePageState
       final length = _parseDimension(widget.lengthText);
       final height = _parseDimension(widget.heightText);
       final areaSqft = length * height;
-      final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
+      final ratePerSqft = _ratePerSqft;
       final total = areaSqft * ratePerSqft;
 
       try {
@@ -626,6 +693,7 @@ class _HomeOwnerMainGateEstimatePageState
   }
 
   Future<void> _saveEstimate() async {
+    if (!_ensureRateReadyForActions()) return;
     await _saveEstimateToFirebaseAndLocal();
     if (!mounted) return;
     ScaffoldMessenger.of(context).showSnackBar(
@@ -634,6 +702,7 @@ class _HomeOwnerMainGateEstimatePageState
   }
 
   Future<void> _downloadAndShare() async {
+    if (!_ensureRateReadyForActions()) return;
     await _saveEstimateToFirebaseAndLocal();
     final flowLabel = widget.flowLabel ?? 'Main Gate';
     final title = widget.estimateName.trim().isEmpty
@@ -642,7 +711,7 @@ class _HomeOwnerMainGateEstimatePageState
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
-    final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final ratePerSqft = _ratePerSqft;
     final total = areaSqft * ratePerSqft;
 
     final doc = pw.Document();
@@ -679,6 +748,7 @@ class _HomeOwnerMainGateEstimatePageState
   }
 
   Future<void> _postInMarketplace() async {
+    if (!_ensureRateReadyForActions()) return;
     await _saveEstimateToFirebaseAndLocal();
 
     final flowLabel = widget.flowLabel ?? 'Main Gate';
@@ -689,8 +759,7 @@ class _HomeOwnerMainGateEstimatePageState
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
-    final ratePerSqft =
-        widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final ratePerSqft = _ratePerSqft;
     final total = (areaSqft * ratePerSqft);
 
     SavedProjectsStore.instance.saveProject(
@@ -726,8 +795,7 @@ class _HomeOwnerMainGateEstimatePageState
           'lengthText': widget.lengthText,
           'heightText': widget.heightText,
           'pillarOption': widget.pillarOption,
-          if (widget.materialPricePerSqft != null)
-            'usedGalleryMaterialRate': true,
+          if (_usedProductOrGalleryRate()) 'usedGalleryMaterialRate': true,
         },
       );
       if (!mounted) return;

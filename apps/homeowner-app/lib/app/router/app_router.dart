@@ -294,6 +294,7 @@ class AppRouter {
             flowLabel: RouteArgs.string(args, 'flowLabel'),
             materialPricePerSqft:
                 RouteArgs.doubleValue(args, 'materialPricePerSqft'),
+            productId: RouteArgs.string(args, 'productId'),
           ),
           settings: settings,
         );
@@ -311,6 +312,7 @@ class AppRouter {
             flowLabel: RouteArgs.string(args, 'flowLabel'),
             materialPricePerSqft:
                 RouteArgs.doubleValue(args, 'materialPricePerSqft'),
+            productId: RouteArgs.string(args, 'productId'),
           ),
           settings: settings,
         );

@@ -963,8 +963,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
                 children: [
                   Container(
                     height: data.sy(40).clamp(36.0, 42.0),
+                    clipBehavior: Clip.antiAlias,
                     decoration: BoxDecoration(
-                      color: colors[index],
+                      color: colors[index] ?? const Color(0xFF8B6914),
                       borderRadius: BorderRadius.circular(data.sr(6)),
                       border: Border.all(
                         color: isSelected
@@ -980,13 +981,26 @@ class _HomeOwnerWindowEstimateDetailsPageState
                               ),
                             ]
                           : null,
-                      image: labels[index].toLowerCase().contains('wood')
-                          ? DecorationImage(
-                              image: NetworkImage(_woodSwatchUrl),
-                              fit: BoxFit.cover,
-                            )
-                          : null,
                     ),
+                    child: labels[index].toLowerCase().contains('wood')
+                        ? Image.network(
+                            _woodSwatchUrl,
+                            fit: BoxFit.cover,
+                            width: double.infinity,
+                            height: double.infinity,
+                            errorBuilder: (context, error, stackTrace) =>
+                                const ColoredBox(
+                              color: Color(0xFF8B6914),
+                              child: Center(
+                                child: Icon(
+                                  Icons.texture,
+                                  size: 18,
+                                  color: Colors.white54,
+                                ),
+                              ),
+                            ),
+                          )
+                        : null,
                   ),
                   SizedBox(height: data.sy(2)),
                   Text(

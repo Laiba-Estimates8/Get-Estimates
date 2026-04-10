@@ -82,7 +82,13 @@ class _HomeOwnerSafetyGrillsStylePageState
           if (u != null &&
               u.isNotEmpty &&
               !u.trim().startsWith('data:image/')) {
-            precacheImage(NetworkImage(u), context);
+            precacheImage(
+              NetworkImage(u),
+              context,
+              onError: (Object e, StackTrace? s) {
+                /* ignore failed CDN / offline precache */
+              },
+            );
           }
         }
       });

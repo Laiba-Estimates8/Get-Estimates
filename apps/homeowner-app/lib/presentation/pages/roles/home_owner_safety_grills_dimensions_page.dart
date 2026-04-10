@@ -889,6 +889,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                     final flowKind =
                         RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
                     final isMainGate = flowKind == 'mainGate';
+                    final productId = RouteArgs.string(args, 'productId');
                     Navigator.of(context).pushNamed(
                       isMainGate
                           ? AppRouter.homeOwnerMainGateEstimate
@@ -903,6 +904,8 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                           'previewImageAsset',
                         ),
                         'flowLabel': RouteArgs.string(args, 'flowLabel'),
+                        if (productId != null && productId.isNotEmpty)
+                          'productId': productId,
                         if (args['materialPricePerSqft'] != null)
                           'materialPricePerSqft': args['materialPricePerSqft'],
                       },

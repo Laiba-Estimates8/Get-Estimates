@@ -640,6 +640,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                             ? 'mainGate'
                             : 'safetyGrills',
                         'flowLabel': widget.flowLabel,
+                        if (widget.productId != null &&
+                            widget.productId!.trim().isNotEmpty)
+                          'productId': widget.productId!.trim(),
                         if (_materialPricePerSqft != null)
                           'materialPricePerSqft': _materialPricePerSqft,
                       },
