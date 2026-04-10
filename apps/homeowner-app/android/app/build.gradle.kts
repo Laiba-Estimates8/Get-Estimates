@@ -32,15 +32,14 @@ android {
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode
         versionName = flutter.versionName
-
-        // Single universal APK: real devices only (smaller than including x86/x86_64).
-        ndk {
-            abiFilters += listOf("armeabi-v7a", "arm64-v8a")
-        }
     }
 
     buildTypes {
         release {
+            // ARM-only release APK (phones). Debug keeps all ABIs so x86_64 emulators work.
+            ndk {
+                abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+            }
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
@@ -56,11 +55,8 @@ android {
 
     packaging {
         jniLibs {
-            // Uncompressed native libs in the APK — required on many devices (API < 23 and
-            // several OEM installers) or PackageManager reports "invalid package" / corrupt.
+            // Uncompressed native libs — avoids "invalid package" on some devices when sideloading.
             useLegacyPackaging = true
-            // Phone-only ABIs (smaller APK; x86 is for emulators only).
-            excludes += listOf("**/x86/**", "**/x86_64/**")
         }
     }
 }
