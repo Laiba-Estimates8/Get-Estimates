@@ -52,9 +52,10 @@ service cloud.firestore {
       allow create, update, delete: if isAdminOrSupport() || isEmailSuperAdmin();
     }
 
-    // Admin product catalog (window uploads, etc.). Homeowner app reads inspiration_gallery only.
+    // Product catalog (gallery-linked SKUs, material PKR/sq ft for estimates). Public read so
+    // homeowner/fabricator apps can load pricing; writes stay admin-only.
     match /products/{productId} {
-      allow read: if isAdminOrSupport() || isEmailSuperAdmin();
+      allow read: if true;
       allow create, update, delete: if isAdminOrSupport() || isEmailSuperAdmin();
     }
 
