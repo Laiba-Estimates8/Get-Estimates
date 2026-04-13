@@ -59,4 +59,6 @@ app.*.map.json
 # Large APK test files
 Testing apk/
 *.apk
+# Local testing bundles exceed GitHub's 100MB per-file limit; keep README/checksums only.
+testing-apk/**/*.zip
 node_modules

@@ -13,6 +13,8 @@ const BUCKET = "get-estimates-pk.firebasestorage.app";
 const CORS_CONFIG = [
   {
     origin: [
+      "https://admin.getestimates.pk",
+      "https://office.getestimates.pk",
       "https://get-estimates-admin.web.app",
       "https://get-estimates-admin.firebaseapp.com",
       "http://localhost:5173",

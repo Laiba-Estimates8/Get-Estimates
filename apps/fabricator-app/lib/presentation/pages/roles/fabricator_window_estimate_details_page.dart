@@ -435,7 +435,7 @@ class _FabricatorWindowEstimateDetailsPageState
         children: [
           _heading(data, 'Window Name'),
           SizedBox(height: data.sy(16)),
-          _outlinedField(data, _windowNameController, 'e.g., Bedroom Window'),
+          _outlinedField(data, _windowNameController, 'e.g., Bedroom 2'),
           SizedBox(height: data.sy(16)),
           _heading(data, 'Enter Window Dimensions'),
           SizedBox(height: data.sy(16)),
