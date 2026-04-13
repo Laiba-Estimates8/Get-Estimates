@@ -6,7 +6,7 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-enum HomeOwnerNavTab { home, estimates, projects, notification, profile }
+enum HomeOwnerNavTab { home, estimates, projects, profile }
 
 class HomeOwnerBottomNav extends StatelessWidget {
   const HomeOwnerBottomNav({
@@ -90,16 +90,6 @@ class HomeOwnerBottomNav extends StatelessWidget {
             },
           ),
           _BottomNavItem(
-            label: 'Notification',
-            svgAsset: 'assets/images/bottom_nav_notification_icon.svg',
-            active:
-                !disableActiveState &&
-                activeTab == HomeOwnerNavTab.notification,
-            onTap: () => Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.homeOwnerNotification),
-          ),
-          _BottomNavItem(
             label: 'Profile',
             svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
             active: !disableActiveState && activeTab == HomeOwnerNavTab.profile,
@@ -169,16 +159,6 @@ class _BottomNavItem extends StatelessWidget {
               child: label == 'Profile'
                   ? Icon(
                       active ? Icons.person : Icons.person_outline,
-                      size: 20,
-                      color: active
-                          ? AppColors.primaryGrStart
-                          : const Color(0xFF9A9A9A),
-                    )
-                  : label == 'Notification'
-                  ? Icon(
-                      active
-                          ? Icons.notifications
-                          : Icons.notifications_none_outlined,
                       size: 20,
                       color: active
                           ? AppColors.primaryGrStart

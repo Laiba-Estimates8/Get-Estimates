@@ -26,6 +26,10 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
     this.flowLabel,
     this.hideActionButtons = false,
     this.inspirationGalleryBackArguments = const <String, dynamic>{},
+    this.homeownerEstimateName,
+    this.folderIconCodePoint,
+    /// Which window row in [windowEstimates] receives the selected gallery design.
+    this.selectedWindowIndexForGallery = 0,
   });
 
   static const _designWidth = 375.0;
@@ -48,6 +52,15 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
 
   final Map<String, dynamic> inspirationGalleryBackArguments;
 
+  /// User-entered name from the window estimate flow (saved estimate title).
+  final String? homeownerEstimateName;
+
+  /// Folder icon from window estimate step 1 ([IconData.codePoint]).
+  final int? folderIconCodePoint;
+
+  /// Window tab index (0-based) to attach `preview_image_url` when confirming design.
+  final int selectedWindowIndexForGallery;
+
   @override
   State<HomeOwnerInspirationProductDetailsPage> createState() =>
       _HomeOwnerInspirationProductDetailsPageState();
@@ -69,9 +82,16 @@ class _HomeOwnerInspirationProductDetailsPageState
     return [];
   }
 
+  void _onWishlistChanged() {
+    if (mounted) setState(() {});
+  }
+
   @override
   void initState() {
     super.initState();
+    DesignWishlist.instance.savedDesignsListenable.addListener(
+      _onWishlistChanged,
+    );
     _loadMaterialPriceFromProduct();
   }
 
@@ -93,9 +113,35 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   @override
   void dispose() {
+    DesignWishlist.instance.savedDesignsListenable.removeListener(
+      _onWishlistChanged,
+    );
     _imagePageController.dispose();
     _pageScrollController.dispose();
     super.dispose();
+  }
+
+  /// Stores the chosen inspiration image on the active window row for the summary.
+  List<dynamic>? _windowEstimatesWithInspirationSelection() {
+    final raw = widget.windowEstimates;
+    if (raw == null || raw.isEmpty) return raw;
+    final n = raw.length;
+    final idx = widget.selectedWindowIndexForGallery.clamp(0, n - 1);
+    final list = List<dynamic>.from(raw);
+    final entry = list[idx];
+    if (entry is! Map) return raw;
+    final m = Map<String, dynamic>.from(entry);
+    final url = (widget.previewImageUrl ?? '').trim();
+    if (url.isNotEmpty) {
+      m['preview_image_url'] = url;
+    }
+    m['inspiration_design_id'] = widget.designId;
+    final pid = widget.productId?.trim() ?? '';
+    if (pid.isNotEmpty) {
+      m['inspiration_product_id'] = pid;
+    }
+    list[idx] = m;
+    return list;
   }
 
   void _openFullScreenGallery() {
@@ -350,6 +396,11 @@ class _HomeOwnerInspirationProductDetailsPageState
                     DesignWishlist.instance.toggle(
                       designId: widget.designId,
                       title: widget.title,
+                      previewImageUrl:
+                          (widget.previewImageUrl ?? '').trim(),
+                      productId: widget.productId?.trim().isEmpty ?? true
+                          ? null
+                          : widget.productId?.trim(),
                     );
                   });
                 },
@@ -640,6 +691,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                             ? 'mainGate'
                             : 'safetyGrills',
                         'flowLabel': widget.flowLabel,
+                        if (widget.productId != null &&
+                            widget.productId!.trim().isNotEmpty)
+                          'productId': widget.productId!.trim(),
                         if (_materialPricePerSqft != null)
                           'materialPricePerSqft': _materialPricePerSqft,
                       },
@@ -658,14 +712,24 @@ class _HomeOwnerInspirationProductDetailsPageState
                     );
                     return;
                   }
+                  final userTitle =
+                      (widget.homeownerEstimateName ?? '').trim();
                   Navigator.of(context).pushNamed(
                     AppRouter.homeOwnerWindowEstimateSummary,
                     arguments: {
                       'designId': widget.designId,
-                      'title': widget.title,
-                      'windowEstimates': widget.windowEstimates,
-                      'previewImageAsset': widget.previewImageAsset,
+                      'title':
+                          userTitle.isNotEmpty ? userTitle : widget.title,
+                      'windowEstimates':
+                          _windowEstimatesWithInspirationSelection(),
+                      'previewImageAsset': (widget.previewImageUrl != null &&
+                              widget.previewImageUrl!.trim().isNotEmpty)
+                          ? widget.previewImageUrl!.trim()
+                          : widget.previewImageAsset,
                       'materialType': widget.materialType,
+                      'selectedWindowIndex': widget.selectedWindowIndexForGallery,
+                      if (widget.folderIconCodePoint != null)
+                        'folderIconCodePoint': widget.folderIconCodePoint,
                     },
                   );
                 },

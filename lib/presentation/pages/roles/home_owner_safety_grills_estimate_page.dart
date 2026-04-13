@@ -1,9 +1,11 @@
+import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
+import 'package:app/data/services/material_estimate_pricing_subscription.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -21,6 +23,10 @@ class HomeOwnerSafetyGrillsEstimatePage extends StatefulWidget {
     this.previewImageAsset,
     this.flowLabel,
     this.materialPricePerSqft,
+    this.productId,
+    this.estimateSessionId,
+    this.estimateDesignId,
+    this.folderIconCodePoint,
   });
 
   static const _designWidth = 375.0;
@@ -36,6 +42,13 @@ class HomeOwnerSafetyGrillsEstimatePage extends StatefulWidget {
   /// the default area rate when the user picked a gallery design with a price.
   final double? materialPricePerSqft;
 
+  /// When set, [materialPricePerSqft] is read from `products/{productId}` if not passed above.
+  final String? productId;
+
+  final int? estimateSessionId;
+  final String? estimateDesignId;
+  final int? folderIconCodePoint;
+
   @override
   State<HomeOwnerSafetyGrillsEstimatePage> createState() =>
       _HomeOwnerSafetyGrillsEstimatePageState();
@@ -45,27 +58,90 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     extends State<HomeOwnerSafetyGrillsEstimatePage> {
   static const _fallbackPreviewImageAsset = 'assets/images/frame_12.png';
   static const _defaultPricePerSqft = 15.0;
+  static const _adminPricingLineId = 'safety_grills.default';
+
+  double _ratePerSqft = 0;
+  bool _rateReady = false;
+  MaterialEstimateRateSource _rateSource =
+      MaterialEstimateRateSource.codeFallback;
+  MaterialEstimatePricingSubscription? _pricingSub;
+
+  late String _designId;
+
+  String _computePersistedDesignId() {
+    final preset = widget.estimateDesignId?.trim() ?? '';
+    if (preset.isNotEmpty) return preset;
+    final flow = widget.flowLabel ?? 'Safety Grills';
+    final normalizedFlow = flow.toLowerCase().replaceAll(' ', '-');
+    final sid =
+        widget.estimateSessionId ?? DateTime.now().millisecondsSinceEpoch;
+    return '$normalizedFlow-estimate-$sid';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _designId = _computePersistedDesignId();
+    final ex = widget.materialPricePerSqft;
+    if (ex != null && ex > 0) {
+      _ratePerSqft = ex;
+      _rateReady = true;
+      _rateSource = MaterialEstimateRateSource.explicitRouteArg;
+      return;
+    }
+    _pricingSub = MaterialEstimatePricingSubscription(
+      productId: widget.productId,
+      adminPricingLineId: _adminPricingLineId,
+      codeFallbackPerSqft: _defaultPricePerSqft,
+      onChanged: (rate, source) {
+        if (!mounted) return;
+        setState(() {
+          _ratePerSqft = rate;
+          _rateReady = true;
+          _rateSource = source;
+        });
+      },
+    )..start();
+  }
+
+  @override
+  void dispose() {
+    _pricingSub?.dispose();
+    super.dispose();
+  }
+
+  bool _usedProductOrGalleryRate() {
+    return _rateSource == MaterialEstimateRateSource.explicitRouteArg ||
+        _rateSource == MaterialEstimateRateSource.productFirestore;
+  }
+
+  bool _ensureRateReadyForActions() {
+    if (_rateReady) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Resolving material price… please try again in a moment.'),
+      ),
+    );
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
-    final ratePerSqft =
-        widget.materialPricePerSqft ?? _defaultPricePerSqft;
-    final useGalleryMaterialRate = widget.materialPricePerSqft != null;
-    final total = (areaSqft * ratePerSqft);
+    final ratePerSqft = _ratePerSqft;
+    final total = _rateReady ? (areaSqft * ratePerSqft) : 0.0;
 
     return ResponsivePage(
       designWidth: HomeOwnerSafetyGrillsEstimatePage._designWidth,
       designHeight: HomeOwnerSafetyGrillsEstimatePage._designHeight,
       backgroundColor: const Color(0xFFF5F5F5),
-      statusBarForegroundColor: Colors.white,
+      statusBarForegroundColor: Colors.black,
       builder: (context, data) {
         final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           children: [
-            Positioned.fill(child: _buildHeroBackground(data)),
             SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 data.sx(16),
@@ -76,7 +152,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
               child: Column(
                 children: [
                   _buildTopBar(data),
-                  SizedBox(height: data.sy(98)),
+                  SizedBox(height: data.sy(24)),
                   _buildDesignPreviewCard(data),
                   SizedBox(height: data.sy(18)),
                   _buildPriceCard(
@@ -84,7 +160,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
                     areaSqft: areaSqft,
                     total: total,
                     ratePerSqft: ratePerSqft,
-                    useGalleryMaterialRate: useGalleryMaterialRate,
+                    rateReady: _rateReady,
                   ),
                   SizedBox(height: data.sy(16)),
                   _buildBottomActions(data),
@@ -105,57 +181,6 @@ class _HomeOwnerSafetyGrillsEstimatePageState
           ],
         );
       },
-    );
-  }
-
-  Widget _buildHeroBackground(ResponsivePageData data) {
-    final heroImageHeight = data.sy(286).clamp(252.0, 298.0);
-    final bottomFadeHeight = data.sy(112).clamp(96.0, 118.0);
-    return Stack(
-      children: [
-        const Positioned.fill(child: ColoredBox(color: Color(0xFFF5F5F5))),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
-          height: heroImageHeight,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.asset(
-                'assets/images/home_owner_header_bg.png',
-                fit: BoxFit.cover,
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [Color(0xFF000000), Color(0x00000000)],
-                    stops: [0.0, 1.0],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: heroImageHeight - bottomFadeHeight,
-          height: bottomFadeHeight,
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x00F5F5F5), Color(0xFFF5F5F5)],
-                stops: [0.0, 0.55],
-              ),
-            ),
-          ),
-        ),
-      ],
     );
   }
 
@@ -193,7 +218,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
                 softWrap: false,
                 textAlign: TextAlign.right,
                 style: TextStyle(
-                  color: Colors.white,
+                  color: const Color(0xFF090909),
                   fontSize: data.sp(28).clamp(22.0, 28.0),
                   fontWeight: FontWeight.w600,
                   height: 24 / 28,
@@ -214,6 +239,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
         color: const Color(0xFFF0F5F3),
         borderRadius: BorderRadius.circular(data.sr(25)),
         border: Border.all(color: const Color(0xFF4C8F70)),
+        boxShadow: AppColors.summaryPreviewCardShadow,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(data.sr(24)),
@@ -246,7 +272,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     required double areaSqft,
     required double total,
     required double ratePerSqft,
-    required bool useGalleryMaterialRate,
+    required bool rateReady,
   }) {
     return Container(
       width: double.infinity,
@@ -259,13 +285,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
       decoration: BoxDecoration(
         gradient: AppColors.primaryGrGradient,
         borderRadius: BorderRadius.circular(data.sr(25)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 15,
-            offset: Offset(0, 10),
-          ),
-        ],
+        boxShadow: AppColors.summaryPrimaryCardShadow,
       ),
       child: Column(
         children: [
@@ -343,14 +363,24 @@ class _HomeOwnerSafetyGrillsEstimatePageState
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  Text(
-                    'PKR. ${NumberFormat('#,##0.00').format(total)}',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(24).clamp(20.0, 24.0),
-                      fontWeight: FontWeight.w700,
+                  if (!rateReady)
+                    SizedBox(
+                      width: data.sr(28),
+                      height: data.sr(28),
+                      child: const CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  else
+                    Text(
+                      'PKR. ${NumberFormat('#,##0.00').format(total)}',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(24).clamp(20.0, 24.0),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ],
@@ -568,67 +598,116 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     return double.tryParse(normalized) ?? 0;
   }
 
-  Future<void> _saveEstimateToFirebaseAndLocal() async {
+  Future<bool> _saveEstimateToFirebaseAndLocal() async {
+    if (!_rateReady) return false;
     final flowLabel = widget.flowLabel ?? 'Safety Grills';
-    final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
 
+    final preview = widget.previewImageAsset?.trim();
     SavedEstimatesStore.instance.saveEstimate(
-      designId: '$normalizedFlow-estimate',
+      designId: _designId,
       title: title,
+      folderIconCodePoint: widget.folderIconCodePoint,
+      flowLabel: flowLabel,
+      lengthText: widget.lengthText,
+      heightText: widget.heightText,
+      previewImageAsset:
+          (preview != null && preview.isNotEmpty) ? preview : null,
+      productId: widget.productId?.trim().isNotEmpty == true
+          ? widget.productId!.trim()
+          : null,
+      materialPricePerSqft: _ratePerSqft,
     );
 
     final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      final length = _parseDimension(widget.lengthText);
-      final height = _parseDimension(widget.heightText);
-      final areaSqft = length * height;
-      final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
-      final total = areaSqft * ratePerSqft;
+    if (user == null) return true;
 
-      try {
-        final designId = '$normalizedFlow-estimate';
-        final docId = '${user.uid}_$designId';
-        await FirebaseFirestore.instance
-            .collection('saved_estimates')
-            .doc(docId)
-            .set({
-          'userId': user.uid,
-          'designId': designId,
-          'title': title,
-          'type': flowLabel,
-          'lengthText': widget.lengthText,
-          'heightText': widget.heightText,
-          'total': total,
-          'updatedAt': FieldValue.serverTimestamp(),
-          'createdAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+    final length = _parseDimension(widget.lengthText);
+    final height = _parseDimension(widget.heightText);
+    final areaSqft = length * height;
+    final ratePerSqft = _ratePerSqft;
+    final total = areaSqft * ratePerSqft;
 
-        await FirebaseFirestore.instance.collection('notifications').add({
-          'targetUserId': user.uid,
-          'title': 'Estimate Saved',
-          'message': 'Your estimate "$title" has been saved to My Estimates.',
-          'createdAt': FieldValue.serverTimestamp(),
-          'isRead': false,
-          'type': 'success',
-        });
-      } catch (e) {
-        debugPrint('Firebase save error: $e');
+    try {
+      final docId = '${user.uid}_$_designId';
+      final payload = <String, dynamic>{
+        'userId': user.uid,
+        'designId': _designId,
+        'title': title,
+        'type': flowLabel,
+        'lengthText': widget.lengthText,
+        'heightText': widget.heightText,
+        'total': total,
+        'materialPricePerSqft': ratePerSqft,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
+      };
+      if (widget.folderIconCodePoint != null) {
+        payload['folderIconCodePoint'] = widget.folderIconCodePoint;
       }
+      final pImg = widget.previewImageAsset?.trim();
+      if (pImg != null && pImg.isNotEmpty) {
+        payload['previewImageAsset'] = pImg;
+      }
+      final pid = widget.productId?.trim();
+      if (pid != null && pid.isNotEmpty) {
+        payload['productId'] = pid;
+      }
+      await FirebaseFirestore.instance
+          .collection('saved_estimates')
+          .doc(docId)
+          .set(payload, SetOptions(merge: true));
+
+      await FirebaseFirestore.instance.collection('notifications').add({
+        'targetUserId': user.uid,
+        'title': 'Estimate Saved',
+        'message': 'Your estimate "$title" has been saved to My Estimates.',
+        'createdAt': FieldValue.serverTimestamp(),
+        'isRead': false,
+        'type': 'success',
+        kHomeOwnerNotificationAction: kNotificationActionEstimateSaved,
+        'savedEstimateDocId': docId,
+        'designId': _designId,
+      });
+      return true;
+    } catch (e) {
+      debugPrint('Firebase save error: $e');
+      return false;
     }
   }
 
   Future<void> _saveEstimate() async {
-    await _saveEstimateToFirebaseAndLocal();
+    if (!_ensureRateReadyForActions()) return;
+    final cloudOk = await _saveEstimateToFirebaseAndLocal();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Estimate saved successfully.')),
-    );
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Estimate saved on this device. Sign in to sync to My Estimates in the cloud.',
+          ),
+        ),
+      );
+    } else if (cloudOk) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Estimate saved successfully.')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Saved on this device only. Cloud sync failed — check connection and try again.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _downloadAndShare() async {
+    if (!_ensureRateReadyForActions()) return;
     await _saveEstimateToFirebaseAndLocal();
     final flowLabel = widget.flowLabel ?? 'Safety Grills';
     final title = widget.estimateName.trim().isEmpty
@@ -637,7 +716,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
-    final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final ratePerSqft = _ratePerSqft;
     final total = areaSqft * ratePerSqft;
 
     final doc = pw.Document();
@@ -673,28 +752,28 @@ class _HomeOwnerSafetyGrillsEstimatePageState
   }
 
   Future<void> _postInMarketplace() async {
+    if (!_ensureRateReadyForActions()) return;
     await _saveEstimateToFirebaseAndLocal();
 
     final flowLabel = widget.flowLabel ?? 'Safety Grills';
-    final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
-    final ratePerSqft =
-        widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final ratePerSqft = _ratePerSqft;
     final total = (areaSqft * ratePerSqft);
 
     SavedProjectsStore.instance.saveProject(
-      designId: '$normalizedFlow-estimate',
+      designId: _designId,
       title: title,
     );
 
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       try {
+        final estimateDocId = '${user.uid}_$_designId';
         await FirebaseFirestore.instance.collection('notifications').add({
           'targetUserId': user.uid,
           'title': 'Project Posted',
@@ -703,6 +782,9 @@ class _HomeOwnerSafetyGrillsEstimatePageState
           'createdAt': FieldValue.serverTimestamp(),
           'isRead': false,
           'type': 'info',
+          kHomeOwnerNotificationAction: kNotificationActionProjectPosted,
+          'savedEstimateDocId': estimateDocId,
+          'designId': _designId,
         });
       } catch (e) {
         debugPrint('Firebase notification error: $e');
@@ -713,14 +795,13 @@ class _HomeOwnerSafetyGrillsEstimatePageState
       await MarketplaceBidService().postBidProject(
         scope: 'safety_grills',
         projectTitle: title,
-        designId: '$normalizedFlow-estimate',
+        designId: _designId,
         estimatedAmountByApp: total.round(),
         estimatePayload: {
           'flowLabel': flowLabel,
           'lengthText': widget.lengthText,
           'heightText': widget.heightText,
-          if (widget.materialPricePerSqft != null)
-            'usedGalleryMaterialRate': true,
+          if (_usedProductOrGalleryRate()) 'usedGalleryMaterialRate': true,
         },
       );
       if (!mounted) return;

@@ -10,6 +10,7 @@ const kUpvcMaterialOriginOptions = <String>[
 /// Maps labels from older app builds to current option strings.
 String normalizeUpvcMaterialOrigin(String raw) {
   final t = raw.trim();
+  if (t.isEmpty) return '';
   const legacy = <String, String>{
     'Belgium': 'Belgium (Decqunike)',
     'Germany': 'German (Veka)',

@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
+import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -220,11 +221,17 @@ class _HomeOwnerEstimatePreviewPageState
       child: InkWell(
         onTap: () {
           setState(() {
+            final refIdx = _windowEstimatesData.isEmpty
+                ? 0
+                : _selectedWindowIndex.clamp(0, _windowEstimatesData.length - 1);
+            final newRow = _windowEstimatesData.isEmpty
+                ? Map<String, dynamic>.from(defaultEmptyWindowEstimateRow())
+                : seedNewWindowRowFromReference(_windowEstimatesData[refIdx]);
             final next = _windowNames.length + 1;
             _windowNames = List<String>.from(_windowNames)..add('Window $next');
             _windowEstimatesData = List<Map<String, dynamic>>.from(
               _windowEstimatesData,
-            )..add(_emptyWindowEstimate());
+            )..add(newRow);
             _selectedWindowIndex = next - 1;
           });
         },
@@ -283,6 +290,7 @@ class _HomeOwnerEstimatePreviewPageState
         color: const Color(0xFFF0F5F3),
         borderRadius: BorderRadius.circular(data.sr(25)),
         border: Border.all(color: const Color(0xFF4C8F70)),
+        boxShadow: AppColors.summaryPreviewCardShadow,
       ),
       padding: EdgeInsets.fromLTRB(
         data.sx(21),
@@ -363,13 +371,7 @@ class _HomeOwnerEstimatePreviewPageState
       decoration: BoxDecoration(
         gradient: AppColors.primaryGrGradient,
         borderRadius: BorderRadius.circular(data.sr(25)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 15,
-            offset: Offset(0, 6),
-          ),
-        ],
+        boxShadow: AppColors.summaryPrimaryCardShadow,
       ),
       padding: EdgeInsets.fromLTRB(
         data.sx(21),
@@ -597,19 +599,6 @@ class _HomeOwnerEstimatePreviewPageState
     Navigator.of(context).pop();
   }
 
-  Map<String, dynamic> _emptyWindowEstimate() {
-    return {
-      'window_name': '',
-      'width': '0ft',
-      'height': '0ft',
-      'glazing_index': 0,
-      'is_georgian_bar_enabled': true,
-      'georgian_bar_design_index': null,
-      'frame_width': '60mm',
-      'frame_color_index': 0,
-      'glass_type': 'Non Tampered',
-      'glass_color_index': 0,
-      'glass_thickness': '60mm',
-    };
-  }
+  Map<String, dynamic> _emptyWindowEstimate() =>
+      Map<String, dynamic>.from(defaultEmptyWindowEstimateRow());
 }

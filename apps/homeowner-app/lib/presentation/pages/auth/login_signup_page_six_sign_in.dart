@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/auth/biometric_auth_service.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -238,6 +239,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
         'createdAt': FieldValue.serverTimestamp(),
         'isRead': false,
         'type': 'info',
+        kHomeOwnerNotificationAction: kNotificationActionQuickSignInSetup,
       });
     } catch (e) {
       debugPrint('Quick sign-in notification: $e');

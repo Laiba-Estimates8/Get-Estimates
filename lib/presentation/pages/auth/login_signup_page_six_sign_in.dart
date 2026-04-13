@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/auth/biometric_auth_service.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -31,6 +32,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
   bool _hasAcceptedTerms = true;
   bool _isLoading = false;
   bool _hasSubmitted = false;
+  /// Set when Firebase sign-in fails; cleared when user edits fields or retries.
   String? _signInAuthError;
 
   String get _rawPhone =>
@@ -42,7 +44,6 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
   @override
   void initState() {
     super.initState();
-    SignUpFlow.instance.clearSignUpCredentials();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _checkQuickSignIn();
     });
@@ -238,6 +239,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
         'createdAt': FieldValue.serverTimestamp(),
         'isRead': false,
         'type': 'info',
+        kHomeOwnerNotificationAction: kNotificationActionQuickSignInSetup,
       });
     } catch (e) {
       debugPrint('Quick sign-in notification: $e');

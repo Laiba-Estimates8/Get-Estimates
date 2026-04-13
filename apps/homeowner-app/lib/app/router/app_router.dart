@@ -114,7 +114,9 @@ class AppRouter {
   static const fabricatorSafetyGrills = '/role/fabricator/safety-grills';
   static const fabricatorWardrobePanels = '/role/fabricator/wardrobe-panels';
 
-  static const _transitionDuration = Duration(milliseconds: 180);
+  /// Push: new page slides in from the trailing edge (right in LTR).
+  /// Pop: same transition runs in reverse so the page exits to the trailing edge.
+  static const _transitionDuration = Duration(milliseconds: 300);
 
   static PageRouteBuilder<T> _buildRoute<T>({
     required Widget child,
@@ -126,18 +128,17 @@ class AppRouter {
       reverseTransitionDuration: _transitionDuration,
       pageBuilder: (context, animation, secondaryAnimation) => child,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final isRtl = Directionality.of(context) == TextDirection.rtl;
+        // LTR: enter from +1.0 (right). RTL: enter from -1.0 (screen start).
+        final begin = isRtl ? const Offset(-1.0, 0.0) : const Offset(1.0, 0.0);
         final curved = CurvedAnimation(
           parent: animation,
           curve: Curves.easeOutCubic,
           reverseCurve: Curves.easeInCubic,
         );
-        final offset = Tween<Offset>(
-          begin: const Offset(0.02, 0),
-          end: Offset.zero,
-        ).animate(curved);
-        return FadeTransition(
-          opacity: curved,
-          child: SlideTransition(position: offset, child: child),
+        return SlideTransition(
+          position: Tween<Offset>(begin: begin, end: Offset.zero).animate(curved),
+          child: child,
         );
       },
     );
@@ -295,6 +296,10 @@ class AppRouter {
             materialPricePerSqft:
                 RouteArgs.doubleValue(args, 'materialPricePerSqft'),
             productId: RouteArgs.string(args, 'productId'),
+            estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
+            estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
+            folderIconCodePoint:
+                RouteArgs.intValue(args, 'folderIconCodePoint'),
           ),
           settings: settings,
         );
@@ -313,6 +318,14 @@ class AppRouter {
             materialPricePerSqft:
                 RouteArgs.doubleValue(args, 'materialPricePerSqft'),
             productId: RouteArgs.string(args, 'productId'),
+            estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
+            estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
+            folderIconCodePoint:
+                RouteArgs.intValue(args, 'folderIconCodePoint'),
+            viewingSavedEstimate:
+                RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
+            savedEstimateFirestoreDocId:
+                RouteArgs.string(args, 'savedEstimateFirestoreDocId'),
           ),
           settings: settings,
         );
@@ -329,7 +342,9 @@ class AppRouter {
           ..remove('previewImageAsset')
           ..remove('previewImageUrl')
           ..remove('description')
-          ..remove('displayTags');
+          ..remove('displayTags')
+          ..remove('homeownerEstimateName')
+          ..remove('folderIconCodePoint');
         final rawDisplayTags = args['displayTags'];
         final displayTags = rawDisplayTags is List
             ? rawDisplayTags.map((e) => e.toString()).toList()
@@ -355,6 +370,12 @@ class AppRouter {
             hideActionButtons:
                 RouteArgs.boolValue(args, 'hideProductActions') ?? false,
             inspirationGalleryBackArguments: galleryBackArgs,
+            homeownerEstimateName:
+                RouteArgs.string(args, 'homeownerEstimateName'),
+            folderIconCodePoint:
+                RouteArgs.intValue(args, 'folderIconCodePoint'),
+            selectedWindowIndexForGallery:
+                RouteArgs.intValue(args, 'selectedWindowIndex') ?? 0,
           ),
           settings: settings,
         );
@@ -382,6 +403,10 @@ class AppRouter {
             windowEstimates: RouteArgs.list(args, 'windowEstimates'),
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
             materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
+            folderIconCodePoint:
+                RouteArgs.intValue(args, 'folderIconCodePoint'),
+            initialSelectedWindowIndex:
+                RouteArgs.intValue(args, 'selectedWindowIndex'),
           ),
           settings: settings,
         );

@@ -42,8 +42,16 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     'With MS Pillar',
     'Without MS Pillar',
   ];
-  String _selectedPillarOption = _pillarOptions.first;
+  String? _selectedPillarOption;
   late final TapGestureRecognizer _reachTeamRecognizer;
+  bool _routePrefillApplied = false;
+
+  String _lengthTextWithFtUnit(String raw) {
+    final t = raw.trim();
+    if (t.isEmpty) return '0ft';
+    if (t.toLowerCase().endsWith(FeetTextInputFormatter.unit)) return t;
+    return '${t}ft';
+  }
 
   @override
   void initState() {
@@ -68,6 +76,9 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     _heightFocusNode.addListener(() {
       if (_heightFocusNode.hasFocus) selectNumeric(_heightController);
     });
+    _lengthController.addListener(_onDimensionsFormChanged);
+    _heightController.addListener(_onDimensionsFormChanged);
+    _estimateNameController.addListener(_onDimensionsFormChanged);
     _reachTeamRecognizer = TapGestureRecognizer()
       ..onTap = () {
         final data = _pageData;
@@ -78,6 +89,9 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
 
   @override
   void dispose() {
+    _lengthController.removeListener(_onDimensionsFormChanged);
+    _heightController.removeListener(_onDimensionsFormChanged);
+    _estimateNameController.removeListener(_onDimensionsFormChanged);
     _estimateNameController.dispose();
     _lengthController.dispose();
     _heightController.dispose();
@@ -88,7 +102,61 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     super.dispose();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_routePrefillApplied) return;
+    _routePrefillApplied = true;
+    final args = RouteArgs.fromContext(context);
+    var didPrefill = false;
+    final nameP = RouteArgs.string(args, 'prefillEstimateName');
+    if (nameP != null && nameP.trim().isNotEmpty) {
+      _estimateNameController.text = nameP.trim();
+      didPrefill = true;
+    }
+    final lenP = RouteArgs.string(args, 'prefillLength');
+    if (lenP != null && lenP.trim().isNotEmpty) {
+      _lengthController.text = _lengthTextWithFtUnit(lenP);
+      didPrefill = true;
+    }
+    final hP = RouteArgs.string(args, 'prefillHeight');
+    if (hP != null && hP.trim().isNotEmpty) {
+      _heightController.text = _lengthTextWithFtUnit(hP);
+      didPrefill = true;
+    }
+    final pillar = RouteArgs.string(args, 'prefillPillarOption');
+    if (pillar != null && _pillarOptions.contains(pillar)) {
+      _selectedPillarOption = pillar;
+      didPrefill = true;
+    }
+    final iconCp = RouteArgs.intValue(args, 'prefillFolderIconCodePoint');
+    if (iconCp != null) {
+      _selectedFolderIcon =
+          IconData(iconCp, fontFamily: 'MaterialIcons');
+      didPrefill = true;
+    }
+    if (didPrefill && mounted) setState(() {});
+  }
+
   ResponsivePageData? _pageData;
+
+  void _onDimensionsFormChanged() {
+    if (mounted) setState(() {});
+  }
+
+  static double _parseFeetNumeric(String raw) {
+    final normalized = raw.replaceAll(RegExp(r'[^0-9.]'), '');
+    return double.tryParse(normalized) ?? 0;
+  }
+
+  /// Width/length and height must be greater than 0; name non-empty; main gate needs pillar.
+  bool _canProceedNext(bool isMainGateFlow) {
+    if (_parseFeetNumeric(_lengthController.text) <= 0) return false;
+    if (_parseFeetNumeric(_heightController.text) <= 0) return false;
+    if (_estimateNameController.text.trim().isEmpty) return false;
+    if (isMainGateFlow && _selectedPillarOption == null) return false;
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -106,7 +174,6 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
       builder: (context, data) {
         _pageData = data;
         final footerHeight = data.sy(64).clamp(58.0, 68.0);
-        final responsiveNavSpacer = data.height * 0.08;
         return Stack(
           clipBehavior: Clip.none,
           children: [
@@ -115,7 +182,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                footerHeight + data.sy(20) + responsiveNavSpacer,
+                footerHeight + data.sy(16),
               ),
               child: Column(
                 children: [
@@ -162,9 +229,6 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                   ),
                   SizedBox(height: data.sy(14)),
                   _buildEstimateNameSection(data),
-                  // Transparent responsive spacer keeps footer visually pinned
-                  // while avoiding overlap on shorter screens.
-                  SizedBox(height: responsiveNavSpacer),
                 ],
               ),
             ),
@@ -172,7 +236,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               left: 0,
               right: 0,
               bottom: -data.bottomOffset,
-              child: _buildFooter(data, args),
+              child: _buildFooter(data, args, isMainGateFlow),
             ),
           ],
         );
@@ -297,12 +361,18 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   }
 
   Widget _buildMainGateDropdownPlaceholder(ResponsivePageData data) {
+    // Matches `home_owner_aluminum_panels_details_page` underlined dropdown theme.
     final dropdownTheme = Theme.of(context).copyWith(
       canvasColor: Colors.white,
       highlightColor: const Color(0xFFEFF4F1),
       splashColor: Colors.transparent,
       hoverColor: const Color(0xFFF5F7F6),
       focusColor: const Color(0xFFEFF4F1),
+    );
+    final fieldStyle = TextStyle(
+      color: const Color(0xFF646464),
+      fontSize: data.sp(14).clamp(13.0, 14.0),
+      fontWeight: FontWeight.w400,
     );
 
     return Column(
@@ -319,42 +389,50 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         SizedBox(height: data.sy(8)),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: data.sx(6)),
-          child: Theme(
-            data: dropdownTheme,
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                isExpanded: true,
-                value: _selectedPillarOption,
-                borderRadius: BorderRadius.circular(data.sr(12)),
-                icon: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: const Color(0xFF090909),
-                  size: data.sr(24).clamp(20.0, 24.0),
+          child: Container(
+            width: double.infinity,
+            padding: EdgeInsets.only(bottom: data.sy(6)),
+            decoration: const BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: Color(0xFFD7D7D7)),
+              ),
+            ),
+            child: Theme(
+              data: dropdownTheme,
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: _selectedPillarOption,
+                  hint: Text(
+                    'Select pillar option',
+                    style: fieldStyle.copyWith(
+                      color: const Color(0xFF9CA3AF),
+                    ),
+                  ),
+                  borderRadius: BorderRadius.circular(data.sr(12)),
+                  icon: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: const Color(0xFF090909),
+                    size: data.sr(18).clamp(16.0, 18.0),
+                  ),
+                  style: fieldStyle,
+                  dropdownColor: Colors.white,
+                  items: _pillarOptions
+                      .map(
+                        (option) => DropdownMenuItem<String>(
+                          value: option,
+                          child: Text(option),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    setState(() => _selectedPillarOption = value);
+                  },
                 ),
-                style: TextStyle(
-                  color: const Color(0xFF646464),
-                  fontSize: data.sp(14).clamp(13.0, 14.0),
-                  fontWeight: FontWeight.w400,
-                ),
-                dropdownColor: Colors.white,
-                items: _pillarOptions
-                    .map(
-                      (option) => DropdownMenuItem<String>(
-                        value: option,
-                        child: Text(option),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value == null) return;
-                  setState(() => _selectedPillarOption = value);
-                },
               ),
             ),
           ),
         ),
-        SizedBox(height: data.sy(4)),
-        Divider(height: 1, thickness: 1, color: const Color(0xFFD7D7D7)),
       ],
     );
   }
@@ -851,9 +929,14 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     );
   }
 
-  Widget _buildFooter(ResponsivePageData data, Map<String, dynamic> args) {
+  Widget _buildFooter(
+    ResponsivePageData data,
+    Map<String, dynamic> args,
+    bool isMainGateFlow,
+  ) {
     final navHeight = data.sy(64).clamp(58.0, 68.0);
     final totalFooterHeight = navHeight + data.bottomOffset;
+    final canProceed = _canProceedNext(isMainGateFlow);
     return Container(
       height: totalFooterHeight,
       decoration: BoxDecoration(
@@ -880,42 +963,66 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               height: data.sy(46).clamp(42.0, 46.0),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: AppColors.primaryGrGradient,
+                  gradient:
+                      canProceed ? AppColors.primaryGrGradient : null,
+                  color: canProceed ? null : const Color(0xFFE5E7EB),
                   borderRadius: BorderRadius.circular(data.sr(12)),
                 ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(data.sr(12)),
-                  onTap: () {
-                    final flowKind =
-                        RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
-                    final isMainGate = flowKind == 'mainGate';
-                    final productId = RouteArgs.string(args, 'productId');
-                    Navigator.of(context).pushNamed(
-                      isMainGate
-                          ? AppRouter.homeOwnerMainGateEstimate
-                          : AppRouter.homeOwnerSafetyGrillsEstimate,
-                      arguments: {
-                        'estimateName': _estimateNameController.text.trim(),
-                        'length': _lengthController.text.trim(),
-                        'height': _heightController.text.trim(),
-                        'pillarOption': _selectedPillarOption,
-                        'previewImageAsset': RouteArgs.string(
-                          args,
-                          'previewImageAsset',
-                        ),
-                        'flowLabel': RouteArgs.string(args, 'flowLabel'),
-                        if (productId != null && productId.isNotEmpty)
-                          'productId': productId,
-                        if (args['materialPricePerSqft'] != null)
-                          'materialPricePerSqft': args['materialPricePerSqft'],
-                      },
-                    );
-                  },
+                  onTap: canProceed
+                      ? () {
+                          final flowKind =
+                              RouteArgs.string(args, 'flowKind') ??
+                                  'safetyGrills';
+                          final isMainGate = flowKind == 'mainGate';
+                          final productId = RouteArgs.string(args, 'productId');
+                          final existingDesignId = RouteArgs.string(
+                            args,
+                            'existingEstimateDesignId',
+                          )?.trim();
+                          final nextArgs = <String, dynamic>{
+                            'estimateName':
+                                _estimateNameController.text.trim(),
+                            'length': _lengthController.text.trim(),
+                            'height': _heightController.text.trim(),
+                            if (_selectedPillarOption != null)
+                              'pillarOption': _selectedPillarOption,
+                            'previewImageAsset': RouteArgs.string(
+                              args,
+                              'previewImageAsset',
+                            ),
+                            'flowLabel': RouteArgs.string(args, 'flowLabel'),
+                            'folderIconCodePoint':
+                                _selectedFolderIcon.codePoint,
+                            if (productId != null && productId.isNotEmpty)
+                              'productId': productId,
+                            if (args['materialPricePerSqft'] != null)
+                              'materialPricePerSqft':
+                                  args['materialPricePerSqft'],
+                          };
+                          if (existingDesignId != null &&
+                              existingDesignId.isNotEmpty) {
+                            nextArgs['estimateDesignId'] = existingDesignId;
+                          } else {
+                            nextArgs['estimateSessionId'] =
+                                DateTime.now().millisecondsSinceEpoch;
+                          }
+                          Navigator.of(context).pushNamed(
+                            isMainGate
+                                ? AppRouter.homeOwnerMainGateEstimate
+                                : AppRouter.homeOwnerSafetyGrillsEstimate,
+                            arguments: nextArgs,
+                          );
+                        }
+                      : null,
                   child: Center(
                     child: Text(
                       'Next',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: canProceed
+                            ? Colors.white
+                            : const Color(0xFF9CA3AF),
                         fontSize: data.sp(14).clamp(13.0, 14.0),
                         fontWeight: FontWeight.w600,
                       ),

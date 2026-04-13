@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -232,7 +233,13 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                           _buildTopBar(context, data, unreadDocs),
                           SizedBox(height: data.sy(20)),
                           Expanded(
-                            child: _buildBody(context, data, snapshot, docs),
+                            child: _buildBody(
+                              context,
+                              data,
+                              snapshot,
+                              docs,
+                              userId,
+                            ),
                           ),
                         ],
                       ),
@@ -247,7 +254,8 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
               bottom: 0,
               child: HomeOwnerBottomNav(
                 data: data,
-                activeTab: HomeOwnerNavTab.notification,
+                activeTab: HomeOwnerNavTab.home,
+                disableActiveState: true,
               ),
             ),
           ],
@@ -261,6 +269,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
     ResponsivePageData data,
     AsyncSnapshot<QuerySnapshot> snapshot,
     List<QueryDocumentSnapshot> docs,
+    String userId,
   ) {
     if (snapshot.connectionState == ConnectionState.waiting && docs.isEmpty) {
       return const Center(
@@ -350,10 +359,18 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
           iconColor: style.icon,
           icon: style.iconData,
           isRead: isRead,
-          onTap: () {
+          onTap: () async {
             if (!isRead) {
-              doc.reference.update({'isRead': true});
+              try {
+                await doc.reference.update({'isRead': true});
+              } catch (_) {}
             }
+            if (!context.mounted) return;
+            await navigateFromHomeOwnerNotificationData(
+              context,
+              userId: userId,
+              data: docData,
+            );
           },
         );
       },

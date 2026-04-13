@@ -19,7 +19,13 @@ class MaterialPricingDoc {
     required this.linesById,
     required this.aluminumPanelHandleProfiles,
     required this.glassPricing,
-  });
+    Map<String, dynamic>? aluminumRates,
+    Map<String, dynamic>? aluminumColorAddons,
+    Map<String, dynamic>? upvcPricing,
+    this.meshZigzagHingedPkrSqft = 0,
+  })  : aluminumRates = aluminumRates ?? _defaultAluminumRates(),
+        aluminumColorAddons = aluminumColorAddons ?? _defaultAluminumColorAddons(),
+        upvcPricing = upvcPricing ?? _defaultUpvcPricing();
 
   final double baseInstallationFeePkr;
   final Map<String, MaterialPricingLine> linesById;
@@ -30,8 +36,35 @@ class MaterialPricingDoc {
   /// Clear glass + glass color add-ons (nested maps, merged from Firestore).
   final Map<String, dynamic> glassPricing;
 
+  /// Windows · Aluminum frame PKR/sq ft (brand → single|double → gauge key).
+  final Map<String, dynamic> aluminumRates;
+
+  /// Windows · Aluminum color finish add-on PKR/sq ft (finish id → single|double).
+  final Map<String, dynamic> aluminumColorAddons;
+
+  /// Windows · uPVC profile matrix PKR/sq ft (brand → single|double → profile → opening).
+  final Map<String, dynamic> upvcPricing;
+
+  /// Zigzag fly mesh add-on PKR/sq ft (hinged/sliding selections with mesh).
+  final double meshZigzagHingedPkrSqft;
+
+  /// Line ids for UPVC window **legacy** sq ft rates (admin “Material pricing” module).
+  /// Used when [upvcPricing] matrix lookup returns 0 (unknown profile / old data).
+  static const String lineWindowsUpvcSingle = 'windows.upvc.single';
+  static const String lineWindowsUpvcDouble = 'windows.upvc.double';
+
   static List<MaterialPricingLine> _defaultLines() {
     return const [
+      MaterialPricingLine(
+        id: lineWindowsUpvcSingle,
+        label: 'Windows · UPVC · Single glazing (legacy fallback)',
+        pricePerSqft: 2800,
+      ),
+      MaterialPricingLine(
+        id: lineWindowsUpvcDouble,
+        label: 'Windows · UPVC · Double glazing (legacy fallback)',
+        pricePerSqft: 3200,
+      ),
       MaterialPricingLine(
         id: 'wardrobe_panels.aluminum',
         label: 'Wardrobe & aluminum panels',
@@ -40,14 +73,25 @@ class MaterialPricingDoc {
     ];
   }
 
+  /// Mirrors [apps/admin-panel/src/firebase/services.js] `defaultGlassPricing()`.
   static Map<String, dynamic> _defaultGlassPricing() {
     return {
       'clear': {
         'nonTampered': {
-          'single': {'6mm': 245.0},
+          'single': {'6mm': 245.0, '8mm': 420.0},
+          'double': {
+            '6_6_8sp_aluminum': 610.0,
+            '6_6_10sp_upvc': 650.0,
+            '6_8_10sp_upvc': 815.0,
+          },
         },
         'tampered': {
-          'single': {'6mm': 345.0},
+          'single': {'6mm': 345.0, '8mm': 570.0},
+          'double': {
+            '6_6_8sp_aluminum': 750.0,
+            '6_6_10sp_upvc': 800.0,
+            '6_8_10sp_upvc': 1065.0,
+          },
         },
       },
       'colorAddons': {
@@ -73,6 +117,20 @@ class MaterialPricingDoc {
             'mercury_grey': 230.0,
           },
         },
+        '8mm': {
+          'nonTampered': {
+            'brown': 510.0,
+            'green': 510.0,
+            'blue': 630.0,
+            'grey': 630.0,
+          },
+          'tampered': {
+            'brown': 660.0,
+            'green': 660.0,
+            'blue': 780.0,
+            'grey': 780.0,
+          },
+        },
       },
     };
   }
@@ -84,6 +142,142 @@ class MaterialPricingDoc {
       'straight_collar': {'local': 0.0, 'imported': 0.0},
       'straight_collar_lines': {'local': 0.0, 'imported': 0.0},
       'straight_collar_grains': {'local': 0.0, 'imported': 0.0},
+    };
+  }
+
+  /// Defaults mirror [apps/admin-panel/src/firebase/services.js] `defaultAluminumRates`.
+  static Map<String, dynamic> _defaultAluminumRates() {
+    Map<String, double> sg(Map<String, double> m) =>
+        m.map((k, v) => MapEntry(k, v.toDouble()));
+    return {
+      'chawla': {
+        'single': sg({'0.9mm': 775, '1.2mm': 800, '1.6mm': 850, '2.0mm': 900}),
+        'double': sg({'1.6mm': 1700, '2.0mm': 1820}),
+      },
+      'prime': {
+        'single': sg({'0.9mm': 775, '1.2mm': 800, '1.6mm': 850, '2.0mm': 900}),
+        'double': sg({'1.6mm': 1700, '2.0mm': 1820}),
+      },
+      'pak_alco': {
+        'single': sg({'0.9mm': 750, '1.2mm': 775, '1.6mm': 820, '2.0mm': 875}),
+        'double': sg({'1.6mm': 1600, '2.0mm': 1750}),
+      },
+      'alcon': {
+        'single': sg({'0.9mm': 720, '1.2mm': 750, '1.6mm': 790, '2.0mm': 850}),
+        'double': sg({'1.6mm': 1550, '2.0mm': 1650}),
+      },
+      'metallife': {
+        'single': sg({'0.9mm': 720, '1.2mm': 750, '1.6mm': 790, '2.0mm': 850}),
+        'double': sg({'1.6mm': 1550, '2.0mm': 1650}),
+      },
+      'metallex': {
+        'single': sg({'0.9mm': 720, '1.2mm': 750, '1.6mm': 790, '2.0mm': 850}),
+        'double': sg({'1.6mm': 1550, '2.0mm': 1650}),
+      },
+      'premium': {
+        'single': sg({'0.9mm': 720, '1.2mm': 750, '1.6mm': 790, '2.0mm': 850}),
+        'double': sg({'1.6mm': 1550, '2.0mm': 1650}),
+      },
+      'pak_altech': {
+        'single': sg({'0.9mm': 720, '1.2mm': 750, '1.6mm': 790, '2.0mm': 850}),
+        'double': sg({'1.6mm': 1550, '2.0mm': 1650}),
+      },
+    };
+  }
+
+  static Map<String, dynamic> _defaultAluminumColorAddons() {
+    return {
+      'wooden': {'single': 200.0, 'double': 300.0},
+      'texture': {'single': 200.0, 'double': 300.0},
+      'anodizing': {'single': 200.0, 'double': 300.0},
+    };
+  }
+
+  static Map<String, dynamic> _upvcProfileRow(
+    List<List<double>> rows,
+  ) {
+    return {
+      '60mm': {
+        'sliding': rows[0][0],
+        'hinged': rows[0][1],
+        'fixed': rows[0][2],
+      },
+      '70mm': {
+        'sliding': rows[1][0],
+        'hinged': rows[1][1],
+        'fixed': rows[1][2],
+      },
+      '80mm': {
+        'sliding': rows[2][0],
+        'hinged': rows[2][1],
+        'fixed': rows[2][2],
+      },
+    };
+  }
+
+  /// Defaults mirror admin `defaultUpvcPricing`.
+  static Map<String, dynamic> _defaultUpvcPricing() {
+    return {
+      'belgium_deceuninck': {
+        'single': _upvcProfileRow([
+          [2155, 2555, 1655],
+          [2355, 2755, 1855],
+          [2655, 3055, 2155],
+        ]),
+        'double': _upvcProfileRow([
+          [3200, 3700, 2700],
+          [3700, 4000, 3000],
+          [4200, 4500, 3700],
+        ]),
+      },
+      'germany_veka': {
+        'single': _upvcProfileRow([
+          [1955, 2355, 1455],
+          [2155, 2555, 1655],
+          [2455, 2855, 1955],
+        ]),
+        'double': _upvcProfileRow([
+          [3000, 3500, 2500],
+          [3300, 3800, 2800],
+          [4000, 4300, 3500],
+        ]),
+      },
+      'turkey_wintech': {
+        'single': _upvcProfileRow([
+          [1755, 2155, 1255],
+          [1955, 2355, 1455],
+          [2255, 2655, 1755],
+        ]),
+        'double': _upvcProfileRow([
+          [2800, 3300, 2300],
+          [3100, 3600, 2600],
+          [3800, 4100, 3300],
+        ]),
+      },
+      'china': {
+        'single': _upvcProfileRow([
+          [1555, 1955, 1055],
+          [1755, 2155, 1255],
+          [2055, 2455, 1555],
+        ]),
+        'double': _upvcProfileRow([
+          [2600, 3100, 2100],
+          [2900, 3400, 2400],
+          [3600, 3900, 3100],
+        ]),
+      },
+      'pakistan': {
+        'single': _upvcProfileRow([
+          [1355, 1755, 955],
+          [1555, 1955, 1055],
+          [1855, 2255, 1355],
+        ]),
+        'double': _upvcProfileRow([
+          [2400, 2900, 1900],
+          [2700, 3400, 2200],
+          [3400, 3700, 2900],
+        ]),
+      },
     };
   }
 
@@ -113,6 +307,10 @@ class MaterialPricingDoc {
       } else if (sv is num) {
         final n = sv.toDouble();
         if (n >= 0) dst[e.key] = n;
+      } else if (sv is String) {
+        // Admin / Firestore may store decimals as strings in some paths.
+        final n = double.tryParse(sv.trim());
+        if (n != null && n >= 0) dst[e.key] = n;
       }
     }
   }
@@ -125,6 +323,11 @@ class MaterialPricingDoc {
       linesById: {for (final l in lines) l.id: l},
       aluminumPanelHandleProfiles: _defaultAluminumPanelHandleProfiles(),
       glassPricing: gp,
+      aluminumRates: _deepCopyDyn(_defaultAluminumRates()) as Map<String, dynamic>,
+      aluminumColorAddons:
+          _deepCopyDyn(_defaultAluminumColorAddons()) as Map<String, dynamic>,
+      upvcPricing: _deepCopyDyn(_defaultUpvcPricing()) as Map<String, dynamic>,
+      meshZigzagHingedPkrSqft: 750,
     );
   }
 
@@ -194,6 +397,29 @@ class MaterialPricingDoc {
       };
     }
 
+    final ar = _deepCopyDyn(def.aluminumRates) as Map<String, dynamic>;
+    final rawAr = data['aluminumRates'];
+    if (rawAr is Map) {
+      _mergeNumericTree(ar, Map<String, dynamic>.from(rawAr));
+    }
+
+    final ac = _deepCopyDyn(def.aluminumColorAddons) as Map<String, dynamic>;
+    final rawAc = data['aluminumColorAddons'];
+    if (rawAc is Map) {
+      _mergeNumericTree(ac, Map<String, dynamic>.from(rawAc));
+    }
+
+    final up = _deepCopyDyn(def.upvcPricing) as Map<String, dynamic>;
+    final rawUp = data['upvcPricing'];
+    if (rawUp is Map) {
+      _mergeNumericTree(up, Map<String, dynamic>.from(rawUp));
+    }
+
+    final meshRaw = (data['meshZigzagHingedPkrSqft'] as num?)?.toDouble();
+    final mesh = (meshRaw != null && meshRaw >= 0)
+        ? meshRaw
+        : def.meshZigzagHingedPkrSqft;
+
     return MaterialPricingDoc(
       baseInstallationFeePkr: base,
       linesById: map,
@@ -201,6 +427,10 @@ class MaterialPricingDoc {
           ? def.aluminumPanelHandleProfiles
           : typedHandleProfiles,
       glassPricing: gp,
+      aluminumRates: ar,
+      aluminumColorAddons: ac,
+      upvcPricing: up,
+      meshZigzagHingedPkrSqft: mesh,
     );
   }
 
@@ -227,7 +457,8 @@ class MaterialPricingDoc {
     return 'clear';
   }
 
-  double _readGlassNum(List<String> path, [double fallback = 0]) {
+  /// Reads a numeric leaf from [glassPricing] (used by windows + panels).
+  double readGlassPricing(List<String> path, [double fallback = 0]) {
     dynamic cur = glassPricing;
     for (final p in path) {
       if (cur is! Map) return fallback;
@@ -241,7 +472,7 @@ class MaterialPricingDoc {
     final tempered = _isGlassTempered(w['glass_type']);
     final branch = tempered ? 'tampered' : 'nonTampered';
     // Aluminum panels: single glazing, fixed 6mm.
-    return _readGlassNum(['clear', branch, 'single', '6mm']);
+    return readGlassPricing(['clear', branch, 'single', '6mm']);
   }
 
   double glassColorAddonPkrSqft(Map<String, dynamic> w) {
@@ -261,7 +492,115 @@ class MaterialPricingDoc {
     if (!allowed.contains(cid)) return 0;
     final tempered = _isGlassTempered(w['glass_type']);
     final branch = tempered ? 'tampered' : 'nonTampered';
-    return _readGlassNum(['colorAddons', '6mm', branch, cid]);
+    return readGlassPricing(['colorAddons', '6mm', branch, cid]);
+  }
+
+  /// Window flow: clear glass PKR/sq ft from glazing + thickness + material.
+  double windowClearGlassPkrSqft(String materialType, Map<String, dynamic> w) {
+    final giRaw = w['glazing_index'];
+    final g = giRaw is int ? giRaw : int.tryParse('$giRaw') ?? 0;
+    final tempered = _isGlassTempered(w['glass_type']);
+    final branch = tempered ? 'tampered' : 'nonTampered';
+    final gt = (w['glass_thickness'] ?? '').toString().trim();
+    final mat = materialType.toLowerCase();
+    if (g == 0) {
+      if (gt == '8mm') {
+        return readGlassPricing(['clear', branch, 'single', '8mm']);
+      }
+      return readGlassPricing(['clear', branch, 'single', '6mm']);
+    }
+    if (g == 1) {
+      if (mat == 'aluminum') {
+        return readGlassPricing([
+          'clear',
+          branch,
+          'double',
+          '6_6_8sp_aluminum',
+        ]);
+      }
+      final lower = gt.toLowerCase();
+      if (lower.contains('8mm') &&
+          lower.contains('10mm') &&
+          lower.contains('6mm') &&
+          lower.contains('+')) {
+        return readGlassPricing(['clear', branch, 'double', '6_8_10sp_upvc']);
+      }
+      return readGlassPricing(['clear', branch, 'double', '6_6_10sp_upvc']);
+    }
+    return readGlassPricing(['clear', branch, 'single', '6mm']);
+  }
+
+  /// Window flow: tinted / mercury glass add-on (6mm or 8mm tree).
+  double windowGlassColorAddonPkrSqft(Map<String, dynamic> w) {
+    final cid = normalizeGlassColorId(w['glass_color']);
+    if (cid == 'clear' || cid == 'black') return 0;
+    final tempered = _isGlassTempered(w['glass_type']);
+    final branch = tempered ? 'tampered' : 'nonTampered';
+    final gt = (w['glass_thickness'] ?? '').toString().trim();
+    if (gt == '8mm') {
+      const allowed8 = {'brown', 'green', 'blue', 'grey'};
+      if (!allowed8.contains(cid)) return 0;
+      return readGlassPricing(['colorAddons', '8mm', branch, cid]);
+    }
+    return glassColorAddonPkrSqft(w);
+  }
+
+  double aluminumWindowFramePkrSqft(
+    String brandId,
+    int glazingIndex,
+    String gaugeKey,
+  ) {
+    final gk = glazingIndex == 1 ? 'double' : 'single';
+    final g = gaugeKey.trim();
+    final brand = aluminumRates[brandId];
+    if (brand is! Map) return 0;
+    final byG = brand[gk];
+    if (byG is! Map) return 0;
+    final direct = byG[g];
+    if (direct is num) return direct.toDouble();
+    return 0;
+  }
+
+  double aluminumFinishAddonPkrSqft(String frameColorLabel, int glazingIndex) {
+    final gk = glazingIndex == 1 ? 'double' : 'single';
+    final id = switch (frameColorLabel.trim()) {
+      'Wooden' => 'wooden',
+      'Texture' => 'texture',
+      'Black Anodize' => 'anodizing',
+      _ => '',
+    };
+    if (id.isEmpty) return 0;
+    final row = aluminumColorAddons[id];
+    if (row is! Map) return 0;
+    return (row[gk] as num?)?.toDouble() ?? 0;
+  }
+
+  double upvcWindowFramePkrSqft(
+    String brandKey,
+    int glazingIndex,
+    String frameWidth,
+    String openingKind,
+  ) {
+    final gk = glazingIndex == 1 ? 'double' : 'single';
+    final fw = frameWidth.trim();
+    final ok = openingKind.trim().toLowerCase();
+    final brand = upvcPricing[brandKey];
+    if (brand is! Map) return 0;
+    final byG = brand[gk];
+    if (byG is! Map) return 0;
+    final byP = byG[fw];
+    if (byP is! Map) return 0;
+    final v = byP[ok];
+    if (v is num) return v.toDouble();
+    return 0;
+  }
+
+  /// PKR/sq ft from admin **lines** (`windows.upvc.single` / `windows.upvc.double`)
+  /// when the [upvcPricing] matrix does not resolve (same module as [upvcWindowFramePkrSqft]).
+  double upvcLegacyLineFramePkrSqft(int glazingIndex) {
+    final id = glazingIndex == 1 ? lineWindowsUpvcDouble : lineWindowsUpvcSingle;
+    final r = rateFor(id);
+    return r > 0 ? r : 0;
   }
 
   double aluminumPanelHandleProfilePkrSqft(int? handleProfileIndex) {

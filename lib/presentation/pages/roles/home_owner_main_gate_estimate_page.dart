@@ -1,9 +1,12 @@
+import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
+import 'package:app/data/services/material_estimate_pricing_subscription.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +25,12 @@ class HomeOwnerMainGateEstimatePage extends StatefulWidget {
     this.previewImageAsset,
     this.flowLabel,
     this.materialPricePerSqft,
+    this.productId,
+    this.estimateSessionId,
+    this.estimateDesignId,
+    this.folderIconCodePoint,
+    this.viewingSavedEstimate = false,
+    this.savedEstimateFirestoreDocId,
   });
 
   static const _designWidth = 375.0;
@@ -38,6 +47,24 @@ class HomeOwnerMainGateEstimatePage extends StatefulWidget {
   /// the default area rate when the user picked a gallery design with a price.
   final double? materialPricePerSqft;
 
+  /// When set, [materialPricePerSqft] is read from `products/{productId}` if not passed above.
+  final String? productId;
+
+  /// From dimensions "Next": stable id segment for this estimate row (Firestore + local list).
+  final int? estimateSessionId;
+
+  /// When reopening from My Estimates, the saved `designId` (skips new session id).
+  final String? estimateDesignId;
+
+  /// Material folder icon from dimensions page ([IconData.codePoint]).
+  final int? folderIconCodePoint;
+
+  /// Opened from My Estimates (Edit / Delete / Post instead of Save / Download).
+  final bool viewingSavedEstimate;
+
+  /// Firestore `saved_estimates` document id when opened from the cloud list.
+  final String? savedEstimateFirestoreDocId;
+
   @override
   State<HomeOwnerMainGateEstimatePage> createState() =>
       _HomeOwnerMainGateEstimatePageState();
@@ -47,27 +74,99 @@ class _HomeOwnerMainGateEstimatePageState
     extends State<HomeOwnerMainGateEstimatePage> {
   static const _fallbackPreviewImageAsset = 'assets/images/frame_12.png';
   static const _defaultPricePerSqft = 15.0;
+  static const _adminPricingLineId = 'main_gates.default';
+
+  /// Saved-estimate actions (Edit): white, light border, black label — design reference.
+  static const _savedEditBg = Color(0xFFFFFFFF);
+  static const _savedEditBorder = Color(0xFFE0E0E0);
+  static const _savedEditFg = Color(0xFF000000);
+
+  /// Saved-estimate actions (Delete): solid danger red — design reference.
+  static const _savedDeleteBg = Color(0xFFD81B43);
+  static const _savedDeleteFg = Color(0xFFFFFFFF);
+
+  double _ratePerSqft = 0;
+  bool _rateReady = false;
+  MaterialEstimateRateSource _rateSource =
+      MaterialEstimateRateSource.codeFallback;
+  MaterialEstimatePricingSubscription? _pricingSub;
+
+  late String _designId;
+
+  String _computePersistedDesignId() {
+    final preset = widget.estimateDesignId?.trim() ?? '';
+    if (preset.isNotEmpty) return preset;
+    final flow = widget.flowLabel ?? 'Main Gate';
+    final normalizedFlow = flow.toLowerCase().replaceAll(' ', '-');
+    final sid =
+        widget.estimateSessionId ?? DateTime.now().millisecondsSinceEpoch;
+    return '$normalizedFlow-estimate-$sid';
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _designId = _computePersistedDesignId();
+    final ex = widget.materialPricePerSqft;
+    if (ex != null && ex > 0) {
+      _ratePerSqft = ex;
+      _rateReady = true;
+      _rateSource = MaterialEstimateRateSource.explicitRouteArg;
+      return;
+    }
+    _pricingSub = MaterialEstimatePricingSubscription(
+      productId: widget.productId,
+      adminPricingLineId: _adminPricingLineId,
+      codeFallbackPerSqft: _defaultPricePerSqft,
+      onChanged: (rate, source) {
+        if (!mounted) return;
+        setState(() {
+          _ratePerSqft = rate;
+          _rateReady = true;
+          _rateSource = source;
+        });
+      },
+    )..start();
+  }
+
+  @override
+  void dispose() {
+    _pricingSub?.dispose();
+    super.dispose();
+  }
+
+  bool _usedProductOrGalleryRate() {
+    return _rateSource == MaterialEstimateRateSource.explicitRouteArg ||
+        _rateSource == MaterialEstimateRateSource.productFirestore;
+  }
+
+  bool _ensureRateReadyForActions() {
+    if (_rateReady) return true;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('Resolving material price… please try again in a moment.'),
+      ),
+    );
+    return false;
+  }
 
   @override
   Widget build(BuildContext context) {
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
-    final ratePerSqft =
-        widget.materialPricePerSqft ?? _defaultPricePerSqft;
-    final useGalleryMaterialRate = widget.materialPricePerSqft != null;
-    final total = (areaSqft * ratePerSqft);
+    final ratePerSqft = _ratePerSqft;
+    final total = _rateReady ? (areaSqft * ratePerSqft) : 0.0;
 
     return ResponsivePage(
       designWidth: HomeOwnerMainGateEstimatePage._designWidth,
       designHeight: HomeOwnerMainGateEstimatePage._designHeight,
       backgroundColor: const Color(0xFFF5F5F5),
-      statusBarForegroundColor: Colors.white,
+      statusBarForegroundColor: Colors.black,
       builder: (context, data) {
         final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           children: [
-            Positioned.fill(child: _buildHeroBackground(data)),
             SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 data.sx(16),
@@ -78,7 +177,7 @@ class _HomeOwnerMainGateEstimatePageState
               child: Column(
                 children: [
                   _buildTopBar(data),
-                  SizedBox(height: data.sy(98)),
+                  SizedBox(height: data.sy(24)),
                   _buildDesignPreviewCard(data),
                   SizedBox(height: data.sy(18)),
                   _buildPriceCard(
@@ -86,7 +185,7 @@ class _HomeOwnerMainGateEstimatePageState
                     areaSqft: areaSqft,
                     total: total,
                     ratePerSqft: ratePerSqft,
-                    useGalleryMaterialRate: useGalleryMaterialRate,
+                    rateReady: _rateReady,
                   ),
                   SizedBox(height: data.sy(16)),
                   _buildBottomActions(data),
@@ -110,57 +209,6 @@ class _HomeOwnerMainGateEstimatePageState
     );
   }
 
-  Widget _buildHeroBackground(ResponsivePageData data) {
-    final heroImageHeight = data.sy(286).clamp(252.0, 298.0);
-    final bottomFadeHeight = data.sy(112).clamp(96.0, 118.0);
-    return Stack(
-      children: [
-        const Positioned.fill(child: ColoredBox(color: Color(0xFFF5F5F5))),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: 0,
-          height: heroImageHeight,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Image.asset(
-                'assets/images/home_owner_header_bg.png',
-                fit: BoxFit.cover,
-              ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.bottomCenter,
-                    end: Alignment.topCenter,
-                    colors: [Color(0xFF000000), Color(0x00000000)],
-                    stops: [0.0, 1.0],
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-        Positioned(
-          left: 0,
-          right: 0,
-          top: heroImageHeight - bottomFadeHeight,
-          height: bottomFadeHeight,
-          child: const DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: Alignment.topCenter,
-                end: Alignment.bottomCenter,
-                colors: [Color(0x00F5F5F5), Color(0xFFF5F5F5)],
-                stops: [0.0, 0.55],
-              ),
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _buildTopBar(ResponsivePageData data) {
     final flowLabel = widget.flowLabel ?? 'Main Gate';
     return SizedBox(
@@ -174,13 +222,13 @@ class _HomeOwnerMainGateEstimatePageState
               width: data.sr(27).clamp(24.0, 27.0),
               height: data.sr(27).clamp(24.0, 27.0),
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.white),
+                border: Border.all(color: const Color(0xFF090909)),
                 borderRadius: BorderRadius.circular(data.sr(10)),
               ),
               child: Icon(
                 Icons.arrow_back_ios_new_rounded,
                 size: data.sr(13).clamp(11.0, 13.0),
-                color: Colors.white,
+                color: const Color(0xFF090909),
               ),
             ),
           ),
@@ -195,7 +243,7 @@ class _HomeOwnerMainGateEstimatePageState
                 softWrap: false,
                 textAlign: TextAlign.right,
                 style: TextStyle(
-                  color: Colors.white,
+                  color: const Color(0xFF090909),
                   fontSize: data.sp(28).clamp(22.0, 28.0),
                   fontWeight: FontWeight.w600,
                   height: 24 / 28,
@@ -216,6 +264,7 @@ class _HomeOwnerMainGateEstimatePageState
         color: const Color(0xFFF0F5F3),
         borderRadius: BorderRadius.circular(data.sr(25)),
         border: Border.all(color: const Color(0xFF4C8F70)),
+        boxShadow: AppColors.summaryPreviewCardShadow,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(data.sr(24)),
@@ -248,7 +297,7 @@ class _HomeOwnerMainGateEstimatePageState
     required double areaSqft,
     required double total,
     required double ratePerSqft,
-    required bool useGalleryMaterialRate,
+    required bool rateReady,
   }) {
     return Container(
       width: double.infinity,
@@ -261,13 +310,7 @@ class _HomeOwnerMainGateEstimatePageState
       decoration: BoxDecoration(
         gradient: AppColors.primaryGrGradient,
         borderRadius: BorderRadius.circular(data.sr(25)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 15,
-            offset: Offset(0, 10),
-          ),
-        ],
+        boxShadow: AppColors.summaryPrimaryCardShadow,
       ),
       child: Column(
         children: [
@@ -347,14 +390,24 @@ class _HomeOwnerMainGateEstimatePageState
                       fontWeight: FontWeight.w800,
                     ),
                   ),
-                  Text(
-                    'PKR. ${NumberFormat('#,##0.00').format(total)}',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(24).clamp(20.0, 24.0),
-                      fontWeight: FontWeight.w700,
+                  if (!rateReady)
+                    SizedBox(
+                      width: data.sr(28),
+                      height: data.sr(28),
+                      child: const CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white,
+                      ),
+                    )
+                  else
+                    Text(
+                      'PKR. ${NumberFormat('#,##0.00').format(total)}',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(24).clamp(20.0, 24.0),
+                        fontWeight: FontWeight.w700,
+                      ),
                     ),
-                  ),
                 ],
               ),
             ],
@@ -411,6 +464,48 @@ class _HomeOwnerMainGateEstimatePageState
   }
 
   Widget _buildBottomActions(ResponsivePageData data) {
+    if (widget.viewingSavedEstimate) {
+      final pillR = data.sr(18).clamp(16.0, 22.0);
+      final actionH = data.sy(50).clamp(46.0, 54.0);
+      return Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _savedEstimatePillButton(
+                  data,
+                  height: actionH,
+                  borderRadius: pillR,
+                  backgroundColor: _savedEditBg,
+                  border: Border.all(color: _savedEditBorder, width: 1),
+                  foregroundColor: _savedEditFg,
+                  icon: Icons.edit_outlined,
+                  label: 'Edit Estimate',
+                  onTap: _editSavedEstimate,
+                ),
+              ),
+              SizedBox(width: data.sx(8)),
+              Expanded(
+                child: _savedEstimatePillButton(
+                  data,
+                  height: actionH,
+                  borderRadius: pillR,
+                  backgroundColor: _savedDeleteBg,
+                  border: null,
+                  foregroundColor: _savedDeleteFg,
+                  icon: Icons.delete_outline,
+                  label: 'Delete Estimate',
+                  onTap: _confirmDeleteSavedEstimate,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: data.sy(12)),
+          _postInMarketplaceButton(data, borderRadius: pillR),
+        ],
+      );
+    }
+
     return Column(
       children: [
         Row(
@@ -435,32 +530,53 @@ class _HomeOwnerMainGateEstimatePageState
           ],
         ),
         SizedBox(height: data.sy(12)),
-        SizedBox(
-          width: double.infinity,
-          height: data.sy(46).clamp(42.0, 46.0),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: AppColors.primaryGrGradient,
-              borderRadius: BorderRadius.circular(data.sr(12)),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(data.sr(12)),
-              onTap: _postInMarketplace,
+        _postInMarketplaceButton(data),
+      ],
+    );
+  }
+
+  Widget _savedEstimatePillButton(
+    ResponsivePageData data, {
+    required double height,
+    required double borderRadius,
+    required Color backgroundColor,
+    required Color foregroundColor,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    BoxBorder? border,
+  }) {
+    return SizedBox(
+      height: height,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(borderRadius),
+          border: border,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(borderRadius),
+            onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: data.sx(8)),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(
-                    Icons.storefront_outlined,
-                    color: Colors.white,
-                    size: data.sr(18),
-                  ),
-                  SizedBox(width: data.sx(10)),
-                  Text(
-                    'Post in Marketplace',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                      fontWeight: FontWeight.w500,
+                  Icon(icon, color: foregroundColor, size: data.sr(18)),
+                  SizedBox(width: data.sx(8)),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: foregroundColor,
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
                   ),
                 ],
@@ -468,8 +584,125 @@ class _HomeOwnerMainGateEstimatePageState
             ),
           ),
         ),
-      ],
+      ),
     );
+  }
+
+  Widget _postInMarketplaceButton(
+    ResponsivePageData data, {
+    double? borderRadius,
+  }) {
+    final r = borderRadius ?? data.sr(12);
+    final h = borderRadius != null
+        ? data.sy(50).clamp(46.0, 54.0)
+        : data.sy(46).clamp(42.0, 46.0);
+    return SizedBox(
+      width: double.infinity,
+      height: h,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          gradient: AppColors.primaryGrGradient,
+          borderRadius: BorderRadius.circular(r),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(r),
+          onTap: _postInMarketplace,
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.storefront_outlined,
+                color: Colors.white,
+                size: data.sr(18),
+              ),
+              SizedBox(width: data.sx(10)),
+              Text(
+                'Post in Marketplace',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: data.sp(14).clamp(12.0, 14.0),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _editSavedEstimate() {
+    if (!_ensureRateReadyForActions()) return;
+    final flowLabel = widget.flowLabel ?? 'Main Gate';
+    final preview = widget.previewImageAsset?.trim();
+    Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerSafetyGrillsDimensions,
+      arguments: <String, dynamic>{
+        'flowKind': 'mainGate',
+        'flowLabel': flowLabel,
+        if (preview != null && preview.isNotEmpty) 'previewImageAsset': preview,
+        if (widget.productId != null && widget.productId!.trim().isNotEmpty)
+          'productId': widget.productId,
+        'materialPricePerSqft':
+            widget.materialPricePerSqft ?? _ratePerSqft,
+        'prefillEstimateName': widget.estimateName,
+        'prefillLength': widget.lengthText,
+        'prefillHeight': widget.heightText,
+        'prefillPillarOption': widget.pillarOption,
+        'existingEstimateDesignId': _designId,
+        if (widget.folderIconCodePoint != null)
+          'prefillFolderIconCodePoint': widget.folderIconCodePoint,
+      },
+    );
+  }
+
+  Future<void> _confirmDeleteSavedEstimate() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete estimate?'),
+        content: const Text(
+          'This removes the estimate from My Estimates on this device and from the cloud if you are signed in.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    final user = FirebaseAuth.instance.currentUser;
+    final docId = widget.savedEstimateFirestoreDocId?.trim();
+    try {
+      if (docId != null && docId.isNotEmpty) {
+        await FirebaseFirestore.instance
+            .collection('saved_estimates')
+            .doc(docId)
+            .delete();
+      } else if (user != null) {
+        await FirebaseFirestore.instance
+            .collection('saved_estimates')
+            .doc('${user.uid}_$_designId')
+            .delete();
+      }
+    } catch (e) {
+      debugPrint('Delete saved estimate error: $e');
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not remove cloud copy: $e')),
+        );
+      }
+    }
+
+    SavedEstimatesStore.instance.deleteEstimateByDesignId(_designId);
+    if (mounted) Navigator.of(context).pop();
   }
 
   Widget _outlineActionButton(
@@ -572,68 +805,118 @@ class _HomeOwnerMainGateEstimatePageState
     return double.tryParse(normalized) ?? 0;
   }
 
-  Future<void> _saveEstimateToFirebaseAndLocal() async {
+  Future<bool> _saveEstimateToFirebaseAndLocal() async {
+    if (!_rateReady) return false;
     final flowLabel = widget.flowLabel ?? 'Main Gate';
-    final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
 
+    final preview = widget.previewImageAsset?.trim();
     SavedEstimatesStore.instance.saveEstimate(
-      designId: '$normalizedFlow-estimate',
+      designId: _designId,
       title: title,
+      folderIconCodePoint: widget.folderIconCodePoint,
+      flowLabel: flowLabel,
+      lengthText: widget.lengthText,
+      heightText: widget.heightText,
+      pillarOption: widget.pillarOption,
+      previewImageAsset:
+          (preview != null && preview.isNotEmpty) ? preview : null,
+      productId: widget.productId?.trim().isNotEmpty == true
+          ? widget.productId!.trim()
+          : null,
+      materialPricePerSqft: _ratePerSqft,
     );
 
     final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      final length = _parseDimension(widget.lengthText);
-      final height = _parseDimension(widget.heightText);
-      final areaSqft = length * height;
-      final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
-      final total = areaSqft * ratePerSqft;
+    if (user == null) return true;
 
-      try {
-        final designId = '$normalizedFlow-estimate';
-        final docId = '${user.uid}_$designId';
-        await FirebaseFirestore.instance
-            .collection('saved_estimates')
-            .doc(docId)
-            .set({
-          'userId': user.uid,
-          'designId': designId,
-          'title': title,
-          'type': flowLabel,
-          'lengthText': widget.lengthText,
-          'heightText': widget.heightText,
-          'pillarOption': widget.pillarOption,
-          'total': total,
-          'updatedAt': FieldValue.serverTimestamp(),
-          'createdAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+    final length = _parseDimension(widget.lengthText);
+    final height = _parseDimension(widget.heightText);
+    final areaSqft = length * height;
+    final ratePerSqft = _ratePerSqft;
+    final total = areaSqft * ratePerSqft;
 
-        await FirebaseFirestore.instance.collection('notifications').add({
-          'targetUserId': user.uid,
-          'title': 'Estimate Saved',
-          'message': 'Your estimate "$title" has been saved to My Estimates.',
-          'createdAt': FieldValue.serverTimestamp(),
-          'isRead': false,
-          'type': 'success',
-        });
-      } catch (e) {
-        debugPrint('Firebase save error: $e');
+    try {
+      final docId = '${user.uid}_$_designId';
+      final payload = <String, dynamic>{
+        'userId': user.uid,
+        'designId': _designId,
+        'title': title,
+        'type': flowLabel,
+        'lengthText': widget.lengthText,
+        'heightText': widget.heightText,
+        'pillarOption': widget.pillarOption,
+        'total': total,
+        'materialPricePerSqft': ratePerSqft,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
+      };
+      if (widget.folderIconCodePoint != null) {
+        payload['folderIconCodePoint'] = widget.folderIconCodePoint;
       }
+      final pImg = widget.previewImageAsset?.trim();
+      if (pImg != null && pImg.isNotEmpty) {
+        payload['previewImageAsset'] = pImg;
+      }
+      final pid = widget.productId?.trim();
+      if (pid != null && pid.isNotEmpty) {
+        payload['productId'] = pid;
+      }
+      await FirebaseFirestore.instance
+          .collection('saved_estimates')
+          .doc(docId)
+          .set(payload, SetOptions(merge: true));
+
+      await FirebaseFirestore.instance.collection('notifications').add({
+        'targetUserId': user.uid,
+        'title': 'Estimate Saved',
+        'message': 'Your estimate "$title" has been saved to My Estimates.',
+        'createdAt': FieldValue.serverTimestamp(),
+        'isRead': false,
+        'type': 'success',
+        kHomeOwnerNotificationAction: kNotificationActionEstimateSaved,
+        'savedEstimateDocId': docId,
+        'designId': _designId,
+      });
+      return true;
+    } catch (e) {
+      debugPrint('Firebase save error: $e');
+      return false;
     }
   }
 
   Future<void> _saveEstimate() async {
-    await _saveEstimateToFirebaseAndLocal();
+    if (!_ensureRateReadyForActions()) return;
+    final cloudOk = await _saveEstimateToFirebaseAndLocal();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Estimate saved successfully.')),
-    );
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Estimate saved on this device. Sign in to sync to My Estimates in the cloud.',
+          ),
+        ),
+      );
+    } else if (cloudOk) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Estimate saved successfully.')),
+      );
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Saved on this device only. Cloud sync failed — check connection and try again.',
+          ),
+        ),
+      );
+    }
   }
 
   Future<void> _downloadAndShare() async {
+    if (!_ensureRateReadyForActions()) return;
     await _saveEstimateToFirebaseAndLocal();
     final flowLabel = widget.flowLabel ?? 'Main Gate';
     final title = widget.estimateName.trim().isEmpty
@@ -642,7 +925,7 @@ class _HomeOwnerMainGateEstimatePageState
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
-    final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final ratePerSqft = _ratePerSqft;
     final total = areaSqft * ratePerSqft;
 
     final doc = pw.Document();
@@ -679,28 +962,28 @@ class _HomeOwnerMainGateEstimatePageState
   }
 
   Future<void> _postInMarketplace() async {
+    if (!_ensureRateReadyForActions()) return;
     await _saveEstimateToFirebaseAndLocal();
 
     final flowLabel = widget.flowLabel ?? 'Main Gate';
-    final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
-    final ratePerSqft =
-        widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final ratePerSqft = _ratePerSqft;
     final total = (areaSqft * ratePerSqft);
 
     SavedProjectsStore.instance.saveProject(
-      designId: '$normalizedFlow-estimate',
+      designId: _designId,
       title: title,
     );
 
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       try {
+        final estimateDocId = '${user.uid}_$_designId';
         await FirebaseFirestore.instance.collection('notifications').add({
           'targetUserId': user.uid,
           'title': 'Project Posted',
@@ -709,6 +992,9 @@ class _HomeOwnerMainGateEstimatePageState
           'createdAt': FieldValue.serverTimestamp(),
           'isRead': false,
           'type': 'info',
+          kHomeOwnerNotificationAction: kNotificationActionProjectPosted,
+          'savedEstimateDocId': estimateDocId,
+          'designId': _designId,
         });
       } catch (e) {
         debugPrint('Firebase notification error: $e');
@@ -719,15 +1005,14 @@ class _HomeOwnerMainGateEstimatePageState
       await MarketplaceBidService().postBidProject(
         scope: 'main_gate',
         projectTitle: title,
-        designId: '$normalizedFlow-estimate',
+        designId: _designId,
         estimatedAmountByApp: total.round(),
         estimatePayload: {
           'flowLabel': flowLabel,
           'lengthText': widget.lengthText,
           'heightText': widget.heightText,
           'pillarOption': widget.pillarOption,
-          if (widget.materialPricePerSqft != null)
-            'usedGalleryMaterialRate': true,
+          if (_usedProductOrGalleryRate()) 'usedGalleryMaterialRate': true,
         },
       );
       if (!mounted) return;

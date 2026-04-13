@@ -3,7 +3,6 @@ import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
-import 'package:app/presentation/widgets/inspiration_gallery_grid_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
@@ -23,6 +22,13 @@ class HomeOwnerInspirationGalleryPage extends StatefulWidget {
 
 class _HomeOwnerInspirationGalleryPageState
     extends State<HomeOwnerInspirationGalleryPage> {
+  /// Matches [HomeOwnerCategoryMap] window types; used for legacy Firestore rows.
+  static const _kWindowGallerySubCategoryIds = {
+    'sliding_window',
+    'open_hinged_window',
+    'fixed_window',
+  };
+
   final TextEditingController _searchController = TextEditingController();
   String _activeFilter = 'All';
   bool _loading = true;
@@ -147,13 +153,13 @@ class _HomeOwnerInspirationGalleryPageState
   /// Seeds filter chips immediately from route arguments so the user sees
   /// their context (e.g. "Aluminum", "Windows") before items finish loading.
   void _initPresetFiltersFromRoute() {
-    final mat = _routeWindowMaterialType.trim().toUpperCase();
+    final matFamily = _windowMaterialFamily(_routeWindowMaterialType);
 
     if (_routeFlowKind == 'windowEstimate' || _routeWindowEstimatesPresent) {
       _filterCategoryId = 'windows';
-      if (mat.contains('ALUM')) {
+      if (matFamily == 'aluminum') {
         _filterSelectedTags.add('Aluminum');
-      } else if (mat.contains('UPVC')) {
+      } else if (matFamily == 'upvc') {
         _filterSelectedTags.add('UPVC');
       }
     } else if (_routeFlowKind == 'safetyGrills') {
@@ -213,7 +219,18 @@ class _HomeOwnerInspirationGalleryPageState
     };
     final catId = (data['categoryId'] ?? '').toString().trim();
     final subId = (data['subCategoryId'] ?? '').toString().trim();
-    if (catId == 'windows' && subId.isNotEmpty) {
+    final materialId = (data['materialId'] ?? '').toString().trim();
+    if (materialId.isNotEmpty) {
+      merged.add(materialId);
+    }
+    final subLower = subId.toLowerCase();
+    final isKnownWindowSub = _kWindowGallerySubCategoryIds.contains(subLower);
+    final isWindowsCat = catId.toLowerCase() == 'windows' ||
+        catId.toLowerCase() == 'window' ||
+        category.toLowerCase() == 'windows' ||
+        category.toLowerCase() == 'window' ||
+        isKnownWindowSub;
+    if (isWindowsCat && subId.isNotEmpty) {
       merged.add('window_type:$subId');
     }
     if (catId == 'wardrobe_panels' && subId.isNotEmpty) {
@@ -341,27 +358,150 @@ class _HomeOwnerInspirationGalleryPageState
     return item.allTags.any((t) => t.toLowerCase() == needle);
   }
 
+  /// Normalizes route / chip material to [upvc], [aluminum], or null (no filter).
+  String? _windowMaterialFamily(String materialType) {
+    final m = materialType.trim().toUpperCase();
+    if (m.isEmpty) return null;
+    if (m.contains('UPVC') || m.contains('PVC-U') || m.contains('PVCU')) {
+      return 'upvc';
+    }
+    if (m.contains('ALUM')) {
+      return 'aluminum';
+    }
+    return null;
+  }
+
+  bool _rawTextImpliesUpvc(String raw) {
+    final t = raw.toLowerCase().replaceAll(RegExp(r'[\s_-]'), '');
+    if (t.isEmpty) return false;
+    if (t == 'upvc' || t == 'pvcu') return true;
+    if (t.contains('upvc')) return true;
+    return false;
+  }
+
+  bool _rawTextImpliesAluminum(String raw) {
+    final t = raw.toLowerCase();
+    return t.contains('aluminum') || t.contains('aluminium');
+  }
+
+  bool _itemHasWindowMaterial(
+    _GalleryItemData item,
+    String family,
+  ) {
+    bool scan(String? s) {
+      if (s == null || s.isEmpty) return false;
+      return family == 'upvc'
+          ? _rawTextImpliesUpvc(s)
+          : _rawTextImpliesAluminum(s);
+    }
+
+    if (item.allTags.any((t) => scan(t))) return true;
+    if (scan(item.tag)) return true;
+    if (scan(item.category)) return true;
+    if (scan(item.subCategory)) return true;
+    return false;
+  }
+
+  bool _itemHasExplicitUpvcAnywhere(_GalleryItemData item) {
+    bool one(String? s) =>
+        s != null && s.isNotEmpty && _rawTextImpliesUpvc(s);
+    if (item.allTags.any(one)) return true;
+    return one(item.tag) ||
+        one(item.category) ||
+        one(item.subCategory) ||
+        one(item.title) ||
+        one(item.description);
+  }
+
+  bool _itemHasExplicitAluminumAnywhere(_GalleryItemData item) {
+    bool one(String? s) =>
+        s != null && s.isNotEmpty && _rawTextImpliesAluminum(s);
+    if (item.allTags.any(one)) return true;
+    return one(item.tag) ||
+        one(item.category) ||
+        one(item.subCategory) ||
+        one(item.title) ||
+        one(item.description);
+  }
+
+  /// When the catalog row has no material tags, keep it visible; exclude only
+  /// rows that explicitly advertise the *other* material than the estimate flow.
+  bool _windowMaterialMatchesRoute(
+    _GalleryItemData item,
+    String materialType,
+  ) {
+    final family = _windowMaterialFamily(materialType);
+    if (family == null) return true;
+    if (_itemHasWindowMaterial(item, family)) return true;
+    final hasU = _itemHasExplicitUpvcAnywhere(item);
+    final hasA = _itemHasExplicitAluminumAnywhere(item);
+    if (!hasU && !hasA) return true;
+    if (family == 'upvc') return !(hasA && !hasU);
+    if (family == 'aluminum') return !(hasU && !hasA);
+    return true;
+  }
+
+  /// True when this row is meant for the Windows inspiration scope (Firestore
+  /// sometimes omits [categoryId] but sets [category] or window_* tags).
+  bool _isWindowsGalleryItem(_GalleryItemData item) {
+    final sid = item.subCategoryId.toLowerCase().trim();
+    if (_kWindowGallerySubCategoryIds.contains(sid)) return true;
+
+    final cid = item.categoryId.toLowerCase().trim();
+    if (cid == 'windows' || cid == 'window') return true;
+
+    final c = item.category.toLowerCase();
+    if (c.contains('window')) return true;
+
+    final tl = item.title.toLowerCase();
+    if (tl.contains('window')) return true;
+
+    return item.allTags.any((t) {
+      final x = t.toLowerCase();
+      return x == 'windows' ||
+          x == 'window' ||
+          x.startsWith('window_type:') ||
+          x.startsWith('window_panels:') ||
+          x.contains('single glaze') ||
+          x.contains('double glaze');
+    });
+  }
+
+  /// Chip label from route vs tag string on a document (case / uPVC aliases).
+  bool _filterChipMatchesTag(String docTag, String chipLabel) {
+    if (docTag == chipLabel) return true;
+    if (docTag.toLowerCase() == chipLabel.toLowerCase()) return true;
+    final chip = chipLabel.trim();
+    final chipNorm = chip.toUpperCase().replaceAll(RegExp(r'[\s_-]'), '');
+    if (chipNorm.contains('UPVC') || _rawTextImpliesUpvc(chip)) {
+      return _rawTextImpliesUpvc(docTag);
+    }
+    if (chipNorm.contains('ALUM') || _rawTextImpliesAluminum(chip)) {
+      return _rawTextImpliesAluminum(docTag);
+    }
+    return false;
+  }
+
   bool _matchesWindowSelection(
     _GalleryItemData item,
     String windowTypeId,
     String materialType,
     int panelCount,
   ) {
-    final mat = materialType.trim().toUpperCase();
-    if (mat.contains('UPVC')) {
-      final ok = item.allTags.any(
-        (t) => t.toLowerCase().replaceAll(' ', '') == 'upvc',
-      );
-      if (!ok) return false;
-    } else if (mat.contains('ALUM')) {
-      if (!item.allTags.any((t) => t.toLowerCase() == 'aluminum')) {
-        return false;
-      }
+    if (!_isWindowsGalleryItem(item)) return false;
+
+    if (!_windowMaterialMatchesRoute(item, materialType)) {
+      return false;
     }
 
     if (windowTypeId.isNotEmpty) {
       final needle = 'window_type:$windowTypeId'.toLowerCase();
-      if (!item.allTags.any((t) => t.toLowerCase() == needle)) {
+      final typeTags = item.allTags
+          .map((t) => t.toLowerCase())
+          .where((t) => t.startsWith('window_type:'))
+          .toList();
+      if (typeTags.isNotEmpty &&
+          !item.allTags.any((t) => t.toLowerCase() == needle)) {
         return false;
       }
     }
@@ -379,6 +519,25 @@ class _HomeOwnerInspirationGalleryPageState
     }
 
     return true;
+  }
+
+  /// Strict route match → loose window rows → all active rows (window flow).
+  /// Ensures clearing filters can still show items when Firestore metadata is thin.
+  List<_GalleryItemData> _windowEstimateDisplayPool(List<_GalleryItemData> source) {
+    final strict = source
+        .where(
+          (item) => _matchesWindowSelection(
+            item,
+            _routeWindowTypeId,
+            _routeWindowMaterialType,
+            _routeWindowPanelCount,
+          ),
+        )
+        .toList();
+    if (strict.isNotEmpty) return strict;
+    final loose = source.where(_isWindowsGalleryItem).toList();
+    if (loose.isNotEmpty) return loose;
+    return List<_GalleryItemData>.from(source);
   }
 
   int _computeCardHeight(String seed) {
@@ -522,19 +681,19 @@ class _HomeOwnerInspirationGalleryPageState
     }
     if (_routeWindowMaterialType.isNotEmpty) {
       final mat = _routeWindowMaterialType.trim();
-      final upvcMatch = availableTags.firstWhere(
-        (t) => t.toLowerCase().replaceAll(' ', '') == 'upvc',
-        orElse: () => '',
-      );
-      final aluminumMatch = availableTags.firstWhere(
-        (t) => t.toLowerCase() == 'aluminum',
-        orElse: () => '',
-      );
-      if (mat.toUpperCase().contains('UPVC') && upvcMatch.isNotEmpty) {
-        tags.add(upvcMatch);
-      } else if (mat.toUpperCase().contains('ALUM') &&
-          aluminumMatch.isNotEmpty) {
-        tags.add(aluminumMatch);
+      final fam = _windowMaterialFamily(mat);
+      if (fam == 'upvc') {
+        final upvcMatch = availableTags.firstWhere(
+          (t) => _rawTextImpliesUpvc(t),
+          orElse: () => '',
+        );
+        if (upvcMatch.isNotEmpty) tags.add(upvcMatch);
+      } else if (fam == 'aluminum') {
+        final aluminumMatch = availableTags.firstWhere(
+          (t) => _rawTextImpliesAluminum(t),
+          orElse: () => '',
+        );
+        if (aluminumMatch.isNotEmpty) tags.add(aluminumMatch);
       }
     }
 
@@ -566,14 +725,7 @@ class _HomeOwnerInspirationGalleryPageState
             }
 
             final title = (data['title'] ?? '').toString().trim();
-            final fullNet = resolveGalleryFullImageUrl(data);
-            final preview = resolveGalleryPreviewUri(data);
-            final legacy = resolveFirestoreImageUri(data);
-            final imageUrl = [
-              fullNet,
-              preview,
-              legacy,
-            ].map((e) => e?.trim() ?? '').firstWhere((s) => s.isNotEmpty, orElse: () => '');
+            final imageUrl = resolveFirestoreImageUri(data) ?? '';
             final allTags = _collectAllTags(data);
             final description =
                 (data['description'] ?? '').toString().trim();
@@ -590,13 +742,7 @@ class _HomeOwnerInspirationGalleryPageState
               allTags: allTags,
               displayTags: displayTags,
               description: description,
-              imageUrl: imageUrl.isEmpty ? null : imageUrl,
-              galleryFullImageUrl: (fullNet ?? '').trim().isEmpty
-                  ? null
-                  : (fullNet ?? '').trim(),
-              galleryPreviewUri: (preview ?? '').trim().isEmpty
-                  ? null
-                  : (preview ?? '').trim(),
+              imageUrl: imageUrl,
               category: (data['category'] ?? '').toString().trim(),
               categoryId: (data['categoryId'] ?? '').toString().trim(),
               subCategory: (data['subCategory'] ?? '').toString().trim(),
@@ -679,16 +825,7 @@ class _HomeOwnerInspirationGalleryPageState
                 )
                 .toList()
           : scopedWindow
-          ? mapped
-                .where(
-                  (item) => _matchesWindowSelection(
-                    item,
-                    _routeWindowTypeId,
-                    _routeWindowMaterialType,
-                    _routeWindowPanelCount,
-                  ),
-                )
-                .toList()
+          ? _windowEstimateDisplayPool(mapped)
           : scopedAluminum
           ? mapped
                 .where(
@@ -1084,7 +1221,7 @@ class _HomeOwnerInspirationGalleryPageState
         flowKind == 'clothingWardrobe' ||
         flowKind == 'spaceDesigner' ||
         flowKind == 'ceilings';
-    final materialType = RouteArgs.string(args, 'materialType') ?? 'UPVC';
+    final materialType = RouteArgs.string(args, 'materialType') ?? '';
     final isSpaceDesignerFlow = flowKind == 'spaceDesigner';
     final isCeilingsFlow = flowKind == 'ceilings';
     final isWardrobeFlow =
@@ -1092,6 +1229,11 @@ class _HomeOwnerInspirationGalleryPageState
     final windowTypeIdArg = RouteArgs.string(args, 'windowTypeId') ?? '';
     final windowPanelCountArg =
         RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
+    final homeownerEstimateName = RouteArgs.string(args, 'estimateName');
+    final homeownerFolderIconCodePoint =
+        RouteArgs.intValue(args, 'folderIconCodePoint');
+    final selectedWindowIndexForGallery =
+        RouteArgs.intValue(args, 'selectedWindowIndex') ?? 0;
     final isWindowEstimateFlow =
         flowKind == 'windowEstimate' ||
         (flowKind == null && windowEstimates != null);
@@ -1172,16 +1314,7 @@ class _HomeOwnerInspirationGalleryPageState
               .where((item) => item.categoryId == 'doors_gate')
               .toList()
         : isWindowEstimateFlow
-        ? _items
-              .where(
-                (item) => _matchesWindowSelection(
-                  item,
-                  windowTypeIdArg,
-                  materialType,
-                  windowPanelCountArg,
-                ),
-              )
-              .toList()
+        ? _windowEstimateDisplayPool(_items)
         : isAluminumPanelFlow
         ? _items
               .where(
@@ -1194,9 +1327,11 @@ class _HomeOwnerInspirationGalleryPageState
     final advancedItems = _activeFilterCount == 0
         ? baseItems
         : baseItems.where((item) {
-            if (_filterCategoryId.isNotEmpty &&
-                item.categoryId != _filterCategoryId) {
-              return false;
+            if (_filterCategoryId.isNotEmpty) {
+              final wantWindows = _filterCategoryId == 'windows';
+              final catOk = item.categoryId == _filterCategoryId ||
+                  (wantWindows && _isWindowsGalleryItem(item));
+              if (!catOk) return false;
             }
             if (_filterSubCategoryId.isNotEmpty &&
                 item.subCategoryId != _filterSubCategoryId) {
@@ -1204,7 +1339,11 @@ class _HomeOwnerInspirationGalleryPageState
             }
             if (_filterSelectedTags.isNotEmpty &&
                 !_filterSelectedTags.any(
-                  (t) => item.allTags.contains(t) || item.tag == t,
+                  (chip) =>
+                      item.allTags.any(
+                        (at) => _filterChipMatchesTag(at, chip),
+                      ) ||
+                      _filterChipMatchesTag(item.tag, chip),
                 )) {
               return false;
             }
@@ -1215,8 +1354,8 @@ class _HomeOwnerInspirationGalleryPageState
       final filter = _activeFilter;
       final matchesFilter =
           filter == 'All' ||
-          item.tag == filter ||
-          item.allTags.any((t) => t == filter);
+          _filterChipMatchesTag(item.tag, filter) ||
+          item.allTags.any((t) => _filterChipMatchesTag(t, filter));
       final matchesSearch =
           query.isEmpty ||
           item.title.toLowerCase().contains(query) ||
@@ -1243,9 +1382,12 @@ class _HomeOwnerInspirationGalleryPageState
       builder: (context, data) {
         final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         final responsiveNavSpacer = data.height * 0.28;
-        return Stack(
-          fit: StackFit.expand,
-          children: [
+        return ListenableBuilder(
+          listenable: DesignWishlist.instance.savedDesignsListenable,
+          builder: (context, _) {
+            return Stack(
+              fit: StackFit.expand,
+              children: [
             SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
                 0,
@@ -1435,12 +1577,12 @@ class _HomeOwnerInspirationGalleryPageState
                     child: Directionality(
                       textDirection: TextDirection.ltr,
                       child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(
-                          child: _GalleryColumn(
-                            data: data,
-                            items: leftColumn,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(
+                            child: _GalleryColumn(
+                              data: data,
+                              items: leftColumn,
                             onTapItem: (item) =>
                                 Navigator.of(context).pushNamed(
                                   AppRouter.homeOwnerInspirationProductDetails,
@@ -1471,6 +1613,17 @@ class _HomeOwnerInspirationGalleryPageState
                                     'windowTypeId': windowTypeIdArg,
                                     'windowPanelCount': windowPanelCountArg,
                                     'hideProductActions': hideProductActions,
+                                    if (homeownerEstimateName != null &&
+                                        homeownerEstimateName
+                                            .trim()
+                                            .isNotEmpty)
+                                      'homeownerEstimateName':
+                                          homeownerEstimateName.trim(),
+                                    if (homeownerFolderIconCodePoint != null)
+                                      'folderIconCodePoint':
+                                          homeownerFolderIconCodePoint,
+                                    'selectedWindowIndex':
+                                        selectedWindowIndexForGallery,
                                   },
                                 ),
                             onToggleLike: (item) {
@@ -1478,6 +1631,10 @@ class _HomeOwnerInspirationGalleryPageState
                                 DesignWishlist.instance.toggle(
                                   designId: item.id,
                                   title: item.title,
+                                  previewImageUrl: (item.imageUrl ?? '').trim(),
+                                  productId: item.productId.trim().isEmpty
+                                      ? null
+                                      : item.productId.trim(),
                                 );
                               });
                             },
@@ -1518,6 +1675,17 @@ class _HomeOwnerInspirationGalleryPageState
                                     'windowTypeId': windowTypeIdArg,
                                     'windowPanelCount': windowPanelCountArg,
                                     'hideProductActions': hideProductActions,
+                                    if (homeownerEstimateName != null &&
+                                        homeownerEstimateName
+                                            .trim()
+                                            .isNotEmpty)
+                                      'homeownerEstimateName':
+                                          homeownerEstimateName.trim(),
+                                    if (homeownerFolderIconCodePoint != null)
+                                      'folderIconCodePoint':
+                                          homeownerFolderIconCodePoint,
+                                    'selectedWindowIndex':
+                                        selectedWindowIndexForGallery,
                                   },
                                 ),
                             onToggleLike: (item) {
@@ -1525,6 +1693,10 @@ class _HomeOwnerInspirationGalleryPageState
                                 DesignWishlist.instance.toggle(
                                   designId: item.id,
                                   title: item.title,
+                                  previewImageUrl: (item.imageUrl ?? '').trim(),
+                                  productId: item.productId.trim().isEmpty
+                                      ? null
+                                      : item.productId.trim(),
                                 );
                               });
                             },
@@ -1564,7 +1736,9 @@ class _HomeOwnerInspirationGalleryPageState
                 disableActiveState: true,
               ),
             ),
-          ],
+              ],
+            );
+          },
         );
       },
     );
@@ -1770,10 +1944,6 @@ class _GalleryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final hasTile = (item.galleryFullImageUrl ?? '').trim().isNotEmpty ||
-        (item.galleryPreviewUri ?? '').trim().isNotEmpty ||
-        (item.imageUrl ?? '').trim().isNotEmpty;
-
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(data.sr(12)),
@@ -1787,23 +1957,12 @@ class _GalleryCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            if (hasTile)
+            if ((item.imageUrl ?? '').trim().isNotEmpty)
               Positioned.fill(
-                child: LayoutBuilder(
-                  builder: (context, constraints) {
-                    final dpr = MediaQuery.devicePixelRatioOf(context);
-                    final memW =
-                        (constraints.maxWidth * dpr).round().clamp(120, 600);
-                    final memH =
-                        (constraints.maxHeight * dpr).round().clamp(120, 900);
-                    return InspirationGalleryGridImage(
-                      previewUri: item.galleryPreviewUri,
-                      fullImageUrl: item.galleryFullImageUrl,
-                      memCacheWidth: memW,
-                      memCacheHeight: memH,
-                      fit: BoxFit.cover,
-                    );
-                  },
+                child: FirestoreImage(
+                  uri: item.imageUrl,
+                  fit: BoxFit.cover,
+                  placeholder: const ColoredBox(color: Color(0xFFE5E7EB)),
                 ),
               )
             else
@@ -1857,8 +2016,6 @@ class _GalleryItemData {
     required this.subCategory,
     required this.subCategoryId,
     this.imageUrl,
-    this.galleryFullImageUrl,
-    this.galleryPreviewUri,
     this.productId = '',
   });
 
@@ -1870,13 +2027,10 @@ class _GalleryItemData {
   final List<String> displayTags;
   final String description;
   final String? imageUrl;
-  /// HTTPS full-resolution Storage URL (not base64).
-  final String? galleryFullImageUrl;
-  /// Data-URI `imageCode` or HTTPS thumbnail for instant / low-bandwidth paint.
-  final String? galleryPreviewUri;
   final String category;
   final String categoryId;
   final String subCategory;
   final String subCategoryId;
+  /// Linked `products/{id}` when mirrored from admin upload.
   final String productId;
 }

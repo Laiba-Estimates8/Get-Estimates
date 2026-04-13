@@ -1,3 +1,4 @@
+import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -274,6 +275,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
         color: Colors.white,
         borderRadius: BorderRadius.circular(data.sr(25)),
         border: Border.all(color: const Color(0xFF4C8F70)),
+        boxShadow: AppColors.summaryPreviewCardShadow,
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(data.sr(18)),
@@ -421,13 +423,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       decoration: BoxDecoration(
         gradient: AppColors.primaryGrGradient,
         borderRadius: BorderRadius.circular(data.sr(25)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 15,
-            offset: Offset(0, 10),
-          ),
-        ],
+        boxShadow: AppColors.summaryPrimaryCardShadow,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -819,6 +815,9 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           'createdAt': FieldValue.serverTimestamp(),
           'isRead': false,
           'type': 'success',
+          kHomeOwnerNotificationAction: kNotificationActionEstimateSaved,
+          'savedEstimateDocId': docId,
+          'designId': widget.designId,
         });
       } catch (e) {
         debugPrint('Firebase save error: $e');
@@ -883,6 +882,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       try {
+        final estimateDocId = '${user.uid}_${widget.designId}';
         await FirebaseFirestore.instance.collection('notifications').add({
           'targetUserId': user.uid,
           'title': 'Project Posted',
@@ -891,6 +891,9 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           'createdAt': FieldValue.serverTimestamp(),
           'isRead': false,
           'type': 'info',
+          kHomeOwnerNotificationAction: kNotificationActionProjectPosted,
+          'savedEstimateDocId': estimateDocId,
+          'designId': widget.designId,
         });
       } catch (e) {
         debugPrint('Firebase notification error: $e');

@@ -1,10 +1,15 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
+import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
+import 'package:app/data/services/material_pricing_service.dart';
+import 'package:app/data/services/window_estimate_material_pricing.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -13,6 +18,8 @@ import 'package:intl/intl.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
+/// **Summary** step of the window estimate flow (per tab). New tabs are seeded from the
+/// active window’s Dims placeholders, then run **Dims → Window style → Gallery → Summary** again.
 class HomeOwnerWindowEstimateSummaryPage extends StatefulWidget {
   const HomeOwnerWindowEstimateSummaryPage({
     super.key,
@@ -22,6 +29,8 @@ class HomeOwnerWindowEstimateSummaryPage extends StatefulWidget {
     this.previewImageAsset,
     this.materialType = 'UPVC',
     this.managementMode = false,
+    this.folderIconCodePoint,
+    this.initialSelectedWindowIndex,
   });
 
   final String designId;
@@ -30,6 +39,10 @@ class HomeOwnerWindowEstimateSummaryPage extends StatefulWidget {
   final String? previewImageAsset;
   final String materialType;
   final bool managementMode;
+  final int? folderIconCodePoint;
+
+  /// When set (e.g. after inspiration), summary opens on this window tab.
+  final int? initialSelectedWindowIndex;
 
   @override
   State<HomeOwnerWindowEstimateSummaryPage> createState() =>
@@ -42,12 +55,15 @@ class _HomeOwnerWindowEstimateSummaryPageState
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
+  static final _pkrEstimateFormat = NumberFormat('#,##0.00', 'en_PK');
+
   static const _fallbackPreviewAsset =
       'assets/images/window_estimate_preview.png';
 
   int _selectedWindowIndex = 0;
   bool _didInit = false;
-  bool _showMoreSummaryDetails = false;
+  /// Expands estimated-price list to every company / uPVC origin from admin pricing.
+  bool _showAllCompanyPrices = false;
   List<String> _windowNames = const ['Window 1', 'Window 2', 'Window 3'];
   List<Map<String, dynamic>> _windowEstimatesData = const [];
   late final AnimationController _estimatedBadgeController;
@@ -81,6 +97,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
         if (labels.isNotEmpty) {
           _windowNames = labels;
           _windowEstimatesData = storedEstimates;
+          final initial = widget.initialSelectedWindowIndex;
+          if (initial != null) {
+            _selectedWindowIndex = initial.clamp(0, labels.length - 1);
+          }
         }
       }
       if (_windowEstimatesData.length < _windowNames.length) {
@@ -92,7 +112,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
       }
     }
     final previewAsset = widget.previewImageAsset ?? _fallbackPreviewAsset;
-    precacheImage(AssetImage(previewAsset), context);
+    if (!previewAsset.startsWith('http')) {
+      precacheImage(AssetImage(previewAsset), context);
+    }
   }
 
   @override
@@ -164,13 +186,13 @@ class _HomeOwnerWindowEstimateSummaryPageState
               width: data.sr(27).clamp(24.0, 27.0),
               height: data.sr(27).clamp(24.0, 27.0),
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.white),
+                border: Border.all(color: const Color(0xFF090909)),
                 borderRadius: BorderRadius.circular(data.sr(10)),
               ),
               child: Icon(
                 Icons.arrow_back_ios_new_rounded,
                 size: data.sr(13).clamp(11.0, 13.0),
-                color: Colors.white,
+                color: const Color(0xFF090909),
               ),
             ),
           ),
@@ -187,7 +209,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
                   softWrap: false,
                   textAlign: TextAlign.right,
                   style: TextStyle(
-                    color: Colors.white,
+                    color: const Color(0xFF090909),
                     fontSize: data.sp(28).clamp(22.0, 28.0),
                     fontWeight: FontWeight.w600,
                     height: 24 / 28,
@@ -330,119 +352,328 @@ class _HomeOwnerWindowEstimateSummaryPageState
     );
   }
 
+  /// Existing window tabs only switch the summary preview (image, name, final specs).
+  /// New windows are added via the **+** tab → [_addWindowFolder] → Dims → type → gallery.
   void _onWindowTabTap(int index) {
-    setState(() => _selectedWindowIndex = index);
+    setState(() {
+      _selectedWindowIndex = index.clamp(0, _windowNames.length - 1);
+      _showAllCompanyPrices = false;
+    });
+  }
+
+  Future<void> _openDetailsForWindow(int index) async {
+    if (!mounted) return;
+    setState(() {
+      _selectedWindowIndex = index;
+      _showAllCompanyPrices = false;
+      final synced = List<Map<String, dynamic>>.from(_windowEstimatesData);
+      while (synced.length < _windowNames.length) {
+        synced.add(_emptyWindowEstimate());
+      }
+      _windowEstimatesData = synced;
+    });
+    final estimates = List<Map<String, dynamic>>.from(
+      _windowEstimatesData.map((e) => Map<String, dynamic>.from(e)),
+    );
+    if (estimates.isEmpty) return;
+    final safeIndex = index.clamp(0, estimates.length - 1);
+    final args = <String, dynamic>{
+      'windowCount': estimates.length,
+      'windowEstimates': estimates,
+      'selectedWindowIndex': safeIndex,
+      'materialType': widget.materialType,
+      // After Dims, continue Window type → Inspiration gallery → Summary (not pop straight to summary).
+      'dimsBridgeToType': true,
+      'estimateName': widget.title,
+      if (widget.folderIconCodePoint != null)
+        'folderIconCodePoint': widget.folderIconCodePoint,
+    };
+    final row = estimates[safeIndex];
+    final c = (row['company'] ?? '').toString().trim();
+    if (c.isNotEmpty) {
+      args['company'] = c;
+    } else {
+      final fc = (estimates.first['company'] ?? '').toString().trim();
+      if (fc.isNotEmpty) args['company'] = fc;
+    }
+    final mo = (row['material_origin'] ?? '').toString().trim();
+    if (mo.isNotEmpty) {
+      args['materialOrigin'] = mo;
+    } else {
+      final fmo = (estimates.first['material_origin'] ?? '').toString().trim();
+      if (fmo.isNotEmpty) args['materialOrigin'] = fmo;
+    }
+    final result = await Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerWindowEstimateDetails,
+      arguments: args,
+    );
+    if (!mounted) return;
+    if (result is Map) {
+      final raw = result['windowEstimates'];
+      if (raw is List) {
+        _mergeWindowEstimatesFromDetails(raw);
+      }
+      if (result['bridgeToWindowType'] == true) {
+        await _pushWindowTypeAfterDimsFromSummary(
+          continueWindowIndex: safeIndex,
+        );
+      }
+    }
+  }
+
+  Future<void> _pushWindowTypeAfterDimsFromSummary({
+    required int continueWindowIndex,
+  }) async {
+    if (!mounted) return;
+    final estimates = List<Map<String, dynamic>>.from(
+      _windowEstimatesData.map((e) => Map<String, dynamic>.from(e)),
+    );
+    if (estimates.isEmpty) return;
+    final idx = continueWindowIndex.clamp(0, estimates.length - 1);
+    final args = <String, dynamic>{
+      'windowEstimates': estimates,
+      'materialType': widget.materialType,
+      'estimateName': widget.title,
+      'selectedWindowIndex': idx,
+      if (widget.folderIconCodePoint != null)
+        'folderIconCodePoint': widget.folderIconCodePoint,
+    };
+    final row = estimates[idx];
+    final c = (row['company'] ?? '').toString().trim();
+    if (c.isNotEmpty) {
+      args['company'] = c;
+    } else {
+      final fc = (estimates.first['company'] ?? '').toString().trim();
+      if (fc.isNotEmpty) args['company'] = fc;
+    }
+    final mo = (row['material_origin'] ?? '').toString().trim();
+    if (mo.isNotEmpty) {
+      args['materialOrigin'] = mo;
+    } else {
+      final fmo = (estimates.first['material_origin'] ?? '').toString().trim();
+      if (fmo.isNotEmpty) args['materialOrigin'] = fmo;
+    }
+    await Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerWindowEstimateType,
+      arguments: args,
+    );
+  }
+
+  void _mergeWindowEstimatesFromDetails(List<dynamic> list) {
+    setState(() {
+      final newData = List<Map<String, dynamic>>.from(_windowEstimatesData);
+      final newNames = List<String>.from(_windowNames);
+      for (var i = 0; i < list.length; i++) {
+        final incoming = list[i];
+        if (incoming is! Map) continue;
+        final patch = Map<String, dynamic>.from(incoming);
+        while (newData.length <= i) {
+          newData.add(_emptyWindowEstimate());
+          newNames.add('Window ${newData.length}');
+        }
+        final old = Map<String, dynamic>.from(newData[i]);
+        old.addAll(patch);
+        newData[i] = old;
+        final wn = (old['window_name'] ?? '').toString().trim();
+        if (wn.isNotEmpty) newNames[i] = wn;
+      }
+      _windowEstimatesData = newData;
+      _windowNames = newNames;
+    });
+  }
+
+  Map<String, dynamic> _activeEstimate() {
+    if (_windowEstimatesData.isEmpty) return {};
+    final i = _selectedWindowIndex.clamp(0, _windowEstimatesData.length - 1);
+    return _windowEstimatesData[i];
+  }
+
+  String _formatEstimatePkr(double value) {
+    return 'PKR ${_pkrEstimateFormat.format(value)}';
+  }
+
+  String _openingTypeLabel(Map<String, dynamic> w) {
+    final k = WindowEstimateMaterialPricing.openingKind(w);
+    return switch (k) {
+      'hinged' => 'Hinged',
+      'fixed' => 'Fixed',
+      _ => 'Sliding',
+    };
+  }
+
+  /// Summary-friendly glass wording (stored values may use "Tampered").
+  String _glassTypeSummaryDisplay(String raw) {
+    final t = raw.trim();
+    if (t.isEmpty) return '—';
+    final lower = t.toLowerCase();
+    if (lower.contains('non') && lower.contains('tamper')) return 'Non-tempered';
+    if (lower.contains('tamper') || lower == 'tempered') return 'Tempered';
+    return t;
+  }
+
+  /// Sum of each window’s floor area (width × height in ft²) for the summary header.
+  String _totalDimensionsLabelForAllWindows() {
+    var total = 0.0;
+    final n = _windowNames.length;
+    for (var i = 0; i < n; i++) {
+      final est = i < _windowEstimatesData.length
+          ? _windowEstimatesData[i]
+          : <String, dynamic>{};
+      total += WindowEstimateMaterialPricing.areaSqFt(est);
+    }
+    if (total <= 0) return '—';
+    if ((total - total.round()).abs() < 0.0001) {
+      return '${total.round()} sq ft';
+    }
+    return '${total.toStringAsFixed(2)} sq ft';
   }
 
   void _addWindowFolder() {
     setState(() {
+      final refIdx = _windowEstimatesData.isEmpty
+          ? 0
+          : _selectedWindowIndex.clamp(0, _windowEstimatesData.length - 1);
+      final newRow = _windowEstimatesData.isEmpty
+          ? Map<String, dynamic>.from(defaultEmptyWindowEstimateRow())
+          : seedNewWindowRowFromReference(_windowEstimatesData[refIdx]);
       final nextIndex = _windowNames.length;
       _windowNames = List<String>.from(_windowNames)
         ..add('Window ${nextIndex + 1}');
       _windowEstimatesData = List<Map<String, dynamic>>.from(
         _windowEstimatesData,
-      )..add(_emptyWindowEstimate());
+      )..add(newRow);
       _selectedWindowIndex = nextIndex;
+      _showAllCompanyPrices = false;
     });
+    _openDetailsForWindow(_selectedWindowIndex);
   }
 
-  Map<String, dynamic> _emptyWindowEstimate() {
-    return {
-      'window_name': '',
-      'width': '0ft',
-      'height': '0ft',
-      'glazing_index': 0,
-      'is_georgian_bar_enabled': true,
-      'georgian_bar_design_index': null,
-      'frame_width': '60mm',
-      'frame_color_index': 0,
-      'glass_type': 'Non Tampered',
-      'glass_color_index': 0,
-      'glass_thickness': '60mm',
-    };
+  Map<String, dynamic> _emptyWindowEstimate() =>
+      Map<String, dynamic>.from(defaultEmptyWindowEstimateRow());
+
+  /// Shown while the inspiration / product image is loading from the network.
+  Widget _windowPreviewLoadingPlaceholder() {
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: Colors.black.withValues(alpha: 0.18),
+      ),
+      child: const Center(
+        child: SizedBox(
+          width: 28,
+          height: 28,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.5,
+            color: Colors.white70,
+          ),
+        ),
+      ),
+    );
+  }
+
+  /// Per-window inspiration image (same idea as main gate summary: network URL or asset).
+  Widget _buildWindowPreviewImage({
+    required String previewUrl,
+    required String legacyAssetOrUrl,
+  }) {
+    final fallback = Image.asset(
+      _fallbackPreviewAsset,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+    );
+    if (previewUrl.isNotEmpty) {
+      if (previewUrl.startsWith('http') || isFirestoreDataImageUri(previewUrl)) {
+        return FirestoreImage(
+          uri: previewUrl,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          placeholder: fallback,
+          progressPlaceholder: _windowPreviewLoadingPlaceholder(),
+        );
+      }
+      return Image.asset(
+        previewUrl,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => fallback,
+      );
+    }
+    final leg = legacyAssetOrUrl.trim();
+    if (leg.isNotEmpty && leg != _fallbackPreviewAsset) {
+      if (leg.startsWith('http') || isFirestoreDataImageUri(leg)) {
+        return FirestoreImage(
+          uri: leg,
+          fit: BoxFit.cover,
+          width: double.infinity,
+          height: double.infinity,
+          placeholder: fallback,
+          progressPlaceholder: _windowPreviewLoadingPlaceholder(),
+        );
+      }
+      return Image.asset(
+        leg,
+        fit: BoxFit.cover,
+        errorBuilder: (_, _, _) => fallback,
+      );
+    }
+    return fallback;
   }
 
   Widget _buildPreviewCard(ResponsivePageData data) {
-    final previewAsset = widget.previewImageAsset ?? _fallbackPreviewAsset;
-    final selectedWindowName = _windowNames[_selectedWindowIndex].trim().isEmpty
-        ? 'Window Name'
-        : _windowNames[_selectedWindowIndex].trim();
+    final est = _activeEstimate();
+    final previewUrl = (est['preview_image_url'] ?? '').toString().trim();
+    final legacyPreview = widget.previewImageAsset ?? _fallbackPreviewAsset;
+    final n = _windowNames.length;
+    final i = n == 0 ? 0 : _selectedWindowIndex.clamp(0, n - 1);
+    final selectedWindowName = n == 0
+        ? 'Window 1'
+        : (_windowNames[i].trim().isEmpty ? 'Window ${i + 1}' : _windowNames[i].trim());
+    final imageHeight = data.sy(210).clamp(188.0, 280.0);
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: const Color(0xFFF0F5F3),
         borderRadius: BorderRadius.circular(data.sr(25)),
         border: Border.all(color: const Color(0xFF4C8F70)),
+        boxShadow: AppColors.summaryPreviewCardShadow,
       ),
-      padding: EdgeInsets.fromLTRB(
-        data.sx(21),
-        data.sy(20),
-        data.sx(21),
-        data.sy(20),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            selectedWindowName,
-            style: TextStyle(
-              color: const Color(0xFF4A5565),
-              fontSize: data.sp(16).clamp(14.0, 16.0),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-          SizedBox(height: data.sy(6)),
-          Row(
-            children: [
-              Icon(
-                Icons.info,
-                size: data.sr(16),
-                color: const Color(0xFF4C8F70),
+      clipBehavior: Clip.antiAlias,
+      child: SizedBox(
+        height: imageHeight,
+        width: double.infinity,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fill(
+              child: _buildWindowPreviewImage(
+                previewUrl: previewUrl,
+                legacyAssetOrUrl: legacyPreview,
               ),
-              SizedBox(width: data.sx(8)),
-              Text(
-                'Your Design Preview',
+            ),
+            Positioned(
+              left: data.sx(16),
+              top: data.sy(14),
+              right: data.sx(16),
+              child: Text(
+                selectedWindowName,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: const Color(0xFF4A5565),
-                  fontSize: data.sp(16).clamp(14.0, 16.0),
-                  fontWeight: FontWeight.w500,
+                  color: Colors.white,
+                  fontSize: data.sp(16).clamp(14.0, 18.0),
+                  fontWeight: FontWeight.w600,
+                  height: 1.2,
+                  shadows: const [
+                    Shadow(
+                      offset: Offset(0, 1),
+                      blurRadius: 8,
+                      color: Color(0xB0000000),
+                    ),
+                  ],
                 ),
               ),
-            ],
-          ),
-          SizedBox(height: data.sy(8)),
-          Text(
-            'You Choose ${widget.materialType} Type',
-            style: TextStyle(
-              color: const Color(0xFF4A5565),
-              fontSize: data.sp(12).clamp(11.0, 12.0),
-              fontWeight: FontWeight.w500,
             ),
-          ),
-          SizedBox(height: data.sy(2)),
-          Text(
-            'This will be a design picture selected from\ninspiration gallery.',
-            style: TextStyle(
-              color: const Color(0xFF646464),
-              fontSize: data.sp(12).clamp(11.0, 12.0),
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-          SizedBox(height: data.sy(12)),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(data.sr(12)),
-            child: SizedBox(
-              height: data.sy(105).clamp(92.0, 112.0),
-              width: double.infinity,
-              child: Image.asset(
-                previewAsset,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) =>
-                    Image.asset(_fallbackPreviewAsset, fit: BoxFit.cover),
-              ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -453,13 +684,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
       decoration: BoxDecoration(
         gradient: AppColors.primaryGrGradient,
         borderRadius: BorderRadius.circular(data.sr(25)),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 15,
-            offset: Offset(0, 6),
-          ),
-        ],
+        boxShadow: AppColors.summaryPrimaryCardShadow,
       ),
       padding: EdgeInsets.fromLTRB(
         data.sx(21),
@@ -522,11 +747,93 @@ class _HomeOwnerWindowEstimateSummaryPageState
             ],
           ),
           SizedBox(height: data.sy(16)),
-          _priceTile(data, name: 'Chawla', amount: 'PKR 145,000.00'),
-          SizedBox(height: data.sy(10)),
-          _priceTile(data, name: 'Prime', amount: 'PKR 139,000.00'),
-          SizedBox(height: data.sy(10)),
-          _priceTile(data, name: 'Alco', amount: 'PKR 135,000.00'),
+          StreamBuilder<MaterialPricingDoc>(
+            stream: MaterialPricingService.watch(),
+            builder: (context, snap) {
+              final doc = snap.data ?? MaterialPricingDoc.defaults();
+              final allRows =
+                  WindowEstimateMaterialPricing.allBrandTotalsAcrossWindows(
+                doc: doc,
+                materialType: widget.materialType,
+                windowEstimates: _windowEstimatesData,
+              );
+              final previewRows = allRows.take(3).toList();
+              final extraRows = allRows.length > 3
+                  ? allRows.sublist(3)
+                  : const <({String label, double total})>[];
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      for (int i = 0; i < previewRows.length; i++) ...[
+                        if (i > 0) SizedBox(height: data.sy(10)),
+                        _priceTile(
+                          data,
+                          name: previewRows[i].label,
+                          amount: _formatEstimatePkr(previewRows[i].total),
+                        ),
+                      ],
+                    ],
+                  ),
+                  if (extraRows.isNotEmpty) ...[
+                    SizedBox(height: data.sy(10)),
+                    AnimatedSize(
+                      duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeInOut,
+                      alignment: Alignment.topCenter,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (_showAllCompanyPrices) ...[
+                            for (int j = 0; j < extraRows.length; j++) ...[
+                              if (j > 0) SizedBox(height: data.sy(10)),
+                              _priceTile(
+                                data,
+                                name: extraRows[j].label,
+                                amount: _formatEstimatePkr(
+                                  extraRows[j].total,
+                                ),
+                              ),
+                            ],
+                            SizedBox(height: data.sy(10)),
+                          ],
+                          Center(
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(data.sr(14)),
+                              onTap: () => setState(
+                                () => _showAllCompanyPrices =
+                                    !_showAllCompanyPrices,
+                              ),
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: data.sx(8),
+                                  vertical: data.sy(6),
+                                ),
+                                child: AnimatedRotation(
+                                  turns: _showAllCompanyPrices ? 0.5 : 0,
+                                  duration: const Duration(milliseconds: 220),
+                                  child: Icon(
+                                    Icons.keyboard_arrow_down_rounded,
+                                    color: Colors.white.withValues(alpha: 0.95),
+                                    size: data.sr(22),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
           SizedBox(height: data.sy(16)),
           Container(height: 1, color: Colors.white.withValues(alpha: 0.35)),
           SizedBox(height: data.sy(12)),
@@ -631,6 +938,135 @@ class _HomeOwnerWindowEstimateSummaryPageState
       );
     }
 
+    List<Widget> perWindowSpecRows(Map<String, dynamic> est) {
+      final gaugeLabel = WindowEstimateMaterialPricing.gaugeOrPlaceholder(
+        est,
+        widget.materialType,
+      );
+      final frameColor = WindowEstimateMaterialPricing.frameColorLabel(
+        est,
+        widget.materialType,
+      );
+      final glassColorLabel =
+          WindowEstimateMaterialPricing.glassColorLabel(est);
+      final glazingLabel = WindowEstimateMaterialPricing.glazingLabel(est);
+      final panels = '${WindowEstimateMaterialPricing.panelCount(est)}';
+      final meshYes = WindowEstimateMaterialPricing.hasMesh(est);
+      final georgian = (est['is_georgian_bar_enabled'] == true) ? 'Yes' : 'No';
+      final frameW = (est['frame_width'] ?? '—').toString().trim();
+      final glassTypeRaw = (est['glass_type'] ?? '—').toString().trim();
+      final glassThick = (est['glass_thickness'] ?? '—').toString().trim();
+      final windowTypeLabel = _openingTypeLabel(est);
+
+      return [
+        infoRow(
+          'Gauge',
+          gaugeLabel,
+          'Window Color',
+          frameColor,
+        ),
+        SizedBox(height: data.sy(10)),
+        infoRow(
+          'Glazing Type',
+          glazingLabel,
+          'Glass Color',
+          glassColorLabel,
+        ),
+        SizedBox(height: data.sy(10)),
+        infoRow(
+          'Frame Width',
+          frameW.isEmpty ? '—' : frameW,
+          'Window Type',
+          windowTypeLabel,
+        ),
+        SizedBox(height: data.sy(10)),
+        infoRow(
+          'Glass Type',
+          glassTypeRaw.isEmpty
+              ? '—'
+              : _glassTypeSummaryDisplay(glassTypeRaw),
+          'Glass Thickness',
+          glassThick.isEmpty ? '—' : glassThick,
+        ),
+        SizedBox(height: data.sy(10)),
+        infoRow(
+          'Mesh',
+          meshYes ? 'Yes' : 'No',
+          'Panels',
+          panels,
+        ),
+        SizedBox(height: data.sy(10)),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(
+              child: _specItem(
+                data,
+                title: 'Georgian Bar',
+                value: georgian,
+              ),
+            ),
+          ],
+        ),
+      ];
+    }
+
+    final n = _windowNames.length;
+    final children = <Widget>[
+      Text(
+        'Final Specifications',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: data.sp(16).clamp(14.0, 16.0),
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      SizedBox(height: data.sy(12)),
+      Container(height: 1, color: Colors.white.withValues(alpha: 0.45)),
+      SizedBox(height: data.sy(10)),
+      infoRow(
+        'Dimensions',
+        _totalDimensionsLabelForAllWindows(),
+        'Material',
+        widget.materialType,
+      ),
+      SizedBox(height: data.sy(10)),
+      Container(height: 1, color: Colors.white.withValues(alpha: 0.45)),
+      SizedBox(height: data.sy(10)),
+    ];
+
+    for (var i = 0; i < n; i++) {
+      final est = i < _windowEstimatesData.length
+          ? _windowEstimatesData[i]
+          : <String, dynamic>{};
+      final label =
+          i < _windowNames.length ? _windowNames[i].trim() : 'Window ${i + 1}';
+      final windowTitle = label.isEmpty ? 'Window ${i + 1}' : label;
+      if (i > 0) {
+        children.addAll([
+          SizedBox(height: data.sy(12)),
+          Container(height: 1, color: Colors.white.withValues(alpha: 0.45)),
+          SizedBox(height: data.sy(12)),
+        ]);
+      }
+      children.add(
+        SizedBox(
+          width: double.infinity,
+          child: Text(
+            windowTitle,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: data.sp(15).clamp(13.0, 15.0),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      );
+      children.add(SizedBox(height: data.sy(10)));
+      children.addAll(perWindowSpecRows(est));
+    }
+
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -645,79 +1081,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Final Specifications',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: data.sp(16).clamp(14.0, 16.0),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          SizedBox(height: data.sy(12)),
-          infoRow(
-            'Dimensions',
-            '1200 x 1500 mm',
-            'Material',
-            widget.materialType,
-          ),
-          SizedBox(height: data.sy(10)),
-          Container(height: 1, color: Colors.white.withValues(alpha: 0.45)),
-          SizedBox(height: data.sy(10)),
-          infoRow('Gauge', '0.9mm', 'Window Color', 'White'),
-          SizedBox(height: data.sy(10)),
-          infoRow('Glazing Type', 'Single', 'Panels', '2'),
-          AnimatedSize(
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeInOut,
-            child: _showMoreSummaryDetails
-                ? Column(
-                    children: [
-                      SizedBox(height: data.sy(10)),
-                      infoRow('Number of windows', '2', 'Georgian Bar', 'No'),
-                      SizedBox(height: data.sy(10)),
-                      infoRow(
-                        'Frame Width',
-                        'Modern',
-                        'Glass Type',
-                        'Non Tampered',
-                      ),
-                      SizedBox(height: data.sy(10)),
-                      infoRow(
-                        'Frame Depth',
-                        '65 mm',
-                        'Opening Type',
-                        'Sliding',
-                      ),
-                    ],
-                  )
-                : const SizedBox.shrink(),
-          ),
-          SizedBox(height: data.sy(8)),
-          Center(
-            child: InkWell(
-              borderRadius: BorderRadius.circular(data.sr(14)),
-              onTap: () => setState(
-                () => _showMoreSummaryDetails = !_showMoreSummaryDetails,
-              ),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: data.sx(8),
-                  vertical: data.sy(4),
-                ),
-                child: AnimatedRotation(
-                  turns: _showMoreSummaryDetails ? 0.5 : 0,
-                  duration: const Duration(milliseconds: 220),
-                  child: Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: Colors.white.withValues(alpha: 0.95),
-                    size: data.sr(18),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
+        children: children,
       ),
     );
   }
@@ -986,6 +1350,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
     SavedEstimatesStore.instance.saveEstimate(
       designId: widget.designId,
       title: widget.title,
+      folderIconCodePoint: widget.folderIconCodePoint,
       triggerGlow: triggerGlow,
     );
     final user = FirebaseAuth.instance.currentUser;
@@ -1002,6 +1367,8 @@ class _HomeOwnerWindowEstimateSummaryPageState
           'type': 'Windows',
           'materialType': widget.materialType,
           'windowEstimates': _windowEstimatesData,
+          if (widget.folderIconCodePoint != null)
+            'folderIconCodePoint': widget.folderIconCodePoint,
           'updatedAt': FieldValue.serverTimestamp(),
           'createdAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
@@ -1013,6 +1380,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
           'createdAt': FieldValue.serverTimestamp(),
           'isRead': false,
           'type': 'success',
+          kHomeOwnerNotificationAction: kNotificationActionEstimateSaved,
+          'savedEstimateDocId': docId,
+          'designId': widget.designId,
         });
       } catch (e) {
         debugPrint('Firebase save error: $e');
@@ -1100,6 +1470,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
     final user = FirebaseAuth.instance.currentUser;
     if (user != null) {
       try {
+        final estimateDocId = '${user.uid}_${widget.designId}';
         await FirebaseFirestore.instance.collection('notifications').add({
           'targetUserId': user.uid,
           'title': 'Project Posted',
@@ -1108,6 +1479,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
           'createdAt': FieldValue.serverTimestamp(),
           'isRead': false,
           'type': 'info',
+          kHomeOwnerNotificationAction: kNotificationActionProjectPosted,
+          'savedEstimateDocId': estimateDocId,
+          'designId': widget.designId,
         });
       } catch (e) {
         debugPrint('Firebase notification error: $e');

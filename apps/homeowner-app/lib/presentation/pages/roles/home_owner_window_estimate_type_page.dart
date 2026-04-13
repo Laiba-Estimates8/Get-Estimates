@@ -1,11 +1,25 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
+import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+/// Per-window selections on the type step (each tab has its own draft).
+class _WindowTypeDraft {
+  _WindowTypeDraft.fresh()
+      : windowTypeIndex = null,
+        panelCount = 0,
+        hasMesh = null;
+
+  int? windowTypeIndex;
+  int panelCount;
+  bool? hasMesh;
+}
+
+/// **Window style** step (per tab): after **Dims**, before **Inspiration gallery** → **Summary**.
 class HomeOwnerWindowEstimateTypePage extends StatefulWidget {
   const HomeOwnerWindowEstimateTypePage({super.key});
 
@@ -39,13 +53,33 @@ class _HomeOwnerWindowEstimateTypePageState
 
   bool _didInit = false;
   String _materialType = 'UPVC';
+  String _estimateNameFromFlow = '';
+  int? _folderIconFromFlow;
   List<String> _windowNames = const ['Window 1', 'Window 2', 'Window 3'];
   List<Map<String, dynamic>> _windowEstimatesForFlow = const [];
   int _selectedWindowIndex = 0;
-  int? _selectedWindowTypeIndex;
-  bool _hasMesh = true;
-  int _panelCount = 1;
-  bool _isDesignButtonSelected = false;
+  final List<_WindowTypeDraft> _perWindowDrafts = [];
+
+  _WindowTypeDraft get _d {
+    assert(
+      _perWindowDrafts.isNotEmpty,
+      '_ensureDraftsLength must run before using window drafts',
+    );
+    final maxI = _perWindowDrafts.length - 1;
+    return _perWindowDrafts[_selectedWindowIndex.clamp(0, maxI)];
+  }
+
+  void _ensureDraftsLength() {
+    while (_perWindowDrafts.length < _windowNames.length) {
+      _perWindowDrafts.add(_WindowTypeDraft.fresh());
+    }
+    if (_perWindowDrafts.length > _windowNames.length) {
+      _perWindowDrafts.removeRange(_windowNames.length, _perWindowDrafts.length);
+    }
+    if (_selectedWindowIndex >= _windowNames.length) {
+      _selectedWindowIndex = _windowNames.length - 1;
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -86,6 +120,87 @@ class _HomeOwnerWindowEstimateTypePageState
       }
       _windowEstimatesForFlow = synced;
     }
+    _ensureDraftsLength();
+    _hydrateTypeDraftsFromFlowEstimates();
+    final enFlow = RouteArgs.string(args, 'estimateName');
+    if (enFlow != null && enFlow.trim().isNotEmpty) {
+      _estimateNameFromFlow = enFlow.trim();
+    }
+    _folderIconFromFlow = RouteArgs.intValue(args, 'folderIconCodePoint');
+    final selIdx = RouteArgs.intValue(args, 'selectedWindowIndex');
+    if (selIdx != null && _windowNames.isNotEmpty) {
+      _selectedWindowIndex = selIdx.clamp(0, _windowNames.length - 1);
+    }
+  }
+
+  bool get _canProceedToGallery {
+    final d = _d;
+    if (d.windowTypeIndex == null) return false;
+    if (d.panelCount < 1) return false;
+    final t = d.windowTypeIndex!;
+    if (t != 2 && d.hasMesh == null) return false;
+    return true;
+  }
+
+  /// Sliding / hinged with 2 panels: mesh defaults to Yes (see product rules).
+  void _applyMeshAutoWhenTwoPanels() {
+    final t = _d.windowTypeIndex;
+    if (t != 0 && t != 1) return;
+    if (_d.panelCount == 2) {
+      _d.hasMesh = true;
+    }
+  }
+
+  /// Product rule: Sliding → 2 panels and mesh Yes (new selection or legacy rows).
+  static void _applySlidingWindowDefaults(
+    _WindowTypeDraft d, {
+    int? savedPanelCount,
+  }) {
+    d.windowTypeIndex = 0;
+    if (savedPanelCount != null && savedPanelCount >= 2) {
+      d.panelCount = savedPanelCount;
+    } else {
+      d.panelCount = 2;
+    }
+    d.hasMesh = true;
+  }
+
+  static int? _windowTypeIndexFromFlowId(String? tid) {
+    if (tid == null || tid.isEmpty) return null;
+    final t = tid.toLowerCase();
+    if (t.contains('sliding')) return 0;
+    if (t.contains('hinge')) return 1;
+    if (t.contains('fixed')) return 2;
+    return null;
+  }
+
+  /// When reopening the step, align drafts with any `window_type_id` already on rows.
+  void _hydrateTypeDraftsFromFlowEstimates() {
+    _ensureDraftsLength();
+    for (var i = 0;
+        i < _windowEstimatesForFlow.length && i < _perWindowDrafts.length;
+        i++) {
+      final m = _windowEstimatesForFlow[i];
+      final idx = _windowTypeIndexFromFlowId(
+        (m['window_type_id'] ?? '').toString(),
+      );
+      if (idx == null) continue;
+      final d = _perWindowDrafts[i];
+      d.windowTypeIndex = idx;
+      final pcRaw = m['window_panel_count'];
+      final savedPc = pcRaw is int ? pcRaw : int.tryParse('$pcRaw');
+      final hm = m['has_mesh'];
+      final savedMesh = hm is bool ? hm : null;
+      if (idx == 0) {
+        _applySlidingWindowDefaults(d, savedPanelCount: savedPc);
+      } else if (idx == 1) {
+        d.panelCount = (savedPc != null && savedPc >= 1) ? savedPc : 2;
+        d.hasMesh = savedMesh ?? true;
+      } else {
+        d.hasMesh = false;
+        d.panelCount = (savedPc != null && savedPc >= 1) ? savedPc : 1;
+      }
+    }
   }
 
   @override
@@ -96,6 +211,7 @@ class _HomeOwnerWindowEstimateTypePageState
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
+        _ensureDraftsLength();
         final footerHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           children: [
@@ -300,8 +416,86 @@ class _HomeOwnerWindowEstimateTypePageState
     );
   }
 
+  /// Multi-window flow — each tab: **Dims → Window style (this page) → Inspiration gallery → Summary**.
+  /// 1. Tabs after Window 1 open **Dims** (details); **Done** returns here with merged [windowEstimates].
+  /// 2. On this screen, set **window type / mesh / panels** for the active tab.
+  /// 3. **Next** → inspiration gallery → product → **summary** (gallery writes preview onto that row).
   void _onWindowTabTap(int index) {
+    if (index >= 1) {
+      _openDetailsForWindow(index);
+      return;
+    }
     setState(() => _selectedWindowIndex = index);
+  }
+
+  Future<void> _openDetailsForWindow(int index) async {
+    if (!mounted) return;
+    setState(() => _selectedWindowIndex = index);
+    final merged = _windowEstimatesMergedWithTypeStep();
+    if (merged.isEmpty) return;
+    final safeIndex = index.clamp(0, merged.length - 1);
+    final args = <String, dynamic>{
+      'windowCount': merged.length,
+      'windowEstimates': merged,
+      'selectedWindowIndex': safeIndex,
+      'materialType': _materialType,
+      'popToTypeWithEstimates': true,
+      if (_estimateNameFromFlow.isNotEmpty) 'estimateName': _estimateNameFromFlow,
+      if (_folderIconFromFlow != null) 'folderIconCodePoint': _folderIconFromFlow,
+    };
+    final row = merged[safeIndex];
+    final c = (row['company'] ?? '').toString().trim();
+    if (c.isNotEmpty) {
+      args['company'] = c;
+    } else {
+      final first = merged.first;
+      final fc = (first['company'] ?? '').toString().trim();
+      if (fc.isNotEmpty) args['company'] = fc;
+    }
+    final mo = (row['material_origin'] ?? '').toString().trim();
+    if (mo.isNotEmpty) {
+      args['materialOrigin'] = mo;
+    } else {
+      final first = merged.first;
+      final fmo = (first['material_origin'] ?? '').toString().trim();
+      if (fmo.isNotEmpty) args['materialOrigin'] = fmo;
+    }
+    final result = await Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerWindowEstimateDetails,
+      arguments: args,
+    );
+    if (!mounted) return;
+    if (result is Map) {
+      final raw = result['windowEstimates'];
+      if (raw is List) {
+        _applyReturnedWindowEstimates(raw);
+      }
+    }
+  }
+
+  void _applyReturnedWindowEstimates(List<dynamic> list) {
+    setState(() {
+      final newFlow = List<Map<String, dynamic>>.from(_windowEstimatesForFlow);
+      final newNames = List<String>.from(_windowNames);
+      for (int i = 0; i < list.length; i++) {
+        final incoming = list[i];
+        if (incoming is! Map) continue;
+        final patch = Map<String, dynamic>.from(incoming);
+        while (newFlow.length <= i) {
+          newFlow.add(_emptyWindowEstimate());
+          newNames.add('Window ${newFlow.length}');
+        }
+        final old = Map<String, dynamic>.from(newFlow[i]);
+        old.addAll(patch);
+        newFlow[i] = old;
+        final wn = (old['window_name'] ?? '').toString().trim();
+        if (wn.isNotEmpty) newNames[i] = wn;
+      }
+      _windowEstimatesForFlow = newFlow;
+      _windowNames = newNames;
+      _ensureDraftsLength();
+      _hydrateTypeDraftsFromFlowEstimates();
+    });
   }
 
   /// Firestore / admin tags use `window_type:{id}` (see HomeownerCategoryModule).
@@ -314,30 +508,49 @@ class _HomeOwnerWindowEstimateTypePageState
 
   void _addWindowFolder() {
     setState(() {
+      final prevIndex = _windowEstimatesForFlow.isEmpty
+          ? 0
+          : _selectedWindowIndex.clamp(0, _windowEstimatesForFlow.length - 1);
+      final newRow = _windowEstimatesForFlow.isEmpty
+          ? Map<String, dynamic>.from(defaultEmptyWindowEstimateRow())
+          : seedNewWindowRowFromReference(_windowEstimatesForFlow[prevIndex]);
       final nextIndex = _windowNames.length;
       _windowNames = List<String>.from(_windowNames)
         ..add('Window ${nextIndex + 1}');
       _windowEstimatesForFlow = List<Map<String, dynamic>>.from(
         _windowEstimatesForFlow,
-      )..add(_emptyWindowEstimate());
+      )..add(newRow);
       _selectedWindowIndex = nextIndex;
+      _ensureDraftsLength();
+      // New tab must complete Window style → Gallery → Summary again (no inherited type).
+      _perWindowDrafts[_selectedWindowIndex] = _WindowTypeDraft.fresh();
     });
+    _openDetailsForWindow(_selectedWindowIndex);
   }
 
-  Map<String, dynamic> _emptyWindowEstimate() {
-    return {
-      'window_name': '',
-      'width': '0ft',
-      'height': '0ft',
-      'glazing_index': 0,
-      'is_georgian_bar_enabled': true,
-      'georgian_bar_design_index': null,
-      'frame_width': '60mm',
-      'frame_color_index': 0,
-      'glass_type': 'Non Tampered',
-      'glass_color_index': 0,
-      'glass_thickness': '60mm',
-    };
+  Map<String, dynamic> _emptyWindowEstimate() =>
+      Map<String, dynamic>.from(defaultEmptyWindowEstimateRow());
+
+  /// Embeds type-step fields into each window row for downstream summary pricing.
+  List<Map<String, dynamic>> _windowEstimatesMergedWithTypeStep() {
+    _ensureDraftsLength();
+    final list = <Map<String, dynamic>>[];
+    for (int i = 0; i < _windowNames.length; i++) {
+      final m = i < _windowEstimatesForFlow.length
+          ? Map<String, dynamic>.from(_windowEstimatesForFlow[i])
+          : _emptyWindowEstimate();
+      if (i < _perWindowDrafts.length) {
+        final d = _perWindowDrafts[i];
+        final tid = _windowTypeIdForIndex(d.windowTypeIndex);
+        if (tid != null && tid.isNotEmpty) {
+          m['window_type_id'] = tid;
+        }
+        m['window_panel_count'] = d.panelCount;
+        m['has_mesh'] = d.hasMesh == true;
+      }
+      list.add(m);
+    }
+    return list;
   }
 
   Widget _buildWindowTypeCard(ResponsivePageData data) {
@@ -381,16 +594,15 @@ class _HomeOwnerWindowEstimateTypePageState
               ),
             ],
           ),
-          if (_selectedWindowTypeIndex != null &&
-              _selectedWindowTypeIndex != 2) ...[
+          if (_d.windowTypeIndex != null && _d.windowTypeIndex != 2) ...[
             SizedBox(height: data.sy(16)),
             Row(
               children: [
                 Expanded(child: _heading(data, 'Select Mesh')),
                 _YesNoToggle(
                   data: data,
-                  value: _hasMesh,
-                  onChanged: (v) => setState(() => _hasMesh = v),
+                  value: _d.hasMesh,
+                  onChanged: (v) => setState(() => _d.hasMesh = v),
                 ),
               ],
             ),
@@ -406,15 +618,17 @@ class _HomeOwnerWindowEstimateTypePageState
               _StepButton(
                 data: data,
                 label: '-',
-                onTap: () => setState(
-                  () => _panelCount = (_panelCount - 1).clamp(1, 99),
-                ),
+                enabled: _d.panelCount > 0,
+                onTap: () => setState(() {
+                  _d.panelCount = (_d.panelCount - 1).clamp(0, 99);
+                  _applyMeshAutoWhenTwoPanels();
+                }),
               ),
               SizedBox(width: data.sx(16)),
               SizedBox(
                 width: data.sx(64).clamp(56.0, 64.0),
                 child: Text(
-                  '$_panelCount',
+                  _d.panelCount < 1 ? '—' : '${_d.panelCount}',
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     color: const Color(0xFF0A0A0A),
@@ -427,9 +641,11 @@ class _HomeOwnerWindowEstimateTypePageState
               _StepButton(
                 data: data,
                 label: '+',
-                onTap: () => setState(
-                  () => _panelCount = (_panelCount + 1).clamp(1, 99),
-                ),
+                enabled: true,
+                onTap: () => setState(() {
+                  _d.panelCount = (_d.panelCount + 1).clamp(0, 99);
+                  _applyMeshAutoWhenTwoPanels();
+                }),
               ),
             ],
           ),
@@ -514,53 +730,6 @@ class _HomeOwnerWindowEstimateTypePageState
                 height: 20 / 13,
               ),
             ),
-            SizedBox(height: data.sy(16)),
-            SizedBox(
-              width: double.infinity,
-              height: data.sy(41).clamp(39.0, 43.0),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: _isDesignButtonSelected
-                      ? AppColors.primaryGrGradient
-                      : null,
-                  color: _isDesignButtonSelected
-                      ? null
-                      : const Color(0xFF4A5565),
-                  borderRadius: BorderRadius.circular(data.sr(12)),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(data.sr(12)),
-                  onTap: () => setState(() => _isDesignButtonSelected = true),
-                  child: Center(
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: data.sx(10)),
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Text(
-                              'Lets get a design for your estimate',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontSize: data.sp(14).clamp(13.0, 14.0),
-                                fontWeight: FontWeight.w500,
-                              ),
-                            ),
-                            SizedBox(width: data.sx(8)),
-                            Icon(
-                              Icons.chevron_right_rounded,
-                              size: data.sr(16),
-                              color: Colors.white,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ),
           ],
         ),
       ),
@@ -589,27 +758,34 @@ class _HomeOwnerWindowEstimateTypePageState
             height: data.sy(46).clamp(42.0, 46.0),
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: _isDesignButtonSelected
+                gradient: _canProceedToGallery
                     ? AppColors.primaryGrGradient
                     : null,
-                color: _isDesignButtonSelected ? null : const Color(0xFFAAB2B7),
+                color: _canProceedToGallery ? null : const Color(0xFFAAB2B7),
                 borderRadius: BorderRadius.circular(data.sr(12)),
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(data.sr(12)),
-                onTap: _isDesignButtonSelected
+                onTap: _canProceedToGallery
                     ? () => Navigator.of(context).pushNamed(
-                        AppRouter.homeOwnerInspirationGallery,
-                        arguments: {
-                          'windowEstimates': _windowEstimatesForFlow,
-                          'materialType': _materialType,
-                          'flowKind': 'windowEstimate',
-                          'windowTypeId':
-                              _windowTypeIdForIndex(_selectedWindowTypeIndex) ??
-                              '',
-                          'windowPanelCount': _panelCount,
-                        },
-                      )
+                          AppRouter.homeOwnerInspirationGallery,
+                          arguments: {
+                            'windowEstimates': _windowEstimatesMergedWithTypeStep(),
+                            'materialType': _materialType,
+                            'flowKind': 'windowEstimate',
+                            'selectedWindowIndex': _selectedWindowIndex,
+                            'windowTypeId':
+                                _windowTypeIdForIndex(
+                                      _d.windowTypeIndex,
+                                    ) ??
+                                    '',
+                            'windowPanelCount': _d.panelCount,
+                            if (_estimateNameFromFlow.isNotEmpty)
+                              'estimateName': _estimateNameFromFlow,
+                            if (_folderIconFromFlow != null)
+                              'folderIconCodePoint': _folderIconFromFlow,
+                          },
+                        )
                     : null,
                 child: Center(
                   child: Text(
@@ -636,12 +812,22 @@ class _HomeOwnerWindowEstimateTypePageState
     required IconData icon,
     String? svgAsset,
   }) {
-    final selected = _selectedWindowTypeIndex == index;
+    final selected = _d.windowTypeIndex == index;
     return InkWell(
       onTap: () => setState(() {
-        _selectedWindowTypeIndex = index;
-        // Mesh should be preselected only for Sliding/Open Hinged.
-        _hasMesh = index != 2;
+        _d.windowTypeIndex = index;
+        if (index == 2) {
+          _d.hasMesh = false;
+          _d.panelCount = 1;
+        } else if (index == 0) {
+          _applySlidingWindowDefaults(_d);
+        } else if (index == 1) {
+          // Open hinged: 2 panels + mesh Yes by default.
+          _d.panelCount = 2;
+          _d.hasMesh = true;
+        } else {
+          _d.hasMesh = null;
+        }
       }),
       borderRadius: BorderRadius.circular(data.sr(8)),
       child: Container(
@@ -743,30 +929,37 @@ class _StepButton extends StatelessWidget {
     required this.data,
     required this.label,
     required this.onTap,
+    this.enabled = true,
   });
 
   final ResponsivePageData data;
   final String label;
   final VoidCallback onTap;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     return InkWell(
-      onTap: onTap,
+      onTap: enabled ? onTap : null,
       borderRadius: BorderRadius.circular(data.sr(8)),
       child: Container(
         width: data.sr(36).clamp(34.0, 36.0),
         height: data.sr(36).clamp(34.0, 36.0),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: enabled ? Colors.white : const Color(0xFFF3F4F6),
           borderRadius: BorderRadius.circular(data.sr(8)),
-          border: Border.all(color: const Color(0x1A000000)),
+          border: Border.all(
+            color: enabled                ? const Color(0x1A000000)
+                : const Color(0x0D000000),
+          ),
         ),
         child: Center(
           child: Text(
             label,
             style: TextStyle(
-              color: const Color(0xFF0A0A0A),
+              color: enabled
+                  ? const Color(0xFF0A0A0A)
+                  : const Color(0xFF9CA3AF),
               fontSize: data.sp(18).clamp(16.0, 18.0),
               fontWeight: FontWeight.w500,
             ),
@@ -785,7 +978,7 @@ class _YesNoToggle extends StatelessWidget {
   });
 
   final ResponsivePageData data;
-  final bool value;
+  final bool? value;
   final ValueChanged<bool> onChanged;
 
   @override
@@ -793,8 +986,17 @@ class _YesNoToggle extends StatelessWidget {
     final width = data.sx(50).clamp(46.0, 52.0);
     final height = data.sy(24).clamp(22.0, 25.0);
     final thumbSize = height - 4;
+    final settled = value != null;
+    final yesSelected = value == true;
     return InkWell(
-      onTap: () => onChanged(!value),
+      onTap: () {
+        final v = value;
+        if (v == null) {
+          onChanged(true);
+        } else {
+          onChanged(!v);
+        }
+      },
       borderRadius: BorderRadius.circular(height / 2),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
@@ -802,19 +1004,24 @@ class _YesNoToggle extends StatelessWidget {
         height: height,
         padding: const EdgeInsets.all(2),
         decoration: BoxDecoration(
-          gradient: AppColors.primaryGrGradient,
+          gradient: settled ? AppColors.primaryGrGradient : null,
+          color: settled ? null : const Color(0xFFE5E7EB),
           borderRadius: BorderRadius.circular(height / 2),
         ),
         child: Stack(
           children: [
             Align(
-              alignment: value ? Alignment.centerLeft : Alignment.centerRight,
+              alignment: settled
+                  ? (yesSelected ? Alignment.centerLeft : Alignment.centerRight)
+                  : Alignment.center,
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: data.sx(6)),
                 child: Text(
-                  value ? 'Yes' : 'No',
+                  settled ? (yesSelected ? 'Yes' : 'No') : '—',
                   style: TextStyle(
-                    color: const Color(0xFFE5E7EB),
+                    color: settled
+                        ? const Color(0xFFE5E7EB)
+                        : const Color(0xFF6B7280),
                     fontSize: data.sp(10).clamp(9.0, 10.0),
                     fontWeight: FontWeight.w600,
                   ),
@@ -824,13 +1031,25 @@ class _YesNoToggle extends StatelessWidget {
             AnimatedAlign(
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOut,
-              alignment: value ? Alignment.centerRight : Alignment.centerLeft,
+              alignment: settled
+                  ? (yesSelected                      ? Alignment.centerRight
+                      : Alignment.centerLeft)
+                  : Alignment.center,
               child: Container(
                 width: thumbSize,
                 height: thumbSize,
-                decoration: const BoxDecoration(
+                decoration: BoxDecoration(
                   color: Colors.white,
                   shape: BoxShape.circle,
+                  boxShadow: settled
+                      ? null
+                      : const [
+                          BoxShadow(
+                            color: Color(0x22000000),
+                            blurRadius: 2,
+                            offset: Offset(0, 1),
+                          ),
+                        ],
                 ),
               ),
             ),

@@ -22,20 +22,38 @@ String savedEstimateDetailRoute(Map<String, dynamic> doc) {
 Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
   final type = (doc['type'] ?? '').toString().toLowerCase();
   if (type.contains('main gate') || type.contains('main-gate')) {
+    final preview = (doc['previewImageAsset'] ?? '').toString().trim();
+    final pid = (doc['productId'] ?? '').toString().trim();
     return {
       'estimateName': doc['title'] ?? 'Main Gate',
       'length': doc['lengthText'] ?? '0',
       'height': doc['heightText'] ?? '0',
       'flowLabel': doc['type'],
       'pillarOption': doc['pillarOption'] ?? 'Without MS Pillar',
+      if (doc['designId'] != null) 'estimateDesignId': doc['designId'],
+      if (doc['folderIconCodePoint'] != null)
+        'folderIconCodePoint': doc['folderIconCodePoint'],
+      if (preview.isNotEmpty) 'previewImageAsset': preview,
+      if (pid.isNotEmpty) 'productId': pid,
+      if (doc['materialPricePerSqft'] != null)
+        'materialPricePerSqft': doc['materialPricePerSqft'],
     };
   }
   if (type.contains('safety') || type.contains('grills')) {
+    final preview = (doc['previewImageAsset'] ?? '').toString().trim();
+    final pid = (doc['productId'] ?? '').toString().trim();
     return {
       'estimateName': doc['title'] ?? 'Safety Grills',
       'length': doc['lengthText'] ?? '0',
       'height': doc['heightText'] ?? '0',
       'flowLabel': doc['type'],
+      if (doc['designId'] != null) 'estimateDesignId': doc['designId'],
+      if (doc['folderIconCodePoint'] != null)
+        'folderIconCodePoint': doc['folderIconCodePoint'],
+      if (preview.isNotEmpty) 'previewImageAsset': preview,
+      if (pid.isNotEmpty) 'productId': pid,
+      if (doc['materialPricePerSqft'] != null)
+        'materialPricePerSqft': doc['materialPricePerSqft'],
     };
   }
   if (type.contains('aluminum') ||
@@ -56,6 +74,8 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
     'title': doc['title'] ?? 'Window Estimate',
     'materialType': doc['materialType'] ?? 'UPVC',
     'windowEstimates': doc['windowEstimates'] ?? [],
+    if (doc['folderIconCodePoint'] != null)
+      'folderIconCodePoint': doc['folderIconCodePoint'],
   };
 }
 

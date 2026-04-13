@@ -3,6 +3,7 @@ import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/home_owner/saved_estimate_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -16,6 +17,58 @@ class HomeOwnerEstimatesPage extends StatefulWidget {
   State<HomeOwnerEstimatesPage> createState() => _HomeOwnerEstimatesPageState();
 }
 
+IconData _estimateListIconFromCodePoint(int? codePoint) {
+  final c = codePoint ?? Icons.folder_rounded.codePoint;
+  return IconData(c, fontFamily: 'MaterialIcons');
+}
+
+IconData _estimateListIconFromFirestoreDoc(Map<String, dynamic> d) {
+  final raw = d['folderIconCodePoint'];
+  if (raw is int) return _estimateListIconFromCodePoint(raw);
+  if (raw is num) return _estimateListIconFromCodePoint(raw.toInt());
+  return Icons.folder_rounded;
+}
+
+Map<String, dynamic> _savedEstimateEntryToDetailDoc(SavedEstimateEntry e) {
+  final id = e.designId.toLowerCase();
+  final flow = (e.flowLabel ?? '').toLowerCase();
+  if (id.contains('main-gate') ||
+      flow.contains('main gate') ||
+      flow.contains('main-gate')) {
+    return {
+      'title': e.title,
+      'type': e.flowLabel ?? 'Main Gate',
+      'lengthText': e.lengthText ?? '0',
+      'heightText': e.heightText ?? '0',
+      'pillarOption': e.pillarOption ?? 'Without MS Pillar',
+      'designId': e.designId,
+      if (e.folderIconCodePoint != null)
+        'folderIconCodePoint': e.folderIconCodePoint,
+      if (e.previewImageAsset != null && e.previewImageAsset!.trim().isNotEmpty)
+        'previewImageAsset': e.previewImageAsset,
+      if (e.productId != null && e.productId!.trim().isNotEmpty)
+        'productId': e.productId,
+      if (e.materialPricePerSqft != null)
+        'materialPricePerSqft': e.materialPricePerSqft,
+    };
+  }
+  return {
+    'title': e.title,
+    'type': e.flowLabel ?? 'Safety Grills',
+    'lengthText': e.lengthText ?? '0',
+    'heightText': e.heightText ?? '0',
+    'designId': e.designId,
+    if (e.folderIconCodePoint != null)
+      'folderIconCodePoint': e.folderIconCodePoint,
+    if (e.previewImageAsset != null && e.previewImageAsset!.trim().isNotEmpty)
+      'previewImageAsset': e.previewImageAsset,
+    if (e.productId != null && e.productId!.trim().isNotEmpty)
+      'productId': e.productId,
+    if (e.materialPricePerSqft != null)
+      'materialPricePerSqft': e.materialPricePerSqft,
+  };
+}
+
 class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
   bool _showDesigns = false;
   final TextEditingController _searchController = TextEditingController();
@@ -23,13 +76,6 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
-
-  static const _designItems = [
-    _DesignData(title: 'Residential Project'),
-    _DesignData(title: 'Villa Windows'),
-    _DesignData(title: 'Office Renovation'),
-    _DesignData(title: 'Park Landscaping'),
-  ];
 
   void _onWishlistChanged() {
     if (mounted) setState(() {});
@@ -63,21 +109,17 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
       builder: (context, data) {
         final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         final normalizedQuery = _searchQuery.trim().toLowerCase();
-        final wishlistDesigns = DesignWishlist
-            .instance
-            .savedDesignsListenable
-            .value
-            .entries
-            .map((entry) => _DesignData(title: entry.value))
+        final wishlistDesigns = DesignWishlist.instance.savedDesignsListenable.value.entries
+            .map(
+              (e) => _DesignData(
+                designId: e.key,
+                title: e.value.title,
+                previewImageUrl: e.value.previewImageUrl,
+                productId: e.value.productId,
+              ),
+            )
             .toList();
-        final allDesigns = [
-          ...wishlistDesigns,
-          ..._designItems.where(
-            (baseItem) =>
-                !wishlistDesigns.any((w) => w.title == baseItem.title),
-          ),
-        ];
-        final filteredDesigns = allDesigns
+        final filteredDesigns = wishlistDesigns
             .where((item) => item.title.toLowerCase().contains(normalizedQuery))
             .toList();
         return Stack(
@@ -238,9 +280,66 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                             builder: (context, authSnap) {
                               final uid = authSnap.data?.uid;
                               if (uid == null) {
-                                return _EmptyState(
-                                  data: data,
-                                  message: 'Sign in to view your estimates',
+                                return ValueListenableBuilder<List<SavedEstimateEntry>>(
+                                  valueListenable: SavedEstimatesStore
+                                      .instance
+                                      .estimatesListenable,
+                                  builder: (context, entries, _) {
+                                    final filtered = entries
+                                        .where(
+                                          (e) => e.title
+                                              .toLowerCase()
+                                              .contains(normalizedQuery),
+                                        )
+                                        .toList();
+                                    if (filtered.isEmpty) {
+                                      return _EmptyState(
+                                        data: data,
+                                        message: normalizedQuery.isEmpty
+                                            ? 'No saved estimates on this device yet'
+                                            : 'No matching results',
+                                      );
+                                    }
+                                    return ListView.separated(
+                                      physics: const ClampingScrollPhysics(),
+                                      padding: EdgeInsets.fromLTRB(
+                                        data.sx(16),
+                                        data.sy(2),
+                                        data.sx(16),
+                                        data.sy(10),
+                                      ),
+                                      itemCount: filtered.length,
+                                      separatorBuilder: (_, _) =>
+                                          SizedBox(height: data.sy(12)),
+                                      itemBuilder: (context, index) {
+                                        final e = filtered[index];
+                                        final doc =
+                                            _savedEstimateEntryToDetailDoc(e);
+                                        return _EstimateCard(
+                                          data: data,
+                                          item: _EstimateData(
+                                            designId: e.designId,
+                                            title: e.title,
+                                            dateText: e.dateText,
+                                            icon: _estimateListIconFromCodePoint(
+                                              e.folderIconCodePoint,
+                                            ),
+                                          ),
+                                        onView: () => Navigator.of(
+                                          context,
+                                        ).pushNamed(
+                                          savedEstimateDetailRoute(doc),
+                                          arguments: {
+                                            ...savedEstimateDetailArguments(
+                                              doc,
+                                            ),
+                                            'viewingSavedEstimate': true,
+                                          },
+                                        ),
+                                      );
+                                      },
+                                    );
+                                  },
                                 );
                               }
                               return StreamBuilder<QuerySnapshot>(
@@ -315,14 +414,20 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                           title: d['title']?.toString() ??
                                               'Estimate',
                                           dateText: date,
-                                          icon: Icons.folder_rounded,
+                                          icon: _estimateListIconFromFirestoreDoc(
+                                            d,
+                                          ),
                                         ),
                                         onView: () => Navigator.of(
                                           context,
                                         ).pushNamed(
                                           savedEstimateDetailRoute(d),
-                                          arguments:
-                                              savedEstimateDetailArguments(d),
+                                          arguments: {
+                                            ...savedEstimateDetailArguments(d),
+                                            'viewingSavedEstimate': true,
+                                            'savedEstimateFirestoreDocId':
+                                                doc.id,
+                                          },
                                         ),
                                       );
                                     },
@@ -445,6 +550,7 @@ class _DesignsGrid extends StatelessWidget {
                   ),
                   child: _DesignCard(
                     data: data,
+                    item: leftItems[index],
                     height: index == 0
                         ? data.sy(252).clamp(220.0, 265.0)
                         : data.sy(220).clamp(196.0, 235.0),
@@ -463,6 +569,7 @@ class _DesignsGrid extends StatelessWidget {
                   ),
                   child: _DesignCard(
                     data: data,
+                    item: rightItems[index],
                     height: index == 0
                         ? data.sy(317).clamp(270.0, 332.0)
                         : data.sy(252).clamp(220.0, 265.0),
@@ -499,45 +606,105 @@ class _EmptyState extends StatelessWidget {
 }
 
 class _DesignCard extends StatelessWidget {
-  const _DesignCard({required this.data, required this.height});
+  const _DesignCard({
+    required this.data,
+    required this.item,
+    required this.height,
+  });
 
   final ResponsivePageData data;
+  final _DesignData item;
   final double height;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: height,
-      width: double.infinity,
-      decoration: BoxDecoration(
+    final url = item.previewImageUrl.trim();
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          Navigator.of(context).pushNamed(
+            AppRouter.homeOwnerInspirationProductDetails,
+            arguments: {
+              'designId': item.designId,
+              'title': item.title,
+              'previewImageUrl': url.isEmpty ? null : url,
+              if (item.productId != null && item.productId!.trim().isNotEmpty)
+                'productId': item.productId,
+              'hideProductActions': true,
+            },
+          );
+        },
         borderRadius: BorderRadius.circular(data.sr(12)),
-        image: const DecorationImage(
-          image: AssetImage('assets/images/home_owner_estimate_slide_a.png'),
-          fit: BoxFit.cover,
-        ),
-      ),
-      child: Stack(
-        children: [
-          Positioned(
-            top: data.sy(6),
-            right: data.sx(6),
-            child: SizedBox(
-              width: data.sr(24),
-              height: data.sr(24),
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
-                  Icon(Icons.favorite, color: Colors.white, size: data.sr(22)),
-                  Icon(
-                    Icons.favorite,
-                    color: const Color(0xFFD86A7A),
-                    size: data.sr(16),
+        child: Ink(
+          height: height,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(data.sr(12)),
+            color: const Color(0xFFE5E7EB),
+          ),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(data.sr(12)),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (url.isNotEmpty)
+                  FirestoreImage(
+                    uri: url,
+                    fit: BoxFit.cover,
+                    placeholder: const ColoredBox(color: Color(0xFFE5E7EB)),
+                  )
+                else
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      image: DecorationImage(
+                        image: AssetImage(
+                          'assets/images/home_owner_estimate_slide_a.png',
+                        ),
+                        fit: BoxFit.cover,
+                      ),
+                    ),
                   ),
-                ],
-              ),
+                const DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0x0022141E), Color(0x4D22141E)],
+                      stops: [0.65, 1.0],
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: data.sy(6),
+                  right: data.sx(6),
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: () {
+                        DesignWishlist.instance.toggle(
+                          designId: item.designId,
+                          title: item.title,
+                          previewImageUrl: url,
+                          productId: item.productId,
+                        );
+                      },
+                      customBorder: const CircleBorder(),
+                      child: Padding(
+                        padding: EdgeInsets.all(data.sr(4)),
+                        child: Icon(
+                          Icons.favorite,
+                          color: const Color(0xFFE74C5B),
+                          size: data.sr(22).clamp(20.0, 24.0),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
-        ],
+        ),
       ),
     );
   }
@@ -654,7 +821,15 @@ class _EstimateData {
 }
 
 class _DesignData {
-  const _DesignData({required this.title});
+  const _DesignData({
+    required this.designId,
+    required this.title,
+    this.previewImageUrl = '',
+    this.productId,
+  });
 
+  final String designId;
   final String title;
+  final String previewImageUrl;
+  final String? productId;
 }
