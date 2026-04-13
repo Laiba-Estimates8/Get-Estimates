@@ -105,7 +105,6 @@ class _HomeOwnerWindowEstimatePageState
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final footerHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           children: [
             Positioned.fill(
@@ -114,7 +113,7 @@ class _HomeOwnerWindowEstimatePageState
                   data.sx(16),
                   data.sy(59),
                   data.sx(16),
-                  footerHeight + data.sy(24),
+                  data.stackedHomeOwnerNavContentBottomPad,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -509,12 +508,11 @@ class _HomeOwnerWindowEstimatePageState
   }
 
   Widget _buildFooter(ResponsivePageData data) {
-    final navHeight = data.sy(64).clamp(58.0, 68.0);
     final buttonWidth = data.sx(155).clamp(140.0, 155.0);
     final buttonHeight = data.sy(46).clamp(42.0, 46.0);
     final canProceed = _canProceedToDetails();
     return Container(
-      height: navHeight,
+      height: data.homeOwnerBottomNavOuterHeight,
       decoration: const BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.only(
@@ -523,7 +521,11 @@ class _HomeOwnerWindowEstimatePageState
         ),
         boxShadow: [BoxShadow(color: Color(0x266E6BE8), blurRadius: 15)],
       ),
-      padding: EdgeInsets.only(left: data.sx(25), right: data.sx(12)),
+      padding: EdgeInsets.only(
+        left: data.sx(25),
+        right: data.sx(12),
+        bottom: data.pinnedChromeBottomInset,
+      ),
       child: Row(
         children: [
           _ProgressStepper(data: data, activeStep: 0),

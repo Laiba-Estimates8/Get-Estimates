@@ -2,7 +2,9 @@ import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:app/data/services/material_estimate_pricing_subscription.dart';
@@ -139,7 +141,6 @@ class _HomeOwnerSafetyGrillsEstimatePageState
       backgroundColor: const Color(0xFFF5F5F5),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           children: [
             SingleChildScrollView(
@@ -147,9 +148,10 @@ class _HomeOwnerSafetyGrillsEstimatePageState
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                bottomNavHeight + data.sy(20),
+                data.stackedHomeOwnerNavContentBottomPad,
               ),
               child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildTopBar(data),
                   SizedBox(height: data.sy(24)),
@@ -174,7 +176,6 @@ class _HomeOwnerSafetyGrillsEstimatePageState
               child: HomeOwnerBottomNav(
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
-                includeBottomInset: false,
                 disableActiveState: true,
               ),
             ),
@@ -197,13 +198,13 @@ class _HomeOwnerSafetyGrillsEstimatePageState
               width: data.sr(27).clamp(24.0, 27.0),
               height: data.sr(27).clamp(24.0, 27.0),
               decoration: BoxDecoration(
-                border: Border.all(color: Colors.white),
+                border: Border.all(color: const Color(0xFF1F1F39)),
                 borderRadius: BorderRadius.circular(data.sr(10)),
               ),
               child: Icon(
                 Icons.arrow_back_ios_new_rounded,
                 size: data.sr(13).clamp(11.0, 13.0),
-                color: Colors.white,
+                color: const Color(0xFF1F1F39),
               ),
             ),
           ),
@@ -231,6 +232,53 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     );
   }
 
+  Widget _buildPreviewImageBody() {
+    final raw = widget.previewImageAsset?.trim() ?? '';
+    final fallback = Image.asset(
+      _fallbackPreviewImageAsset,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+    );
+    if (raw.isEmpty) {
+      return fallback;
+    }
+    final lower = raw.toLowerCase();
+    final isRemote = lower.startsWith('http://') ||
+        lower.startsWith('https://') ||
+        lower.startsWith('gs://') ||
+        lower.startsWith('data:image/');
+    if (!isRemote) {
+      return Image.asset(
+        raw,
+        fit: BoxFit.cover,
+        width: double.infinity,
+        height: double.infinity,
+        errorBuilder: (_, _, _) => fallback,
+      );
+    }
+    return FirestoreImage(
+      uri: raw,
+      fit: BoxFit.cover,
+      width: double.infinity,
+      height: double.infinity,
+      placeholder: fallback,
+      progressPlaceholder: const ColoredBox(
+        color: Color(0xFFF0F5F3),
+        child: Center(
+          child: SizedBox(
+            width: 28,
+            height: 28,
+            child: CircularProgressIndicator(
+              strokeWidth: 2.5,
+              color: Color(0xFF4C8F70),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildDesignPreviewCard(ResponsivePageData data) {
     return Container(
       width: double.infinity,
@@ -243,26 +291,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(data.sr(24)),
-        child: widget.previewImageAsset != null &&
-                widget.previewImageAsset!.startsWith('http')
-            ? Image.network(
-                widget.previewImageAsset!,
-                fit: BoxFit.cover,
-                width: double.infinity,
-                height: double.infinity,
-                errorBuilder: (context, error, stackTrace) => Image.asset(
-                  _fallbackPreviewImageAsset,
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  height: double.infinity,
-                ),
-              )
-            : Image.asset(
-                widget.previewImageAsset ?? _fallbackPreviewImageAsset,
-                fit: BoxFit.cover,
-                width: double.infinity,
-                height: double.infinity,
-              ),
+        child: _buildPreviewImageBody(),
       ),
     );
   }
@@ -692,8 +721,9 @@ class _HomeOwnerSafetyGrillsEstimatePageState
         ),
       );
     } else if (cloudOk) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Estimate saved successfully.')),
+      await AppSuccessFeedback.show(
+        context,
+        'Estimate saved successfully.',
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -805,9 +835,10 @@ class _HomeOwnerSafetyGrillsEstimatePageState
         },
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      await AppSuccessFeedback.show(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Posted in marketplace.')));
+        'Posted in marketplace.',
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(

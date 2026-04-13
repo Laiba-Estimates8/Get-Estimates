@@ -66,7 +66,6 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         final savedProjects = SavedProjectsStore
             .instance
             .projectsListenable
@@ -87,7 +86,7 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                bottomNavHeight + data.sy(12),
+                data.stackedHomeOwnerNavContentBottomPad,
               ),
               child: Column(
                 children: [

@@ -1214,7 +1214,17 @@ class _HomeOwnerInspirationGalleryPageState
         (flowKind == null && safetyGrillsStyle != null);
     final isMainGateFlow =
         flowKind == 'mainGate' || (flowKind == null && mainGateStyle != null);
+    /// Home → Inspiration Gallery (no estimate flow): product details are browse-only.
+    final isDirectFromHomeGallery = flowKind == null &&
+        mainGateStyle == null &&
+        safetyGrillsStyle == null &&
+        windowEstimates == null &&
+        wardrobeSubCategoryId.isEmpty &&
+        spaceRoomId.isEmpty &&
+        ceilingRoomIdArg.isEmpty &&
+        flowLabel.isEmpty;
     final hideProductActions =
+        isDirectFromHomeGallery ||
         flowKind == 'entranceDoor' ||
         flowKind == 'roomDoor' ||
         flowKind == 'kitchenWardrobe' ||
@@ -1240,16 +1250,7 @@ class _HomeOwnerInspirationGalleryPageState
     final isAluminumPanelFlow = flowKind == 'aluminumPanel';
     final query = _searchController.text.trim().toLowerCase();
 
-    final isDirectFromHomePage = flowKind == null &&
-        mainGateStyle == null &&
-        safetyGrillsStyle == null &&
-        windowEstimates == null &&
-        wardrobeSubCategoryId.isEmpty &&
-        spaceRoomId.isEmpty &&
-        ceilingRoomIdArg.isEmpty &&
-        flowLabel.isEmpty;
-
-    final displayFilters = isDirectFromHomePage
+    final displayFilters = isDirectFromHomeGallery
         ? _filters
         : _filters.where((f) => f.toLowerCase() != 'all').toList();
 

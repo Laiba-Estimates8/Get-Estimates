@@ -108,7 +108,8 @@ class AppRouter {
   static const fabricatorSafetyGrillsHub = '/role/fabricator/safety-grills';
   static const fabricatorWardrobePanelsHub = '/role/fabricator/wardrobe-panels';
 
-  static const _transitionDuration = Duration(milliseconds: 180);
+  /// Push: new page fades in. Pop: same animation in reverse (fades out).
+  static const _transitionDuration = Duration(milliseconds: 280);
 
   static PageRouteBuilder<T> _buildRoute<T>({
     required Widget child,
@@ -122,17 +123,10 @@ class AppRouter {
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
         final curved = CurvedAnimation(
           parent: animation,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
+          curve: Curves.easeOut,
+          reverseCurve: Curves.easeIn,
         );
-        final offset = Tween<Offset>(
-          begin: const Offset(0.02, 0),
-          end: Offset.zero,
-        ).animate(curved);
-        return FadeTransition(
-          opacity: curved,
-          child: SlideTransition(position: offset, child: child),
-        );
+        return FadeTransition(opacity: curved, child: child);
       },
     );
   }

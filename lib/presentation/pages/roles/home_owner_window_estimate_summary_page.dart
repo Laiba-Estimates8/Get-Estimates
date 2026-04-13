@@ -6,6 +6,7 @@ import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
+import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:app/data/services/material_pricing_service.dart';
@@ -1163,7 +1164,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(data.sr(12)),
-                onTap: _deleteEstimate,
+                onTap: () => _deleteEstimate(),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -1393,8 +1394,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
   Future<void> _saveEstimate() async {
     await _saveToFirebaseAndLocal();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Estimate saved successfully.')),
+    await AppSuccessFeedback.show(
+      context,
+      'Estimate saved successfully.',
     );
   }
 
@@ -1501,8 +1503,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
         },
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Posted in marketplace.')),
+      await AppSuccessFeedback.show(
+        context,
+        'Posted in marketplace.',
       );
     } catch (e) {
       if (!mounted) return;
@@ -1525,18 +1528,21 @@ class _HomeOwnerWindowEstimateSummaryPageState
     );
   }
 
-  void _deleteEstimate() {
+  Future<void> _deleteEstimate() async {
     final deleted = SavedEstimatesStore.instance.deleteEstimateByDesignId(
       widget.designId,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          deleted ? 'Estimate deleted.' : 'Estimate not found in saved list.',
+    if (deleted) {
+      await AppSuccessFeedback.show(context, 'Estimate deleted.');
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Estimate not found in saved list.'),
         ),
-      ),
-    );
+      );
+    }
+    if (!mounted) return;
     Navigator.of(context).pop();
   }
 }

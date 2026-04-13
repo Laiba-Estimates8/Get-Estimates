@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/saved_estimates_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
+import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
@@ -486,7 +487,7 @@ class _FabricatorEstimatePreviewPageState
           icon: Icons.delete_outline_rounded,
           label: 'Delete Estimate',
           color: const Color(0xFFDF1642),
-          onTap: _onDeleteEstimate,
+          onTap: () => _onDeleteEstimate(),
         ),
       ],
     );
@@ -582,18 +583,21 @@ class _FabricatorEstimatePreviewPageState
     );
   }
 
-  void _onDeleteEstimate() {
+  Future<void> _onDeleteEstimate() async {
     final deleted = SavedEstimatesStore.instance.deleteEstimateByDesignId(
       widget.designId,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          deleted ? 'Estimate deleted.' : 'Estimate not found in saved list.',
+    if (deleted) {
+      await AppSuccessFeedback.show(context, 'Estimate deleted.');
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Estimate not found in saved list.'),
         ),
-      ),
-    );
+      );
+    }
+    if (!mounted) return;
     Navigator.of(context).pop();
   }
 

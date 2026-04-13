@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -27,6 +29,22 @@ class ResponsivePageData {
   double sy(double value) => value * scaleY;
   double sr(double value) => value * (scaleX < scaleY ? scaleX : scaleY);
   double sp(double value) => value.sp;
+
+  /// Bottom inset under pinned white chrome (bottom nav, wizard/progress footers).
+  double get pinnedChromeBottomInset {
+    final pctFloor = (height * 0.032).clamp(10.0, 56.0);
+    return math.max(bottomOffset, pctFloor);
+  }
+
+  /// Outer height of bottom nav when it pads for the system bottom inset.
+  double get homeOwnerBottomNavOuterHeight =>
+      sy(64).clamp(58.0, 68.0) + pinnedChromeBottomInset;
+
+  /// Scroll bottom padding when bottom nav is [Positioned] at `bottom: 0`.
+  double get stackedHomeOwnerNavContentBottomPad {
+    final pct = (height * 0.022).clamp(6.0, 22.0);
+    return homeOwnerBottomNavOuterHeight + sy(16) + sy(24) + pct;
+  }
 
   /// Height available for positioned content after safe-area adjustments.
   double get availableHeight => height - topOffset - bottomOffset;
@@ -122,15 +140,20 @@ class ResponsivePage extends StatelessWidget {
         final height = constraints.maxHeight;
         final scaleX = width / designWidth;
         final scaleY = height / designHeight;
-        final safePadding = MediaQuery.viewPaddingOf(context);
+        final viewPad = MediaQuery.viewPaddingOf(context);
+        final padding = MediaQuery.paddingOf(context);
+        final reportedBottom = math.max(viewPad.bottom, padding.bottom);
+        final pctFallback = (height * 0.025).clamp(12.0, 40.0);
+        final bottomSafe =
+            reportedBottom > 1.0 ? reportedBottom : pctFallback;
 
         final data = ResponsivePageData(
           width: width,
           height: height,
           scaleX: scaleX,
           scaleY: scaleY,
-          topOffset: (safePadding.top - (44 * scaleY)).clamp(0.0, 24.0),
-          bottomOffset: safePadding.bottom.clamp(0.0, 20.0),
+          topOffset: (viewPad.top - (44 * scaleY)).clamp(0.0, 24.0),
+          bottomOffset: bottomSafe,
         );
 
         final resolvedForeground = _resolveStatusBarForegroundColor(context);
@@ -148,7 +171,7 @@ class ResponsivePage extends StatelessWidget {
                     child: Padding(
                       padding: EdgeInsets.only(
                         top: data.topOffset,
-                        bottom: data.bottomOffset,
+                        bottom: 0,
                       ),
                       child: builder(context, data),
                     ),

@@ -1214,7 +1214,17 @@ class _HomeOwnerInspirationGalleryPageState
         (flowKind == null && safetyGrillsStyle != null);
     final isMainGateFlow =
         flowKind == 'mainGate' || (flowKind == null && mainGateStyle != null);
+    /// Home → Inspiration Gallery (no estimate flow): product details are browse-only.
+    final isDirectFromHomeGallery = flowKind == null &&
+        mainGateStyle == null &&
+        safetyGrillsStyle == null &&
+        windowEstimates == null &&
+        wardrobeSubCategoryId.isEmpty &&
+        spaceRoomId.isEmpty &&
+        ceilingRoomIdArg.isEmpty &&
+        flowLabel.isEmpty;
     final hideProductActions =
+        isDirectFromHomeGallery ||
         flowKind == 'entranceDoor' ||
         flowKind == 'roomDoor' ||
         flowKind == 'kitchenWardrobe' ||
@@ -1240,16 +1250,7 @@ class _HomeOwnerInspirationGalleryPageState
     final isAluminumPanelFlow = flowKind == 'aluminumPanel';
     final query = _searchController.text.trim().toLowerCase();
 
-    final isDirectFromHomePage = flowKind == null &&
-        mainGateStyle == null &&
-        safetyGrillsStyle == null &&
-        windowEstimates == null &&
-        wardrobeSubCategoryId.isEmpty &&
-        spaceRoomId.isEmpty &&
-        ceilingRoomIdArg.isEmpty &&
-        flowLabel.isEmpty;
-
-    final displayFilters = isDirectFromHomePage
+    final displayFilters = isDirectFromHomeGallery
         ? _filters
         : _filters.where((f) => f.toLowerCase() != 'all').toList();
 
@@ -1380,7 +1381,6 @@ class _HomeOwnerInspirationGalleryPageState
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         final responsiveNavSpacer = data.height * 0.28;
         return ListenableBuilder(
           listenable: DesignWishlist.instance.savedDesignsListenable,
@@ -1393,7 +1393,9 @@ class _HomeOwnerInspirationGalleryPageState
                 0,
                 data.sy(59),
                 0,
-                bottomNavHeight + data.sy(20) + responsiveNavSpacer,
+                data.homeOwnerBottomNavOuterHeight +
+                    data.sy(20) +
+                    responsiveNavSpacer,
               ),
               child: Column(
                 children: [
@@ -1732,7 +1734,6 @@ class _HomeOwnerInspirationGalleryPageState
               child: HomeOwnerBottomNav(
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
-                includeBottomInset: false,
                 disableActiveState: true,
               ),
             ),

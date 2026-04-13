@@ -4,6 +4,7 @@ import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:app/data/services/material_estimate_pricing_subscription.dart';
@@ -164,7 +165,6 @@ class _HomeOwnerMainGateEstimatePageState
       backgroundColor: const Color(0xFFF5F5F5),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           children: [
             SingleChildScrollView(
@@ -172,7 +172,7 @@ class _HomeOwnerMainGateEstimatePageState
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                bottomNavHeight + data.sy(20),
+                data.stackedHomeOwnerNavContentBottomPad,
               ),
               child: Column(
                 children: [
@@ -199,7 +199,6 @@ class _HomeOwnerMainGateEstimatePageState
               child: HomeOwnerBottomNav(
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
-                includeBottomInset: false,
                 disableActiveState: true,
               ),
             ),
@@ -901,8 +900,9 @@ class _HomeOwnerMainGateEstimatePageState
         ),
       );
     } else if (cloudOk) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Estimate saved successfully.')),
+      await AppSuccessFeedback.show(
+        context,
+        'Estimate saved successfully.',
       );
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -1016,9 +1016,10 @@ class _HomeOwnerMainGateEstimatePageState
         },
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      await AppSuccessFeedback.show(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Posted in marketplace.')));
+        'Posted in marketplace.',
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(

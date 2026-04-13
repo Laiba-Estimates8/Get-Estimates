@@ -166,9 +166,8 @@ class _HomeOwnerInspirationProductDetailsPageState
       statusBarForegroundColor: Colors.white,
       builder: (context, data) {
         final showActionSection = !widget.hideActionButtons;
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         final stickySectionBottomOffset = showActionSection
-            ? bottomNavHeight + data.sy(8)
+            ? data.homeOwnerBottomNavOuterHeight + data.sy(8)
             : 0.0;
         final stickySectionReservedHeight = showActionSection
             ? data.sy(170).clamp(150.0, 190.0)
@@ -223,7 +222,6 @@ class _HomeOwnerInspirationProductDetailsPageState
               child: HomeOwnerBottomNav(
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
-                includeBottomInset: false,
                 disableActiveState: true,
               ),
             ),
@@ -506,66 +504,37 @@ class _HomeOwnerInspirationProductDetailsPageState
           ),
           SizedBox(width: data.sx(12)),
           Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.center,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      'Get Estimates',
-                      style: TextStyle(
-                        color: const Color(0xFF22141E),
-                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: data.sx(6),
-                        vertical: data.sy(2),
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF059669),
-                        borderRadius: BorderRadius.circular(data.sr(16)),
-                      ),
-                      child: Text(
-                        'Verified',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: data.sp(9).clamp(8.0, 9.0),
-                          fontWeight: FontWeight.w600,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
                 Text(
-                  '12 returning customers',
+                  'Get Estimates',
                   style: TextStyle(
-                    color: const Color(0x8022141E),
-                    fontSize: data.sp(12).clamp(10.0, 12.0),
-                    fontWeight: FontWeight.w500,
+                    color: const Color(0xFF22141E),
+                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(width: data.sx(8)),
+                Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: data.sx(6),
+                    vertical: data.sy(2),
+                  ),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF059669),
+                    borderRadius: BorderRadius.circular(data.sr(16)),
+                  ),
+                  child: Text(
+                    'Verified',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: data.sp(9).clamp(8.0, 9.0),
+                      fontWeight: FontWeight.w600,
+                    ),
                   ),
                 ),
               ],
-            ),
-          ),
-          Container(
-            height: data.sy(28).clamp(26.0, 30.0),
-            padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
-            decoration: BoxDecoration(
-              color: const Color(0x334A5565),
-              borderRadius: BorderRadius.circular(data.sr(8)),
-            ),
-            child: Center(
-              child: Text(
-                'Visit',
-                style: TextStyle(
-                  color: const Color(0xFF4A5565),
-                  fontSize: data.sp(12).clamp(10.0, 12.0),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
             ),
           ),
         ],
@@ -737,15 +706,14 @@ class _HomeOwnerInspirationProductDetailsPageState
                 child: Container(
                   height: data.sy(46).clamp(42.0, 46.0),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    gradient: AppColors.primaryGrGradient,
                     borderRadius: BorderRadius.circular(data.sr(12)),
-                    border: Border.all(color: AppColors.primaryGrStart),
                   ),
                   child: Center(
                     child: Text(
                       'Select Design',
                       style: TextStyle(
-                        color: Colors.black,
+                        color: Colors.white,
                         fontSize: data.sp(14).clamp(12.0, 14.0),
                         fontWeight: FontWeight.w600,
                       ),

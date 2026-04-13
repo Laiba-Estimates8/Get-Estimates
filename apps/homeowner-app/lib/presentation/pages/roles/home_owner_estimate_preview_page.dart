@@ -3,6 +3,7 @@ import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
@@ -51,7 +52,6 @@ class _HomeOwnerEstimatePreviewPageState
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final footerHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           children: [
             SingleChildScrollView(
@@ -59,7 +59,7 @@ class _HomeOwnerEstimatePreviewPageState
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                footerHeight + data.sy(24),
+                data.stackedHomeOwnerNavContentBottomPad,
               ),
               child: Column(
                 children: [
@@ -82,7 +82,6 @@ class _HomeOwnerEstimatePreviewPageState
               child: HomeOwnerBottomNav(
                 data: data,
                 activeTab: HomeOwnerNavTab.estimates,
-                includeBottomInset: false,
               ),
             ),
           ],
@@ -488,7 +487,7 @@ class _HomeOwnerEstimatePreviewPageState
           icon: Icons.delete_outline_rounded,
           label: 'Delete Estimate',
           color: const Color(0xFFDF1642),
-          onTap: _onDeleteEstimate,
+          onTap: () => _onDeleteEstimate(),
         ),
       ],
     );
@@ -584,18 +583,21 @@ class _HomeOwnerEstimatePreviewPageState
     );
   }
 
-  void _onDeleteEstimate() {
+  Future<void> _onDeleteEstimate() async {
     final deleted = SavedEstimatesStore.instance.deleteEstimateByDesignId(
       widget.designId,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          deleted ? 'Estimate deleted.' : 'Estimate not found in saved list.',
+    if (deleted) {
+      await AppSuccessFeedback.show(context, 'Estimate deleted.');
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Estimate not found in saved list.'),
         ),
-      ),
-    );
+      );
+    }
+    if (!mounted) return;
     Navigator.of(context).pop();
   }
 

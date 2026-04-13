@@ -5,6 +5,7 @@ import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/auth/biometric_auth_service.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
+import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -178,11 +179,9 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
         if (shouldEnable == true) {
           final success = await biometricAuth.setupQuickSignIn(_rawPhone, _passwordController.text);
           if (success && mounted) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              const SnackBar(
-                content: Text('Quick Sign-In enabled successfully!'),
-                backgroundColor: Color(0xFF4C8F70),
-              ),
+            await AppSuccessFeedback.show(
+              context,
+              'Quick Sign-In enabled successfully!',
             );
           }
         }

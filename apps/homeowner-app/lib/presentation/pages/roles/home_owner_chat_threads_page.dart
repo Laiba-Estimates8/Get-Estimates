@@ -112,7 +112,6 @@ class HomeOwnerChatThreadsPage extends StatelessWidget {
         backgroundColor: const Color(0xFFF0F5F3),
         statusBarForegroundColor: Colors.black,
         builder: (context, data) {
-          final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
           final topRadius = data.sr(24);
           return Stack(
             children: [
@@ -145,9 +144,7 @@ class HomeOwnerChatThreadsPage extends StatelessWidget {
                           data.sx(16),
                           data.sy(16),
                           data.sx(16),
-                          bottomNavHeight +
-                              data.bottomOffset +
-                              data.sy(20),
+                          data.stackedHomeOwnerNavContentBottomPad,
                         ),
                         itemCount: _threads.length,
                         separatorBuilder: (context, index) =>

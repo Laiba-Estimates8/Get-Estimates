@@ -5,6 +5,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/material_pricing_service.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -120,7 +121,6 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           children: [
             SingleChildScrollView(
@@ -128,7 +128,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                bottomNavHeight + data.sy(20),
+                data.stackedHomeOwnerNavContentBottomPad,
               ),
               child: Column(
                 children: [
@@ -153,7 +153,6 @@ class _HomeOwnerAluminumPanelsSummaryPageState
               child: HomeOwnerBottomNav(
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
-                includeBottomInset: false,
                 disableActiveState: true,
               ),
             ),
@@ -828,8 +827,9 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   Future<void> _saveEstimate() async {
     await _saveToFirebaseAndLocal();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Estimate saved successfully.')),
+    await AppSuccessFeedback.show(
+      context,
+      'Estimate saved successfully.',
     );
   }
 
@@ -914,8 +914,9 @@ class _HomeOwnerAluminumPanelsSummaryPageState
         },
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Posted in marketplace.')),
+      await AppSuccessFeedback.show(
+        context,
+        'Posted in marketplace.',
       );
     } catch (e) {
       if (!mounted) return;

@@ -3,6 +3,7 @@ import 'package:app/core/fabricator/saved_estimates_store.dart';
 import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
+import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -793,7 +794,7 @@ class _FabricatorWindowEstimateSummaryPageState
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(data.sr(12)),
-                onTap: _deleteEstimate,
+                onTap: () => _deleteEstimate(),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
@@ -1008,18 +1009,21 @@ class _FabricatorWindowEstimateSummaryPageState
     );
   }
 
-  void _deleteEstimate() {
+  Future<void> _deleteEstimate() async {
     final deleted = SavedEstimatesStore.instance.deleteEstimateByDesignId(
       widget.designId,
     );
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(
-          deleted ? 'Estimate deleted.' : 'Estimate not found in saved list.',
+    if (deleted) {
+      await AppSuccessFeedback.show(context, 'Estimate deleted.');
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Estimate not found in saved list.'),
         ),
-      ),
-    );
+      );
+    }
+    if (!mounted) return;
     Navigator.of(context).pop();
   }
 }

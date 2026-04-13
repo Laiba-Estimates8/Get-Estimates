@@ -13,7 +13,7 @@ class FabricatorBottomNav extends StatelessWidget {
     super.key,
     required this.data,
     required this.activeTab,
-    this.includeBottomInset = false,
+    this.includeBottomInset = true,
     this.disableActiveState = false,
   });
 
@@ -25,7 +25,7 @@ class FabricatorBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final navHeight = data.sy(64).clamp(58.0, 68.0);
-    final bottomInset = includeBottomInset ? data.bottomOffset : 0.0;
+    final bottomInset = includeBottomInset ? data.pinnedChromeBottomInset : 0.0;
     return Container(
       height: navHeight + bottomInset,
       padding: EdgeInsets.fromLTRB(data.sx(12), 0, data.sx(12), bottomInset),

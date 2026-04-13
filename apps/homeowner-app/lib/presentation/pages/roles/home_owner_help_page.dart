@@ -43,7 +43,6 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
         ),
       ),
       builder: (context, data) {
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -72,7 +71,7 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                   data.sx(16),
                   data.sy(59),
                   data.sx(16),
-                  bottomNavHeight + data.sy(28),
+                  data.stackedHomeOwnerNavContentBottomPad,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

@@ -70,8 +70,7 @@ class _HomeOwnerAluminumPanelsPageState
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final footerHeight = data.sy(64).clamp(58.0, 68.0);
-        final totalFooterHeight = footerHeight + data.bottomOffset;
+        final totalFooterHeight = data.homeOwnerBottomNavOuterHeight;
         final heroHeight = data.sy(308).clamp(280.0, 320.0);
         final contentStartAtOverlay = heroHeight * 0.62;
         final responsiveNavSpacer = (data.height * 0.24).clamp(130.0, 210.0);
@@ -121,7 +120,7 @@ class _HomeOwnerAluminumPanelsPageState
             Positioned(
               left: 0,
               right: 0,
-              bottom: -data.bottomOffset,
+              bottom: 0,
               child: _buildFooter(data),
             ),
           ],
@@ -666,8 +665,7 @@ class _HomeOwnerAluminumPanelsPageState
   }
 
   Widget _buildFooter(ResponsivePageData data) {
-    final navHeight = data.sy(64).clamp(58.0, 68.0);
-    final totalFooterHeight = navHeight + data.bottomOffset;
+    final totalFooterHeight = data.homeOwnerBottomNavOuterHeight;
     return Container(
       height: totalFooterHeight,
       decoration: BoxDecoration(
@@ -683,7 +681,7 @@ class _HomeOwnerAluminumPanelsPageState
           data.sx(25),
           0,
           data.sx(12),
-          data.bottomOffset,
+          data.pinnedChromeBottomInset,
         ),
         child: Row(
           children: [

@@ -238,9 +238,8 @@ class _FabricatorSafetyGrillsPageState
   }
 
   Widget _buildFooter(ResponsivePageData data) {
-    final navHeight = data.sy(64).clamp(58.0, 68.0);
     return Container(
-      height: navHeight,
+      height: data.homeOwnerBottomNavOuterHeight,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.only(
@@ -249,7 +248,11 @@ class _FabricatorSafetyGrillsPageState
         ),
         boxShadow: const [BoxShadow(color: Color(0x266E6BE8), blurRadius: 15)],
       ),
-      padding: EdgeInsets.only(left: data.sx(25), right: data.sx(12)),
+      padding: EdgeInsets.only(
+        left: data.sx(25),
+        right: data.sx(12),
+        bottom: data.pinnedChromeBottomInset,
+      ),
       child: Row(children: [_ProgressStepper(data: data, activeStep: 0)]),
     );
   }

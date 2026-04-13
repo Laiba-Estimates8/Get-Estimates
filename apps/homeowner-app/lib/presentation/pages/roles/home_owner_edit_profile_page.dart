@@ -1,5 +1,6 @@
 import 'package:app/core/auth/synthetic_auth_email.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -188,13 +189,8 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
             _hasPasswordProvider = true;
           }
         });
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Saved successfully.'),
-            backgroundColor: Color(0xFF4C8F70),
-          ),
-        );
-        Navigator.of(context).maybePop();
+        await AppSuccessFeedback.show(context, 'Saved successfully.');
+        if (mounted) Navigator.of(context).maybePop();
       }
     } on FirebaseAuthException catch (e) {
       if (mounted) setState(() => _saving = false);
@@ -272,7 +268,6 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
         ),
       ),
       builder: (context, data) {
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         final isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
         return Stack(
           children: [
@@ -302,7 +297,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                 data.sx(16),
                 isKeyboardOpen
                     ? data.sy(24)
-                    : bottomNavHeight + data.bottomOffset + data.sy(88),
+                    : data.homeOwnerBottomNavOuterHeight + data.sy(88),
               ),
               child: Column(
                 children: [

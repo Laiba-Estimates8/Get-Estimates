@@ -48,7 +48,6 @@ class HomeOwnerInterfacePage extends StatelessWidget {
       statusBarForegroundColor: Colors.white,
       builder: (context, data) {
         final isTablet = data.width >= 700;
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         final contentHorizontalPadding = isTablet
             ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
             : data.sx(32).clamp(20.0, 32.0).toDouble();
@@ -82,7 +81,7 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                         contentHorizontalPadding,
                         data.sy(8),
                         contentHorizontalPadding,
-                        bottomNavHeight + data.sy(16) + data.sy(24),
+                        data.stackedHomeOwnerNavContentBottomPad,
                       ),
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
@@ -126,7 +125,7 @@ class HomeOwnerInterfacePage extends StatelessWidget {
             ),
             Positioned(
               right: data.sx(22),
-              bottom: bottomNavHeight + data.sy(10),
+              bottom: data.homeOwnerBottomNavOuterHeight + data.sy(10),
               child: InkWell(
                 onTap: () => _showVettingPopup(context, data),
                 borderRadius: BorderRadius.circular(data.sr(30)),

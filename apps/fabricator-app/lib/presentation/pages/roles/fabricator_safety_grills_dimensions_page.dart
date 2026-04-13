@@ -81,8 +81,6 @@ class _FabricatorSafetyGrillsDimensionsPageState
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
         _pageData = data;
-        final footerHeight = data.sy(64).clamp(58.0, 68.0);
-        final responsiveNavSpacer = data.height * 0.08;
         return Stack(
           clipBehavior: Clip.none,
           children: [
@@ -91,7 +89,7 @@ class _FabricatorSafetyGrillsDimensionsPageState
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                footerHeight + data.sy(20) + responsiveNavSpacer,
+                data.stackedHomeOwnerNavContentBottomPad,
               ),
               child: Column(
                 children: [
@@ -138,16 +136,13 @@ class _FabricatorSafetyGrillsDimensionsPageState
                   ),
                   SizedBox(height: data.sy(14)),
                   _buildEstimateNameSection(data),
-                  // Transparent responsive spacer keeps footer visually pinned
-                  // while avoiding overlap on shorter screens.
-                  SizedBox(height: responsiveNavSpacer),
                 ],
               ),
             ),
             Positioned(
               left: 0,
               right: 0,
-              bottom: -data.bottomOffset,
+              bottom: 0,
               child: _buildFooter(data, args),
             ),
           ],
@@ -818,8 +813,7 @@ class _FabricatorSafetyGrillsDimensionsPageState
   }
 
   Widget _buildFooter(ResponsivePageData data, Map<String, dynamic> args) {
-    final navHeight = data.sy(64).clamp(58.0, 68.0);
-    final totalFooterHeight = navHeight + data.bottomOffset;
+    final totalFooterHeight = data.homeOwnerBottomNavOuterHeight;
     return Container(
       height: totalFooterHeight,
       decoration: BoxDecoration(
@@ -835,7 +829,7 @@ class _FabricatorSafetyGrillsDimensionsPageState
           data.sx(25),
           0,
           data.sx(12),
-          data.bottomOffset,
+          data.pinnedChromeBottomInset,
         ),
         child: Row(
           children: [

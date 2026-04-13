@@ -5,6 +5,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/material_pricing_service.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -828,8 +829,9 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   Future<void> _saveEstimate() async {
     await _saveToFirebaseAndLocal();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Estimate saved successfully.')),
+    await AppSuccessFeedback.show(
+      context,
+      'Estimate saved successfully.',
     );
   }
 
@@ -914,8 +916,9 @@ class _HomeOwnerAluminumPanelsSummaryPageState
         },
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Posted in marketplace.')),
+      await AppSuccessFeedback.show(
+        context,
+        'Posted in marketplace.',
       );
     } catch (e) {
       if (!mounted) return;

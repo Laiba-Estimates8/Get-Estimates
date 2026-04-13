@@ -2,6 +2,7 @@ import 'package:app/core/fabricator/saved_estimates_store.dart';
 import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
+import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -606,8 +607,9 @@ class _FabricatorMainGateEstimatePageState
   Future<void> _saveEstimate() async {
     await _saveEstimateToFirebaseAndLocal();
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Estimate saved successfully.')),
+    await AppSuccessFeedback.show(
+      context,
+      'Estimate saved successfully.',
     );
   }
 
@@ -708,9 +710,10 @@ class _FabricatorMainGateEstimatePageState
         },
       );
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      await AppSuccessFeedback.show(
         context,
-      ).showSnackBar(const SnackBar(content: Text('Posted in marketplace.')));
+        'Posted in marketplace.',
+      );
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(

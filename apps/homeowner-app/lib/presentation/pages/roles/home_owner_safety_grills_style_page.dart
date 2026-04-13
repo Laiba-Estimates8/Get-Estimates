@@ -329,7 +329,7 @@ class _HomeOwnerSafetyGrillsStylePageState
               Positioned(
                 left: 0,
                 right: 0,
-                bottom: -data.bottomOffset,
+                bottom: 0,
                 child: _buildFooter(data),
               )
             else
@@ -340,7 +340,6 @@ class _HomeOwnerSafetyGrillsStylePageState
                 child: HomeOwnerBottomNav(
                   data: data,
                   activeTab: HomeOwnerNavTab.home,
-                  includeBottomInset: false,
                   disableActiveState: true,
                 ),
               ),
@@ -433,8 +432,7 @@ class _HomeOwnerSafetyGrillsStylePageState
   }
 
   Widget _buildFooter(ResponsivePageData data) {
-    final navHeight = data.sy(64).clamp(58.0, 68.0);
-    final totalFooterHeight = navHeight + data.bottomOffset;
+    final totalFooterHeight = data.homeOwnerBottomNavOuterHeight;
     return Container(
       height: totalFooterHeight,
       decoration: BoxDecoration(
@@ -450,7 +448,7 @@ class _HomeOwnerSafetyGrillsStylePageState
           data.sx(25),
           0,
           data.sx(12),
-          data.bottomOffset,
+          data.pinnedChromeBottomInset,
         ),
         child: Row(children: [_ProgressStepper(data: data, activeStep: 1)]),
       ),

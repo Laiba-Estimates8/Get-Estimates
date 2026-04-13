@@ -173,7 +173,6 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
         _pageData = data;
-        final footerHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           clipBehavior: Clip.none,
           children: [
@@ -182,7 +181,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                footerHeight + data.sy(16),
+                data.stackedHomeOwnerNavContentBottomPad,
               ),
               child: Column(
                 children: [
@@ -235,7 +234,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
             Positioned(
               left: 0,
               right: 0,
-              bottom: -data.bottomOffset,
+              bottom: 0,
               child: _buildFooter(data, args, isMainGateFlow),
             ),
           ],
@@ -934,8 +933,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     Map<String, dynamic> args,
     bool isMainGateFlow,
   ) {
-    final navHeight = data.sy(64).clamp(58.0, 68.0);
-    final totalFooterHeight = navHeight + data.bottomOffset;
+    final totalFooterHeight = data.homeOwnerBottomNavOuterHeight;
     final canProceed = _canProceedNext(isMainGateFlow);
     return Container(
       height: totalFooterHeight,
@@ -952,7 +950,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
           data.sx(25),
           0,
           data.sx(12),
-          data.bottomOffset,
+          data.pinnedChromeBottomInset,
         ),
         child: Row(
           children: [

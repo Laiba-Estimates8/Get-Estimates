@@ -114,9 +114,8 @@ class AppRouter {
   static const fabricatorSafetyGrills = '/role/fabricator/safety-grills';
   static const fabricatorWardrobePanels = '/role/fabricator/wardrobe-panels';
 
-  /// Push: new page slides in from the trailing edge (right in LTR).
-  /// Pop: same transition runs in reverse so the page exits to the trailing edge.
-  static const _transitionDuration = Duration(milliseconds: 300);
+  /// Push: new page fades in. Pop: same animation in reverse (fades out).
+  static const _transitionDuration = Duration(milliseconds: 280);
 
   static PageRouteBuilder<T> _buildRoute<T>({
     required Widget child,
@@ -128,18 +127,12 @@ class AppRouter {
       reverseTransitionDuration: _transitionDuration,
       pageBuilder: (context, animation, secondaryAnimation) => child,
       transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final isRtl = Directionality.of(context) == TextDirection.rtl;
-        // LTR: enter from +1.0 (right). RTL: enter from -1.0 (screen start).
-        final begin = isRtl ? const Offset(-1.0, 0.0) : const Offset(1.0, 0.0);
         final curved = CurvedAnimation(
           parent: animation,
-          curve: Curves.easeOutCubic,
-          reverseCurve: Curves.easeInCubic,
+          curve: Curves.easeOut,
+          reverseCurve: Curves.easeIn,
         );
-        return SlideTransition(
-          position: Tween<Offset>(begin: begin, end: Offset.zero).animate(curved),
-          child: child,
-        );
+        return FadeTransition(opacity: curved, child: child);
       },
     );
   }

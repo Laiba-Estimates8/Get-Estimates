@@ -3,6 +3,7 @@ import 'package:app/core/auth/biometric_auth_service.dart';
 import 'package:app/core/auth/synthetic_auth_email.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -50,11 +51,9 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
       await authService.disableQuickSignIn();
       if (!mounted) return;
       setState(() => _isQuickSignInEnabled = false);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Quick Sign-In disabled.'),
-          backgroundColor: Color(0xFF4C8F70),
-        ),
+      await AppSuccessFeedback.show(
+        context,
+        'Quick Sign-In disabled.',
       );
     } else {
       // Need password to set it up, but since they're logged in, we don't have it here natively.
@@ -94,11 +93,9 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
         await BiometricAuthService.instance.setupQuickSignIn(phone, password);
     if (success && mounted) {
       setState(() => _isQuickSignInEnabled = true);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Quick Sign-In enabled successfully!'),
-          backgroundColor: Color(0xFF4C8F70),
-        ),
+      await AppSuccessFeedback.show(
+        context,
+        'Quick Sign-In enabled successfully!',
       );
     } else if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
@@ -153,7 +150,6 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
           ),
         ),
         builder: (context, data) {
-          final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
           return Stack(
             children: [
               Positioned(
@@ -180,7 +176,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
                   data.sx(16),
                   data.sy(59),
                   data.sx(16),
-                  bottomNavHeight + data.sy(20),
+                  data.stackedHomeOwnerNavContentBottomPad,
                 ),
                 child: Column(
                   children: [
