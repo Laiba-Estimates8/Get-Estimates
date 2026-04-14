@@ -1,6 +1,7 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/aluminum_company_options.dart';
 import 'package:app/core/home_owner/upvc_material_origin_options.dart';
+import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
@@ -511,21 +512,8 @@ class _HomeOwnerWindowEstimatePageState
     final buttonWidth = data.sx(155).clamp(140.0, 155.0);
     final buttonHeight = data.sy(46).clamp(42.0, 46.0);
     final canProceed = _canProceedToDetails();
-    return Container(
-      height: data.homeOwnerBottomNavOuterHeight,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(16),
-          topRight: Radius.circular(16),
-        ),
-        boxShadow: [BoxShadow(color: Color(0x266E6BE8), blurRadius: 15)],
-      ),
-      padding: EdgeInsets.only(
-        left: data.sx(25),
-        right: data.sx(12),
-        bottom: data.pinnedChromeBottomInset,
-      ),
+    return HomeOwnerProgressChromeFooter(
+      data: data,
       child: Row(
         children: [
           _ProgressStepper(data: data, activeStep: 0),

@@ -3,6 +3,7 @@ import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -736,21 +737,8 @@ class _HomeOwnerWindowEstimateTypePageState
   }
 
   Widget _buildFooter(ResponsivePageData data) {
-    return Container(
-      height: data.homeOwnerBottomNavOuterHeight,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(data.sr(16)),
-          topRight: Radius.circular(data.sr(16)),
-        ),
-        boxShadow: const [BoxShadow(color: Color(0x266E6BE8), blurRadius: 15)],
-      ),
-      padding: EdgeInsets.only(
-        left: data.sx(25),
-        right: data.sx(12),
-        bottom: data.pinnedChromeBottomInset,
-      ),
+    return HomeOwnerProgressChromeFooter(
+      data: data,
       child: Row(
         children: [
           _ProgressStepper(data: data, activeStep: 2),

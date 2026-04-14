@@ -8,19 +8,58 @@ import 'package:flutter_svg/flutter_svg.dart';
 
 enum HomeOwnerNavTab { home, estimates, projects, profile }
 
+/// Bottom indices: 0 Home, 1 Estimates, 2 Projects, 3 Profile.
+typedef HomeOwnerBottomNavTabCallback = void Function(int index);
+
 class HomeOwnerBottomNav extends StatelessWidget {
   const HomeOwnerBottomNav({
     super.key,
     required this.data,
     required this.activeTab,
+    required this.onTabSelected,
     this.includeBottomInset = true,
     this.disableActiveState = false,
   });
 
   final ResponsivePageData data;
   final HomeOwnerNavTab activeTab;
+  final HomeOwnerBottomNavTabCallback onTabSelected;
   final bool includeBottomInset;
   final bool disableActiveState;
+
+  /// For screens that show this bar outside [HomeOwnerMainShell] (e.g. notifications,
+  /// estimate summaries). Replaces the current route with the dashboard shell on the
+  /// selected tab (same behavior as the previous in-widget navigation).
+  static void navigateToDashboardTab(BuildContext context, int index) {
+    final nav = Navigator.of(context);
+    switch (index.clamp(0, 3)) {
+      case 0:
+        nav.pushReplacementNamed(AppRouter.homeOwnerInterface);
+        break;
+      case 1:
+        SavedEstimatesStore.instance.clearGlow();
+        nav.pushReplacementNamed(AppRouter.homeOwnerEstimates);
+        break;
+      case 2:
+        SavedProjectsStore.instance.clearGlow();
+        nav.pushReplacementNamed(AppRouter.homeOwnerProjects);
+        break;
+      case 3:
+        final prev = ModalRoute.of(context)?.settings.name;
+        final returnTo = (prev != null &&
+                prev.isNotEmpty &&
+                prev != AppRouter.homeOwnerProfile)
+            ? prev
+            : AppRouter.homeOwnerInterface;
+        nav.pushReplacementNamed(
+          AppRouter.homeOwnerProfile,
+          arguments: {
+            AppRouter.homeOwnerProfilePopRouteKey: returnTo,
+          },
+        );
+        break;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -40,9 +79,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
             label: 'Home',
             svgAsset: 'assets/images/bottom_nav_home_icon.svg',
             active: !disableActiveState && activeTab == HomeOwnerNavTab.home,
-            onTap: () => Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.homeOwnerInterface),
+            onTap: () => onTabSelected(0),
           ),
           ValueListenableBuilder<bool>(
             valueListenable:
@@ -58,12 +95,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
                     showGlow &&
                     (disableActiveState ||
                         activeTab != HomeOwnerNavTab.estimates),
-                onTap: () {
-                  SavedEstimatesStore.instance.clearGlow();
-                  Navigator.of(
-                    context,
-                  ).pushReplacementNamed(AppRouter.homeOwnerEstimates);
-                },
+                onTap: () => onTabSelected(1),
               );
             },
           ),
@@ -80,12 +112,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
                     showGlow &&
                     (disableActiveState ||
                         activeTab != HomeOwnerNavTab.projects),
-                onTap: () {
-                  SavedProjectsStore.instance.clearGlow();
-                  Navigator.of(
-                    context,
-                  ).pushReplacementNamed(AppRouter.homeOwnerProjects);
-                },
+                onTap: () => onTabSelected(2),
               );
             },
           ),
@@ -93,21 +120,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
             label: 'Profile',
             svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
             active: !disableActiveState && activeTab == HomeOwnerNavTab.profile,
-            onTap: () {
-              final prev = ModalRoute.of(context)?.settings.name;
-              final returnTo =
-                  (prev != null &&
-                          prev.isNotEmpty &&
-                          prev != AppRouter.homeOwnerProfile)
-                      ? prev
-                      : AppRouter.homeOwnerInterface;
-              Navigator.of(context).pushReplacementNamed(
-                AppRouter.homeOwnerProfile,
-                arguments: {
-                  AppRouter.homeOwnerProfilePopRouteKey: returnTo,
-                },
-              );
-            },
+            onTap: () => onTabSelected(3),
           ),
         ],
       ),

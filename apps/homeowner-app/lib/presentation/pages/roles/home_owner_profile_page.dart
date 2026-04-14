@@ -1,8 +1,9 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/biometric_auth_service.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/auth/synthetic_auth_email.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -115,17 +116,26 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
       nav.pop();
       return;
     }
-    var target = AppRouter.homeOwnerInterface;
     final args = ModalRoute.of(context)?.settings.arguments;
+    String? popRoute;
     if (args is Map) {
       final r = args[AppRouter.homeOwnerProfilePopRouteKey];
       if (r is String &&
           r.isNotEmpty &&
           r != AppRouter.homeOwnerProfile) {
-        target = r;
+        popRoute = r;
       }
     }
-    nav.pushReplacementNamed(target);
+    if (popRoute != null) {
+      nav.pushReplacementNamed(popRoute);
+      return;
+    }
+    final shell = tryReadHomeOwnerDashboardShellHost(context);
+    if (shell != null) {
+      shell.selectHomeOwnerMainTab(0);
+      return;
+    }
+    nav.pushReplacementNamed(AppRouter.homeOwnerInterface);
   }
 
   @override
@@ -207,15 +217,6 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
                       ),
                     ),
                   ],
-                ),
-              ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: HomeOwnerBottomNav(
-                  data: data,
-                  activeTab: HomeOwnerNavTab.profile,
                 ),
               ),
             ],
@@ -511,9 +512,22 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
             icon: Icons.logout,
             label: 'Logout',
             labelColor: Colors.black,
-            onTap: () => Navigator.of(
-              context,
-            ).pushNamedAndRemoveUntil(AppRouter.splash, (route) => false),
+            onTap: () async {
+              debugPrint('[STARTUP_FLOW] Profile Logout: starting');
+              await FirebaseAuth.instance.signOut();
+              await LocalStorageService.instance.setIsLoggedIn(false);
+              await LocalStorageService.instance.setQuickSignInEnabled(false);
+              await BiometricAuthService.instance.disableQuickSignIn();
+              if (!context.mounted) return;
+              debugPrint(
+                '[STARTUP_FLOW] Profile Logout -> '
+                'pushNamedAndRemoveUntil(${AppRouter.loginSignupOne})',
+              );
+              Navigator.of(context).pushNamedAndRemoveUntil(
+                AppRouter.loginSignupOne,
+                (route) => false,
+              );
+            },
           ),
           _simpleActionRow(
             data: data,

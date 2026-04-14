@@ -1,6 +1,5 @@
-import 'dart:async';
-
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -15,24 +14,62 @@ class SplashPage extends StatefulWidget {
 class _SplashPageState extends State<SplashPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
-  static const _redirectDelay = Duration(seconds: 2);
-  Timer? _redirectTimer;
 
   @override
   void initState() {
     super.initState();
-    _redirectTimer = Timer(_redirectDelay, _goToPageTwo);
+    debugPrint('[STARTUP_FLOW] SplashPage.initState: scheduling bootstrap');
+    WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
   }
 
-  void _goToPageTwo() {
+  Future<void> _bootstrap() async {
+    await LocalStorageService.instance.ensureInitialized();
     if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(AppRouter.onboardingTwo);
-  }
 
-  @override
-  void dispose() {
-    _redirectTimer?.cancel();
-    super.dispose();
+    final storage = LocalStorageService.instance;
+    final loggedIn = storage.isLoggedIn;
+    final seenOnboarding = storage.hasSeenOnboarding;
+    final quickSignIn = storage.quickSignInEnabled;
+
+    debugPrint(
+      '[STARTUP_FLOW] SplashPage._bootstrap: isLoggedIn=$loggedIn '
+      'quickSignInEnabled=$quickSignIn hasSeenOnboarding=$seenOnboarding',
+    );
+
+    if (loggedIn && quickSignIn) {
+      debugPrint(
+        '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.loginSignupSixSignIn}) '
+        '(Quick Sign-In)',
+      );
+      Navigator.of(context).pushReplacementNamed(
+        AppRouter.loginSignupSixSignIn,
+      );
+      return;
+    }
+
+    if (loggedIn && !quickSignIn) {
+      debugPrint(
+        '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.homeOwnerInterface}) '
+        '(session restore, no Quick Sign-In)',
+      );
+      Navigator.of(context).pushReplacementNamed(
+        AppRouter.homeOwnerInterface,
+      );
+      return;
+    }
+
+    if (seenOnboarding) {
+      debugPrint(
+        '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.loginSignupOne})',
+      );
+      Navigator.of(context).pushReplacementNamed(AppRouter.loginSignupOne);
+      return;
+    }
+
+    debugPrint(
+      '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.onboardingTwo})',
+    );
+    Navigator.of(context).pushReplacementNamed(AppRouter.onboardingTwo);
   }
 
   @override

@@ -86,6 +86,8 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
               child: HomeOwnerBottomNav(
                 data: data,
                 activeTab: HomeOwnerNavTab.projects,
+                onTabSelected: (i) =>
+                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
             ),
           ],

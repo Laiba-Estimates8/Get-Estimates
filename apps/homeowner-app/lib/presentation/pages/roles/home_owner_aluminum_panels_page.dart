@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/presentation/widgets/feet_text_input.dart';
 import 'package:flutter/material.dart';
@@ -477,7 +478,7 @@ class _HomeOwnerAluminumPanelsPageState
           SizedBox(height: data.sy(12)),
           _buildLabeledField(
             data: data,
-            label: 'Length',
+            label: 'Width',
             controller: _lengthController,
             hintText: 'e.g. 6ft',
           ),
@@ -789,70 +790,53 @@ class _HomeOwnerAluminumPanelsPageState
   }
 
   Widget _buildFooter(ResponsivePageData data) {
-    final totalFooterHeight = data.homeOwnerBottomNavOuterHeight;
     final canProceed = _canProceedToDetails;
-    return Container(
-      height: totalFooterHeight,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(data.sr(30)),
-          topRight: Radius.circular(data.sr(30)),
-        ),
-        boxShadow: const [BoxShadow(color: Color(0x266E6BE8), blurRadius: 15)],
-      ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          data.sx(25),
-          0,
-          data.sx(12),
-          data.pinnedChromeBottomInset,
-        ),
-        child: Row(
-          children: [
-            _ProgressStepper(data: data, activeStep: 0),
-            const Spacer(),
-            SizedBox(
-              width: data.sx(155).clamp(140.0, 155.0),
-              height: data.sy(46).clamp(42.0, 46.0),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: canProceed ? AppColors.primaryGrGradient : null,
-                  color: canProceed ? null : const Color(0xFFAAB2B7),
-                  borderRadius: BorderRadius.circular(data.sr(12)),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(data.sr(12)),
-                  onTap: canProceed
-                      ? () => Navigator.of(context).pushNamed(
-                            AppRouter.homeOwnerAluminumPanelsDetails,
-                            arguments: <String, dynamic>{
-                              'panelCount': _panelCount,
-                              'selectedPanelIndex': _selectedPanelIndex,
-                              'length': _lengthController.text.trim(),
-                              'height': _heightController.text.trim(),
-                              'estimateName':
-                                  _estimateNameController.text.trim(),
-                              'folderIconCodePoint':
-                                  _selectedFolderIcon.codePoint,
-                            },
-                          )
-                      : null,
-                  child: Center(
-                    child: Text(
-                      'Next',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: data.sp(14).clamp(13.0, 14.0),
-                        fontWeight: FontWeight.w600,
-                      ),
+    return HomeOwnerProgressChromeFooter(
+      data: data,
+      child: Row(
+        children: [
+          _ProgressStepper(data: data, activeStep: 0),
+          const Spacer(),
+          SizedBox(
+            width: data.sx(155).clamp(140.0, 155.0),
+            height: data.sy(46).clamp(42.0, 46.0),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: canProceed ? AppColors.primaryGrGradient : null,
+                color: canProceed ? null : const Color(0xFFAAB2B7),
+                borderRadius: BorderRadius.circular(data.sr(12)),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(data.sr(12)),
+                onTap: canProceed
+                    ? () => Navigator.of(context).pushNamed(
+                          AppRouter.homeOwnerAluminumPanelsDetails,
+                          arguments: <String, dynamic>{
+                            'panelCount': _panelCount,
+                            'selectedPanelIndex': _selectedPanelIndex,
+                            'length': _lengthController.text.trim(),
+                            'height': _heightController.text.trim(),
+                            'estimateName':
+                                _estimateNameController.text.trim(),
+                            'folderIconCodePoint':
+                                _selectedFolderIcon.codePoint,
+                          },
+                        )
+                    : null,
+                child: Center(
+                  child: Text(
+                    'Next',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: data.sp(14).clamp(13.0, 14.0),
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

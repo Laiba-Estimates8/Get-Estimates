@@ -74,5 +74,7 @@
 		<string>Photo library access is needed to upload room images for visualization.</string>
 		<key>NSFaceIDUsageDescription</key>
 		<string>Face ID is needed to securely enable Quick Sign-In.</string>
+		<key>NSUserNotificationsUsageDescription</key>
+		<string>Notifications help you stay updated on estimates and project activity.</string>
 	</dict>
 </plist>

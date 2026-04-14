@@ -486,6 +486,8 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                 child: HomeOwnerBottomNav(
                   data: data,
                   activeTab: HomeOwnerNavTab.profile,
+                  onTabSelected: (i) =>
+                      HomeOwnerBottomNav.navigateToDashboardTab(context, i),
                 ),
               ),
           ],

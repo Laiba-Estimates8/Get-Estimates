@@ -1,13 +1,25 @@
 import 'package:flutter/material.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/l10n/app_localizations.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
-class OnboardingPageThree extends StatelessWidget {
+class OnboardingPageThree extends StatefulWidget {
   const OnboardingPageThree({super.key});
 
+  @override
+  State<OnboardingPageThree> createState() => _OnboardingPageThreeState();
+}
+
+class _OnboardingPageThreeState extends State<OnboardingPageThree> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+
+  @override
+  void initState() {
+    super.initState();
+    debugPrint('[STARTUP_FLOW] OnboardingPageThree.initState');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -60,6 +72,10 @@ class OnboardingPageThree extends StatelessWidget {
                 height: data.sy(32),
                 child: TextButton(
                   onPressed: () {
+                    debugPrint(
+                      '[STARTUP_FLOW] OnboardingPageThree GoBack -> '
+                      'pushReplacementNamed(${AppRouter.onboardingTwo})',
+                    );
                     Navigator.of(
                       context,
                     ).pushReplacementNamed(AppRouter.onboardingTwo);
@@ -144,7 +160,16 @@ class OnboardingPageThree extends StatelessWidget {
                 width: data.sx(311),
                 height: data.sy(50),
                 child: ElevatedButton(
-                  onPressed: () {
+                  onPressed: () async {
+                    debugPrint(
+                      '[STARTUP_FLOW] OnboardingPageThree GetStarted -> '
+                      'setHasSeenOnboarding(true) then '
+                      'pushReplacementNamed(${AppRouter.loginSignupOne})',
+                    );
+                    await LocalStorageService.instance.setHasSeenOnboarding(
+                      true,
+                    );
+                    if (!context.mounted) return;
                     Navigator.of(
                       context,
                     ).pushReplacementNamed(AppRouter.loginSignupOne);

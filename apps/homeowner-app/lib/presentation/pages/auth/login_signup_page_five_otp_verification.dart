@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/phone_signup_profile_sync.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -190,6 +191,8 @@ class _LoginSignupPageFiveOtpVerificationState
       if (_isResetFlow) {
         Navigator.of(context).pushReplacementNamed(AppRouter.changePassword);
       } else {
+        await LocalStorageService.instance.setIsLoggedIn(true);
+        if (!mounted) return;
         Navigator.of(context).pushReplacementNamed(AppRouter.homeOwnerInterface);
       }
     } on FirebaseAuthException catch (e) {
@@ -235,6 +238,8 @@ class _LoginSignupPageFiveOtpVerificationState
                 AppRouter.changePassword,
               );
             } else {
+              await LocalStorageService.instance.setIsLoggedIn(true);
+              if (!mounted) return;
               Navigator.of(context).pushReplacementNamed(
                 AppRouter.homeOwnerInterface,
               );

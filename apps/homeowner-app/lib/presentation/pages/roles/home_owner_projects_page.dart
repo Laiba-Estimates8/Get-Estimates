@@ -1,7 +1,7 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
@@ -177,15 +177,6 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                 ],
               ),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: HomeOwnerBottomNav(
-                data: data,
-                activeTab: HomeOwnerNavTab.projects,
-              ),
-            ),
           ],
         );
       },
@@ -201,6 +192,11 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
             onTap: () {
               if (Navigator.of(context).canPop()) {
                 Navigator.of(context).pop();
+                return;
+              }
+              final shell = tryReadHomeOwnerDashboardShellHost(context);
+              if (shell != null) {
+                shell.selectHomeOwnerMainTab(0);
                 return;
               }
               Navigator.of(

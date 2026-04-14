@@ -165,6 +165,8 @@ class _HomeOwnerWindowEstimateSummaryPageState
                     ? HomeOwnerNavTab.estimates
                     : HomeOwnerNavTab.home,
                 disableActiveState: !widget.managementMode,
+                onTabSelected: (i) =>
+                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
             ),
           ],

@@ -255,6 +255,8 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
                 disableActiveState: true,
+                onTabSelected: (i) =>
+                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
             ),
           ],

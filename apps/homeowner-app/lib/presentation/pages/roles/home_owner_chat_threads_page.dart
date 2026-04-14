@@ -261,6 +261,8 @@ class HomeOwnerChatThreadsPage extends StatelessWidget {
                   data: data,
                   activeTab: HomeOwnerNavTab.home,
                   disableActiveState: true,
+                  onTabSelected: (i) =>
+                      HomeOwnerBottomNav.navigateToDashboardTab(context, i),
                 ),
               ),
             ],

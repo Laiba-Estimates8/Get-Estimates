@@ -207,6 +207,8 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
               child: HomeOwnerBottomNav(
                 data: data,
                 activeTab: HomeOwnerNavTab.profile,
+                onTabSelected: (i) =>
+                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
             ),
           ],

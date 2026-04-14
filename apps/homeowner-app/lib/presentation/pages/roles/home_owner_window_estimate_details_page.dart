@@ -4,6 +4,7 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/home_owner/aluminum_company_options.dart';
 import 'package:app/core/home_owner/upvc_material_origin_options.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/presentation/widgets/feet_text_input.dart';
 import 'package:flutter/material.dart';
@@ -1266,21 +1267,8 @@ class _HomeOwnerWindowEstimateDetailsPageState
         ? _missingForDraftPartialPop(_windowDrafts[_selectedWindowIndex])
             .isEmpty
         : _allWindowsComplete();
-    return Container(
-      height: data.homeOwnerBottomNavOuterHeight,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(data.sr(16)),
-          topRight: Radius.circular(data.sr(16)),
-        ),
-        boxShadow: const [BoxShadow(color: Color(0x266E6BE8), blurRadius: 15)],
-      ),
-      padding: EdgeInsets.only(
-        left: data.sx(25),
-        right: data.sx(12),
-        bottom: data.pinnedChromeBottomInset,
-      ),
+    return HomeOwnerProgressChromeFooter(
+      data: data,
       child: Row(
         children: [
           _ProgressStepper(data: data, activeStep: 1),

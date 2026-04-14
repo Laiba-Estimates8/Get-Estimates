@@ -3,11 +3,13 @@ import 'dart:math' as math;
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/auth/social_auth_service.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 class LoginSignupPageOne extends StatefulWidget {
   const LoginSignupPageOne({super.key});
@@ -18,6 +20,31 @@ class LoginSignupPageOne extends StatefulWidget {
 
 class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
   bool _isSocialLoading = false;
+
+  @override
+  void initState() {
+    super.initState();
+    debugPrint(
+      "[STARTUP_FLOW] LoginSignupPageOne (Let's get started) initState",
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _requestNotificationPermission();
+    });
+  }
+
+  Future<void> _requestNotificationPermission() async {
+    try {
+      final status = await Permission.notification.request();
+      debugPrint(
+        '[STARTUP_FLOW] LoginSignupPageOne Permission.notification.request -> $status',
+      );
+    } catch (e, st) {
+      debugPrint(
+        '[STARTUP_FLOW] LoginSignupPageOne notification permission error: $e',
+      );
+      debugPrintStack(stackTrace: st);
+    }
+  }
 
   Future<void> _handleSocialSignIn(SocialAuthProvider provider) async {
     if (_isSocialLoading) return;
@@ -39,6 +66,8 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
         );
       } else {
         // Returning user — go straight to home
+        await LocalStorageService.instance.setIsLoggedIn(true);
+        if (!mounted) return;
         Navigator.of(
           context,
         ).pushReplacementNamed(AppRouter.homeOwnerInterface);
@@ -213,6 +242,10 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                                   color: Colors.transparent,
                                   child: InkWell(
                                     onTap: () {
+                                      debugPrint(
+                                        '[STARTUP_FLOW] LoginSignupPageOne Sign Up -> '
+                                        'pushReplacementNamed(${AppRouter.loginSignupThreeSignUpForm})',
+                                      );
                                       SignUpFlow.instance.setRole(
                                         UserRole.homeOwner,
                                       );
@@ -246,6 +279,10 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                               height: data.sy(50).clamp(44.0, 50.0),
                               child: OutlinedButton(
                                 onPressed: () {
+                                  debugPrint(
+                                    '[STARTUP_FLOW] LoginSignupPageOne Sign In -> '
+                                    'pushReplacementNamed(${AppRouter.loginSignupSixSignIn})',
+                                  );
                                   Navigator.of(context).pushReplacementNamed(
                                     AppRouter.loginSignupSixSignIn,
                                   );
