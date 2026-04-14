@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
@@ -1240,8 +1241,8 @@ class _HomeOwnerInspirationGalleryPageState
     final windowPanelCountArg =
         RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
     final homeownerEstimateName = RouteArgs.string(args, 'estimateName');
-    final homeownerFolderIconCodePoint =
-        RouteArgs.intValue(args, 'folderIconCodePoint');
+    final homeownerFolderIconId =
+        EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
     final selectedWindowIndexForGallery =
         RouteArgs.intValue(args, 'selectedWindowIndex') ?? 0;
     final isWindowEstimateFlow =
@@ -1381,7 +1382,6 @@ class _HomeOwnerInspirationGalleryPageState
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         final responsiveNavSpacer = data.height * 0.28;
         return ListenableBuilder(
           listenable: DesignWishlist.instance.savedDesignsListenable,
@@ -1394,7 +1394,9 @@ class _HomeOwnerInspirationGalleryPageState
                 0,
                 data.sy(59),
                 0,
-                bottomNavHeight + data.sy(20) + responsiveNavSpacer,
+                data.homeOwnerBottomNavOuterHeight +
+                    data.sy(20) +
+                    responsiveNavSpacer,
               ),
               child: Column(
                 children: [
@@ -1620,11 +1622,23 @@ class _HomeOwnerInspirationGalleryPageState
                                             .isNotEmpty)
                                       'homeownerEstimateName':
                                           homeownerEstimateName.trim(),
-                                    if (homeownerFolderIconCodePoint != null)
-                                      'folderIconCodePoint':
-                                          homeownerFolderIconCodePoint,
+                                    'folderIconId': homeownerFolderIconId,
                                     'selectedWindowIndex':
                                         selectedWindowIndexForGallery,
+                                    if (isAluminumPanelFlow) ...{
+                                      'panelCount':
+                                          RouteArgs.intValue(args, 'panelCount') ??
+                                              1,
+                                      'selectedPanelIndex':
+                                          RouteArgs.intValue(
+                                                args,
+                                                'selectedPanelIndex',
+                                              ) ??
+                                              0,
+                                      'panelDrafts': args['panelDrafts'],
+                                      'length': RouteArgs.string(args, 'length') ?? '',
+                                      'height': RouteArgs.string(args, 'height') ?? '',
+                                    },
                                   },
                                 ),
                             onToggleLike: (item) {
@@ -1682,11 +1696,23 @@ class _HomeOwnerInspirationGalleryPageState
                                             .isNotEmpty)
                                       'homeownerEstimateName':
                                           homeownerEstimateName.trim(),
-                                    if (homeownerFolderIconCodePoint != null)
-                                      'folderIconCodePoint':
-                                          homeownerFolderIconCodePoint,
+                                    'folderIconId': homeownerFolderIconId,
                                     'selectedWindowIndex':
                                         selectedWindowIndexForGallery,
+                                    if (isAluminumPanelFlow) ...{
+                                      'panelCount':
+                                          RouteArgs.intValue(args, 'panelCount') ??
+                                              1,
+                                      'selectedPanelIndex':
+                                          RouteArgs.intValue(
+                                                args,
+                                                'selectedPanelIndex',
+                                              ) ??
+                                              0,
+                                      'panelDrafts': args['panelDrafts'],
+                                      'length': RouteArgs.string(args, 'length') ?? '',
+                                      'height': RouteArgs.string(args, 'height') ?? '',
+                                    },
                                   },
                                 ),
                             onToggleLike: (item) {
@@ -1733,8 +1759,9 @@ class _HomeOwnerInspirationGalleryPageState
               child: HomeOwnerBottomNav(
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
-                includeBottomInset: false,
                 disableActiveState: true,
+                onTabSelected: (i) =>
+                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
             ),
               ],

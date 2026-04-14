@@ -1,4 +1,5 @@
-/// Glass color names for aluminum when thickness is 6mm (matches Windows flow).
+/// Glass color names for aluminum / UPVC when thickness is 6mm (single glaze).
+/// Matches [HomeOwnerWindowEstimateDetailsPage] aluminum 6mm palette.
 const kAluminumGlassColors6mm = <String>[
   'Clear',
   'Brown',

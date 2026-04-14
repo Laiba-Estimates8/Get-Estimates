@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/saved_estimate_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -11,22 +12,13 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 class HomeOwnerEstimatesPage extends StatefulWidget {
-  const HomeOwnerEstimatesPage({super.key});
+  const HomeOwnerEstimatesPage({super.key, this.highlightEstimateId});
+
+  /// Firestore doc id, `designId`, or `{uid}_{designId}` from notification routing.
+  final String? highlightEstimateId;
 
   @override
   State<HomeOwnerEstimatesPage> createState() => _HomeOwnerEstimatesPageState();
-}
-
-IconData _estimateListIconFromCodePoint(int? codePoint) {
-  final c = codePoint ?? Icons.folder_rounded.codePoint;
-  return IconData(c, fontFamily: 'MaterialIcons');
-}
-
-IconData _estimateListIconFromFirestoreDoc(Map<String, dynamic> d) {
-  final raw = d['folderIconCodePoint'];
-  if (raw is int) return _estimateListIconFromCodePoint(raw);
-  if (raw is num) return _estimateListIconFromCodePoint(raw.toInt());
-  return Icons.folder_rounded;
 }
 
 Map<String, dynamic> _savedEstimateEntryToDetailDoc(SavedEstimateEntry e) {
@@ -42,8 +34,8 @@ Map<String, dynamic> _savedEstimateEntryToDetailDoc(SavedEstimateEntry e) {
       'heightText': e.heightText ?? '0',
       'pillarOption': e.pillarOption ?? 'Without MS Pillar',
       'designId': e.designId,
-      if (e.folderIconCodePoint != null)
-        'folderIconCodePoint': e.folderIconCodePoint,
+      'folderIconId':
+          e.folderIconId ?? EstimateFolderIcons.defaultId,
       if (e.previewImageAsset != null && e.previewImageAsset!.trim().isNotEmpty)
         'previewImageAsset': e.previewImageAsset,
       if (e.productId != null && e.productId!.trim().isNotEmpty)
@@ -58,8 +50,7 @@ Map<String, dynamic> _savedEstimateEntryToDetailDoc(SavedEstimateEntry e) {
     'lengthText': e.lengthText ?? '0',
     'heightText': e.heightText ?? '0',
     'designId': e.designId,
-    if (e.folderIconCodePoint != null)
-      'folderIconCodePoint': e.folderIconCodePoint,
+    'folderIconId': e.folderIconId ?? EstimateFolderIcons.defaultId,
     if (e.previewImageAsset != null && e.previewImageAsset!.trim().isNotEmpty)
       'previewImageAsset': e.previewImageAsset,
     if (e.productId != null && e.productId!.trim().isNotEmpty)
@@ -74,11 +65,68 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
 
+  final ScrollController _estimatesScrollController = ScrollController();
+  int? _pulseRowIndex;
+  String? _scheduledHighlightScrollFor;
+
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
   void _onWishlistChanged() {
     if (mounted) setState(() {});
+  }
+
+  bool _rowMatchesHighlight(
+    String highlightRaw,
+    String designId,
+    String? firestoreDocId,
+    String? uid,
+  ) {
+    final h = highlightRaw.trim();
+    if (h.isEmpty) return false;
+    if (firestoreDocId != null && firestoreDocId == h) return true;
+    if (designId == h) return true;
+    if (uid != null && '${uid}_$designId' == h) return true;
+    return false;
+  }
+
+  void _scheduleHighlightScrollForList({
+    required ResponsivePageData data,
+    required int matchingIndex,
+    required int itemCount,
+    required String highlightKey,
+  }) {
+    if (matchingIndex < 0 || itemCount <= 0) return;
+    if (_scheduledHighlightScrollFor == highlightKey) return;
+    _scheduledHighlightScrollFor = highlightKey;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      void scrollAndPulse() {
+        if (!_estimatesScrollController.hasClients) return;
+        final sep = data.sy(12);
+        final itemExtent = data.sy(92).clamp(82.0, 108.0) + sep;
+        final clampedIndex = matchingIndex.clamp(0, itemCount - 1);
+        final target = (clampedIndex * itemExtent).clamp(
+          0.0,
+          _estimatesScrollController.position.maxScrollExtent,
+        );
+        _estimatesScrollController.animateTo(
+          target,
+          duration: const Duration(milliseconds: 420),
+          curve: Curves.easeOutCubic,
+        );
+        setState(() => _pulseRowIndex = clampedIndex);
+      }
+
+      if (_estimatesScrollController.hasClients) {
+        scrollAndPulse();
+      } else {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) scrollAndPulse();
+        });
+      }
+    });
   }
 
   @override
@@ -91,11 +139,21 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
   }
 
   @override
+  void didUpdateWidget(covariant HomeOwnerEstimatesPage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.highlightEstimateId != oldWidget.highlightEstimateId) {
+      _scheduledHighlightScrollFor = null;
+      _pulseRowIndex = null;
+    }
+  }
+
+  @override
   void dispose() {
     DesignWishlist.instance.savedDesignsListenable.removeListener(
       _onWishlistChanged,
     );
     _searchController.dispose();
+    _estimatesScrollController.dispose();
     super.dispose();
   }
 
@@ -299,7 +357,30 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                             : 'No matching results',
                                       );
                                     }
+                                    final highlightRaw =
+                                        widget.highlightEstimateId?.trim();
+                                    if (highlightRaw != null &&
+                                        highlightRaw.isNotEmpty) {
+                                      final idx = filtered.indexWhere(
+                                        (e) => _rowMatchesHighlight(
+                                          highlightRaw,
+                                          e.designId,
+                                          null,
+                                          null,
+                                        ),
+                                      );
+                                      if (idx >= 0) {
+                                        _scheduleHighlightScrollForList(
+                                          data: data,
+                                          matchingIndex: idx,
+                                          itemCount: filtered.length,
+                                          highlightKey:
+                                              '${highlightRaw}_offline',
+                                        );
+                                      }
+                                    }
                                     return ListView.separated(
+                                      controller: _estimatesScrollController,
                                       physics: const ClampingScrollPhysics(),
                                       padding: EdgeInsets.fromLTRB(
                                         data.sx(16),
@@ -316,26 +397,28 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                             _savedEstimateEntryToDetailDoc(e);
                                         return _EstimateCard(
                                           data: data,
+                                          shouldPulseHighlight:
+                                              _pulseRowIndex == index,
                                           item: _EstimateData(
                                             designId: e.designId,
                                             title: e.title,
                                             dateText: e.dateText,
-                                            icon: _estimateListIconFromCodePoint(
-                                              e.folderIconCodePoint,
+                                            icon: EstimateFolderIcons.iconForId(
+                                              e.folderIconId,
                                             ),
                                           ),
-                                        onView: () => Navigator.of(
-                                          context,
-                                        ).pushNamed(
-                                          savedEstimateDetailRoute(doc),
-                                          arguments: {
-                                            ...savedEstimateDetailArguments(
-                                              doc,
-                                            ),
-                                            'viewingSavedEstimate': true,
-                                          },
-                                        ),
-                                      );
+                                          onView: () => Navigator.of(
+                                            context,
+                                          ).pushNamed(
+                                            savedEstimateDetailRoute(doc),
+                                            arguments: {
+                                              ...savedEstimateDetailArguments(
+                                                doc,
+                                              ),
+                                              'viewingSavedEstimate': true,
+                                            },
+                                          ),
+                                        );
                                       },
                                     );
                                   },
@@ -386,7 +469,36 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                     );
                                   }
 
+                                  final highlightRaw =
+                                      widget.highlightEstimateId?.trim();
+                                  if (highlightRaw != null &&
+                                      highlightRaw.isNotEmpty) {
+                                    final idx = filtered.indexWhere((doc) {
+                                      final d = doc.data()
+                                          as Map<String, dynamic>;
+                                      final designId =
+                                          (d['designId'] ?? doc.id)
+                                              .toString();
+                                      return _rowMatchesHighlight(
+                                        highlightRaw,
+                                        designId,
+                                        doc.id,
+                                        uid,
+                                      );
+                                    });
+                                    if (idx >= 0) {
+                                      _scheduleHighlightScrollForList(
+                                        data: data,
+                                        matchingIndex: idx,
+                                        itemCount: filtered.length,
+                                        highlightKey:
+                                            '${highlightRaw}_$uid',
+                                      );
+                                    }
+                                  }
+
                                   return ListView.separated(
+                                    controller: _estimatesScrollController,
                                     physics: const ClampingScrollPhysics(),
                                     padding: EdgeInsets.fromLTRB(
                                       data.sx(16),
@@ -407,14 +519,17 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                           formatSavedEstimateListDate(ts);
                                       return _EstimateCard(
                                         data: data,
+                                        shouldPulseHighlight:
+                                            _pulseRowIndex == index,
                                         item: _EstimateData(
                                           designId: d['designId']?.toString() ??
                                               doc.id,
                                           title: d['title']?.toString() ??
                                               'Estimate',
                                           dateText: date,
-                                          icon: _estimateListIconFromFirestoreDoc(
-                                            d,
+                                          icon: EstimateFolderIcons.iconForId(
+                                            EstimateFolderIcons
+                                                .resolvedIdFromFirestoreMap(d),
                                           ),
                                         ),
                                         onView: () => Navigator.of(
@@ -705,27 +820,123 @@ class _DesignCard extends StatelessWidget {
   }
 }
 
-class _EstimateCard extends StatelessWidget {
+class _EstimateCard extends StatefulWidget {
   const _EstimateCard({
     required this.data,
     required this.item,
     required this.onView,
+    this.shouldPulseHighlight = false,
   });
 
   final ResponsivePageData data;
   final _EstimateData item;
   final VoidCallback onView;
+  final bool shouldPulseHighlight;
+
+  @override
+  State<_EstimateCard> createState() => _EstimateCardState();
+}
+
+class _EstimateCardState extends State<_EstimateCard>
+    with SingleTickerProviderStateMixin {
+  AnimationController? _pulseController;
+  Animation<double>? _pulse;
+
+  static const _pulseDuration = Duration(milliseconds: 1800);
+
+  void _ensurePulseRunning() {
+    if (!widget.shouldPulseHighlight) return;
+    if (_pulseController != null) return;
+    _pulseController = AnimationController(
+      vsync: this,
+      duration: _pulseDuration,
+    );
+    _pulse = TweenSequence<double>([
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0, end: 1)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 25,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1, end: 0)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 25,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 0, end: 1)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 25,
+      ),
+      TweenSequenceItem(
+        tween: Tween<double>(begin: 1, end: 0)
+            .chain(CurveTween(curve: Curves.easeInOut)),
+        weight: 25,
+      ),
+    ]).animate(_pulseController!);
+    _pulseController!.forward();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _ensurePulseRunning();
+  }
+
+  @override
+  void didUpdateWidget(covariant _EstimateCard oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.shouldPulseHighlight && !oldWidget.shouldPulseHighlight) {
+      _ensurePulseRunning();
+    }
+  }
+
+  @override
+  void dispose() {
+    _pulseController?.dispose();
+    super.dispose();
+  }
+
+  List<BoxShadow> _pulseShadows(double t) {
+    const c = Color(0xFF2563EB);
+    final blur = 10.0 + 8.0 * t;
+    final spread = 1.0 + t;
+    final alpha = 0.12 + 0.28 * t;
+    return [
+      BoxShadow(
+        color: c.withValues(alpha: alpha),
+        blurRadius: blur,
+        spreadRadius: spread,
+        offset: const Offset(3, 3),
+      ),
+      BoxShadow(
+        color: c.withValues(alpha: alpha),
+        blurRadius: blur,
+        spreadRadius: spread,
+        offset: const Offset(-3, 3),
+      ),
+      BoxShadow(
+        color: c.withValues(alpha: alpha),
+        blurRadius: blur,
+        spreadRadius: spread,
+        offset: const Offset(3, -3),
+      ),
+      BoxShadow(
+        color: c.withValues(alpha: alpha),
+        blurRadius: blur,
+        spreadRadius: spread,
+        offset: const Offset(-3, -3),
+      ),
+    ];
+  }
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.all(data.sr(13)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(data.sr(14)),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-      ),
-      child: Row(
+    final data = widget.data;
+    final item = widget.item;
+    final c = _pulseController;
+
+    Widget cardBody() {
+      return Row(
         children: [
           Container(
             width: data.sr(48),
@@ -766,7 +977,7 @@ class _EstimateCard extends StatelessWidget {
             ),
           ),
           InkWell(
-            onTap: onView,
+            onTap: widget.onView,
             borderRadius: BorderRadius.circular(data.sr(8)),
             child: Container(
               height: data.sy(30).clamp(28.0, 32.0),
@@ -796,7 +1007,38 @@ class _EstimateCard extends StatelessWidget {
             ),
           ),
         ],
-      ),
+      );
+    }
+
+    if (c == null) {
+      return Container(
+        padding: EdgeInsets.all(data.sr(13)),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(data.sr(14)),
+          border: Border.all(color: const Color(0xFFE5E7EB)),
+        ),
+        child: cardBody(),
+      );
+    }
+
+    return AnimatedBuilder(
+      animation: c,
+      builder: (context, child) {
+        final t = _pulse?.value ?? 0.0;
+        final extra = t > 0 ? _pulseShadows(t) : const <BoxShadow>[];
+        return Container(
+          padding: EdgeInsets.all(data.sr(13)),
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(data.sr(14)),
+            border: Border.all(color: const Color(0xFFE5E7EB)),
+            boxShadow: extra,
+          ),
+          child: child,
+        );
+      },
+      child: cardBody(),
     );
   }
 }

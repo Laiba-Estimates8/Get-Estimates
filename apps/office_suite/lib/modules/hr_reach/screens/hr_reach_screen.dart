@@ -209,7 +209,7 @@ class _HrReachScreenState extends State<HrReachScreen>
   Future<void> _sendMedia() async {
     final thread = _selected;
     if (thread == null || _sending) return;
-    final pick = await FilePicker.platform.pickFiles(
+    final pick = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const [
         'jpg',

@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/aluminum_glass_color_options.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/home_owner/aluminum_company_options.dart';
 import 'package:app/core/home_owner/upvc_material_origin_options.dart';
@@ -65,7 +66,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
 
   bool _didInitializeFromArgs = false;
   String _flowEstimateName = '';
-  int? _flowFolderIconCodePoint;
+  String _flowFolderIconId = EstimateFolderIcons.defaultId;
 
   static const _upvcCompanyOptions = ['Yale', 'Rehau', 'Gealan', 'Veka'];
 
@@ -354,8 +355,8 @@ class _HomeOwnerWindowEstimateDetailsPageState
       if (en != null && en.trim().isNotEmpty) {
         _flowEstimateName = en.trim();
       }
-      _flowFolderIconCodePoint =
-          RouteArgs.intValue(args, 'folderIconCodePoint');
+      _flowFolderIconId =
+          EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
     }
     _incomingEstimatesSnapshot = incomingEstimates
         ?.map((row) => Map<String, dynamic>.from(row))
@@ -1338,8 +1339,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
                       'materialType': _selectedMaterial,
                       if (_flowEstimateName.isNotEmpty)
                         'estimateName': _flowEstimateName,
-                      if (_flowFolderIconCodePoint != null)
-                        'folderIconCodePoint': _flowFolderIconCodePoint,
+                      'folderIconId': _flowFolderIconId,
                     },
                   );
                 },

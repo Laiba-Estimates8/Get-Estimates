@@ -1,7 +1,15 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/aluminum_company_options.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
+import 'package:app/core/home_owner/upvc_material_origin_options.dart';
+import 'package:app/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
+import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
+/// Homeowner **Window estimate** entry: material + estimate name, then **Next** starts
+/// the per-window flow **Dims → Window style → Inspiration gallery → Summary** (each tab
+/// repeats that sequence when added).
 class HomeOwnerWindowEstimatePage extends StatefulWidget {
   const HomeOwnerWindowEstimatePage({super.key});
 
@@ -22,20 +30,34 @@ class _HomeOwnerWindowEstimatePageState
       'assets/images/window_estimate_aluminum.png';
   static const _upvcImageAsset = 'assets/images/window_estimate_upvc.png';
 
-  String _selectedMaterial = 'UPVC';
+  String? _selectedMaterial = 'Aluminum';
   int _windowCount = 1;
-  String _selectedOrigin = 'Belgium';
-  String _selectedCompany = 'Chawla';
-  IconData _selectedFolderIcon = Icons.folder_rounded;
+  String? _selectedOrigin;
+  String? _selectedCompany;
+  String _selectedFolderIconId = EstimateFolderIcons.defaultId;
   final GlobalKey _folderIconButtonKey = GlobalKey();
-  static const List<IconData> _folderIconOptions = [
-    Icons.folder_rounded,
-    Icons.folder_open_rounded,
-    Icons.delete_rounded,
-    Icons.apps_rounded,
-  ];
   final TextEditingController _estimateNameController = TextEditingController();
   bool _didPrecacheImages = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _estimateNameController.addListener(_onFormChanged);
+  }
+
+  void _onFormChanged() {
+    if (mounted) setState(() {});
+  }
+
+  @override
+  void reassemble() {
+    super.reassemble();
+    if (_selectedMaterial == 'UPVC' &&
+        _selectedOrigin != null &&
+        _selectedOrigin!.isNotEmpty) {
+      _selectedOrigin = normalizeUpvcMaterialOrigin(_selectedOrigin!);
+    }
+  }
 
   @override
   void didChangeDependencies() {
@@ -52,8 +74,24 @@ class _HomeOwnerWindowEstimatePageState
 
   @override
   void dispose() {
+    _estimateNameController.removeListener(_onFormChanged);
     _estimateNameController.dispose();
     super.dispose();
+  }
+
+  bool _canProceedToDetails() {
+    if (_selectedMaterial == null) return false;
+    if (_selectedMaterial == 'Aluminum' &&
+        (_selectedCompany == null || _selectedCompany!.trim().isEmpty)) {
+      return false;
+    }
+    if (_selectedMaterial == 'UPVC' &&
+        (_selectedOrigin == null || _selectedOrigin!.trim().isEmpty)) {
+      return false;
+    }
+    if (_windowCount < 1) return false;
+    if (_estimateNameController.text.trim().isEmpty) return false;
+    return true;
   }
 
   @override
@@ -64,7 +102,6 @@ class _HomeOwnerWindowEstimatePageState
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final footerHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           children: [
             Positioned.fill(
@@ -73,7 +110,7 @@ class _HomeOwnerWindowEstimatePageState
                   data.sx(16),
                   data.sy(59),
                   data.sx(16),
-                  footerHeight + data.sy(24),
+                  data.stackedHomeOwnerNavContentBottomPad,
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -149,10 +186,13 @@ class _HomeOwnerWindowEstimatePageState
   }
 
   Widget _buildMainCard(ResponsivePageData data) {
+    final hasMaterial = _selectedMaterial != null;
     final isAluminumSelected = _selectedMaterial == 'Aluminum';
-    final previewAsset = isAluminumSelected
-        ? _aluminumPreviewImageAsset
-        : _upvcPreviewImageAsset;
+    final previewAsset = !hasMaterial
+        ? _previewImageAsset
+        : isAluminumSelected
+            ? _aluminumPreviewImageAsset
+            : _upvcPreviewImageAsset;
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -196,19 +236,23 @@ class _HomeOwnerWindowEstimatePageState
                       color: const Color(0xFF4C8F70),
                     ),
                     SizedBox(width: data.sx(10)),
-                    Text(
-                      'Your Design Preview',
-                      style: TextStyle(
-                        color: const Color(0xFF4A5565),
-                        fontSize: data.sp(16).clamp(14.0, 16.0),
-                        fontWeight: FontWeight.w500,
+                    Expanded(
+                      child: Text(
+                        hasMaterial ? _selectedMaterial! : 'Material type',
+                        style: TextStyle(
+                          color: const Color(0xFF4A5565),
+                          fontSize: data.sp(16).clamp(14.0, 16.0),
+                          fontWeight: FontWeight.w500,
+                        ),
                       ),
                     ),
                   ],
                 ),
                 SizedBox(height: data.sy(6)),
                 Text(
-                  'You Choose UPVC Type',
+                  hasMaterial
+                      ? 'You Choose $_selectedMaterial Type'
+                      : 'Select Aluminum or UPVC below',
                   style: TextStyle(
                     color: const Color(0xFF4A5565),
                     fontSize: data.sp(12).clamp(11.0, 12.0),
@@ -217,7 +261,11 @@ class _HomeOwnerWindowEstimatePageState
                 ),
                 SizedBox(height: data.sy(2)),
                 Text(
-                  'This will be a design picture selected\nfrom inspiration gallery.',
+                  !hasMaterial
+                      ? 'Choose a material to see benefits and a sample preview.'
+                      : isAluminumSelected
+                          ? 'Aluminum window frames offer exceptional durability, slim modern aesthetics, and cost-effective performance for any home.'
+                          : 'uPVC window frames provide superior thermal insulation, excellent soundproofing, and zero maintenance for any home.',
                   style: TextStyle(
                     color: const Color(0xFF646464),
                     fontSize: data.sp(12).clamp(11.0, 12.0),
@@ -250,7 +298,10 @@ class _HomeOwnerWindowEstimatePageState
                   title: 'Aluminum',
                   imageAsset: _aluminumImageAsset,
                   selected: _selectedMaterial == 'Aluminum',
-                  onTap: () => setState(() => _selectedMaterial = 'Aluminum'),
+                  onTap: () => setState(() {
+                    _selectedMaterial = 'Aluminum';
+                    _selectedCompany = null;
+                  }),
                 ),
               ),
               SizedBox(width: data.sx(16)),
@@ -260,77 +311,88 @@ class _HomeOwnerWindowEstimatePageState
                   title: 'UPVC',
                   imageAsset: _upvcImageAsset,
                   selected: _selectedMaterial == 'UPVC',
-                  onTap: () => setState(() => _selectedMaterial = 'UPVC'),
+                  onTap: () => setState(() {
+                    _selectedMaterial = 'UPVC';
+                    _selectedOrigin = null;
+                  }),
                 ),
               ),
             ],
           ),
-          SizedBox(height: data.sy(16)),
-          Text(
-            isAluminumSelected ? 'Company' : 'Select Material Origin',
-            style: TextStyle(
-              color: const Color(0xFF1F1F39),
-              fontSize: data.sp(12).clamp(11.0, 12.0),
-              fontWeight: FontWeight.w600,
+          if (hasMaterial) ...[
+            SizedBox(height: data.sy(16)),
+            Text(
+              isAluminumSelected ? 'Company' : 'Select Material Origin',
+              style: TextStyle(
+                color: const Color(0xFF1F1F39),
+                fontSize: data.sp(12).clamp(11.0, 12.0),
+                fontWeight: FontWeight.w600,
+              ),
             ),
-          ),
-          SizedBox(height: data.sy(4)),
-          DropdownButtonFormField<String>(
-            initialValue: isAluminumSelected
-                ? _selectedCompany
-                : _selectedOrigin,
-            isDense: true,
-            menuMaxHeight: data.sy(240).clamp(180.0, 260.0),
-            borderRadius: BorderRadius.circular(data.sr(12)),
-            dropdownColor: Colors.white,
-            icon: Icon(
-              Icons.keyboard_arrow_down_rounded,
-              color: const Color(0xFF0A0A0A),
-              size: data.sr(18),
-            ),
-            style: TextStyle(
-              color: const Color(0xFF646464),
-              fontSize: data.sp(14).clamp(13.0, 14.0),
-              fontWeight: FontWeight.w400,
-            ),
-            decoration: InputDecoration(
+            SizedBox(height: data.sy(4)),
+            DropdownButtonFormField<String>(
+              value: isAluminumSelected ? _selectedCompany : _selectedOrigin,
               isDense: true,
-              contentPadding: EdgeInsets.only(
-                top: data.sy(10),
-                bottom: data.sy(8),
+              menuMaxHeight: data.sy(240).clamp(180.0, 260.0),
+              borderRadius: BorderRadius.circular(data.sr(12)),
+              dropdownColor: Colors.white,
+              hint: Text(
+                isAluminumSelected
+                    ? 'Select company'
+                    : 'Select material origin',
+                style: TextStyle(
+                  color: const Color(0xFF9CA3AF),
+                  fontSize: data.sp(14).clamp(13.0, 14.0),
+                ),
               ),
-              border: const UnderlineInputBorder(
-                borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+              icon: Icon(
+                Icons.keyboard_arrow_down_rounded,
+                color: const Color(0xFF0A0A0A),
+                size: data.sr(18),
               ),
-              enabledBorder: const UnderlineInputBorder(
-                borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+              style: TextStyle(
+                color: const Color(0xFF646464),
+                fontSize: data.sp(14).clamp(13.0, 14.0),
+                fontWeight: FontWeight.w400,
               ),
-              focusedBorder: const UnderlineInputBorder(
-                borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+              decoration: InputDecoration(
+                isDense: true,
+                contentPadding: EdgeInsets.only(
+                  top: data.sy(10),
+                  bottom: data.sy(8),
+                ),
+                border: const UnderlineInputBorder(
+                  borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+                ),
+                enabledBorder: const UnderlineInputBorder(
+                  borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+                ),
+                focusedBorder: const UnderlineInputBorder(
+                  borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+                ),
               ),
+              items: (isAluminumSelected
+                      ? kAluminumCompanyOptions
+                      : kUpvcMaterialOriginOptions)
+                  .map(
+                    (entry) => DropdownMenuItem<String>(
+                      value: entry,
+                      child: Text(entry),
+                    ),
+                  )
+                  .toList(),
+              onChanged: (value) {
+                if (value == null) return;
+                setState(() {
+                  if (isAluminumSelected) {
+                    _selectedCompany = value;
+                  } else {
+                    _selectedOrigin = normalizeUpvcMaterialOrigin(value);
+                  }
+                });
+              },
             ),
-            items:
-                (isAluminumSelected
-                        ? const ['Chawla', 'Prime', 'Alco']
-                        : const ['Belgium', 'Germany', 'Turkey', 'India'])
-                    .map(
-                      (entry) => DropdownMenuItem<String>(
-                        value: entry,
-                        child: Text(entry),
-                      ),
-                    )
-                    .toList(),
-            onChanged: (value) {
-              if (value == null) return;
-              setState(() {
-                if (isAluminumSelected) {
-                  _selectedCompany = value;
-                } else {
-                  _selectedOrigin = value;
-                }
-              });
-            },
-          ),
+          ],
           SizedBox(height: data.sy(16)),
           Text(
             'Number of windows',
@@ -445,21 +507,9 @@ class _HomeOwnerWindowEstimatePageState
   Widget _buildFooter(ResponsivePageData data) {
     final buttonWidth = data.sx(155).clamp(140.0, 155.0);
     final buttonHeight = data.sy(46).clamp(42.0, 46.0);
-    return Container(
-      height: data.homeOwnerBottomNavOuterHeight,
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(16),
-          topRight: Radius.circular(16),
-        ),
-        boxShadow: [BoxShadow(color: Color(0x266E6BE8), blurRadius: 15)],
-      ),
-      padding: EdgeInsets.only(
-        left: data.sx(25),
-        right: data.sx(12),
-        bottom: data.pinnedChromeBottomInset,
-      ),
+    final canProceed = _canProceedToDetails();
+    return HomeOwnerProgressChromeFooter(
+      data: data,
       child: Row(
         children: [
           _ProgressStepper(data: data, activeStep: 0),
@@ -469,27 +519,41 @@ class _HomeOwnerWindowEstimatePageState
             height: buttonHeight,
             child: DecoratedBox(
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
-                ),
+                gradient: canProceed
+                    ? const LinearGradient(
+                        colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+                      )
+                    : null,
+                color: canProceed ? null : const Color(0xFFE5E7EB),
                 borderRadius: BorderRadius.circular(data.sr(12)),
               ),
               child: InkWell(
                 borderRadius: BorderRadius.circular(data.sr(12)),
-                onTap: () {
-                  Navigator.of(context).pushNamed(
-                    AppRouter.homeOwnerWindowEstimateDetails,
-                    arguments: {
-                      'windowCount': _windowCount,
-                      'materialType': _selectedMaterial,
-                    },
-                  );
-                },
+                onTap: canProceed
+                    ? () {
+                        final mat = _selectedMaterial!;
+                        Navigator.of(context).pushNamed(
+                          AppRouter.homeOwnerWindowEstimateDetails,
+                          arguments: {
+                            'windowCount': _windowCount,
+                            'materialType': mat,
+                            if (mat == 'Aluminum') 'company': _selectedCompany!,
+                            if (mat == 'UPVC')
+                              'materialOrigin': _selectedOrigin!,
+                            'estimateName':
+                                _estimateNameController.text.trim(),
+                            'folderIconId': _selectedFolderIconId,
+                          },
+                        );
+                      }
+                    : null,
                 child: Center(
                   child: Text(
                     'Next',
                     style: TextStyle(
-                      color: Colors.white,
+                      color: canProceed
+                          ? Colors.white
+                          : const Color(0xFF9CA3AF),
                       fontSize: data.sp(14).clamp(13.0, 14.0),
                       fontWeight: FontWeight.w600,
                     ),
@@ -504,131 +568,12 @@ class _HomeOwnerWindowEstimatePageState
   }
 
   Future<void> _showFolderIconMenu(ResponsivePageData data) async {
-    final buttonContext = _folderIconButtonKey.currentContext;
-    if (buttonContext == null) return;
-
-    final buttonRenderObject = buttonContext.findRenderObject();
-    final overlayRenderObject = Overlay.of(context).context.findRenderObject();
-    if (buttonRenderObject is! RenderBox || overlayRenderObject is! RenderBox) {
-      return;
-    }
-    final buttonRenderBox = buttonRenderObject;
-    final overlayRenderBox = overlayRenderObject;
-
-    final buttonOffset = buttonRenderBox.localToGlobal(
-      Offset.zero,
-      ancestor: overlayRenderBox,
-    );
-    final buttonRect = buttonOffset & buttonRenderBox.size;
-
-    final menuWidth = data.sx(96).clamp(88.0, 108.0);
-    final menuHeight = data.sy(120).clamp(110.0, 132.0);
-    final menuGap = data.sy(8).clamp(6.0, 10.0);
-    final overlayWidth = overlayRenderBox.size.width;
-    final menuLeft = buttonRect.left.clamp(
-      data.sx(8),
-      (overlayWidth - menuWidth - data.sx(8)).clamp(data.sx(8), overlayWidth),
-    );
-    final preferredTop = buttonRect.top - menuHeight - menuGap;
-    final menuTop = preferredTop < data.sy(8)
-        ? buttonRect.bottom + menuGap
-        : preferredTop;
-
-    await showGeneralDialog<void>(
+    await showEstimateFolderIconAnchorMenu(
       context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Folder Icon Picker',
-      barrierColor: Colors.transparent,
-      transitionDuration: const Duration(milliseconds: 180),
-      pageBuilder: (dialogContext, animation, secondaryAnimation) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-        );
-        return Material(
-          type: MaterialType.transparency,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => Navigator.of(dialogContext).pop(),
-                  child: const SizedBox.expand(),
-                ),
-              ),
-              Positioned(
-                left: menuLeft,
-                top: menuTop,
-                child: FadeTransition(
-                  opacity: curved,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0, 0.08),
-                      end: Offset.zero,
-                    ).animate(curved),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: Container(
-                        width: menuWidth,
-                        height: menuHeight,
-                        padding: EdgeInsets.all(data.sx(10)),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(data.sr(12)),
-                          border: Border.all(color: const Color(0xFFE5E7EB)),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x22000000),
-                              blurRadius: 12,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: GridView.builder(
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: _folderIconOptions.length,
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                crossAxisSpacing: data.sx(6),
-                                mainAxisSpacing: data.sy(6),
-                              ),
-                          itemBuilder: (context, index) {
-                            final icon = _folderIconOptions[index];
-                            final selected = icon == _selectedFolderIcon;
-                            return InkWell(
-                              borderRadius: BorderRadius.circular(data.sr(8)),
-                              onTap: () {
-                                setState(() => _selectedFolderIcon = icon);
-                                Navigator.of(dialogContext).pop();
-                              },
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: selected
-                                      ? const Color(0xFFE8EEEB)
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(
-                                    data.sr(8),
-                                  ),
-                                ),
-                                child: Icon(
-                                  icon,
-                                  size: data.sr(20),
-                                  color: const Color(0xFF4C8F70),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+      data: data,
+      anchorKey: _folderIconButtonKey,
+      selectedId: _selectedFolderIconId,
+      onSelected: (id) => setState(() => _selectedFolderIconId = id),
     );
   }
 
@@ -646,7 +591,7 @@ class _HomeOwnerWindowEstimatePageState
           borderRadius: BorderRadius.circular(data.sr(10)),
         ),
         child: Icon(
-          _selectedFolderIcon,
+          EstimateFolderIcons.iconForId(_selectedFolderIconId),
           color: const Color(0xFF4C8F70),
           size: data.sr(24),
         ),
@@ -681,7 +626,10 @@ class _MaterialCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: selected ? const Color(0xFFF0F5F3) : Colors.transparent,
           borderRadius: BorderRadius.circular(data.sr(14)),
-          border: Border.all(color: const Color(0xFFD7D7D7)),
+          border: Border.all(
+            color: selected ? const Color(0xFF4C8F70) : const Color(0xFFD7D7D7),
+            width: selected ? 2 : 1,
+          ),
         ),
         child: Column(
           children: [

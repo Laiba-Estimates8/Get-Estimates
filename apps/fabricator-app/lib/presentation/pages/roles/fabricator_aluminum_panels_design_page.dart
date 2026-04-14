@@ -1,4 +1,6 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
+import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -36,10 +38,27 @@ class _FabricatorAluminumPanelsDesignPageState
     extends State<FabricatorAluminumPanelsDesignPage> {
   bool _isDesignButtonSelected = false;
   bool _didPrecacheGallery = false;
+  bool _didReadRouteArgs = false;
+  String _folderIconId = EstimateFolderIcons.defaultId;
+  int _panelCount = 1;
+  int _selectedPanelIndex = 0;
+  String _lengthText = '';
+  String _heightText = '';
+  String _estimateName = '';
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_didReadRouteArgs) {
+      _didReadRouteArgs = true;
+      final args = RouteArgs.fromContext(context);
+      _folderIconId = EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
+      _panelCount = RouteArgs.intValue(args, 'panelCount') ?? 1;
+      _selectedPanelIndex = RouteArgs.intValue(args, 'selectedPanelIndex') ?? 0;
+      _lengthText = RouteArgs.string(args, 'length') ?? '';
+      _heightText = RouteArgs.string(args, 'height') ?? '';
+      _estimateName = RouteArgs.string(args, 'estimateName') ?? '';
+    }
     if (_didPrecacheGallery) return;
     _didPrecacheGallery = true;
     for (final row in FabricatorAluminumPanelsDesignPage._galleryRows) {
@@ -326,10 +345,16 @@ class _FabricatorAluminumPanelsDesignPageState
                   onTap: _isDesignButtonSelected
                       ? () => Navigator.of(context).pushNamed(
                           AppRouter.fabricatorInspirationGallery,
-                          arguments: const {
+                          arguments: <String, dynamic>{
                             'flowKind': 'aluminumPanel',
                             'flowLabel': 'Aluminum Panel',
                             'materialType': 'Aluminum',
+                            'panelCount': _panelCount,
+                            'selectedPanelIndex': _selectedPanelIndex,
+                            'length': _lengthText,
+                            'height': _heightText,
+                            if (_estimateName.isNotEmpty) 'estimateName': _estimateName,
+                            'folderIconId': _folderIconId,
                           },
                         )
                       : null,

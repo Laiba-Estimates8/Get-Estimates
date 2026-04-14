@@ -35,6 +35,15 @@ class RouteArgs {
     return null;
   }
 
+  static double? doubleValue(Map<String, dynamic> args, String key) {
+    final value = args[key];
+    if (value is double) return value;
+    if (value is int) return value.toDouble();
+    if (value is num) return value.toDouble();
+    if (value is String) return double.tryParse(value);
+    return null;
+  }
+
   static bool? boolValue(Map<String, dynamic> args, String key) {
     final value = args[key];
     return value is bool ? value : null;

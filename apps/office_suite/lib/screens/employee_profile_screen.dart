@@ -175,8 +175,8 @@ class _ProfileTabState extends State<_ProfileTab> {
   }
 
   Future<void> _uploadPhoto() async {
-    final result = await FilePicker.platform
-        .pickFiles(type: FileType.image, withData: true);
+    final result = await FilePicker.pickFiles(
+        type: FileType.image, withData: true);
     if (result == null ||
         result.files.isEmpty ||
         result.files.first.bytes == null) {

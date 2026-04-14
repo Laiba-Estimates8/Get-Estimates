@@ -1,3 +1,4 @@
+import 'package:app/core/services/notification_service.dart';
 import 'package:app/firebase_options.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -35,6 +36,13 @@ class FirebaseInitializer {
     await Firebase.initializeApp(
       options: DefaultFirebaseOptions.currentPlatform,
     );
+
+    try {
+      await NotificationService.instance.initialize();
+    } catch (e, st) {
+      debugPrint('NotificationService initialization failed: $e');
+      debugPrintStack(stackTrace: st);
+    }
 
     // Keep debug workflow smooth; report fatal errors in profile/release.
     // Network/image load failures are common and must not count as app crashes.

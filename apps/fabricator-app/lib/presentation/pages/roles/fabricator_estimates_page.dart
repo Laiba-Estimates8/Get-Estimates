@@ -1,6 +1,7 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/design_wishlist.dart';
 import 'package:app/core/fabricator/saved_estimates_store.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -125,7 +126,7 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
                 designId: item.designId,
                 title: item.title,
                 dateText: item.dateText,
-                icon: Icons.folder_rounded,
+                icon: EstimateFolderIcons.iconForId(item.folderIconId),
               ),
             )
             .toList();

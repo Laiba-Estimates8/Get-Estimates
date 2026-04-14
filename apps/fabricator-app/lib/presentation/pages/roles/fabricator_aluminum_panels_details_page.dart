@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/aluminum_glass_color_options.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -26,6 +27,10 @@ class _FabricatorAluminumPanelsDetailsPageState
   String _selectedPanelQuality = 'Standard';
   int _glassColorIndex = 0;
   int _panelColorIndex = 0;
+  String _folderIconId = EstimateFolderIcons.defaultId;
+  String _routeLength = '';
+  String _routeHeight = '';
+  String _estimateName = '';
 
   static const _panelColors = [
     _ColorSwatchData(name: 'Brown', color: Color(0xFF6B3E2E)),
@@ -52,6 +57,10 @@ class _FabricatorAluminumPanelsDetailsPageState
     if (count == null || count < 1) return;
     _panelCount = count;
     _selectedPanelIndex = (selected ?? 0).clamp(0, _panelCount - 1).toInt();
+    _folderIconId = EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
+    _routeLength = RouteArgs.string(args, 'length') ?? '';
+    _routeHeight = RouteArgs.string(args, 'height') ?? '';
+    _estimateName = RouteArgs.string(args, 'estimateName') ?? '';
   }
 
   @override
@@ -731,9 +740,17 @@ class _FabricatorAluminumPanelsDetailsPageState
                 ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(data.sr(12)),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pushNamed(AppRouter.fabricatorAluminumPanelsDesign),
+                  onTap: () => Navigator.of(context).pushNamed(
+                    AppRouter.fabricatorAluminumPanelsDesign,
+                    arguments: <String, dynamic>{
+                      'panelCount': _panelCount,
+                      'selectedPanelIndex': _selectedPanelIndex,
+                      'length': _routeLength,
+                      'height': _routeHeight,
+                      if (_estimateName.isNotEmpty) 'estimateName': _estimateName,
+                      'folderIconId': _folderIconId,
+                    },
+                  ),
                   child: Center(
                     child: Text(
                       'Next',

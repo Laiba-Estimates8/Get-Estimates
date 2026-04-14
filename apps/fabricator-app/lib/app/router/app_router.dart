@@ -38,6 +38,7 @@ import 'package:app/presentation/pages/roles/fabricator_live_chat_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_bid_chat_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_project_bids_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_submit_bid_page.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -234,6 +235,7 @@ class AppRouter {
             title: RouteArgs.string(args, 'title') ?? 'Aluminum Panel Design',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
             flowLabel: RouteArgs.string(args, 'flowLabel') ?? 'Aluminum Panels',
+            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
           ),
           settings: settings,
         );
@@ -267,6 +269,12 @@ class AppRouter {
             heightText: RouteArgs.string(args, 'height') ?? '0',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
             flowLabel: RouteArgs.string(args, 'flowLabel'),
+            materialPricePerSqft:
+                RouteArgs.doubleValue(args, 'materialPricePerSqft'),
+            productId: RouteArgs.string(args, 'productId'),
+            estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
+            estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
+            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
           ),
           settings: settings,
         );
@@ -278,8 +286,13 @@ class AppRouter {
                 RouteArgs.string(args, 'estimateName') ?? 'Main Gate',
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',
+            pillarOption: RouteArgs.string(args, 'pillarOption') ??
+                'Without MS Pillar',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
             flowLabel: RouteArgs.string(args, 'flowLabel'),
+            materialPricePerSqft:
+                RouteArgs.doubleValue(args, 'materialPricePerSqft'),
+            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
           ),
           settings: settings,
         );
@@ -333,6 +346,7 @@ class AppRouter {
             windowEstimates: RouteArgs.list(args, 'windowEstimates'),
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
             materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
+            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
           ),
           settings: settings,
         );

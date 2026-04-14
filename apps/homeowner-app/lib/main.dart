@@ -1,12 +1,17 @@
 import 'package:app/app/app.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
+import 'package:app/core/services/notification_service.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/data/services/firebase_initializer.dart';
+import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  FirebaseMessaging.onBackgroundMessage(
+    homeownerFirebaseMessagingBackgroundHandler,
+  );
   await LocalStorageService.instance.ensureInitialized();
   try {
     await FirebaseInitializer.initialize();

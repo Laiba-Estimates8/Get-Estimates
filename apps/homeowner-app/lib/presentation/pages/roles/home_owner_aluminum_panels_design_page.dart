@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
@@ -45,7 +46,7 @@ class _HomeOwnerAluminumPanelsDesignPageState
   String _lengthText = '';
   String _heightText = '';
   String _estimateName = '';
-  int? _folderIconCodePoint;
+  String _folderIconId = EstimateFolderIcons.defaultId;
 
   @override
   void didChangeDependencies() {
@@ -58,7 +59,7 @@ class _HomeOwnerAluminumPanelsDesignPageState
       _lengthText = RouteArgs.string(args, 'length') ?? '';
       _heightText = RouteArgs.string(args, 'height') ?? '';
       _estimateName = RouteArgs.string(args, 'estimateName') ?? '';
-      _folderIconCodePoint = RouteArgs.intValue(args, 'folderIconCodePoint');
+      _folderIconId = EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
       final raw = args['panelDrafts'];
       if (raw is List) {
         _panelDrafts = [
@@ -291,8 +292,7 @@ class _HomeOwnerAluminumPanelsDesignPageState
         'length': _lengthText,
         'height': _heightText,
         if (_estimateName.isNotEmpty) 'estimateName': _estimateName,
-        if (_folderIconCodePoint != null)
-          'folderIconCodePoint': _folderIconCodePoint,
+        'folderIconId': _folderIconId,
       },
     );
   }

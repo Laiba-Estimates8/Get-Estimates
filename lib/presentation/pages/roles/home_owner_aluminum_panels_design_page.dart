@@ -1,6 +1,8 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
@@ -44,7 +46,7 @@ class _HomeOwnerAluminumPanelsDesignPageState
   String _lengthText = '';
   String _heightText = '';
   String _estimateName = '';
-  int? _folderIconCodePoint;
+  String _folderIconId = EstimateFolderIcons.defaultId;
 
   @override
   void didChangeDependencies() {
@@ -57,7 +59,7 @@ class _HomeOwnerAluminumPanelsDesignPageState
       _lengthText = RouteArgs.string(args, 'length') ?? '';
       _heightText = RouteArgs.string(args, 'height') ?? '';
       _estimateName = RouteArgs.string(args, 'estimateName') ?? '';
-      _folderIconCodePoint = RouteArgs.intValue(args, 'folderIconCodePoint');
+      _folderIconId = EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
       final raw = args['panelDrafts'];
       if (raw is List) {
         _panelDrafts = [
@@ -290,61 +292,43 @@ class _HomeOwnerAluminumPanelsDesignPageState
         'length': _lengthText,
         'height': _heightText,
         if (_estimateName.isNotEmpty) 'estimateName': _estimateName,
-        if (_folderIconCodePoint != null)
-          'folderIconCodePoint': _folderIconCodePoint,
+        'folderIconId': _folderIconId,
       },
     );
   }
 
   Widget _buildFooter(ResponsivePageData data) {
-    final totalFooterHeight = data.homeOwnerBottomNavOuterHeight;
-    return Container(
-      height: totalFooterHeight,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(data.sr(30)),
-          topRight: Radius.circular(data.sr(30)),
-        ),
-        boxShadow: const [BoxShadow(color: Color(0x266E6BE8), blurRadius: 15)],
-      ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          data.sx(25),
-          0,
-          data.sx(12),
-          data.pinnedChromeBottomInset,
-        ),
-        child: Row(
-          children: [
-            _ProgressStepper(data: data, activeStep: 2),
-            const Spacer(),
-            SizedBox(
-              width: data.sx(155).clamp(140.0, 155.0),
-              height: data.sy(46).clamp(42.0, 46.0),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGrGradient,
-                  borderRadius: BorderRadius.circular(data.sr(12)),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(data.sr(12)),
-                  onTap: _openInspirationGallery,
-                  child: Center(
-                    child: Text(
-                      'Next',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: data.sp(14).clamp(13.0, 14.0),
-                        fontWeight: FontWeight.w600,
-                      ),
+    return HomeOwnerProgressChromeFooter(
+      data: data,
+      child: Row(
+        children: [
+          _ProgressStepper(data: data, activeStep: 2),
+          const Spacer(),
+          SizedBox(
+            width: data.sx(155).clamp(140.0, 155.0),
+            height: data.sy(46).clamp(42.0, 46.0),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: AppColors.primaryGrGradient,
+                borderRadius: BorderRadius.circular(data.sr(12)),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(data.sr(12)),
+                onTap: _openInspirationGallery,
+                child: Center(
+                  child: Text(
+                    'Next',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: data.sp(14).clamp(13.0, 14.0),
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

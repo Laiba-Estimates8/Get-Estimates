@@ -6,26 +6,82 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-enum HomeOwnerNavTab { home, estimates, projects, notification, profile }
+enum HomeOwnerNavTab { home, estimates, projects, profile }
+
+/// Bottom indices: 0 Home, 1 Estimates, 2 Projects, 3 Profile.
+typedef HomeOwnerBottomNavTabCallback = void Function(int index);
 
 class HomeOwnerBottomNav extends StatelessWidget {
   const HomeOwnerBottomNav({
     super.key,
     required this.data,
     required this.activeTab,
+    required this.onTabSelected,
     this.includeBottomInset = true,
     this.disableActiveState = false,
+    /// When true, bottom padding uses [MediaQuery.viewPadding] (with a fallback
+    /// to [ResponsivePageData.bottomOffset]) instead of
+    /// [ResponsivePageData.pinnedChromeBottomInset], which applies an extra height
+    /// share floor and can leave too much empty space above the home indicator
+    /// when the bar is already aligned with the screen bottom (e.g. shell).
+    this.useViewPaddingBottomInset = false,
   });
 
   final ResponsivePageData data;
   final HomeOwnerNavTab activeTab;
+  final HomeOwnerBottomNavTabCallback onTabSelected;
   final bool includeBottomInset;
   final bool disableActiveState;
+  final bool useViewPaddingBottomInset;
+
+  /// For screens that show this bar outside [HomeOwnerMainShell] (e.g. notifications,
+  /// estimate summaries). Replaces the current route with the dashboard shell on the
+  /// selected tab (same behavior as the previous in-widget navigation).
+  static void navigateToDashboardTab(BuildContext context, int index) {
+    final nav = Navigator.of(context);
+    switch (index.clamp(0, 3)) {
+      case 0:
+        nav.pushReplacementNamed(AppRouter.homeOwnerInterface);
+        break;
+      case 1:
+        SavedEstimatesStore.instance.clearGlow();
+        nav.pushReplacementNamed(AppRouter.homeOwnerEstimates);
+        break;
+      case 2:
+        SavedProjectsStore.instance.clearGlow();
+        nav.pushReplacementNamed(AppRouter.homeOwnerProjects);
+        break;
+      case 3:
+        final prev = ModalRoute.of(context)?.settings.name;
+        final returnTo = (prev != null &&
+                prev.isNotEmpty &&
+                prev != AppRouter.homeOwnerProfile)
+            ? prev
+            : AppRouter.homeOwnerInterface;
+        nav.pushReplacementNamed(
+          AppRouter.homeOwnerProfile,
+          arguments: {
+            AppRouter.homeOwnerProfilePopRouteKey: returnTo,
+          },
+        );
+        break;
+    }
+  }
+
+  double _resolveBottomInset(BuildContext context) {
+    if (!includeBottomInset) return 0.0;
+    if (useViewPaddingBottomInset) {
+      final v = MediaQuery.viewPaddingOf(context).bottom;
+      if (v > 0.5) return v;
+      return data.bottomOffset;
+    }
+    return data.pinnedChromeBottomInset;
+  }
 
   @override
   Widget build(BuildContext context) {
     final navHeight = data.sy(64).clamp(58.0, 68.0);
-    final bottomInset = includeBottomInset ? data.pinnedChromeBottomInset : 0.0;
+    final bottomInset = _resolveBottomInset(context);
     return Container(
       height: navHeight + bottomInset,
       padding: EdgeInsets.fromLTRB(data.sx(12), 0, data.sx(12), bottomInset),
@@ -40,9 +96,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
             label: 'Home',
             svgAsset: 'assets/images/bottom_nav_home_icon.svg',
             active: !disableActiveState && activeTab == HomeOwnerNavTab.home,
-            onTap: () => Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.homeOwnerInterface),
+            onTap: () => onTabSelected(0),
           ),
           ValueListenableBuilder<bool>(
             valueListenable:
@@ -58,12 +112,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
                     showGlow &&
                     (disableActiveState ||
                         activeTab != HomeOwnerNavTab.estimates),
-                onTap: () {
-                  SavedEstimatesStore.instance.clearGlow();
-                  Navigator.of(
-                    context,
-                  ).pushReplacementNamed(AppRouter.homeOwnerEstimates);
-                },
+                onTap: () => onTabSelected(1),
               );
             },
           ),
@@ -80,44 +129,15 @@ class HomeOwnerBottomNav extends StatelessWidget {
                     showGlow &&
                     (disableActiveState ||
                         activeTab != HomeOwnerNavTab.projects),
-                onTap: () {
-                  SavedProjectsStore.instance.clearGlow();
-                  Navigator.of(
-                    context,
-                  ).pushReplacementNamed(AppRouter.homeOwnerProjects);
-                },
+                onTap: () => onTabSelected(2),
               );
             },
-          ),
-          _BottomNavItem(
-            label: 'Notification',
-            svgAsset: 'assets/images/bottom_nav_notification_icon.svg',
-            active:
-                !disableActiveState &&
-                activeTab == HomeOwnerNavTab.notification,
-            onTap: () => Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.homeOwnerNotification),
           ),
           _BottomNavItem(
             label: 'Profile',
             svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
             active: !disableActiveState && activeTab == HomeOwnerNavTab.profile,
-            onTap: () {
-              final prev = ModalRoute.of(context)?.settings.name;
-              final returnTo =
-                  (prev != null &&
-                          prev.isNotEmpty &&
-                          prev != AppRouter.homeOwnerProfile)
-                      ? prev
-                      : AppRouter.homeOwnerInterface;
-              Navigator.of(context).pushReplacementNamed(
-                AppRouter.homeOwnerProfile,
-                arguments: {
-                  AppRouter.homeOwnerProfilePopRouteKey: returnTo,
-                },
-              );
-            },
+            onTap: () => onTabSelected(3),
           ),
         ],
       ),
@@ -169,16 +189,6 @@ class _BottomNavItem extends StatelessWidget {
               child: label == 'Profile'
                   ? Icon(
                       active ? Icons.person : Icons.person_outline,
-                      size: 20,
-                      color: active
-                          ? AppColors.primaryGrStart
-                          : const Color(0xFF9A9A9A),
-                    )
-                  : label == 'Notification'
-                  ? Icon(
-                      active
-                          ? Icons.notifications
-                          : Icons.notifications_none_outlined,
                       size: 20,
                       color: active
                           ? AppColors.primaryGrStart

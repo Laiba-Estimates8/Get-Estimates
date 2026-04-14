@@ -1,5 +1,6 @@
 import 'dart:convert';
 
+import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
@@ -29,49 +30,6 @@ String? resolveFirestoreImageUri(Map<String, dynamic>? data) {
   return null;
 }
 
-bool _isNetworkImageRef(String v) {
-  final t = v.trim();
-  return t.startsWith('http://') ||
-      t.startsWith('https://') ||
-      t.startsWith('//');
-}
-
-/// Full-size image URL only (Firebase Storage / CDN). Skips `imageCode` so the
-/// grid can load a small preview first and fetch the large file separately.
-String? resolveGalleryFullImageUrl(Map<String, dynamic>? data) {
-  if (data == null) return null;
-  for (final key in [
-    'imageUrl',
-    'photoUrl',
-    'url',
-    'image',
-    'src',
-    'imageURL',
-  ]) {
-    final v = (data[key] ?? '').toString().trim();
-    if (v.isNotEmpty && _isNetworkImageRef(v)) return v;
-  }
-  return null;
-}
-
-/// Low-res preview: embedded `imageCode` (data URI) or explicit thumbnail fields.
-String? resolveGalleryPreviewUri(Map<String, dynamic>? data) {
-  if (data == null) return null;
-  final code = (data['imageCode'] ?? '').toString().trim();
-  if (code.isNotEmpty && isFirestoreDataImageUri(code)) return code;
-  for (final key in [
-    'thumbnailUrl',
-    'thumbnail',
-    'previewUrl',
-    'preview',
-    'thumbUrl',
-  ]) {
-    final v = (data[key] ?? '').toString().trim();
-    if (v.isNotEmpty && _isNetworkImageRef(v)) return v;
-  }
-  return null;
-}
-
 Uint8List? _decodeDataUriToBytes(String dataUri) {
   final i = dataUri.indexOf('base64,');
   if (i == -1) return null;
@@ -82,7 +40,21 @@ Uint8List? _decodeDataUriToBytes(String dataUri) {
   }
 }
 
+Widget _defaultNetworkLoading() {
+  return const Center(
+    child: SizedBox(
+      width: 28,
+      height: 28,
+      child: CircularProgressIndicator(strokeWidth: 2.5),
+    ),
+  );
+}
+
 /// Renders a Firestore-stored image: data-URI base64 ([imageCode]) or network URL.
+///
+/// For `http(s)` URLs, uses disk/memory cache via [CachedNetworkImage]. While the
+/// image is loading, [progressPlaceholder] is shown — **not** [placeholder], so a
+/// generic “hero” asset is not mistaken for the real image.
 class FirestoreImage extends StatelessWidget {
   const FirestoreImage({
     super.key,
@@ -91,6 +63,7 @@ class FirestoreImage extends StatelessWidget {
     this.width,
     this.height,
     this.placeholder,
+    this.progressPlaceholder,
   });
 
   final String? uri;
@@ -98,6 +71,9 @@ class FirestoreImage extends StatelessWidget {
   final double? width;
   final double? height;
   final Widget? placeholder;
+
+  /// Shown while a remote image is loading (defaults to a small progress ring).
+  final Widget? progressPlaceholder;
 
   @override
   Widget build(BuildContext context) {
@@ -120,6 +96,31 @@ class FirestoreImage extends StatelessWidget {
           gaplessPlayback: true,
         );
       }
+      return placeholder ??
+          ColoredBox(
+            color: Colors.grey.shade200,
+            child: const Icon(Icons.broken_image_outlined),
+          );
+    }
+    if (u.startsWith('http')) {
+      return CachedNetworkImage(
+        imageUrl: u,
+        fit: fit,
+        width: width,
+        height: height,
+        httpHeaders: const {
+          'Accept': 'image/*',
+        },
+        fadeInDuration: const Duration(milliseconds: 180),
+        fadeOutDuration: Duration.zero,
+        placeholder: (context, url) =>
+            progressPlaceholder ?? _defaultNetworkLoading(),
+        errorWidget: (context, url, error) => placeholder ??
+            ColoredBox(
+              color: Colors.grey.shade200,
+              child: const Icon(Icons.broken_image_outlined),
+            ),
+      );
     }
     return Image.network(
       u,
@@ -131,8 +132,7 @@ class FirestoreImage extends StatelessWidget {
       },
       loadingBuilder: (context, child, progress) {
         if (progress == null) return child;
-        return placeholder ??
-            const Center(child: CircularProgressIndicator(strokeWidth: 2));
+        return progressPlaceholder ?? _defaultNetworkLoading();
       },
       errorBuilder: (context, error, stack) => placeholder ??
           ColoredBox(

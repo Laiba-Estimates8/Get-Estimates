@@ -45,8 +45,10 @@ Future<String?> resolveTenDigitPhoneForUser(User user) async {
   }
 }
 
-/// Email for [EmailAuthProvider] / re-auth. Prefers **password** provider
-/// (synthetic email) when [User.email] is a Google/Apple address.
+/// Email to use with [EmailAuthProvider] for this user.
+///
+/// Prefers the **password** provider entry (synthetic email) so re-auth works
+/// when [User.email] is still the Google/Apple address.
 String? resolveAuthEmailForPasswordProvider(User user) {
   for (final p in user.providerData) {
     if (p.providerId == 'password') {

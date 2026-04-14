@@ -32,6 +32,7 @@ class _HomeOwnerWardrobePanelsPageState
         arguments: const {
           'flowKind': 'kitchenWardrobe',
           'flowLabel': 'Kitchen Wardrobe',
+          'wardrobeSubCategoryId': 'kitchen_wardrobe',
         },
       );
     } else if (i == 1) {
@@ -40,6 +41,7 @@ class _HomeOwnerWardrobePanelsPageState
         arguments: const {
           'flowKind': 'clothingWardrobe',
           'flowLabel': 'Clothing Wardrobe',
+          'wardrobeSubCategoryId': 'clothing_wardrobe',
         },
       );
     } else if (i == 2) {
@@ -48,6 +50,8 @@ class _HomeOwnerWardrobePanelsPageState
         arguments: const {
           'flowKind': 'aluminumPanel',
           'flowLabel': 'Aluminum Panel',
+          'wardrobeSubCategoryId': 'aluminum_panel',
+          'materialType': 'Aluminum',
         },
       );
     }

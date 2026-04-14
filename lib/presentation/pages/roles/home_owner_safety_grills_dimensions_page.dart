@@ -1,8 +1,11 @@
 import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
+import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/presentation/widgets/feet_text_input.dart';
 import 'package:flutter/gestures.dart';
@@ -22,14 +25,8 @@ class HomeOwnerSafetyGrillsDimensionsPage extends StatefulWidget {
 
 class _HomeOwnerSafetyGrillsDimensionsPageState
     extends State<HomeOwnerSafetyGrillsDimensionsPage> {
-  IconData _selectedFolderIcon = Icons.folder_rounded;
+  String _selectedFolderIconId = EstimateFolderIcons.defaultId;
   final GlobalKey _folderIconButtonKey = GlobalKey();
-  static const List<IconData> _folderIconOptions = [
-    Icons.folder_rounded,
-    Icons.folder_open_rounded,
-    Icons.delete_rounded,
-    Icons.apps_rounded,
-  ];
 
   final TextEditingController _estimateNameController = TextEditingController();
   final TextEditingController _lengthController = TextEditingController();
@@ -42,8 +39,16 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     'With MS Pillar',
     'Without MS Pillar',
   ];
-  String _selectedPillarOption = _pillarOptions.first;
+  String? _selectedPillarOption;
   late final TapGestureRecognizer _reachTeamRecognizer;
+  bool _routePrefillApplied = false;
+
+  String _lengthTextWithFtUnit(String raw) {
+    final t = raw.trim();
+    if (t.isEmpty) return '0ft';
+    if (t.toLowerCase().endsWith(FeetTextInputFormatter.unit)) return t;
+    return '${t}ft';
+  }
 
   @override
   void initState() {
@@ -68,6 +73,9 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     _heightFocusNode.addListener(() {
       if (_heightFocusNode.hasFocus) selectNumeric(_heightController);
     });
+    _lengthController.addListener(_onDimensionsFormChanged);
+    _heightController.addListener(_onDimensionsFormChanged);
+    _estimateNameController.addListener(_onDimensionsFormChanged);
     _reachTeamRecognizer = TapGestureRecognizer()
       ..onTap = () {
         final data = _pageData;
@@ -78,6 +86,9 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
 
   @override
   void dispose() {
+    _lengthController.removeListener(_onDimensionsFormChanged);
+    _heightController.removeListener(_onDimensionsFormChanged);
+    _estimateNameController.removeListener(_onDimensionsFormChanged);
     _estimateNameController.dispose();
     _lengthController.dispose();
     _heightController.dispose();
@@ -88,7 +99,68 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     super.dispose();
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_routePrefillApplied) return;
+    _routePrefillApplied = true;
+    final args = RouteArgs.fromContext(context);
+    var didPrefill = false;
+    final nameP = RouteArgs.string(args, 'prefillEstimateName');
+    if (nameP != null && nameP.trim().isNotEmpty) {
+      _estimateNameController.text = nameP.trim();
+      didPrefill = true;
+    }
+    final lenP = RouteArgs.string(args, 'prefillLength');
+    if (lenP != null && lenP.trim().isNotEmpty) {
+      _lengthController.text = _lengthTextWithFtUnit(lenP);
+      didPrefill = true;
+    }
+    final hP = RouteArgs.string(args, 'prefillHeight');
+    if (hP != null && hP.trim().isNotEmpty) {
+      _heightController.text = _lengthTextWithFtUnit(hP);
+      didPrefill = true;
+    }
+    final pillar = RouteArgs.string(args, 'prefillPillarOption');
+    if (pillar != null && _pillarOptions.contains(pillar)) {
+      _selectedPillarOption = pillar;
+      didPrefill = true;
+    }
+    final iconArgs = <String, dynamic>{
+      'prefillFolderIconId': RouteArgs.string(args, 'prefillFolderIconId'),
+      'prefillFolderIconCodePoint':
+          RouteArgs.intValue(args, 'prefillFolderIconCodePoint'),
+    };
+    final resolvedIcon =
+        EstimateFolderIcons.resolvedIdFromArgumentsMap(iconArgs);
+    if (resolvedIcon != EstimateFolderIcons.defaultId ||
+        RouteArgs.string(args, 'prefillFolderIconId') != null ||
+        RouteArgs.intValue(args, 'prefillFolderIconCodePoint') != null) {
+      _selectedFolderIconId = resolvedIcon;
+      didPrefill = true;
+    }
+    if (didPrefill && mounted) setState(() {});
+  }
+
   ResponsivePageData? _pageData;
+
+  void _onDimensionsFormChanged() {
+    if (mounted) setState(() {});
+  }
+
+  static double _parseFeetNumeric(String raw) {
+    final normalized = raw.replaceAll(RegExp(r'[^0-9.]'), '');
+    return double.tryParse(normalized) ?? 0;
+  }
+
+  /// Width/length and height must be greater than 0; name non-empty; main gate needs pillar.
+  bool _canProceedNext(bool isMainGateFlow) {
+    if (_parseFeetNumeric(_lengthController.text) <= 0) return false;
+    if (_parseFeetNumeric(_heightController.text) <= 0) return false;
+    if (_estimateNameController.text.trim().isEmpty) return false;
+    if (isMainGateFlow && _selectedPillarOption == null) return false;
+    return true;
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -167,7 +239,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               left: 0,
               right: 0,
               bottom: 0,
-              child: _buildFooter(data, args),
+              child: _buildFooter(data, args, isMainGateFlow),
             ),
           ],
         );
@@ -292,12 +364,18 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   }
 
   Widget _buildMainGateDropdownPlaceholder(ResponsivePageData data) {
+    // Matches `home_owner_aluminum_panels_details_page` underlined dropdown theme.
     final dropdownTheme = Theme.of(context).copyWith(
       canvasColor: Colors.white,
       highlightColor: const Color(0xFFEFF4F1),
       splashColor: Colors.transparent,
       hoverColor: const Color(0xFFF5F7F6),
       focusColor: const Color(0xFFEFF4F1),
+    );
+    final fieldStyle = TextStyle(
+      color: const Color(0xFF646464),
+      fontSize: data.sp(14).clamp(13.0, 14.0),
+      fontWeight: FontWeight.w400,
     );
 
     return Column(
@@ -314,42 +392,50 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         SizedBox(height: data.sy(8)),
         Padding(
           padding: EdgeInsets.symmetric(horizontal: data.sx(6)),
-          child: Theme(
-            data: dropdownTheme,
-            child: DropdownButtonHideUnderline(
-              child: DropdownButton<String>(
-                isExpanded: true,
-                value: _selectedPillarOption,
-                borderRadius: BorderRadius.circular(data.sr(12)),
-                icon: Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: const Color(0xFF090909),
-                  size: data.sr(24).clamp(20.0, 24.0),
+          child: Container(
+            width: double.infinity,
+            padding: EdgeInsets.only(bottom: data.sy(6)),
+            decoration: const BoxDecoration(
+              border: Border(
+                bottom: BorderSide(color: Color(0xFFD7D7D7)),
+              ),
+            ),
+            child: Theme(
+              data: dropdownTheme,
+              child: DropdownButtonHideUnderline(
+                child: DropdownButton<String>(
+                  isExpanded: true,
+                  value: _selectedPillarOption,
+                  hint: Text(
+                    'Select pillar option',
+                    style: fieldStyle.copyWith(
+                      color: const Color(0xFF9CA3AF),
+                    ),
+                  ),
+                  borderRadius: BorderRadius.circular(data.sr(12)),
+                  icon: Icon(
+                    Icons.keyboard_arrow_down_rounded,
+                    color: const Color(0xFF090909),
+                    size: data.sr(18).clamp(16.0, 18.0),
+                  ),
+                  style: fieldStyle,
+                  dropdownColor: Colors.white,
+                  items: _pillarOptions
+                      .map(
+                        (option) => DropdownMenuItem<String>(
+                          value: option,
+                          child: Text(option),
+                        ),
+                      )
+                      .toList(),
+                  onChanged: (value) {
+                    setState(() => _selectedPillarOption = value);
+                  },
                 ),
-                style: TextStyle(
-                  color: const Color(0xFF646464),
-                  fontSize: data.sp(14).clamp(13.0, 14.0),
-                  fontWeight: FontWeight.w400,
-                ),
-                dropdownColor: Colors.white,
-                items: _pillarOptions
-                    .map(
-                      (option) => DropdownMenuItem<String>(
-                        value: option,
-                        child: Text(option),
-                      ),
-                    )
-                    .toList(),
-                onChanged: (value) {
-                  if (value == null) return;
-                  setState(() => _selectedPillarOption = value);
-                },
               ),
             ),
           ),
         ),
-        SizedBox(height: data.sy(4)),
-        Divider(height: 1, thickness: 1, color: const Color(0xFFD7D7D7)),
       ],
     );
   }
@@ -407,131 +493,12 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   }
 
   Future<void> _showFolderIconMenu(ResponsivePageData data) async {
-    final buttonContext = _folderIconButtonKey.currentContext;
-    if (buttonContext == null) return;
-
-    final buttonRenderObject = buttonContext.findRenderObject();
-    final overlayRenderObject = Overlay.of(context).context.findRenderObject();
-    if (buttonRenderObject is! RenderBox || overlayRenderObject is! RenderBox) {
-      return;
-    }
-    final buttonRenderBox = buttonRenderObject;
-    final overlayRenderBox = overlayRenderObject;
-
-    final buttonOffset = buttonRenderBox.localToGlobal(
-      Offset.zero,
-      ancestor: overlayRenderBox,
-    );
-    final buttonRect = buttonOffset & buttonRenderBox.size;
-
-    final menuWidth = data.sx(96).clamp(88.0, 108.0);
-    final menuHeight = data.sy(120).clamp(110.0, 132.0);
-    final menuGap = data.sy(8).clamp(6.0, 10.0);
-    final overlayWidth = overlayRenderBox.size.width;
-    final menuLeft = buttonRect.left.clamp(
-      data.sx(8),
-      (overlayWidth - menuWidth - data.sx(8)).clamp(data.sx(8), overlayWidth),
-    );
-    final preferredTop = buttonRect.top - menuHeight - menuGap;
-    final menuTop = preferredTop < data.sy(8)
-        ? buttonRect.bottom + menuGap
-        : preferredTop;
-
-    await showGeneralDialog<void>(
+    await showEstimateFolderIconAnchorMenu(
       context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Folder Icon Picker',
-      barrierColor: Colors.transparent,
-      transitionDuration: const Duration(milliseconds: 180),
-      pageBuilder: (dialogContext, animation, secondaryAnimation) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-        );
-        return Material(
-          type: MaterialType.transparency,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => Navigator.of(dialogContext).pop(),
-                  child: const SizedBox.expand(),
-                ),
-              ),
-              Positioned(
-                left: menuLeft,
-                top: menuTop,
-                child: FadeTransition(
-                  opacity: curved,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0, 0.08),
-                      end: Offset.zero,
-                    ).animate(curved),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: Container(
-                        width: menuWidth,
-                        height: menuHeight,
-                        padding: EdgeInsets.all(data.sx(10)),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(data.sr(12)),
-                          border: Border.all(color: const Color(0xFFE5E7EB)),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x22000000),
-                              blurRadius: 12,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: GridView.builder(
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: _folderIconOptions.length,
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                crossAxisSpacing: data.sx(6),
-                                mainAxisSpacing: data.sy(6),
-                              ),
-                          itemBuilder: (context, index) {
-                            final icon = _folderIconOptions[index];
-                            final selected = icon == _selectedFolderIcon;
-                            return InkWell(
-                              borderRadius: BorderRadius.circular(data.sr(8)),
-                              onTap: () {
-                                setState(() => _selectedFolderIcon = icon);
-                                Navigator.of(dialogContext).pop();
-                              },
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: selected
-                                      ? const Color(0xFFE8EEEB)
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(
-                                    data.sr(8),
-                                  ),
-                                ),
-                                child: Icon(
-                                  icon,
-                                  size: data.sr(20),
-                                  color: const Color(0xFF4C8F70),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+      data: data,
+      anchorKey: _folderIconButtonKey,
+      selectedId: _selectedFolderIconId,
+      onSelected: (id) => setState(() => _selectedFolderIconId = id),
     );
   }
 
@@ -549,7 +516,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
           borderRadius: BorderRadius.circular(data.sr(10)),
         ),
         child: Icon(
-          _selectedFolderIcon,
+          EstimateFolderIcons.iconForId(_selectedFolderIconId),
           color: const Color(0xFF4C8F70),
           size: data.sr(20).clamp(18.0, 20.0),
         ),
@@ -846,76 +813,91 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     );
   }
 
-  Widget _buildFooter(ResponsivePageData data, Map<String, dynamic> args) {
-    final totalFooterHeight = data.homeOwnerBottomNavOuterHeight;
-    return Container(
-      height: totalFooterHeight,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(data.sr(16)),
-          topRight: Radius.circular(data.sr(16)),
-        ),
-        boxShadow: const [BoxShadow(color: Color(0x266E6BE8), blurRadius: 15)],
-      ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          data.sx(25),
-          0,
-          data.sx(12),
-          data.pinnedChromeBottomInset,
-        ),
-        child: Row(
-          children: [
-            _StepperWithLabel(data: data),
-            const Spacer(),
-            SizedBox(
-              width: data.sx(155).clamp(140.0, 155.0),
-              height: data.sy(46).clamp(42.0, 46.0),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGrGradient,
-                  borderRadius: BorderRadius.circular(data.sr(12)),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(data.sr(12)),
-                  onTap: () {
-                    final flowKind =
-                        RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
-                    final isMainGate = flowKind == 'mainGate';
-                    Navigator.of(context).pushNamed(
-                      isMainGate
-                          ? AppRouter.homeOwnerMainGateEstimate
-                          : AppRouter.homeOwnerSafetyGrillsEstimate,
-                      arguments: {
-                        'estimateName': _estimateNameController.text.trim(),
-                        'length': _lengthController.text.trim(),
-                        'height': _heightController.text.trim(),
-                        'previewImageAsset': RouteArgs.string(
+  Widget _buildFooter(
+    ResponsivePageData data,
+    Map<String, dynamic> args,
+    bool isMainGateFlow,
+  ) {
+    final canProceed = _canProceedNext(isMainGateFlow);
+    return HomeOwnerProgressChromeFooter(
+      data: data,
+      child: Row(
+        children: [
+          _StepperWithLabel(data: data),
+          const Spacer(),
+          SizedBox(
+            width: data.sx(155).clamp(140.0, 155.0),
+            height: data.sy(46).clamp(42.0, 46.0),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient:
+                    canProceed ? AppColors.primaryGrGradient : null,
+                color: canProceed ? null : const Color(0xFFE5E7EB),
+                borderRadius: BorderRadius.circular(data.sr(12)),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(data.sr(12)),
+                onTap: canProceed
+                    ? () {
+                        final flowKind =
+                            RouteArgs.string(args, 'flowKind') ??
+                                'safetyGrills';
+                        final isMainGate = flowKind == 'mainGate';
+                        final productId = RouteArgs.string(args, 'productId');
+                        final existingDesignId = RouteArgs.string(
                           args,
-                          'previewImageAsset',
-                        ),
-                        'flowLabel': RouteArgs.string(args, 'flowLabel'),
-                        if (args['materialPricePerSqft'] != null)
-                          'materialPricePerSqft': args['materialPricePerSqft'],
-                      },
-                    );
-                  },
-                  child: Center(
-                    child: Text(
-                      'Next',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: data.sp(14).clamp(13.0, 14.0),
-                        fontWeight: FontWeight.w600,
-                      ),
+                          'existingEstimateDesignId',
+                        )?.trim();
+                        final nextArgs = <String, dynamic>{
+                          'estimateName':
+                              _estimateNameController.text.trim(),
+                          'length': _lengthController.text.trim(),
+                          'height': _heightController.text.trim(),
+                          if (_selectedPillarOption != null)
+                            'pillarOption': _selectedPillarOption,
+                          'previewImageAsset': RouteArgs.string(
+                            args,
+                            'previewImageAsset',
+                          ),
+                          'flowLabel': RouteArgs.string(args, 'flowLabel'),
+                          'folderIconId': _selectedFolderIconId,
+                          if (productId != null && productId.isNotEmpty)
+                            'productId': productId,
+                          if (args['materialPricePerSqft'] != null)
+                            'materialPricePerSqft':
+                                args['materialPricePerSqft'],
+                        };
+                        if (existingDesignId != null &&
+                            existingDesignId.isNotEmpty) {
+                          nextArgs['estimateDesignId'] = existingDesignId;
+                        } else {
+                          nextArgs['estimateSessionId'] =
+                              DateTime.now().millisecondsSinceEpoch;
+                        }
+                        Navigator.of(context).pushNamed(
+                          isMainGate
+                              ? AppRouter.homeOwnerMainGateEstimate
+                              : AppRouter.homeOwnerSafetyGrillsEstimate,
+                          arguments: nextArgs,
+                        );
+                      }
+                    : null,
+                child: Center(
+                  child: Text(
+                    'Next',
+                    style: TextStyle(
+                      color: canProceed
+                          ? Colors.white
+                          : const Color(0xFF9CA3AF),
+                      fontSize: data.sp(14).clamp(13.0, 14.0),
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
@@ -30,7 +31,7 @@ class HomeOwnerWindowEstimateSummaryPage extends StatefulWidget {
     this.previewImageAsset,
     this.materialType = 'UPVC',
     this.managementMode = false,
-    this.folderIconCodePoint,
+    this.folderIconId = EstimateFolderIcons.defaultId,
     this.initialSelectedWindowIndex,
   });
 
@@ -40,7 +41,7 @@ class HomeOwnerWindowEstimateSummaryPage extends StatefulWidget {
   final String? previewImageAsset;
   final String materialType;
   final bool managementMode;
-  final int? folderIconCodePoint;
+  final String folderIconId;
 
   /// When set (e.g. after inspiration), summary opens on this window tab.
   final int? initialSelectedWindowIndex;
@@ -132,7 +133,6 @@ class _HomeOwnerWindowEstimateSummaryPageState
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final footerHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           children: [
             SingleChildScrollView(
@@ -140,7 +140,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                footerHeight + data.sy(24),
+                data.stackedHomeOwnerNavContentBottomPad,
               ),
               child: Column(
                 children: [
@@ -165,8 +165,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
                 activeTab: widget.managementMode
                     ? HomeOwnerNavTab.estimates
                     : HomeOwnerNavTab.home,
-                includeBottomInset: false,
                 disableActiveState: !widget.managementMode,
+                onTabSelected: (i) =>
+                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
             ),
           ],
@@ -386,8 +387,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
       // After Dims, continue Window type → Inspiration gallery → Summary (not pop straight to summary).
       'dimsBridgeToType': true,
       'estimateName': widget.title,
-      if (widget.folderIconCodePoint != null)
-        'folderIconCodePoint': widget.folderIconCodePoint,
+      'folderIconId': widget.folderIconId,
     };
     final row = estimates[safeIndex];
     final c = (row['company'] ?? '').toString().trim();
@@ -436,8 +436,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
       'materialType': widget.materialType,
       'estimateName': widget.title,
       'selectedWindowIndex': idx,
-      if (widget.folderIconCodePoint != null)
-        'folderIconCodePoint': widget.folderIconCodePoint,
+      'folderIconId': widget.folderIconId,
     };
     final row = estimates[idx];
     final c = (row['company'] ?? '').toString().trim();
@@ -1351,7 +1350,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
     SavedEstimatesStore.instance.saveEstimate(
       designId: widget.designId,
       title: widget.title,
-      folderIconCodePoint: widget.folderIconCodePoint,
+      folderIconId: widget.folderIconId,
       triggerGlow: triggerGlow,
     );
     final user = FirebaseAuth.instance.currentUser;
@@ -1368,8 +1367,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
           'type': 'Windows',
           'materialType': widget.materialType,
           'windowEstimates': _windowEstimatesData,
-          if (widget.folderIconCodePoint != null)
-            'folderIconCodePoint': widget.folderIconCodePoint,
+          'folderIconId': widget.folderIconId,
           'updatedAt': FieldValue.serverTimestamp(),
           'createdAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));

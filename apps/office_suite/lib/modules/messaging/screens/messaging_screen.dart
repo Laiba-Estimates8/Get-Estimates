@@ -139,7 +139,7 @@ class _MessagingScreenState extends State<MessagingScreen>
 
   Future<void> _sendMedia() async {
     if (_selectedThread == null || _sending) return;
-    final pick = await FilePicker.platform.pickFiles(
+    final pick = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const [
         'jpg',

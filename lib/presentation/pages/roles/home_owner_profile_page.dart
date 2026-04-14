@@ -1,8 +1,9 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/biometric_auth_service.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/auth/synthetic_auth_email.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -115,17 +116,26 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
       nav.pop();
       return;
     }
-    var target = AppRouter.homeOwnerInterface;
     final args = ModalRoute.of(context)?.settings.arguments;
+    String? popRoute;
     if (args is Map) {
       final r = args[AppRouter.homeOwnerProfilePopRouteKey];
       if (r is String &&
           r.isNotEmpty &&
           r != AppRouter.homeOwnerProfile) {
-        target = r;
+        popRoute = r;
       }
     }
-    nav.pushReplacementNamed(target);
+    if (popRoute != null) {
+      nav.pushReplacementNamed(popRoute);
+      return;
+    }
+    final shell = tryReadHomeOwnerDashboardShellHost(context);
+    if (shell != null) {
+      shell.selectHomeOwnerMainTab(0);
+      return;
+    }
+    nav.pushReplacementNamed(AppRouter.homeOwnerInterface);
   }
 
   @override
@@ -139,90 +149,80 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
         }
       },
       child: ResponsivePage(
-      designWidth: _designWidth,
-      designHeight: _designHeight,
-      statusBarForegroundColor: Colors.white,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+        designWidth: _designWidth,
+        designHeight: _designHeight,
+        statusBarForegroundColor: Colors.white,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+          ),
         ),
-      ),
-      builder: (context, data) {
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
-        return Stack(
-          children: [
-            Positioned(
-              top: data.sy(-8),
-              left: 0,
-              child: Container(
-                width: data.width,
-                height: data.sy(445),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: [0.1105, 1],
-                    colors: [
-                      Color.fromRGBO(0, 0, 0, 0.5),
-                      Color.fromRGBO(0, 0, 0, 0),
-                    ],
+        builder: (context, data) {
+          return Stack(
+            children: [
+              Positioned(
+                top: data.sy(-8),
+                left: 0,
+                child: Container(
+                  width: data.width,
+                  height: data.sy(445),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: [0.1105, 1],
+                      colors: [
+                        Color.fromRGBO(0, 0, 0, 0.5),
+                        Color.fromRGBO(0, 0, 0, 0),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(16),
-                data.sy(59),
-                data.sx(16),
-                bottomNavHeight + data.sy(20),
-              ),
-              child: Column(
-                children: [
-                  _buildTopBar(context, data),
-                  SizedBox(height: data.sy(36)),
-                  _buildProfileCard(context, data),
-                  SizedBox(height: data.sy(24)),
-                  _buildSettingsCard(data),
-                  SizedBox(height: data.sy(24)),
-                  _buildHelpCard(context, data),
-                  SizedBox(height: data.sy(24)),
-                  _buildAccountCard(context, data),
-                  SizedBox(height: data.sy(60)),
-                  Text(
-                    'Get Estimates v1.0.0ia',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                      fontWeight: FontWeight.w400,
+              SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  data.sx(16),
+                  data.sy(59),
+                  data.sx(16),
+                  data.stackedHomeOwnerNavContentBottomPad,
+                ),
+                child: Column(
+                  children: [
+                    _buildTopBar(context, data),
+                    SizedBox(height: data.sy(36)),
+                    _buildProfileCard(context, data),
+                    SizedBox(height: data.sy(24)),
+                    _buildSettingsCard(data),
+                    SizedBox(height: data.sy(24)),
+                    _buildHelpCard(context, data),
+                    SizedBox(height: data.sy(24)),
+                    _buildAccountCard(context, data),
+                    SizedBox(height: data.sy(60)),
+                    Text(
+                      'Get Estimates v1.0.0ia',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
-                  ),
-                  Text(
-                    '© 2025 Get Estimates',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                      fontWeight: FontWeight.w400,
+                    Text(
+                      '© 2025 Get Estimates',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: HomeOwnerBottomNav(
-                data: data,
-                activeTab: HomeOwnerNavTab.profile,
-              ),
-            ),
-          ],
-        );
-      },
-    ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -290,19 +290,21 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
         if (snapshot.hasData && snapshot.data!.exists) {
           final userData = snapshot.data!.data() as Map<String, dynamic>?;
           if (userData != null) {
-            name = userData['fullName'] ??
+            final fn = userData['fullName'] ??
                 userData['name'] ??
-                userData['firstName'] ??
-                'User';
+                userData['firstName'];
+            name = fn?.toString().trim() ?? '';
             phoneNumber = userData['phoneNumber'] ??
                 userData['phone'] ??
                 FirebaseAuth.instance.currentUser?.phoneNumber ??
                 '+00 000 0000000';
           }
-        } else if (FirebaseAuth.instance.currentUser?.displayName != null &&
-            FirebaseAuth.instance.currentUser!.displayName!.isNotEmpty) {
-          name = FirebaseAuth.instance.currentUser!.displayName!;
         }
+        if (name.isEmpty) {
+          final dn = FirebaseAuth.instance.currentUser?.displayName?.trim();
+          if (dn != null && dn.isNotEmpty) name = dn;
+        }
+        if (name.isEmpty) name = 'User';
         
         if (phoneNumber == '+00 000 0000000' && FirebaseAuth.instance.currentUser?.phoneNumber != null) {
             phoneNumber = FirebaseAuth.instance.currentUser!.phoneNumber!;
@@ -510,9 +512,22 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
             icon: Icons.logout,
             label: 'Logout',
             labelColor: Colors.black,
-            onTap: () => Navigator.of(
-              context,
-            ).pushNamedAndRemoveUntil(AppRouter.splash, (route) => false),
+            onTap: () async {
+              debugPrint('[STARTUP_FLOW] Profile Logout: starting');
+              await FirebaseAuth.instance.signOut();
+              await LocalStorageService.instance.setIsLoggedIn(false);
+              await LocalStorageService.instance.setQuickSignInEnabled(false);
+              await BiometricAuthService.instance.disableQuickSignIn();
+              if (!context.mounted) return;
+              debugPrint(
+                '[STARTUP_FLOW] Profile Logout -> '
+                'pushNamedAndRemoveUntil(${AppRouter.loginSignupOne})',
+              );
+              Navigator.of(context).pushNamedAndRemoveUntil(
+                AppRouter.loginSignupOne,
+                (route) => false,
+              );
+            },
           ),
           _simpleActionRow(
             data: data,

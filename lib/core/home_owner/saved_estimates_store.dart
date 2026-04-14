@@ -7,11 +7,37 @@ class SavedEstimateEntry {
     required this.designId,
     required this.title,
     required this.dateText,
+    this.folderIconId,
+    this.flowLabel,
+    this.lengthText,
+    this.heightText,
+    this.pillarOption,
+    this.previewImageAsset,
+    this.productId,
+    this.materialPricePerSqft,
   });
 
   final String designId;
   final String title;
   final String dateText;
+
+  /// Stable id from [EstimateFolderIcons] (dimensions / visualize picker).
+  final String? folderIconId;
+
+  /// Shown as `type` when syncing / reopening (e.g. "Main Gate").
+  final String? flowLabel;
+  final String? lengthText;
+  final String? heightText;
+  final String? pillarOption;
+
+  /// Gallery / product preview path or URL.
+  final String? previewImageAsset;
+
+  /// Firestore `products` doc id when estimate came from inspiration gallery.
+  final String? productId;
+
+  /// Resolved PKR/sq ft used for the estimate total when saved.
+  final double? materialPricePerSqft;
 }
 
 class SavedEstimatesStore {
@@ -31,6 +57,14 @@ class SavedEstimatesStore {
   void saveEstimate({
     required String designId,
     required String title,
+    String? folderIconId,
+    String? flowLabel,
+    String? lengthText,
+    String? heightText,
+    String? pillarOption,
+    String? previewImageAsset,
+    String? productId,
+    double? materialPricePerSqft,
     bool triggerGlow = true,
   }) {
     final normalizedTitle = title.trim().isEmpty
@@ -46,6 +80,14 @@ class SavedEstimatesStore {
       designId: designId,
       title: normalizedTitle,
       dateText: formattedDate,
+      folderIconId: folderIconId,
+      flowLabel: flowLabel,
+      lengthText: lengthText,
+      heightText: heightText,
+      pillarOption: pillarOption,
+      previewImageAsset: previewImageAsset,
+      productId: productId,
+      materialPricePerSqft: materialPricePerSqft,
     );
 
     if (existingIndex >= 0) {

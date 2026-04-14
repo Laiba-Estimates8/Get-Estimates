@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
@@ -29,7 +30,7 @@ class HomeOwnerMainGateEstimatePage extends StatefulWidget {
     this.productId,
     this.estimateSessionId,
     this.estimateDesignId,
-    this.folderIconCodePoint,
+    this.folderIconId = EstimateFolderIcons.defaultId,
     this.viewingSavedEstimate = false,
     this.savedEstimateFirestoreDocId,
   });
@@ -57,8 +58,8 @@ class HomeOwnerMainGateEstimatePage extends StatefulWidget {
   /// When reopening from My Estimates, the saved `designId` (skips new session id).
   final String? estimateDesignId;
 
-  /// Material folder icon from dimensions page ([IconData.codePoint]).
-  final int? folderIconCodePoint;
+  /// Folder icon id from dimensions page ([EstimateFolderIcons]).
+  final String folderIconId;
 
   /// Opened from My Estimates (Edit / Delete / Post instead of Save / Download).
   final bool viewingSavedEstimate;
@@ -200,6 +201,8 @@ class _HomeOwnerMainGateEstimatePageState
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
                 disableActiveState: true,
+                onTabSelected: (i) =>
+                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
             ),
           ],
@@ -649,8 +652,7 @@ class _HomeOwnerMainGateEstimatePageState
         'prefillHeight': widget.heightText,
         'prefillPillarOption': widget.pillarOption,
         'existingEstimateDesignId': _designId,
-        if (widget.folderIconCodePoint != null)
-          'prefillFolderIconCodePoint': widget.folderIconCodePoint,
+        'prefillFolderIconId': widget.folderIconId,
       },
     );
   }
@@ -815,7 +817,7 @@ class _HomeOwnerMainGateEstimatePageState
     SavedEstimatesStore.instance.saveEstimate(
       designId: _designId,
       title: title,
-      folderIconCodePoint: widget.folderIconCodePoint,
+      folderIconId: widget.folderIconId,
       flowLabel: flowLabel,
       lengthText: widget.lengthText,
       heightText: widget.heightText,
@@ -852,9 +854,7 @@ class _HomeOwnerMainGateEstimatePageState
         'updatedAt': FieldValue.serverTimestamp(),
         'createdAt': FieldValue.serverTimestamp(),
       };
-      if (widget.folderIconCodePoint != null) {
-        payload['folderIconCodePoint'] = widget.folderIconCodePoint;
-      }
+      EstimateFolderIcons.putFolderIconId(payload, widget.folderIconId);
       final pImg = widget.previewImageAsset?.trim();
       if (pImg != null && pImg.isNotEmpty) {
         payload['previewImageAsset'] = pImg;

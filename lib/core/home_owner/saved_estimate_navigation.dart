@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Route name for opening a saved estimate detail screen (matches Estimates tab).
@@ -22,20 +23,40 @@ String savedEstimateDetailRoute(Map<String, dynamic> doc) {
 Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
   final type = (doc['type'] ?? '').toString().toLowerCase();
   if (type.contains('main gate') || type.contains('main-gate')) {
+    final preview = (doc['previewImageAsset'] ?? '').toString().trim();
+    final pid = (doc['productId'] ?? '').toString().trim();
     return {
       'estimateName': doc['title'] ?? 'Main Gate',
       'length': doc['lengthText'] ?? '0',
       'height': doc['heightText'] ?? '0',
       'flowLabel': doc['type'],
       'pillarOption': doc['pillarOption'] ?? 'Without MS Pillar',
+      if (doc['designId'] != null) 'estimateDesignId': doc['designId'],
+      'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
+        Map<String, dynamic>.from(doc),
+      ),
+      if (preview.isNotEmpty) 'previewImageAsset': preview,
+      if (pid.isNotEmpty) 'productId': pid,
+      if (doc['materialPricePerSqft'] != null)
+        'materialPricePerSqft': doc['materialPricePerSqft'],
     };
   }
   if (type.contains('safety') || type.contains('grills')) {
+    final preview = (doc['previewImageAsset'] ?? '').toString().trim();
+    final pid = (doc['productId'] ?? '').toString().trim();
     return {
       'estimateName': doc['title'] ?? 'Safety Grills',
       'length': doc['lengthText'] ?? '0',
       'height': doc['heightText'] ?? '0',
       'flowLabel': doc['type'],
+      if (doc['designId'] != null) 'estimateDesignId': doc['designId'],
+      'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
+        Map<String, dynamic>.from(doc),
+      ),
+      if (preview.isNotEmpty) 'previewImageAsset': preview,
+      if (pid.isNotEmpty) 'productId': pid,
+      if (doc['materialPricePerSqft'] != null)
+        'materialPricePerSqft': doc['materialPricePerSqft'],
     };
   }
   if (type.contains('aluminum') ||
@@ -49,6 +70,10 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
       'height': doc['heightText'] ?? '0',
       'panelCount': doc['panelCount'] ?? 1,
       'panelDrafts': doc['panelDrafts'] ?? [],
+      if ((doc['previewImageUrl'] ?? '').toString().trim().isNotEmpty)
+        'previewImageUrl': doc['previewImageUrl'].toString().trim(),
+      if ((doc['previewImageAsset'] ?? '').toString().trim().isNotEmpty)
+        'previewImageAsset': doc['previewImageAsset'].toString().trim(),
     };
   }
   return {
@@ -56,6 +81,9 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
     'title': doc['title'] ?? 'Window Estimate',
     'materialType': doc['materialType'] ?? 'UPVC',
     'windowEstimates': doc['windowEstimates'] ?? [],
+    'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
+      Map<String, dynamic>.from(doc),
+    ),
   };
 }
 

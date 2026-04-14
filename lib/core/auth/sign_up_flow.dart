@@ -5,10 +5,7 @@ class SignUpFlow {
 
   UserRole? selectedRole;
   String? fullName;
-
-  /// In-memory only until registration finishes — used to create Firebase user.
-  String? signUpPassword;
-  String? signUpPhoneDigits;
+  String? phone;
 
   void setRole(UserRole role) {
     selectedRole = role;
@@ -18,23 +15,14 @@ class SignUpFlow {
     fullName = name.trim();
   }
 
-  void setSignUpPassword(String password) {
-    signUpPassword = password;
-  }
-
-  void setSignUpPhoneDigits(String rawPhone) {
-    signUpPhoneDigits = rawPhone.replaceAll(RegExp(r'[^0-9]'), '');
-  }
-
-  void clearSignUpCredentials() {
-    signUpPassword = null;
-    signUpPhoneDigits = null;
+  void setPhone(String phoneNumber) {
+    phone = phoneNumber.trim();
   }
 
   void clear() {
     selectedRole = null;
     fullName = null;
-    clearSignUpCredentials();
+    phone = null;
   }
 }
 

@@ -1,6 +1,9 @@
+import 'package:app/core/auth/synthetic_auth_email.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 class HomeOwnerEditProfilePage extends StatefulWidget {
@@ -21,18 +24,224 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
   late final TextEditingController _newPasswordController;
   late final TextEditingController _retypePasswordController;
 
-  bool _obscureCurrent = false;
+  bool _obscureCurrent = true;
   bool _obscureNew = true;
   bool _obscureRetype = true;
+
+  /// False for Google/Apple-only accounts until they link email/password.
+  late bool _hasPasswordProvider;
+  bool _saving = false;
 
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController(text: 'John Smith');
-    _phoneController = TextEditingController(text: '+84 878 798');
+    _nameController = TextEditingController();
+    _phoneController = TextEditingController();
     _currentPasswordController = TextEditingController();
-    _newPasswordController = TextEditingController(text: 'newPassword123');
-    _retypePasswordController = TextEditingController(text: 'newPassword123');
+    _newPasswordController = TextEditingController();
+    _retypePasswordController = TextEditingController();
+
+    final u = FirebaseAuth.instance.currentUser;
+    _hasPasswordProvider =
+        u?.providerData.any((p) => p.providerId == 'password') ?? true;
+
+    _loadUserData();
+  }
+
+  Future<void> _loadUserData() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user != null) {
+      try {
+        await user.reload();
+      } catch (_) {}
+      final refreshed = FirebaseAuth.instance.currentUser ?? user;
+
+      String name = refreshed.displayName ?? '';
+      String phone = refreshed.phoneNumber ?? '';
+
+      try {
+        final doc = await FirebaseFirestore.instance
+            .collection('users')
+            .doc(refreshed.uid)
+            .get();
+        if (doc.exists) {
+          final data = doc.data();
+          if (data != null) {
+            name = data['fullName'] ?? data['name'] ?? data['firstName'] ?? name;
+            phone = data['phoneNumber'] ?? data['phone'] ?? phone;
+          }
+        }
+      } catch (e) {
+        // ignore
+      }
+
+      if (mounted) {
+        setState(() {
+          _nameController.text = name;
+          _phoneController.text = phone;
+          _hasPasswordProvider = refreshed.providerData
+              .any((p) => p.providerId == 'password');
+        });
+      }
+    }
+  }
+
+  Future<void> _onSave() async {
+    if (_saving) return;
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) {
+      _toast('Sign in again to save changes.');
+      return;
+    }
+
+    final name = _nameController.text.trim();
+    final newPass = _newPasswordController.text.trim();
+    final retype = _retypePasswordController.text.trim();
+    final current = _currentPasswordController.text;
+
+    final wantsPassword = newPass.isNotEmpty || retype.isNotEmpty;
+    if (wantsPassword) {
+      if (newPass.length < 6) {
+        _toast('New password must be at least 6 characters.');
+        return;
+      }
+      if (newPass != retype) {
+        _toast('New password and confirmation do not match.');
+        return;
+      }
+      if (_hasPasswordProvider && current.isEmpty) {
+        _toast('Enter your current password.');
+        return;
+      }
+    }
+
+    setState(() => _saving = true);
+    try {
+      await user.reload();
+      var u = FirebaseAuth.instance.currentUser;
+      if (u == null) {
+        if (mounted) setState(() => _saving = false);
+        _toast('Session expired. Sign in again.');
+        return;
+      }
+
+      if (wantsPassword) {
+        if (_hasPasswordProvider) {
+          var email = resolveAuthEmailForPasswordProvider(u);
+          email ??= await fetchSyntheticEmailFromUserFirestore(u.uid);
+          if (email == null || email.isEmpty) {
+            _toast('Could not verify your account email. Try again later.');
+            if (mounted) setState(() => _saving = false);
+            return;
+          }
+          final cred =
+              EmailAuthProvider.credential(email: email, password: current);
+          await u.reauthenticateWithCredential(cred);
+          await u.updatePassword(newPass);
+        } else {
+          final ten = await resolveTenDigitPhoneForUser(u);
+          if (ten == null || ten.length != 10) {
+            _toast(
+              'Add a verified phone number before setting a password.',
+            );
+            if (mounted) setState(() => _saving = false);
+            return;
+          }
+          final syn = syntheticEmailFromTenDigits(ten);
+          if (syn.isEmpty) {
+            _toast('Invalid phone on file. Update your phone and retry.');
+            if (mounted) setState(() => _saving = false);
+            return;
+          }
+          final cred = EmailAuthProvider.credential(email: syn, password: newPass);
+          await u.linkWithCredential(cred);
+          await u.reload();
+        }
+        _currentPasswordController.clear();
+        _newPasswordController.clear();
+        _retypePasswordController.clear();
+      }
+
+      u = FirebaseAuth.instance.currentUser;
+      if (u == null) {
+        if (mounted) setState(() => _saving = false);
+        return;
+      }
+
+      if (name.isNotEmpty) {
+        try {
+          await u.updateDisplayName(name);
+        } catch (_) {}
+      }
+
+      await FirebaseFirestore.instance.collection('users').doc(u.uid).set({
+        'fullName': name,
+        'name': name,
+        'phoneNumber': _phoneController.text.trim(),
+        'phone': _phoneController.text.trim(),
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      if (mounted) {
+        setState(() {
+          _saving = false;
+          if (wantsPassword) {
+            _hasPasswordProvider = true;
+          }
+        });
+        await AppSuccessFeedback.show(context, 'Saved successfully.');
+        if (mounted) Navigator.of(context).maybePop();
+      }
+    } on FirebaseAuthException catch (e) {
+      if (mounted) setState(() => _saving = false);
+      _toast(_firebasePasswordMessage(e.code));
+    } catch (_) {
+      if (mounted) setState(() => _saving = false);
+      _toast('Something went wrong. Check your connection.');
+    }
+  }
+
+  String _firebasePasswordMessage(String code) {
+    switch (code) {
+      case 'wrong-password':
+      case 'invalid-credential':
+        return 'Current password is incorrect.';
+      case 'weak-password':
+        return 'Password is too weak. Use at least 6 characters.';
+      case 'requires-recent-login':
+        return 'Please sign out, sign in again, then change your password.';
+      case 'email-already-in-use':
+      case 'credential-already-in-use':
+        return 'This phone already has a password account. Sign in with phone or contact support.';
+      case 'provider-already-linked':
+        return 'A password is already set. Use current password to change it.';
+      default:
+        return 'Could not update password. Try again.';
+    }
+  }
+
+  void _toast(String message) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: const Color(0xFFD9534F),
+      ),
+    );
+  }
+
+  String get _initials {
+    final name = _nameController.text;
+    if (name.isEmpty) return 'U';
+    final parts = name.trim().split(RegExp(r'\s+'));
+    String init = '';
+    if (parts.isNotEmpty) {
+      init += parts.first.isNotEmpty ? parts.first[0].toUpperCase() : '';
+      if (parts.length > 1) {
+        init += parts.last.isNotEmpty ? parts.last[0].toUpperCase() : '';
+      }
+    }
+    return init.isEmpty ? 'U' : init;
   }
 
   @override
@@ -59,7 +268,6 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
         ),
       ),
       builder: (context, data) {
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         final isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
         return Stack(
           children: [
@@ -89,7 +297,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                 data.sx(16),
                 isKeyboardOpen
                     ? data.sy(24)
-                    : bottomNavHeight + data.bottomOffset + data.sy(88),
+                    : data.homeOwnerBottomNavOuterHeight + data.sy(88),
               ),
               child: Column(
                 children: [
@@ -126,37 +334,39 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                               icon: Icons.phone_android_outlined,
                               controller: _phoneController,
                             ),
-                            SizedBox(height: data.sy(25)),
-                            _editableField(
-                              data: data,
-                              label: 'Change password',
-                              icon: Icons.vpn_key_outlined,
-                              controller: _currentPasswordController,
-                              hintText: 'Your current password here',
-                              obscureText: _obscureCurrent,
-                              suffix: IconButton(
-                                onPressed: () {
-                                  setState(
-                                    () => _obscureCurrent = !_obscureCurrent,
-                                  );
-                                },
-                                padding: EdgeInsets.zero,
-                                icon: Icon(
-                                  _obscureCurrent
-                                      ? Icons.visibility_outlined
-                                      : Icons.visibility_off_outlined,
-                                  color: Color.fromRGBO(0, 0, 0, 0.65),
-                                  size: data.sr(20),
+                            if (_hasPasswordProvider) ...[
+                              SizedBox(height: data.sy(25)),
+                              _editableField(
+                                data: data,
+                                label: 'Current password',
+                                icon: Icons.vpn_key_outlined,
+                                controller: _currentPasswordController,
+                                hintText: 'Your current password here',
+                                obscureText: _obscureCurrent,
+                                suffix: IconButton(
+                                  onPressed: () {
+                                    setState(
+                                      () => _obscureCurrent = !_obscureCurrent,
+                                    );
+                                  },
+                                  padding: EdgeInsets.zero,
+                                  icon: Icon(
+                                    _obscureCurrent
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                    color: Color.fromRGBO(0, 0, 0, 0.65),
+                                    size: data.sr(20),
+                                  ),
                                 ),
                               ),
-                            ),
+                            ],
                             SizedBox(height: data.sy(25)),
                             _editableField(
                               data: data,
                               label: 'New Password',
                               icon: Icons.vpn_key_outlined,
                               controller: _newPasswordController,
-                              hintText: '***********',
+                              hintText: 'new password',
                               obscureText: _obscureNew,
                               suffix: IconButton(
                                 onPressed: () {
@@ -178,7 +388,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                               label: 'Retype your new password',
                               icon: Icons.vpn_key_outlined,
                               controller: _retypePasswordController,
-                              hintText: 'password',
+                              hintText: 'new password',
                               obscureText: _obscureRetype,
                               suffix: IconButton(
                                 onPressed: () {
@@ -217,7 +427,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                             ),
                             child: Center(
                               child: Text(
-                                'JD',
+                                _initials,
                                 style: TextStyle(
                                   color: const Color(0xFF7A8391),
                                   fontSize: data.sp(48).clamp(38.0, 48.0),
@@ -230,37 +440,44 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                       ),
                     ],
                   ),
+                  SizedBox(height: data.sy(30)),
+                  SizedBox(
+                    width: double.infinity,
+                    height: data.sy(46).clamp(44.0, 48.0),
+                    child: ElevatedButton(
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.white,
+                        foregroundColor: const Color(0xFF121212),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(data.sr(12)),
+                        ),
+                        elevation: 0,
+                        disabledBackgroundColor:
+                            Colors.white.withValues(alpha: 0.65),
+                      ),
+                      onPressed: _saving ? null : _onSave,
+                      child: _saving
+                          ? SizedBox(
+                              width: data.sr(22),
+                              height: data.sr(22),
+                              child: const CircularProgressIndicator(
+                                strokeWidth: 2.2,
+                                color: Color(0xFF121212),
+                              ),
+                            )
+                          : Text(
+                              'Save',
+                              style: TextStyle(
+                                color: const Color(0xFF121212),
+                                fontWeight: FontWeight.w600,
+                                fontSize: data.sp(14).clamp(13.0, 14.0),
+                              ),
+                            ),
+                    ),
+                  ),
                 ],
               ),
             ),
-            if (!isKeyboardOpen)
-              Positioned(
-                left: data.sx(32),
-                right: data.sx(32),
-                bottom: bottomNavHeight + data.bottomOffset + data.sy(14),
-                child: SizedBox(
-                  height: data.sy(46).clamp(44.0, 48.0),
-                  child: ElevatedButton(
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: Colors.white,
-                      foregroundColor: const Color(0xFF121212),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(data.sr(12)),
-                      ),
-                      elevation: 0,
-                    ),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    child: Text(
-                      'Save',
-                      style: TextStyle(
-                        color: const Color(0xFF121212),
-                        fontWeight: FontWeight.w600,
-                        fontSize: data.sp(14).clamp(13.0, 14.0),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
             if (!isKeyboardOpen)
               Positioned(
                 left: 0,
@@ -269,6 +486,8 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                 child: HomeOwnerBottomNav(
                   data: data,
                   activeTab: HomeOwnerNavTab.profile,
+                  onTabSelected: (i) =>
+                      HomeOwnerBottomNav.navigateToDashboardTab(context, i),
                 ),
               ),
           ],

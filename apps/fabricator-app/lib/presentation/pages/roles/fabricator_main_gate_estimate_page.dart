@@ -1,4 +1,5 @@
 import 'package:app/core/fabricator/saved_estimates_store.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
@@ -10,7 +11,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
-import 'package:pdf/pdf.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
@@ -24,6 +24,7 @@ class FabricatorMainGateEstimatePage extends StatefulWidget {
     this.previewImageAsset,
     this.flowLabel,
     this.materialPricePerSqft,
+    this.folderIconId = EstimateFolderIcons.defaultId,
   });
 
   static const _designWidth = 375.0;
@@ -36,6 +37,7 @@ class FabricatorMainGateEstimatePage extends StatefulWidget {
   final String? previewImageAsset;
   final String? flowLabel;
   final double? materialPricePerSqft;
+  final String folderIconId;
 
   @override
   State<FabricatorMainGateEstimatePage> createState() =>
@@ -79,7 +81,7 @@ class _FabricatorMainGateEstimatePageState
                   SizedBox(height: data.sy(98)),
                   _buildDesignPreviewCard(data),
                   SizedBox(height: data.sy(18)),
-                  _buildPriceCard(data, area, total),
+                  _buildPriceCard(data, areaSqft, total),
                   SizedBox(height: data.sy(16)),
                   _buildBottomActions(data),
                 ],
@@ -568,6 +570,15 @@ class _FabricatorMainGateEstimatePageState
     SavedEstimatesStore.instance.saveEstimate(
       designId: '$normalizedFlow-estimate',
       title: title,
+      folderIconId: widget.folderIconId,
+      flowLabel: flowLabel,
+      lengthText: widget.lengthText,
+      heightText: widget.heightText,
+      pillarOption: widget.pillarOption,
+      previewImageAsset: widget.previewImageAsset?.trim().isNotEmpty == true
+          ? widget.previewImageAsset!.trim()
+          : null,
+      materialPricePerSqft: widget.materialPricePerSqft,
     );
 
     final user = FirebaseAuth.instance.currentUser;
@@ -579,7 +590,7 @@ class _FabricatorMainGateEstimatePageState
       final total = areaSqft * ratePerSqft;
 
       try {
-        await FirebaseFirestore.instance.collection('saved_estimates').add({
+        final payload = <String, dynamic>{
           'userId': user.uid,
           'title': title,
           'type': flowLabel,
@@ -588,7 +599,11 @@ class _FabricatorMainGateEstimatePageState
           'pillarOption': widget.pillarOption,
           'total': total,
           'createdAt': FieldValue.serverTimestamp(),
-        });
+        };
+        EstimateFolderIcons.putFolderIconId(payload, widget.folderIconId);
+        await FirebaseFirestore.instance.collection('saved_estimates').add(
+              payload,
+            );
 
         await FirebaseFirestore.instance.collection('notifications').add({
           'userId': user.uid,

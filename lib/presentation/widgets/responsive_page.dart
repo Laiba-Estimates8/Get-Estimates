@@ -31,6 +31,7 @@ class ResponsivePageData {
   double sp(double value) => value.sp;
 
   /// Bottom inset under pinned white chrome (bottom nav, wizard/progress footers).
+  /// At least [bottomOffset], with a height share floor when insets under-report.
   double get pinnedChromeBottomInset {
     final pctFloor = (height * 0.032).clamp(10.0, 56.0);
     return math.max(bottomOffset, pctFloor);
@@ -71,6 +72,35 @@ class ResponsivePageData {
     final maxTop = availableHeight - childHeight - bottomSpacing;
     if (maxTop <= minTop) return maxTop;
     return preferredTop.clamp(minTop, maxTop);
+  }
+
+  /// Same sizing as [ResponsivePage] uses internally (for chrome like bottom nav
+  /// that sits outside a nested [ResponsivePage] body).
+  factory ResponsivePageData.fromConstraints(
+    BuildContext context,
+    BoxConstraints constraints, {
+    required double designWidth,
+    required double designHeight,
+  }) {
+    final width = constraints.maxWidth;
+    final height = constraints.maxHeight;
+    final scaleX = width / designWidth;
+    final scaleY = height / designHeight;
+    final viewPad = MediaQuery.viewPaddingOf(context);
+    final padding = MediaQuery.paddingOf(context);
+    final reportedBottom = math.max(viewPad.bottom, padding.bottom);
+    final pctFallback = (height * 0.025).clamp(12.0, 40.0);
+    final bottomSafe =
+        reportedBottom > 1.0 ? reportedBottom : pctFallback;
+
+    return ResponsivePageData(
+      width: width,
+      height: height,
+      scaleX: scaleX,
+      scaleY: scaleY,
+      topOffset: (viewPad.top - (44 * scaleY)).clamp(0.0, 24.0),
+      bottomOffset: bottomSafe,
+    );
   }
 }
 

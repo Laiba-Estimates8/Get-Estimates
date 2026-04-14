@@ -1,8 +1,28 @@
+import 'package:app/core/services/notification_service.dart';
 import 'package:app/firebase_options.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
+
+bool _isBenignNetworkAsyncError(Object error) {
+  final s = error.toString().toLowerCase();
+  return s.contains('httpexception') ||
+      s.contains('socketexception') ||
+      s.contains('failed host lookup') ||
+      s.contains('connection reset') ||
+      s.contains('connection refused') ||
+      s.contains('connection timed out') ||
+      s.contains('handshake exception');
+}
+
+bool _isBenignNetworkImageFlutterError(FlutterErrorDetails details) {
+  if (_isBenignNetworkAsyncError(details.exception)) return true;
+  final summaryLower = details.summary.toString().toLowerCase();
+  return summaryLower.contains('networkimage') ||
+      summaryLower.contains('image resource service') ||
+      summaryLower.contains('imagestream');
+}
 
 class FirebaseInitializer {
   static bool get isSupportedPlatform =>
@@ -17,10 +37,41 @@ class FirebaseInitializer {
       options: DefaultFirebaseOptions.currentPlatform,
     );
 
+    try {
+      await NotificationService.instance.initialize();
+    } catch (e, st) {
+      debugPrint('NotificationService initialization failed: $e');
+      debugPrintStack(stackTrace: st);
+    }
+
     // Keep debug workflow smooth; report fatal errors in profile/release.
+    // Network/image load failures are common and must not count as app crashes.
     if (!kDebugMode) {
-      FlutterError.onError =
-          FirebaseCrashlytics.instance.recordFlutterFatalError;
+      FlutterError.onError = (FlutterErrorDetails details) {
+        if (_isBenignNetworkImageFlutterError(details)) {
+          FirebaseCrashlytics.instance.recordError(
+            details.exception,
+            details.stack ?? StackTrace.current,
+            reason: details.summary.toString(),
+            fatal: false,
+          );
+          return;
+        }
+        FirebaseCrashlytics.instance.recordFlutterFatalError(details);
+      };
+
+      PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+        if (_isBenignNetworkAsyncError(error)) {
+          FirebaseCrashlytics.instance.recordError(
+            error,
+            stack,
+            fatal: false,
+          );
+          return true;
+        }
+        FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
+        return true;
+      };
     }
 
     // Seed centralized category/tags config for backend if not present yet.

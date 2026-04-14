@@ -76,5 +76,9 @@
 		<string>Face ID is needed to securely enable Quick Sign-In.</string>
 		<key>NSUserNotificationsUsageDescription</key>
 		<string>Notifications help you stay updated on estimates and project activity.</string>
+		<key>UIBackgroundModes</key>
+		<array>
+			<string>remote-notification</string>
+		</array>
 	</dict>
 </plist>

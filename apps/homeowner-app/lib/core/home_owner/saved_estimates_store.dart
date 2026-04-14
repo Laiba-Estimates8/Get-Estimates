@@ -7,7 +7,7 @@ class SavedEstimateEntry {
     required this.designId,
     required this.title,
     required this.dateText,
-    this.folderIconCodePoint,
+    this.folderIconId,
     this.flowLabel,
     this.lengthText,
     this.heightText,
@@ -21,8 +21,8 @@ class SavedEstimateEntry {
   final String title;
   final String dateText;
 
-  /// Material [IconData.codePoint] from the dimensions page folder picker.
-  final int? folderIconCodePoint;
+  /// Stable id from [EstimateFolderIcons] (dimensions / visualize picker).
+  final String? folderIconId;
 
   /// Shown as `type` when syncing / reopening (e.g. "Main Gate").
   final String? flowLabel;
@@ -57,7 +57,7 @@ class SavedEstimatesStore {
   void saveEstimate({
     required String designId,
     required String title,
-    int? folderIconCodePoint,
+    String? folderIconId,
     String? flowLabel,
     String? lengthText,
     String? heightText,
@@ -80,7 +80,7 @@ class SavedEstimatesStore {
       designId: designId,
       title: normalizedTitle,
       dateText: formattedDate,
-      folderIconCodePoint: folderIconCodePoint,
+      folderIconId: folderIconId,
       flowLabel: flowLabel,
       lengthText: lengthText,
       heightText: heightText,

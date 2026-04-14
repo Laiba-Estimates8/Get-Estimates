@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/saved_estimates_store.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
@@ -17,6 +18,7 @@ class FabricatorWindowEstimateSummaryPage extends StatefulWidget {
     this.previewImageAsset,
     this.materialType = 'UPVC',
     this.managementMode = false,
+    this.folderIconId = EstimateFolderIcons.defaultId,
   });
 
   final String designId;
@@ -25,6 +27,7 @@ class FabricatorWindowEstimateSummaryPage extends StatefulWidget {
   final String? previewImageAsset;
   final String materialType;
   final bool managementMode;
+  final String folderIconId;
 
   @override
   State<FabricatorWindowEstimateSummaryPage> createState() =>
@@ -981,6 +984,7 @@ class _FabricatorWindowEstimateSummaryPageState
     SavedEstimatesStore.instance.saveEstimate(
       designId: widget.designId,
       title: widget.title,
+      folderIconId: widget.folderIconId,
     );
   }
 
@@ -988,6 +992,7 @@ class _FabricatorWindowEstimateSummaryPageState
     SavedEstimatesStore.instance.saveEstimate(
       designId: widget.designId,
       title: widget.title,
+      folderIconId: widget.folderIconId,
       triggerGlow: false,
     );
     SavedProjectsStore.instance.saveProject(
@@ -1005,6 +1010,7 @@ class _FabricatorWindowEstimateSummaryPageState
             ? List.generate(_windowNames.length, (_) => _emptyWindowEstimate())
             : _windowEstimatesData,
         'selectedWindowIndex': _selectedWindowIndex,
+        'folderIconId': widget.folderIconId,
       },
     );
   }

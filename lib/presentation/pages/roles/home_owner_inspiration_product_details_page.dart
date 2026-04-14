@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
@@ -27,9 +28,14 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
     this.hideActionButtons = false,
     this.inspirationGalleryBackArguments = const <String, dynamic>{},
     this.homeownerEstimateName,
-    this.folderIconCodePoint,
+    this.folderIconId = EstimateFolderIcons.defaultId,
     /// Which window row in [windowEstimates] receives the selected gallery design.
     this.selectedWindowIndexForGallery = 0,
+    this.aluminumPanelCount,
+    this.aluminumSelectedPanelIndex,
+    this.aluminumLengthText,
+    this.aluminumHeightText,
+    this.aluminumPanelDrafts = const <Map<String, dynamic>>[],
   });
 
   static const _designWidth = 375.0;
@@ -55,11 +61,18 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
   /// User-entered name from the window estimate flow (saved estimate title).
   final String? homeownerEstimateName;
 
-  /// Folder icon from window estimate step 1 ([IconData.codePoint]).
-  final int? folderIconCodePoint;
+  /// Folder icon id from window estimate step 1 ([EstimateFolderIcons]).
+  final String folderIconId;
 
   /// Window tab index (0-based) to attach `preview_image_url` when confirming design.
   final int selectedWindowIndexForGallery;
+
+  /// Aluminum wardrobe panel flow: dimensions + per-panel option drafts from details.
+  final int? aluminumPanelCount;
+  final int? aluminumSelectedPanelIndex;
+  final String? aluminumLengthText;
+  final String? aluminumHeightText;
+  final List<Map<String, dynamic>> aluminumPanelDrafts;
 
   @override
   State<HomeOwnerInspirationProductDetailsPage> createState() =>
@@ -166,9 +179,8 @@ class _HomeOwnerInspirationProductDetailsPageState
       statusBarForegroundColor: Colors.white,
       builder: (context, data) {
         final showActionSection = !widget.hideActionButtons;
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         final stickySectionBottomOffset = showActionSection
-            ? bottomNavHeight + data.sy(8)
+            ? data.homeOwnerBottomNavOuterHeight + data.sy(8)
             : 0.0;
         final stickySectionReservedHeight = showActionSection
             ? data.sy(170).clamp(150.0, 190.0)
@@ -223,8 +235,9 @@ class _HomeOwnerInspirationProductDetailsPageState
               child: HomeOwnerBottomNav(
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
-                includeBottomInset: false,
                 disableActiveState: true,
+                onTabSelected: (i) =>
+                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
             ),
           ],
@@ -674,11 +687,21 @@ class _HomeOwnerInspirationProductDetailsPageState
                   if (widget.flowKind == 'aluminumPanel') {
                     Navigator.of(context).pushNamed(
                       AppRouter.homeOwnerAluminumPanelsSummary,
-                      arguments: {
+                      arguments: <String, dynamic>{
                         'designId': widget.designId,
                         'title': widget.title,
                         'previewImageAsset': widget.previewImageAsset,
+                        'previewImageUrl': widget.previewImageUrl,
                         'flowLabel': widget.flowLabel ?? 'Aluminum Panels',
+                        'length': widget.aluminumLengthText ?? '',
+                        'height': widget.aluminumHeightText ?? '',
+                        'panelCount': widget.aluminumPanelCount ?? 1,
+                        'selectedPanelIndex':
+                            widget.aluminumSelectedPanelIndex ?? 0,
+                        'panelDrafts': [
+                          for (final m in widget.aluminumPanelDrafts)
+                            Map<String, dynamic>.from(m),
+                        ],
                       },
                     );
                     return;
@@ -699,8 +722,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                           : widget.previewImageAsset,
                       'materialType': widget.materialType,
                       'selectedWindowIndex': widget.selectedWindowIndexForGallery,
-                      if (widget.folderIconCodePoint != null)
-                        'folderIconCodePoint': widget.folderIconCodePoint,
+                      'folderIconId': widget.folderIconId,
                     },
                   );
                 },

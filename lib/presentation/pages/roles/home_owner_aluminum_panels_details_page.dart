@@ -1,7 +1,9 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/aluminum_glass_color_options.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
@@ -20,19 +22,29 @@ class _HomeOwnerAluminumPanelsDetailsPageState
     extends State<HomeOwnerAluminumPanelsDetailsPage> {
   bool _didInitFromArgs = false;
   int _selectedPanelIndex = 0;
-  int _panelCount = 2;
-  int _selectedHandleProfileIndex = 0;
-  String _selectedGlassType = 'Tampered';
-  String _selectedPanelQuality = 'Standard';
-  int _glassColorIndex = 0;
-  int _panelColorIndex = 0;
+  int _panelCount = 1;
+  List<Map<String, dynamic>> _panelDrafts = [];
+  String _routeLength = '';
+  String _routeHeight = '';
+  String _estimateName = '';
+  String _folderIconId = EstimateFolderIcons.defaultId;
 
-  static const _panelColors = [
+  static const int _importedHandleIndex = 3;
+
+  static const _defaultPanelColors = [
     _ColorSwatchData(name: 'Brown', color: Color(0xFF6B3E2E)),
-    _ColorSwatchData(name: 'Brown', color: Color(0xFF000000)),
+    _ColorSwatchData(name: 'Black', color: Color(0xFF000000)),
     _ColorSwatchData(name: 'Grey', color: Color(0xFFD3D3D3)),
     _ColorSwatchData(name: 'Duck', color: Color(0xFF8CA3B5)),
   ];
+
+  static const _importedPanelColors = [
+    _ColorSwatchData(name: 'Black Anodize', color: Color(0xFF171717)),
+    _ColorSwatchData(name: 'Rose Gold Anodize', color: Color(0xFFB76E79)),
+    _ColorSwatchData(name: 'Golden Anodize', color: Color(0xFFC5A028)),
+  ];
+
+  static const _glassTypes = ['Tempered', 'Non Tempered'];
 
   /// Order matches [MaterialPricingDoc.aluminumPanelHandleProfilePkrSqft] indices 0–3.
   static const _handleProfileOptions = [
@@ -42,17 +54,135 @@ class _HomeOwnerAluminumPanelsDetailsPageState
     'Straight Collar with Grains (Imported)',
   ];
 
+  Map<String, dynamic> _activeDraft() {
+    if (_panelDrafts.isEmpty ||
+        _selectedPanelIndex < 0 ||
+        _selectedPanelIndex >= _panelDrafts.length) {
+      return <String, dynamic>{};
+    }
+    return _panelDrafts[_selectedPanelIndex];
+  }
+
+  static int? _readIntField(Map<String, dynamic> map, String key) {
+    final v = map[key];
+    if (v == null) return null;
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return int.tryParse(v.toString().trim());
+  }
+
+  int? _handleIndexForUi() => _readIntField(_activeDraft(), 'handleProfileIndex');
+
+  List<_ColorSwatchData> _panelSwatchesForActiveDraft() {
+    final h = _handleIndexForUi();
+    return h == _importedHandleIndex ? _importedPanelColors : _defaultPanelColors;
+  }
+
+  static const _importedOnlyPanelNames = {
+    'Black Anodize',
+    'Rose Gold Anodize',
+    'Golden Anodize',
+  };
+
+  bool _draftIsComplete(Map<String, dynamic> d) {
+    if (_readIntField(d, 'handleProfileIndex') == null) return false;
+    final gt = (d['glassType'] ?? '').toString().trim();
+    final gc = (d['glassColor'] ?? '').toString().trim();
+    final pc = (d['panelColor'] ?? '').toString().trim();
+    return gt.isNotEmpty && gc.isNotEmpty && pc.isNotEmpty;
+  }
+
+  bool _draftIsEmpty(Map<String, dynamic> d) {
+    if (_readIntField(d, 'handleProfileIndex') != null) return false;
+    if ((d['glassType'] ?? '').toString().trim().isNotEmpty) return false;
+    if ((d['glassColor'] ?? '').toString().trim().isNotEmpty) return false;
+    if ((d['panelColor'] ?? '').toString().trim().isNotEmpty) return false;
+    return true;
+  }
+
+  /// Copies aesthetic fields from [src] for a new panel tab.
+  Map<String, dynamic> _copyDraftFrom(Map<String, dynamic> src) {
+    final out = <String, dynamic>{};
+    final hi = _readIntField(src, 'handleProfileIndex');
+    if (hi != null) out['handleProfileIndex'] = hi;
+    for (final key in ['glassType', 'glassColor', 'panelColor']) {
+      final v = src[key];
+      final s = v?.toString().trim() ?? '';
+      if (s.isNotEmpty) out[key] = s;
+    }
+    return out;
+  }
+
+  bool get _allPanelsComplete {
+    if (_panelDrafts.length != _panelCount) return false;
+    for (final d in _panelDrafts) {
+      if (!_draftIsComplete(d)) return false;
+    }
+    return true;
+  }
+
+  void _setHandleProfile(int index) {
+    setState(() {
+      final d = _activeDraft();
+      final prev = _readIntField(d, 'handleProfileIndex');
+      d['handleProfileIndex'] = index;
+      if (prev == _importedHandleIndex && index != _importedHandleIndex) {
+        final pc = (d['panelColor'] ?? '').toString();
+        if (_importedOnlyPanelNames.contains(pc)) d.remove('panelColor');
+      }
+      final pcNow = (d['panelColor'] ?? '').toString();
+      if (index == _importedHandleIndex) {
+        final allowed =
+            _importedPanelColors.map((e) => e.name).toSet();
+        if (pcNow.isNotEmpty && !allowed.contains(pcNow)) {
+          d.remove('panelColor');
+        }
+      } else {
+        final allowed =
+            _defaultPanelColors.map((e) => e.name).toSet();
+        if (pcNow.isNotEmpty && !allowed.contains(pcNow)) {
+          d.remove('panelColor');
+        }
+      }
+    });
+  }
+
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     if (_didInitFromArgs) return;
     _didInitFromArgs = true;
     final args = RouteArgs.fromContext(context);
-    final count = RouteArgs.intValue(args, 'panelCount');
-    final selected = RouteArgs.intValue(args, 'selectedPanelIndex');
-    if (count == null || count < 1) return;
-    _panelCount = count;
-    _selectedPanelIndex = (selected ?? 0).clamp(0, _panelCount - 1).toInt();
+    final count = RouteArgs.intValue(args, 'panelCount') ?? 1;
+    _panelCount = count < 1 ? 1 : count;
+    _selectedPanelIndex =
+        (RouteArgs.intValue(args, 'selectedPanelIndex') ?? 0)
+            .clamp(0, _panelCount - 1)
+            .toInt();
+    _routeLength = RouteArgs.string(args, 'length') ?? '';
+    _routeHeight = RouteArgs.string(args, 'height') ?? '';
+    _estimateName = RouteArgs.string(args, 'estimateName') ?? '';
+    _folderIconId = EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
+
+    final raw = args['panelDrafts'];
+    if (raw is List && raw.isNotEmpty) {
+      _panelDrafts = [
+        for (final e in raw)
+          if (e is Map) Map<String, dynamic>.from(e),
+      ];
+    }
+    while (_panelDrafts.length < _panelCount) {
+      _panelDrafts.add(<String, dynamic>{});
+    }
+    if (_panelDrafts.length > _panelCount) {
+      _panelDrafts = _panelDrafts.sublist(0, _panelCount);
+    }
+    // Empty panels inherit the previous panel’s selections (dims → aesthetics flow per tab).
+    for (var i = 1; i < _panelDrafts.length; i++) {
+      if (_draftIsEmpty(_panelDrafts[i]) && !_draftIsEmpty(_panelDrafts[i - 1])) {
+        _panelDrafts[i] = _copyDraftFrom(_panelDrafts[i - 1]);
+      }
+    }
   }
 
   @override
@@ -215,6 +345,14 @@ class _HomeOwnerAluminumPanelsDetailsPageState
         data: data,
         onTap: () => setState(() {
           _panelCount += 1;
+          final prevIdx = _panelCount - 2;
+          if (prevIdx >= 0 &&
+              prevIdx < _panelDrafts.length &&
+              !_draftIsEmpty(_panelDrafts[prevIdx])) {
+            _panelDrafts.add(_copyDraftFrom(_panelDrafts[prevIdx]));
+          } else {
+            _panelDrafts.add(<String, dynamic>{});
+          }
           _selectedPanelIndex = _panelCount - 1;
         }),
       ),
@@ -329,6 +467,7 @@ class _HomeOwnerAluminumPanelsDetailsPageState
   }
 
   Widget _buildDetailsCard(ResponsivePageData data) {
+    final handleIdx = _handleIndexForUi();
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -352,8 +491,8 @@ class _HomeOwnerAluminumPanelsDetailsPageState
             _outlinedOption(
               data,
               _handleProfileOptions[i],
-              selected: _selectedHandleProfileIndex == i,
-              onTap: () => setState(() => _selectedHandleProfileIndex = i),
+              selected: handleIdx == i,
+              onTap: () => _setHandleProfile(i),
             ),
           ],
           SizedBox(height: data.sy(14)),
@@ -362,41 +501,84 @@ class _HomeOwnerAluminumPanelsDetailsPageState
           _label(data, 'Glass Color'),
           SizedBox(height: data.sy(8)),
           _glassColorSwatchesWindows6mm(data),
-          SizedBox(height: data.sy(12)),
-          _label(data, 'Custom Color'),
-          SizedBox(height: data.sy(8)),
-          _outlinedSmallField(data, ''),
           SizedBox(height: data.sy(14)),
           _sectionTitle(data, 'Glass Profile'),
           SizedBox(height: data.sy(10)),
           _label(data, 'Glass Type'),
           SizedBox(height: data.sy(8)),
-          _underlinedDropdown(
-            data,
-            _selectedGlassType,
-            options: const ['Tampered', 'Non Tempered'],
-            onChanged: (value) =>
-                setState(() => _selectedGlassType = value ?? 'Tampered'),
-          ),
+          _glassTypeDropdown(data),
           SizedBox(height: data.sy(14)),
           _sectionTitle(data, 'Panel Color'),
-          SizedBox(height: data.sy(8)),
-          _underlinedDropdown(
-            data,
-            _selectedPanelQuality,
-            options: const ['Standard', 'Premium'],
-            onChanged: (value) =>
-                setState(() => _selectedPanelQuality = value ?? 'Standard'),
-          ),
           SizedBox(height: data.sy(10)),
-          _colorSwatches(
+          _colorSwatchesByName(
             data,
-            _panelColors,
-            _panelColorIndex,
-            (idx) => setState(() => _panelColorIndex = idx),
+            _panelSwatchesForActiveDraft(),
+            (_activeDraft()['panelColor'] ?? '').toString(),
+            (name) => setState(() => _activeDraft()['panelColor'] = name),
           ),
         ],
       ),
+    );
+  }
+
+  Widget _glassTypeDropdown(ResponsivePageData data) {
+    final d = _activeDraft();
+    final current = (d['glassType'] ?? '').toString().trim();
+    final value = current.isNotEmpty && _glassTypes.contains(current)
+        ? current
+        : null;
+    return DropdownButtonFormField<String>(
+      key: ValueKey<String>('al_glass_${_selectedPanelIndex}_$current'),
+      initialValue: value,
+      isDense: true,
+      menuMaxHeight: data.sy(240).clamp(180.0, 260.0),
+      borderRadius: BorderRadius.circular(data.sr(12)),
+      dropdownColor: Colors.white,
+      hint: Text(
+        'Select glass type',
+        style: TextStyle(
+          color: const Color(0xFF9CA3AF),
+          fontSize: data.sp(14).clamp(13.0, 14.0),
+        ),
+      ),
+      icon: Icon(
+        Icons.keyboard_arrow_down_rounded,
+        color: const Color(0xFF0A0A0A),
+        size: data.sr(18),
+      ),
+      style: TextStyle(
+        color: const Color(0xFF646464),
+        fontSize: data.sp(14).clamp(13.0, 14.0),
+        fontWeight: FontWeight.w400,
+      ),
+      decoration: InputDecoration(
+        isDense: true,
+        contentPadding: EdgeInsets.only(
+          top: data.sy(10),
+          bottom: data.sy(8),
+        ),
+        border: const UnderlineInputBorder(
+          borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+        ),
+        enabledBorder: const UnderlineInputBorder(
+          borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+        ),
+        focusedBorder: const UnderlineInputBorder(
+          borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+        ),
+      ),
+      items: _glassTypes
+          .map(
+            (e) => DropdownMenuItem<String>(
+              value: e,
+              child: Text(e),
+            ),
+          )
+          .toList(),
+      onChanged: (v) {
+        if (v == null) return;
+        setState(() => d['glassType'] = v);
+      },
     );
   }
 
@@ -475,83 +657,11 @@ class _HomeOwnerAluminumPanelsDetailsPageState
     );
   }
 
-  Widget _underlinedDropdown(
-    ResponsivePageData data,
-    String value, {
-    List<String>? options,
-    ValueChanged<String?>? onChanged,
-  }) {
-    final dropdownTheme = Theme.of(context).copyWith(
-      canvasColor: Colors.white,
-      highlightColor: const Color(0xFFEFF4F1),
-      splashColor: Colors.transparent,
-      hoverColor: const Color(0xFFF5F7F6),
-      focusColor: const Color(0xFFEFF4F1),
-    );
-
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.only(bottom: data.sy(6)),
-      decoration: const BoxDecoration(
-        border: Border(bottom: BorderSide(color: Color(0xFFD7D7D7))),
-      ),
-      child: options == null
-          ? Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    value,
-                    style: TextStyle(
-                      color: const Color(0xFF646464),
-                      fontSize: data.sp(14).clamp(13.0, 14.0),
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                ),
-                Icon(
-                  Icons.keyboard_arrow_down_rounded,
-                  color: const Color(0xFF090909),
-                  size: data.sr(18).clamp(16.0, 18.0),
-                ),
-              ],
-            )
-          : Theme(
-              data: dropdownTheme,
-              child: DropdownButtonHideUnderline(
-                child: DropdownButton<String>(
-                  value: value,
-                  isExpanded: true,
-                  onChanged: onChanged,
-                  borderRadius: BorderRadius.circular(data.sr(12)),
-                  icon: Icon(
-                    Icons.keyboard_arrow_down_rounded,
-                    color: const Color(0xFF090909),
-                    size: data.sr(18).clamp(16.0, 18.0),
-                  ),
-                  style: TextStyle(
-                    color: const Color(0xFF646464),
-                    fontSize: data.sp(14).clamp(13.0, 14.0),
-                    fontWeight: FontWeight.w400,
-                  ),
-                  dropdownColor: Colors.white,
-                  items: options
-                      .map(
-                        (item) => DropdownMenuItem<String>(
-                          value: item,
-                          child: Text(item),
-                        ),
-                      )
-                      .toList(),
-                ),
-              ),
-            ),
-    );
-  }
-
   /// Same horizontal swatches + labels as Windows → 6mm glass colors.
   Widget _glassColorSwatchesWindows6mm(ResponsivePageData data) {
     final labels = kAluminumGlassColors6mm;
-    final selectedIndex = _glassColorIndex.clamp(0, labels.length - 1).toInt();
+    final d = _activeDraft();
+    final selectedName = (d['glassColor'] ?? '').toString().trim();
     final colors = labels.map<Color?>((label) {
       final key = label.trim().toLowerCase();
       if (key.contains('white')) return const Color(0xFFFDFEF9);
@@ -575,9 +685,9 @@ class _HomeOwnerAluminumPanelsDetailsPageState
         itemCount: labels.length,
         separatorBuilder: (_, _) => SizedBox(width: data.sx(8)),
         itemBuilder: (context, index) {
-          final isSelected = selectedIndex == index;
+          final isSelected = selectedName == labels[index];
           return InkWell(
-            onTap: () => setState(() => _glassColorIndex = index),
+            onTap: () => setState(() => d['glassColor'] = labels[index]),
             borderRadius: BorderRadius.circular(data.sr(6)),
             child: SizedBox(
               width: data.sx(72).clamp(68.0, 78.0),
@@ -621,53 +731,22 @@ class _HomeOwnerAluminumPanelsDetailsPageState
     );
   }
 
-  Widget _outlinedSmallField(ResponsivePageData data, String hintText) {
-    return SizedBox(
-      height: data.sy(49).clamp(46.0, 50.0),
-      width: double.infinity,
-      child: TextField(
-        decoration: InputDecoration(
-          hintText: hintText.isEmpty ? null : hintText,
-          hintStyle: TextStyle(
-            color: const Color(0xFF646464),
-            fontSize: data.sp(12).clamp(11.0, 12.0),
-            fontWeight: FontWeight.w600,
-          ),
-          contentPadding: EdgeInsets.symmetric(horizontal: data.sx(20)),
-          enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(data.sr(14)),
-            borderSide: const BorderSide(color: Color(0xFF4A5565)),
-          ),
-          focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(data.sr(14)),
-            borderSide: const BorderSide(color: Color(0xFF4A5565)),
-          ),
-        ),
-        style: TextStyle(
-          color: const Color(0xFF1F1F39),
-          fontSize: data.sp(12).clamp(11.0, 12.0),
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-    );
-  }
-
-  Widget _colorSwatches(
+  Widget _colorSwatchesByName(
     ResponsivePageData data,
     List<_ColorSwatchData> items,
-    int selectedIndex,
-    ValueChanged<int> onChanged,
+    String selectedName,
+    ValueChanged<String> onChanged,
   ) {
     return Row(
       children: List.generate(items.length, (index) {
         final item = items[index];
-        final selected = index == selectedIndex;
+        final selected = selectedName == item.name;
         return Padding(
           padding: EdgeInsets.only(
             right: index == items.length - 1 ? 0 : data.sx(10),
           ),
           child: InkWell(
-            onTap: () => onChanged(index),
+            onTap: () => onChanged(item.name),
             borderRadius: BorderRadius.circular(data.sr(6)),
             child: Column(
               children: [
@@ -701,56 +780,56 @@ class _HomeOwnerAluminumPanelsDetailsPageState
   }
 
   Widget _buildFooter(ResponsivePageData data) {
-    final totalFooterHeight = data.homeOwnerBottomNavOuterHeight;
-    return Container(
-      height: totalFooterHeight,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(data.sr(30)),
-          topRight: Radius.circular(data.sr(30)),
-        ),
-        boxShadow: const [BoxShadow(color: Color(0x266E6BE8), blurRadius: 15)],
-      ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          data.sx(25),
-          0,
-          data.sx(12),
-          data.pinnedChromeBottomInset,
-        ),
-        child: Row(
-          children: [
-            _ProgressStepper(data: data, activeStep: 1),
-            const Spacer(),
-            SizedBox(
-              width: data.sx(155).clamp(140.0, 155.0),
-              height: data.sy(46).clamp(42.0, 46.0),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGrGradient,
-                  borderRadius: BorderRadius.circular(data.sr(12)),
-                ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(data.sr(12)),
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pushNamed(AppRouter.homeOwnerAluminumPanelsDesign),
-                  child: Center(
-                    child: Text(
-                      'Next',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: data.sp(14).clamp(13.0, 14.0),
-                        fontWeight: FontWeight.w600,
-                      ),
+    final canProceed = _allPanelsComplete;
+    return HomeOwnerProgressChromeFooter(
+      data: data,
+      child: Row(
+        children: [
+          _ProgressStepper(data: data, activeStep: 1),
+          const Spacer(),
+          SizedBox(
+            width: data.sx(155).clamp(140.0, 155.0),
+            height: data.sy(46).clamp(42.0, 46.0),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: canProceed ? AppColors.primaryGrGradient : null,
+                color: canProceed ? null : const Color(0xFFAAB2B7),
+                borderRadius: BorderRadius.circular(data.sr(12)),
+              ),
+              child: InkWell(
+                borderRadius: BorderRadius.circular(data.sr(12)),
+                onTap: canProceed
+                    ? () => Navigator.of(context).pushNamed(
+                          AppRouter.homeOwnerAluminumPanelsDesign,
+                          arguments: <String, dynamic>{
+                            'panelCount': _panelCount,
+                            'selectedPanelIndex': _selectedPanelIndex,
+                            'panelDrafts': [
+                              for (final m in _panelDrafts)
+                                Map<String, dynamic>.from(m),
+                            ],
+                            'length': _routeLength,
+                            'height': _routeHeight,
+                            if (_estimateName.isNotEmpty)
+                              'estimateName': _estimateName,
+                            'folderIconId': _folderIconId,
+                          },
+                        )
+                    : null,
+                child: Center(
+                  child: Text(
+                    'Next',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: data.sp(14).clamp(13.0, 14.0),
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
                 ),
               ),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

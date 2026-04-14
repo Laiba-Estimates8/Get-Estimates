@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/navigation/route_args.dart';
@@ -55,7 +56,7 @@ class _HomeOwnerWindowEstimateTypePageState
   bool _didInit = false;
   String _materialType = 'UPVC';
   String _estimateNameFromFlow = '';
-  int? _folderIconFromFlow;
+  String _folderIconFromFlowId = EstimateFolderIcons.defaultId;
   List<String> _windowNames = const ['Window 1', 'Window 2', 'Window 3'];
   List<Map<String, dynamic>> _windowEstimatesForFlow = const [];
   int _selectedWindowIndex = 0;
@@ -127,7 +128,8 @@ class _HomeOwnerWindowEstimateTypePageState
     if (enFlow != null && enFlow.trim().isNotEmpty) {
       _estimateNameFromFlow = enFlow.trim();
     }
-    _folderIconFromFlow = RouteArgs.intValue(args, 'folderIconCodePoint');
+    _folderIconFromFlowId =
+        EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
     final selIdx = RouteArgs.intValue(args, 'selectedWindowIndex');
     if (selIdx != null && _windowNames.isNotEmpty) {
       _selectedWindowIndex = selIdx.clamp(0, _windowNames.length - 1);
@@ -441,7 +443,7 @@ class _HomeOwnerWindowEstimateTypePageState
       'materialType': _materialType,
       'popToTypeWithEstimates': true,
       if (_estimateNameFromFlow.isNotEmpty) 'estimateName': _estimateNameFromFlow,
-      if (_folderIconFromFlow != null) 'folderIconCodePoint': _folderIconFromFlow,
+      'folderIconId': _folderIconFromFlowId,
     };
     final row = merged[safeIndex];
     final c = (row['company'] ?? '').toString().trim();
@@ -772,8 +774,7 @@ class _HomeOwnerWindowEstimateTypePageState
                             'windowPanelCount': _d.panelCount,
                             if (_estimateNameFromFlow.isNotEmpty)
                               'estimateName': _estimateNameFromFlow,
-                            if (_folderIconFromFlow != null)
-                              'folderIconCodePoint': _folderIconFromFlow,
+                            'folderIconId': _folderIconFromFlowId,
                           },
                         )
                     : null,

@@ -1,6 +1,6 @@
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'package:local_auth/local_auth.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 
 class BiometricAuthService {
   BiometricAuthService._();
@@ -9,7 +9,6 @@ class BiometricAuthService {
   final LocalAuthentication _localAuth = LocalAuthentication();
   final FlutterSecureStorage _secureStorage = const FlutterSecureStorage();
 
-  static const String _prefHasSetupBiometrics = 'has_setup_biometrics';
   static const String _securePhoneKey = 'biometric_phone';
   static const String _securePasswordKey = 'biometric_password';
 
@@ -60,8 +59,8 @@ class BiometricAuthService {
 
   /// Check if the user has previously opted-in and set up Quick Sign-In
   Future<bool> hasSetupQuickSignIn() async {
-    final prefs = await SharedPreferences.getInstance();
-    return prefs.getBool(_prefHasSetupBiometrics) ?? false;
+    await LocalStorageService.instance.ensureInitialized();
+    return LocalStorageService.instance.quickSignInEnabled;
   }
 
   /// Save credentials securely after user agrees to Quick Sign-In setup
@@ -73,9 +72,7 @@ class BiometricAuthService {
     if (didAuthenticate) {
       await _secureStorage.write(key: _securePhoneKey, value: phone);
       await _secureStorage.write(key: _securePasswordKey, value: password);
-      
-      final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_prefHasSetupBiometrics, true);
+      await LocalStorageService.instance.setQuickSignInEnabled(true);
       return true;
     }
     return false;
@@ -105,7 +102,6 @@ class BiometricAuthService {
   Future<void> disableQuickSignIn() async {
     await _secureStorage.delete(key: _securePhoneKey);
     await _secureStorage.delete(key: _securePasswordKey);
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_prefHasSetupBiometrics, false);
+    await LocalStorageService.instance.setQuickSignInEnabled(false);
   }
 }

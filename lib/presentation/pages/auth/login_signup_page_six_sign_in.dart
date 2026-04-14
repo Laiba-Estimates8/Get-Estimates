@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/auth/biometric_auth_service.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
@@ -189,6 +190,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
 
       await _ensureQuickSignInSetupNotification();
 
+      if (!mounted) return;
+      await LocalStorageService.instance.setIsLoggedIn(true);
       if (!mounted) return;
       Navigator.of(context).pushReplacementNamed(_routeForSelectedRole());
     } on FirebaseAuthException catch (e) {

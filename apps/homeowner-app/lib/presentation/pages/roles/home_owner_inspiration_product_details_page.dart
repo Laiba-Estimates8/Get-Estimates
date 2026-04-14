@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
@@ -27,7 +28,7 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
     this.hideActionButtons = false,
     this.inspirationGalleryBackArguments = const <String, dynamic>{},
     this.homeownerEstimateName,
-    this.folderIconCodePoint,
+    this.folderIconId = EstimateFolderIcons.defaultId,
     /// Which window row in [windowEstimates] receives the selected gallery design.
     this.selectedWindowIndexForGallery = 0,
     this.aluminumPanelCount,
@@ -60,8 +61,8 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
   /// User-entered name from the window estimate flow (saved estimate title).
   final String? homeownerEstimateName;
 
-  /// Folder icon from window estimate step 1 ([IconData.codePoint]).
-  final int? folderIconCodePoint;
+  /// Folder icon id from window estimate step 1 ([EstimateFolderIcons]).
+  final String folderIconId;
 
   /// Window tab index (0-based) to attach `preview_image_url` when confirming design.
   final int selectedWindowIndexForGallery;
@@ -721,8 +722,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                           : widget.previewImageAsset,
                       'materialType': widget.materialType,
                       'selectedWindowIndex': widget.selectedWindowIndexForGallery,
-                      if (widget.folderIconCodePoint != null)
-                        'folderIconCodePoint': widget.folderIconCodePoint,
+                      'folderIconId': widget.folderIconId,
                     },
                   );
                 },

@@ -17,10 +17,15 @@ class HomeOwnerMainShell extends StatefulWidget {
   const HomeOwnerMainShell({
     super.key,
     this.initialTabIndex = 0,
+    this.highlightEstimateId,
   });
 
   /// 0 = Home, 1 = Estimates, 2 = Projects, 3 = Profile
   final int initialTabIndex;
+
+  /// When opening the Estimates tab from a notification, scroll/pulse this row
+  /// (Firestore `saved_estimates` doc id or `designId` / `{uid}_{designId}`).
+  final String? highlightEstimateId;
 
   @override
   State<HomeOwnerMainShell> createState() => HomeOwnerMainShellState();
@@ -64,42 +69,51 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final data = ResponsivePageData.fromConstraints(
-          context,
-          constraints,
-          designWidth: _designWidth,
-          designHeight: _designHeight,
-        );
-        return Stack(
-          clipBehavior: Clip.none,
-          children: [
-            Positioned.fill(
-              child: IndexedStack(
-                index: _selectedIndex,
-                sizing: StackFit.expand,
-                children: const [
-                  HomeOwnerInterfacePage(),
-                  HomeOwnerEstimatesPage(),
-                  HomeOwnerProjectsPage(),
-                  HomeOwnerProfilePage(),
-                ],
+    return Scaffold(
+      resizeToAvoidBottomInset: true,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final data = ResponsivePageData.fromConstraints(
+            context,
+            constraints,
+            designWidth: _designWidth,
+            designHeight: _designHeight,
+          );
+          return Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: IndexedStack(
+                  index: _selectedIndex,
+                  sizing: StackFit.expand,
+                  children: [
+                    const HomeOwnerInterfacePage(),
+                    HomeOwnerEstimatesPage(
+                      highlightEstimateId: widget.highlightEstimateId,
+                    ),
+                    const HomeOwnerProjectsPage(),
+                    const HomeOwnerProfilePage(),
+                  ],
+                ),
               ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: HomeOwnerBottomNav(
-                data: data,
-                activeTab: _activeTab,
-                onTabSelected: _onTabSelected,
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: HomeOwnerBottomNav(
+                    data: data,
+                    activeTab: _activeTab,
+                    onTabSelected: _onTabSelected,
+                    useViewPaddingBottomInset: true,
+                  ),
+                ),
               ),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 }

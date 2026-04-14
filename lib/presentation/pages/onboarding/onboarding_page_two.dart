@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/l10n/app_localizations.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:flutter/material.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
@@ -14,6 +15,12 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
   bool _didPrecacheNextHero = false;
+
+  @override
+  void initState() {
+    super.initState();
+    debugPrint('[STARTUP_FLOW] OnboardingPageTwo.initState');
+  }
 
   @override
   void didChangeDependencies() {
@@ -90,10 +97,19 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                 width: data.sx(60),
                 height: data.sy(32),
                 child: TextButton(
-                  onPressed: () {
+                  onPressed: () async {
+                    debugPrint(
+                      '[STARTUP_FLOW] OnboardingPageTwo Skip -> '
+                      'setHasSeenOnboarding(true) then '
+                      'pushReplacementNamed(${AppRouter.loginSignupOne})',
+                    );
+                    await LocalStorageService.instance.setHasSeenOnboarding(
+                      true,
+                    );
+                    if (!context.mounted) return;
                     Navigator.of(
                       context,
-                    ).pushReplacementNamed(AppRouter.splash);
+                    ).pushReplacementNamed(AppRouter.loginSignupOne);
                   },
                   style: TextButton.styleFrom(
                     padding: EdgeInsets.zero,
@@ -176,9 +192,13 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                 height: data.sy(50),
                 child: ElevatedButton(
                   onPressed: () {
-                    Navigator.of(
-                      context,
-                    ).pushReplacementNamed(AppRouter.onboardingThree);
+                    debugPrint(
+                      '[STARTUP_FLOW] OnboardingPageTwo Next -> '
+                      'pushReplacementNamed(${AppRouter.onboardingThree})',
+                    );
+                    Navigator.of(context).pushReplacementNamed(
+                      AppRouter.onboardingThree,
+                    );
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white,

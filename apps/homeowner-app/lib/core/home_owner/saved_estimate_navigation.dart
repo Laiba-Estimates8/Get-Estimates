@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Route name for opening a saved estimate detail screen (matches Estimates tab).
@@ -31,8 +32,9 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
       'flowLabel': doc['type'],
       'pillarOption': doc['pillarOption'] ?? 'Without MS Pillar',
       if (doc['designId'] != null) 'estimateDesignId': doc['designId'],
-      if (doc['folderIconCodePoint'] != null)
-        'folderIconCodePoint': doc['folderIconCodePoint'],
+      'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
+        Map<String, dynamic>.from(doc),
+      ),
       if (preview.isNotEmpty) 'previewImageAsset': preview,
       if (pid.isNotEmpty) 'productId': pid,
       if (doc['materialPricePerSqft'] != null)
@@ -48,8 +50,9 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
       'height': doc['heightText'] ?? '0',
       'flowLabel': doc['type'],
       if (doc['designId'] != null) 'estimateDesignId': doc['designId'],
-      if (doc['folderIconCodePoint'] != null)
-        'folderIconCodePoint': doc['folderIconCodePoint'],
+      'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
+        Map<String, dynamic>.from(doc),
+      ),
       if (preview.isNotEmpty) 'previewImageAsset': preview,
       if (pid.isNotEmpty) 'productId': pid,
       if (doc['materialPricePerSqft'] != null)
@@ -78,8 +81,9 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
     'title': doc['title'] ?? 'Window Estimate',
     'materialType': doc['materialType'] ?? 'UPVC',
     'windowEstimates': doc['windowEstimates'] ?? [],
-    if (doc['folderIconCodePoint'] != null)
-      'folderIconCodePoint': doc['folderIconCodePoint'],
+    'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
+      Map<String, dynamic>.from(doc),
+    ),
   };
 }
 

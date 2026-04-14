@@ -4,6 +4,7 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
 import 'package:flutter/material.dart';
@@ -82,7 +83,13 @@ class _HomeOwnerSafetyGrillsStylePageState
           if (u != null &&
               u.isNotEmpty &&
               !u.trim().startsWith('data:image/')) {
-            precacheImage(NetworkImage(u), context);
+            precacheImage(
+              NetworkImage(u),
+              context,
+              onError: (Object e, StackTrace? s) {
+                /* ignore failed CDN / offline precache */
+              },
+            );
           }
         }
       });
@@ -334,8 +341,9 @@ class _HomeOwnerSafetyGrillsStylePageState
                 child: HomeOwnerBottomNav(
                   data: data,
                   activeTab: HomeOwnerNavTab.home,
-                  includeBottomInset: false,
                   disableActiveState: true,
+                  onTabSelected: (i) =>
+                      HomeOwnerBottomNav.navigateToDashboardTab(context, i),
                 ),
               ),
           ],
@@ -427,26 +435,9 @@ class _HomeOwnerSafetyGrillsStylePageState
   }
 
   Widget _buildFooter(ResponsivePageData data) {
-    final totalFooterHeight = data.homeOwnerBottomNavOuterHeight;
-    return Container(
-      height: totalFooterHeight,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.only(
-          topLeft: Radius.circular(data.sr(16)),
-          topRight: Radius.circular(data.sr(16)),
-        ),
-        boxShadow: const [BoxShadow(color: Color(0x266E6BE8), blurRadius: 15)],
-      ),
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(
-          data.sx(25),
-          0,
-          data.sx(12),
-          data.pinnedChromeBottomInset,
-        ),
-        child: Row(children: [_ProgressStepper(data: data, activeStep: 1)]),
-      ),
+    return HomeOwnerProgressChromeFooter(
+      data: data,
+      child: Row(children: [_ProgressStepper(data: data, activeStep: 1)]),
     );
   }
 }

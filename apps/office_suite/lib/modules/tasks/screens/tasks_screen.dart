@@ -1383,7 +1383,7 @@ class _FSECompletionFormState extends State<_FSECompletionForm> {
   // ── Pick general attachments ─────────────────────────────────────────────
 
   Future<void> _pickAttachments() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       allowMultiple: true,
       withData: true,
     );
@@ -1401,7 +1401,7 @@ class _FSECompletionFormState extends State<_FSECompletionForm> {
   // ── Pick quotation file ──────────────────────────────────────────────────
 
   Future<void> _pickQuotation() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       allowMultiple: false,
       withData: true,
     );

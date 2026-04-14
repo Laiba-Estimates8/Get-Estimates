@@ -1,6 +1,8 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/aluminum_company_options.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/upvc_material_origin_options.dart';
+import 'package:app/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -32,14 +34,8 @@ class _HomeOwnerWindowEstimatePageState
   int _windowCount = 1;
   String? _selectedOrigin;
   String? _selectedCompany;
-  IconData _selectedFolderIcon = Icons.folder_rounded;
+  String _selectedFolderIconId = EstimateFolderIcons.defaultId;
   final GlobalKey _folderIconButtonKey = GlobalKey();
-  static const List<IconData> _folderIconOptions = [
-    Icons.folder_rounded,
-    Icons.folder_open_rounded,
-    Icons.delete_rounded,
-    Icons.apps_rounded,
-  ];
   final TextEditingController _estimateNameController = TextEditingController();
   bool _didPrecacheImages = false;
 
@@ -546,8 +542,7 @@ class _HomeOwnerWindowEstimatePageState
                               'materialOrigin': _selectedOrigin!,
                             'estimateName':
                                 _estimateNameController.text.trim(),
-                            'folderIconCodePoint':
-                                _selectedFolderIcon.codePoint,
+                            'folderIconId': _selectedFolderIconId,
                           },
                         );
                       }
@@ -573,131 +568,12 @@ class _HomeOwnerWindowEstimatePageState
   }
 
   Future<void> _showFolderIconMenu(ResponsivePageData data) async {
-    final buttonContext = _folderIconButtonKey.currentContext;
-    if (buttonContext == null) return;
-
-    final buttonRenderObject = buttonContext.findRenderObject();
-    final overlayRenderObject = Overlay.of(context).context.findRenderObject();
-    if (buttonRenderObject is! RenderBox || overlayRenderObject is! RenderBox) {
-      return;
-    }
-    final buttonRenderBox = buttonRenderObject;
-    final overlayRenderBox = overlayRenderObject;
-
-    final buttonOffset = buttonRenderBox.localToGlobal(
-      Offset.zero,
-      ancestor: overlayRenderBox,
-    );
-    final buttonRect = buttonOffset & buttonRenderBox.size;
-
-    final menuWidth = data.sx(96).clamp(88.0, 108.0);
-    final menuHeight = data.sy(120).clamp(110.0, 132.0);
-    final menuGap = data.sy(8).clamp(6.0, 10.0);
-    final overlayWidth = overlayRenderBox.size.width;
-    final menuLeft = buttonRect.left.clamp(
-      data.sx(8),
-      (overlayWidth - menuWidth - data.sx(8)).clamp(data.sx(8), overlayWidth),
-    );
-    final preferredTop = buttonRect.top - menuHeight - menuGap;
-    final menuTop = preferredTop < data.sy(8)
-        ? buttonRect.bottom + menuGap
-        : preferredTop;
-
-    await showGeneralDialog<void>(
+    await showEstimateFolderIconAnchorMenu(
       context: context,
-      barrierDismissible: true,
-      barrierLabel: 'Folder Icon Picker',
-      barrierColor: Colors.transparent,
-      transitionDuration: const Duration(milliseconds: 180),
-      pageBuilder: (dialogContext, animation, secondaryAnimation) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOutCubic,
-        );
-        return Material(
-          type: MaterialType.transparency,
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: GestureDetector(
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => Navigator.of(dialogContext).pop(),
-                  child: const SizedBox.expand(),
-                ),
-              ),
-              Positioned(
-                left: menuLeft,
-                top: menuTop,
-                child: FadeTransition(
-                  opacity: curved,
-                  child: SlideTransition(
-                    position: Tween<Offset>(
-                      begin: const Offset(0, 0.08),
-                      end: Offset.zero,
-                    ).animate(curved),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: Container(
-                        width: menuWidth,
-                        height: menuHeight,
-                        padding: EdgeInsets.all(data.sx(10)),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(data.sr(12)),
-                          border: Border.all(color: const Color(0xFFE5E7EB)),
-                          boxShadow: const [
-                            BoxShadow(
-                              color: Color(0x22000000),
-                              blurRadius: 12,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        child: GridView.builder(
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: _folderIconOptions.length,
-                          gridDelegate:
-                              SliverGridDelegateWithFixedCrossAxisCount(
-                                crossAxisCount: 2,
-                                crossAxisSpacing: data.sx(6),
-                                mainAxisSpacing: data.sy(6),
-                              ),
-                          itemBuilder: (context, index) {
-                            final icon = _folderIconOptions[index];
-                            final selected = icon == _selectedFolderIcon;
-                            return InkWell(
-                              borderRadius: BorderRadius.circular(data.sr(8)),
-                              onTap: () {
-                                setState(() => _selectedFolderIcon = icon);
-                                Navigator.of(dialogContext).pop();
-                              },
-                              child: Container(
-                                decoration: BoxDecoration(
-                                  color: selected
-                                      ? const Color(0xFFE8EEEB)
-                                      : Colors.transparent,
-                                  borderRadius: BorderRadius.circular(
-                                    data.sr(8),
-                                  ),
-                                ),
-                                child: Icon(
-                                  icon,
-                                  size: data.sr(20),
-                                  color: const Color(0xFF4C8F70),
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
+      data: data,
+      anchorKey: _folderIconButtonKey,
+      selectedId: _selectedFolderIconId,
+      onSelected: (id) => setState(() => _selectedFolderIconId = id),
     );
   }
 
@@ -715,7 +591,7 @@ class _HomeOwnerWindowEstimatePageState
           borderRadius: BorderRadius.circular(data.sr(10)),
         ),
         child: Icon(
-          _selectedFolderIcon,
+          EstimateFolderIcons.iconForId(_selectedFolderIconId),
           color: const Color(0xFF4C8F70),
           size: data.sr(24),
         ),

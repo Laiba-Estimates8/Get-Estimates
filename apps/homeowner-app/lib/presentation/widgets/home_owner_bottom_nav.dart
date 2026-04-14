@@ -19,6 +19,12 @@ class HomeOwnerBottomNav extends StatelessWidget {
     required this.onTabSelected,
     this.includeBottomInset = true,
     this.disableActiveState = false,
+    /// When true, bottom padding uses [MediaQuery.viewPadding] (with a fallback
+    /// to [ResponsivePageData.bottomOffset]) instead of
+    /// [ResponsivePageData.pinnedChromeBottomInset], which applies an extra height
+    /// share floor and can leave too much empty space above the home indicator
+    /// when the bar is already aligned with the screen bottom (e.g. shell).
+    this.useViewPaddingBottomInset = false,
   });
 
   final ResponsivePageData data;
@@ -26,6 +32,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
   final HomeOwnerBottomNavTabCallback onTabSelected;
   final bool includeBottomInset;
   final bool disableActiveState;
+  final bool useViewPaddingBottomInset;
 
   /// For screens that show this bar outside [HomeOwnerMainShell] (e.g. notifications,
   /// estimate summaries). Replaces the current route with the dashboard shell on the
@@ -61,10 +68,20 @@ class HomeOwnerBottomNav extends StatelessWidget {
     }
   }
 
+  double _resolveBottomInset(BuildContext context) {
+    if (!includeBottomInset) return 0.0;
+    if (useViewPaddingBottomInset) {
+      final v = MediaQuery.viewPaddingOf(context).bottom;
+      if (v > 0.5) return v;
+      return data.bottomOffset;
+    }
+    return data.pinnedChromeBottomInset;
+  }
+
   @override
   Widget build(BuildContext context) {
     final navHeight = data.sy(64).clamp(58.0, 68.0);
-    final bottomInset = includeBottomInset ? data.pinnedChromeBottomInset : 0.0;
+    final bottomInset = _resolveBottomInset(context);
     return Container(
       height: navHeight + bottomInset,
       padding: EdgeInsets.fromLTRB(data.sx(12), 0, data.sx(12), bottomInset),

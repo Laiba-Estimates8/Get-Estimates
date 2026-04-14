@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
@@ -1240,8 +1241,8 @@ class _HomeOwnerInspirationGalleryPageState
     final windowPanelCountArg =
         RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
     final homeownerEstimateName = RouteArgs.string(args, 'estimateName');
-    final homeownerFolderIconCodePoint =
-        RouteArgs.intValue(args, 'folderIconCodePoint');
+    final homeownerFolderIconId =
+        EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
     final selectedWindowIndexForGallery =
         RouteArgs.intValue(args, 'selectedWindowIndex') ?? 0;
     final isWindowEstimateFlow =
@@ -1621,8 +1622,7 @@ class _HomeOwnerInspirationGalleryPageState
                                             .isNotEmpty)
                                       'homeownerEstimateName':
                                           homeownerEstimateName.trim(),
-                                    'folderIconCodePoint':
-                                        ?homeownerFolderIconCodePoint,
+                                    'folderIconId': homeownerFolderIconId,
                                     'selectedWindowIndex':
                                         selectedWindowIndexForGallery,
                                     if (isAluminumPanelFlow) ...{
@@ -1696,8 +1696,7 @@ class _HomeOwnerInspirationGalleryPageState
                                             .isNotEmpty)
                                       'homeownerEstimateName':
                                           homeownerEstimateName.trim(),
-                                    'folderIconCodePoint':
-                                        ?homeownerFolderIconCodePoint,
+                                    'folderIconId': homeownerFolderIconId,
                                     'selectedWindowIndex':
                                         selectedWindowIndexForGallery,
                                     if (isAluminumPanelFlow) ...{

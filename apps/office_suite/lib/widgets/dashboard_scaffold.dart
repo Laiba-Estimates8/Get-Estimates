@@ -1115,7 +1115,7 @@ class _BugReportDialogState extends State<_BugReportDialog> {
   }
 
   Future<void> _pickScreenshot() async {
-    final result = await FilePicker.platform.pickFiles(
+    final result = await FilePicker.pickFiles(
       type: FileType.image,
       withData: true,
     );

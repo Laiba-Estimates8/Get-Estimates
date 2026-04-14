@@ -1,3 +1,4 @@
+import 'package:app/app/app_navigator.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/l10n/app_locale_controller.dart';
 import 'package:app/core/l10n/app_localizations.dart';
@@ -32,6 +33,7 @@ class MyApp extends StatelessWidget {
       valueListenable: AppLocaleController.instance.localeNotifier,
       builder: (context, selectedLocale, child) {
         return MaterialApp(
+          navigatorKey: AppNavigator.key,
           debugShowCheckedModeBanner: false,
           locale: selectedLocale,
           scrollBehavior: const _NoStretchScrollBehavior(),

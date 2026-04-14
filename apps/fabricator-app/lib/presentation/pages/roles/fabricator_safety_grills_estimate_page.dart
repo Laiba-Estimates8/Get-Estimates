@@ -1,12 +1,18 @@
 import 'package:app/core/fabricator/saved_estimates_store.dart';
 import 'package:app/core/fabricator/saved_projects_store.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/data/services/marketplace_bid_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
+import 'package:pdf/widgets.dart' as pw;
+import 'package:printing/printing.dart';
 
 class FabricatorSafetyGrillsEstimatePage extends StatefulWidget {
   const FabricatorSafetyGrillsEstimatePage({
@@ -17,6 +23,10 @@ class FabricatorSafetyGrillsEstimatePage extends StatefulWidget {
     this.previewImageAsset,
     this.flowLabel,
     this.materialPricePerSqft,
+    this.productId,
+    this.estimateSessionId,
+    this.estimateDesignId,
+    this.folderIconId = EstimateFolderIcons.defaultId,
   });
 
   static const _designWidth = 375.0;
@@ -28,6 +38,10 @@ class FabricatorSafetyGrillsEstimatePage extends StatefulWidget {
   final String? previewImageAsset;
   final String? flowLabel;
   final double? materialPricePerSqft;
+  final String? productId;
+  final int? estimateSessionId;
+  final String? estimateDesignId;
+  final String folderIconId;
 
   @override
   State<FabricatorSafetyGrillsEstimatePage> createState() =>
@@ -71,7 +85,7 @@ class _FabricatorSafetyGrillsEstimatePageState
                   SizedBox(height: data.sy(98)),
                   _buildDesignPreviewCard(data),
                   SizedBox(height: data.sy(18)),
-                  _buildPriceCard(data, area, total),
+                  _buildPriceCard(data, areaSqft, total),
                   SizedBox(height: data.sy(16)),
                   _buildBottomActions(data),
                 ],
@@ -558,6 +572,14 @@ class _FabricatorSafetyGrillsEstimatePageState
     SavedEstimatesStore.instance.saveEstimate(
       designId: '$normalizedFlow-estimate',
       title: title,
+      folderIconId: widget.folderIconId,
+      flowLabel: flowLabel,
+      lengthText: widget.lengthText,
+      heightText: widget.heightText,
+      previewImageAsset: widget.previewImageAsset?.trim().isNotEmpty == true
+          ? widget.previewImageAsset!.trim()
+          : null,
+      materialPricePerSqft: widget.materialPricePerSqft,
     );
 
     final user = FirebaseAuth.instance.currentUser;
@@ -569,7 +591,7 @@ class _FabricatorSafetyGrillsEstimatePageState
       final total = areaSqft * ratePerSqft;
 
       try {
-        await FirebaseFirestore.instance.collection('saved_estimates').add({
+        final payload = <String, dynamic>{
           'userId': user.uid,
           'title': title,
           'type': flowLabel,
@@ -577,7 +599,11 @@ class _FabricatorSafetyGrillsEstimatePageState
           'heightText': widget.heightText,
           'total': total,
           'createdAt': FieldValue.serverTimestamp(),
-        });
+        };
+        EstimateFolderIcons.putFolderIconId(payload, widget.folderIconId);
+        await FirebaseFirestore.instance.collection('saved_estimates').add(
+              payload,
+            );
 
         await FirebaseFirestore.instance.collection('notifications').add({
           'userId': user.uid,

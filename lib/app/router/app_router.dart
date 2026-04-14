@@ -9,7 +9,6 @@ import 'package:app/presentation/pages/auth/login_signup_page_six_sign_in.dart';
 import 'package:app/presentation/pages/auth/reset_password_page.dart';
 import 'package:app/presentation/pages/auth/change_password_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_interface_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_interface_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_lets_calculate_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_lets_calculate_doors_gate_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_wardrobe_panels_page.dart';
@@ -32,16 +31,15 @@ import 'package:app/presentation/pages/roles/home_owner_window_estimate_type_pag
 import 'package:app/presentation/pages/roles/home_owner_window_estimate_summary_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_estimate_preview_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_notification_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_estimates_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_projects_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_profile_page.dart';
+import 'package:app/presentation/widgets/home_owner_main_shell.dart';
 import 'package:app/presentation/pages/roles/home_owner_edit_profile_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_help_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_live_chat_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_chat_threads_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_project_bids_page.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
+import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/navigation/route_args.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class AppRouter {
@@ -151,9 +149,7 @@ class AppRouter {
     switch (settings.name) {
       case splash:
         return _buildRoute(
-          child: kDebugMode
-              ? const HomeOwnerInterfacePage()
-              : const SplashPage(),
+          child: const SplashPage(),
           settings: settings,
         );
       case onboardingTwo:
@@ -203,7 +199,7 @@ class AppRouter {
         );
       case homeOwnerInterface:
         return _buildRoute(
-          child: const HomeOwnerInterfacePage(),
+          child: const HomeOwnerMainShell(initialTabIndex: 0),
           settings: settings,
         );
       case homeOwnerLetsCalculate:
@@ -291,8 +287,7 @@ class AppRouter {
             productId: RouteArgs.string(args, 'productId'),
             estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
             estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
-            folderIconCodePoint:
-                RouteArgs.intValue(args, 'folderIconCodePoint'),
+            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
           ),
           settings: settings,
         );
@@ -313,8 +308,7 @@ class AppRouter {
             productId: RouteArgs.string(args, 'productId'),
             estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
             estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
-            folderIconCodePoint:
-                RouteArgs.intValue(args, 'folderIconCodePoint'),
+            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
             viewingSavedEstimate:
                 RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
             savedEstimateFirestoreDocId:
@@ -337,11 +331,21 @@ class AppRouter {
           ..remove('description')
           ..remove('displayTags')
           ..remove('homeownerEstimateName')
-          ..remove('folderIconCodePoint');
+          ..remove('folderIconCodePoint')
+          ..remove('folderIconId');
         final rawDisplayTags = args['displayTags'];
         final displayTags = rawDisplayTags is List
             ? rawDisplayTags.map((e) => e.toString()).toList()
             : <String>[];
+        final rawAlDrafts = args['panelDrafts'];
+        final aluminumPanelDrafts = <Map<String, dynamic>>[];
+        if (rawAlDrafts is List) {
+          for (final e in rawAlDrafts) {
+            if (e is Map) {
+              aluminumPanelDrafts.add(Map<String, dynamic>.from(e));
+            }
+          }
+        }
         return _buildRoute(
           child: HomeOwnerInspirationProductDetailsPage(
             designId:
@@ -365,10 +369,15 @@ class AppRouter {
             inspirationGalleryBackArguments: galleryBackArgs,
             homeownerEstimateName:
                 RouteArgs.string(args, 'homeownerEstimateName'),
-            folderIconCodePoint:
-                RouteArgs.intValue(args, 'folderIconCodePoint'),
+            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
             selectedWindowIndexForGallery:
                 RouteArgs.intValue(args, 'selectedWindowIndex') ?? 0,
+            aluminumPanelCount: RouteArgs.intValue(args, 'panelCount'),
+            aluminumSelectedPanelIndex:
+                RouteArgs.intValue(args, 'selectedPanelIndex'),
+            aluminumLengthText: RouteArgs.string(args, 'length'),
+            aluminumHeightText: RouteArgs.string(args, 'height'),
+            aluminumPanelDrafts: aluminumPanelDrafts,
           ),
           settings: settings,
         );
@@ -396,8 +405,7 @@ class AppRouter {
             windowEstimates: RouteArgs.list(args, 'windowEstimates'),
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
             materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
-            folderIconCodePoint:
-                RouteArgs.intValue(args, 'folderIconCodePoint'),
+            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
             initialSelectedWindowIndex:
                 RouteArgs.intValue(args, 'selectedWindowIndex'),
           ),
@@ -420,18 +428,23 @@ class AppRouter {
           settings: settings,
         );
       case homeOwnerEstimates:
+        final estArgs = RouteArgs.fromObject(settings.arguments);
         return _buildRoute(
-          child: const HomeOwnerEstimatesPage(),
+          child: HomeOwnerMainShell(
+            initialTabIndex: 1,
+            highlightEstimateId:
+                RouteArgs.string(estArgs, kHomeOwnerEstimateHighlightIdArg),
+          ),
           settings: settings,
         );
       case homeOwnerProjects:
         return _buildRoute(
-          child: const HomeOwnerProjectsPage(),
+          child: const HomeOwnerMainShell(initialTabIndex: 2),
           settings: settings,
         );
       case homeOwnerProfile:
         return _buildRoute(
-          child: const HomeOwnerProfilePage(),
+          child: const HomeOwnerMainShell(initialTabIndex: 3),
           settings: settings,
         );
       case homeOwnerEditProfile:

@@ -1,4 +1,5 @@
 import 'package:app/core/fabricator/saved_estimates_store.dart';
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
@@ -15,6 +16,7 @@ class FabricatorAluminumPanelsSummaryPage extends StatefulWidget {
     this.flowLabel = 'Aluminum Panels',
     this.lengthText = '0',
     this.heightText = '0',
+    this.folderIconId = EstimateFolderIcons.defaultId,
   });
 
   static const _designWidth = 375.0;
@@ -26,6 +28,7 @@ class FabricatorAluminumPanelsSummaryPage extends StatefulWidget {
   final String flowLabel;
   final String lengthText;
   final String heightText;
+  final String folderIconId;
 
   @override
   State<FabricatorAluminumPanelsSummaryPage> createState() =>
@@ -522,6 +525,13 @@ class _FabricatorAluminumPanelsSummaryPageState
     SavedEstimatesStore.instance.saveEstimate(
       designId: widget.designId,
       title: widget.title,
+      folderIconId: widget.folderIconId,
+      flowLabel: widget.flowLabel,
+      lengthText: widget.lengthText,
+      heightText: widget.heightText,
+      previewImageAsset: widget.previewImageAsset?.trim().isNotEmpty == true
+          ? widget.previewImageAsset!.trim()
+          : null,
     );
   }
 
@@ -529,6 +539,13 @@ class _FabricatorAluminumPanelsSummaryPageState
     SavedEstimatesStore.instance.saveEstimate(
       designId: widget.designId,
       title: widget.title,
+      folderIconId: widget.folderIconId,
+      flowLabel: widget.flowLabel,
+      lengthText: widget.lengthText,
+      heightText: widget.heightText,
+      previewImageAsset: widget.previewImageAsset?.trim().isNotEmpty == true
+          ? widget.previewImageAsset!.trim()
+          : null,
       triggerGlow: false,
     );
     SavedProjectsStore.instance.saveProject(

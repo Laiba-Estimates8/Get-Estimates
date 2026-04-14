@@ -1,3 +1,4 @@
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
@@ -28,7 +29,7 @@ class HomeOwnerSafetyGrillsEstimatePage extends StatefulWidget {
     this.productId,
     this.estimateSessionId,
     this.estimateDesignId,
-    this.folderIconCodePoint,
+    this.folderIconId = EstimateFolderIcons.defaultId,
   });
 
   static const _designWidth = 375.0;
@@ -49,7 +50,7 @@ class HomeOwnerSafetyGrillsEstimatePage extends StatefulWidget {
 
   final int? estimateSessionId;
   final String? estimateDesignId;
-  final int? folderIconCodePoint;
+  final String folderIconId;
 
   @override
   State<HomeOwnerSafetyGrillsEstimatePage> createState() =>
@@ -177,6 +178,8 @@ class _HomeOwnerSafetyGrillsEstimatePageState
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
                 disableActiveState: true,
+                onTabSelected: (i) =>
+                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
             ),
           ],
@@ -638,7 +641,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     SavedEstimatesStore.instance.saveEstimate(
       designId: _designId,
       title: title,
-      folderIconCodePoint: widget.folderIconCodePoint,
+      folderIconId: widget.folderIconId,
       flowLabel: flowLabel,
       lengthText: widget.lengthText,
       heightText: widget.heightText,
@@ -673,9 +676,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
         'updatedAt': FieldValue.serverTimestamp(),
         'createdAt': FieldValue.serverTimestamp(),
       };
-      if (widget.folderIconCodePoint != null) {
-        payload['folderIconCodePoint'] = widget.folderIconCodePoint;
-      }
+      EstimateFolderIcons.putFolderIconId(payload, widget.folderIconId);
       final pImg = widget.previewImageAsset?.trim();
       if (pImg != null && pImg.isNotEmpty) {
         payload['previewImageAsset'] = pImg;

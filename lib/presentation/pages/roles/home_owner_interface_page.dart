@@ -6,7 +6,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/home_owner/saved_estimate_navigation.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
@@ -113,15 +113,6 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                   ),
                 ),
               ],
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: HomeOwnerBottomNav(
-                data: data,
-                activeTab: HomeOwnerNavTab.home,
-              ),
             ),
             Positioned(
               right: data.sx(22),
@@ -749,9 +740,17 @@ class _HeroSection extends StatelessWidget {
                     if (initials.isEmpty) initials = 'U';
 
                     return InkWell(
-                      onTap: () => Navigator.of(
-                        context,
-                      ).pushNamed(AppRouter.homeOwnerProfile),
+                      onTap: () {
+                        final shell =
+                            tryReadHomeOwnerDashboardShellHost(context);
+                        if (shell != null) {
+                          shell.selectHomeOwnerMainTab(3);
+                        } else {
+                          Navigator.of(context).pushNamed(
+                            AppRouter.homeOwnerProfile,
+                          );
+                        }
+                      },
                       borderRadius: BorderRadius.circular(data.sr(20)),
                       child: Container(
                         width: data.sr(40).clamp(36.0, 44.0),
