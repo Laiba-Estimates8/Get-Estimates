@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -34,12 +35,37 @@ class HomeOwnerAluminumPanelsDesignPage extends StatefulWidget {
 
 class _HomeOwnerAluminumPanelsDesignPageState
     extends State<HomeOwnerAluminumPanelsDesignPage> {
-  bool _isDesignButtonSelected = false;
   bool _didPrecacheGallery = false;
+  bool _didReadAluminumRoute = false;
+
+  int _panelCount = 1;
+  int _selectedPanelIndex = 0;
+  List<Map<String, dynamic>> _panelDrafts = [];
+  String _lengthText = '';
+  String _heightText = '';
+  String _estimateName = '';
+  int? _folderIconCodePoint;
 
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    if (!_didReadAluminumRoute) {
+      _didReadAluminumRoute = true;
+      final args = RouteArgs.fromContext(context);
+      _panelCount = RouteArgs.intValue(args, 'panelCount') ?? 1;
+      _selectedPanelIndex = RouteArgs.intValue(args, 'selectedPanelIndex') ?? 0;
+      _lengthText = RouteArgs.string(args, 'length') ?? '';
+      _heightText = RouteArgs.string(args, 'height') ?? '';
+      _estimateName = RouteArgs.string(args, 'estimateName') ?? '';
+      _folderIconCodePoint = RouteArgs.intValue(args, 'folderIconCodePoint');
+      final raw = args['panelDrafts'];
+      if (raw is List) {
+        _panelDrafts = [
+          for (final e in raw)
+            if (e is Map) Map<String, dynamic>.from(e),
+        ];
+      }
+    }
     if (_didPrecacheGallery) return;
     _didPrecacheGallery = true;
     for (final row in HomeOwnerAluminumPanelsDesignPage._galleryRows) {
@@ -243,45 +269,30 @@ class _HomeOwnerAluminumPanelsDesignPageState
               height: 20 / 13,
             ),
           ),
-          SizedBox(height: data.sy(16)),
-          SizedBox(
-            width: double.infinity,
-            height: data.sy(41).clamp(39.0, 43.0),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: _isDesignButtonSelected
-                    ? AppColors.primaryGrGradient
-                    : null,
-                color: _isDesignButtonSelected ? null : const Color(0xFF4A5565),
-                borderRadius: BorderRadius.circular(data.sr(12)),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(data.sr(12)),
-                onTap: () => setState(() => _isDesignButtonSelected = true),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      'Lets get a design for your estimate',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: data.sp(14).clamp(13.0, 14.0),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                    SizedBox(width: data.sx(8)),
-                    Icon(
-                      Icons.chevron_right_rounded,
-                      color: Colors.white,
-                      size: data.sr(16).clamp(14.0, 16.0),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
         ],
       ),
+    );
+  }
+
+  void _openInspirationGallery() {
+    Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerInspirationGallery,
+      arguments: <String, dynamic>{
+        'flowKind': 'aluminumPanel',
+        'flowLabel': 'Aluminum Panel',
+        'wardrobeSubCategoryId': 'aluminum_panel',
+        'materialType': 'Aluminum',
+        'panelCount': _panelCount,
+        'selectedPanelIndex': _selectedPanelIndex,
+        'panelDrafts': [
+          for (final m in _panelDrafts) Map<String, dynamic>.from(m),
+        ],
+        'length': _lengthText,
+        'height': _heightText,
+        if (_estimateName.isNotEmpty) 'estimateName': _estimateName,
+        if (_folderIconCodePoint != null)
+          'folderIconCodePoint': _folderIconCodePoint,
+      },
     );
   }
 
@@ -313,27 +324,12 @@ class _HomeOwnerAluminumPanelsDesignPageState
               height: data.sy(46).clamp(42.0, 46.0),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: _isDesignButtonSelected
-                      ? AppColors.primaryGrGradient
-                      : null,
-                  color: _isDesignButtonSelected
-                      ? null
-                      : const Color(0xFFAAB2B7),
+                  gradient: AppColors.primaryGrGradient,
                   borderRadius: BorderRadius.circular(data.sr(12)),
                 ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(data.sr(12)),
-                  onTap: _isDesignButtonSelected
-                      ? () => Navigator.of(context).pushNamed(
-                          AppRouter.homeOwnerInspirationGallery,
-                          arguments: const {
-                            'flowKind': 'aluminumPanel',
-                            'flowLabel': 'Aluminum Panel',
-                            'wardrobeSubCategoryId': 'aluminum_panel',
-                            'materialType': 'Aluminum',
-                          },
-                        )
-                      : null,
+                  onTap: _openInspirationGallery,
                   child: Center(
                     child: Text(
                       'Next',

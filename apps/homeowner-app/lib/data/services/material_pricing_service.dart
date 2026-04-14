@@ -190,6 +190,10 @@ class MaterialPricingDoc {
       'wooden': {'single': 200.0, 'double': 300.0},
       'texture': {'single': 200.0, 'double': 300.0},
       'anodizing': {'single': 200.0, 'double': 300.0},
+      // Wardrobe aluminum panel · imported handle finishes (overridable in admin).
+      'wardrobe_black_anodize_panel': {'single': 200.0, 'double': 200.0},
+      'wardrobe_rose_gold_anodize_panel': {'single': 220.0, 'double': 220.0},
+      'wardrobe_golden_anodize_panel': {'single': 220.0, 'double': 220.0},
     };
   }
 
@@ -614,6 +618,34 @@ class MaterialPricingDoc {
     if (key.isEmpty) return 0;
     final side = (handleProfileIndex == 3) ? 'imported' : 'local';
     return aluminumPanelHandleProfiles[key]?[side] ?? 0;
+  }
+
+  /// PKR/sq ft add-on when handle is imported grains (index 3) and panel finish
+  /// is an anodize option. Keys live under [aluminumColorAddons] in admin material pricing.
+  double aluminumWardrobeImportedPanelFinishAddonPkrSqft(
+    int? handleProfileIndex,
+    String panelColorLabel,
+  ) {
+    if (handleProfileIndex != 3) return 0;
+    final s = panelColorLabel.trim().toLowerCase();
+    final addonKey = switch (s) {
+      'black anodize' => 'wardrobe_black_anodize_panel',
+      'rose gold anodize' => 'wardrobe_rose_gold_anodize_panel',
+      'golden anodize' => 'wardrobe_golden_anodize_panel',
+      _ => '',
+    };
+    if (addonKey.isEmpty) return 0;
+    final row = aluminumColorAddons[addonKey];
+    if (row is Map) {
+      final v = row['single'] ?? row['double'];
+      if (v is num) return v.toDouble();
+    }
+    final generic = aluminumColorAddons['anodizing'];
+    if (generic is Map) {
+      final v = generic['single'] ?? generic['double'];
+      if (v is num) return v.toDouble();
+    }
+    return 0;
   }
 
   static double rectAreaSqFtFromFeet(double lengthFt, double heightFt) {

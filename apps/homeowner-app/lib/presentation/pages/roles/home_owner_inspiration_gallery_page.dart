@@ -1621,11 +1621,24 @@ class _HomeOwnerInspirationGalleryPageState
                                             .isNotEmpty)
                                       'homeownerEstimateName':
                                           homeownerEstimateName.trim(),
-                                    if (homeownerFolderIconCodePoint != null)
-                                      'folderIconCodePoint':
-                                          homeownerFolderIconCodePoint,
+                                    'folderIconCodePoint':
+                                        ?homeownerFolderIconCodePoint,
                                     'selectedWindowIndex':
                                         selectedWindowIndexForGallery,
+                                    if (isAluminumPanelFlow) ...{
+                                      'panelCount':
+                                          RouteArgs.intValue(args, 'panelCount') ??
+                                              1,
+                                      'selectedPanelIndex':
+                                          RouteArgs.intValue(
+                                                args,
+                                                'selectedPanelIndex',
+                                              ) ??
+                                              0,
+                                      'panelDrafts': args['panelDrafts'],
+                                      'length': RouteArgs.string(args, 'length') ?? '',
+                                      'height': RouteArgs.string(args, 'height') ?? '',
+                                    },
                                   },
                                 ),
                             onToggleLike: (item) {
@@ -1683,11 +1696,24 @@ class _HomeOwnerInspirationGalleryPageState
                                             .isNotEmpty)
                                       'homeownerEstimateName':
                                           homeownerEstimateName.trim(),
-                                    if (homeownerFolderIconCodePoint != null)
-                                      'folderIconCodePoint':
-                                          homeownerFolderIconCodePoint,
+                                    'folderIconCodePoint':
+                                        ?homeownerFolderIconCodePoint,
                                     'selectedWindowIndex':
                                         selectedWindowIndexForGallery,
+                                    if (isAluminumPanelFlow) ...{
+                                      'panelCount':
+                                          RouteArgs.intValue(args, 'panelCount') ??
+                                              1,
+                                      'selectedPanelIndex':
+                                          RouteArgs.intValue(
+                                                args,
+                                                'selectedPanelIndex',
+                                              ) ??
+                                              0,
+                                      'panelDrafts': args['panelDrafts'],
+                                      'length': RouteArgs.string(args, 'length') ?? '',
+                                      'height': RouteArgs.string(args, 'height') ?? '',
+                                    },
                                   },
                                 ),
                             onToggleLike: (item) {

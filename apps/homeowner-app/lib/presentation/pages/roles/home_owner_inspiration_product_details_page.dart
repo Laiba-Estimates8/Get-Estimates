@@ -30,6 +30,11 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
     this.folderIconCodePoint,
     /// Which window row in [windowEstimates] receives the selected gallery design.
     this.selectedWindowIndexForGallery = 0,
+    this.aluminumPanelCount,
+    this.aluminumSelectedPanelIndex,
+    this.aluminumLengthText,
+    this.aluminumHeightText,
+    this.aluminumPanelDrafts = const <Map<String, dynamic>>[],
   });
 
   static const _designWidth = 375.0;
@@ -60,6 +65,13 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
 
   /// Window tab index (0-based) to attach `preview_image_url` when confirming design.
   final int selectedWindowIndexForGallery;
+
+  /// Aluminum wardrobe panel flow: dimensions + per-panel option drafts from details.
+  final int? aluminumPanelCount;
+  final int? aluminumSelectedPanelIndex;
+  final String? aluminumLengthText;
+  final String? aluminumHeightText;
+  final List<Map<String, dynamic>> aluminumPanelDrafts;
 
   @override
   State<HomeOwnerInspirationProductDetailsPage> createState() =>
@@ -672,11 +684,21 @@ class _HomeOwnerInspirationProductDetailsPageState
                   if (widget.flowKind == 'aluminumPanel') {
                     Navigator.of(context).pushNamed(
                       AppRouter.homeOwnerAluminumPanelsSummary,
-                      arguments: {
+                      arguments: <String, dynamic>{
                         'designId': widget.designId,
                         'title': widget.title,
                         'previewImageAsset': widget.previewImageAsset,
+                        'previewImageUrl': widget.previewImageUrl,
                         'flowLabel': widget.flowLabel ?? 'Aluminum Panels',
+                        'length': widget.aluminumLengthText ?? '',
+                        'height': widget.aluminumHeightText ?? '',
+                        'panelCount': widget.aluminumPanelCount ?? 1,
+                        'selectedPanelIndex':
+                            widget.aluminumSelectedPanelIndex ?? 0,
+                        'panelDrafts': [
+                          for (final m in widget.aluminumPanelDrafts)
+                            Map<String, dynamic>.from(m),
+                        ],
                       },
                     );
                     return;

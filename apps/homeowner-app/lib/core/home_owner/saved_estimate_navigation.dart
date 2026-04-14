@@ -67,6 +67,10 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
       'height': doc['heightText'] ?? '0',
       'panelCount': doc['panelCount'] ?? 1,
       'panelDrafts': doc['panelDrafts'] ?? [],
+      if ((doc['previewImageUrl'] ?? '').toString().trim().isNotEmpty)
+        'previewImageUrl': doc['previewImageUrl'].toString().trim(),
+      if ((doc['previewImageAsset'] ?? '').toString().trim().isNotEmpty)
+        'previewImageAsset': doc['previewImageAsset'].toString().trim(),
     };
   }
   return {

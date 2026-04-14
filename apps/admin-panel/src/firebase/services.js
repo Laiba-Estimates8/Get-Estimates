@@ -71,6 +71,9 @@ function defaultAluminumColorAddons() {
     wooden: { single: 200, double: 300 },
     texture: { single: 200, double: 300 },
     anodizing: { single: 200, double: 300 },
+    wardrobe_black_anodize_panel: { single: 200, double: 200 },
+    wardrobe_rose_gold_anodize_panel: { single: 220, double: 220 },
+    wardrobe_golden_anodize_panel: { single: 220, double: 220 },
   };
 }
 

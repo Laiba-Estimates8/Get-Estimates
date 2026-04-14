@@ -342,6 +342,15 @@ class AppRouter {
         final displayTags = rawDisplayTags is List
             ? rawDisplayTags.map((e) => e.toString()).toList()
             : <String>[];
+        final rawAlDrafts = args['panelDrafts'];
+        final aluminumPanelDrafts = <Map<String, dynamic>>[];
+        if (rawAlDrafts is List) {
+          for (final e in rawAlDrafts) {
+            if (e is Map) {
+              aluminumPanelDrafts.add(Map<String, dynamic>.from(e));
+            }
+          }
+        }
         return _buildRoute(
           child: HomeOwnerInspirationProductDetailsPage(
             designId:
@@ -369,6 +378,12 @@ class AppRouter {
                 RouteArgs.intValue(args, 'folderIconCodePoint'),
             selectedWindowIndexForGallery:
                 RouteArgs.intValue(args, 'selectedWindowIndex') ?? 0,
+            aluminumPanelCount: RouteArgs.intValue(args, 'panelCount'),
+            aluminumSelectedPanelIndex:
+                RouteArgs.intValue(args, 'selectedPanelIndex'),
+            aluminumLengthText: RouteArgs.string(args, 'length'),
+            aluminumHeightText: RouteArgs.string(args, 'height'),
+            aluminumPanelDrafts: aluminumPanelDrafts,
           ),
           settings: settings,
         );

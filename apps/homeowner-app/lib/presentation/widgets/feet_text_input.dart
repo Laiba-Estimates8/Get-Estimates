@@ -3,7 +3,11 @@ import 'package:flutter/services.dart';
 /// Keeps a trailing `ft` unit and places the cursor before it.
 /// Typing replaces the numeric portion without requiring deleting the unit.
 class FeetTextInputFormatter extends TextInputFormatter {
-  const FeetTextInputFormatter();
+  const FeetTextInputFormatter({this.allowEmpty = false});
+
+  /// When true, an all-blank field stays empty instead of becoming `0ft`
+  /// (use when the field is optional until the user enters a value).
+  final bool allowEmpty;
 
   static const String unit = 'ft';
 
@@ -12,7 +16,9 @@ class FeetTextInputFormatter extends TextInputFormatter {
     final withoutUnit = lower.replaceAll(unit, '');
     final digitsOnly = withoutUnit.replaceAll(RegExp(r'[^0-9.]'), '');
 
-    if (digitsOnly.isEmpty) return '0$unit';
+    if (digitsOnly.isEmpty) {
+      return allowEmpty ? '' : '0$unit';
+    }
 
     // Keep only the first decimal point.
     final parts = digitsOnly.split('.');
@@ -34,7 +40,19 @@ class FeetTextInputFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
+    if (allowEmpty && newValue.text.trim().isEmpty) {
+      return const TextEditingValue(
+        text: '',
+        selection: TextSelection.collapsed(offset: 0),
+      );
+    }
     final nextText = _normalize(newValue.text);
+    if (allowEmpty && nextText.isEmpty) {
+      return const TextEditingValue(
+        text: '',
+        selection: TextSelection.collapsed(offset: 0),
+      );
+    }
     final caret = nextText.length - unit.length;
 
     return TextEditingValue(

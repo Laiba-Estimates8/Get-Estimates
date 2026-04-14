@@ -18,12 +18,8 @@ class HomeOwnerAluminumPanelsPage extends StatefulWidget {
 
 class _HomeOwnerAluminumPanelsPageState
     extends State<HomeOwnerAluminumPanelsPage> {
-  final TextEditingController _lengthController = TextEditingController(
-    text: '0ft',
-  );
-  final TextEditingController _heightController = TextEditingController(
-    text: '0ft',
-  );
+  final TextEditingController _lengthController = TextEditingController();
+  final TextEditingController _heightController = TextEditingController();
   final TextEditingController _estimateNameController = TextEditingController();
   final FocusNode _lengthFocusNode = FocusNode();
   final FocusNode _heightFocusNode = FocusNode();
@@ -58,9 +54,38 @@ class _HomeOwnerAluminumPanelsPageState
     });
   }
 
+  void _onDimensionOrNameChanged() {
+    if (mounted) setState(() {});
+  }
+
+  /// True when the text parses to a strictly positive length in feet (e.g. `6ft`, `3.5ft`).
+  static bool _hasPositiveFeetMeasurement(String raw) {
+    final t = raw.trim();
+    if (t.isEmpty) return false;
+    final noUnit = t
+        .toLowerCase()
+        .replaceAll(FeetTextInputFormatter.unit, '')
+        .trim();
+    final digits = noUnit.replaceAll(RegExp(r'[^0-9.]'), '');
+    if (digits.isEmpty) return false;
+    final v = double.tryParse(digits) ?? 0;
+    return v > 0;
+  }
+
+  bool get _canProceedToDetails {
+    if (_panelCount < 1) return false;
+    if (!_hasPositiveFeetMeasurement(_lengthController.text)) return false;
+    if (!_hasPositiveFeetMeasurement(_heightController.text)) return false;
+    if (_estimateNameController.text.trim().isEmpty) return false;
+    return true;
+  }
+
   @override
   void initState() {
     super.initState();
+    _lengthController.addListener(_onDimensionOrNameChanged);
+    _heightController.addListener(_onDimensionOrNameChanged);
+    _estimateNameController.addListener(_onDimensionOrNameChanged);
     void selectNumeric(TextEditingController c) {
       final text = c.text;
       final end = text.toLowerCase().endsWith(FeetTextInputFormatter.unit)
@@ -82,6 +107,9 @@ class _HomeOwnerAluminumPanelsPageState
 
   @override
   void dispose() {
+    _lengthController.removeListener(_onDimensionOrNameChanged);
+    _heightController.removeListener(_onDimensionOrNameChanged);
+    _estimateNameController.removeListener(_onDimensionOrNameChanged);
     _lengthController.dispose();
     _heightController.dispose();
     _estimateNameController.dispose();
@@ -153,8 +181,10 @@ class _HomeOwnerAluminumPanelsPageState
                           offset: Offset(0, -data.sy(10)),
                           child: _buildDimensionsCard(data),
                         ),
-                        SizedBox(height: data.sy(8)),
-                        _buildEstimateNameSection(data),
+                        if (_selectedPanelIndex == 0) ...[
+                          SizedBox(height: data.sy(8)),
+                          _buildEstimateNameSection(data),
+                        ],
                       ],
                     ),
                   ),
@@ -449,12 +479,14 @@ class _HomeOwnerAluminumPanelsPageState
             data: data,
             label: 'Length',
             controller: _lengthController,
+            hintText: 'e.g. 6ft',
           ),
           SizedBox(height: data.sy(12)),
           _buildLabeledField(
             data: data,
             label: 'Height',
             controller: _heightController,
+            hintText: 'e.g. 7ft',
           ),
         ],
       ),
@@ -694,6 +726,7 @@ class _HomeOwnerAluminumPanelsPageState
     required ResponsivePageData data,
     required String label,
     required TextEditingController controller,
+    String? hintText,
   }) {
     final focusNode = controller == _lengthController
         ? _lengthFocusNode
@@ -719,10 +752,16 @@ class _HomeOwnerAluminumPanelsPageState
             controller: controller,
             focusNode: focusNode,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
-            inputFormatters: const <TextInputFormatter>[
-              FeetTextInputFormatter(),
+            inputFormatters: <TextInputFormatter>[
+              FeetTextInputFormatter(allowEmpty: true),
             ],
             decoration: InputDecoration(
+              hintText: hintText,
+              hintStyle: TextStyle(
+                color: const Color(0xFF9CA3AF),
+                fontSize: data.sp(14).clamp(13.0, 14.0),
+                fontWeight: FontWeight.w400,
+              ),
               contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(data.sr(14)),
@@ -751,6 +790,7 @@ class _HomeOwnerAluminumPanelsPageState
 
   Widget _buildFooter(ResponsivePageData data) {
     final totalFooterHeight = data.homeOwnerBottomNavOuterHeight;
+    final canProceed = _canProceedToDetails;
     return Container(
       height: totalFooterHeight,
       decoration: BoxDecoration(
@@ -777,18 +817,27 @@ class _HomeOwnerAluminumPanelsPageState
               height: data.sy(46).clamp(42.0, 46.0),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  gradient: AppColors.primaryGrGradient,
+                  gradient: canProceed ? AppColors.primaryGrGradient : null,
+                  color: canProceed ? null : const Color(0xFFAAB2B7),
                   borderRadius: BorderRadius.circular(data.sr(12)),
                 ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(data.sr(12)),
-                  onTap: () => Navigator.of(context).pushNamed(
-                    AppRouter.homeOwnerAluminumPanelsDetails,
-                    arguments: {
-                      'panelCount': _panelCount,
-                      'selectedPanelIndex': _selectedPanelIndex,
-                    },
-                  ),
+                  onTap: canProceed
+                      ? () => Navigator.of(context).pushNamed(
+                            AppRouter.homeOwnerAluminumPanelsDetails,
+                            arguments: <String, dynamic>{
+                              'panelCount': _panelCount,
+                              'selectedPanelIndex': _selectedPanelIndex,
+                              'length': _lengthController.text.trim(),
+                              'height': _heightController.text.trim(),
+                              'estimateName':
+                                  _estimateNameController.text.trim(),
+                              'folderIconCodePoint':
+                                  _selectedFolderIcon.codePoint,
+                            },
+                          )
+                      : null,
                   child: Center(
                     child: Text(
                       'Next',

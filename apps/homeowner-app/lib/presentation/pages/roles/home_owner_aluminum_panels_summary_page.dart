@@ -62,7 +62,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   int _selectedPanelIndex = 0;
   String _lengthText = '0';
   String _heightText = '0';
-  List<Map<String, dynamic>> _panelDrafts = const [];
+  List<Map<String, dynamic>> _panelDrafts = [];
 
   @override
   void didChangeDependencies() {
@@ -77,12 +77,28 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     _lengthText = RouteArgs.string(args, 'length') ?? widget.lengthText;
     _heightText = RouteArgs.string(args, 'height') ?? widget.heightText;
     final rawDrafts = args['panelDrafts'];
-    _panelDrafts = rawDrafts is List
-        ? rawDrafts
-              .whereType<Map>()
-              .map((e) => Map<String, dynamic>.from(e))
-              .toList()
-        : const [];
+    if (rawDrafts is List) {
+      _panelDrafts = [
+        for (final e in rawDrafts)
+          if (e is Map) Map<String, dynamic>.from(e),
+      ];
+    } else {
+      _panelDrafts = <Map<String, dynamic>>[];
+    }
+    while (_panelDrafts.length < _panelCount) {
+      _panelDrafts.add(<String, dynamic>{});
+    }
+    if (_panelDrafts.length > _panelCount) {
+      _panelDrafts = _panelDrafts.sublist(0, _panelCount);
+    }
+  }
+
+  static int? _readIntField(Map<String, dynamic> map, String key) {
+    final v = map[key];
+    if (v == null) return null;
+    if (v is int) return v;
+    if (v is num) return v.toInt();
+    return int.tryParse(v.toString().trim());
   }
 
   Map<String, dynamic> _activeDraft() {
@@ -96,8 +112,8 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   String _handleProfileDisplay(Map<String, dynamic> draft) {
     final raw = (draft['handleProfile'] ?? '').toString().trim();
     if (raw.isNotEmpty) return raw;
-    final idx = draft['handleProfileIndex'];
-    if (idx is int && idx >= 0 && idx < _handleProfileLabels.length) {
+    final idx = _readIntField(draft, 'handleProfileIndex');
+    if (idx != null && idx >= 0 && idx < _handleProfileLabels.length) {
       return _handleProfileLabels[idx];
     }
     return '-';
@@ -268,8 +284,10 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   }
 
   Widget _buildDesignPreviewCard(ResponsivePageData data) {
+    final previewH = data.sy(320).clamp(260.0, 440.0);
     return Container(
-      height: data.sy(203).clamp(170.0, 213.0),
+      width: double.infinity,
+      height: previewH,
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(data.sr(25)),
@@ -278,21 +296,25 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(data.sr(18)),
-        child: AspectRatio(
-          aspectRatio: 16 / 9,
-          child: (widget.previewImageUrl ?? '').trim().isNotEmpty
-              ? FirestoreImage(
-                  uri: widget.previewImageUrl!.trim(),
-                  fit: BoxFit.cover,
-                  placeholder: Image.asset(
+        child: SizedBox(
+          width: double.infinity,
+          height: previewH,
+          child: ColoredBox(
+            color: Colors.white,
+            child: (widget.previewImageUrl ?? '').trim().isNotEmpty
+                ? FirestoreImage(
+                    uri: widget.previewImageUrl!.trim(),
+                    fit: BoxFit.contain,
+                    placeholder: Image.asset(
+                      widget.previewImageAsset ?? _fallbackPreviewImageAsset,
+                      fit: BoxFit.contain,
+                    ),
+                  )
+                : Image.asset(
                     widget.previewImageAsset ?? _fallbackPreviewImageAsset,
-                    fit: BoxFit.cover,
+                    fit: BoxFit.contain,
                   ),
-                )
-              : Image.asset(
-                  widget.previewImageAsset ?? _fallbackPreviewImageAsset,
-                  fit: BoxFit.cover,
-                ),
+          ),
         ),
       ),
     );
@@ -312,12 +334,13 @@ class _HomeOwnerAluminumPanelsSummaryPageState
       builder: (context, snap) {
         final doc = snap.data ?? MaterialPricingDoc.defaults();
         final draft = _activeDraft();
-        final handleIdx = draft['handleProfileIndex'] as int?;
+        final handleIdx = _readIntField(draft, 'handleProfileIndex');
         final glassType = (draft['glassType'] ?? '').toString().trim();
         final glassColor = (draft['glassColor'] ?? '').toString().trim();
+        final panelColor = (draft['panelColor'] ?? '').toString().trim();
 
         final glassPricingInput = <String, dynamic>{
-          'glass_type': glassType.isEmpty ? 'Non Tampered' : glassType,
+          'glass_type': glassType.isEmpty ? 'Non Tempered' : glassType,
           'glass_color': glassColor.isEmpty ? 'Clear' : glassColor,
         };
 
@@ -325,15 +348,16 @@ class _HomeOwnerAluminumPanelsSummaryPageState
         final clearGlass = doc.clearGlassPkrSqft('aluminum', glassPricingInput);
         final tint = doc.glassColorAddonPkrSqft(glassPricingInput);
         final handleRate = doc.aluminumPanelHandleProfilePkrSqft(handleIdx);
-        final ratePerSqFt = panelRate + handleRate + clearGlass + tint;
+        final importedFinish = doc.aluminumWardrobeImportedPanelFinishAddonPkrSqft(
+          handleIdx,
+          panelColor,
+        );
+        final ratePerSqFt =
+            panelRate + handleRate + clearGlass + tint + importedFinish;
         final total = totalAreaSqFt * ratePerSqFt;
 
         return _buildFigmaSummaryCard(
           data,
-          baseFee: doc.baseInstallationFeePkr,
-          ratePerSqFt: ratePerSqFt,
-          widthFt: lengthFt,
-          heightFt: heightFt,
           areaSqFt: totalAreaSqFt,
           total: total,
           draft: draft,
@@ -344,10 +368,6 @@ class _HomeOwnerAluminumPanelsSummaryPageState
 
   Widget _buildFigmaSummaryCard(
     ResponsivePageData data, {
-    required double baseFee,
-    required double ratePerSqFt,
-    required double widthFt,
-    required double heightFt,
     required double areaSqFt,
     required double total,
     required Map<String, dynamic> draft,
@@ -508,7 +528,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           SizedBox(height: data.sy(16)),
           twoColRow(
             leftLabel: 'Handle Profile',
-            leftValue: handle.isEmpty ? '-' : handle,
+            leftValue: handle,
             rightLabel: 'Glass Type',
             rightValue: glassType.isEmpty ? '-' : glassType,
           ),
@@ -519,29 +539,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
             rightLabel: 'Panel Color',
             rightValue: panelColor.isEmpty ? '-' : panelColor,
           ),
-          SizedBox(height: data.sy(16)),
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.all(data.sx(16)),
-            decoration: BoxDecoration(
-              color: const Color(0x1AFFFFFF),
-              borderRadius: BorderRadius.circular(data.sr(16)),
-            ),
-            child: Column(
-              children: [
-                _priceRow(data, 'Base Installation Fee', _formatPkr(baseFee)),
-                SizedBox(height: data.sy(8)),
-                _priceRow(data, 'Price per sq ft', _formatPkr(ratePerSqFt)),
-                SizedBox(height: data.sy(8)),
-                _priceRow(
-                  data,
-                  'Area (${widthFt.toStringAsFixed(2)} × ${heightFt.toStringAsFixed(2)})',
-                  '${areaSqFt.toStringAsFixed(2)} sq ft',
-                ),
-              ],
-            ),
-          ),
-          SizedBox(height: data.sy(14)),
+          SizedBox(height: data.sy(22)),
           const Divider(color: Color(0x4DFFFFFF), height: 1),
           SizedBox(height: data.sy(14)),
           Row(
@@ -591,31 +589,6 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           ),
         ],
       ),
-    );
-  }
-
-  Widget _priceRow(ResponsivePageData data, String label, String value) {
-    return Row(
-      children: [
-        Expanded(
-          child: Text(
-            label,
-            style: TextStyle(
-              color: const Color(0xCCFFFFFF),
-              fontSize: data.sp(12).clamp(11.0, 12.0),
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-        ),
-        Text(
-          value,
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: data.sp(14).clamp(13.0, 14.0),
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ],
     );
   }
 
@@ -777,7 +750,9 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   }
 
   double _parseDimension(String raw) {
-    final normalized = raw.replaceAll(RegExp(r'[^0-9.]'), '');
+    final s = raw.trim().toLowerCase().replaceAll('ft', '').trim();
+    final normalized = s.replaceAll(RegExp(r'[^0-9.]'), '');
+    if (normalized.isEmpty) return 0;
     return double.tryParse(normalized) ?? 0;
   }
 
@@ -803,6 +778,10 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           'heightText': _heightText,
           'panelCount': _panelCount,
           'panelDrafts': _panelDrafts,
+          if ((widget.previewImageUrl ?? '').trim().isNotEmpty)
+            'previewImageUrl': widget.previewImageUrl!.trim(),
+          if ((widget.previewImageAsset ?? '').trim().isNotEmpty)
+            'previewImageAsset': widget.previewImageAsset!.trim(),
           'updatedAt': FieldValue.serverTimestamp(),
           'createdAt': FieldValue.serverTimestamp(),
         }, SetOptions(merge: true));
