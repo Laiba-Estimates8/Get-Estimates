@@ -86,6 +86,7 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
                 child: IndexedStack(
                   index: _selectedIndex,
                   sizing: StackFit.expand,
+                  clipBehavior: Clip.none,
                   children: [
                     const HomeOwnerInterfacePage(),
                     HomeOwnerEstimatesPage(

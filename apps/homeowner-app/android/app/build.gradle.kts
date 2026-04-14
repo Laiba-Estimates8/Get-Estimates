@@ -37,9 +37,9 @@ android {
 
     buildTypes {
         release {
-            // ARM-only release APK (phones). Debug keeps all ABIs so x86_64 emulators work.
+            // Phones (ARM) + x86_64 so release APK can run on Android emulators.
             ndk {
-                abiFilters += listOf("armeabi-v7a", "arm64-v8a")
+                abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
             }
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.

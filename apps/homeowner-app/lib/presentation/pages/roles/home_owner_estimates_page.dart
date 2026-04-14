@@ -186,7 +186,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                 0,
                 data.sy(59),
                 0,
-                data.stackedHomeOwnerNavContentBottomPad,
+                data.stackedHomeOwnerNavContentBottomPad + data.sy(4),
               ),
               child: Column(
                 children: [
@@ -382,11 +382,12 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                     return ListView.separated(
                                       controller: _estimatesScrollController,
                                       physics: const ClampingScrollPhysics(),
+                                      clipBehavior: Clip.none,
                                       padding: EdgeInsets.fromLTRB(
                                         data.sx(16),
                                         data.sy(2),
                                         data.sx(16),
-                                        data.sy(10),
+                                        data.sy(10) + data.sr(28),
                                       ),
                                       itemCount: filtered.length,
                                       separatorBuilder: (_, _) =>
@@ -500,11 +501,12 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                   return ListView.separated(
                                     controller: _estimatesScrollController,
                                     physics: const ClampingScrollPhysics(),
+                                    clipBehavior: Clip.none,
                                     padding: EdgeInsets.fromLTRB(
                                       data.sx(16),
                                       data.sy(2),
                                       data.sx(16),
-                                      data.sy(10),
+                                      data.sy(10) + data.sr(28),
                                     ),
                                     itemCount: filtered.length,
                                     separatorBuilder: (_, _) =>
@@ -642,11 +644,12 @@ class _DesignsGrid extends StatelessWidget {
     }
     return SingleChildScrollView(
       physics: const ClampingScrollPhysics(),
+      clipBehavior: Clip.none,
       padding: EdgeInsets.fromLTRB(
         data.sx(16),
         data.sy(4),
         data.sx(16),
-        data.sy(10),
+        data.sy(10) + data.sr(28),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -897,10 +900,10 @@ class _EstimateCardState extends State<_EstimateCard>
   }
 
   List<BoxShadow> _pulseShadows(double t) {
-    const c = Color(0xFF2563EB);
+    const c = Color(0xFF6B7280);
     final blur = 10.0 + 8.0 * t;
     final spread = 1.0 + t;
-    final alpha = 0.12 + 0.28 * t;
+    final alpha = 0.14 + 0.32 * t;
     return [
       BoxShadow(
         color: c.withValues(alpha: alpha),
