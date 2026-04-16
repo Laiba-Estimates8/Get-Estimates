@@ -11,6 +11,8 @@ const kHomeOwnerNotificationAction = 'action';
 const kNotificationActionEstimateSaved = 'estimate_saved';
 const kNotificationActionProjectPosted = 'project_posted';
 const kNotificationActionQuickSignInSetup = 'quick_sign_in_setup';
+const kNotificationActionFabricatorChat = 'fabricator_chat';
+const kNotificationActionSupportChat = 'support_chat';
 
 /// Route / FCM payload argument for [HomeOwnerEstimatesPage] scroll + pulse.
 const kHomeOwnerEstimateHighlightIdArg = 'highlightId';
@@ -94,6 +96,33 @@ Future<void> navigateFromHomeOwnerNotificationData(
   if (action == kNotificationActionProjectPosted ||
       titleLower.contains('project posted')) {
     await Navigator.of(context).pushNamed(AppRouter.homeOwnerProjects);
+    return;
+  }
+
+  if (action == kNotificationActionFabricatorChat) {
+    final bidProjectId = (data['bidProjectId'] ?? '').toString().trim();
+    final vendorId = (data['vendorId'] ?? '').toString().trim();
+    if (bidProjectId.isEmpty || vendorId.isEmpty) {
+      await Navigator.of(context).pushNamed(AppRouter.homeOwnerChatThreads);
+      return;
+    }
+    final peerTitle = (data['peerTitle'] ?? 'Chat').toString();
+    await Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerBidVendorChat,
+      arguments: {
+        'bidProjectId': bidProjectId,
+        'vendorId': vendorId,
+        'peerTitle': peerTitle,
+      },
+    );
+    return;
+  }
+
+  if (action == kNotificationActionSupportChat) {
+    await Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerLiveChat,
+      arguments: const {'mode': 'support'},
+    );
     return;
   }
 

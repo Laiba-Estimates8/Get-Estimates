@@ -1,3 +1,4 @@
+import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
 import 'package:app/core/fabricator/fabricator_bid_engagement_store.dart';
 import 'package:app/core/fabricator/fabricator_project_feed.dart';
 import 'package:app/core/fabricator/fabricator_submitted_bids_store.dart';
@@ -501,9 +502,11 @@ class _BiddableEstimateCard extends StatelessWidget {
                       SizedBox(width: data.sx(12)),
                       InkWell(
                         onTap: () {
-                          Navigator.of(
+                          openFabricatorBidVendorChat(
                             context,
-                          ).pushNamed(AppRouter.fabricatorBidChat);
+                            bidProjectId: estimate.designId,
+                            peerTitle: estimate.customerName,
+                          );
                         },
                         borderRadius: BorderRadius.circular(data.sr(111)),
                         child: Container(

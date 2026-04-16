@@ -164,6 +164,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
       designHeight: _designHeight,
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
+      resizeToAvoidBottomInset: false,
       builder: (context, data) {
         final normalizedQuery = _searchQuery.trim().toLowerCase();
         final wishlistDesigns = DesignWishlist.instance.savedDesignsListenable.value.entries
@@ -186,7 +187,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                 0,
                 data.sy(59),
                 0,
-                data.stackedHomeOwnerNavContentBottomPad + data.sy(4),
+                data.homeOwnerShellNavOverlayHeight(context),
               ),
               child: Column(
                 children: [

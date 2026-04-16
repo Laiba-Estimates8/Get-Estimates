@@ -1,0 +1,112 @@
+# Codemagic — homeowner iOS (Flutter)
+#
+# You must finish setup IN CODEMAGIC + APPLE (we cannot do this from the repo):
+# 1. Codemagic → Team integrations → App Store Connect → add API key (App Manager).
+#    Use the SAME name in `integrations.app_store_connect` below (default: codemagic).
+# 2. Codemagic → Code signing identities → fetch/upload Distribution cert + profile for
+#    bundle id app.getestimates.hw (App Store profile for appstore workflow; Ad Hoc for adhoc).
+# 3. App Store Connect → create the app record for app.getestimates.hw if missing.
+# 4. Optional: Codemagic → App settings → Environment variables → APP_STORE_APPLE_ID
+#    (numeric Apple ID from App Store Connect → your app → App Information).
+#
+# IPA download: build finished → Artifacts → .ipa
+# Docs: https://docs.codemagic.io/yaml-quick-start/building-a-flutter-app/
+
+workflows:
+  homeowner-ios-appstore:
+    name: Homeowner iOS — App Store / TestFlight
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    working_directory: apps/homeowner-app
+    integrations:
+      app_store_connect: codemagic
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: app_store
+        bundle_identifier: app.getestimates.hw
+    cache:
+      cache_paths:
+        - ~/.pub-cache
+        - apps/homeowner-app/ios/Pods
+    triggering:
+      events:
+        - push
+      branch_patterns:
+        - pattern: main
+          include: true
+          source: true
+        - pattern: master
+          include: true
+          source: true
+      cancel_previous_builds: true
+    scripts:
+      - name: Apply provisioning profiles to Xcode project
+        script: xcode-project use-profiles
+      - name: Flutter pub get & CocoaPods
+        script: |
+          set -e
+          export LANG=en_US.UTF-8
+          export LC_ALL=en_US.UTF-8
+          flutter pub get
+          cd ios && pod install
+      - name: Flutter build IPA (release)
+        script: |
+          set -e
+          if [ -n "${APP_STORE_APPLE_ID:-}" ]; then
+            NEXT=$(($(app-store-connect get-latest-app-store-build-number "$APP_STORE_APPLE_ID") + 1))
+          else
+            NEXT="${CM_BUILD_NUMBER:-1}"
+          fi
+          flutter build ipa --release \
+            --build-number="$NEXT" \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log
+    publishing:
+      app_store_connect:
+        auth: integration
+        submit_to_testflight: true
+        submit_to_app_store: false
+
+  homeowner-ios-adhoc:
+    name: Homeowner iOS — Ad Hoc IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    working_directory: apps/homeowner-app
+    integrations:
+      app_store_connect: codemagic
+    environment:
+      flutter: stable
+      xcode: latest
+      cocoapods: default
+      ios_signing:
+        distribution_type: ad_hoc
+        bundle_identifier: app.getestimates.hw
+    cache:
+      cache_paths:
+        - ~/.pub-cache
+        - apps/homeowner-app/ios/Pods
+    # Start this workflow manually in Codemagic (avoids double builds on every push).
+    scripts:
+      - name: Apply provisioning profiles to Xcode project
+        script: xcode-project use-profiles
+      - name: Flutter pub get & CocoaPods
+        script: |
+          set -e
+          export LANG=en_US.UTF-8
+          export LC_ALL=en_US.UTF-8
+          flutter pub get
+          cd ios && pod install
+      - name: Flutter build IPA (release)
+        script: |
+          set -e
+          flutter build ipa --release \
+            --build-number="${CM_BUILD_NUMBER:-1}" \
+            --export-options-plist=/Users/builder/export_options.plist
+    artifacts:
+      - build/ios/ipa/*.ipa
+      - /tmp/xcodebuild_logs/*.log

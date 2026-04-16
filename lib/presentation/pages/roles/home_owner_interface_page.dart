@@ -46,6 +46,7 @@ class HomeOwnerInterfacePage extends StatelessWidget {
       designHeight: _designHeight,
       backgroundColor: const Color(0xFFF2F4F3),
       statusBarForegroundColor: Colors.white,
+      resizeToAvoidBottomInset: false,
       builder: (context, data) {
         final isTablet = data.width >= 700;
         final contentHorizontalPadding = isTablet

@@ -161,7 +161,6 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
         final footerHeight = data.sy(64).clamp(58.0, 68.0);
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         final increasedCardHeight = data.sy(190).clamp(188.0, 216.0);
         return Stack(
           children: [
@@ -170,7 +169,10 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                (isProgressFlow ? footerHeight : bottomNavHeight) + data.sy(20),
+                (isProgressFlow
+                        ? footerHeight
+                        : data.homeOwnerShellNavOverlayHeight(context)) +
+                    data.sy(20),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -304,6 +306,7 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
                   data: data,
                   activeTab: HomeOwnerNavTab.home,
                   disableActiveState: true,
+                  useViewPaddingBottomInset: true,
                   onTabSelected: (i) =>
                       HomeOwnerBottomNav.navigateToDashboardTab(context, i),
                 ),

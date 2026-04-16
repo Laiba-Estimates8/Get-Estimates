@@ -180,7 +180,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       builder: (context, data) {
         final showActionSection = !widget.hideActionButtons;
         final stickySectionBottomOffset = showActionSection
-            ? data.homeOwnerBottomNavOuterHeight + data.sy(8)
+            ? data.homeOwnerShellNavOverlayHeight(context) + data.sy(8)
             : 0.0;
         final stickySectionReservedHeight = showActionSection
             ? data.sy(170).clamp(150.0, 190.0)
@@ -236,6 +236,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
                 disableActiveState: true,
+                useViewPaddingBottomInset: true,
                 onTabSelected: (i) =>
                     HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
@@ -698,6 +699,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                         'panelCount': widget.aluminumPanelCount ?? 1,
                         'selectedPanelIndex':
                             widget.aluminumSelectedPanelIndex ?? 0,
+                        'folderIconId': widget.folderIconId,
                         'panelDrafts': [
                           for (final m in widget.aluminumPanelDrafts)
                             Map<String, dynamic>.from(m),

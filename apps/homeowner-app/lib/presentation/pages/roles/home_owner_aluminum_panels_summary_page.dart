@@ -1,3 +1,4 @@
+import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
@@ -6,6 +7,7 @@ import 'package:app/data/services/material_pricing_service.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
+import 'package:app/presentation/widgets/home_owner_marketplace_cta_button.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -63,6 +65,21 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   String _lengthText = '0';
   String _heightText = '0';
   List<Map<String, dynamic>> _panelDrafts = [];
+  bool _marketplacePosted = false;
+  String _folderIconId = EstimateFolderIcons.defaultId;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _refreshMarketplacePosted());
+  }
+
+  Future<void> _refreshMarketplacePosted() async {
+    final posted = await MarketplaceBidService()
+        .hasActiveListingForDesign(widget.designId);
+    if (mounted) setState(() => _marketplacePosted = posted);
+  }
 
   @override
   void didChangeDependencies() {
@@ -70,6 +87,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     final args = RouteArgs.fromObject(
       ModalRoute.of(context)?.settings.arguments,
     );
+    _folderIconId = EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
     final count = RouteArgs.intValue(args, 'panelCount') ?? 1;
     final idx = RouteArgs.intValue(args, 'selectedPanelIndex') ?? 0;
     _panelCount = count < 1 ? 1 : count;
@@ -144,7 +162,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                data.stackedHomeOwnerNavContentBottomPad,
+                data.homeOwnerShellNavOverlayHeight(context),
               ),
               child: Column(
                 children: [
@@ -170,6 +188,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
                 disableActiveState: true,
+                useViewPaddingBottomInset: true,
                 onTabSelected: (i) =>
                     HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
@@ -619,38 +638,10 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           ],
         ),
         SizedBox(height: data.sy(12)),
-        SizedBox(
-          width: double.infinity,
-          height: data.sy(46).clamp(42.0, 46.0),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: AppColors.primaryGrGradient,
-              borderRadius: BorderRadius.circular(data.sr(12)),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(data.sr(12)),
-              onTap: _postInMarketplace,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.storefront_outlined,
-                    color: Colors.white,
-                    size: data.sr(18),
-                  ),
-                  SizedBox(width: data.sx(10)),
-                  Text(
-                    'Post in Marketplace',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        HomeOwnerMarketplaceCtaButton(
+          data: data,
+          posted: _marketplacePosted,
+          onPost: _postInMarketplace,
         ),
       ],
     );
@@ -768,10 +759,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     if (user != null) {
       try {
         final docId = '${user.uid}_${widget.designId}';
-        await FirebaseFirestore.instance
-            .collection('saved_estimates')
-            .doc(docId)
-            .set({
+        final estPayload = <String, dynamic>{
           'userId': user.uid,
           'designId': widget.designId,
           'title': widget.title,
@@ -786,7 +774,12 @@ class _HomeOwnerAluminumPanelsSummaryPageState
             'previewImageAsset': widget.previewImageAsset!.trim(),
           'updatedAt': FieldValue.serverTimestamp(),
           'createdAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+        };
+        EstimateFolderIcons.putFolderIconId(estPayload, _folderIconId);
+        await FirebaseFirestore.instance
+            .collection('saved_estimates')
+            .doc(docId)
+            .set(estPayload, SetOptions(merge: true));
         await FirebaseFirestore.instance.collection('notifications').add({
           'targetUserId': user.uid,
           'title': 'Estimate Saved',
@@ -853,33 +846,8 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   }
 
   Future<void> _postInMarketplace() async {
+    if (_marketplacePosted) return;
     await _saveToFirebaseAndLocal(triggerGlow: false);
-
-    SavedProjectsStore.instance.saveProject(
-      designId: widget.designId,
-      title: widget.title,
-    );
-
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      try {
-        final estimateDocId = '${user.uid}_${widget.designId}';
-        await FirebaseFirestore.instance.collection('notifications').add({
-          'targetUserId': user.uid,
-          'title': 'Project Posted',
-          'message':
-              'Your project "${widget.title}" is now live in the Marketplace. Fabricators can bid for 7 days.',
-          'createdAt': FieldValue.serverTimestamp(),
-          'isRead': false,
-          'type': 'info',
-          kHomeOwnerNotificationAction: kNotificationActionProjectPosted,
-          'savedEstimateDocId': estimateDocId,
-          'designId': widget.designId,
-        });
-      } catch (e) {
-        debugPrint('Firebase notification error: $e');
-      }
-    }
 
     try {
       await MarketplaceBidService().postBidProject(
@@ -892,9 +860,36 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           'lengthText': _lengthText,
           'heightText': _heightText,
           'panelCount': _panelCount,
+          'folderIconId': _folderIconId,
         },
       );
+      SavedProjectsStore.instance.saveProject(
+        designId: widget.designId,
+        title: widget.title,
+        windowsText: '$_panelCount panels',
+      );
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        try {
+          final estimateDocId = '${user.uid}_${widget.designId}';
+          await FirebaseFirestore.instance.collection('notifications').add({
+            'targetUserId': user.uid,
+            'title': 'Project Posted',
+            'message':
+                'Your project "${widget.title}" is now live in the Marketplace. Fabricators can bid for 7 days.',
+            'createdAt': FieldValue.serverTimestamp(),
+            'isRead': false,
+            'type': 'info',
+            kHomeOwnerNotificationAction: kNotificationActionProjectPosted,
+            'savedEstimateDocId': estimateDocId,
+            'designId': widget.designId,
+          });
+        } catch (e) {
+          debugPrint('Firebase notification error: $e');
+        }
+      }
       if (!mounted) return;
+      setState(() => _marketplacePosted = true);
       await AppSuccessFeedback.show(
         context,
         'Posted in marketplace.',

@@ -276,6 +276,48 @@ class WindowEstimateMaterialPricing {
     return rows;
   }
 
+  /// Brand key for posted windows: aluminum `company` or UPVC `material_origin`.
+  /// Returns null when the selection needed for pricing is missing.
+  static String? selectedBrandKeyForWindows(
+    String materialType,
+    List<Map<String, dynamic>> windowEstimates,
+  ) {
+    if (windowEstimates.isEmpty) return null;
+    final isUpvc = materialType.trim().toLowerCase() == 'upvc';
+    if (isUpvc) {
+      final o = firstNonEmptyMaterialOrigin(windowEstimates);
+      if (o == null || o.isEmpty) return null;
+      return upvcOriginToBrandKey(o);
+    }
+    for (final r in windowEstimates) {
+      final c = (r['company'] ?? '').toString().trim();
+      if (c.isNotEmpty) return aluminumCompanyToBrandId(c);
+    }
+    return null;
+  }
+
+  /// Sum of [totalPkrForBrand] for each window using the same [brandKey]
+  /// (matches how comparison totals are aggregated per window).
+  static double totalPkrAcrossWindowsForBrandKey({
+    required MaterialPricingDoc doc,
+    required String materialType,
+    required List<Map<String, dynamic>> windowEstimates,
+    required String brandKey,
+  }) {
+    var sum = 0.0;
+    for (final est in windowEstimates) {
+      sum += totalPkrForBrand(
+        doc: doc,
+        materialType: materialType,
+        estimate: est,
+        brandKey: brandKey,
+        areaSqFt: areaSqFt(est),
+        hasMesh: hasMesh(est),
+      );
+    }
+    return sum;
+  }
+
   /// Same rows as [allBrandTotals], but each brand’s [total] is the sum of that
   /// brand’s line-item total across every window in [windowEstimates].
   static List<({String label, double total})> allBrandTotalsAcrossWindows({

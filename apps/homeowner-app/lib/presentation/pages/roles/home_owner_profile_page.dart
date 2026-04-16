@@ -152,6 +152,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
         designWidth: _designWidth,
         designHeight: _designHeight,
         statusBarForegroundColor: Colors.white,
+        resizeToAvoidBottomInset: false,
         decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.centerLeft,
@@ -186,7 +187,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
                   data.sx(16),
                   data.sy(59),
                   data.sx(16),
-                  data.stackedHomeOwnerNavContentBottomPad,
+                  data.homeOwnerShellNavOverlayHeight(context),
                 ),
                 child: Column(
                   children: [

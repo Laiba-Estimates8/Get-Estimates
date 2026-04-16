@@ -1,97 +1,186 @@
+import 'dart:async';
+
+import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 class FabricatorBidChatPage extends StatefulWidget {
   const FabricatorBidChatPage({super.key});
+
+  static const _designWidth = 375.0;
+  static const _designHeight = 812.0;
 
   @override
   State<FabricatorBidChatPage> createState() => _FabricatorBidChatPageState();
 }
 
 class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
-  static const _designWidth = 375.0;
-  static const _designHeight = 812.0;
+  static const _designWidth = FabricatorBidChatPage._designWidth;
+  static const _designHeight = FabricatorBidChatPage._designHeight;
 
   final TextEditingController _controller = TextEditingController();
+  final ScrollController _scroll = ScrollController();
+
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _sub;
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> _messages = [];
+
+  bool _routeParsed = false;
+  bool _primed = false;
+  String _bidProjectId = '';
+  String _vendorId = '';
+  String _peerTitle = 'Chat';
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_routeParsed) return;
+    _routeParsed = true;
+    final a = RouteArgs.fromContext(context);
+    _bidProjectId = RouteArgs.string(a, 'bidProjectId') ?? '';
+    _vendorId = RouteArgs.string(a, 'vendorId') ?? '';
+    _peerTitle = RouteArgs.string(a, 'peerTitle') ?? 'Chat';
+    _attachListener();
+  }
+
+  void _attachListener() {
+    if (_bidProjectId.isEmpty || _vendorId.isEmpty) return;
+    final q = FirebaseFirestore.instance
+        .collection('bid_projects')
+        .doc(_bidProjectId)
+        .collection('vendor_chats')
+        .doc(_vendorId)
+        .collection('messages')
+        .orderBy('createdAt', descending: false);
+
+    _sub = q.snapshots().listen((snap) {
+      if (!_primed) {
+        _primed = true;
+        setState(() => _messages = snap.docs);
+        _scrollToBottom();
+        return;
+      }
+      setState(() => _messages = snap.docs);
+      _scrollToBottom();
+    });
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!_scroll.hasClients) return;
+      _scroll.jumpTo(_scroll.position.maxScrollExtent);
+    });
+  }
 
   @override
   void dispose() {
+    _sub?.cancel();
     _controller.dispose();
+    _scroll.dispose();
     super.dispose();
+  }
+
+  Future<void> _send() async {
+    final text = _controller.text.trim();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (text.isEmpty || uid == null || uid.isEmpty) return;
+    if (_bidProjectId.isEmpty || _vendorId.isEmpty) return;
+    _controller.clear();
+    setState(() {});
+    try {
+      await FirebaseFirestore.instance
+          .collection('bid_projects')
+          .doc(_bidProjectId)
+          .collection('vendor_chats')
+          .doc(_vendorId)
+          .collection('messages')
+          .add({
+        'senderId': uid,
+        'text': text,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('Could not send: $e')),
+        );
+      }
+    }
+  }
+
+  String _timeLabel(dynamic createdAt) {
+    if (createdAt is! Timestamp) return '';
+    return DateFormat.jm().format(createdAt.toDate());
   }
 
   @override
   Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
+        if (_bidProjectId.isEmpty || _vendorId.isEmpty) {
+          return Column(
+            children: [
+              _buildHeader(context, data, 'Chat'),
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(data.sx(24)),
+                    child: Text(
+                      'This conversation is not available.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: const Color(0xFF8C95A3),
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+
         return Column(
           children: [
-            _buildHeader(context, data),
+            _buildHeader(context, data, _peerTitle),
             Expanded(
-              child: ListView(
+              child: ListView.builder(
+                controller: _scroll,
                 padding: EdgeInsets.fromLTRB(
                   data.sx(20),
                   data.sy(20),
                   data.sx(20),
                   data.sy(10),
                 ),
-                children: [
-                  Center(
-                    child: Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: data.sx(8),
-                        vertical: data.sy(5),
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: AppColors.primaryGrGradient,
-                        borderRadius: BorderRadius.circular(data.sr(6)),
-                      ),
-                      child: Text(
-                        'Today',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: data.sp(12).clamp(11.0, 12.0),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: data.sy(24)),
-                  _rightBubble(data, 'Hello! Jhon abraham', '09:25 AM'),
-                  SizedBox(height: data.sy(20)),
-                  _leftBubble(
-                    data,
-                    message: 'Hello ! Nazrul How are you?',
-                    showAvatar: true,
-                    showName: true,
-                  ),
-                  SizedBox(height: data.sy(20)),
-                  _rightBubble(data, 'I am good', '09:25 AM'),
-                  SizedBox(height: data.sy(20)),
-                  _leftBubble(
-                    data,
-                    message: 'Have a great working week!!',
-                    showAvatar: true,
-                    showName: true,
-                  ),
-                  SizedBox(height: data.sy(10)),
-                  Padding(
-                    padding: EdgeInsets.only(left: data.sx(82)),
-                    child: _leftBubble(
-                      data,
-                      message: 'Hope you like it',
-                      showAvatar: false,
-                      showName: false,
-                    ),
-                  ),
-                  SizedBox(height: data.sy(20)),
-                  _rightBubble(data, 'You did your job well!', '09:25 AM'),
-                ],
+                itemCount: _messages.length,
+                itemBuilder: (context, i) {
+                  final doc = _messages[i];
+                  final m = doc.data();
+                  final senderId = (m['senderId'] ?? '').toString();
+                  final text = (m['text'] ?? '').toString();
+                  final isMe = senderId == uid;
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: data.sy(20)),
+                    child: isMe
+                        ? _rightBubble(data, text, _timeLabel(m['createdAt']))
+                        : _leftBubble(
+                            data,
+                            message: text,
+                            showAvatar: true,
+                            showName: true,
+                            time: _timeLabel(m['createdAt']),
+                          ),
+                  );
+                },
               ),
             ),
             _buildComposer(data),
@@ -101,7 +190,11 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
     );
   }
 
-  Widget _buildHeader(BuildContext context, ResponsivePageData data) {
+  Widget _buildHeader(
+    BuildContext context,
+    ResponsivePageData data,
+    String title,
+  ) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -144,18 +237,22 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
               border: Border.all(color: const Color(0xFF4A5565)),
             ),
             child: Icon(
-              Icons.support_agent_rounded,
+              Icons.person_rounded,
               color: AppColors.primaryGrStart,
               size: data.sr(24),
             ),
           ),
           SizedBox(width: data.sx(12)),
-          Text(
-            'Ali Hassan',
-            style: TextStyle(
-              color: const Color(0xFF4A5565),
-              fontSize: data.sp(16).clamp(15.0, 16.0),
-              fontWeight: FontWeight.w600,
+          Expanded(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: const Color(0xFF4A5565),
+                fontSize: data.sp(16).clamp(15.0, 16.0),
+                fontWeight: FontWeight.w600,
+              ),
             ),
           ),
         ],
@@ -168,6 +265,7 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
     required String message,
     required bool showAvatar,
     required bool showName,
+    required String time,
   }) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -181,60 +279,59 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
               border: Border.all(color: AppColors.primaryGrStart),
             ),
             child: Icon(
-              Icons.support_agent_rounded,
+              Icons.person_rounded,
               size: data.sr(22),
               color: AppColors.primaryGrStart,
             ),
           ),
         if (showAvatar) SizedBox(width: data.sx(10)),
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            if (showName)
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (showName)
+                Text(
+                  _peerTitle,
+                  style: TextStyle(
+                    color: const Color(0xFF646464),
+                    fontSize: data.sp(14).clamp(13.0, 14.0),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              if (showName) SizedBox(height: data.sy(8)),
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: data.sx(12),
+                  vertical: data.sy(9),
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.only(
+                    topRight: Radius.circular(data.sr(20)),
+                    bottomLeft: Radius.circular(data.sr(20)),
+                    bottomRight: Radius.circular(data.sr(20)),
+                  ),
+                ),
+                child: Text(
+                  message,
+                  style: TextStyle(
+                    color: const Color(0xFF646464),
+                    fontSize: data.sp(12).clamp(11.0, 12.0),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+              SizedBox(height: data.sy(8)),
               Text(
-                'Ali Hassan',
-                style: TextStyle(
-                  color: const Color(0xFF646464),
-                  fontSize: data.sp(14).clamp(13.0, 14.0),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            if (showName) SizedBox(height: data.sy(8)),
-            Container(
-              padding: EdgeInsets.symmetric(
-                horizontal: data.sx(12),
-                vertical: data.sy(9),
-              ),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.only(
-                  topRight: Radius.circular(data.sr(20)),
-                  bottomLeft: Radius.circular(data.sr(20)),
-                  bottomRight: Radius.circular(data.sr(20)),
-                ),
-              ),
-              child: Text(
-                message,
-                style: TextStyle(
-                  color: const Color(0xFF646464),
-                  fontSize: data.sp(12).clamp(11.0, 12.0),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-            SizedBox(height: data.sy(8)),
-            Padding(
-              padding: EdgeInsets.only(left: data.sx(104)),
-              child: Text(
-                '09:25 AM',
+                time,
                 style: TextStyle(
                   color: const Color(0xFF797C7B),
                   fontSize: data.sp(10).clamp(9.0, 10.0),
                   fontWeight: FontWeight.w500,
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ],
     );
@@ -283,6 +380,7 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
   }
 
   Widget _buildComposer(ResponsivePageData data) {
+    final canSend = _controller.text.trim().isNotEmpty;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -303,12 +401,6 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
       ),
       child: Row(
         children: [
-          Icon(
-            Icons.add_box_outlined,
-            color: const Color(0xFF667085),
-            size: data.sr(26),
-          ),
-          SizedBox(width: data.sx(10)),
           Expanded(
             child: Container(
               height: data.sy(40).clamp(38.0, 42.0),
@@ -323,6 +415,8 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
                     child: TextField(
                       controller: _controller,
                       onChanged: (_) => setState(() {}),
+                      textInputAction: TextInputAction.send,
+                      onSubmitted: (_) => _send(),
                       style: TextStyle(
                         color: const Color(0xFF646464),
                         fontSize: data.sp(12).clamp(11.0, 12.0),
@@ -340,12 +434,15 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
                       ),
                     ),
                   ),
-                  Icon(
-                    Icons.send_outlined,
-                    size: data.sr(20),
-                    color: _controller.text.trim().isNotEmpty
-                        ? AppColors.primaryGrStart
-                        : const Color(0xFF797C7B),
+                  InkWell(
+                    onTap: canSend ? _send : null,
+                    child: Icon(
+                      Icons.send_rounded,
+                      size: data.sr(22),
+                      color: canSend
+                          ? AppColors.primaryGrStart
+                          : const Color(0xFF797C7B),
+                    ),
                   ),
                 ],
               ),

@@ -1,0 +1,79 @@
+# Firebase / cloud_firestore require iOS 15+ (see flutter.dev/to/ios-deploy).
+platform :ios, '15.0'
+
+# Firebase iOS 12.x requires Swift 6 / newer Xcode; pin to 11.x for Xcode 15.2.
+$FirebaseSDKVersion = '11.11.0'
+
+# CocoaPods analytics sends network stats synchronously affecting flutter build latency.
+ENV['COCOAPODS_DISABLE_STATS'] = 'true'
+
+project 'Runner', {
+  'Debug' => :debug,
+  'Profile' => :release,
+  'Release' => :release,
+}
+
+def flutter_root
+  generated_xcode_build_settings_path = File.expand_path(File.join('..', 'Flutter', 'Generated.xcconfig'), __FILE__)
+  unless File.exist?(generated_xcode_build_settings_path)
+    raise "#{generated_xcode_build_settings_path} must exist. If you're running pod install manually, make sure flutter pub get is executed first"
+  end
+
+  File.foreach(generated_xcode_build_settings_path) do |line|
+    matches = line.match(/FLUTTER_ROOT\=(.*)/)
+    return matches[1].strip if matches
+  end
+  raise "FLUTTER_ROOT not found in #{generated_xcode_build_settings_path}. Try deleting Generated.xcconfig, then run flutter pub get"
+end
+
+require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelper'), flutter_root)
+
+flutter_ios_podfile_setup
+
+target 'Runner' do
+  use_frameworks!
+
+  # CocoaPods otherwise resolves these to 11.15.x, which requires Swift 6 / Xcode 16+.
+  pod 'FirebaseSharedSwift', '11.11.0'
+  pod 'FirebaseRemoteConfigInterop', '11.11.0'
+  pod 'FirebaseAppCheckInterop', '11.11.0'
+  pod 'FirebaseAuthInterop', '11.11.0'
+
+  flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
+  target 'RunnerTests' do
+    inherit! :search_paths
+  end
+end
+
+post_install do |installer|
+  installer.pods_project.targets.each do |target|
+    flutter_additional_ios_build_settings(target)
+  end
+  # Xcode 15+: DT_TOOLCHAIN_DIR is invalid in LIBRARY_SEARCH_PATHS and related tooling; use TOOLCHAIN_DIR.
+  support_root = File.join(installer.sandbox.root, 'Target Support Files')
+  (Dir.glob(File.join(support_root, '**', '*.xcconfig')) + Dir.glob(File.join(support_root, '**', '*.sh'))).each do |path|
+    contents = File.read(path)
+    next unless contents.include?('DT_TOOLCHAIN_DIR')
+    File.write(path, contents.gsub('DT_TOOLCHAIN_DIR', 'TOOLCHAIN_DIR'))
+  end
+
+  # Swift 6 attribute; strip for Xcode 15.2 / Swift 5.9.
+  Dir.glob(File.join(installer.sandbox.root, 'FirebaseSharedSwift/**/FirebaseDataEncoder.swift')).each do |path|
+    contents = File.read(path)
+    next unless contents.include?('nonisolated(unsafe)')
+    File.chmod(0o644, path)
+    File.write(path, contents.gsub('nonisolated(unsafe) fileprivate var _iso8601Formatter', 'fileprivate var _iso8601Formatter'))
+  end
+
+  # Xcode 15.2 Swift overlay omits AVCaptureSession.wasInterruptedNotification / runtimeErrorNotification.
+  Dir.glob(File.expand_path('~/.pub-cache/hosted/pub.dev/camera_avfoundation-*/ios/camera_avfoundation/Sources/camera_avfoundation/DefaultCamera.swift')).each do |path|
+    contents = File.read(path)
+    next unless contents.include?('AVCaptureSession.wasInterruptedNotification')
+    patched = contents
+      .gsub('name: AVCaptureSession.wasInterruptedNotification,', 'name: Notification.Name("AVCaptureSessionWasInterrupted"),')
+      .gsub('name: AVCaptureSession.runtimeErrorNotification,', 'name: Notification.Name("AVCaptureSessionRuntimeError"),')
+    next if patched == contents
+    File.chmod(0o644, path)
+    File.write(path, patched)
+  end
+end

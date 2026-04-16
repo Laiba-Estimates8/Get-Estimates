@@ -89,57 +89,66 @@ class HomeOwnerBottomNav extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(data.sr(16))),
       ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _BottomNavItem(
-            label: 'Home',
-            svgAsset: 'assets/images/bottom_nav_home_icon.svg',
-            active: !disableActiveState && activeTab == HomeOwnerNavTab.home,
-            onTap: () => onTabSelected(0),
-          ),
-          ValueListenableBuilder<bool>(
-            valueListenable:
-                SavedEstimatesStore.instance.estimatesGlowListenable,
-            builder: (context, showGlow, _) {
-              return _BottomNavItem(
-                label: 'Estimates',
-                svgAsset: 'assets/images/bottom_nav_estimates_icon.svg',
+      child: SizedBox(
+        height: navHeight,
+        child: Center(
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              _BottomNavItem(
+                label: 'Home',
+                svgAsset: 'assets/images/bottom_nav_home_icon.svg',
                 active:
-                    !disableActiveState &&
-                    activeTab == HomeOwnerNavTab.estimates,
-                showGlow:
-                    showGlow &&
-                    (disableActiveState ||
-                        activeTab != HomeOwnerNavTab.estimates),
-                onTap: () => onTabSelected(1),
-              );
-            },
-          ),
-          ValueListenableBuilder<bool>(
-            valueListenable: SavedProjectsStore.instance.projectsGlowListenable,
-            builder: (context, showGlow, _) {
-              return _BottomNavItem(
-                label: 'Projects',
-                svgAsset: 'assets/images/bottom_nav_projects_icon.svg',
+                    !disableActiveState && activeTab == HomeOwnerNavTab.home,
+                onTap: () => onTabSelected(0),
+              ),
+              ValueListenableBuilder<bool>(
+                valueListenable:
+                    SavedEstimatesStore.instance.estimatesGlowListenable,
+                builder: (context, showGlow, _) {
+                  return _BottomNavItem(
+                    label: 'Estimates',
+                    svgAsset: 'assets/images/bottom_nav_estimates_icon.svg',
+                    active:
+                        !disableActiveState &&
+                        activeTab == HomeOwnerNavTab.estimates,
+                    showGlow:
+                        showGlow &&
+                        (disableActiveState ||
+                            activeTab != HomeOwnerNavTab.estimates),
+                    onTap: () => onTabSelected(1),
+                  );
+                },
+              ),
+              ValueListenableBuilder<bool>(
+                valueListenable:
+                    SavedProjectsStore.instance.projectsGlowListenable,
+                builder: (context, showGlow, _) {
+                  return _BottomNavItem(
+                    label: 'Projects',
+                    svgAsset: 'assets/images/bottom_nav_projects_icon.svg',
+                    active:
+                        !disableActiveState &&
+                        activeTab == HomeOwnerNavTab.projects,
+                    showGlow:
+                        showGlow &&
+                        (disableActiveState ||
+                            activeTab != HomeOwnerNavTab.projects),
+                    onTap: () => onTabSelected(2),
+                  );
+                },
+              ),
+              _BottomNavItem(
+                label: 'Profile',
+                svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
                 active:
-                    !disableActiveState &&
-                    activeTab == HomeOwnerNavTab.projects,
-                showGlow:
-                    showGlow &&
-                    (disableActiveState ||
-                        activeTab != HomeOwnerNavTab.projects),
-                onTap: () => onTabSelected(2),
-              );
-            },
+                    !disableActiveState && activeTab == HomeOwnerNavTab.profile,
+                onTap: () => onTabSelected(3),
+              ),
+            ],
           ),
-          _BottomNavItem(
-            label: 'Profile',
-            svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
-            active: !disableActiveState && activeTab == HomeOwnerNavTab.profile,
-            onTap: () => onTabSelected(3),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -6,6 +6,7 @@ import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
+import 'package:app/presentation/widgets/home_owner_marketplace_cta_button.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:app/data/services/material_estimate_pricing_subscription.dart';
@@ -94,6 +95,7 @@ class _HomeOwnerMainGateEstimatePageState
   MaterialEstimatePricingSubscription? _pricingSub;
 
   late String _designId;
+  bool _marketplacePosted = false;
 
   String _computePersistedDesignId() {
     final preset = widget.estimateDesignId?.trim() ?? '';
@@ -109,6 +111,8 @@ class _HomeOwnerMainGateEstimatePageState
   void initState() {
     super.initState();
     _designId = _computePersistedDesignId();
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _refreshMarketplacePosted());
     final ex = widget.materialPricePerSqft;
     if (ex != null && ex > 0) {
       _ratePerSqft = ex;
@@ -129,6 +133,12 @@ class _HomeOwnerMainGateEstimatePageState
         });
       },
     )..start();
+  }
+
+  Future<void> _refreshMarketplacePosted() async {
+    final posted =
+        await MarketplaceBidService().hasActiveListingForDesign(_designId);
+    if (mounted) setState(() => _marketplacePosted = posted);
   }
 
   @override
@@ -173,7 +183,7 @@ class _HomeOwnerMainGateEstimatePageState
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                data.stackedHomeOwnerNavContentBottomPad,
+                data.homeOwnerShellNavOverlayHeight(context),
               ),
               child: Column(
                 children: [
@@ -201,6 +211,7 @@ class _HomeOwnerMainGateEstimatePageState
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
                 disableActiveState: true,
+                useViewPaddingBottomInset: true,
                 onTabSelected: (i) =>
                     HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
@@ -503,7 +514,13 @@ class _HomeOwnerMainGateEstimatePageState
             ],
           ),
           SizedBox(height: data.sy(12)),
-          _postInMarketplaceButton(data, borderRadius: pillR),
+          HomeOwnerMarketplaceCtaButton(
+            data: data,
+            posted: _marketplacePosted,
+            onPost: _postInMarketplace,
+            borderRadius: pillR,
+            height: data.sy(50).clamp(46.0, 54.0),
+          ),
         ],
       );
     }
@@ -532,7 +549,11 @@ class _HomeOwnerMainGateEstimatePageState
           ],
         ),
         SizedBox(height: data.sy(12)),
-        _postInMarketplaceButton(data),
+        HomeOwnerMarketplaceCtaButton(
+          data: data,
+          posted: _marketplacePosted,
+          onPost: _postInMarketplace,
+        ),
       ],
     );
   }
@@ -584,49 +605,6 @@ class _HomeOwnerMainGateEstimatePageState
                 ],
               ),
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _postInMarketplaceButton(
-    ResponsivePageData data, {
-    double? borderRadius,
-  }) {
-    final r = borderRadius ?? data.sr(12);
-    final h = borderRadius != null
-        ? data.sy(50).clamp(46.0, 54.0)
-        : data.sy(46).clamp(42.0, 46.0);
-    return SizedBox(
-      width: double.infinity,
-      height: h,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          gradient: AppColors.primaryGrGradient,
-          borderRadius: BorderRadius.circular(r),
-        ),
-        child: InkWell(
-          borderRadius: BorderRadius.circular(r),
-          onTap: _postInMarketplace,
-          child: Row(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(
-                Icons.storefront_outlined,
-                color: Colors.white,
-                size: data.sr(18),
-              ),
-              SizedBox(width: data.sx(10)),
-              Text(
-                'Post in Marketplace',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: data.sp(14).clamp(12.0, 14.0),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ],
           ),
         ),
       ),
@@ -962,6 +940,7 @@ class _HomeOwnerMainGateEstimatePageState
   }
 
   Future<void> _postInMarketplace() async {
+    if (_marketplacePosted) return;
     if (!_ensureRateReadyForActions()) return;
     await _saveEstimateToFirebaseAndLocal();
 
@@ -975,32 +954,6 @@ class _HomeOwnerMainGateEstimatePageState
     final ratePerSqft = _ratePerSqft;
     final total = (areaSqft * ratePerSqft);
 
-    SavedProjectsStore.instance.saveProject(
-      designId: _designId,
-      title: title,
-    );
-
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      try {
-        final estimateDocId = '${user.uid}_$_designId';
-        await FirebaseFirestore.instance.collection('notifications').add({
-          'targetUserId': user.uid,
-          'title': 'Project Posted',
-          'message':
-              'Your project "$title" is now live in the Marketplace. Fabricators can bid for 7 days.',
-          'createdAt': FieldValue.serverTimestamp(),
-          'isRead': false,
-          'type': 'info',
-          kHomeOwnerNotificationAction: kNotificationActionProjectPosted,
-          'savedEstimateDocId': estimateDocId,
-          'designId': _designId,
-        });
-      } catch (e) {
-        debugPrint('Firebase notification error: $e');
-      }
-    }
-
     try {
       await MarketplaceBidService().postBidProject(
         scope: 'main_gate',
@@ -1012,10 +965,37 @@ class _HomeOwnerMainGateEstimatePageState
           'lengthText': widget.lengthText,
           'heightText': widget.heightText,
           'pillarOption': widget.pillarOption,
+          'folderIconId': widget.folderIconId,
           if (_usedProductOrGalleryRate()) 'usedGalleryMaterialRate': true,
         },
       );
+      SavedProjectsStore.instance.saveProject(
+        designId: _designId,
+        title: title,
+        windowsText: 'Main gate',
+      );
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        try {
+          final estimateDocId = '${user.uid}_$_designId';
+          await FirebaseFirestore.instance.collection('notifications').add({
+            'targetUserId': user.uid,
+            'title': 'Project Posted',
+            'message':
+                'Your project "$title" is now live in the Marketplace. Fabricators can bid for 7 days.',
+            'createdAt': FieldValue.serverTimestamp(),
+            'isRead': false,
+            'type': 'info',
+            kHomeOwnerNotificationAction: kNotificationActionProjectPosted,
+            'savedEstimateDocId': estimateDocId,
+            'designId': _designId,
+          });
+        } catch (e) {
+          debugPrint('Firebase notification error: $e');
+        }
+      }
       if (!mounted) return;
+      setState(() => _marketplacePosted = true);
       await AppSuccessFeedback.show(
         context,
         'Posted in marketplace.',

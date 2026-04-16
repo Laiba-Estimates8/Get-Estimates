@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
 import 'package:app/core/fabricator/fabricator_project_feed.dart';
 import 'package:app/core/fabricator/fabricator_submitted_bids_store.dart';
 import 'package:app/core/fabricator/saved_projects_store.dart';
@@ -226,6 +227,18 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                                       )
                                   ? () => FabricatorSubmittedBidsStore.instance
                                         .onCustomerAcceptedBid(item.designId)
+                                  : null,
+                              onChatTap: showChat
+                                  ? () {
+                                      final name = item.customerName?.trim();
+                                      openFabricatorBidVendorChat(
+                                        context,
+                                        bidProjectId: item.designId,
+                                        peerTitle: (name != null && name.isNotEmpty)
+                                            ? name
+                                            : item.title,
+                                      );
+                                    }
                                   : null,
                             );
                           },

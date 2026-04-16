@@ -146,11 +146,12 @@ class _HomeOwnerSafetyGrillsStylePageState
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
         final footerHeight = data.sy(64).clamp(58.0, 68.0);
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         final responsiveNavSpacer = isProgressFlow
             ? (data.height * 0.24).clamp(120.0, 220.0)
             : (data.height * 0.2).clamp(140.0, 260.0);
-        final stickyNavHeight = isProgressFlow ? footerHeight : bottomNavHeight;
+        final stickyNavHeight = isProgressFlow
+            ? footerHeight
+            : data.homeOwnerShellNavOverlayHeight(context);
         return Stack(
           clipBehavior: Clip.none,
           children: [
@@ -170,7 +171,9 @@ class _HomeOwnerSafetyGrillsStylePageState
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                (isProgressFlow ? footerHeight : bottomNavHeight) +
+                (isProgressFlow
+                        ? footerHeight
+                        : data.homeOwnerShellNavOverlayHeight(context)) +
                     data.sy(20) +
                     responsiveNavSpacer,
               ),
@@ -342,6 +345,7 @@ class _HomeOwnerSafetyGrillsStylePageState
                   data: data,
                   activeTab: HomeOwnerNavTab.home,
                   disableActiveState: true,
+                  useViewPaddingBottomInset: true,
                   onTabSelected: (i) =>
                       HomeOwnerBottomNav.navigateToDashboardTab(context, i),
                 ),

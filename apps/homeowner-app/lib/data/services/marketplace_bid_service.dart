@@ -50,4 +50,35 @@ class MarketplaceBidService {
     });
     return ref.id;
   }
+
+  /// True when this design already has a marketplace listing that is still open
+  /// (before [expiresAt] and not manually closed).
+  Future<bool> hasActiveListingForDesign(String designId) async {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null || uid.isEmpty || designId.isEmpty) return false;
+    try {
+      final snap = await _db
+          .collection('bid_projects')
+          .where('homeownerId', isEqualTo: uid)
+          .where('designId', isEqualTo: designId)
+          .limit(8)
+          .get();
+      final now = DateTime.now();
+      for (final doc in snap.docs) {
+        final d = doc.data();
+        if ((d['acceptedResponseId'] ?? '').toString().trim().isNotEmpty) {
+          continue;
+        }
+        final status = (d['status'] ?? 'Live').toString().toLowerCase();
+        if (status == 'closed' || status == 'cancelled') continue;
+        final exp = d['expiresAt'];
+        if (exp is Timestamp && exp.toDate().isAfter(now)) {
+          return true;
+        }
+      }
+      return false;
+    } catch (_) {
+      return false;
+    }
+  }
 }

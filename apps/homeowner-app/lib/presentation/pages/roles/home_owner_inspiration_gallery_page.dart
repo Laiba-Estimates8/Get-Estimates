@@ -1394,7 +1394,7 @@ class _HomeOwnerInspirationGalleryPageState
                 0,
                 data.sy(59),
                 0,
-                data.homeOwnerBottomNavOuterHeight +
+                data.homeOwnerShellNavOverlayHeight(context) +
                     data.sy(20) +
                     responsiveNavSpacer,
               ),
@@ -1760,6 +1760,7 @@ class _HomeOwnerInspirationGalleryPageState
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
                 disableActiveState: true,
+                useViewPaddingBottomInset: true,
                 onTabSelected: (i) =>
                     HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),

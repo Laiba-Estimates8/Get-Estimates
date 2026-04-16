@@ -8,6 +8,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
+import 'package:app/presentation/widgets/home_owner_marketplace_cta_button.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:app/data/services/material_pricing_service.dart';
@@ -66,6 +67,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
   bool _didInit = false;
   /// Expands estimated-price list to every company / uPVC origin from admin pricing.
   bool _showAllCompanyPrices = false;
+  bool _marketplacePosted = false;
   List<String> _windowNames = const ['Window 1', 'Window 2', 'Window 3'];
   List<Map<String, dynamic>> _windowEstimatesData = const [];
   late final AnimationController _estimatedBadgeController;
@@ -77,6 +79,14 @@ class _HomeOwnerWindowEstimateSummaryPageState
       vsync: this,
       duration: const Duration(seconds: 2),
     )..repeat(reverse: true);
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _refreshMarketplacePosted());
+  }
+
+  Future<void> _refreshMarketplacePosted() async {
+    final posted = await MarketplaceBidService()
+        .hasActiveListingForDesign(widget.designId);
+    if (mounted) setState(() => _marketplacePosted = posted);
   }
 
   @override
@@ -1214,38 +1224,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
           ],
         ),
         SizedBox(height: data.sy(12)),
-        SizedBox(
-          width: double.infinity,
-          height: data.sy(46).clamp(42.0, 46.0),
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: AppColors.primaryGrGradient,
-              borderRadius: BorderRadius.circular(data.sr(12)),
-            ),
-            child: InkWell(
-              borderRadius: BorderRadius.circular(data.sr(12)),
-              onTap: _postInMarketplace,
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.storefront_outlined,
-                    color: Colors.white,
-                    size: data.sr(18),
-                  ),
-                  SizedBox(width: data.sx(10)),
-                  Text(
-                    'Post in Marketplace',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
+        HomeOwnerMarketplaceCtaButton(
+          data: data,
+          posted: _marketplacePosted,
+          onPost: _postInMarketplace,
         ),
       ],
     );
@@ -1460,33 +1442,8 @@ class _HomeOwnerWindowEstimateSummaryPageState
   }
 
   Future<void> _postInMarketplace() async {
+    if (_marketplacePosted) return;
     await _saveToFirebaseAndLocal(triggerGlow: false);
-
-    SavedProjectsStore.instance.saveProject(
-      designId: widget.designId,
-      title: widget.title,
-    );
-
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      try {
-        final estimateDocId = '${user.uid}_${widget.designId}';
-        await FirebaseFirestore.instance.collection('notifications').add({
-          'targetUserId': user.uid,
-          'title': 'Project Posted',
-          'message':
-              'Your project "${widget.title}" is now live in the Marketplace. Fabricators can bid for 7 days.',
-          'createdAt': FieldValue.serverTimestamp(),
-          'isRead': false,
-          'type': 'info',
-          kHomeOwnerNotificationAction: kNotificationActionProjectPosted,
-          'savedEstimateDocId': estimateDocId,
-          'designId': widget.designId,
-        });
-      } catch (e) {
-        debugPrint('Firebase notification error: $e');
-      }
-    }
 
     try {
       await MarketplaceBidService().postBidProject(
@@ -1498,9 +1455,36 @@ class _HomeOwnerWindowEstimateSummaryPageState
           'materialType': widget.materialType,
           'windowNames': _windowNames,
           'windowEstimates': _windowEstimatesData,
+          'folderIconId': widget.folderIconId,
         },
       );
+      SavedProjectsStore.instance.saveProject(
+        designId: widget.designId,
+        title: widget.title,
+        windowsText: '${_windowNames.length} windows',
+      );
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        try {
+          final estimateDocId = '${user.uid}_${widget.designId}';
+          await FirebaseFirestore.instance.collection('notifications').add({
+            'targetUserId': user.uid,
+            'title': 'Project Posted',
+            'message':
+                'Your project "${widget.title}" is now live in the Marketplace. Fabricators can bid for 7 days.',
+            'createdAt': FieldValue.serverTimestamp(),
+            'isRead': false,
+            'type': 'info',
+            kHomeOwnerNotificationAction: kNotificationActionProjectPosted,
+            'savedEstimateDocId': estimateDocId,
+            'designId': widget.designId,
+          });
+        } catch (e) {
+          debugPrint('Firebase notification error: $e');
+        }
+      }
       if (!mounted) return;
+      setState(() => _marketplacePosted = true);
       await AppSuccessFeedback.show(
         context,
         'Posted in marketplace.',

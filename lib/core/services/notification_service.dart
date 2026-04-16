@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
+import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/firebase_options.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -207,6 +208,43 @@ class NotificationService {
     await plugin.show(id, title, body, details, payload: payload);
   }
 
+  /// Foreground/local alert for inbound support or fabricator chat messages.
+  Future<void> showInboundChatNotification({
+    required String title,
+    required String body,
+    required Map<String, dynamic> data,
+  }) async {
+    if (!_initialized || !_supported) return;
+    final payload = jsonEncode(data);
+    final id = DateTime.now().millisecondsSinceEpoch & 0x7fffffff;
+
+    const androidDetails = AndroidNotificationDetails(
+      kHomeownerFcmAndroidChannelId,
+      _kHomeownerFcmAndroidChannelName,
+      channelDescription: _kHomeownerFcmAndroidChannelDescription,
+      importance: Importance.high,
+      priority: Priority.high,
+      playSound: true,
+      icon: '@mipmap/ic_launcher',
+    );
+    const iosDetails = DarwinNotificationDetails(
+      presentAlert: true,
+      presentBadge: true,
+      presentSound: true,
+    );
+    const details = NotificationDetails(
+      android: androidDetails,
+      iOS: iosDetails,
+    );
+
+    try {
+      await _local.show(id, title, body, details, payload: payload);
+    } catch (e, st) {
+      debugPrint('[NotificationService] inbound chat show failed: $e');
+      debugPrintStack(stackTrace: st);
+    }
+  }
+
   Future<void> _onLocalNotificationResponse(NotificationResponse response) async {
     debugPrint(
       '[NotificationService] onDidReceiveNotificationResponse '
@@ -316,6 +354,8 @@ class NotificationService {
     });
 
     unawaited(_consumeInitialMessage());
+
+    HomeownerMessagingCenter.instance.ensureStarted();
 
     _initialized = true;
     debugPrint('[NotificationService] initialized');

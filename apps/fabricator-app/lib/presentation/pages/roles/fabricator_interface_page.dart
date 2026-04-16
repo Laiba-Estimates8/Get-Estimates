@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
 import 'package:app/core/fabricator/fabricator_submitted_bids_store.dart';
 import 'package:app/core/fabricator/fabricator_category_map.dart';
 import 'package:app/core/fabricator/fabricator_project_feed.dart';
@@ -231,6 +232,18 @@ class FabricatorInterfacePage extends StatelessWidget {
                                             statusLabel: 'Active',
                                             showChat: true,
                                             compact: true,
+                                            onChatTap: () =>
+                                                openFabricatorBidVendorChat(
+                                              context,
+                                              bidProjectId: item.designId,
+                                              peerTitle:
+                                                  (item.customerName != null &&
+                                                      item.customerName!
+                                                          .trim()
+                                                          .isNotEmpty)
+                                                  ? item.customerName!
+                                                  : item.title,
+                                            ),
                                           );
                                         },
                                       ),

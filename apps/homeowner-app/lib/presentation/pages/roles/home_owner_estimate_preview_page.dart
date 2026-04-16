@@ -59,7 +59,7 @@ class _HomeOwnerEstimatePreviewPageState
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                data.stackedHomeOwnerNavContentBottomPad,
+                data.homeOwnerShellNavOverlayHeight(context),
               ),
               child: Column(
                 children: [
@@ -82,6 +82,7 @@ class _HomeOwnerEstimatePreviewPageState
               child: HomeOwnerBottomNav(
                 data: data,
                 activeTab: HomeOwnerNavTab.estimates,
+                useViewPaddingBottomInset: true,
                 onTabSelected: (i) =>
                     HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),

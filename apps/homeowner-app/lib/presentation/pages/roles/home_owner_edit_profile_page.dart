@@ -297,7 +297,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                 data.sx(16),
                 isKeyboardOpen
                     ? data.sy(24)
-                    : data.homeOwnerBottomNavOuterHeight + data.sy(88),
+                    : data.homeOwnerShellNavOverlayHeight(context) + data.sy(88),
               ),
               child: Column(
                 children: [
@@ -486,6 +486,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                 child: HomeOwnerBottomNav(
                   data: data,
                   activeTab: HomeOwnerNavTab.profile,
+                  useViewPaddingBottomInset: true,
                   onTabSelected: (i) =>
                       HomeOwnerBottomNav.navigateToDashboardTab(context, i),
                 ),

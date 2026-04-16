@@ -41,10 +41,24 @@ class ResponsivePageData {
   double get homeOwnerBottomNavOuterHeight =>
       sy(64).clamp(58.0, 68.0) + pinnedChromeBottomInset;
 
-  /// Scroll bottom padding when [HomeOwnerBottomNav] is [Positioned] at `bottom: 0`.
-  double get stackedHomeOwnerNavContentBottomPad {
-    final pct = (height * 0.022).clamp(6.0, 22.0);
-    return homeOwnerBottomNavOuterHeight + sy(16) + sy(24) + pct;
+  /// Bottom inset so scroll/content clears [HomeOwnerBottomNav] or
+  /// [HomeOwnerProgressChromeFooter] (both use [homeOwnerBottomNavOuterHeight]).
+  ///
+  /// For [HomeOwnerMainShell] / stacked routes, prefer [homeOwnerShellNavOverlayHeight]
+  /// with [HomeOwnerBottomNav.useViewPaddingBottomInset] true so padding matches the bar.
+  double get stackedHomeOwnerNavContentBottomPad => homeOwnerBottomNavOuterHeight;
+
+  /// Legacy API: previously added extra slack; now aliases [homeOwnerShellNavOverlayHeight].
+  double stackedHomeOwnerNavShellBottomPad(BuildContext context) =>
+      homeOwnerShellNavOverlayHeight(context);
+
+  /// Outer height of [HomeOwnerBottomNav] with [HomeOwnerBottomNav.useViewPaddingBottomInset]
+  /// true (main shell + stacked dashboard routes). Matches the painted bar, not extra slack.
+  double homeOwnerShellNavOverlayHeight(BuildContext context) {
+    final navH = sy(64).clamp(58.0, 68.0);
+    final viewBottom = MediaQuery.viewPaddingOf(context).bottom;
+    final inset = viewBottom > 0.5 ? viewBottom : bottomOffset;
+    return navH + inset;
   }
 
   /// Height available for positioned content after safe-area adjustments.
@@ -114,6 +128,10 @@ class ResponsivePage extends StatelessWidget {
     this.decoration,
     this.statusBarBackgroundColor,
     this.statusBarForegroundColor,
+    /// When this page is already inside another [Scaffold] (e.g. [HomeOwnerMainShell]),
+    /// set false so keyboard/viewInsets are not applied twice — that shrinks the body and
+    /// can clip scroll content above the bottom nav.
+    this.resizeToAvoidBottomInset = true,
   });
 
   final double designWidth;
@@ -123,6 +141,7 @@ class ResponsivePage extends StatelessWidget {
   final Decoration? decoration;
   final Color? statusBarBackgroundColor;
   final Color? statusBarForegroundColor;
+  final bool resizeToAvoidBottomInset;
 
   Color _resolveTopStatusBarColor(BuildContext context) {
     if (statusBarBackgroundColor != null) return statusBarBackgroundColor!;
@@ -192,6 +211,7 @@ class ResponsivePage extends StatelessWidget {
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlayStyle,
           child: Scaffold(
+            resizeToAvoidBottomInset: resizeToAvoidBottomInset,
             backgroundColor: backgroundColor,
             body: SizedBox.expand(
               child: Stack(

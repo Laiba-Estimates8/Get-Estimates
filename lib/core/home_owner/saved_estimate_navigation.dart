@@ -70,6 +70,9 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
       'height': doc['heightText'] ?? '0',
       'panelCount': doc['panelCount'] ?? 1,
       'panelDrafts': doc['panelDrafts'] ?? [],
+      'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
+        Map<String, dynamic>.from(doc),
+      ),
       if ((doc['previewImageUrl'] ?? '').toString().trim().isNotEmpty)
         'previewImageUrl': doc['previewImageUrl'].toString().trim(),
       if ((doc['previewImageAsset'] ?? '').toString().trim().isNotEmpty)

@@ -100,6 +100,26 @@ service cloud.firestore {
           resource.data.vendorId == request.auth.uid
         );
       }
+
+      //1:1 chat between listing homeowner and a fabricator (vendorId = fabricator uid).
+      match /vendor_chats/{vendorId} {
+        match /messages/{messageId} {
+          allow read: if isSignedIn() && (
+            get(/databases/$(database)/documents/bid_projects/$(projectId)).data.homeownerId == request.auth.uid ||
+            vendorId == request.auth.uid
+          );
+          allow create: if isSignedIn() &&
+            request.resource.data.senderId == request.auth.uid &&
+            request.resource.data.text is string &&
+            request.resource.data.text.size() > 0 &&
+            request.resource.data.text.size() < 8000 &&
+            (
+              get(/databases/$(database)/documents/bid_projects/$(projectId)).data.homeownerId == request.auth.uid ||
+              vendorId == request.auth.uid
+            );
+          allow update, delete: if false;
+        }
+      }
     }
 
     // Vetting requests are reviewed in admin panel.
@@ -121,9 +141,17 @@ service cloud.firestore {
 
     // Support chat threads and messages.
     match /support_threads/{threadId} {
-      allow read, create, update: if isSignedIn() && (
+      allow create: if isSignedIn() && (
         isAdminOrSupport() ||
-        request.auth.uid in resource.data.participants
+        (
+          request.resource.data.participants is list &&
+          request.auth.uid in request.resource.data.participants
+        )
+      );
+      allow read, update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (resource.data.participants is list &&
+          request.auth.uid in resource.data.participants)
       );
       allow delete: if isAdminIncludingProjectUid();
     }

@@ -37,6 +37,7 @@ import 'package:app/presentation/pages/roles/home_owner_help_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_live_chat_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_chat_threads_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_project_bids_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_bid_vendor_chat_page.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/navigation/route_args.dart';
@@ -106,6 +107,8 @@ class AppRouter {
   static const homeOwnerLiveChat = '/role/home-owner/help/live-chat';
   static const homeOwnerChatThreads = '/role/home-owner/messages';
   static const homeOwnerProjectBids = '/role/home-owner/projects/bids';
+  static const homeOwnerBidVendorChat =
+      '/role/home-owner/projects/bids/vendor-chat';
   static const fabricatorInterface = '/role/fabricator';
   static const fabricatorMainGate = '/role/fabricator/main-gate';
   static const fabricatorWindowsEstimate = '/role/fabricator/windows-estimate';
@@ -470,6 +473,11 @@ class AppRouter {
       case homeOwnerProjectBids:
         return _buildRoute(
           child: const HomeOwnerProjectBidsPage(),
+          settings: settings,
+        );
+      case homeOwnerBidVendorChat:
+        return _buildRoute(
+          child: const HomeOwnerBidVendorChatPage(),
           settings: settings,
         );
       case fabricatorInterface:

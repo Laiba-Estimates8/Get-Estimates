@@ -698,6 +698,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                         'panelCount': widget.aluminumPanelCount ?? 1,
                         'selectedPanelIndex':
                             widget.aluminumSelectedPanelIndex ?? 0,
+                        'folderIconId': widget.folderIconId,
                         'panelDrafts': [
                           for (final m in widget.aluminumPanelDrafts)
                             Map<String, dynamic>.from(m),

@@ -1,9 +1,12 @@
-import 'package:app/app/router/app_router.dart';
-import 'package:app/core/home_owner/saved_projects_store.dart';
+﻿import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/home_owner_bid_project_summary_card.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 class HomeOwnerProjectsPage extends StatefulWidget {
   const HomeOwnerProjectsPage({super.key});
@@ -17,46 +20,7 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
   static const _designHeight = 812.0;
   bool _showClosedProjects = false;
 
-  static const _baseProjects = [
-    _ProjectData(
-      title: 'Villa Windows',
-      status: 'Open',
-      windowsText: '8 windows',
-    ),
-    _ProjectData(
-      title: 'Villa Windows',
-      status: 'Open',
-      windowsText: '8 windows',
-    ),
-    _ProjectData(
-      title: 'Villa Windows',
-      status: 'Open',
-      windowsText: '8 windows',
-    ),
-  ];
-
-  void _onSavedProjectsChanged() {
-    if (mounted) {
-      setState(() {});
-    }
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    SavedProjectsStore.instance.projectsListenable.addListener(
-      _onSavedProjectsChanged,
-    );
-    SavedProjectsStore.instance.clearGlow();
-  }
-
-  @override
-  void dispose() {
-    SavedProjectsStore.instance.projectsListenable.removeListener(
-      _onSavedProjectsChanged,
-    );
-    super.dispose();
-  }
+  static final _pkrFmt = NumberFormat('#,##0', 'en_PK');
 
   @override
   Widget build(BuildContext context) {
@@ -65,20 +29,8 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
       designHeight: _designHeight,
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
+      resizeToAvoidBottomInset: false,
       builder: (context, data) {
-        final savedProjects = SavedProjectsStore
-            .instance
-            .projectsListenable
-            .value
-            .map(
-              (item) => _ProjectData(
-                title: item.title,
-                status: item.status,
-                windowsText: item.windowsText,
-              ),
-            )
-            .toList();
-        final projects = <_ProjectData>[...savedProjects, ..._baseProjects];
         return Stack(
           children: [
             Padding(
@@ -86,7 +38,7 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                data.stackedHomeOwnerNavContentBottomPad,
+                data.homeOwnerShellNavOverlayHeight(context),
               ),
               child: Column(
                 children: [
@@ -161,15 +113,94 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                   ),
                   SizedBox(height: data.sy(12)),
                   Expanded(
-                    child: ListView.separated(
-                      physics: const ClampingScrollPhysics(),
-                      itemCount: projects.length,
-                      separatorBuilder: (_, _) => SizedBox(height: data.sy(14)),
-                      itemBuilder: (context, index) {
-                        return _ProjectCard(
-                          data: data,
-                          item: projects[index],
-                          showClosedStatus: _showClosedProjects,
+                    child: StreamBuilder<User?>(
+                      stream: FirebaseAuth.instance.authStateChanges(),
+                      builder: (context, authSnap) {
+                        final uid = authSnap.data?.uid;
+                        if (uid == null) {
+                          return Center(
+                            child: Text(
+                              'Sign in to see projects you posted to the Marketplace.',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: const Color(0xFF8C95A3),
+                                fontSize: data.sp(14).clamp(12.0, 14.0),
+                                fontWeight: FontWeight.w500,
+                              ),
+                            ),
+                          );
+                        }
+                        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                          stream: FirebaseFirestore.instance
+                              .collection('bid_projects')
+                              .where('homeownerId', isEqualTo: uid)
+                              .snapshots(),
+                          builder: (context, snap) {
+                            if (snap.hasError) {
+                              return Center(
+                                child: Padding(
+                                  padding: EdgeInsets.all(data.sx(16)),
+                                  child: Text(
+                                    'Could not load projects.\n${snap.error}',
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              );
+                            }
+                            if (snap.connectionState ==
+                                ConnectionState.waiting) {
+                              return const Center(
+                                child: CircularProgressIndicator(
+                                  color: Color(0xFF4C8F70),
+                                ),
+                              );
+                            }
+                            final docs = snap.data?.docs ?? [];
+                            docs.sort((a, b) {
+                              final at = a.data()['createdAt'];
+                              final bt = b.data()['createdAt'];
+                              if (at is Timestamp && bt is Timestamp) {
+                                return bt.compareTo(at);
+                              }
+                              return 0;
+                            });
+                            final visible = docs.where((doc) {
+                              final open =
+                                  isHomeOwnerBidProjectListingOpen(doc.data());
+                              return _showClosedProjects ? !open : open;
+                            }).toList();
+                            if (visible.isEmpty) {
+                              return Center(
+                                child: Text(
+                                  _showClosedProjects
+                                      ? 'No closed projects yet.'
+                                      : 'No open projects. Post an estimate to the Marketplace to list it here for 7 days.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: const Color(0xFF8C95A3),
+                                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              );
+                            }
+                            return ListView.separated(
+                              clipBehavior: Clip.hardEdge,
+                              physics: const ClampingScrollPhysics(),
+                              padding: EdgeInsets.only(bottom: data.sy(8)),
+                              itemCount: visible.length,
+                              separatorBuilder: (_, _) =>
+                                  SizedBox(height: data.sy(14)),
+                              itemBuilder: (context, index) {
+                                return HomeOwnerBidProjectSummaryCard(
+                                  data: data,
+                                  doc: visible[index],
+                                  showClosedTab: _showClosedProjects,
+                                  budgetFormatter: _pkrFmt,
+                                );
+                              },
+                            );
+                          },
                         );
                       },
                     ),
@@ -245,260 +276,4 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
       ),
     );
   }
-}
-
-class _ProjectCard extends StatelessWidget {
-  const _ProjectCard({
-    required this.data,
-    required this.item,
-    required this.showClosedStatus,
-  });
-
-  final ResponsivePageData data;
-  final _ProjectData item;
-  final bool showClosedStatus;
-
-  @override
-  Widget build(BuildContext context) {
-    final statusText = showClosedStatus ? 'Close' : item.status;
-    return Container(
-      padding: EdgeInsets.all(data.sr(12)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(data.sr(14)),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: data.sr(48),
-                height: data.sr(48),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF0F2F4),
-                  borderRadius: BorderRadius.circular(data.sr(10)),
-                ),
-                child: Icon(
-                  Icons.work_outline_rounded,
-                  color: const Color(0xFF4A5565),
-                  size: data.sr(24),
-                ),
-              ),
-              SizedBox(width: data.sx(12)),
-              Expanded(
-                child: Text(
-                  item.title,
-                  style: TextStyle(
-                    color: const Color(0xFF4A5565),
-                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-              ),
-              Container(
-                height: data.sy(30).clamp(28.0, 32.0),
-                padding: EdgeInsets.symmetric(horizontal: data.sx(10)),
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGrGradient,
-                  borderRadius: BorderRadius.circular(data.sr(8)),
-                ),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.remove_red_eye_outlined,
-                      color: Colors.white,
-                      size: data.sr(14),
-                    ),
-                    SizedBox(width: data.sx(4)),
-                    Text(
-                      'View',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: data.sp(12).clamp(10.0, 12.0),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: data.sy(10)),
-          Row(
-            children: [
-              Container(
-                height: data.sy(24).clamp(22.0, 26.0),
-                padding: EdgeInsets.symmetric(horizontal: data.sx(10)),
-                decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFF4C8F70)),
-                  borderRadius: BorderRadius.circular(data.sr(10)),
-                ),
-                child: Center(
-                  child: Text(
-                    statusText,
-                    style: TextStyle(
-                      color: const Color(0xFF4C8F70),
-                      fontSize: data.sp(12).clamp(10.0, 12.0),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(width: data.sx(8)),
-              Container(
-                height: data.sy(24).clamp(22.0, 26.0),
-                padding: EdgeInsets.symmetric(horizontal: data.sx(10)),
-                decoration: BoxDecoration(
-                  border: Border.all(color: const Color(0xFFD1D5DB)),
-                  borderRadius: BorderRadius.circular(data.sr(10)),
-                ),
-                child: Center(
-                  child: Text(
-                    item.windowsText,
-                    style: TextStyle(
-                      color: const Color(0xFF1F1F39),
-                      fontSize: data.sp(12).clamp(10.0, 12.0),
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(height: data.sy(10)),
-          Container(
-            width: double.infinity,
-            padding: EdgeInsets.symmetric(
-              horizontal: data.sx(8),
-              vertical: data.sy(10),
-            ),
-            decoration: BoxDecoration(
-              color: const Color(0xFFF4F5F7),
-              borderRadius: BorderRadius.circular(data.sr(10)),
-            ),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                _metricItem(
-                  data,
-                  label: 'Responses',
-                  value: '12',
-                  icon: Icons.chat_bubble_outline,
-                ),
-                _metricItem(
-                  data,
-                  label: 'Views',
-                  value: '45',
-                  icon: Icons.remove_red_eye_outlined,
-                ),
-                _metricItem(data, label: 'Posted', value: '2 days ago'),
-              ],
-            ),
-          ),
-          SizedBox(height: data.sy(12)),
-          Align(
-            alignment: Alignment.center,
-            child: Text(
-              'Budget: Rs 150,000 - Rs 200,000',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: const Color(0xFF3F7F62),
-                fontSize: data.sp(16).clamp(14.0, 18.0),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-          SizedBox(height: data.sy(12)),
-          SizedBox(
-            width: double.infinity,
-            height: data.sy(44).clamp(40.0, 46.0),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: AppColors.primaryGrGradient,
-                borderRadius: BorderRadius.circular(data.sr(8)),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(data.sr(8)),
-                onTap: () => Navigator.of(
-                  context,
-                ).pushNamed(AppRouter.homeOwnerProjectBids),
-                child: Center(
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.remove_red_eye_outlined,
-                        color: Colors.white,
-                        size: data.sr(16),
-                      ),
-                      SizedBox(width: data.sx(8)),
-                      Text(
-                        'View Bid',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: data.sp(26).clamp(14.0, 16.0),
-                          fontWeight: FontWeight.w500,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _metricItem(
-    ResponsivePageData data, {
-    required String label,
-    required String value,
-    IconData? icon,
-  }) {
-    return Column(
-      children: [
-        Text(
-          label,
-          style: TextStyle(
-            color: const Color(0xFF6A7282),
-            fontSize: data.sp(12).clamp(10.0, 12.0),
-            fontWeight: FontWeight.w500,
-          ),
-        ),
-        SizedBox(height: data.sy(2)),
-        Row(
-          children: [
-            if (icon != null) ...[
-              Icon(icon, color: const Color(0xFF4A5565), size: data.sr(16)),
-              SizedBox(width: data.sx(4)),
-            ],
-            Text(
-              value,
-              style: TextStyle(
-                color: const Color(0xFF374151),
-                fontSize: data.sp(16).clamp(13.0, 16.0),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _ProjectData {
-  const _ProjectData({
-    required this.title,
-    required this.status,
-    required this.windowsText,
-  });
-
-  final String title;
-  final String status;
-  final String windowsText;
 }

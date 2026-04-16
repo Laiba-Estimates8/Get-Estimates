@@ -1,0 +1,4 @@
+// Copy this file to Team.xcconfig (same folder) and set your Apple Developer Team ID.
+// Find it: https://developer.apple.com/account → Membership → Team ID
+// Or Xcode → Signing & Capabilities → Team.
+DEVELOPMENT_TEAM = YOUR_TEAM_ID

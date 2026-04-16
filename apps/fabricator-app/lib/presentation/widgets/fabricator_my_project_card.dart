@@ -17,6 +17,7 @@ class FabricatorMyProjectCard extends StatelessWidget {
     required this.showChat,
     this.compact = false,
     this.onCustomerAcceptedBid,
+    this.onChatTap,
   });
 
   final ResponsivePageData data;
@@ -27,6 +28,9 @@ class FabricatorMyProjectCard extends StatelessWidget {
 
   /// Pending projects from Bid on Estimates: wire to backend when customer accepts.
   final VoidCallback? onCustomerAcceptedBid;
+
+  /// Opens the 1:1 bid thread for this listing. Required when [showChat] is true.
+  final VoidCallback? onChatTap;
 
   @override
   Widget build(BuildContext context) {
@@ -272,14 +276,10 @@ class FabricatorMyProjectCard extends StatelessWidget {
                   ),
                 ],
               ),
-              if (showChat) ...[
+              if (showChat && onChatTap != null) ...[
                 SizedBox(width: data.sx(12)),
                 InkWell(
-                  onTap: () {
-                    Navigator.of(
-                      context,
-                    ).pushNamed(AppRouter.fabricatorBidChat);
-                  },
+                  onTap: onChatTap,
                   borderRadius: BorderRadius.circular(data.sr(111)),
                   child: Container(
                     width: data.sr(compact ? 42 : 47),

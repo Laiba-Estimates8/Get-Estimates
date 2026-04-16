@@ -140,7 +140,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                       data.sx(16),
                       data.sy(59),
                       data.sx(16),
-                      data.stackedHomeOwnerNavContentBottomPad,
+                      data.homeOwnerShellNavOverlayHeight(context),
                     ),
                     child: Column(
                       children: [
@@ -167,7 +167,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                       data.sx(16),
                       data.sy(59),
                       data.sx(16),
-                      data.stackedHomeOwnerNavContentBottomPad,
+                      data.homeOwnerShellNavOverlayHeight(context),
                     ),
                     child: Column(
                       children: [
@@ -225,7 +225,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                         data.sx(16),
                         data.sy(59),
                         data.sx(16),
-                        data.stackedHomeOwnerNavContentBottomPad,
+                        data.homeOwnerShellNavOverlayHeight(context),
                       ),
                       child: Column(
                         children: [
@@ -255,6 +255,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
                 disableActiveState: true,
+                useViewPaddingBottomInset: true,
                 onTabSelected: (i) =>
                     HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
