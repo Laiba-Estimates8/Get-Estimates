@@ -33,6 +33,18 @@ class MarketplaceBidService {
       }
     }
 
+    if (homeownerName.trim().isEmpty && user != null) {
+      final dn = user.displayName?.trim();
+      if (dn != null && dn.isNotEmpty) homeownerName = dn;
+    }
+    if (homeownerPhone.trim().isEmpty && user != null) {
+      final ph = user.phoneNumber?.trim();
+      if (ph != null && ph.isNotEmpty) homeownerPhone = ph;
+    }
+
+    final mergedPayload = Map<String, dynamic>.from(estimatePayload);
+    mergedPayload['budgetPkr'] = estimatedAmountByApp;
+
     final ref = await _db.collection('bid_projects').add({
       'homeownerId': uid,
       'homeownerName': homeownerName,
@@ -41,7 +53,7 @@ class MarketplaceBidService {
       'projectTitle': projectTitle,
       'designId': designId,
       'estimatedAmountByApp': estimatedAmountByApp,
-      'estimatePayload': estimatePayload,
+      'estimatePayload': mergedPayload,
       'status': 'Live',
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),

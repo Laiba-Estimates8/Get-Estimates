@@ -55,6 +55,11 @@ service firebase.storage {
       allow write: if isSignedIn() && isAdminOrSupport();
     }
 
+    // Social calendar feasibility PDFs (admin Social Media Tracking).
+    match /admin_social_calendar/{designId}/{fileName} {
+      allow read, write, delete: if isSignedIn() && isAdminOrSupport();
+    }
+
     // Default deny
     match /{allPaths=**} {
       allow read, write: if false;

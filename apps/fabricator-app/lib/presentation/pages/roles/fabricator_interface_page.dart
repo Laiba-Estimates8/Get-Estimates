@@ -3,6 +3,7 @@ import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
+import 'package:app/core/fabricator/fabricator_bid_projects_repository.dart';
 import 'package:app/core/fabricator/fabricator_submitted_bids_store.dart';
 import 'package:app/core/fabricator/fabricator_category_map.dart';
 import 'package:app/core/fabricator/fabricator_project_feed.dart';
@@ -142,22 +143,31 @@ class FabricatorInterfacePage extends StatelessWidget {
                           },
                         ),
                         SizedBox(height: data.sy(16).clamp(12.0, 18.0)),
-                        ValueListenableBuilder<List<FabricatorProjectCardData>>(
-                          valueListenable: FabricatorSubmittedBidsStore
-                              .instance
-                              .projectsListenable,
-                          builder: (context, submittedFromBid, _) {
+                        StreamBuilder<List<FabricatorProjectCardData>>(
+                          stream: FabricatorBidProjectsRepository.instance
+                              .watchMyBidProjectCards(),
+                          builder: (context, fsSnap) {
+                            final firestoreBids =
+                                fsSnap.data ?? const <FabricatorProjectCardData>[];
                             return ValueListenableBuilder<
-                              List<SavedProjectEntry>
+                              List<FabricatorProjectCardData>
                             >(
-                              valueListenable: SavedProjectsStore
+                              valueListenable: FabricatorSubmittedBidsStore
                                   .instance
                                   .projectsListenable,
-                              builder: (context, savedProjects, _) {
-                                final mergedProjects =
-                                    buildFabricatorProjectFeed(
+                              builder: (context, submittedFromBid, _) {
+                                return ValueListenableBuilder<
+                                  List<SavedProjectEntry>
+                                >(
+                                  valueListenable: SavedProjectsStore
+                                      .instance
+                                      .projectsListenable,
+                                  builder: (context, savedProjects, _) {
+                                    final mergedProjects =
+                                        buildFabricatorProjectFeed(
                                       savedProjects,
                                       submittedFromBid,
+                                      firestoreBids,
                                     );
                                 final allActiveProjects = mergedProjects
                                     .where(isFabricatorProjectActive)
@@ -248,6 +258,8 @@ class FabricatorInterfacePage extends StatelessWidget {
                                         },
                                       ),
                                   ],
+                                );
+                                  },
                                 );
                               },
                             );

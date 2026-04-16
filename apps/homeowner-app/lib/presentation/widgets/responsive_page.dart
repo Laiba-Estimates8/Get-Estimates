@@ -214,31 +214,34 @@ class ResponsivePage extends StatelessWidget {
             resizeToAvoidBottomInset: resizeToAvoidBottomInset,
             backgroundColor: backgroundColor,
             body: SizedBox.expand(
-              child: Stack(
-                children: [
-                  Container(
-                    decoration: decoration,
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        top: data.topOffset,
-                        bottom: 0,
-                      ),
-                      child: builder(context, data),
-                    ),
-                  ),
-                  if (shouldShowMockStatusBar)
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: _GlobalStatusBar(
-                        height: (44 * scaleY).clamp(38.0, 48.0),
-                        backgroundColor:
-                            statusBarBackgroundColor ?? Colors.transparent,
-                        foregroundColor: resolvedForeground,
+              child: Material(
+                color: Colors.transparent,
+                child: Stack(
+                  children: [
+                    Container(
+                      decoration: decoration,
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          top: data.topOffset,
+                          bottom: 0,
+                        ),
+                        child: builder(context, data),
                       ),
                     ),
-                ],
+                    if (shouldShowMockStatusBar)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: _GlobalStatusBar(
+                          height: (44 * scaleY).clamp(38.0, 48.0),
+                          backgroundColor:
+                              statusBarBackgroundColor ?? Colors.transparent,
+                          foregroundColor: resolvedForeground,
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
           ),

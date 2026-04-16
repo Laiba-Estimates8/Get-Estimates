@@ -1,6 +1,7 @@
 import 'package:app/core/services/notification_service.dart';
 import 'package:app/firebase_options.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
@@ -8,12 +9,37 @@ import 'package:flutter/foundation.dart';
 bool _isBenignNetworkAsyncError(Object error) {
   final s = error.toString().toLowerCase();
   return s.contains('httpexception') ||
+      s.contains('clientexception') ||
       s.contains('socketexception') ||
       s.contains('failed host lookup') ||
       s.contains('connection reset') ||
       s.contains('connection refused') ||
+      s.contains('connection closed') ||
+      s.contains('connection aborted') ||
+      s.contains('broken pipe') ||
       s.contains('connection timed out') ||
       s.contains('handshake exception');
+}
+
+bool _isTransientFirebaseInitError(Object error) {
+  return _isBenignNetworkAsyncError(error);
+}
+
+Future<void> _firebaseInitializeWithRetry() async {
+  const maxAttempts = 3;
+  for (var attempt = 1; attempt <= maxAttempts; attempt++) {
+    try {
+      await Firebase.initializeApp(
+        options: DefaultFirebaseOptions.currentPlatform,
+      );
+      return;
+    } catch (e) {
+      if (attempt == maxAttempts || !_isTransientFirebaseInitError(e)) {
+        rethrow;
+      }
+      await Future<void>.delayed(Duration(milliseconds: 350 * attempt));
+    }
+  }
 }
 
 bool _isBenignNetworkImageFlutterError(FlutterErrorDetails details) {
@@ -33,9 +59,20 @@ class FirebaseInitializer {
     if (!isSupportedPlatform) return;
     if (Firebase.apps.isNotEmpty) return;
 
-    await Firebase.initializeApp(
-      options: DefaultFirebaseOptions.currentPlatform,
-    );
+    await _firebaseInitializeWithRetry();
+
+    // Phone auth on Android needs Play Integrity / SHA linkage in release.
+    // Debug builds can skip app verification on emulators when explicitly allowed.
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        await FirebaseAuth.instance.setSettings(
+          appVerificationDisabledForTesting: kDebugMode,
+        );
+      } catch (e, st) {
+        debugPrint('FirebaseAuth.setSettings failed: $e');
+        debugPrintStack(stackTrace: st);
+      }
+    }
 
     try {
       await NotificationService.instance.initialize();

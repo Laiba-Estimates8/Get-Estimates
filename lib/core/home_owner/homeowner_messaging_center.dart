@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/home_owner/bid_chat_image_encode.dart';
 import 'package:app/core/home_owner/bid_chat_incoming_feedback.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/services/notification_service.dart';
@@ -47,6 +48,8 @@ class FabricatorThreadRow {
     required this.projectLabel,
     required this.preview,
     required this.lastAt,
+    this.lastMessageDocId,
+    this.lastMessageSenderId,
   });
 
   final String bidProjectId;
@@ -55,6 +58,8 @@ class FabricatorThreadRow {
   final String projectLabel;
   final String preview;
   final DateTime? lastAt;
+  final String? lastMessageDocId;
+  final String? lastMessageSenderId;
 }
 
 String formatMessageThreadTime(DateTime? t) {
@@ -78,6 +83,18 @@ class HomeownerMessagingCenter extends ChangeNotifier {
   bool _started = false;
   String? _uid;
 
+  /// True after an inbound fabricator/support chat message until the user opens Messages.
+  bool _chatHeaderUnread = false;
+
+  /// Highlights the home header chat icon (primary green + red dot).
+  bool get chatHeaderUnread => _chatHeaderUnread;
+
+  void clearChatHeaderUnread() {
+    if (!_chatHeaderUnread) return;
+    _chatHeaderUnread = false;
+    notifyListeners();
+  }
+
   SupportThreadPreview? supportPreview;
   List<FabricatorThreadRow> fabricatorThreads = const [];
 
@@ -86,6 +103,8 @@ class HomeownerMessagingCenter extends ChangeNotifier {
       _responseSubs = {};
   final Map<String, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>
       _fabricLastMessageSubs = {};
+  final Map<String, StreamSubscription<QuerySnapshot<Map<String, dynamic>>>>
+      _fabricHomeownerGateSubs = {};
 
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _supportLastSub;
 
@@ -95,8 +114,35 @@ class HomeownerMessagingCenter extends ChangeNotifier {
 
   final Map<String, bool> _fabricPrimed = {};
   final Map<String, String> _lastFabricMsgDocId = {};
+  /// Thread appears in Messages only after homeowner sends ≥1 message from bid chat.
+  final Map<String, bool> _fabricThreadGateOpen = {};
+  /// Latest message doc id the user has read in bid vendor chat (clears list unread).
+  final Map<String, String> _fabricAcknowledgedMessageId = {};
   bool _supportPrimed = false;
   String? _lastSupportMsgDocId;
+
+  /// Bold title + green dot when fabricator sent the latest message and the thread
+  /// was not read in bid vendor chat since.
+  bool fabricatorThreadHasUnread(FabricatorThreadRow row) {
+    final docId = row.lastMessageDocId;
+    final sender = row.lastMessageSenderId ?? '';
+    if (docId == null || docId.isEmpty) return false;
+    if (sender != row.vendorId) return false;
+    final key = '${row.bidProjectId}::${row.vendorId}';
+    final ack = _fabricAcknowledgedMessageId[key];
+    return ack != docId;
+  }
+
+  void acknowledgeFabricatorThreadReadThrough(
+    String bidProjectId,
+    String vendorId,
+    String latestMessageDocId,
+  ) {
+    if (latestMessageDocId.isEmpty) return;
+    final key = '$bidProjectId::$vendorId';
+    _fabricAcknowledgedMessageId[key] = latestMessageDocId;
+    notifyListeners();
+  }
 
   void ensureStarted() {
     if (_started) return;
@@ -122,8 +168,11 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     _fabricRowsByKey.clear();
     _fabricPrimed.clear();
     _lastFabricMsgDocId.clear();
+    _fabricThreadGateOpen.clear();
+    _fabricAcknowledgedMessageId.clear();
     _supportPrimed = false;
     _lastSupportMsgDocId = null;
+    _chatHeaderUnread = false;
     notifyListeners();
 
     if (uid == null || uid.isEmpty) return;
@@ -155,6 +204,10 @@ class HomeownerMessagingCenter extends ChangeNotifier {
       s.cancel();
     }
     _fabricLastMessageSubs.clear();
+    for (final s in _fabricHomeownerGateSubs.values) {
+      s.cancel();
+    }
+    _fabricHomeownerGateSubs.clear();
     _supportLastSub?.cancel();
     _supportLastSub = null;
   }
@@ -221,70 +274,100 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     for (final k in _fabricLastMessageSubs.keys.toList()) {
       if (k.startsWith('$projectId::') && !wantKeys.contains(k)) {
         _fabricLastMessageSubs.remove(k)?.cancel();
+        _fabricHomeownerGateSubs.remove(k)?.cancel();
         _fabricPrimed.remove(k);
         _lastFabricMsgDocId.remove(k);
+        _fabricThreadGateOpen.remove(k);
       }
     }
 
     for (final vid in byVendor.keys) {
+      _listenFabricHomeownerGate(
+        projectId: projectId,
+        vendorId: vid,
+        peerName: byVendor[vid]!.peerName,
+      );
       _listenFabricLastMessage(
         projectId: projectId,
         vendorId: vid,
         peerName: byVendor[vid]!.peerName,
       );
     }
-    _pruneAndEnsureFabricPlaceholders(projectId);
+    _pruneFabricRowsForProject(projectId);
   }
 
   void _removeFabricListenersForProject(String projectId) {
     for (final k in _fabricLastMessageSubs.keys.toList()) {
       if (k.startsWith('$projectId::')) {
         _fabricLastMessageSubs.remove(k)?.cancel();
+        _fabricHomeownerGateSubs.remove(k)?.cancel();
         _fabricPrimed.remove(k);
         _lastFabricMsgDocId.remove(k);
+        _fabricThreadGateOpen.remove(k);
       }
     }
     _fabricRowsByKey.removeWhere((k, _) => k.startsWith('$projectId::'));
     _emitFabricList();
   }
 
-  void _pruneAndEnsureFabricPlaceholders(String projectId) {
+  void _pruneFabricRowsForProject(String projectId) {
     final vendors = _vendorsByProject[projectId];
     if (vendors == null || vendors.isEmpty) {
       _fabricRowsByKey.removeWhere((k, _) => k.startsWith('$projectId::'));
       _emitFabricList();
       return;
     }
-    final label = _projectTitles[projectId] ?? 'Project';
     _fabricRowsByKey.removeWhere((k, _) {
       if (!k.startsWith('$projectId::')) return false;
       final vid = k.substring(projectId.length + 2);
       return !vendors.containsKey(vid);
     });
-    for (final e in vendors.entries) {
-      final key = '$projectId::${e.key}';
-      final existing = _fabricRowsByKey[key];
-      if (existing == null) {
-        _fabricRowsByKey[key] = FabricatorThreadRow(
-          bidProjectId: projectId,
-          vendorId: e.key,
-          peerName: e.value.peerName,
-          projectLabel: label,
-          preview: 'Tap to chat about the quote',
-          lastAt: null,
-        );
-      } else {
-        _fabricRowsByKey[key] = FabricatorThreadRow(
-          bidProjectId: projectId,
-          vendorId: e.key,
-          peerName: e.value.peerName,
-          projectLabel: label,
-          preview: existing.preview,
-          lastAt: existing.lastAt,
-        );
-      }
-    }
     _emitFabricList();
+  }
+
+  void _listenFabricHomeownerGate({
+    required String projectId,
+    required String vendorId,
+    required String peerName,
+  }) {
+    final key = '$projectId::$vendorId';
+    if (_fabricHomeownerGateSubs.containsKey(key)) return;
+    final uid = _uid;
+    if (uid == null || uid.isEmpty) return;
+
+    final q = FirebaseFirestore.instance
+        .collection('bid_projects')
+        .doc(projectId)
+        .collection('vendor_chats')
+        .doc(vendorId)
+        .collection('messages')
+        .where('senderId', isEqualTo: uid)
+        .limit(1);
+
+    _fabricHomeownerGateSubs[key] = q.snapshots().listen(
+      (snap) {
+        final wasOpen = _fabricThreadGateOpen[key] ?? false;
+        final open = snap.docs.isNotEmpty;
+        _fabricThreadGateOpen[key] = open;
+        if (!open) {
+          _fabricRowsByKey.remove(key);
+          _emitFabricList();
+          return;
+        }
+        if (!wasOpen) {
+          _fabricLastMessageSubs.remove(key)?.cancel();
+          _listenFabricLastMessage(
+            projectId: projectId,
+            vendorId: vendorId,
+            peerName: peerName,
+          );
+        }
+        _emitFabricList();
+      },
+      onError: (e) {
+        debugPrint('[HomeownerMessagingCenter] homeowner gate $key: $e');
+      },
+    );
   }
 
   void _emitFabricList() {
@@ -296,6 +379,16 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     });
     fabricatorThreads = list;
     notifyListeners();
+  }
+
+  String _previewForFabricMessage(Map<String, dynamic> data) {
+    final msgType = (data['messageType'] ?? '').toString();
+    if (msgType == kBidChatMessageTypeImage) {
+      return kBidChatImagePlaceholderText;
+    }
+    var preview = (data['text'] ?? '').toString().trim();
+    if (preview.isEmpty) preview = 'New message';
+    return preview;
   }
 
   void _listenFabricLastMessage({
@@ -320,15 +413,25 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         final uid = _uid;
         if (uid == null) return;
 
+        final gateOpen = _fabricThreadGateOpen[key] ?? false;
+        if (!gateOpen) {
+          _fabricRowsByKey.remove(key);
+          _emitFabricList();
+          return;
+        }
+
         String preview = 'Tap to chat about the quote';
         DateTime? lastAt;
+        String? lastDocId;
+        String? lastSenderId;
         if (snap.docs.isNotEmpty) {
           final doc = snap.docs.first;
           final data = doc.data();
-          preview = (data['text'] ?? '').toString().trim();
-          if (preview.isEmpty) preview = 'New message';
+          preview = _previewForFabricMessage(data);
           final ca = data['createdAt'];
           if (ca is Timestamp) lastAt = ca.toDate();
+          lastDocId = doc.id;
+          lastSenderId = (data['senderId'] ?? '').toString();
           _handleFabricInbound(
             threadKey: key,
             bidProjectId: projectId,
@@ -348,6 +451,8 @@ class HomeownerMessagingCenter extends ChangeNotifier {
           projectLabel: label,
           preview: preview,
           lastAt: lastAt,
+          lastMessageDocId: lastDocId,
+          lastMessageSenderId: lastSenderId,
         );
         _emitFabricList();
       },
@@ -366,6 +471,8 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     required Map<String, dynamic> messageData,
     required String myUid,
   }) {
+    if (!(_fabricThreadGateOpen[threadKey] ?? false)) return;
+
     final primed = _fabricPrimed[threadKey] ?? false;
     if (!primed) {
       _fabricPrimed[threadKey] = true;
@@ -379,11 +486,15 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     final sender = (messageData['senderId'] ?? '').toString();
     if (sender.isEmpty || sender == myUid) return;
 
+    final msgType = (messageData['messageType'] ?? '').toString();
     final text = (messageData['text'] ?? '').toString().trim();
-    final body = text.isEmpty
-        ? 'New message'
-        : (text.length > 140 ? '${text.substring(0, 140)}…' : text);
+    final body = msgType == kBidChatMessageTypeImage
+        ? 'Sent a photo'
+        : text.isEmpty
+            ? 'New message'
+            : (text.length > 140 ? '${text.substring(0, 140)}…' : text);
 
+    _chatHeaderUnread = true;
     unawaited(BidChatIncomingFeedback.play());
     unawaited(
       NotificationService.instance.showInboundChatNotification(
@@ -460,6 +571,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         ? 'Support sent a new message'
         : (text.length > 140 ? '${text.substring(0, 140)}…' : text);
 
+    _chatHeaderUnread = true;
     unawaited(BidChatIncomingFeedback.play());
     unawaited(
       NotificationService.instance.showInboundChatNotification(

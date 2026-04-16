@@ -23,6 +23,7 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
   void initState() {
     super.initState();
     HomeownerMessagingCenter.instance.ensureStarted();
+    HomeownerMessagingCenter.instance.clearChatHeaderUnread();
     HomeownerMessagingCenter.instance.addListener(_onCenter);
   }
 
@@ -101,7 +102,14 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
     required String preview,
     required String timeLabel,
     required VoidCallback onTap,
+    bool titleBold = false,
+    bool showUnreadDot = false,
   }) {
+    final timeStyle = TextStyle(
+      fontWeight: FontWeight.w400,
+      fontSize: data.sp(11).clamp(10.0, 11.0),
+      color: const Color(0xFF9CA3AF),
+    );
     return Material(
       color: Colors.white,
       borderRadius: BorderRadius.circular(data.sr(14)),
@@ -134,6 +142,7 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(
                           child: Text(
@@ -141,20 +150,38 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
-                              fontWeight: FontWeight.w600,
+                              fontWeight: titleBold
+                                  ? FontWeight.w700
+                                  : FontWeight.w600,
                               fontSize: data.sp(14).clamp(13.0, 14.0),
                               color: const Color(0xFF1F2937),
                             ),
                           ),
                         ),
-                        if (timeLabel.isNotEmpty)
-                          Text(
-                            timeLabel,
-                            style: TextStyle(
-                              fontWeight: FontWeight.w400,
-                              fontSize: data.sp(11).clamp(10.0, 11.0),
-                              color: const Color(0xFF9CA3AF),
-                            ),
+                        if (timeLabel.isNotEmpty || showUnreadDot)
+                          Column(
+                            crossAxisAlignment: CrossAxisAlignment.end,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              if (timeLabel.isNotEmpty)
+                                Text(timeLabel, style: timeStyle),
+                              if (showUnreadDot)
+                                Padding(
+                                  padding: EdgeInsets.only(
+                                    top: timeLabel.isNotEmpty
+                                        ? data.sy(4).clamp(3.0, 6.0)
+                                        : 0,
+                                  ),
+                                  child: Container(
+                                    width: data.sr(8).clamp(7.0, 9.0),
+                                    height: data.sr(8).clamp(7.0, 9.0),
+                                    decoration: const BoxDecoration(
+                                      color: AppColors.primaryGrStart,
+                                      shape: BoxShape.circle,
+                                    ),
+                                  ),
+                                ),
+                            ],
                           ),
                       ],
                     ),
@@ -239,6 +266,7 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
               ),
             );
             for (final row in fabricators) {
+              final unread = center.fabricatorThreadHasUnread(row);
               children.add(
                 _threadTile(
                   data: data,
@@ -246,6 +274,8 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                   title: row.peerName,
                   preview: '${row.projectLabel} · ${row.preview}',
                   timeLabel: formatMessageThreadTime(row.lastAt),
+                  titleBold: unread,
+                  showUnreadDot: unread,
                   onTap: () {
                     Navigator.of(context).pushNamed(
                       AppRouter.homeOwnerBidVendorChat,
@@ -259,20 +289,6 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                 ),
               );
             }
-            children.add(
-              _threadTile(
-                data: data,
-                icon: Icons.folder_open_rounded,
-                title: 'Project updates',
-                preview:
-                    'Bids, quotes, and marketplace activity appear in Notifications.',
-                timeLabel: '',
-                onTap: () {
-                  Navigator.of(context)
-                      .pushNamed(AppRouter.homeOwnerNotification);
-                },
-              ),
-            );
           }
 
           return Stack(

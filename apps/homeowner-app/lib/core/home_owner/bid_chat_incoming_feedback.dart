@@ -8,7 +8,8 @@ class BidChatIncomingFeedback {
   static final AudioPlayer _player = AudioPlayer();
 
   static Future<void> play() async {
-    HapticFeedback.mediumImpact();
+    // Single short vibration (distinct from the heavier in-app estimate haptics).
+    HapticFeedback.lightImpact();
     try {
       await _player.stop();
       await _player.play(AssetSource('assets/sounds/chat_notification.mp3'));

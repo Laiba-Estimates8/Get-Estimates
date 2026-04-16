@@ -105,17 +105,33 @@ service cloud.firestore {
       match /vendor_chats/{vendorId} {
         match /messages/{messageId} {
           allow read: if isSignedIn() && (
+            isAdminOrSupport() ||
             get(/databases/$(database)/documents/bid_projects/$(projectId)).data.homeownerId == request.auth.uid ||
             vendorId == request.auth.uid
           );
           allow create: if isSignedIn() &&
-            request.resource.data.senderId == request.auth.uid &&
             request.resource.data.text is string &&
             request.resource.data.text.size() > 0 &&
             request.resource.data.text.size() < 8000 &&
+            (!request.resource.data.keys().hasAny(['imageBase64']) ||
+              (
+                request.resource.data.imageBase64 is string &&
+                request.resource.data.imageBase64.size() > 20 &&
+                request.resource.data.imageBase64.size() <= 900000 &&
+                request.resource.data.messageType == 'image'
+              )) &&
             (
-              get(/databases/$(database)/documents/bid_projects/$(projectId)).data.homeownerId == request.auth.uid ||
-              vendorId == request.auth.uid
+              (
+                isAdminOrSupport() &&
+                request.resource.data.senderId == vendorId
+              ) ||
+              (
+                request.resource.data.senderId == request.auth.uid &&
+                (
+                  get(/databases/$(database)/documents/bid_projects/$(projectId)).data.homeownerId == request.auth.uid ||
+                  vendorId == request.auth.uid
+                )
+              )
             );
           allow update, delete: if false;
         }
@@ -205,6 +221,19 @@ service cloud.firestore {
         resource.data.targetUserId == request.auth.uid
       );
       allow delete: if isAdminOrSupport();
+    }
+
+    // Admin: social profile links, UTM / campaign URLs, notes (Social Media Tracking module).
+    match /social_media_tracking/{entryId} {
+      allow read, create, update, delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /social_calendar_designs/{designId} {
+      allow read, create, update, delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /social_daily_platform_links/{dateKey} {
+      allow read, create, update, delete: if isSignedIn() && isAdminOrSupport();
     }
 
     // Default deny for any future collection until rules are defined.

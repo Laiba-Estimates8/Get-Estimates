@@ -14,6 +14,8 @@ class FabricatorProjectCardData {
     this.sizeText = '—',
     this.tags = const <String>[],
     this.postedAgoText,
+    /// Customer budget in PKR from [bid_projects] (for **View Bid** / submit args).
+    this.customerBudgetPkr = 0,
   });
 
   final String designId;
@@ -33,6 +35,8 @@ class FabricatorProjectCardData {
   /// Footer “time” line; falls back to [dateText] when null.
   final String? postedAgoText;
 
+  final int customerBudgetPkr;
+
   FabricatorProjectCardData copyWith({
     String? designId,
     String? title,
@@ -46,6 +50,7 @@ class FabricatorProjectCardData {
     String? sizeText,
     List<String>? tags,
     String? postedAgoText,
+    int? customerBudgetPkr,
   }) {
     return FabricatorProjectCardData(
       designId: designId ?? this.designId,
@@ -60,72 +65,16 @@ class FabricatorProjectCardData {
       sizeText: sizeText ?? this.sizeText,
       tags: tags ?? this.tags,
       postedAgoText: postedAgoText ?? this.postedAgoText,
+      customerBudgetPkr: customerBudgetPkr ?? this.customerBudgetPkr,
     );
   }
 }
 
-const _baseProjects = <FabricatorProjectCardData>[
-  FabricatorProjectCardData(
-    designId: 'villa-windows-project',
-    title: 'Villa Windows',
-    status: 'Pending',
-    location: 'DHA Phase 5, Karachi',
-    customerName: 'Ahmed Khan',
-    windowsText: '8 windows',
-    sizeText: '1.5 × 2 m',
-    tags: ['White', 'Sliding', 'Double Glazing'],
-    budgetText: 'PKR 150,000',
-    estimatesText: '2 estimates',
-    dateText: 'Jan 15, 2024',
-    postedAgoText: '2 hours ago',
-  ),
-  FabricatorProjectCardData(
-    designId: 'office-building-glazing-project',
-    title: 'Office Building Glazing',
-    status: 'Accepted',
-    location: 'Bahria Town, Lahore',
-    customerName: 'Sara Malik',
-    windowsText: '8 windows',
-    sizeText: '2.4 × 3 m',
-    tags: ['Curtain wall', 'Tempered', 'Commercial'],
-    budgetText: 'PKR 125,000',
-    estimatesText: '3 estimates',
-    dateText: 'Feb 10, 2024',
-    postedAgoText: '1 day ago',
-  ),
-  FabricatorProjectCardData(
-    designId: 'apartment-windows-project',
-    title: 'Apartment Windows',
-    status: 'Rejected',
-    location: 'Gulshan-e-Iqbal, Karachi',
-    customerName: 'Omar Farooq',
-    windowsText: '8 windows',
-    sizeText: '1.2 × 1.5 m',
-    tags: ['UPVC', 'Fixed'],
-    budgetText: 'PKR 95,000',
-    estimatesText: '1 estimate',
-    dateText: 'Mar 5, 2024',
-    postedAgoText: '5 days ago',
-  ),
-  FabricatorProjectCardData(
-    designId: 'shopping-mall-project',
-    title: 'Shopping Mall',
-    status: 'Pending',
-    location: 'Blue Area, Islamabad',
-    customerName: 'Hassan Raza',
-    windowsText: '12 windows',
-    sizeText: '3 × 2.5 m',
-    tags: ['Aluminum', 'Sliding', 'Tinted'],
-    budgetText: 'PKR 230,000',
-    estimatesText: '4 estimates',
-    dateText: 'Mar 20, 2024',
-    postedAgoText: '3 hours ago',
-  ),
-];
-
+/// Merges Firestore-backed bid projects, local “Bid Now” queue, and saved designs.
 List<FabricatorProjectCardData> buildFabricatorProjectFeed(
   List<SavedProjectEntry> savedProjects,
   List<FabricatorProjectCardData> submittedFromBid,
+  List<FabricatorProjectCardData> firestoreBidProjects,
 ) {
   final mappedSaved = savedProjects.map((item) {
     return FabricatorProjectCardData(
@@ -144,15 +93,19 @@ List<FabricatorProjectCardData> buildFabricatorProjectFeed(
     );
   }).toList();
 
+  final backendIds = firestoreBidProjects.map((e) => e.designId).toSet();
+  final mergedSubmitted = submittedFromBid
+      .where((p) => !backendIds.contains(p.designId))
+      .toList();
+
   return <FabricatorProjectCardData>[
+    ...firestoreBidProjects,
+    ...mergedSubmitted,
     ...mappedSaved,
-    ...submittedFromBid,
-    ..._baseProjects,
   ];
 }
 
-/// Home "My Projects" preview: same projects as My Projects → **Active** tab
-/// (matches [FabricatorProjectsPage] filter for accepted / in-progress won work).
+/// Home "My Projects" preview: **Active** tab (won / in-progress).
 bool isFabricatorProjectActive(FabricatorProjectCardData data) {
   final s = data.status.trim().toLowerCase();
   if (s.contains('rejected')) return false;

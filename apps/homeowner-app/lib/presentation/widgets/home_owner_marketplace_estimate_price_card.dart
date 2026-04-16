@@ -748,6 +748,27 @@ Map<String, dynamic> bidProjectEstimatePayload(Map<String, dynamic> d) {
 }
 
 int bidProjectEstimatedAmountPkr(Map<String, dynamic> d) {
+  final raw = d['estimatePayload'];
+  if (raw is Map) {
+    final p = Map<String, dynamic>.from(raw);
+    final bp = p['budgetPkr'];
+    if (bp is int) return bp;
+    if (bp is num) return bp.round();
+    final tb = p['totalBudget'];
+    if (tb is int) return tb;
+    if (tb is num) return tb.round();
+    final we = p['windowEstimates'];
+    if (we is List) {
+      var sum = 0.0;
+      for (final e in we) {
+        if (e is Map) {
+          final t = e['total'];
+          if (t is num) sum += t.toDouble();
+        }
+      }
+      if (sum > 0) return sum.round();
+    }
+  }
   final v = d['estimatedAmountByApp'];
   if (v is int) return v;
   if (v is num) return v.round();

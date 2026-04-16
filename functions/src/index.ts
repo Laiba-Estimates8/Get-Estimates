@@ -55,6 +55,9 @@ function buildDataPayload(n: Record<string, unknown>): Record<string, string> {
     productId: toDataString(n.productId),
     estimateSessionId: toDataString(n.estimateSessionId),
     estimateDesignId: toDataString(n.estimateDesignId),
+    bidProjectId: toDataString(n.bidProjectId),
+    vendorId: toDataString(n.vendorId),
+    peerTitle: toDataString(n.peerTitle),
   };
 }
 
@@ -107,6 +110,81 @@ async function dispatchFcm(
     });
   }
 }
+
+/**
+ * When a fabricator submits a bid (`responses` subcollection), notify the homeowner.
+ * Client apps cannot create `notifications` for another uid under current rules.
+ */
+export const notifyHomeownerOnFabricatorBid = onDocumentCreated(
+  "bid_projects/{projectId}/responses/{responseId}",
+  async (event) => {
+    const responseSnap = event.data;
+    if (!responseSnap) {
+      logger.warn("notifyHomeownerOnFabricatorBid: missing response snapshot");
+      return;
+    }
+
+    const projectId = event.params.projectId as string;
+    const response = responseSnap.data() as Record<string, unknown>;
+    const vendorId = toDataString(response.vendorId);
+    if (!vendorId) {
+      logger.warn("notifyHomeownerOnFabricatorBid: no vendorId", {projectId});
+      return;
+    }
+
+    const projectSnap = await db.doc(`bid_projects/${projectId}`).get();
+    if (!projectSnap.exists) {
+      logger.warn("notifyHomeownerOnFabricatorBid: project missing", {projectId});
+      return;
+    }
+    const p = projectSnap.data() as Record<string, unknown>;
+    const homeownerId = toDataString(p.homeownerId);
+    if (!homeownerId) {
+      logger.warn("notifyHomeownerOnFabricatorBid: no homeownerId", {projectId});
+      return;
+    }
+    if (homeownerId === vendorId) {
+      return;
+    }
+
+    const vendorName = toDataString(response.vendorName) || "A fabricator";
+    let projectTitle = toDataString(p.projectTitle);
+    if (!projectTitle) projectTitle = toDataString(p.scope) || "Your project";
+
+    const rawQuote = response.quotationAmount;
+    let quoteStr = "";
+    if (typeof rawQuote === "number" && rawQuote > 0) {
+      quoteStr = rawQuote.toLocaleString("en-PK");
+    } else if (rawQuote !== undefined && rawQuote !== null) {
+      const s = String(rawQuote).trim();
+      if (s !== "" && s !== "0") quoteStr = s;
+    }
+
+    const title = "New bid on your project";
+    const message = quoteStr
+      ? `${vendorName} submitted a bid of PKR ${quoteStr} on "${projectTitle}".`
+      : `${vendorName} submitted a bid on "${projectTitle}".`;
+
+    await db.collection("notifications").add({
+      targetUserId: homeownerId,
+      title,
+      message,
+      body: message,
+      createdAt: admin.firestore.FieldValue.serverTimestamp(),
+      isRead: false,
+      type: "info",
+      action: "bid_received",
+      bidProjectId: projectId,
+      vendorId,
+      peerTitle: vendorName,
+    });
+
+    logger.info("notifyHomeownerOnFabricatorBid: notification created", {
+      projectId,
+      homeownerId,
+    });
+  },
+);
 
 export const sendPushOnNotificationCreate = onDocumentCreated(
   "notifications/{notificationId}",

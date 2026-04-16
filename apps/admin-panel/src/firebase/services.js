@@ -8,12 +8,14 @@ import {
   getDoc,
   getDocs,
   limit,
+  onSnapshot,
   orderBy,
   query,
   serverTimestamp,
   setDoc,
   updateDoc,
   doc,
+  documentId,
   where,
 } from "firebase/firestore";
 import { deleteObject, getDownloadURL, ref, uploadBytes, uploadBytesResumable } from "firebase/storage";
@@ -21,6 +23,7 @@ import { deleteApp, initializeApp } from "firebase/app";
 import { createUserWithEmailAndPassword, getAuth, signOut } from "firebase/auth";
 import { auth, db, storage, resolvedFirebaseConfig } from "./config";
 import { fileToBase64DataUrl } from "../utils/categoryImageUpload.js";
+import { computeWindowsBudgetPkrFromBidData } from "./windowBidBudget.js";
 
 const APP_CONFIG_COLLECTION = "app_config";
 const TAXONOMY_DOCS = {
@@ -1140,6 +1143,52 @@ export async function listInspirationGalleryItems(maxItems = 500) {
   });
 }
 
+/** Primary image URL from a `products/{id}` document (same rules as gallery merge). */
+function pickProductPrimaryImageUrl(data) {
+  if (!data || typeof data !== "object") return "";
+  const codes = Array.isArray(data.imageCodes) ? data.imageCodes : [];
+  const first =
+    data.primaryImageCode ??
+    codes[0] ??
+    data.primaryImageUrl ??
+    data.imageUrls?.[0] ??
+    (Array.isArray(data.images) ? data.images[0]?.imageCode ?? data.images[0]?.url ?? "" : "");
+  return String(first ?? "").trim();
+}
+
+/**
+ * Resolves a display URL for an inspiration product id saved on a window estimate row.
+ * Uses `preview_image_url` in the app payload when present; otherwise loads `products/{id}` or a mirrored gallery row.
+ */
+export async function getInspirationProductPreviewUrl(productId) {
+  const id = String(productId ?? "").trim();
+  if (!id) return "";
+  try {
+    const snap = await getDoc(doc(db, "products", id));
+    if (snap.exists()) {
+      const url = pickProductPrimaryImageUrl(snap.data() ?? {});
+      if (url) return url;
+    }
+  } catch {
+    /* ignore */
+  }
+  try {
+    const q = query(
+      collection(db, INSPIRATION_GALLERY_COLLECTION),
+      where("productId", "==", id),
+      limit(1),
+    );
+    const s = await getDocs(q);
+    if (!s.empty) {
+      const data = s.docs[0].data() ?? {};
+      return String(data.imageCode ?? data.imageUrl ?? "").trim();
+    }
+  } catch {
+    /* ignore */
+  }
+  return "";
+}
+
 /**
  * Update `materialPricePerSqft` on `products/{productId}` (gallery mirror docs do not store it).
  * @param {string} productId
@@ -1580,6 +1629,78 @@ function firstTimestamp(obj, keys) {
   return null;
 }
 
+/** Firestore `in` queries are capped; keep chunks conservative. */
+async function fetchUserDocsByIds(uidList) {
+  const unique = [...new Set(uidList.map((id) => String(id ?? "").trim()).filter(Boolean))];
+  const map = new Map();
+  if (!unique.length) return map;
+  const chunkSize = 10;
+  for (let i = 0; i < unique.length; i += chunkSize) {
+    const chunk = unique.slice(i, i + chunkSize);
+    const q = query(collection(db, "users"), where(documentId(), "in", chunk));
+    const snap = await getDocs(q);
+    for (const docSnap of snap.docs) {
+      map.set(docSnap.id, docSnap.data() ?? {});
+    }
+  }
+  return map;
+}
+
+/** Display names for Firebase Auth UIDs (e.g. chat senders). */
+export async function fetchUserDisplayNamesByIds(uidList) {
+  const map = await fetchUserDocsByIds(uidList);
+  const names = new Map();
+  map.forEach((data, id) => {
+    names.set(id, firstString(data, ["fullName", "name", "displayName"], "") || id);
+  });
+  return names;
+}
+
+function pickHomeownerFromUserDoc(userData) {
+  const name = firstString(
+    userData,
+    ["fullName", "name", "displayName", "firstName"],
+    "",
+  );
+  const phone = firstString(userData, ["phoneNumber", "phone", "mobile"], "");
+  return { name, phone };
+}
+
+function sumWindowEstimateTotalsFromPayload(ep) {
+  if (!ep || typeof ep !== "object") return null;
+  const we = ep.windowEstimates;
+  if (!Array.isArray(we)) return null;
+  let sum = 0;
+  let any = false;
+  for (const row of we) {
+    if (row && typeof row === "object") {
+      const n = Number(row.total);
+      if (!Number.isNaN(n) && n > 0) {
+        sum += n;
+        any = true;
+      }
+    }
+  }
+  return any ? sum : null;
+}
+
+/** Budget / app estimate (aligned with homeowner app `bidProjectEstimatedAmountPkr`). */
+function resolveBidProjectAppEstimatePkr(data) {
+  const ep = data?.estimatePayload;
+  if (ep && typeof ep === "object") {
+    const fromPayload = firstNum(ep, ["budgetPkr", "totalBudget", "appBudgetPkr"]);
+    if (fromPayload != null) return fromPayload;
+    const fromWindows = sumWindowEstimateTotalsFromPayload(ep);
+    if (fromWindows != null) return fromWindows;
+  }
+  return firstNum(data, [
+    "estimatedAmountByApp",
+    "estimatedAmount",
+    "appEstimatedAmount",
+    "estimate",
+  ]);
+}
+
 export async function getBidProjects(maxItems = 200) {
   const cap = Math.min(Math.max(1, maxItems), 500);
   let snapshot;
@@ -1591,30 +1712,43 @@ export async function getBidProjects(maxItems = 200) {
     snapshot = await getDocs(query(collection(db, "bid_projects"), limit(cap)));
   }
 
-  return snapshot.docs.map((d) => {
+  let pricingMerged = null;
+  try {
+    pricingMerged = await getMaterialPricing();
+  } catch {
+    pricingMerged = null;
+  }
+
+  const rows = snapshot.docs.map((d) => {
     const data = d.data() ?? {};
     const projectTitle = firstString(data, ["projectTitle", "projectName", "title", "name"], "Untitled Project");
-    const homeownerName = firstString(data, [
+    const homeownerId = firstString(data, ["homeownerId", "homeOwnerId", "uid", "userId", "clientId"], "");
+    let homeownerName = firstString(data, [
       "homeownerName",
       "homeOwnerName",
       "ownerName",
       "customerName",
       "clientName",
-      "name",
     ]);
-    const homeownerPhone = firstString(data, [
+    let homeownerPhone = firstString(data, [
       "homeownerPhone",
       "homeOwnerPhone",
       "phone",
       "clientPhone",
       "customerPhone",
     ]);
-    const estimatedAmount = firstNum(data, [
-      "estimatedAmountByApp",
-      "estimatedAmount",
-      "appEstimatedAmount",
-      "estimate",
-    ]);
+    // Avoid treating generic "name" on the project doc as title noise when homeowner fields exist elsewhere
+    if (!homeownerName) {
+      homeownerName = firstString(data, ["name"], "");
+    }
+    let estimatedAmount = resolveBidProjectAppEstimatePkr(data);
+    const scopeStr = String(data.scope ?? "").trim();
+    if (scopeStr === "windows" && pricingMerged) {
+      const recomputed = computeWindowsBudgetPkrFromBidData(pricingMerged, data);
+      if (recomputed != null && recomputed > 0) {
+        estimatedAmount = recomputed;
+      }
+    }
     const acceptedAmount = firstNum(data, [
       "acceptedQuotationAmount",
       "acceptedAmount",
@@ -1631,6 +1765,7 @@ export async function getBidProjects(maxItems = 200) {
 
     return {
       id: d.id,
+      homeownerId,
       projectTitle,
       homeownerName,
       homeownerPhone,
@@ -1641,6 +1776,29 @@ export async function getBidProjects(maxItems = 200) {
       status,
       embeddedResponses,
       raw: data,
+    };
+  });
+
+  const uidsToEnrich = [];
+  for (const row of rows) {
+    if (!row.homeownerId) continue;
+    const hasName = Boolean(String(row.homeownerName ?? "").trim());
+    const hasPhone = Boolean(String(row.homeownerPhone ?? "").trim());
+    if (!hasName || !hasPhone) uidsToEnrich.push(row.homeownerId);
+  }
+
+  const userMap = await fetchUserDocsByIds(uidsToEnrich);
+
+  return rows.map((row) => {
+    const u = userMap.get(row.homeownerId);
+    if (!u) return row;
+    const { name, phone } = pickHomeownerFromUserDoc(u);
+    const mergedName = String(row.homeownerName ?? "").trim() ? row.homeownerName : name;
+    const mergedPhone = String(row.homeownerPhone ?? "").trim() ? row.homeownerPhone : phone;
+    return {
+      ...row,
+      homeownerName: mergedName,
+      homeownerPhone: mergedPhone,
     };
   });
 }
@@ -1657,6 +1815,213 @@ export async function getBidProjectResponses(projectId, maxItems = 200) {
     snapshot = await getDocs(query(collection(db, "bid_projects", projectId, "responses"), limit(cap)));
   }
   return snapshot.docs.map((d) => ({ id: d.id, ...(d.data() ?? {}) }));
+}
+
+function bidChatTimestampMs(t) {
+  if (!t) return 0;
+  if (typeof t.toMillis === "function") return t.toMillis();
+  try {
+    const d = typeof t.toDate === "function" ? t.toDate() : null;
+    if (d instanceof Date && !Number.isNaN(d.getTime())) return d.getTime();
+  } catch {
+    /* ignore */
+  }
+  return 0;
+}
+
+/**
+ * One row per (bid project, fabricator) pair that has a marketplace bid response — same threads the
+ * homeowner sees under Messages when chatting from Proposals & Bids (`vendor_chats/{vendorId}/messages`).
+ */
+export async function getBidMarketplaceMessageThreads(maxProjects = 150) {
+  const projects = await getBidProjects(maxProjects);
+  const tasks = [];
+
+  for (const p of projects) {
+    let responses = [];
+    try {
+      responses = await getBidProjectResponses(p.id, 300);
+    } catch {
+      responses = [];
+    }
+    for (const r of responses) {
+      const vendorId = String(r.vendorId ?? "").trim();
+      if (!vendorId) continue;
+      const vendorName = firstString(r, ["vendorName", "fabricatorName", "name"], "—");
+      tasks.push(
+        (async () => {
+          let lastPreview = "";
+          let lastAt = null;
+          try {
+            const mq = query(
+              collection(db, "bid_projects", p.id, "vendor_chats", vendorId, "messages"),
+              orderBy("createdAt", "desc"),
+              limit(1),
+            );
+            const ms = await getDocs(mq);
+            if (!ms.empty) {
+              const data = ms.docs[0].data() ?? {};
+              lastPreview = String(data.text ?? "").trim();
+              lastAt = firstTimestamp(data, ["createdAt"]);
+            }
+          } catch {
+            /* permission / index */
+          }
+          return {
+            threadKey: `${p.id}::${vendorId}`,
+            bidProjectId: p.id,
+            projectTitle: p.projectTitle ?? "—",
+            homeownerName: p.homeownerName ?? "—",
+            homeownerPhone: p.homeownerPhone ?? "",
+            homeownerId: String(p.homeownerId ?? "").trim(),
+            vendorId,
+            vendorName,
+            lastMessagePreview: lastPreview || "(No messages yet)",
+            lastMessageAt: lastAt,
+          };
+        })(),
+      );
+    }
+  }
+
+  const rows = await Promise.all(tasks);
+  rows.sort((a, b) => bidChatTimestampMs(b.lastMessageAt) - bidChatTimestampMs(a.lastMessageAt));
+  return rows;
+}
+
+/**
+ * Full transcript for admin: `bid_projects/{projectId}/vendor_chats/{vendorId}/messages`.
+ */
+export async function getBidVendorChatMessages(projectId, vendorId, maxItems = 300) {
+  const pid = String(projectId ?? "").trim();
+  const vid = String(vendorId ?? "").trim();
+  if (!pid || !vid) throw new Error("Missing project or vendor id.");
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  let snapshot;
+  try {
+    snapshot = await getDocs(
+      query(
+        collection(db, "bid_projects", pid, "vendor_chats", vid, "messages"),
+        orderBy("createdAt", "asc"),
+        limit(cap),
+      ),
+    );
+  } catch {
+    snapshot = await getDocs(
+      query(collection(db, "bid_projects", pid, "vendor_chats", vid, "messages"), limit(cap)),
+    );
+  }
+  return snapshot.docs.map((d) => ({ id: d.id, ...(d.data() ?? {}) }));
+}
+
+/**
+ * Live listener for `bid_projects/{projectId}/vendor_chats/{vendorId}/messages` (newest capped by [maxItems]).
+ * @returns {() => void} Unsubscribe.
+ */
+export function subscribeBidVendorChatMessages(projectId, vendorId, maxItems, onNext, onError) {
+  const pid = String(projectId ?? "").trim();
+  const vid = String(vendorId ?? "").trim();
+  if (!pid || !vid) {
+    const err = new Error("Missing project or vendor id.");
+    if (onError) onError(err);
+    return () => {};
+  }
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  const base = collection(db, "bid_projects", pid, "vendor_chats", vid, "messages");
+  const qOrdered = query(base, orderBy("createdAt", "asc"), limit(cap));
+  return onSnapshot(
+    qOrdered,
+    (snap) => {
+      const list = snap.docs.map((d) => ({ id: d.id, ...(d.data() ?? {}) }));
+      onNext(list);
+    },
+    (err) => {
+      if (onError) onError(err);
+    },
+  );
+}
+
+/**
+ * Sends a chat message as the fabricator (`senderId` = vendor UID). Admin/support only; audited with `sentByUid`.
+ */
+export async function sendBidVendorChatMessageAsFabricator(projectId, vendorId, text) {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error("Sign in to send a message.");
+  const pid = String(projectId ?? "").trim();
+  const vid = String(vendorId ?? "").trim();
+  const body = String(text ?? "").trim();
+  if (!pid || !vid) throw new Error("Missing project or vendor id.");
+  if (!body) throw new Error("Enter a message.");
+  if (body.length > 8000) throw new Error("Message must be 8000 characters or less.");
+
+  await addDoc(collection(db, "bid_projects", pid, "vendor_chats", vid, "messages"), {
+    senderId: vid,
+    text: body,
+    createdAt: serverTimestamp(),
+    source: "admin_panel",
+    sentByUid: uid,
+  });
+}
+
+/**
+ * Submits a fabricator-style bid to bid_projects/{projectId}/responses (same shape as fabricator app).
+ * Uses the signed-in user as vendor (fabricator account), unless `vendorId` / `vendorName` are passed
+ * (admin panel: bid on behalf of a fabricator from the `fabricators` directory).
+ */
+export async function submitBidProjectResponse(
+  projectId,
+  { quotationAmount, proposalText, customerBudget, vendorId: vendorIdOverride, vendorName: vendorNameOverride },
+) {
+  const uid = auth.currentUser?.uid;
+  if (!uid) throw new Error("Sign in to submit a bid.");
+  if (!projectId) throw new Error("Missing project id.");
+  const quote = Number(quotationAmount);
+  if (!Number.isFinite(quote) || quote <= 0) throw new Error("Enter a valid quoted price (PKR).");
+  const proposal = String(proposalText ?? "").trim();
+  if (!proposal) throw new Error("Proposal description is required.");
+
+  const overrideId = String(vendorIdOverride ?? "").trim();
+  const overrideName = String(vendorNameOverride ?? "").trim();
+
+  let vendorId = uid;
+  let vendorName = "";
+
+  if (overrideId) {
+    vendorId = overrideId;
+    vendorName = overrideName || "Fabricator";
+  } else {
+    try {
+      const snap = await getDoc(doc(db, "users", uid));
+      const data = snap.data() ?? {};
+      vendorName = String(data.fullName ?? data.name ?? data.displayName ?? "").trim();
+    } catch {
+      // ignore
+    }
+  }
+
+  const budget = Number(customerBudget) || 0;
+  const diff = quote - budget;
+  const pct = budget > 0 ? (diff / budget) * 100 : 0;
+
+  const row = {
+    vendorId,
+    vendorName: vendorName || "User",
+    quotationAmount: quote,
+    customerBudget: budget,
+    differenceValue: diff,
+    differencePercent: pct,
+    proposalText: proposal,
+    status: "Submitted",
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+    source: "admin_panel",
+  };
+
+  if (overrideId && vendorId !== uid) {
+    row.submittedByUid = uid;
+  }
+
+  await addDoc(collection(db, "bid_projects", projectId, "responses"), row);
 }
 
 export async function getSupportThreads(maxItems = 20) {
@@ -2057,4 +2422,253 @@ export async function saveMaterialPricing(payload) {
     updatedAt: serverTimestamp(),
   };
   await setDoc(refDoc, patch, { merge: true });
+}
+
+const SOCIAL_MEDIA_TRACKING_COLLECTION = "social_media_tracking";
+
+/**
+ * @returns {Promise<Array<{ id: string } & Record<string, unknown>>>}
+ */
+export async function getSocialMediaTrackingEntries(maxItems = 200) {
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  let snapshot;
+  try {
+    snapshot = await getDocs(
+      query(
+        collection(db, SOCIAL_MEDIA_TRACKING_COLLECTION),
+        orderBy("updatedAt", "desc"),
+        limit(cap),
+      ),
+    );
+  } catch {
+    snapshot = await getDocs(
+      query(collection(db, SOCIAL_MEDIA_TRACKING_COLLECTION), limit(cap)),
+    );
+  }
+  const rows = snapshot.docs.map((item) => ({ id: item.id, ...(item.data() ?? {}) }));
+  rows.sort((a, b) => {
+    const aMs =
+      typeof a.updatedAt?.toMillis === "function"
+        ? a.updatedAt.toMillis()
+        : typeof a.createdAt?.toMillis === "function"
+          ? a.createdAt.toMillis()
+          : 0;
+    const bMs =
+      typeof b.updatedAt?.toMillis === "function"
+        ? b.updatedAt.toMillis()
+        : typeof b.createdAt?.toMillis === "function"
+          ? b.createdAt.toMillis()
+          : 0;
+    return bMs - aMs;
+  });
+  return rows;
+}
+
+export async function createSocialMediaTrackingEntry(payload) {
+  const label = String(payload?.label ?? "").trim();
+  if (!label) throw new Error("Label is required.");
+  const row = {
+    platform: String(payload?.platform ?? "other").trim() || "other",
+    label,
+    profileUrl: String(payload?.profileUrl ?? "").trim(),
+    campaignUrl: String(payload?.campaignUrl ?? "").trim(),
+    utmSource: String(payload?.utmSource ?? "").trim(),
+    utmMedium: String(payload?.utmMedium ?? "").trim(),
+    utmCampaign: String(payload?.utmCampaign ?? "").trim(),
+    notes: String(payload?.notes ?? "").trim(),
+    createdAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+  const refDoc = await addDoc(collection(db, SOCIAL_MEDIA_TRACKING_COLLECTION), row);
+  return refDoc.id;
+}
+
+export async function updateSocialMediaTrackingEntry(entryId, payload) {
+  if (!entryId) throw new Error("Missing entry id.");
+  const label = String(payload?.label ?? "").trim();
+  if (!label) throw new Error("Label is required.");
+  await updateDoc(doc(db, SOCIAL_MEDIA_TRACKING_COLLECTION, entryId), {
+    platform: String(payload?.platform ?? "other").trim() || "other",
+    label,
+    profileUrl: String(payload?.profileUrl ?? "").trim(),
+    campaignUrl: String(payload?.campaignUrl ?? "").trim(),
+    utmSource: String(payload?.utmSource ?? "").trim(),
+    utmMedium: String(payload?.utmMedium ?? "").trim(),
+    utmCampaign: String(payload?.utmCampaign ?? "").trim(),
+    notes: String(payload?.notes ?? "").trim(),
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function deleteSocialMediaTrackingEntry(entryId) {
+  if (!entryId) throw new Error("Missing entry id.");
+  await deleteDoc(doc(db, SOCIAL_MEDIA_TRACKING_COLLECTION, entryId));
+}
+
+const SOCIAL_CALENDAR_DESIGNS_COLLECTION = "social_calendar_designs";
+
+function localIsoDate(d) {
+  const y = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, "0");
+  const da = String(d.getDate()).padStart(2, "0");
+  return `${y}-${mo}-${da}`;
+}
+
+/** Stable doc id for a 16th–15th (local) period. */
+export function socialCalendarDesignDocId(start, end) {
+  return `${localIsoDate(start)}_${localIsoDate(end)}`;
+}
+
+/**
+ * @returns {Promise<{ id: string, assignments: Record<string, string[]> | null, feasibilityPdfUrl: string | null, feasibilityPdfPath: string | null }>}
+ */
+export async function getSocialCalendarDesign(start, end) {
+  const id = socialCalendarDesignDocId(start, end);
+  const snap = await getDoc(doc(db, SOCIAL_CALENDAR_DESIGNS_COLLECTION, id));
+  if (!snap.exists()) {
+    return { id, assignments: null, feasibilityPdfUrl: null, feasibilityPdfPath: null };
+  }
+  const data = snap.data() ?? {};
+  /** @type {Record<string, string[]> | null} */
+  let assignments = null;
+  const raw = data.assignments;
+  if (raw && typeof raw === "object") {
+    assignments = {};
+    for (const [k, v] of Object.entries(raw)) {
+      if (Array.isArray(v)) {
+        assignments[k] = v.map((x) => String(x));
+      }
+    }
+  }
+  const feasibilityPdfUrl = typeof data.feasibilityPdfUrl === "string" ? data.feasibilityPdfUrl : null;
+  const feasibilityPdfPath = typeof data.feasibilityPdfPath === "string" ? data.feasibilityPdfPath : null;
+  return { id, assignments, feasibilityPdfUrl, feasibilityPdfPath };
+}
+
+export async function saveSocialCalendarDesign({
+  start,
+  end,
+  assignments,
+  feasibilityPdfUrl,
+  feasibilityPdfPath,
+} = {}) {
+  if (!start || !end) throw new Error("Period start and end are required.");
+  const id = socialCalendarDesignDocId(start, end);
+  const patch = {
+    periodStartLocal: localIsoDate(start),
+    periodEndLocal: localIsoDate(end),
+    assignments: assignments ?? {},
+    updatedAt: serverTimestamp(),
+  };
+  if (feasibilityPdfUrl) {
+    patch.feasibilityPdfUrl = feasibilityPdfUrl;
+  }
+  if (feasibilityPdfPath) {
+    patch.feasibilityPdfPath = feasibilityPdfPath;
+  }
+  await setDoc(doc(db, SOCIAL_CALENDAR_DESIGNS_COLLECTION, id), patch, { merge: true });
+}
+
+const MAX_FEASIBILITY_PDF_BYTES = 15 * 1024 * 1024;
+
+const SOCIAL_DAILY_PLATFORM_LINKS_COLLECTION = "social_daily_platform_links";
+
+const SOCIAL_PLATFORM_KEYS = [
+  "facebook",
+  "instagram",
+  "threads",
+  "x",
+  "tiktok",
+  "snapchat",
+  "youtube",
+  "linkedin",
+  "google_business",
+];
+
+function emptySocialPlatformMap() {
+  /** @type {Record<string, { checked: boolean, url: string }>} */
+  const out = {};
+  for (const k of SOCIAL_PLATFORM_KEYS) {
+    out[k] = { checked: false, url: "" };
+  }
+  return out;
+}
+
+/**
+ * @param {string} dateKey Local YYYY-MM-DD
+ * @returns {Promise<{ dateKey: string, platforms: Record<string, { checked: boolean, url: string }>, contentHint: string }>}
+ */
+export async function getSocialDailyPlatformLinks(dateKey) {
+  if (!dateKey || typeof dateKey !== "string") {
+    throw new Error("Invalid date key.");
+  }
+  const snap = await getDoc(doc(db, SOCIAL_DAILY_PLATFORM_LINKS_COLLECTION, dateKey));
+  const base = emptySocialPlatformMap();
+  if (!snap.exists()) {
+    return { dateKey, platforms: base, contentHint: "" };
+  }
+  const data = snap.data() ?? {};
+  const raw = data.platforms;
+  if (raw && typeof raw === "object") {
+    for (const k of SOCIAL_PLATFORM_KEYS) {
+      const row = raw[k];
+      if (row && typeof row === "object") {
+        base[k] = {
+          checked: Boolean(row.checked),
+          url: typeof row.url === "string" ? row.url : "",
+        };
+      }
+    }
+  }
+  return {
+    dateKey,
+    platforms: base,
+    contentHint: typeof data.contentHint === "string" ? data.contentHint : "",
+  };
+}
+
+/**
+ * @param {string} dateKey Local YYYY-MM-DD
+ * @param {Record<string, { checked: boolean, url: string }>} platforms
+ * @param {string} [contentHint] e.g. "post" | "reel"
+ */
+export async function saveSocialDailyPlatformLinks(dateKey, platforms, contentHint = "") {
+  if (!dateKey || typeof dateKey !== "string") {
+    throw new Error("Invalid date key.");
+  }
+  const cleaned = emptySocialPlatformMap();
+  for (const k of SOCIAL_PLATFORM_KEYS) {
+    const row = platforms?.[k];
+    cleaned[k] = {
+      checked: Boolean(row?.checked),
+      url: typeof row?.url === "string" ? row.url.trim() : "",
+    };
+  }
+  await setDoc(
+    doc(db, SOCIAL_DAILY_PLATFORM_LINKS_COLLECTION, dateKey),
+    {
+      dateKey,
+      platforms: cleaned,
+      contentHint: String(contentHint ?? "").slice(0, 32),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+}
+
+export async function uploadSocialCalendarFeasibilityPdf(periodDocId, file) {
+  if (!periodDocId) throw new Error("Missing calendar period id.");
+  if (!file || !(file instanceof Blob)) throw new Error("Choose a PDF file.");
+  const name = String(file.name ?? "");
+  const mime = String(file.type ?? "");
+  const looksPdf = mime === "application/pdf" || name.toLowerCase().endsWith(".pdf");
+  if (!looksPdf) throw new Error("Please upload a PDF document.");
+  if (file.size > MAX_FEASIBILITY_PDF_BYTES) {
+    throw new Error("PDF must be 15 MB or smaller.");
+  }
+  const storagePath = `admin_social_calendar/${periodDocId}/feasibility_${Date.now()}.pdf`;
+  const storageRef = ref(storage, storagePath);
+  await uploadBytes(storageRef, file, { contentType: "application/pdf" });
+  const feasibilityPdfUrl = await getDownloadURL(storageRef);
+  return { feasibilityPdfUrl, feasibilityPdfPath: storagePath };
 }

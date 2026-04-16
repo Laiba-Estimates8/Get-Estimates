@@ -1,3 +1,5 @@
+import 'package:app/core/fabricator/fabricator_project_feed.dart';
+import 'package:app/core/fabricator/fabricator_submitted_bids_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -26,28 +28,141 @@ class FabricatorSubmitBidPage extends StatefulWidget {
       _FabricatorSubmitBidPageState();
 }
 
-const _kSampleSubmittedProposal =
-    'We will supply and install powder-coated aluminum frames with '
-    '6mm+12A+6mm double-glazed units, including all hardware, sealing, and '
-    'site finishing. Installation within 10 working days after PO. '
-    '2-year workmanship warranty on installation; glass per manufacturer.';
-
 class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
-  final TextEditingController _quoteController = TextEditingController(
-    text: '3',
-  );
+  final TextEditingController _quoteController = TextEditingController();
   final TextEditingController _proposalController = TextEditingController();
+
+  bool _summaryLoaded = false;
+  String _summaryTitle = '';
+  String _summaryCustomer = '';
+  String _summaryWindows = '';
+  String _summarySize = '';
+  String _summaryQty = '';
+  String _specFrame = '—';
+  String _specOpenable = '—';
+  String _specGlazing = '—';
 
   @override
   void initState() {
     super.initState();
-    if (widget.readOnly) {
-      _quoteController.text = '92000';
-      _proposalController.text = _kSampleSubmittedProposal;
+    if (!widget.readOnly) {
+      _quoteController.text = '3';
     }
+    _summaryTitle = widget.projectTitle;
+    _loadBidProjectContext();
+  }
+
+  Future<void> _loadBidProjectContext() async {
+    if (widget.projectId.isEmpty) {
+      if (mounted) setState(() => _summaryLoaded = true);
+      return;
+    }
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('bid_projects')
+          .doc(widget.projectId)
+          .get();
+      final d = snap.data() ?? {};
+      final scope = (d['scope'] ?? '').toString().trim();
+      var title = (d['projectTitle'] ?? '').toString().trim();
+      if (title.isEmpty) title = scope.isNotEmpty ? scope : widget.projectTitle;
+      final customer = (d['homeownerName'] ?? '').toString().trim();
+      final payload = Map<String, dynamic>.from(
+        (d['estimatePayload'] as Map?)?.cast<String, dynamic>() ?? const {},
+      );
+      final windows = _windowsLine(scope, payload);
+      final size = _sizeLine(payload);
+      final qty = _quantityLine(scope, payload);
+      final mat = (payload['material'] ?? payload['materialLabel'])
+          ?.toString()
+          .trim();
+      if (mounted) {
+        setState(() {
+          _summaryTitle = title;
+          _summaryCustomer = customer.isEmpty ? '—' : customer;
+          _summaryWindows = windows;
+          _summarySize = size;
+          _summaryQty = qty;
+          _specFrame =
+              (payload['frameColor'] ?? payload['frame'] ?? '—').toString();
+          _specOpenable =
+              (payload['openableType'] ?? payload['openable'] ?? '—')
+                  .toString();
+          _specGlazing = (mat != null && mat.isNotEmpty) ? mat : '—';
+        });
+      }
+      if (widget.readOnly) {
+        await _loadMyResponse();
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _summaryTitle = widget.projectTitle;
+          _summaryCustomer = '—';
+          _summaryWindows = '—';
+          _summarySize = '—';
+          _summaryQty = '—';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _summaryLoaded = true);
+    }
+  }
+
+  Future<void> _loadMyResponse() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return;
+    try {
+      final q = await FirebaseFirestore.instance
+          .collection('bid_projects')
+          .doc(widget.projectId)
+          .collection('responses')
+          .where('vendorId', isEqualTo: uid)
+          .get();
+      if (q.docs.isEmpty) return;
+      var best = q.docs.first;
+      for (final doc in q.docs.skip(1)) {
+        final a = doc.data()['createdAt'];
+        final b = best.data()['createdAt'];
+        if (a is Timestamp && b is Timestamp && a.toDate().isAfter(b.toDate())) {
+          best = doc;
+        }
+      }
+      final data = best.data();
+      final quote = (data['quotationAmount'] as num?)?.round() ?? 0;
+      final proposal = (data['proposalText'] ?? '').toString();
+      if (!mounted) return;
+      setState(() {
+        if (quote > 0) _quoteController.text = '$quote';
+        _proposalController.text = proposal;
+      });
+    } catch (_) {}
+  }
+
+  static String _windowsLine(String scope, Map<String, dynamic> payload) {
+    if (scope == 'windows') {
+      final n = payload['panelCount'] ?? payload['windowCount'];
+      if (n is num) return '${n.round()} windows';
+    }
+    return scope.isNotEmpty ? scope : '—';
+  }
+
+  static String _sizeLine(Map<String, dynamic> payload) {
+    final w = payload['width'] ?? payload['length'];
+    final h = payload['height'];
+    if (w != null && h != null) return '$w × $h';
+    return '—';
+  }
+
+  static String _quantityLine(String scope, Map<String, dynamic> payload) {
+    if (scope == 'windows') {
+      final n = payload['panelCount'] ?? payload['windowCount'];
+      if (n is num) return '${n.round()} windows';
+    }
+    return '—';
   }
 
   @override
@@ -108,6 +223,28 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
           'updatedAt': FieldValue.serverTimestamp(),
           'source': 'fabricator_app',
         });
+
+    final budgetLabel = widget.customerBudget > 0
+        ? 'PKR ${_formatPkr(widget.customerBudget)}'
+        : 'PKR —';
+    FabricatorSubmittedBidsStore.instance.recordBidNowSubmission(
+      bidListingId: widget.projectId,
+      pendingProjectCard: FabricatorProjectCardData(
+        designId: widget.projectId,
+        title: _summaryTitle,
+        status: 'Pending',
+        location: _summaryCustomer,
+        customerName: _summaryCustomer == '—' ? null : _summaryCustomer,
+        windowsText: _summaryWindows,
+        sizeText: _summarySize,
+        tags: const <String>[],
+        budgetText: budgetLabel,
+        estimatesText: 'Awaiting customer response',
+        dateText: 'Just now',
+        postedAgoText: 'Just now',
+        customerBudgetPkr: widget.customerBudget,
+      ),
+    );
   }
 
   String _formatPkr(int value) {
@@ -249,6 +386,9 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
   }
 
   Widget _buildEstimateSummaryCard(ResponsivePageData data) {
+    final budgetLine = widget.customerBudget > 0
+        ? 'PKR ${_formatPkr(widget.customerBudget)}'
+        : '—';
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(
@@ -260,75 +400,86 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
         borderRadius: BorderRadius.circular(data.sr(14)),
         border: Border.all(color: const Color(0x337A8391), width: 1.1),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Estimate Summary',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: data.sp(18).clamp(17.0, 18.0),
-              fontWeight: FontWeight.w400,
-            ),
-          ),
-          SizedBox(height: data.sy(26)),
-          _summaryPair(
-            data,
-            label: 'Project',
-            value: 'Modern Sliding Windows for\nLiving Room',
-            fullWidth: true,
-          ),
-          SizedBox(height: data.sy(12)),
-          Row(
-            children: [
-              Expanded(
-                child: _summaryPair(
+      child: !_summaryLoaded
+          ? Padding(
+              padding: EdgeInsets.symmetric(vertical: data.sy(24)),
+              child: const Center(
+                child: CircularProgressIndicator(color: Colors.white),
+              ),
+            )
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Estimate Summary',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: data.sp(18).clamp(17.0, 18.0),
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+                SizedBox(height: data.sy(26)),
+                _summaryPair(
                   data,
-                  label: 'Customer',
-                  value: 'Ahmed Khan',
+                  label: 'Project',
+                  value: _summaryTitle.replaceAll('\n', ' '),
                   fullWidth: true,
                 ),
-              ),
-              SizedBox(width: data.sx(8)),
-              Expanded(
-                child: _summaryPair(
+                SizedBox(height: data.sy(12)),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _summaryPair(
+                        data,
+                        label: 'Customer',
+                        value: _summaryCustomer,
+                        fullWidth: true,
+                      ),
+                    ),
+                    SizedBox(width: data.sx(8)),
+                    Expanded(
+                      child: _summaryPair(
+                        data,
+                        label: 'Size',
+                        value: _summarySize,
+                        fullWidth: true,
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: data.sy(12)),
+                _summaryPair(
                   data,
-                  label: 'Size',
-                  value: '1.5 × 2 m',
+                  label: 'Quantity',
+                  value: _summaryQty,
                   fullWidth: true,
                 ),
-              ),
-            ],
-          ),
-          SizedBox(height: data.sy(12)),
-          _summaryPair(
-            data,
-            label: 'Quantity',
-            value: '4 windows',
-            fullWidth: true,
-          ),
-          SizedBox(height: data.sy(10)),
-          const Divider(color: Color(0x99FFFFFF), height: 1, thickness: 0.8),
-          SizedBox(height: data.sy(10)),
-          Text(
-            'Customer\'s Budget',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: data.sp(14).clamp(13.0, 14.0),
-              fontWeight: FontWeight.w400,
+                SizedBox(height: data.sy(10)),
+                const Divider(
+                  color: Color(0x99FFFFFF),
+                  height: 1,
+                  thickness: 0.8,
+                ),
+                SizedBox(height: data.sy(10)),
+                Text(
+                  'Customer\'s Budget',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: data.sp(14).clamp(13.0, 14.0),
+                    fontWeight: FontWeight.w400,
+                  ),
+                ),
+                Text(
+                  budgetLine,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: data.sp(24).clamp(23.0, 24.0),
+                    fontWeight: FontWeight.w600,
+                    height: 32 / 24,
+                  ),
+                ),
+              ],
             ),
-          ),
-          Text(
-            'PKR 85,000',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: data.sp(24).clamp(23.0, 24.0),
-              fontWeight: FontWeight.w600,
-              height: 32 / 24,
-            ),
-          ),
-        ],
-      ),
     );
   }
 
@@ -638,8 +789,8 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
           SizedBox(height: data.sy(8)),
           Row(
             children: [
-              Expanded(child: _specPair(data, 'Frame Color:', 'White')),
-              Expanded(child: _specPair(data, 'Openable Type:', 'Sliding')),
+              Expanded(child: _specPair(data, 'Frame Color:', _specFrame)),
+              Expanded(child: _specPair(data, 'Openable Type:', _specOpenable)),
             ],
           ),
           SizedBox(height: data.sy(12)),
@@ -654,7 +805,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
             ),
           ),
           SizedBox(height: data.sy(8)),
-          _specPair(data, 'Glazing:', 'Double Glazing'),
+          _specPair(data, 'Glazing / material:', _specGlazing),
         ],
       ),
     );

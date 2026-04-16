@@ -1,7 +1,5 @@
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
-import 'package:app/core/fabricator/fabricator_bid_engagement_store.dart';
-import 'package:app/core/fabricator/fabricator_project_feed.dart';
-import 'package:app/core/fabricator/fabricator_submitted_bids_store.dart';
+import 'package:app/core/fabricator/fabricator_bid_projects_repository.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
@@ -9,33 +7,15 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-FabricatorProjectCardData _pendingProjectFromBiddable(_BiddableEstimateData e) {
-  return FabricatorProjectCardData(
-    designId: e.designId,
-    title: e.title.replaceAll('\n', ' '),
-    status: 'Pending',
-    location: e.customerName,
-    customerName: e.customerName,
-    windowsText: e.windowsText,
-    sizeText: e.sizeText,
-    tags: e.tags,
-    budgetText: e.budgetText,
-    estimatesText: 'Awaiting customer response',
-    dateText: e.postedAgoText,
-    postedAgoText: e.postedAgoText,
+void _openSubmitBidFromListing(BuildContext context, FabricatorOpenBidListing l) {
+  Navigator.of(context).pushNamed(
+    AppRouter.fabricatorSubmitBid,
+    arguments: {
+      'projectId': l.bidProjectId,
+      'customerBudget': l.customerBudgetPkr,
+      'projectTitle': l.title.replaceAll('\n', ' ').trim(),
+    },
   );
-}
-
-void _onBidNowFromEstimatesPage(
-  BuildContext context,
-  _BiddableEstimateData estimate,
-) {
-  FabricatorBidEngagementStore.instance.markBidNowTapped();
-  FabricatorSubmittedBidsStore.instance.recordBidNowSubmission(
-    bidListingId: estimate.designId,
-    pendingProjectCard: _pendingProjectFromBiddable(estimate),
-  );
-  Navigator.of(context).pushNamed(AppRouter.fabricatorSubmitBid);
 }
 
 class FabricatorProjectBidsPage extends StatelessWidget {
@@ -43,42 +23,6 @@ class FabricatorProjectBidsPage extends StatelessWidget {
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
-
-  static const _estimates = [
-    _BiddableEstimateData(
-      designId: 'fabricator-open-bid-1',
-      title: 'Modern Sliding Windows\nfor Living Room',
-      customerName: 'Ahmed Khan',
-      daysLeftText: '5 days left',
-      windowsText: '4 windows',
-      sizeText: '1.5 × 2 m',
-      tags: ['White', 'Sliding', 'Double Glazing'],
-      budgetText: 'PKR 85,000',
-      postedAgoText: '2 hours ago',
-    ),
-    _BiddableEstimateData(
-      designId: 'fabricator-open-bid-2',
-      title: 'Modern Sliding Windows\nfor Living Room',
-      customerName: 'Ahmed Khan',
-      daysLeftText: '5 days left',
-      windowsText: '4 windows',
-      sizeText: '1.5 × 2 m',
-      tags: ['White', 'Sliding', 'Double Glazing'],
-      budgetText: 'PKR 85,000',
-      postedAgoText: '2 hours ago',
-    ),
-    _BiddableEstimateData(
-      designId: 'fabricator-open-bid-3',
-      title: 'Modern Sliding Windows\nfor Living Room',
-      customerName: 'Ahmed Khan',
-      daysLeftText: '5 days left',
-      windowsText: '4 windows',
-      sizeText: '1.5 × 2 m',
-      tags: ['White', 'Sliding', 'Double Glazing'],
-      budgetText: 'PKR 85,000',
-      postedAgoText: '2 hours ago',
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
@@ -106,19 +50,34 @@ class FabricatorProjectBidsPage extends StatelessWidget {
                   _buildSearchBar(data),
                   SizedBox(height: data.sy(20)),
                   Expanded(
-                    child: ValueListenableBuilder<Set<String>>(
-                      valueListenable: FabricatorSubmittedBidsStore
-                          .instance
-                          .hiddenBidListingIdsListenable,
-                      builder: (context, hiddenIds, _) {
-                        final visible = _estimates
-                            .where((e) => !hiddenIds.contains(e.designId))
-                            .toList();
+                    child: StreamBuilder<List<FabricatorOpenBidListing>>(
+                      stream: FabricatorBidProjectsRepository.instance
+                          .watchOpenBidListings(),
+                      builder: (context, snap) {
+                        if (snap.hasError) {
+                          return Center(
+                            child: Text(
+                              'Could not load listings.\n${snap.error}',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(
+                                color: const Color(0xFF6A7282),
+                                fontSize: data.sp(14).clamp(13.0, 14.0),
+                              ),
+                            ),
+                          );
+                        }
+                        if (snap.connectionState == ConnectionState.waiting &&
+                            !snap.hasData) {
+                          return const Center(
+                            child: CircularProgressIndicator(),
+                          );
+                        }
+                        final listings = snap.data ?? const [];
                         return Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             Text(
-                              '${visible.length} estimates available for bidding',
+                              '${listings.length} estimates available for bidding',
                               style: TextStyle(
                                 color: const Color(0xFF4A5565),
                                 fontSize: data.sp(24).clamp(14.0, 14.0),
@@ -128,7 +87,7 @@ class FabricatorProjectBidsPage extends StatelessWidget {
                             ),
                             SizedBox(height: data.sy(14)),
                             Expanded(
-                              child: visible.isEmpty
+                              child: listings.isEmpty
                                   ? Center(
                                       child: Text(
                                         'No estimates available for bidding',
@@ -143,13 +102,13 @@ class FabricatorProjectBidsPage extends StatelessWidget {
                                     )
                                   : ListView.separated(
                                       physics: const ClampingScrollPhysics(),
-                                      itemCount: visible.length,
+                                      itemCount: listings.length,
                                       separatorBuilder: (_, index) =>
                                           SizedBox(height: data.sy(14)),
                                       itemBuilder: (context, index) {
                                         return _BiddableEstimateCard(
                                           data: data,
-                                          estimate: visible[index],
+                                          listing: listings[index],
                                         );
                                       },
                                     ),
@@ -269,10 +228,10 @@ class FabricatorProjectBidsPage extends StatelessWidget {
 }
 
 class _BiddableEstimateCard extends StatelessWidget {
-  const _BiddableEstimateCard({required this.data, required this.estimate});
+  const _BiddableEstimateCard({required this.data, required this.listing});
 
   final ResponsivePageData data;
-  final _BiddableEstimateData estimate;
+  final FabricatorOpenBidListing listing;
 
   @override
   Widget build(BuildContext context) {
@@ -295,7 +254,7 @@ class _BiddableEstimateCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      estimate.title,
+                      listing.title,
                       style: TextStyle(
                         color: const Color(0xFF4A5565),
                         fontSize: data.sp(16).clamp(15.0, 16.0),
@@ -305,7 +264,7 @@ class _BiddableEstimateCard extends StatelessWidget {
                     ),
                     SizedBox(height: data.sy(2)),
                     Text(
-                      estimate.customerName,
+                      listing.customerName,
                       style: TextStyle(
                         color: const Color(0xFF4A5565),
                         fontSize: data.sp(14).clamp(13.0, 14.0),
@@ -317,11 +276,7 @@ class _BiddableEstimateCard extends StatelessWidget {
                 ),
               ),
               InkWell(
-                onTap: () {
-                  Navigator.of(
-                    context,
-                  ).pushNamed(AppRouter.fabricatorSubmitBid);
-                },
+                onTap: () => _openSubmitBidFromListing(context, listing),
                 borderRadius: BorderRadius.circular(data.sr(8)),
                 child: Container(
                   padding: EdgeInsets.symmetric(
@@ -336,7 +291,7 @@ class _BiddableEstimateCard extends StatelessWidget {
                     ),
                   ),
                   child: Text(
-                    estimate.daysLeftText,
+                    listing.daysLeftText,
                     style: TextStyle(
                       color: const Color(0xFFE17100),
                       fontSize: data.sp(12).clamp(11.0, 12.0),
@@ -361,7 +316,7 @@ class _BiddableEstimateCard extends StatelessWidget {
                     ),
                     SizedBox(width: data.sx(8)),
                     Text(
-                      estimate.windowsText,
+                      listing.windowsText,
                       style: TextStyle(
                         color: const Color(0xFF364153),
                         fontSize: data.sp(14).clamp(13.0, 14.0),
@@ -381,7 +336,7 @@ class _BiddableEstimateCard extends StatelessWidget {
                     ),
                     SizedBox(width: data.sx(8)),
                     Text(
-                      estimate.sizeText,
+                      listing.sizeText,
                       style: TextStyle(
                         color: const Color(0xFF364153),
                         fontSize: data.sp(14).clamp(13.0, 14.0),
@@ -399,10 +354,9 @@ class _BiddableEstimateCard extends StatelessWidget {
             physics: const BouncingScrollPhysics(),
             child: Row(
               children: [
-                for (int i = 0; i < estimate.tags.length; i++) ...[
-                  _TagChip(data: data, text: estimate.tags[i]),
-                  if (i != estimate.tags.length - 1)
-                    SizedBox(width: data.sx(8)),
+                for (int i = 0; i < listing.tags.length; i++) ...[
+                  _TagChip(data: data, text: listing.tags[i]),
+                  if (i != listing.tags.length - 1) SizedBox(width: data.sx(8)),
                 ],
               ],
             ),
@@ -425,7 +379,7 @@ class _BiddableEstimateCard extends StatelessWidget {
                       ),
                     ),
                     Text(
-                      estimate.budgetText,
+                      listing.budgetText,
                       style: TextStyle(
                         color: const Color(0xFF00A63E),
                         fontSize: data.sp(30).clamp(20.0, 20.0),
@@ -448,7 +402,7 @@ class _BiddableEstimateCard extends StatelessWidget {
                       ),
                       SizedBox(width: data.sx(4)),
                       Text(
-                        estimate.postedAgoText,
+                        listing.postedAgoText,
                         style: TextStyle(
                           color: const Color(0xFF6A7282),
                           fontSize: data.sp(12).clamp(11.0, 12.0),
@@ -461,9 +415,7 @@ class _BiddableEstimateCard extends StatelessWidget {
                   Material(
                     color: Colors.transparent,
                     child: InkWell(
-                      onTap: () {
-                        _onBidNowFromEstimatesPage(context, estimate);
-                      },
+                      onTap: () => _openSubmitBidFromListing(context, listing),
                       borderRadius: BorderRadius.circular(data.sr(8)),
                       child: Ink(
                         decoration: BoxDecoration(
@@ -490,49 +442,41 @@ class _BiddableEstimateCard extends StatelessWidget {
                   ),
                 ],
               ),
-              ValueListenableBuilder<bool>(
-                valueListenable: FabricatorBidEngagementStore
-                    .instance
-                    .bidNowTappedListenable,
-                builder: (context, showChatButton, _) {
-                  if (!showChatButton) return const SizedBox.shrink();
-                  return Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      SizedBox(width: data.sx(12)),
-                      InkWell(
-                        onTap: () {
-                          openFabricatorBidVendorChat(
-                            context,
-                            bidProjectId: estimate.designId,
-                            peerTitle: estimate.customerName,
-                          );
-                        },
-                        borderRadius: BorderRadius.circular(data.sr(111)),
-                        child: Container(
-                          width: data.sr(47),
-                          height: data.sr(47),
-                          decoration: BoxDecoration(
-                            gradient: AppColors.primaryGrGradient,
-                            borderRadius: BorderRadius.only(
-                              topLeft: Radius.circular(data.sr(11)),
-                              topRight: Radius.circular(data.sr(111)),
-                              bottomLeft: Radius.circular(data.sr(111)),
-                              bottomRight: Radius.circular(data.sr(111)),
-                            ),
-                          ),
-                          child: Center(
-                            child: SvgPicture.asset(
-                              'assets/images/ChatIcon.svg',
-                              width: data.sr(24),
-                              height: data.sr(24),
-                            ),
-                          ),
+              Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(width: data.sx(12)),
+                  InkWell(
+                    onTap: () {
+                      openFabricatorBidVendorChat(
+                        context,
+                        bidProjectId: listing.bidProjectId,
+                        peerTitle: listing.customerName,
+                      );
+                    },
+                    borderRadius: BorderRadius.circular(data.sr(111)),
+                    child: Container(
+                      width: data.sr(47),
+                      height: data.sr(47),
+                      decoration: BoxDecoration(
+                        gradient: AppColors.primaryGrGradient,
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(data.sr(11)),
+                          topRight: Radius.circular(data.sr(111)),
+                          bottomLeft: Radius.circular(data.sr(111)),
+                          bottomRight: Radius.circular(data.sr(111)),
                         ),
                       ),
-                    ],
-                  );
-                },
+                      child: Center(
+                        child: SvgPicture.asset(
+                          'assets/images/ChatIcon.svg',
+                          width: data.sr(24),
+                          height: data.sr(24),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
@@ -573,28 +517,4 @@ class _TagChip extends StatelessWidget {
       ),
     );
   }
-}
-
-class _BiddableEstimateData {
-  const _BiddableEstimateData({
-    required this.designId,
-    required this.title,
-    required this.customerName,
-    required this.daysLeftText,
-    required this.windowsText,
-    required this.sizeText,
-    required this.tags,
-    required this.budgetText,
-    required this.postedAgoText,
-  });
-
-  final String designId;
-  final String title;
-  final String customerName;
-  final String daysLeftText;
-  final String windowsText;
-  final String sizeText;
-  final List<String> tags;
-  final String budgetText;
-  final String postedAgoText;
 }

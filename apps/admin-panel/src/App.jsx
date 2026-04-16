@@ -9,8 +9,10 @@ import HomeownerCategoryModulePage from "./pages/HomeownerCategoryModulePage";
 import LoginPage from "./pages/LoginPage";
 import PricingsPage from "./pages/PricingsPage";
 import BidsPage from "./pages/BidsPage";
+import MessagesPage from "./pages/MessagesPage";
 import VettingRequestPage from "./pages/VettingRequestPage";
 import ContactRequestPage from "./pages/ContactRequestPage";
+import SocialMediaTrackingPage from "./pages/SocialMediaTrackingPage";
 import SupportPage from "./pages/SupportPage";
 import FabricatorPage from "./pages/FabricatorPage";
 import RegisteredUsersPage from "./pages/RegisteredUsersPage";
@@ -62,8 +64,10 @@ function App() {
         <Route path="inspiration-gallery" element={<InspirationGalleryManagePage />} />
         <Route path="pricing-of-material" element={<PricingsPage />} />
         <Route path="bid-eye" element={<BidsPage />} />
+        <Route path="messages" element={<MessagesPage />} />
         <Route path="vetting-request" element={<VettingRequestPage />} />
         <Route path="contact-request" element={<ContactRequestPage />} />
+        <Route path="social-media-tracking" element={<SocialMediaTrackingPage />} />
         <Route path="chat-support" element={<SupportPage />} />
         <Route path="fabricator" element={<FabricatorPage />} />
         <Route

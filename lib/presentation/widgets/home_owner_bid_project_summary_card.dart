@@ -1,22 +1,42 @@
 import 'dart:async';
+import 'dart:math' show min;
+import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:app/data/services/material_pricing_service.dart';
 import 'package:app/data/services/window_estimate_material_pricing.dart';
+import 'package:app/presentation/widgets/home_owner_marketplace_estimate_price_card.dart'
+    show bidProjectEstimatedAmountPkr;
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
-/// Open = live listing (not closed/cancelled, [expiresAt] in the future).
+/// Open = live listing (not closed/cancelled, no accepted bid, [expiresAt] in the future).
 bool isHomeOwnerBidProjectListingOpen(Map<String, dynamic> d) {
+  final accepted = (d['acceptedResponseId'] ?? '').toString().trim();
+  if (accepted.isNotEmpty) return false;
   final status = (d['status'] ?? 'Live').toString().toLowerCase();
   if (status == 'closed' || status == 'cancelled') return false;
   final exp = d['expiresAt'];
   if (exp is! Timestamp) return false;
   return exp.toDate().isAfter(DateTime.now());
+}
+
+bool bidProjectHasAcceptedBid(Map<String, dynamic> d) {
+  final id = (d['acceptedResponseId'] ?? '').toString().trim();
+  return id.isNotEmpty;
+}
+
+/// Listing window ended without the homeowner accepting a fabricator bid.
+bool bidProjectExpiredWithoutAcceptance(Map<String, dynamic> d) {
+  if (bidProjectHasAcceptedBid(d)) return false;
+  final exp = d['expiresAt'];
+  if (exp is! Timestamp) return false;
+  return !exp.toDate().isAfter(DateTime.now());
 }
 
 IconData _folderIconForBidProject(Map<String, dynamic> d) {
@@ -68,6 +88,249 @@ String _postedAgo(Timestamp? ts) {
   return DateFormat.yMMMd().format(t);
 }
 
+/// Synthetic listing “views”: +2 per tick, tick length10–15 min (stable per doc id),
+/// capped at [syntheticViewCap] on the document (42–58) or a deterministic fallback.
+int bidProjectSyntheticDisplayViews(Map<String, dynamic> d, String docId) {
+  final created = d['createdAt'];
+  if (created is! Timestamp) return 0;
+  final cap = _syntheticViewCapFromDoc(d, docId);
+  final periodMin = 10 + (docId.hashCode.abs() % 6);
+  final minutes = DateTime.now().difference(created.toDate()).inMinutes;
+  if (minutes < 0) return 0;
+  final ticks = minutes ~/ periodMin;
+  return min(cap, ticks * 2);
+}
+
+int _syntheticViewCapFromDoc(Map<String, dynamic> d, String docId) {
+  final raw = d['syntheticViewCap'];
+  if (raw is int) return raw.clamp(42, 58);
+  if (raw is num) return raw.round().clamp(42, 58);
+  return 42 + (docId.hashCode.abs() % 17);
+}
+
+Future<void> showAcceptedBidProposalDialog({
+  required BuildContext context,
+  required ResponsivePageData data,
+  required Map<String, dynamic> projectData,
+}) async {
+  final pkrFmt = NumberFormat('#,##0', 'en_PK');
+  final name =
+      (projectData['acceptedVendorName'] ?? 'Fabricator').toString().trim();
+  final company =
+      (projectData['acceptedCompanyName'] ?? '').toString().trim();
+  final quoteRaw = projectData['acceptedQuotationAmount'];
+  final quote = quoteRaw is int
+      ? quoteRaw
+      : quoteRaw is num
+          ? quoteRaw.round()
+          : int.tryParse('$quoteRaw') ?? 0;
+  final proposal =
+      (projectData['acceptedProposalText'] ?? '').toString().trim();
+  final body = proposal.isNotEmpty
+      ? proposal
+      : 'No proposal text was stored for this acceptance.';
+
+  await showGeneralDialog<void>(
+    context: context,
+    barrierDismissible: true,
+    barrierLabel: MaterialLocalizations.of(context).modalBarrierDismissLabel,
+    barrierColor: Colors.transparent,
+    transitionDuration: const Duration(milliseconds: 220),
+    pageBuilder: (ctx, anim1, anim2) {
+      return GestureDetector(
+        onTap: () => Navigator.of(ctx).pop(),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+          child: Container(
+            color: Colors.black.withValues(alpha: 0.28),
+            alignment: Alignment.center,
+            child: GestureDetector(
+              onTap: () {},
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: data.sx(20)),
+                child: Material(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(data.sr(16)),
+                  clipBehavior: Clip.antiAlias,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxHeight: MediaQuery.sizeOf(ctx).height * 0.72,
+                    ),
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.all(data.sx(20)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Icon(
+                                Icons.check_circle_rounded,
+                                color: const Color(0xFF4C8F70),
+                                size: data.sr(26),
+                              ),
+                              SizedBox(width: data.sx(10)),
+                              Expanded(
+                                child: Text(
+                                  'Accepted proposal',
+                                  style: TextStyle(
+                                    color: const Color(0xFF101828),
+                                    fontSize: data.sp(18).clamp(16.0, 18.0),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                          SizedBox(height: data.sy(14)),
+                          Text(
+                            name,
+                            style: TextStyle(
+                              color: const Color(0xFF4A5565),
+                              fontSize: data.sp(16).clamp(14.0, 16.0),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          if (company.isNotEmpty && company != '—') ...[
+                            SizedBox(height: data.sy(4)),
+                            Text(
+                              company,
+                              style: TextStyle(
+                                color: const Color(0xFF6A7282),
+                                fontSize: data.sp(14).clamp(12.0, 14.0),
+                              ),
+                            ),
+                          ],
+                          SizedBox(height: data.sy(10)),
+                          Text(
+                            'Quoted: PKR ${pkrFmt.format(quote)}',
+                            style: TextStyle(
+                              color: const Color(0xFF3F7F62),
+                              fontSize: data.sp(15).clamp(13.0, 15.0),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          SizedBox(height: data.sy(14)),
+                          Text(
+                            'Proposal',
+                            style: TextStyle(
+                              color: const Color(0xFF6A7282),
+                              fontSize: data.sp(12).clamp(11.0, 12.0),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                          SizedBox(height: data.sy(8)),
+                          Text(
+                            body,
+                            textAlign: TextAlign.justify,
+                            style: TextStyle(
+                              color: const Color(0xFF364153),
+                              fontSize: data.sp(14).clamp(12.0, 14.0),
+                              height: 1.45,
+                            ),
+                          ),
+                          SizedBox(height: data.sy(18)),
+                          SizedBox(
+                            width: double.infinity,
+                            child: TextButton(
+                              onPressed: () => Navigator.of(ctx).pop(),
+                              child: const Text('Close'),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+    },
+    transitionBuilder: (ctx, anim, _, child) {
+      return FadeTransition(opacity: anim, child: child);
+    },
+  );
+}
+
+Future<void> _relistExpiredProjectToMarketplace({
+  required BuildContext context,
+  required Map<String, dynamic> d,
+}) async {
+  final messenger = ScaffoldMessenger.of(context);
+  final scope = (d['scope'] ?? '').toString().trim();
+  final designId = (d['designId'] ?? '').toString().trim();
+  final projectTitle = (d['projectTitle'] ?? 'Project').toString().trim();
+  final rawPayload = d['estimatePayload'];
+  final payload = rawPayload is Map
+      ? Map<String, dynamic>.from(rawPayload)
+      : <String, dynamic>{};
+  final amtRaw = d['estimatedAmountByApp'];
+  final estimatedAmountByApp = amtRaw is int
+      ? amtRaw
+      : amtRaw is num
+          ? amtRaw.round()
+          : int.tryParse('$amtRaw') ?? 0;
+
+  if (scope.isEmpty || designId.isEmpty) {
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text('Cannot post: this listing is missing estimate data.'),
+      ),
+    );
+    return;
+  }
+
+  final hasActive =
+      await MarketplaceBidService().hasActiveListingForDesign(designId);
+  if (!context.mounted) return;
+  if (hasActive) {
+    messenger.showSnackBar(
+      const SnackBar(
+        content: Text(
+          'You already have an active listing for this estimate in the marketplace.',
+        ),
+      ),
+    );
+    return;
+  }
+
+  if (!context.mounted) return;
+  showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (ctx) => const Center(
+      child: Card(
+        child: Padding(
+          padding: EdgeInsets.all(24),
+          child: CircularProgressIndicator(color: Color(0xFF4C8F70)),
+        ),
+      ),
+    ),
+  );
+
+  try {
+    await MarketplaceBidService().postBidProject(
+      scope: scope,
+      projectTitle: projectTitle.isNotEmpty ? projectTitle : 'Project',
+      designId: designId,
+      estimatedAmountByApp: estimatedAmountByApp,
+      estimatePayload: payload,
+    );
+    if (!context.mounted) return;
+    Navigator.of(context).pop();
+    messenger.showSnackBar(
+      const SnackBar(content: Text('Posted to Marketplace for another 7 days.')),
+    );
+  } catch (e) {
+    if (!context.mounted) return;
+    Navigator.of(context).pop();
+    messenger.showSnackBar(
+      SnackBar(content: Text('Could not post: $e')),
+    );
+  }
+}
+
 String _formatRemainingTimeValue(DateTime end) {
   final now = DateTime.now();
   if (!end.isAfter(now)) return 'Ended';
@@ -94,12 +357,8 @@ Color _bidClosingCountdownColor(DateTime end) {
   return const Color(0xFF374151);
 }
 
-int _bidProjectFirestoreBudgetPkr(Map<String, dynamic> d) {
-  final v = d['estimatedAmountByApp'];
-  if (v is int) return v;
-  if (v is num) return v.round();
-  return 0;
-}
+int _bidProjectFirestoreBudgetPkr(Map<String, dynamic> d) =>
+    bidProjectEstimatedAmountPkr(d);
 
 List<Map<String, dynamic>> _windowEstimatesFromPayload(
   Map<String, dynamic> payload,
@@ -234,6 +493,51 @@ Widget _homeOwnerProjectStatsMetric(
   );
 }
 
+/// Rebuilds periodically so synthetic view counts update without leaving the screen.
+class _SyntheticViewsMetric extends StatefulWidget {
+  const _SyntheticViewsMetric({
+    required this.data,
+    required this.projectData,
+    required this.docId,
+  });
+
+  final ResponsivePageData data;
+  final Map<String, dynamic> projectData;
+  final String docId;
+
+  @override
+  State<_SyntheticViewsMetric> createState() => _SyntheticViewsMetricState();
+}
+
+class _SyntheticViewsMetricState extends State<_SyntheticViewsMetric> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = bidProjectSyntheticDisplayViews(widget.projectData, widget.docId);
+    return _homeOwnerProjectStatsMetric(
+      widget.data,
+      label: 'Views',
+      value: '$v',
+      icon: Icons.remove_red_eye_outlined,
+    );
+  }
+}
+
 class _ProjectRemainingTimeBanner extends StatefulWidget {
   const _ProjectRemainingTimeBanner({
     required this.data,
@@ -355,6 +659,8 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
         showClosedTab ? 'Closed' : (isOpen ? 'Open' : 'Closed');
     final created = d['createdAt'] as Timestamp?;
     final expiresAt = d['expiresAt'] as Timestamp?;
+    final hasAccepted = bidProjectHasAcceptedBid(d);
+    final expiredNoAccept = bidProjectExpiredWithoutAcceptance(d);
 
     return Container(
       clipBehavior: Clip.antiAlias,
@@ -472,11 +778,10 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: _homeOwnerProjectStatsMetric(
-                        data,
-                        label: 'Views',
-                        value: '—',
-                        icon: Icons.remove_red_eye_outlined,
+                      child: _SyntheticViewsMetric(
+                        data: data,
+                        projectData: d,
+                        docId: doc.id,
                       ),
                     ),
                     Expanded(
@@ -510,31 +815,59 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                   gradient: AppColors.primaryGrGradient,
                   borderRadius: BorderRadius.circular(data.sr(8)),
                 ),
-                child: InkWell(
-                  borderRadius: BorderRadius.circular(data.sr(8)),
-                  onTap: () => Navigator.of(context).pushNamed(
-                    AppRouter.homeOwnerProjectBids,
-                    arguments: {'bidProjectId': doc.id},
-                  ),
-                  child: Center(
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.remove_red_eye_outlined,
-                          color: Colors.white,
-                          size: data.sr(16),
-                        ),
-                        SizedBox(width: data.sx(8)),
-                        Text(
-                          'View Bid',
-                          style: TextStyle(
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(data.sr(8)),
+                    onTap: () {
+                      if (hasAccepted) {
+                        showAcceptedBidProposalDialog(
+                          context: context,
+                          data: data,
+                          projectData: d,
+                        );
+                        return;
+                      }
+                      if (expiredNoAccept) {
+                        _relistExpiredProjectToMarketplace(
+                          context: context,
+                          d: d,
+                        );
+                        return;
+                      }
+                      Navigator.of(context).pushNamed(
+                        AppRouter.homeOwnerProjectBids,
+                        arguments: {'bidProjectId': doc.id},
+                      );
+                    },
+                    child: Center(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            hasAccepted
+                                ? Icons.description_outlined
+                                : expiredNoAccept
+                                    ? Icons.storefront_outlined
+                                    : Icons.remove_red_eye_outlined,
                             color: Colors.white,
-                            fontSize: data.sp(26).clamp(14.0, 16.0),
-                            fontWeight: FontWeight.w500,
+                            size: data.sr(16),
                           ),
-                        ),
-                      ],
+                          SizedBox(width: data.sx(8)),
+                          Text(
+                            hasAccepted
+                                ? 'View Accepted Bid'
+                                : expiredNoAccept
+                                    ? 'Post in Marketplace'
+                                    : 'View Bid',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: data.sp(26).clamp(14.0, 16.0),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),

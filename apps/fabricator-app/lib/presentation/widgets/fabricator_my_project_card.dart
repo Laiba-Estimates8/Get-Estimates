@@ -247,7 +247,11 @@ class FabricatorMyProjectCard extends StatelessWidget {
                       onTap: () {
                         Navigator.of(context).pushNamed(
                           AppRouter.fabricatorViewSubmittedBid,
-                          arguments: {'designId': item.designId},
+                          arguments: {
+                            'projectId': item.designId,
+                            'customerBudget': item.customerBudgetPkr,
+                            'projectTitle': item.title,
+                          },
                         );
                       },
                       borderRadius: BorderRadius.circular(data.sr(8)),

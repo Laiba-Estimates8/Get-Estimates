@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show min;
 import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
@@ -7,6 +8,8 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:app/data/services/material_pricing_service.dart';
 import 'package:app/data/services/window_estimate_material_pricing.dart';
+import 'package:app/presentation/widgets/home_owner_marketplace_estimate_price_card.dart'
+    show bidProjectEstimatedAmountPkr;
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -83,6 +86,26 @@ String _postedAgo(Timestamp? ts) {
   if (diff.inHours < 24) return '${diff.inHours} hr ago';
   if (diff.inDays < 14) return '${diff.inDays} days ago';
   return DateFormat.yMMMd().format(t);
+}
+
+/// Synthetic listing “views”: +2 per tick, tick length10–15 min (stable per doc id),
+/// capped at [syntheticViewCap] on the document (42–58) or a deterministic fallback.
+int bidProjectSyntheticDisplayViews(Map<String, dynamic> d, String docId) {
+  final created = d['createdAt'];
+  if (created is! Timestamp) return 0;
+  final cap = _syntheticViewCapFromDoc(d, docId);
+  final periodMin = 10 + (docId.hashCode.abs() % 6);
+  final minutes = DateTime.now().difference(created.toDate()).inMinutes;
+  if (minutes < 0) return 0;
+  final ticks = minutes ~/ periodMin;
+  return min(cap, ticks * 2);
+}
+
+int _syntheticViewCapFromDoc(Map<String, dynamic> d, String docId) {
+  final raw = d['syntheticViewCap'];
+  if (raw is int) return raw.clamp(42, 58);
+  if (raw is num) return raw.round().clamp(42, 58);
+  return 42 + (docId.hashCode.abs() % 17);
 }
 
 Future<void> showAcceptedBidProposalDialog({
@@ -334,12 +357,8 @@ Color _bidClosingCountdownColor(DateTime end) {
   return const Color(0xFF374151);
 }
 
-int _bidProjectFirestoreBudgetPkr(Map<String, dynamic> d) {
-  final v = d['estimatedAmountByApp'];
-  if (v is int) return v;
-  if (v is num) return v.round();
-  return 0;
-}
+int _bidProjectFirestoreBudgetPkr(Map<String, dynamic> d) =>
+    bidProjectEstimatedAmountPkr(d);
 
 List<Map<String, dynamic>> _windowEstimatesFromPayload(
   Map<String, dynamic> payload,
@@ -472,6 +491,51 @@ Widget _homeOwnerProjectStatsMetric(
       ),
     ],
   );
+}
+
+/// Rebuilds periodically so synthetic view counts update without leaving the screen.
+class _SyntheticViewsMetric extends StatefulWidget {
+  const _SyntheticViewsMetric({
+    required this.data,
+    required this.projectData,
+    required this.docId,
+  });
+
+  final ResponsivePageData data;
+  final Map<String, dynamic> projectData;
+  final String docId;
+
+  @override
+  State<_SyntheticViewsMetric> createState() => _SyntheticViewsMetricState();
+}
+
+class _SyntheticViewsMetricState extends State<_SyntheticViewsMetric> {
+  Timer? _timer;
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 30), (_) {
+      if (mounted) setState(() {});
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final v = bidProjectSyntheticDisplayViews(widget.projectData, widget.docId);
+    return _homeOwnerProjectStatsMetric(
+      widget.data,
+      label: 'Views',
+      value: '$v',
+      icon: Icons.remove_red_eye_outlined,
+    );
+  }
 }
 
 class _ProjectRemainingTimeBanner extends StatefulWidget {
@@ -714,11 +778,10 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                       ),
                     ),
                     Expanded(
-                      child: _homeOwnerProjectStatsMetric(
-                        data,
-                        label: 'Views',
-                        value: '—',
-                        icon: Icons.remove_red_eye_outlined,
+                      child: _SyntheticViewsMetric(
+                        data: data,
+                        projectData: d,
+                        docId: doc.id,
                       ),
                     ),
                     Expanded(

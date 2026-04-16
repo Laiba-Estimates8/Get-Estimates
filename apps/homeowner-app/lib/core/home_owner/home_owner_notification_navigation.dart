@@ -13,6 +13,7 @@ const kNotificationActionProjectPosted = 'project_posted';
 const kNotificationActionQuickSignInSetup = 'quick_sign_in_setup';
 const kNotificationActionFabricatorChat = 'fabricator_chat';
 const kNotificationActionSupportChat = 'support_chat';
+const kNotificationActionBidReceived = 'bid_received';
 
 /// Route / FCM payload argument for [HomeOwnerEstimatesPage] scroll + pulse.
 const kHomeOwnerEstimateHighlightIdArg = 'highlightId';
@@ -96,6 +97,12 @@ Future<void> navigateFromHomeOwnerNotificationData(
   if (action == kNotificationActionProjectPosted ||
       titleLower.contains('project posted')) {
     await Navigator.of(context).pushNamed(AppRouter.homeOwnerProjects);
+    return;
+  }
+
+  if (action == kNotificationActionBidReceived ||
+      titleLower.contains('new bid on your project')) {
+    await Navigator.of(context).pushNamed(AppRouter.homeOwnerProjectBids);
     return;
   }
 

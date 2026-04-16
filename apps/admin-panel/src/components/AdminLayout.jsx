@@ -67,6 +67,37 @@ function HomeIcon() {
   );
 }
 
+function BidMessagesIcon() {
+  const gradientId = useId();
+  return (
+    <svg
+      className="h-5 w-5 shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="24">
+          <stop offset="0%" stopColor="var(--admin-primary-gr-start)" />
+          <stop offset="100%" stopColor="var(--admin-primary-gr-end)" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M5 10.5C5 8.567 6.567 7 8.5 7H11.5C13.433 7 15 8.567 15 10.5V13.5C15 15.433 13.433 17 11.5 17H8.5C6.567 17 5 15.433 5 13.5V10.5Z"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.7"
+      />
+      <path
+        d="M11 9.5H19C20.105 9.5 21 10.395 21 11.5V15.5C21 16.605 20.105 17.5 19 17.5H14"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.7"
+        strokeLinecap="round"
+      />
+    </svg>
+  );
+}
+
 function GavelIcon() {
   const gradientId = useId();
   return (
@@ -199,6 +230,47 @@ function PhoneIcon() {
         strokeWidth="1.8"
         strokeLinecap="round"
         strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function SocialShareIcon() {
+  const gradientId = useId();
+  return (
+    <svg
+      className="h-5 w-5 shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient id={gradientId} x1="0" y1="0" x2="0" y2="24">
+          <stop offset="0%" stopColor="var(--admin-primary-gr-start)" />
+          <stop offset="100%" stopColor="var(--admin-primary-gr-end)" />
+        </linearGradient>
+      </defs>
+      <path
+        d="M8.5 10.5C9.88071 10.5 11 9.38071 11 8C11 6.61929 9.88071 5.5 8.5 5.5C7.11929 5.5 6 6.61929 6 8C6 9.38071 7.11929 10.5 8.5 10.5Z"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.7"
+      />
+      <path
+        d="M15.5 13.5C16.8807 13.5 18 12.3807 18 11C18 9.61929 16.8807 8.5 15.5 8.5C14.1193 8.5 13 9.61929 13 11C13 12.3807 14.1193 13.5 15.5 13.5Z"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.7"
+      />
+      <path
+        d="M8.5 18.5C9.88071 18.5 11 17.3807 11 16C11 14.6193 9.88071 13.5 8.5 13.5C7.11929 13.5 6 14.6193 6 16C6 17.3807 7.11929 18.5 8.5 18.5Z"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.7"
+      />
+      <path
+        d="M10.6 9.2L13.4 10.8M10.6 14.8L13.4 13.2"
+        stroke={`url(#${gradientId})`}
+        strokeWidth="1.6"
+        strokeLinecap="round"
       />
     </svg>
   );
@@ -342,8 +414,10 @@ const mainNav = [
   { to: "/inspiration-gallery", label: "Inspiration Gallery", iconType: "inspirationGallery" },
   { to: "/pricing-of-material", label: "Pricing of Material", iconType: "currency" },
   { to: "/bid-eye", label: "Bid Eye", iconType: "gavel" },
+  { to: "/messages", label: "Messages", iconType: "bidMessages" },
   { to: "/vetting-request", label: "Vetting Request", iconSvg: homeownerVettingIconSvg },
   { to: "/contact-request", label: "Contact Request", iconType: "phone" },
+  { to: "/social-media-tracking", label: "Social Media Tracking", iconType: "socialShare" },
   { to: "/chat-support", label: "Chat Support", iconSvg: homeownerChatIconSvg },
   { to: "/fabricator", label: "Fabricator", iconType: "builder" },
   { to: "/registered-users", label: "Registered Users", iconType: "profile" },
@@ -484,6 +558,10 @@ function AdminLayout({ user }) {
                     <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
                       <GavelIcon />
                     </span>
+                  ) : item.iconType === "bidMessages" ? (
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                      <BidMessagesIcon />
+                    </span>
                   ) : item.iconType === "inspirationGallery" ? (
                     <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
                       <InspirationGalleryIcon />
@@ -495,6 +573,10 @@ function AdminLayout({ user }) {
                   ) : item.iconType === "phone" ? (
                     <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
                       <PhoneIcon />
+                    </span>
+                  ) : item.iconType === "socialShare" ? (
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                      <SocialShareIcon />
                     </span>
                   ) : item.iconType === "profile" ? (
                     <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">

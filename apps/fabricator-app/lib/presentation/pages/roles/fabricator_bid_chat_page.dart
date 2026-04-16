@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -21,6 +23,9 @@ class FabricatorBidChatPage extends StatefulWidget {
 class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
   static const _designWidth = FabricatorBidChatPage._designWidth;
   static const _designHeight = FabricatorBidChatPage._designHeight;
+
+  static const _msgTypeImage = 'image';
+  static const _photoPlaceholder = 'Photo';
 
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scroll = ScrollController();
@@ -166,15 +171,36 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
                   final doc = _messages[i];
                   final m = doc.data();
                   final senderId = (m['senderId'] ?? '').toString();
-                  final text = (m['text'] ?? '').toString();
+                  final rawText = (m['text'] ?? '').toString();
+                  final b64 = (m['imageBase64'] ?? '').toString();
+                  final isImage =
+                      (m['messageType'] ?? '').toString() == _msgTypeImage &&
+                          b64.isNotEmpty;
+                  Uint8List? imageBytes;
+                  if (isImage) {
+                    try {
+                      imageBytes = base64Decode(b64);
+                    } catch (_) {}
+                  }
+                  final hideCaption = isImage &&
+                      rawText.trim() == _photoPlaceholder;
+                  final textForBubble = hideCaption ? '' : rawText;
                   final isMe = senderId == uid;
                   return Padding(
                     padding: EdgeInsets.only(bottom: data.sy(20)),
                     child: isMe
-                        ? _rightBubble(data, text, _timeLabel(m['createdAt']))
+                        ? _rightBubble(
+                            data,
+                            text: textForBubble.trim().isEmpty
+                                ? null
+                                : textForBubble,
+                            imageBytes: imageBytes,
+                            time: _timeLabel(m['createdAt']),
+                          )
                         : _leftBubble(
                             data,
-                            message: text,
+                            message: textForBubble,
+                            imageBytes: imageBytes,
                             showAvatar: true,
                             showName: true,
                             time: _timeLabel(m['createdAt']),
@@ -263,6 +289,7 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
   Widget _leftBubble(
     ResponsivePageData data, {
     required String message,
+    Uint8List? imageBytes,
     required bool showAvatar,
     required bool showName,
     required String time,
@@ -312,9 +339,11 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
                     bottomRight: Radius.circular(data.sr(20)),
                   ),
                 ),
-                child: Text(
-                  message,
-                  style: TextStyle(
+                child: _bubbleBody(
+                  data,
+                  message: message,
+                  imageBytes: imageBytes,
+                  textStyle: TextStyle(
                     color: const Color(0xFF646464),
                     fontSize: data.sp(12).clamp(11.0, 12.0),
                     fontWeight: FontWeight.w500,
@@ -337,7 +366,17 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
     );
   }
 
-  Widget _rightBubble(ResponsivePageData data, String text, String time) {
+  Widget _rightBubble(
+    ResponsivePageData data, {
+    String? text,
+    Uint8List? imageBytes,
+    required String time,
+  }) {
+    final textStyle = TextStyle(
+      color: const Color(0xFF646464),
+      fontSize: data.sp(14).clamp(13.0, 14.0),
+      fontWeight: FontWeight.w500,
+    );
     return Align(
       alignment: Alignment.centerRight,
       child: Column(
@@ -356,13 +395,11 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
                 bottomRight: Radius.circular(data.sr(20)),
               ),
             ),
-            child: Text(
-              text,
-              style: TextStyle(
-                color: const Color(0xFF646464),
-                fontSize: data.sp(14).clamp(13.0, 14.0),
-                fontWeight: FontWeight.w500,
-              ),
+            child: _bubbleBody(
+              data,
+              message: text ?? '',
+              imageBytes: imageBytes,
+              textStyle: textStyle,
             ),
           ),
           SizedBox(height: data.sy(8)),
@@ -376,6 +413,40 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _bubbleBody(
+    ResponsivePageData data, {
+    required String message,
+    Uint8List? imageBytes,
+    required TextStyle textStyle,
+  }) {
+    final bytes = imageBytes;
+    final hasImg = bytes != null && bytes.isNotEmpty;
+    final hasTxt = message.trim().isNotEmpty;
+    if (!hasImg && !hasTxt) {
+      return Text('…', style: textStyle);
+    }
+    final maxW = data.sx(220).clamp(160.0, 280.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        if (bytes != null && bytes.isNotEmpty)
+          ClipRRect(
+            borderRadius: BorderRadius.circular(data.sr(12)),
+            child: Image.memory(
+              bytes,
+              width: maxW,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              errorBuilder: (_, _, _) => const SizedBox.shrink(),
+            ),
+          ),
+        if (hasImg && hasTxt) SizedBox(height: data.sy(8)),
+        if (hasTxt) Text(message, style: textStyle),
+      ],
     );
   }
 

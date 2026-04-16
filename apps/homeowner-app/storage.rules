@@ -37,6 +37,10 @@ service firebase.storage {
       allow write: if isSignedIn() && request.auth.uid == uid;
     }
 
+    match /admin_social_calendar/{designId}/{fileName} {
+      allow read, write, delete: if isSignedIn() && isAdminOrSupport();
+    }
+
     // Default deny
     match /{allPaths=**} {
       allow read, write: if false;

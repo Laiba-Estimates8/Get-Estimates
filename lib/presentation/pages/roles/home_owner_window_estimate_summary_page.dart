@@ -1441,16 +1441,56 @@ class _HomeOwnerWindowEstimateSummaryPageState
     );
   }
 
+  /// Same budget rule as marketplace summary / [HomeOwnerMarketplaceWindowsBidCard].
+  Future<int> _windowsMarketplaceBudgetPkr() async {
+    final snap = await FirebaseFirestore.instance
+        .collection('app_config')
+        .doc('material_pricing')
+        .get();
+    final doc = MaterialPricingDoc.fromFirestore(snap.data());
+    final brandKey = WindowEstimateMaterialPricing.selectedBrandKeyForWindows(
+      widget.materialType,
+      _windowEstimatesData,
+    );
+    if (brandKey != null && _windowEstimatesData.isNotEmpty) {
+      final total = WindowEstimateMaterialPricing.totalPkrAcrossWindowsForBrandKey(
+        doc: doc,
+        materialType: widget.materialType,
+        windowEstimates: _windowEstimatesData,
+        brandKey: brandKey,
+      );
+      if (total > 0) return total.round();
+    }
+    var sum = 0.0;
+    for (final e in _windowEstimatesData) {
+      final t = e['total'];
+      if (t is num) sum += t.toDouble();
+    }
+    return sum.round();
+  }
+
   Future<void> _postInMarketplace() async {
     if (_marketplacePosted) return;
     await _saveToFirebaseAndLocal(triggerGlow: false);
 
     try {
+      final budgetPkr = await _windowsMarketplaceBudgetPkr();
+      if (budgetPkr <= 0) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not compute a budget for this estimate. Check dimensions and try again.',
+            ),
+          ),
+        );
+        return;
+      }
       await MarketplaceBidService().postBidProject(
         scope: 'windows',
         projectTitle: widget.title,
         designId: widget.designId,
-        estimatedAmountByApp: 85000,
+        estimatedAmountByApp: budgetPkr,
         estimatePayload: {
           'materialType': widget.materialType,
           'windowNames': _windowNames,

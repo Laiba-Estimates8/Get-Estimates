@@ -112,6 +112,13 @@ class AppRouter {
   /// Push: new page fades in. Pop: same animation in reverse (fades out).
   static const _transitionDuration = Duration(milliseconds: 280);
 
+  static int _intFromRouteArgs(dynamic value, {required int fallback}) {
+    if (value is int) return value;
+    if (value is num) return value.round();
+    if (value is String) return int.tryParse(value.trim()) ?? fallback;
+    return fallback;
+  }
+
   static PageRouteBuilder<T> _buildRoute<T>({
     required Widget child,
     required RouteSettings settings,
@@ -411,9 +418,10 @@ class AppRouter {
           child: FabricatorSubmitBidPage(
             projectId:
                 (settings.arguments as Map?)?['projectId']?.toString() ?? '',
-            customerBudget:
-                (settings.arguments as Map?)?['customerBudget'] as int? ??
-                85000,
+            customerBudget: _intFromRouteArgs(
+              (settings.arguments as Map?)?['customerBudget'],
+              fallback: 0,
+            ),
             projectTitle:
                 (settings.arguments as Map?)?['projectTitle']?.toString() ??
                 'Project',
@@ -425,9 +433,10 @@ class AppRouter {
           child: FabricatorSubmitBidPage(
             projectId:
                 (settings.arguments as Map?)?['projectId']?.toString() ?? '',
-            customerBudget:
-                (settings.arguments as Map?)?['customerBudget'] as int? ??
-                85000,
+            customerBudget: _intFromRouteArgs(
+              (settings.arguments as Map?)?['customerBudget'],
+              fallback: 0,
+            ),
             projectTitle:
                 (settings.arguments as Map?)?['projectTitle']?.toString() ??
                 'Project',

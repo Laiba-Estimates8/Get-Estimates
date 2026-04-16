@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
+import 'package:app/core/fabricator/fabricator_bid_projects_repository.dart';
 import 'package:app/core/fabricator/fabricator_project_feed.dart';
 import 'package:app/core/fabricator/fabricator_submitted_bids_store.dart';
 import 'package:app/core/fabricator/saved_projects_store.dart';
@@ -53,17 +54,22 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
         final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
-        return ValueListenableBuilder<List<FabricatorProjectCardData>>(
-          valueListenable:
-              FabricatorSubmittedBidsStore.instance.projectsListenable,
-          builder: (context, submittedFromBid, _) {
-            final savedProjects =
-                SavedProjectsStore.instance.projectsListenable.value;
-            final projects = buildFabricatorProjectFeed(
-              savedProjects,
-              submittedFromBid,
-            ).where((p) => _matchesFilter(p, _filter)).toList();
-            return Stack(
+        return StreamBuilder<List<FabricatorProjectCardData>>(
+          stream: FabricatorBidProjectsRepository.instance.watchMyBidProjectCards(),
+          builder: (context, fsSnap) {
+            final firestoreBids = fsSnap.data ?? const <FabricatorProjectCardData>[];
+            return ValueListenableBuilder<List<FabricatorProjectCardData>>(
+              valueListenable:
+                  FabricatorSubmittedBidsStore.instance.projectsListenable,
+              builder: (context, submittedFromBid, _) {
+                final savedProjects =
+                    SavedProjectsStore.instance.projectsListenable.value;
+                final projects = buildFabricatorProjectFeed(
+                  savedProjects,
+                  submittedFromBid,
+                  firestoreBids,
+                ).where((p) => _matchesFilter(p, _filter)).toList();
+                return Stack(
               children: [
                 Padding(
                   padding: EdgeInsets.fromLTRB(
@@ -258,6 +264,8 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                 ),
               ],
             );
+          },
+        );
           },
         );
       },

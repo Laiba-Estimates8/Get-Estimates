@@ -845,16 +845,65 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     );
   }
 
+  /// Matches [_buildFigmaSummaryCardLive] total (admin material pricing).
+  Future<int> _aluminumPanelsMarketplaceBudgetPkr() async {
+    final snap = await FirebaseFirestore.instance
+        .collection('app_config')
+        .doc('material_pricing')
+        .get();
+    final doc = MaterialPricingDoc.fromFirestore(snap.data());
+    final lengthFt = _parseDimension(_lengthText);
+    final heightFt = _parseDimension(_heightText);
+    final perPanelAreaSqFt = MaterialPricingDoc.rectAreaSqFtFromFeet(
+      lengthFt,
+      heightFt,
+    );
+    final totalAreaSqFt = perPanelAreaSqFt * _panelCount;
+    final draft = _activeDraft();
+    final handleIdx = _readIntField(draft, 'handleProfileIndex');
+    final glassType = (draft['glassType'] ?? '').toString().trim();
+    final glassColor = (draft['glassColor'] ?? '').toString().trim();
+    final panelColor = (draft['panelColor'] ?? '').toString().trim();
+    final glassPricingInput = <String, dynamic>{
+      'glass_type': glassType.isEmpty ? 'Non Tempered' : glassType,
+      'glass_color': glassColor.isEmpty ? 'Clear' : glassColor,
+    };
+    final panelRate = doc.rateFor('wardrobe_panels.aluminum');
+    final clearGlass = doc.clearGlassPkrSqft('aluminum', glassPricingInput);
+    final tint = doc.glassColorAddonPkrSqft(glassPricingInput);
+    final handleRate = doc.aluminumPanelHandleProfilePkrSqft(handleIdx);
+    final importedFinish = doc.aluminumWardrobeImportedPanelFinishAddonPkrSqft(
+      handleIdx,
+      panelColor,
+    );
+    final ratePerSqFt =
+        panelRate + handleRate + clearGlass + tint + importedFinish;
+    final total = totalAreaSqFt * ratePerSqFt;
+    return total.round();
+  }
+
   Future<void> _postInMarketplace() async {
     if (_marketplacePosted) return;
     await _saveToFirebaseAndLocal(triggerGlow: false);
 
     try {
+      final budgetPkr = await _aluminumPanelsMarketplaceBudgetPkr();
+      if (budgetPkr <= 0) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Could not compute a budget for this estimate. Check dimensions and try again.',
+            ),
+          ),
+        );
+        return;
+      }
       await MarketplaceBidService().postBidProject(
         scope: 'wardrobe_panels_aluminum',
         projectTitle: widget.title,
         designId: widget.designId,
-        estimatedAmountByApp: 85000,
+        estimatedAmountByApp: budgetPkr,
         estimatePayload: {
           'flowLabel': widget.flowLabel,
           'lengthText': _lengthText,

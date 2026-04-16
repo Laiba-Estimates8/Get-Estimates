@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
+import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/home_owner/saved_estimate_navigation.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
@@ -1747,38 +1748,73 @@ class _HeaderIcons extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Chat Icon
-        InkWell(
-          onTap: () {
-            Navigator.of(context).pushNamed(AppRouter.homeOwnerChatThreads);
+        // Chat Icon — primary green + red dot when a new inbound message arrives.
+        ListenableBuilder(
+          listenable: HomeownerMessagingCenter.instance,
+          builder: (context, _) {
+            final hasUnread =
+                HomeownerMessagingCenter.instance.chatHeaderUnread;
+            return InkWell(
+              onTap: () {
+                HomeownerMessagingCenter.instance.clearChatHeaderUnread();
+                Navigator.of(context).pushNamed(AppRouter.homeOwnerChatThreads);
+              },
+              borderRadius: BorderRadius.circular(data.sr(24)),
+              child: Container(
+                padding: EdgeInsets.all(data.sr(6)),
+                decoration: BoxDecoration(
+                  gradient: hasUnread ? AppColors.primaryGrGradient : null,
+                  color: hasUnread ? null : Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color.fromRGBO(0, 0, 0, 0.4),
+                      blurRadius: 10,
+                      offset: Offset(0, 5),
+                    ),
+                  ],
+                ),
+                child: Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    Icon(
+                      Icons.chat_bubble_rounded,
+                      color: hasUnread
+                          ? Colors.white
+                          : const Color(0xFF2E2D2D),
+                      size: data.sr(20).clamp(18.0, 22.0),
+                      shadows: hasUnread
+                          ? null
+                          : const [
+                              Shadow(
+                                color: Color.fromRGBO(0, 0, 0, 0.4),
+                                blurRadius: 4,
+                                offset: Offset(0, 2),
+                              ),
+                            ],
+                    ),
+                    if (hasUnread)
+                      Positioned(
+                        right: -data.sr(2),
+                        top: -data.sr(2),
+                        child: Container(
+                          width: data.sr(7).clamp(5.0, 9.0),
+                          height: data.sr(7).clamp(5.0, 9.0),
+                          decoration: BoxDecoration(
+                            color: Colors.red,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white,
+                              width: 1.5,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            );
           },
-          borderRadius: BorderRadius.circular(data.sr(24)),
-          child: Container(
-            padding: EdgeInsets.all(data.sr(6)),
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: Color.fromRGBO(0, 0, 0, 0.4), // Darker drop shadow
-                  blurRadius: 10,
-                  offset: Offset(0, 5),
-                ),
-              ],
-            ),
-            child: Icon(
-              Icons.chat_bubble_rounded,
-              color: const Color(0xFF2E2D2D),
-              size: data.sr(20).clamp(18.0, 22.0),
-              shadows: const [
-                Shadow(
-                  color: Color.fromRGBO(0, 0, 0, 0.4),
-                  blurRadius: 4,
-                  offset: Offset(0, 2),
-                ),
-              ],
-            ),
-          ),
         ),
         SizedBox(width: data.sx(10)),
         // Notification Icon
