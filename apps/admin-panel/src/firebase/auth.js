@@ -28,7 +28,10 @@ export async function ensureAdminUserProfile(user) {
   const snap = await getDoc(userRef);
   const currentRole = snap.exists() ? snap.data()?.role : null;
   const resolvedRole =
-    currentRole === "admin" || currentRole === "super_admin" || currentRole === "support"
+    currentRole === "admin" ||
+    currentRole === "super_admin" ||
+    currentRole === "support" ||
+    currentRole === "social_reporter"
       ? currentRole
       : "admin";
 

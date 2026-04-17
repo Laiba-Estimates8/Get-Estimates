@@ -1,6 +1,8 @@
 import { useEffect, useState } from "react";
+import { doc, getDoc } from "firebase/firestore";
 import { Navigate, Route, Routes } from "react-router-dom";
 import { watchAuth } from "./firebase/auth";
+import { db } from "./firebase/config";
 import AdminLayout from "./components/AdminLayout";
 import ProtectedRoute from "./components/ProtectedRoute";
 import DashboardPage from "./pages/DashboardPage";
@@ -21,8 +23,17 @@ import CategoryImageMigrationPage from "./pages/CategoryImageMigrationPage";
 
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
 
+function FullAdminRoute({ userProfile, children }) {
+  if (userProfile?.role === "social_reporter") {
+    return <Navigate to="/social-media-tracking" replace />;
+  }
+  return children;
+}
+
 function App() {
   const [user, setUser] = useState(undefined);
+  const [userProfile, setUserProfile] = useState(null);
+  const [profileLoading, setProfileLoading] = useState(false);
 
   useEffect(() => {
     const unsubscribe = watchAuth((nextUser) => {
@@ -30,6 +41,31 @@ function App() {
     });
     return unsubscribe;
   }, []);
+
+  useEffect(() => {
+    if (!user?.uid) {
+      setUserProfile(null);
+      setProfileLoading(false);
+      return;
+    }
+    let cancelled = false;
+    setProfileLoading(true);
+    getDoc(doc(db, "users", user.uid))
+      .then((snap) => {
+        if (!cancelled) {
+          setUserProfile(snap.exists() ? snap.data() : null);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setUserProfile(null);
+      })
+      .finally(() => {
+        if (!cancelled) setProfileLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.uid]);
 
   if (user === undefined) {
     return (
@@ -45,6 +81,20 @@ function App() {
     );
   }
 
+  if (user && profileLoading) {
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-[var(--admin-bg-deep)]">
+        <div
+          className="h-10 w-10 animate-spin rounded-full border-2 border-[var(--admin-border)] border-t-[var(--admin-accent)]"
+          role="status"
+          aria-busy="true"
+          aria-label="Loading"
+        />
+        <span className="sr-only">Loading profile</span>
+      </main>
+    );
+  }
+
   return (
     <Routes>
       <Route
@@ -56,36 +106,125 @@ function App() {
         path="/"
         element={
           <ProtectedRoute user={user}>
-            <AdminLayout user={user} />
+            <AdminLayout user={user} userProfile={userProfile} />
           </ProtectedRoute>
         }
       >
-        <Route index element={<DashboardPage />} />
-        <Route path="inspiration-gallery" element={<InspirationGalleryManagePage />} />
-        <Route path="pricing-of-material" element={<PricingsPage />} />
-        <Route path="bid-eye" element={<BidsPage />} />
-        <Route path="messages" element={<MessagesPage />} />
-        <Route path="vetting-request" element={<VettingRequestPage />} />
-        <Route path="contact-request" element={<ContactRequestPage />} />
-        <Route path="social-media-tracking" element={<SocialMediaTrackingPage />} />
-        <Route path="chat-support" element={<SupportPage />} />
-        <Route path="fabricator" element={<FabricatorPage />} />
         <Route
-          path="users"
-          element={user?.uid === PROJECT_OWNER_UID ? <UsersPage /> : <Navigate to="/" replace />}
+          index
+          element={
+            userProfile?.role === "social_reporter" ? (
+              <Navigate to="/social-media-tracking" replace />
+            ) : (
+              <DashboardPage />
+            )
+          }
         />
         <Route
-          path="tools/category-image-migration"
+          path="inspiration-gallery"
+          element={
+            <FullAdminRoute userProfile={userProfile}>
+              <InspirationGalleryManagePage />
+            </FullAdminRoute>
+          }
+        />
+        <Route
+          path="pricing-of-material"
+          element={
+            <FullAdminRoute userProfile={userProfile}>
+              <PricingsPage />
+            </FullAdminRoute>
+          }
+        />
+        <Route
+          path="bid-eye"
+          element={
+            <FullAdminRoute userProfile={userProfile}>
+              <BidsPage />
+            </FullAdminRoute>
+          }
+        />
+        <Route
+          path="messages"
+          element={
+            <FullAdminRoute userProfile={userProfile}>
+              <MessagesPage />
+            </FullAdminRoute>
+          }
+        />
+        <Route
+          path="vetting-request"
+          element={
+            <FullAdminRoute userProfile={userProfile}>
+              <VettingRequestPage />
+            </FullAdminRoute>
+          }
+        />
+        <Route
+          path="contact-request"
+          element={
+            <FullAdminRoute userProfile={userProfile}>
+              <ContactRequestPage />
+            </FullAdminRoute>
+          }
+        />
+        <Route path="social-media-tracking" element={<SocialMediaTrackingPage />} />
+        <Route
+          path="chat-support"
+          element={
+            <FullAdminRoute userProfile={userProfile}>
+              <SupportPage />
+            </FullAdminRoute>
+          }
+        />
+        <Route
+          path="fabricator"
+          element={
+            <FullAdminRoute userProfile={userProfile}>
+              <FabricatorPage />
+            </FullAdminRoute>
+          }
+        />
+        <Route
+          path="users"
           element={
             user?.uid === PROJECT_OWNER_UID ? (
-              <CategoryImageMigrationPage />
+              <FullAdminRoute userProfile={userProfile}>
+                <UsersPage />
+              </FullAdminRoute>
             ) : (
               <Navigate to="/" replace />
             )
           }
         />
-        <Route path="registered-users" element={<RegisteredUsersPage />} />
-        <Route path="homeowner/:categoryId" element={<HomeownerCategoryModulePage />} />
+        <Route
+          path="tools/category-image-migration"
+          element={
+            user?.uid === PROJECT_OWNER_UID ? (
+              <FullAdminRoute userProfile={userProfile}>
+                <CategoryImageMigrationPage />
+              </FullAdminRoute>
+            ) : (
+              <Navigate to="/" replace />
+            )
+          }
+        />
+        <Route
+          path="registered-users"
+          element={
+            <FullAdminRoute userProfile={userProfile}>
+              <RegisteredUsersPage />
+            </FullAdminRoute>
+          }
+        />
+        <Route
+          path="homeowner/:categoryId"
+          element={
+            <FullAdminRoute userProfile={userProfile}>
+              <HomeownerCategoryModulePage />
+            </FullAdminRoute>
+          }
+        />
       </Route>
 
       <Route path="*" element={<Navigate to={user ? "/" : "/login"} replace />} />

@@ -22,6 +22,9 @@ class HomeOwnerInterfacePage extends StatelessWidget {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
+  /// Vetting FAB on the home tab. Set to `true` to show it again.
+  static const _showVettingFloatingAction = false;
+
   Future<void> _navigateFromQuickTab(BuildContext context, int index) async {
     if (index == 0) {
       await Navigator.of(
@@ -53,11 +56,6 @@ class HomeOwnerInterfacePage extends StatelessWidget {
         final contentHorizontalPadding = isTablet
             ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
             : data.sx(32).clamp(20.0, 32.0).toDouble();
-        final estimatorWidth = isTablet
-            ? (data.width - (contentHorizontalPadding * 2))
-                  .clamp(540.0, 980.0)
-                  .toDouble()
-            : data.sx(311).clamp(280.0, 311.0);
         final expandedHeight = data.sy(286).clamp(252.0, 298.0);
         final collapsedHeight = data.sy(180).clamp(160.0, 200.0);
 
@@ -78,17 +76,17 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                 SliverToBoxAdapter(
                   child: Container(
                     decoration: const BoxDecoration(color: Colors.white),
-                    child: Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        contentHorizontalPadding,
-                        data.sy(8),
-                        contentHorizontalPadding,
-                        data.homeOwnerShellNavOverlayHeight(context),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          _QuickTabs(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            data.sx(10).clamp(8.0, 14.0),
+                            data.sy(8),
+                            data.sx(10).clamp(8.0, 14.0),
+                            0,
+                          ),
+                          child: _QuickTabs(
                             data: data,
                             onChanged: (index) async {
                               if (index != null) {
@@ -96,64 +94,71 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                               }
                             },
                           ),
-                          SizedBox(height: data.sy(26)),
-                          Align(
-                            alignment: Alignment.center,
-                            child: SizedBox(
-                              width: estimatorWidth,
-                              child: _EstimatorCard(
-                                data: data,
-                                isTablet: isTablet,
-                              ),
-                            ),
+                        ),
+                        Padding(
+                          padding: EdgeInsets.only(top: data.sy(26)),
+                          child: _EstimatorCard(
+                            data: data,
+                            isTablet: isTablet,
+                            galleryButtonHorizontalPadding:
+                                contentHorizontalPadding,
                           ),
-                          SizedBox(height: data.sy(14)),
-                          _HomeSavedEstimatesSection(data: data),
-                        ],
-                      ),
+                        ),
+                        Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            contentHorizontalPadding,
+                            data.sy(14),
+                            contentHorizontalPadding,
+                            data.homeOwnerShellNavOverlayHeight(context),
+                          ),
+                          child: _HomeSavedEstimatesSection(data: data),
+                        ),
+                      ],
                     ),
                   ),
                 ),
               ],
             ),
-            Positioned(
-              right: data.sx(22),
-              bottom: data.homeOwnerShellNavOverlayHeight(context) + data.sy(10),
-              child: InkWell(
-                onTap: () => _showVettingPopup(context, data),
-                borderRadius: BorderRadius.circular(data.sr(30)),
-                child: Container(
-                  width: data.sx(56).clamp(48.0, 56.0),
-                  height: data.sy(56).clamp(48.0, 56.0),
-                  decoration: BoxDecoration(
-                    gradient: AppColors.primaryGrGradient,
-                    borderRadius: BorderRadius.only(
-                      topLeft: Radius.circular(data.sr(14)),
-                      topRight: Radius.circular(data.sr(36)),
-                      bottomLeft: Radius.circular(data.sr(36)),
-                      bottomRight: Radius.circular(data.sr(42)),
-                    ),
-                    boxShadow: const [
-                      BoxShadow(
-                        color: Color(0x22000000),
-                        blurRadius: 14,
-                        offset: Offset(0, 6),
+            if (_showVettingFloatingAction)
+              Positioned(
+                right: data.sx(22),
+                bottom:
+                    data.homeOwnerShellNavOverlayHeight(context) + data.sy(10),
+                child: InkWell(
+                  onTap: () => _showVettingPopup(context, data),
+                  borderRadius: BorderRadius.circular(data.sr(30)),
+                  child: Container(
+                    width: data.sx(56).clamp(48.0, 56.0),
+                    height: data.sy(56).clamp(48.0, 56.0),
+                    decoration: BoxDecoration(
+                      gradient: AppColors.primaryGrGradient,
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(data.sr(14)),
+                        topRight: Radius.circular(data.sr(36)),
+                        bottomLeft: Radius.circular(data.sr(36)),
+                        bottomRight: Radius.circular(data.sr(42)),
                       ),
-                    ],
-                  ),
-                  child: Center(
-                    child: SizedBox(
-                      width: data.sr(20).clamp(16.0, 20.0),
-                      height: data.sr(20).clamp(16.0, 20.0),
-                      child: SvgPicture.asset(
-                        'assets/images/home_owner_floating_icon.svg',
-                        fit: BoxFit.contain,
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x22000000),
+                          blurRadius: 14,
+                          offset: Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: Center(
+                      child: SizedBox(
+                        width: data.sr(20).clamp(16.0, 20.0),
+                        height: data.sr(20).clamp(16.0, 20.0),
+                        child: SvgPicture.asset(
+                          'assets/images/home_owner_floating_icon.svg',
+                          fit: BoxFit.contain,
+                        ),
                       ),
                     ),
                   ),
                 ),
               ),
-            ),
           ],
         );
       },
@@ -279,7 +284,7 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                     contentPadding: EdgeInsets.only(
                                       bottom: data.sy(10),
                                     ),
-                                    hintText: 'What’s your site address?',
+                                    hintText: 'What\u2019s your site address?',
                                     hintStyle: TextStyle(
                                       color: const Color(0xFF9CA3AF),
                                       fontSize: data.sp(12.2).clamp(11.0, 13.0),
@@ -858,44 +863,57 @@ class _QuickTabsState extends State<_QuickTabs> {
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
-    final isTablet = data.width >= 700;
-    final tabGap = data.sx(8).clamp(6.0, 10.0);
+    final tabGap = data.sx(8).clamp(6.0, 12.0);
+    final rowGap = data.sy(12).clamp(10.0, 16.0);
     final tabsData = HomeOwnerCategoryMap.mainCategories;
-    final tabs = List.generate(tabsData.length, (index) {
-      final item = tabsData[index];
-      return _TabChip(
-        data: data,
-        label: item.label,
-        svgAsset: item.svgAsset ?? '',
-        pngAsset: item.pngAsset,
-        selected: _selectedIndex == index,
-        onTap: () async {
-          setState(() => _selectedIndex = index);
-          await widget.onChanged(_selectedIndex);
-          if (!mounted) return;
-          setState(() => _selectedIndex = null);
-        },
-      );
-    });
 
-    if (isTablet) {
-      return Center(
-        child: Wrap(
-          spacing: tabGap,
-          runSpacing: tabGap,
-          alignment: WrapAlignment.center,
-          children: tabs,
+    Widget chip(int index) {
+      final item = tabsData[index];
+      return Expanded(
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: _TabChip(
+            data: data,
+            label: item.label,
+            svgAsset: item.svgAsset ?? '',
+            pngAsset: item.pngAsset,
+            selected: _selectedIndex == index,
+            onTap: () async {
+              setState(() => _selectedIndex = index);
+              await widget.onChanged(_selectedIndex);
+              if (!mounted) return;
+              setState(() => _selectedIndex = null);
+            },
+          ),
         ),
       );
     }
 
-    return Center(
-      child: Wrap(
-        spacing: tabGap,
-        runSpacing: data.sy(12).clamp(10.0, 14.0),
-        alignment: WrapAlignment.spaceBetween,
-        children: tabs,
-      ),
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            chip(0),
+            SizedBox(width: tabGap),
+            chip(1),
+            SizedBox(width: tabGap),
+            chip(2),
+          ],
+        ),
+        SizedBox(height: rowGap),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            chip(3),
+            SizedBox(width: tabGap),
+            chip(4),
+            SizedBox(width: tabGap),
+            chip(5),
+          ],
+        ),
+      ],
     );
   }
 }
@@ -1080,94 +1098,115 @@ class _TabChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final size = data.sx(98).clamp(92.0, 106.0);
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(data.sr(16)),
-      child: Container(
-        width: size,
-        height: size,
-        decoration: BoxDecoration(
-          color: selected ? null : Colors.white,
-          gradient: selected ? AppColors.primaryGrGradient : null,
-          borderRadius: BorderRadius.circular(data.sr(16)),
-          border: selected ? null : Border.all(color: const Color(0xFFE0E3E1)),
-          boxShadow: [
-            if (!selected)
-              const BoxShadow(
-                color: Color(0x14000000),
-                blurRadius: 10,
-                offset: Offset(0, 4),
-              ),
-            if (selected)
-              BoxShadow(
-                color: AppColors.primaryGrStart.withValues(alpha: 0.3),
-                blurRadius: 12,
-                offset: const Offset(0, 6),
-              ),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            SizedBox(
-              width: data.sr(34).clamp(28.0, 34.0),
-              height: data.sr(34).clamp(28.0, 34.0),
-              child: pngAsset != null
-                  ? Image.asset(
-                      pngAsset!,
-                      fit: BoxFit.contain,
-                      color: selected ? Colors.white : const Color(0xFF4B8F6F),
-                      colorBlendMode: BlendMode.srcIn,
-                      errorBuilder: (context, error, stackTrace) {
-                        return SvgPicture.asset(
-                          svgAsset,
-                          fit: BoxFit.contain,
-                          colorFilter: ColorFilter.mode(
-                            selected ? Colors.white : const Color(0xFF4B8F6F),
-                            BlendMode.srcIn,
-                          ),
-                        );
-                      },
-                    )
-                  : SvgPicture.asset(
-                      svgAsset,
-                      fit: BoxFit.contain,
-                      colorFilter: ColorFilter.mode(
-                        selected ? Colors.white : const Color(0xFF4B8F6F),
-                        BlendMode.srcIn,
-                      ),
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final dim = constraints.biggest.shortestSide;
+        final radius = (dim * 0.14).clamp(12.0, 22.0);
+        final iconSide = (dim * 0.48).clamp(34.0, 72.0);
+        final labelGap = (dim * 0.045).clamp(3.0, 10.0);
+        final fontSize = (dim * 0.10).clamp(9.0, 14.0);
+        return Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: onTap,
+            borderRadius: BorderRadius.circular(radius),
+            child: Container(
+              width: dim,
+              height: dim,
+              decoration: BoxDecoration(
+                color: selected ? null : const Color(0xFFF0F5F3),
+                gradient: selected ? AppColors.primaryGrGradient : null,
+                borderRadius: BorderRadius.circular(radius),
+                border: selected ? null : Border.all(color: const Color(0xFFE0E3E1)),
+                boxShadow: [
+                  if (!selected)
+                    const BoxShadow(
+                      color: Color(0x14000000),
+                      blurRadius: 10,
+                      offset: Offset(0, 4),
                     ),
-            ),
-            SizedBox(height: data.sy(8)),
-            Padding(
-              padding: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              child: Text(
-                label,
-                maxLines: 2,
-                softWrap: true,
-                overflow: TextOverflow.visible,
-                style: TextStyle(
-                  color: selected ? Colors.white : const Color(0xFF202020),
-                  fontSize: data.sp(10).clamp(9.0, 11.0),
-                  fontWeight: FontWeight.w500,
-                  height: 1.1,
-                ),
-                textAlign: TextAlign.center,
+                  if (selected)
+                    BoxShadow(
+                      color: AppColors.primaryGrStart.withValues(alpha: 0.3),
+                      blurRadius: 12,
+                      offset: const Offset(0, 6),
+                    ),
+                ],
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  SizedBox(
+                    width: iconSide,
+                    height: iconSide,
+                    child: pngAsset != null
+                        ? Image.asset(
+                            pngAsset!,
+                            fit: BoxFit.contain,
+                            color:
+                                selected ? Colors.white : const Color(0xFF4B8F6F),
+                            colorBlendMode: BlendMode.srcIn,
+                            errorBuilder: (context, error, stackTrace) {
+                              return SvgPicture.asset(
+                                svgAsset,
+                                fit: BoxFit.contain,
+                                colorFilter: ColorFilter.mode(
+                                  selected
+                                      ? Colors.white
+                                      : const Color(0xFF4B8F6F),
+                                  BlendMode.srcIn,
+                                ),
+                              );
+                            },
+                          )
+                        : SvgPicture.asset(
+                            svgAsset,
+                            fit: BoxFit.contain,
+                            colorFilter: ColorFilter.mode(
+                              selected ? Colors.white : const Color(0xFF4B8F6F),
+                              BlendMode.srcIn,
+                            ),
+                          ),
+                  ),
+                  SizedBox(height: labelGap),
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: dim * 0.04),
+                    child: Text(
+                      label,
+                      maxLines: 2,
+                      softWrap: true,
+                      overflow: TextOverflow.visible,
+                      style: TextStyle(
+                        color:
+                            selected ? Colors.white : const Color(0xFF202020),
+                        fontSize: fontSize,
+                        fontWeight: FontWeight.w500,
+                        height: 1.1,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  ),
+                ],
               ),
             ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }
 
 class _EstimatorCard extends StatefulWidget {
-  const _EstimatorCard({required this.data, required this.isTablet});
+  const _EstimatorCard({
+    required this.data,
+    required this.isTablet,
+    required this.galleryButtonHorizontalPadding,
+  });
 
   final ResponsivePageData data;
   final bool isTablet;
+  /// Keeps “Inspiration Gallery” inset while the image carousel is edge-to-edge.
+  final double galleryButtonHorizontalPadding;
 
   @override
   State<_EstimatorCard> createState() => _EstimatorCardState();
@@ -1211,7 +1250,7 @@ class _EstimatorCardState extends State<_EstimatorCard> {
     _currentIndex = midpoint - (midpoint % _slides.length);
     _pageController = PageController(
       initialPage: _currentIndex,
-      viewportFraction: widget.isTablet ? 0.46 : 0.92,
+      viewportFraction: 1.0,
     );
     _configureAutoSlide();
     _loadRandomGallerySlides();
@@ -1268,7 +1307,7 @@ class _EstimatorCardState extends State<_EstimatorCard> {
       _pageController.dispose();
       _pageController = PageController(
         initialPage: _currentIndex,
-        viewportFraction: widget.isTablet ? 0.46 : 0.92,
+        viewportFraction: 1.0,
       );
     }
   }
@@ -1299,61 +1338,75 @@ class _EstimatorCardState extends State<_EstimatorCard> {
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
+    // Height scales with full-width carousel (~15:9 phone, similar balance on tablet).
+    final carouselH = widget.isTablet
+        ? (data.width * 0.36).clamp(300.0, 440.0)
+        : (data.width * 0.62).clamp(232.0, 300.0);
+    final gapBelowCarousel = data.sy(12);
+    final buttonH = data.sy(40).clamp(36.0, 44.0);
+    final totalH = carouselH + gapBelowCarousel + buttonH;
     return Container(
-      height: widget.isTablet
-          ? data.sy(316).clamp(280.0, 360.0)
-          : data.sy(214).clamp(192.0, 236.0),
+      height: totalH,
       color: Colors.transparent,
       child: Column(
         children: [
-          SizedBox(
-            height: widget.isTablet
-                ? data.sy(252).clamp(220.0, 288.0)
-                : data.sy(154).clamp(140.0, 170.0),
-            child: Stack(
-              alignment: Alignment.center,
-              children: [
-                PageView.builder(
-                  controller: _pageController,
-                  physics: const BouncingScrollPhysics(),
-                  onPageChanged: (index) {
-                    setState(() => _currentIndex = index);
-                    _configureAutoSlide();
-                  },
-                  itemCount: _virtualItemCount,
-                  itemBuilder: (context, index) {
-                    return AnimatedBuilder(
-                      animation: _pageController,
-                      builder: (context, child) {
-                        double distance = (_currentIndex - index)
-                            .abs()
-                            .toDouble();
-                        if (_pageController.hasClients &&
-                            _pageController.position.hasContentDimensions) {
-                          final page =
-                              _pageController.page ?? _currentIndex.toDouble();
-                          distance = (page - index).abs();
-                        }
-                        final isFocused = distance < 0.45;
-                        final scale = (1 - (distance * 0.12)).clamp(0.86, 1.0);
-                        final opacity = isFocused ? 1.0 : 0.42;
-                        return Transform.scale(
-                          scale: scale,
-                          child: Opacity(opacity: opacity, child: child),
-                        );
-                      },
-                      child: _buildCarouselCard(
-                        data,
-                        _slides[index % _slides.length],
-                      ),
-                    );
-                  },
-                ),
-              ],
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: widget.galleryButtonHorizontalPadding,
+            ),
+            child: SizedBox(
+              height: carouselH,
+              child: Stack(
+                alignment: Alignment.center,
+                children: [
+                  PageView.builder(
+                    controller: _pageController,
+                    physics: const BouncingScrollPhysics(),
+                    onPageChanged: (index) {
+                      setState(() => _currentIndex = index);
+                      _configureAutoSlide();
+                    },
+                    itemCount: _virtualItemCount,
+                    itemBuilder: (context, index) {
+                      return AnimatedBuilder(
+                        animation: _pageController,
+                        builder: (context, child) {
+                          double distance = (_currentIndex - index)
+                              .abs()
+                              .toDouble();
+                          if (_pageController.hasClients &&
+                              _pageController.position.hasContentDimensions) {
+                            final page = _pageController.page ??
+                                _currentIndex.toDouble();
+                            distance = (page - index).abs();
+                          }
+                          final isFocused = distance < 0.45;
+                          final scale =
+                              (1 - (distance * 0.12)).clamp(0.86, 1.0);
+                          final opacity = isFocused ? 1.0 : 0.42;
+                          return Transform.scale(
+                            scale: scale,
+                            child: Opacity(opacity: opacity, child: child),
+                          );
+                        },
+                        child: _buildCarouselCard(
+                          data,
+                          _slides[index % _slides.length],
+                        ),
+                      );
+                    },
+                  ),
+                ],
+              ),
             ),
           ),
-          SizedBox(height: data.sy(12)),
-          _buildCalculateButton(context, data),
+          SizedBox(height: gapBelowCarousel),
+          Padding(
+            padding: EdgeInsets.symmetric(
+              horizontal: widget.galleryButtonHorizontalPadding,
+            ),
+            child: _buildCalculateButton(context, data),
+          ),
         ],
       ),
     );
@@ -1439,7 +1492,7 @@ class _CarouselCardItemState extends State<_CarouselCardItem>
     final data = widget.data;
 
     return Container(
-      margin: EdgeInsets.symmetric(horizontal: data.sx(6)),
+      margin: EdgeInsets.zero,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(data.sr(20)),
         border: Border.all(color: const Color(0x220F172A), width: 1),

@@ -2276,7 +2276,9 @@ export async function listAdminAccounts(maxItems = 500) {
         String(data.portal ?? "").trim().toLowerCase() === "admin_panel";
       const isProjectOwner = (data.uid ?? item.id) === PROJECT_OWNER_UID;
       const isLikelyAdminPanelAccount = !email.endsWith("@crm.pk");
-      const isAdminPanelAdmin = isAdmin && (hasAdminPanelScope || isProjectOwner || isLikelyAdminPanelAccount);
+      const isReporter = role === "social_reporter" && hasAdminPanelScope;
+      const isAdminPanelAdmin =
+        (isAdmin && (hasAdminPanelScope || isProjectOwner || isLikelyAdminPanelAccount)) || isReporter;
       return {
         id: item.id,
         uid: data.uid ?? item.id,
@@ -2304,7 +2306,16 @@ export async function createAdminAccount({ actorUid, fullName, email, password, 
   const cleanedName = String(fullName ?? "").trim();
   const cleanedPassword = String(password ?? "");
   const roleKey = normalizeRoleKey(role);
-  const targetRole = roleKey === "support" ? "support" : roleKey === "superadmin" ? "super_admin" : "admin";
+  let targetRole = "admin";
+  let isAdminUser = true;
+  if (roleKey === "support") {
+    targetRole = "support";
+  } else if (roleKey === "superadmin") {
+    targetRole = "super_admin";
+  } else if (roleKey === "socialreporter") {
+    targetRole = "social_reporter";
+    isAdminUser = false;
+  }
   if (!cleanedEmail) throw new Error("Email is required.");
   if (cleanedPassword.length < 6) throw new Error("Password must be at least 6 characters.");
 
@@ -2322,7 +2333,7 @@ export async function createAdminAccount({ actorUid, fullName, email, password, 
       fullName: cleanedName || "Admin",
       name: cleanedName || "Admin",
       role: targetRole,
-      isAdmin: true,
+      isAdmin: isAdminUser,
       adminPanel: true,
       adminScope: "admin_panel",
       portal: "admin_panel",
@@ -2632,7 +2643,7 @@ export async function getSocialDailyPlatformLinks(dateKey) {
  * @param {Record<string, { checked: boolean, url: string }>} platforms
  * @param {string} [contentHint] e.g. "post" | "reel"
  */
-export async function saveSocialDailyPlatformLinks(dateKey, platforms, contentHint = "") {
+export async function saveSocialDailyPlatformLinks(dateKey, platforms, contentHint = "", submittedByUid = null) {
   if (!dateKey || typeof dateKey !== "string") {
     throw new Error("Invalid date key.");
   }
@@ -2644,16 +2655,16 @@ export async function saveSocialDailyPlatformLinks(dateKey, platforms, contentHi
       url: typeof row?.url === "string" ? row.url.trim() : "",
     };
   }
-  await setDoc(
-    doc(db, SOCIAL_DAILY_PLATFORM_LINKS_COLLECTION, dateKey),
-    {
-      dateKey,
-      platforms: cleaned,
-      contentHint: String(contentHint ?? "").slice(0, 32),
-      updatedAt: serverTimestamp(),
-    },
-    { merge: true },
-  );
+  const patch = {
+    dateKey,
+    platforms: cleaned,
+    contentHint: String(contentHint ?? "").slice(0, 32),
+    updatedAt: serverTimestamp(),
+  };
+  if (submittedByUid && typeof submittedByUid === "string") {
+    patch.submittedByUid = submittedByUid;
+  }
+  await setDoc(doc(db, SOCIAL_DAILY_PLATFORM_LINKS_COLLECTION, dateKey), patch, { merge: true });
 }
 
 export async function uploadSocialCalendarFeasibilityPdf(periodDocId, file) {
@@ -2671,4 +2682,254 @@ export async function uploadSocialCalendarFeasibilityPdf(periodDocId, file) {
   await uploadBytes(storageRef, file, { contentType: "application/pdf" });
   const feasibilityPdfUrl = await getDownloadURL(storageRef);
   return { feasibilityPdfUrl, feasibilityPdfPath: storagePath };
+}
+
+const SOCIAL_REPORTER_WEEKLY_ROOT = "social_reporter_weekly";
+const SOCIAL_REPORTER_MONTHLY_ROOT = "social_reporter_monthly";
+const MAX_SOCIAL_REPORT_PDF_BYTES = 15 * 1024 * 1024;
+
+/** Local Monday 00:00 of the ISO week containing `reference`. */
+export function getMondayOfWeekLocal(reference = new Date()) {
+  const x = new Date(reference.getFullYear(), reference.getMonth(), reference.getDate(), 12, 0, 0);
+  const dow = x.getDay();
+  const offset = dow === 0 ? -6 : 1 - dow;
+  x.setDate(x.getDate() + offset);
+  return x;
+}
+
+function isoDateParts(d) {
+  const y = d.getFullYear();
+  const mo = String(d.getMonth() + 1).padStart(2, "0");
+  const da = String(d.getDate()).padStart(2, "0");
+  return `${y}-${mo}-${da}`;
+}
+
+/** Monday date key YYYY-MM-DD for the week containing `reference`. */
+export function currentWeekKeyLocal(reference = new Date()) {
+  return isoDateParts(getMondayOfWeekLocal(reference));
+}
+
+/** Calendar month key YYYY-MM. */
+export function currentMonthKeyLocal(reference = new Date()) {
+  return `${reference.getFullYear()}-${String(reference.getMonth() + 1).padStart(2, "0")}`;
+}
+
+export async function getSocialReporterWeeklyReport(uid, reference = new Date()) {
+  if (!uid) return null;
+  const weekKey = currentWeekKeyLocal(reference);
+  const snap = await getDoc(doc(db, SOCIAL_REPORTER_WEEKLY_ROOT, uid, "weeks", weekKey));
+  if (!snap.exists()) return null;
+  const data = snap.data() ?? {};
+  if (!data.pdfUrl) return null;
+  return { weekKey, ...data };
+}
+
+export async function getSocialReporterMonthlyReport(uid, reference = new Date()) {
+  if (!uid) return null;
+  const monthKey = currentMonthKeyLocal(reference);
+  const snap = await getDoc(doc(db, SOCIAL_REPORTER_MONTHLY_ROOT, uid, "months", monthKey));
+  if (!snap.exists()) return null;
+  const data = snap.data() ?? {};
+  if (!data.pdfUrl) return null;
+  return { monthKey, ...data };
+}
+
+function assertPdfFile(file) {
+  if (!file || !(file instanceof Blob)) throw new Error("Choose a PDF file.");
+  const name = String(file.name ?? "");
+  const mime = String(file.type ?? "");
+  const looksPdf = mime === "application/pdf" || name.toLowerCase().endsWith(".pdf");
+  if (!looksPdf) throw new Error("Please upload a single PDF document.");
+  if (file.size > MAX_SOCIAL_REPORT_PDF_BYTES) {
+    throw new Error("PDF must be 15 MB or smaller.");
+  }
+}
+
+export async function uploadSocialReporterWeeklyPdf(uid, file) {
+  if (!uid) throw new Error("Not signed in.");
+  assertPdfFile(file);
+  const weekKey = currentWeekKeyLocal(new Date());
+  const storagePath = `social_reporter_compliance/${uid}/weekly_${weekKey}_${Date.now()}.pdf`;
+  const storageRef = ref(storage, storagePath);
+  await uploadBytes(storageRef, file, { contentType: "application/pdf" });
+  const pdfUrl = await getDownloadURL(storageRef);
+  await setDoc(
+    doc(db, SOCIAL_REPORTER_WEEKLY_ROOT, uid, "weeks", weekKey),
+    {
+      uid,
+      weekStartLocal: weekKey,
+      pdfUrl,
+      pdfPath: storagePath,
+      submittedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+  return { weekKey, pdfUrl };
+}
+
+export async function uploadSocialReporterMonthlyPdf(uid, file) {
+  if (!uid) throw new Error("Not signed in.");
+  assertPdfFile(file);
+  const monthKey = currentMonthKeyLocal(new Date());
+  const storagePath = `social_reporter_compliance/${uid}/monthly_${monthKey}_${Date.now()}.pdf`;
+  const storageRef = ref(storage, storagePath);
+  await uploadBytes(storageRef, file, { contentType: "application/pdf" });
+  const pdfUrl = await getDownloadURL(storageRef);
+  await setDoc(
+    doc(db, SOCIAL_REPORTER_MONTHLY_ROOT, uid, "months", monthKey),
+    {
+      uid,
+      monthKey,
+      pdfUrl,
+      pdfPath: storagePath,
+      submittedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+  return { monthKey, pdfUrl };
+}
+
+const SOCIAL_REPORTER_SETTINGS_COLLECTION = "social_reporter_settings";
+
+/** First local calendar day of the month after `reference` (used after feasibility approval). */
+export function firstDayOfNextCalendarMonthLocal(reference = new Date()) {
+  const y = reference.getFullYear();
+  const m = reference.getMonth();
+  return new Date(y, m + 1, 1, 0, 0, 0, 0);
+}
+
+/**
+ * @returns {Promise<{ canSubmit: boolean, message?: string }>}
+ */
+export async function getSocialReporterDailySubmissionGate(uid) {
+  if (!uid) return { canSubmit: true };
+  const snap = await getDoc(doc(db, SOCIAL_REPORTER_SETTINGS_COLLECTION, uid));
+  if (!snap.exists()) return { canSubmit: true };
+  const data = snap.data() ?? {};
+  const from = data.dailySubmissionsAllowedFrom;
+  if (typeof from !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(from)) {
+    return { canSubmit: true };
+  }
+  const todayKey = localIsoDate(new Date());
+  if (todayKey < from) {
+    return {
+      canSubmit: false,
+      message: `Daily checklists unlock on ${from} (first day of the calendar month after feasibility approval).`,
+    };
+  }
+  return { canSubmit: true };
+}
+
+/**
+ * Super admin: after approving feasibility for a period, the reporter may submit daily checklists from the 1st of next calendar month onward.
+ */
+export async function approveReporterDailySubmissionsFromNextMonth(reporterUid, periodDocId) {
+  if (!reporterUid) throw new Error("Reporter is required.");
+  if (!periodDocId || typeof periodDocId !== "string") throw new Error("Period id is required.");
+  const unlockDate = firstDayOfNextCalendarMonthLocal(new Date());
+  const y = unlockDate.getFullYear();
+  const mo = String(unlockDate.getMonth() + 1).padStart(2, "0");
+  const da = String(unlockDate.getDate()).padStart(2, "0");
+  const dailySubmissionsAllowedFrom = `${y}-${mo}-${da}`;
+  await setDoc(
+    doc(db, SOCIAL_REPORTER_SETTINGS_COLLECTION, reporterUid),
+    {
+      dailySubmissionsAllowedFrom,
+      lastApprovedFeasibilityPeriodDocId: periodDocId,
+      feasibilityApprovedAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+  return { dailySubmissionsAllowedFrom };
+}
+
+/**
+ * @returns {Promise<Array<{ id: string, weekKey: string, pdfUrl?: string, submittedAt?: unknown }>>}
+ */
+export async function listSocialReporterWeeklyReports(uid, maxItems = 120) {
+  if (!uid) return [];
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  const snap = await getDocs(query(collection(db, SOCIAL_REPORTER_WEEKLY_ROOT, uid, "weeks"), limit(cap)));
+  return snap.docs
+    .map((d) => {
+      const data = d.data() ?? {};
+      return {
+        id: d.id,
+        weekKey: d.id,
+        pdfUrl: typeof data.pdfUrl === "string" ? data.pdfUrl : "",
+        submittedAt: data.submittedAt ?? data.updatedAt ?? null,
+      };
+    })
+    .filter((row) => row.pdfUrl)
+    .sort((a, b) => String(b.weekKey).localeCompare(String(a.weekKey)));
+}
+
+/**
+ * @returns {Promise<Array<{ id: string, monthKey: string, pdfUrl?: string, submittedAt?: unknown }>>}
+ */
+export async function listSocialReporterMonthlyReports(uid, maxItems = 120) {
+  if (!uid) return [];
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  const snap = await getDocs(query(collection(db, SOCIAL_REPORTER_MONTHLY_ROOT, uid, "months"), limit(cap)));
+  return snap.docs
+    .map((d) => {
+      const data = d.data() ?? {};
+      return {
+        id: d.id,
+        monthKey: d.id,
+        pdfUrl: typeof data.pdfUrl === "string" ? data.pdfUrl : "",
+        submittedAt: data.submittedAt ?? data.updatedAt ?? null,
+      };
+    })
+    .filter((row) => row.pdfUrl)
+    .sort((a, b) => String(b.monthKey).localeCompare(String(a.monthKey)));
+}
+
+/**
+ * @returns {Promise<Array<{ id: string, periodStartLocal?: string, periodEndLocal?: string, feasibilityPdfUrl?: string, updatedAt?: unknown }>>}
+ */
+export async function listSocialCalendarDesigns(maxItems = 200) {
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  const snap = await getDocs(query(collection(db, SOCIAL_CALENDAR_DESIGNS_COLLECTION), limit(cap)));
+  return snap.docs
+    .map((d) => {
+      const data = d.data() ?? {};
+      return {
+        id: d.id,
+        periodStartLocal: typeof data.periodStartLocal === "string" ? data.periodStartLocal : "",
+        periodEndLocal: typeof data.periodEndLocal === "string" ? data.periodEndLocal : "",
+        feasibilityPdfUrl: typeof data.feasibilityPdfUrl === "string" ? data.feasibilityPdfUrl : "",
+        updatedAt: data.updatedAt ?? null,
+      };
+    })
+    .filter((row) => row.feasibilityPdfUrl)
+    .sort((a, b) => String(b.periodStartLocal || "").localeCompare(String(a.periodStartLocal || "")));
+}
+
+/**
+ * Daily checklist docs saved by this reporter (requires submittedByUid on writes).
+ */
+export async function getSocialDailyPlatformLinksForReporter(submittedByUid, maxItems = 200) {
+  if (!submittedByUid) return [];
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  const snap = await getDocs(
+    query(
+      collection(db, SOCIAL_DAILY_PLATFORM_LINKS_COLLECTION),
+      where("submittedByUid", "==", submittedByUid),
+      limit(cap),
+    ),
+  );
+  return snap.docs
+    .map((d) => {
+      const data = d.data() ?? {};
+      return {
+        dateKey: d.id,
+        updatedAt: data.updatedAt ?? null,
+        contentHint: typeof data.contentHint === "string" ? data.contentHint : "",
+      };
+    })
+    .sort((a, b) => String(b.dateKey).localeCompare(String(a.dateKey)));
 }

@@ -60,6 +60,12 @@ service firebase.storage {
       allow read, write, delete: if isSignedIn() && isAdminOrSupport();
     }
 
+    // Social reporter weekly/monthly PDFs (single combined PDF per report).
+    match /social_reporter_compliance/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow write, delete: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+    }
+
     // Default deny
     match /{allPaths=**} {
       allow read, write: if false;

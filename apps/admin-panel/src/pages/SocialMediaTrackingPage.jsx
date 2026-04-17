@@ -1,12 +1,34 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { doc, getDoc } from "firebase/firestore";
+import { useOutletContext } from "react-router-dom";
+import { db } from "../firebase/config";
 import {
+  currentMonthKeyLocal,
+  currentWeekKeyLocal,
   getSocialCalendarDesign,
   getSocialDailyPlatformLinks,
+  getSocialReporterDailySubmissionGate,
+  getSocialReporterMonthlyReport,
+  getSocialReporterWeeklyReport,
   saveSocialCalendarDesign,
   saveSocialDailyPlatformLinks,
   socialCalendarDesignDocId,
   uploadSocialCalendarFeasibilityPdf,
+  uploadSocialReporterMonthlyPdf,
+  uploadSocialReporterWeeklyPdf,
 } from "../firebase/services";
+import SuperAdminReporterMonitoring from "../components/SuperAdminReporterMonitoring";
+
+const SOCIAL_DAILY_PLATFORM_LINKS_COLLECTION = "social_daily_platform_links";
+
+const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
+
+/**
+ * Social reporter monthly/weekly PDF modals apply from this local midnight onward.
+ * Before this date, reporters can use daily checklists without compliance uploads.
+ * Bump forward if you need to defer the rollout again.
+ */
+const SOCIAL_REPORTER_COMPLIANCE_EFFECTIVE_START = new Date(2026, 4, 1, 0, 0, 0, 0);
 
 const WEEKDAYS = ["SUN", "MON", "TUE", "WED", "THU", "FRI", "SAT"];
 
@@ -125,6 +147,14 @@ function sameLocalDate(a, b) {
   );
 }
 
+/** True when `d` is strictly after today in the local calendar (future day — no checklist edits). */
+function isLocalDateStrictlyAfterToday(d) {
+  const now = new Date();
+  const t = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  const x = new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  return x > t;
+}
+
 function enumerateDaysInclusive(start, end) {
   const out = [];
   const cur = new Date(start.getFullYear(), start.getMonth(), start.getDate(), 12, 0, 0);
@@ -159,16 +189,21 @@ const SOCIAL_PLATFORMS = [
   { key: "google_business", label: "Google Business Profile" },
 ];
 
-function getTodayChecklistHeading(today) {
-  const { start } = getFifteenthToFifteenthPeriod(today);
-  const kind = getCellKind(today, start);
+function getChecklistHeadingForDate(d) {
+  const { start } = getFifteenthToFifteenthPeriod(d);
+  const kind = getCellKind(d, start);
   if (kind.type === "reel") {
-    return { showChecklist: true, heading: "Reel", variant: "reel" };
+    return { showChecklist: true, heading: "Reel", variant: "reel", videoShoot: false };
   }
   if (kind.type === "post") {
-    return { showChecklist: true, heading: "Post", variant: "post" };
+    return {
+      showChecklist: true,
+      heading: "Post",
+      variant: "post",
+      videoShoot: Boolean(kind.videoShoot),
+    };
   }
-  return { showChecklist: false, heading: "", variant: null };
+  return { showChecklist: false, heading: "", variant: null, videoShoot: false };
 }
 
 function getCellKind(date, periodStart) {
@@ -185,8 +220,12 @@ function getCellKind(date, periodStart) {
     return { type: "initial_setup" };
   }
 
-  if (dow === 2 || dow === 4) {
+  if (dow === 2) {
     return { type: "reel" };
+  }
+
+  if (dow === 4) {
+    return dom === 16 ? { type: "post" } : { type: "reel" };
   }
 
   const base = { type: "post" };
@@ -211,8 +250,11 @@ function defaultTagsForDesignDay(date, periodStart) {
   if (sameLocalDate(date, periodStart) && isWed) {
     return ["post"];
   }
-  if (dow === 2 || dow === 4) {
+  if (dow === 2) {
     return ["reel"];
+  }
+  if (dow === 4) {
+    return dom === 16 ? ["post"] : ["reel"];
   }
   const tags = ["post"];
   if (isWed && (dom === 6 || dom === 22)) {
@@ -238,7 +280,7 @@ function buildAssignmentsFromDefaults(periodStart, periodEnd, loaded) {
   return out;
 }
 
-function CalendarDesignModal({ periodStart, periodEnd, onClose }) {
+function CalendarDesignModal({ periodStart, periodEnd, onClose, onSaved }) {
   const pdfInputRef = useRef(null);
   const periodDocId = socialCalendarDesignDocId(periodStart, periodEnd);
 
@@ -311,6 +353,7 @@ function CalendarDesignModal({ periodStart, periodEnd, onClose }) {
         ...pdfPatch,
       });
       setSaveOk(true);
+      onSaved?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed.");
     } finally {
@@ -479,10 +522,14 @@ function CalendarDesignModal({ periodStart, periodEnd, onClose }) {
   );
 }
 
-function TodayPlatformChecklist() {
+function DailyPlatformChecklist({ selectedDate, onSaved, isSocialReporter, reporterUid }) {
+  const dateKey = localIsoDate(selectedDate);
+  const { showChecklist, heading, variant, videoShoot } = getChecklistHeadingForDate(selectedDate);
   const today = new Date();
-  const dateKey = localIsoDate(today);
-  const { showChecklist, heading, variant } = getTodayChecklistHeading(today);
+  const isViewingToday = sameLocalDate(selectedDate, today);
+  const isFutureDate = isLocalDateStrictlyAfterToday(selectedDate);
+
+  const [dailyGate, setDailyGate] = useState(() => ({ canSubmit: true, message: "" }));
 
   const [platforms, setPlatforms] = useState(() => {
     /** @type {Record<string, { checked: boolean, url: string }>} */
@@ -496,6 +543,26 @@ function TodayPlatformChecklist() {
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const [savedOk, setSavedOk] = useState(false);
+
+  useEffect(() => {
+    if (!isSocialReporter || !reporterUid) {
+      setDailyGate({ canSubmit: true, message: "" });
+      return undefined;
+    }
+    let cancelled = false;
+    (async () => {
+      try {
+        const g = await getSocialReporterDailySubmissionGate(reporterUid);
+        if (cancelled) return;
+        setDailyGate({ canSubmit: g.canSubmit, message: g.message ?? "" });
+      } catch {
+        if (!cancelled) setDailyGate({ canSubmit: true, message: "" });
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [isSocialReporter, reporterUid]);
 
   useEffect(() => {
     if (!showChecklist || !variant) {
@@ -525,12 +592,14 @@ function TodayPlatformChecklist() {
 
   async function onSave() {
     if (!variant) return;
+    if (!dailyGate.canSubmit || isFutureDate) return;
     setSaving(true);
     setError("");
     setSavedOk(false);
     try {
-      await saveSocialDailyPlatformLinks(dateKey, platforms, variant);
+      await saveSocialDailyPlatformLinks(dateKey, platforms, variant, isSocialReporter ? reporterUid : null);
       setSavedOk(true);
+      onSaved?.();
     } catch (e) {
       setError(e instanceof Error ? e.message : "Save failed.");
     } finally {
@@ -558,10 +627,11 @@ function TodayPlatformChecklist() {
     return (
       <section
         className="mt-6 rounded-[var(--admin-radius-md)] border border-[var(--admin-border)] bg-[var(--admin-bg-elevated)] p-4 shadow-[var(--admin-shadow-card)] md:p-6"
-        aria-label="Today’s content type"
+        aria-label="Selected day content type"
       >
         <p className="m-0 text-sm text-[var(--admin-text-muted)]">
-          Today’s calendar slot is not Post or Reel — the platform checklist appears on Post and Reel days only.
+          {isViewingToday ? "Today’s" : "This day’s"} calendar slot is not Post or Reel — open a Post or Reel day on the
+          calendar to use the platform checklist.
         </p>
       </section>
     );
@@ -570,16 +640,68 @@ function TodayPlatformChecklist() {
   return (
     <section
       className="mt-6 rounded-[var(--admin-radius-md)] border border-[var(--admin-border)] bg-[var(--admin-bg-elevated)] p-4 shadow-[var(--admin-shadow-card)] md:p-6"
-      aria-label="Platform links for today"
+      aria-label="Platform links for selected day"
     >
-      <div className="mb-4 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-        <h3 className="m-0 text-lg font-semibold text-[var(--admin-text)]">{heading}</h3>
-        <button className="btn btn-outline shrink-0" type="button" disabled={saving || loading} onClick={onSave}>
+      <p className="muted small mb-3">
+        {isViewingToday
+          ? "Today"
+          : `Selected: ${selectedDate.toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", year: "numeric" })}`}
+      </p>
+      <div className="mb-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-wrap items-center gap-3">
+          <h3 className="m-0 text-lg font-semibold text-[var(--admin-text)]">{heading}</h3>
+          {videoShoot ? (
+            <span
+              className="inline-flex items-center gap-2 rounded-full border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] px-3 py-1.5 text-sm font-medium text-[var(--admin-text)]"
+              title="Video shoot is scheduled on the calendar for this day"
+            >
+              <span
+                className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-[var(--admin-success)] text-white"
+                aria-hidden="true"
+              >
+                <svg className="h-3 w-3" viewBox="0 0 12 12" fill="none" xmlns="http://www.w3.org/2000/svg">
+                  <path
+                    d="M10 3L4.5 8.5L2 6"
+                    stroke="currentColor"
+                    strokeWidth="1.8"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                  />
+                </svg>
+              </span>
+              Video shoot
+            </span>
+          ) : null}
+        </div>
+        <button
+          className="btn btn-outline shrink-0 self-start sm:self-auto"
+          type="button"
+          disabled={saving || loading || !dailyGate.canSubmit || isFutureDate}
+          onClick={onSave}
+        >
           {saving ? "Saving…" : "Save checklist"}
         </button>
       </div>
+      {isFutureDate ? (
+        <p
+          className="mb-4 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] px-3 py-2 text-sm text-[var(--admin-text-muted)]"
+          role="status"
+        >
+          Checklists can only be filled for <strong>today or past dates</strong>. Choose an earlier day on the calendar
+          above.
+        </p>
+      ) : null}
+      {dailyGate.message ? (
+        <p
+          className="mb-4 rounded-lg border border-amber-400/50 bg-[rgba(245,158,11,0.08)] px-3 py-2 text-sm text-[var(--admin-text)]"
+          role="status"
+        >
+          {dailyGate.message}
+        </p>
+      ) : null}
       <p className="muted small mb-4">
-        Check the platforms you are using today, then add the link for each (optional until you are ready).
+        Check the platforms you are using for this day, then add the link for each (optional until you are ready). Pick
+        another date on the calendar above if you need to submit or update a past day.
       </p>
       {error ? <p className="error mb-3">{error}</p> : null}
       {savedOk ? (
@@ -605,6 +727,7 @@ function TodayPlatformChecklist() {
                       type="checkbox"
                       className="h-4 w-4 rounded border-[var(--admin-border)] accent-[var(--admin-accent)]"
                       checked={row.checked}
+                      disabled={!dailyGate.canSubmit || isFutureDate}
                       onChange={(e) => setChecked(key, e.target.checked)}
                     />
                     <span className="sr-only">Use {label}</span>
@@ -616,6 +739,7 @@ function TodayPlatformChecklist() {
                     autoComplete="off"
                     placeholder="Paste link"
                     value={row.url}
+                    disabled={!dailyGate.canSubmit || isFutureDate}
                     onChange={(e) => setUrl(key, e.target.value)}
                   />
                 </div>
@@ -628,10 +752,12 @@ function TodayPlatformChecklist() {
   );
 }
 
-function ContentCalendar({ onOpenDesign }) {
+function ContentCalendar({ onOpenDesign, selectedDate, onSelectDate, submittedDateKeys }) {
   const today = new Date();
   const { start, end } = getFifteenthToFifteenthPeriod(today);
   const days = enumerateDaysInclusive(start, end);
+  const interactive = typeof onSelectDate === "function";
+  const submitted = submittedDateKeys instanceof Set ? submittedDateKeys : new Set();
 
   const leadPadding = start.getDay();
   const totalCells = leadPadding + days.length;
@@ -641,6 +767,10 @@ function ContentCalendar({ onOpenDesign }) {
     ...days.map((date) => ({ kind: "day", date })),
     ...Array.from({ length: tailPadding }, () => ({ kind: "empty" })),
   ];
+
+  function pickDate(date) {
+    onSelectDate?.(new Date(date.getFullYear(), date.getMonth(), date.getDate()));
+  }
 
   return (
     <section
@@ -656,6 +786,12 @@ function ContentCalendar({ onOpenDesign }) {
             {monthYearHeading(end)}
           </h3>
           <p className="mt-1 text-sm text-[var(--admin-text-muted)]">{formatPeriodTitle(start, end)}</p>
+          {interactive ? (
+            <p className="muted small mt-2 mb-0">
+              Tap <strong>today or a past day</strong> to fill or edit the daily checklist. Future dates are read-only
+              until that day arrives. Days with a green dot already have a saved checklist.
+            </p>
+          ) : null}
         </div>
         {typeof onOpenDesign === "function" ? (
           <div className="flex shrink-0 justify-center md:justify-end">
@@ -693,64 +829,65 @@ function ContentCalendar({ onOpenDesign }) {
           const date = cell.date;
           const kind = getCellKind(date, start);
           const isToday = sameLocalDate(date, today);
+          const isSelected = selectedDate && sameLocalDate(date, selectedDate);
           const dom = date.getDate();
+          const iso = localIsoDate(date);
+          const hasSaved = submitted.has(iso);
+          const isFuture = isLocalDateStrictlyAfterToday(date);
+          const canPick = interactive && !isFuture;
 
           const baseCell =
-            "relative flex min-h-[72px] flex-col items-center justify-start gap-1 border-t border-transparent px-1 py-2 text-center md:min-h-[88px] md:px-2 md:py-2.5";
+            "relative flex min-h-[72px] w-full flex-col items-center justify-start gap-1 border-t border-transparent px-1 py-2 text-center md:min-h-[88px] md:px-2 md:py-2.5";
 
           const todayRing = isToday
             ? "z-[1] shadow-[inset_0_0_0_2px_var(--admin-accent),0_0_0_1px_rgba(30,111,159,0.35)] bg-[rgba(30,111,159,0.08)]"
             : "";
 
-          if (kind.type === "holiday") {
-            return (
-              <div
-                key={date.getTime()}
-                className={`${baseCell} ${todayRing} bg-[#e4e9ee]`}
-                aria-label={`${date.toDateString()}, holiday`}
-              >
-                <span className="text-[11px] font-semibold text-[var(--admin-text)] md:text-xs">{dom}</span>
-                <span className="text-[10px] font-bold tracking-wide text-[var(--admin-text)] md:text-xs">
-                  HOLIDAY
-                </span>
-              </div>
-            );
-          }
+          const selectedRing =
+            isSelected && interactive && !isFuture ? "z-[2] ring-2 ring-amber-500 ring-inset bg-[rgba(245,158,11,0.07)]" : "";
 
-          if (kind.type === "initial_setup") {
-            return (
-              <div
-                key={date.getTime()}
-                className={`${baseCell} ${todayRing} bg-white`}
-                aria-label={`${date.toDateString()}, initial setup`}
-              >
-                <span className="text-[11px] font-semibold text-[var(--admin-text)] md:text-xs">{dom}</span>
-                <span className="text-[10px] font-bold uppercase text-[var(--admin-text)] md:text-xs">
-                  INITIAL SETUP
-                </span>
-              </div>
-            );
-          }
+          const cursor =
+            interactive && isFuture
+              ? "cursor-not-allowed opacity-60"
+              : interactive
+                ? "cursor-pointer transition hover:brightness-[0.98]"
+                : "";
+          const commonClass = `${baseCell} ${todayRing} ${selectedRing} ${cursor}`.trim();
 
-          if (kind.type === "reel") {
-            return (
-              <div
-                key={date.getTime()}
-                className={`${baseCell} ${todayRing} bg-white`}
-                aria-label={`${date.toDateString()}, reel`}
-              >
-                <span className="text-[11px] font-semibold text-[var(--admin-text)] md:text-xs">{dom}</span>
-                <span className="text-[11px] font-bold uppercase text-[#b91c1c] md:text-xs">REEL</span>
-              </div>
-            );
-          }
+          const savedDot = hasSaved ? (
+            <span
+              className="absolute bottom-1.5 left-1/2 h-1.5 w-1.5 -translate-x-1/2 rounded-full bg-[var(--admin-success)]"
+              title="Checklist saved"
+              aria-hidden="true"
+            />
+          ) : null;
 
-          return (
-            <div
-              key={date.getTime()}
-              className={`${baseCell} ${todayRing} bg-white`}
-              aria-label={`${date.toDateString()}, post${kind.videoShoot ? ", video shoot" : ""}`}
-            >
+          const innerHoliday = (
+            <>
+              <span className="text-[11px] font-semibold text-[var(--admin-text)] md:text-xs">{dom}</span>
+              <span className="text-[10px] font-bold tracking-wide text-[var(--admin-text)] md:text-xs">HOLIDAY</span>
+              {savedDot}
+            </>
+          );
+
+          const innerInitial = (
+            <>
+              <span className="text-[11px] font-semibold text-[var(--admin-text)] md:text-xs">{dom}</span>
+              <span className="text-[10px] font-bold uppercase text-[var(--admin-text)] md:text-xs">INITIAL SETUP</span>
+              {savedDot}
+            </>
+          );
+
+          const innerReel = (
+            <>
+              <span className="text-[11px] font-semibold text-[var(--admin-text)] md:text-xs">{dom}</span>
+              <span className="text-[11px] font-bold uppercase text-[#b91c1c] md:text-xs">REEL</span>
+              {savedDot}
+            </>
+          );
+
+          const innerPost = (
+            <>
               <span className="text-[11px] font-semibold text-[var(--admin-text)] md:text-xs">{dom}</span>
               <span className="text-[10px] font-bold uppercase text-[var(--admin-text)] md:text-xs">POST</span>
               {kind.videoShoot ? (
@@ -758,6 +895,145 @@ function ContentCalendar({ onOpenDesign }) {
                   VIDEO SHOOT
                 </span>
               ) : null}
+              {savedDot}
+            </>
+          );
+
+          if (kind.type === "holiday") {
+            if (canPick) {
+              return (
+                <button
+                  key={date.getTime()}
+                  type="button"
+                  className={`${commonClass} bg-[#e4e9ee]`}
+                  aria-label={`${date.toDateString()}, holiday`}
+                  onClick={() => pickDate(date)}
+                >
+                  {innerHoliday}
+                </button>
+              );
+            }
+            if (interactive && isFuture) {
+              return (
+                <div
+                  key={date.getTime()}
+                  className={`${commonClass} bg-[#e4e9ee]`}
+                  title="Future dates cannot be edited yet."
+                  aria-label={`${date.toDateString()}, holiday, future`}
+                  role="presentation"
+                >
+                  {innerHoliday}
+                </div>
+              );
+            }
+            return (
+              <div key={date.getTime()} className={`${commonClass} bg-[#e4e9ee]`} aria-label={`${date.toDateString()}, holiday`}>
+                {innerHoliday}
+              </div>
+            );
+          }
+
+          if (kind.type === "initial_setup") {
+            if (canPick) {
+              return (
+                <button
+                  key={date.getTime()}
+                  type="button"
+                  className={`${commonClass} bg-white`}
+                  aria-label={`${date.toDateString()}, initial setup`}
+                  onClick={() => pickDate(date)}
+                >
+                  {innerInitial}
+                </button>
+              );
+            }
+            if (interactive && isFuture) {
+              return (
+                <div
+                  key={date.getTime()}
+                  className={`${commonClass} bg-white`}
+                  title="Future dates cannot be edited yet."
+                  aria-label={`${date.toDateString()}, initial setup, future`}
+                  role="presentation"
+                >
+                  {innerInitial}
+                </div>
+              );
+            }
+            return (
+              <div key={date.getTime()} className={`${commonClass} bg-white`} aria-label={`${date.toDateString()}, initial setup`}>
+                {innerInitial}
+              </div>
+            );
+          }
+
+          if (kind.type === "reel") {
+            if (canPick) {
+              return (
+                <button
+                  key={date.getTime()}
+                  type="button"
+                  className={`${commonClass} bg-white`}
+                  aria-label={`${date.toDateString()}, reel`}
+                  onClick={() => pickDate(date)}
+                >
+                  {innerReel}
+                </button>
+              );
+            }
+            if (interactive && isFuture) {
+              return (
+                <div
+                  key={date.getTime()}
+                  className={`${commonClass} bg-white`}
+                  title="Future dates cannot be edited yet."
+                  aria-label={`${date.toDateString()}, reel, future`}
+                  role="presentation"
+                >
+                  {innerReel}
+                </div>
+              );
+            }
+            return (
+              <div key={date.getTime()} className={`${commonClass} bg-white`} aria-label={`${date.toDateString()}, reel`}>
+                {innerReel}
+              </div>
+            );
+          }
+
+          if (canPick) {
+            return (
+              <button
+                key={date.getTime()}
+                type="button"
+                className={`${commonClass} bg-white`}
+                aria-label={`${date.toDateString()}, post${kind.videoShoot ? ", video shoot" : ""}`}
+                onClick={() => pickDate(date)}
+              >
+                {innerPost}
+              </button>
+            );
+          }
+          if (interactive && isFuture) {
+            return (
+              <div
+                key={date.getTime()}
+                className={`${commonClass} bg-white`}
+                title="Future dates cannot be edited yet."
+                aria-label={`${date.toDateString()}, post${kind.videoShoot ? ", video shoot" : ""}, future`}
+                role="presentation"
+              >
+                {innerPost}
+              </div>
+            );
+          }
+          return (
+            <div
+              key={date.getTime()}
+              className={`${commonClass} bg-white`}
+              aria-label={`${date.toDateString()}, post${kind.videoShoot ? ", video shoot" : ""}`}
+            >
+              {innerPost}
             </div>
           );
         })}
@@ -766,9 +1042,285 @@ function ContentCalendar({ onOpenDesign }) {
   );
 }
 
+function ReporterComplianceGate({ uid, children }) {
+  const [loading, setLoading] = useState(true);
+  const [monthlyDone, setMonthlyDone] = useState(false);
+  const [weeklyDone, setWeeklyDone] = useState(false);
+  const [monthlyFile, setMonthlyFile] = useState(null);
+  const [weeklyFile, setWeeklyFile] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState("");
+
+  const refresh = useCallback(async () => {
+    if (!uid) return;
+    setError("");
+    const m = await getSocialReporterMonthlyReport(uid);
+    const w = await getSocialReporterWeeklyReport(uid);
+    setMonthlyDone(Boolean(m?.pdfUrl));
+    setWeeklyDone(Boolean(w?.pdfUrl));
+  }, [uid]);
+
+  useEffect(() => {
+    if (!uid) {
+      setLoading(false);
+      return;
+    }
+    let cancelled = false;
+    (async () => {
+      setLoading(true);
+      try {
+        await refresh();
+      } finally {
+        if (!cancelled) setLoading(false);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [uid, refresh]);
+
+  const needsMonthly = !monthlyDone;
+  const needsWeekly = monthlyDone && !weeklyDone;
+  const isMonday = new Date().getDay() === 1;
+  const monthLabel = currentMonthKeyLocal(new Date());
+  const weekLabel = currentWeekKeyLocal(new Date());
+
+  async function submitMonthly() {
+    if (!monthlyFile) {
+      setError("Choose one PDF file (all platforms combined).");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await uploadSocialReporterMonthlyPdf(uid, monthlyFile);
+      setMonthlyFile(null);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function submitWeekly() {
+    if (!weeklyFile) {
+      setError("Choose one PDF file (all platforms combined).");
+      return;
+    }
+    setSaving(true);
+    setError("");
+    try {
+      await uploadSocialReporterWeeklyPdf(uid, weeklyFile);
+      setWeeklyFile(null);
+      await refresh();
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Upload failed.");
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!uid) {
+    return <>{children}</>;
+  }
+
+  if (loading) {
+    return (
+      <div className="flex min-h-[50vh] flex-col items-center justify-center gap-3">
+        <div
+          className="h-10 w-10 animate-spin rounded-full border-2 border-[var(--admin-border)] border-t-[var(--admin-accent)]"
+          role="status"
+          aria-busy="true"
+          aria-label="Loading"
+        />
+        <p className="muted m-0 text-sm">Loading requirements…</p>
+      </div>
+    );
+  }
+
+  if (new Date() < SOCIAL_REPORTER_COMPLIANCE_EFFECTIVE_START) {
+    return <>{children}</>;
+  }
+
+  if (needsMonthly) {
+    return (
+      <div
+        className="fixed inset-0 z-[200] flex items-center justify-center overflow-y-auto bg-black/50 p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="monthly-report-title"
+      >
+        <div className="w-full max-w-lg rounded-[var(--admin-radius-lg)] border border-[var(--admin-border)] bg-[var(--admin-bg-elevated)] p-6 shadow-[var(--admin-shadow-card)]">
+          <h2 id="monthly-report-title" className="m-0 text-lg font-semibold text-[var(--admin-text)]">
+            Monthly report required
+          </h2>
+          <p className="muted mt-3 text-sm leading-relaxed">
+            Before you can submit daily platform checklists, upload <strong>one PDF</strong> for{" "}
+            <strong>{monthLabel}</strong> with <strong>all platform reports combined</strong>. This is mandatory.
+          </p>
+          <p className="muted small mt-2">
+            Normally due before the 15th of the month. If that date falls on a holiday or you were away, submit
+            as soon as possible in the following days — daily reports stay locked until this file is received.
+          </p>
+          <label className="ig-field mt-4 block">
+            <span className="ig-field-label">Monthly report (PDF)</span>
+            <input
+              className="ig-input"
+              type="file"
+              accept=".pdf,application/pdf"
+              onChange={(e) => {
+                setMonthlyFile(e.target.files?.[0] ?? null);
+                setError("");
+              }}
+            />
+          </label>
+          {error ? <p className="error mt-2">{error}</p> : null}
+          <div className="mt-4">
+            <button className="btn" type="button" disabled={saving} onClick={submitMonthly}>
+              {saving ? "Uploading…" : "Submit monthly report"}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (needsWeekly) {
+    return (
+      <div
+        className="fixed inset-0 z-[200] flex items-center justify-center overflow-y-auto bg-black/50 p-4"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="weekly-report-title"
+      >
+        <div className="w-full max-w-lg rounded-[var(--admin-radius-lg)] border border-[var(--admin-border)] bg-[var(--admin-bg-elevated)] p-6 shadow-[var(--admin-shadow-card)]">
+          <h2 id="weekly-report-title" className="m-0 text-lg font-semibold text-[var(--admin-text)]">
+            {isMonday ? "Monday: Weekly report required" : "Weekly report required"}
+          </h2>
+          <p className="muted mt-3 text-sm leading-relaxed">
+            Each week you must upload <strong>one PDF</strong> for the week starting <strong>{weekLabel}</strong> (Monday)
+            with <strong>all platform summaries in that single file</strong>. Daily checklists stay locked until this is
+            submitted.
+          </p>
+          <label className="ig-field mt-4 block">
+            <span className="ig-field-label">Weekly report (PDF)</span>
+            <input
+              className="ig-input"
+              type="file"
+              accept=".pdf,application/pdf"
+              onChange={(e) => {
+                setWeeklyFile(e.target.files?.[0] ?? null);
+                setError("");
+              }}
+            />
+          </label>
+          {error ? <p className="error mt-2">{error}</p> : null}
+          <div className="mt-4">
+            <button className="btn" type="button" disabled={saving} onClick={submitWeekly}>
+              {saving ? "Uploading…" : "Submit weekly report"}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return <>{children}</>;
+}
+
 function SocialMediaTrackingPage() {
+  const { user, userProfile } = useOutletContext() ?? {};
+  const isSocialReporter = userProfile?.role === "social_reporter";
+
+  const [selectedDate, setSelectedDate] = useState(() => new Date());
+  const [submittedKeys, setSubmittedKeys] = useState(() => new Set());
+
+  const loadSubmittedKeys = useCallback(async () => {
+    const anchor = new Date();
+    const { start, end } = getFifteenthToFifteenthPeriod(anchor);
+    const dayList = enumerateDaysInclusive(start, end);
+    const next = new Set();
+    await Promise.all(
+      dayList.map(async (d) => {
+        const key = localIsoDate(d);
+        try {
+          const snap = await getDoc(doc(db, SOCIAL_DAILY_PLATFORM_LINKS_COLLECTION, key));
+          if (snap.exists()) next.add(key);
+        } catch {
+          /* ignore */
+        }
+      }),
+    );
+    setSubmittedKeys(next);
+  }, []);
+
+  useEffect(() => {
+    void loadSubmittedKeys();
+  }, [loadSubmittedKeys]);
+
+  useEffect(() => {
+    const { start, end } = getFifteenthToFifteenthPeriod(new Date());
+    const dayList = enumerateDaysInclusive(start, end);
+    setSelectedDate((prev) => {
+      let next = dayList.some((d) => sameLocalDate(d, prev)) ? prev : new Date();
+      if (isLocalDateStrictlyAfterToday(next)) {
+        const t = new Date();
+        next = new Date(t.getFullYear(), t.getMonth(), t.getDate());
+      }
+      return next;
+    });
+  }, []);
+
+  useEffect(() => {
+    function onVis() {
+      if (document.visibilityState !== "visible") return;
+      setSelectedDate((prev) => {
+        if (!isLocalDateStrictlyAfterToday(prev)) return prev;
+        const t = new Date();
+        return new Date(t.getFullYear(), t.getMonth(), t.getDate());
+      });
+    }
+    document.addEventListener("visibilitychange", onVis);
+    return () => document.removeEventListener("visibilitychange", onVis);
+  }, []);
+
   const [designOpen, setDesignOpen] = useState(false);
   const [designPeriod, setDesignPeriod] = useState(() => getNextSixteenthToFifteenth(new Date()));
+  /** From the 10th of each calendar month until a feasibility PDF exists for the upcoming 16th–15th period. */
+  const [showDesignNextMonthButton, setShowDesignNextMonthButton] = useState(false);
+
+  const refreshDesignNextMonthButton = useCallback(async () => {
+    const today = new Date();
+    if (today.getDate() < 10) {
+      setShowDesignNextMonthButton(false);
+      return;
+    }
+    const next = getNextSixteenthToFifteenth(today);
+    try {
+      const res = await getSocialCalendarDesign(next.start, next.end);
+      setShowDesignNextMonthButton(!res.feasibilityPdfUrl);
+    } catch {
+      setShowDesignNextMonthButton(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (isSocialReporter) return undefined;
+    void refreshDesignNextMonthButton();
+    function onFocus() {
+      void refreshDesignNextMonthButton();
+    }
+    function onVisibility() {
+      if (document.visibilityState === "visible") void refreshDesignNextMonthButton();
+    }
+    window.addEventListener("focus", onFocus);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => {
+      window.removeEventListener("focus", onFocus);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, [isSocialReporter, refreshDesignNextMonthButton]);
 
   const closeDesign = useCallback(() => setDesignOpen(false), []);
 
@@ -778,30 +1330,68 @@ function SocialMediaTrackingPage() {
   }, []);
 
   const modal = useMemo(() => {
-    if (!designOpen) return null;
+    if (!designOpen || isSocialReporter) return null;
     return (
       <CalendarDesignModal
         periodStart={designPeriod.start}
         periodEnd={designPeriod.end}
         onClose={closeDesign}
+        onSaved={refreshDesignNextMonthButton}
       />
     );
-  }, [designOpen, designPeriod.start, designPeriod.end, closeDesign]);
+  }, [
+    designOpen,
+    designPeriod.start,
+    designPeriod.end,
+    closeDesign,
+    isSocialReporter,
+    refreshDesignNextMonthButton,
+  ]);
 
-  return (
+  const pageBody = (
     <>
       <header className="section">
-        <h2>Social Media Tracking</h2>
-        <p className="muted">Content cadence from the 15th through the 15th. Design the following 16th–15th cycle in advance.</p>
+        <h2>{isSocialReporter ? "Daily reports" : "Social Media Tracking"}</h2>
+        <p className="muted">
+          {isSocialReporter
+            ? "Complete the required monthly and weekly PDFs when prompted. Then use the calendar to pick a day (including past days in this period), and submit or update the checklist. Days with a green dot already have a saved checklist."
+            : user?.uid === PROJECT_OWNER_UID
+              ? "Content cadence from the 15th through the 15th. Use the calendar for reference, and the reporter monitoring sections below to review submissions. Design the following 16th–15th cycle in advance when applicable."
+              : "Content cadence from the 15th through the 15th. Tap a day to edit that date’s checklist. Design the following 16th–15th cycle in advance."}
+        </p>
       </header>
 
-      <ContentCalendar onOpenDesign={openDesign} />
+      <ContentCalendar
+        onOpenDesign={
+          isSocialReporter || !showDesignNextMonthButton ? undefined : openDesign
+        }
+        selectedDate={selectedDate}
+        onSelectDate={setSelectedDate}
+        submittedDateKeys={submittedKeys}
+      />
 
-      <TodayPlatformChecklist />
+      {user?.uid !== PROJECT_OWNER_UID ? (
+        <DailyPlatformChecklist
+          selectedDate={selectedDate}
+          onSaved={loadSubmittedKeys}
+          isSocialReporter={isSocialReporter}
+          reporterUid={user?.uid}
+        />
+      ) : null}
+
+      {!isSocialReporter && user?.uid === PROJECT_OWNER_UID ? (
+        <SuperAdminReporterMonitoring viewerUid={user.uid} />
+      ) : null}
 
       {modal}
     </>
   );
+
+  if (isSocialReporter && user?.uid) {
+    return <ReporterComplianceGate uid={user.uid}>{pageBody}</ReporterComplianceGate>;
+  }
+
+  return pageBody;
 }
 
 export default SocialMediaTrackingPage;

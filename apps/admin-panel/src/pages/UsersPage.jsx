@@ -155,6 +155,7 @@ function UsersPage() {
                 <option value="admin">Admin</option>
                 <option value="super_admin">Super Admin</option>
                 <option value="support">Support</option>
+                <option value="social_reporter">Daily reports — submit only</option>
               </select>
             </label>
           </div>

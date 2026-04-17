@@ -440,7 +440,7 @@ function normalizeInlineSvg(svgText) {
   return svg;
 }
 
-function AdminLayout({ user }) {
+function AdminLayout({ user, userProfile }) {
   const navigate = useNavigate();
   const [isCollapsed, setIsCollapsed] = useState(() => {
     if (typeof window === "undefined") return false;
@@ -449,9 +449,12 @@ function AdminLayout({ user }) {
 
   const firebaseSummary = useMemo(() => getFirebaseIdentitySummary(user), [user]);
   const visibleNav = useMemo(() => {
+    if (userProfile?.role === "social_reporter") {
+      return [{ to: "/social-media-tracking", label: "Daily reports", iconType: "socialShare" }];
+    }
     const isProjectOwner = user?.uid === PROJECT_OWNER_UID;
     return mainNav.filter((item) => (item.to === "/users" ? isProjectOwner : true));
-  }, [user?.uid]);
+  }, [user?.uid, userProfile?.role]);
 
   function onToggleSidebar() {
     setIsCollapsed((current) => {
@@ -481,18 +484,19 @@ function AdminLayout({ user }) {
         isCollapsed ? "grid-cols-[minmax(0,72px)_minmax(0,1fr)]" : "grid-cols-[minmax(0,240px)_minmax(0,1fr)]"
       }`}
     >
-      <aside className="sticky top-0 h-screen min-w-0 max-w-full overflow-x-hidden overflow-y-hidden border-r border-[var(--admin-border)] bg-white/90 text-[var(--admin-text)]">
-        <div
-          className={`relative flex h-full min-h-0 min-w-0 flex-col gap-5 pb-3 pt-6 ${isCollapsed ? "px-2" : "px-4"}`}
-        >
+      <div className="sticky top-0 z-30 h-screen min-w-0">
+        <aside className="h-full max-w-full overflow-x-hidden overflow-y-hidden border-r border-[var(--admin-border)] bg-white/90 text-[var(--admin-text)]">
+          <div
+            className={`flex h-full min-h-0 min-w-0 flex-col gap-5 pb-3 pt-6 ${isCollapsed ? "px-2" : "px-4"}`}
+          >
           <div className={`flex items-center gap-2 ${isCollapsed ? "justify-start pl-0.5" : "justify-start"}`}>
             <h1 className="m-0 flex min-h-[46px] items-center">
               <button
                 className="cursor-pointer rounded-xl bg-transparent p-0 leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-accent)]"
                 type="button"
-                onClick={() => navigate("/")}
-                aria-label="Go to dashboard"
-                title="Dashboard"
+                onClick={() => navigate(userProfile?.role === "social_reporter" ? "/social-media-tracking" : "/")}
+                aria-label={userProfile?.role === "social_reporter" ? "Go to daily reports" : "Go to dashboard"}
+                title={userProfile?.role === "social_reporter" ? "Daily reports" : "Dashboard"}
               >
                 <span
                   className={`${isCollapsed ? "hidden" : "block"} h-[46px] w-[170px]`}
@@ -646,18 +650,19 @@ function AdminLayout({ user }) {
               <p className="muted small m-0 mt-0.5 break-all leading-snug">{user?.email ?? "Signed in"}</p>
             </div>
           </div>
+          </div>
+        </aside>
 
-          <button
-            className="absolute -right-2.5 top-1/2 z-10 inline-flex h-[118px] w-5 -translate-y-1/2 items-center justify-center rounded-r-xl border-0 bg-white/95 text-lg leading-none text-[color-mix(in srgb, var(--admin-text) 82%, transparent)] shadow-[0_8px_24px_rgba(22,34,42,0.1)] ring-1 ring-[var(--admin-border)] hover:text-[var(--admin-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-accent)]"
-            type="button"
-            onClick={onToggleSidebar}
-            aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-            title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {isCollapsed ? "›" : "‹"}
-          </button>
-        </div>
-      </aside>
+        <button
+          className="absolute left-full top-1/2 z-40 flex h-[118px] w-7 -translate-x-1/2 -translate-y-1/2 items-center justify-center rounded-r-xl border-0 bg-white/95 text-lg leading-none text-[color-mix(in srgb, var(--admin-text) 82%, transparent)] shadow-[0_8px_24px_rgba(22,34,42,0.1)] ring-1 ring-[var(--admin-border)] hover:text-[var(--admin-text)] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-accent)]"
+          type="button"
+          onClick={onToggleSidebar}
+          aria-label={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+          title={isCollapsed ? "Expand sidebar" : "Collapse sidebar"}
+        >
+          {isCollapsed ? "›" : "‹"}
+        </button>
+      </div>
 
       <section className="min-w-0 p-6 text-[var(--admin-text)]">
         {isDemoAdminUser(user) ? (
@@ -670,7 +675,7 @@ function AdminLayout({ user }) {
             password.
           </div>
         ) : null}
-        <Outlet context={{ user }} />
+        <Outlet context={{ user, userProfile }} />
       </section>
     </main>
   );

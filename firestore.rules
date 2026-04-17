@@ -30,6 +30,10 @@ service cloud.firestore {
       return isProjectAdminUid() || isAdmin() || isSupport();
     }
 
+    function isSocialReporter() {
+      return userRole() == 'social_reporter';
+    }
+
     function isEmailSuperAdmin() {
       return isSignedIn() && request.auth.token.email == 'davidfromkba@gmail.com';
     }
@@ -233,7 +237,42 @@ service cloud.firestore {
     }
 
     match /social_daily_platform_links/{dateKey} {
-      allow read, create, update, delete: if isSignedIn() && isAdminOrSupport();
+      allow read: if isSignedIn() && (isAdminOrSupport() || isSocialReporter());
+      allow create, update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (
+          isSocialReporter() &&
+          (
+            !('submittedByUid' in request.resource.data) ||
+            request.resource.data.submittedByUid == request.auth.uid
+          )
+        )
+      );
+      allow delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /social_reporter_weekly/{uid}/weeks/{weekKey} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow create, update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (isSocialReporter() && request.auth.uid == uid)
+      );
+      allow delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /social_reporter_monthly/{uid}/months/{monthKey} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow create, update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (isSocialReporter() && request.auth.uid == uid)
+      );
+      allow delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    // Daily checklist unlock schedule after super admin approves feasibility (reporter reads own).
+    match /social_reporter_settings/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isProjectAdminUid());
+      allow write: if isProjectAdminUid();
     }
 
     // Default deny for any future collection until rules are defined.

@@ -30,6 +30,10 @@ service cloud.firestore {
       return isProjectAdminUid() || isAdmin() || isSupport();
     }
 
+    function isSocialReporter() {
+      return userRole() == 'social_reporter';
+    }
+
     function isAdminIncludingProjectUid() {
       return isProjectAdminUid() || isAdmin();
     }
@@ -209,7 +213,26 @@ service cloud.firestore {
     }
 
     match /social_daily_platform_links/{dateKey} {
-      allow read, create, update, delete: if isSignedIn() && isAdminOrSupport();
+      allow read, create, update: if isSignedIn() && (isAdminOrSupport() || isSocialReporter());
+      allow delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /social_reporter_weekly/{uid}/weeks/{weekKey} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow create, update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (isSocialReporter() && request.auth.uid == uid)
+      );
+      allow delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /social_reporter_monthly/{uid}/months/{monthKey} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow create, update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (isSocialReporter() && request.auth.uid == uid)
+      );
+      allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
     // Default deny for any future collection until rules are defined.
