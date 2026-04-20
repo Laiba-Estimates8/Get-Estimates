@@ -23,53 +23,60 @@ class _SplashPageState extends State<SplashPage> {
   }
 
   Future<void> _bootstrap() async {
-    await LocalStorageService.instance.ensureInitialized();
-    if (!mounted) return;
+    try {
+      await LocalStorageService.instance.ensureInitialized();
+      if (!mounted) return;
 
-    final storage = LocalStorageService.instance;
-    final loggedIn = storage.isLoggedIn;
-    final seenOnboarding = storage.hasSeenOnboarding;
-    final quickSignIn = storage.quickSignInEnabled;
+      final storage = LocalStorageService.instance;
+      final loggedIn = storage.isLoggedIn;
+      final seenOnboarding = storage.hasSeenOnboarding;
+      final quickSignIn = storage.quickSignInEnabled;
 
-    debugPrint(
-      '[STARTUP_FLOW] SplashPage._bootstrap: isLoggedIn=$loggedIn '
-      'quickSignInEnabled=$quickSignIn hasSeenOnboarding=$seenOnboarding',
-    );
-
-    if (loggedIn && quickSignIn) {
       debugPrint(
-        '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.loginSignupSixSignIn}) '
-        '(Quick Sign-In)',
+        '[STARTUP_FLOW] SplashPage._bootstrap: isLoggedIn=$loggedIn '
+        'quickSignInEnabled=$quickSignIn hasSeenOnboarding=$seenOnboarding',
       );
-      Navigator.of(context).pushReplacementNamed(
-        AppRouter.loginSignupSixSignIn,
-      );
-      return;
-    }
 
-    if (loggedIn && !quickSignIn) {
+      if (loggedIn && quickSignIn) {
+        debugPrint(
+          '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.loginSignupSixSignIn}) '
+          '(Quick Sign-In)',
+        );
+        Navigator.of(context).pushReplacementNamed(
+          AppRouter.loginSignupSixSignIn,
+        );
+        return;
+      }
+
+      if (loggedIn && !quickSignIn) {
+        debugPrint(
+          '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.homeOwnerInterface}) '
+          '(session restore, no Quick Sign-In)',
+        );
+        Navigator.of(context).pushReplacementNamed(
+          AppRouter.homeOwnerInterface,
+        );
+        return;
+      }
+
+      if (seenOnboarding) {
+        debugPrint(
+          '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.loginSignupOne})',
+        );
+        Navigator.of(context).pushReplacementNamed(AppRouter.loginSignupOne);
+        return;
+      }
+
       debugPrint(
-        '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.homeOwnerInterface}) '
-        '(session restore, no Quick Sign-In)',
+        '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.onboardingTwo})',
       );
-      Navigator.of(context).pushReplacementNamed(
-        AppRouter.homeOwnerInterface,
-      );
-      return;
+      Navigator.of(context).pushReplacementNamed(AppRouter.onboardingTwo);
+    } catch (e, st) {
+      debugPrint('[STARTUP_FLOW] SplashPage._bootstrap failed: $e');
+      debugPrintStack(stackTrace: st);
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed(AppRouter.onboardingTwo);
     }
-
-    if (seenOnboarding) {
-      debugPrint(
-        '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.loginSignupOne})',
-      );
-      Navigator.of(context).pushReplacementNamed(AppRouter.loginSignupOne);
-      return;
-    }
-
-    debugPrint(
-      '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.onboardingTwo})',
-    );
-    Navigator.of(context).pushReplacementNamed(AppRouter.onboardingTwo);
   }
 
   @override

@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -35,64 +36,6 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
 
   void _onCenter() {
     if (mounted) setState(() {});
-  }
-
-  Widget _buildTopBar(BuildContext context, ResponsivePageData data) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InkWell(
-          onTap: () {
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
-              return;
-            }
-            Navigator.of(context).pushReplacementNamed(
-              AppRouter.homeOwnerInterface,
-            );
-          },
-          borderRadius: BorderRadius.circular(data.sr(10)),
-          child: Container(
-            width: data.sr(27).clamp(24.0, 27.0),
-            height: data.sr(27).clamp(24.0, 27.0),
-            decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFF1F1F39)),
-              borderRadius: BorderRadius.circular(data.sr(10)),
-            ),
-            child: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              size: data.sr(13).clamp(11.0, 13.0),
-              color: const Color(0xFF1F1F39),
-            ),
-          ),
-        ),
-        SizedBox(width: data.sx(12)),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Text(
-                  'Messages',
-                  maxLines: 1,
-                  softWrap: false,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: data.sp(28).clamp(22.0, 28.0),
-                    height: 24 / 28,
-                    color: const Color(0xFF0A0A0A),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
   }
 
   Widget _threadTile({
@@ -303,7 +246,19 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                       data.sx(16),
                       0,
                     ),
-                    child: _buildTopBar(context, data),
+                    child: HomeOwnerMintMessagesHeaderRow(
+                      data: data,
+                      title: 'Messages',
+                      onBack: () {
+                        if (Navigator.of(context).canPop()) {
+                          Navigator.of(context).pop();
+                          return;
+                        }
+                        Navigator.of(context).pushReplacementNamed(
+                          AppRouter.homeOwnerInterface,
+                        );
+                      },
+                    ),
                   ),
                   SizedBox(height: data.sy(20)),
                   Expanded(

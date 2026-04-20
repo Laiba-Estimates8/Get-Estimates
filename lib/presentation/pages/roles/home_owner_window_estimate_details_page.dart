@@ -648,7 +648,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
                   data.sx(16),
                   data.sy(59),
                   data.sx(16),
-                  data.stackedHomeOwnerNavContentBottomPad,
+                  data.stackedProgressChromeContentBottomPad(context),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,

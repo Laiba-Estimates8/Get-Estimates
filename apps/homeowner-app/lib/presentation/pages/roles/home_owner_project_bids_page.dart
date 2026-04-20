@@ -81,10 +81,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
   /// Using this for the content stack avoids a tall empty band above the bar
   /// that [stackedHomeOwnerNavShellBottomPad] adds for scroll padding on shell tabs.
   static double _navOverlayHeight(BuildContext context, ResponsivePageData data) {
-    final navH = data.sy(64).clamp(58.0, 68.0);
-    final viewBottom = MediaQuery.viewPaddingOf(context).bottom;
-    final inset = viewBottom > 0.5 ? viewBottom : data.bottomOffset;
-    return navH + inset;
+    return data.homeOwnerShellNavOverlayHeight(context);
   }
 
   static final _pkrFmt = NumberFormat('#,##0', 'en_PK');

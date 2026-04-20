@@ -6,6 +6,7 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
+import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/presentation/widgets/feet_text_input.dart';
 import 'package:flutter/gestures.dart';
@@ -167,7 +168,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     final args = RouteArgs.fromContext(context);
     final flowKind = RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
     final isMainGateFlow = flowKind == 'mainGate';
-    final flowLabel = RouteArgs.string(args, 'flowLabel') ?? 'Safety Grills';
+    final flowLabel = RouteArgs.string(args, 'flowLabel') ?? 'Railings & Grills';
     final dimensionsTitle = 'Enter $flowLabel Dimensions';
 
     return ResponsivePage(
@@ -175,70 +176,73 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
       designHeight: HomeOwnerSafetyGrillsDimensionsPage._designHeight,
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
+      resizeToAvoidBottomInset: false,
       builder: (context, data) {
         _pageData = data;
-        return Stack(
-          clipBehavior: Clip.none,
+        // Column + Expanded (not Stack + Positioned) pins the footer to the scaffold
+        // bottom so the white chrome sits flush above the system gesture area.
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(16),
-                data.sy(59),
-                data.sx(16),
-                data.stackedHomeOwnerNavContentBottomPad,
-              ),
-              child: Column(
-                children: [
-                  _buildTopBar(data),
-                  SizedBox(height: data.sy(37)),
-                  Text(
-                    flowLabel,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.black,
-                      fontWeight: FontWeight.w600,
-                      fontSize: data.sp(40).clamp(28.0, 40.0),
-                      shadows: const [
-                        Shadow(
-                          color: Color(0x40000000),
-                          blurRadius: 4,
-                          offset: Offset(0, 2),
-                        ),
-                      ],
+            Expanded(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  data.sx(16),
+                  data.sy(59),
+                  data.sx(16),
+                  data.sy(24),
+                ),
+                child: Column(
+                  children: [
+                    _buildTopBar(data),
+                    SizedBox(height: data.sy(37)),
+                    Text(
+                      flowLabel,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.black,
+                        fontWeight: FontWeight.w600,
+                        fontSize: data.sp(40).clamp(28.0, 40.0),
+                        shadows: const [
+                          Shadow(
+                            color: Color(0x40000000),
+                            blurRadius: 4,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  SizedBox(height: data.sy(37)),
-                  Text(
-                    dimensionsTitle,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: const Color(0xFF646464),
-                      fontWeight: FontWeight.w500,
-                      fontSize: data.sp(16).clamp(14.0, 16.0),
-                      shadows: const [
-                        Shadow(
-                          color: Color(0x30000000),
-                          blurRadius: 4,
-                          offset: Offset(0, 2),
-                        ),
-                      ],
+                    SizedBox(height: data.sy(37)),
+                    Text(
+                      dimensionsTitle,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: const Color(0xFF646464),
+                        fontWeight: FontWeight.w500,
+                        fontSize: data.sp(16).clamp(14.0, 16.0),
+                        shadows: const [
+                          Shadow(
+                            color: Color(0x30000000),
+                            blurRadius: 4,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                  SizedBox(height: data.sy(37)),
-                  _buildDimensionsCard(
-                    data,
-                    dimensionsTitle,
-                    isMainGateFlow: isMainGateFlow,
-                  ),
-                  SizedBox(height: data.sy(14)),
-                  _buildEstimateNameSection(data),
-                ],
+                    SizedBox(height: data.sy(37)),
+                    _buildDimensionsCard(
+                      data,
+                      dimensionsTitle,
+                      isMainGateFlow: isMainGateFlow,
+                    ),
+                    SizedBox(height: data.sy(14)),
+                    _buildEstimateNameSection(data),
+                  ],
+                ),
               ),
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
+            Material(
+              type: MaterialType.transparency,
               child: _buildFooter(data, args, isMainGateFlow),
             ),
           ],
@@ -823,7 +827,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
       data: data,
       child: Row(
         children: [
-          _StepperWithLabel(data: data),
+          HomeOwnerWizardProgressStepper(data: data, currentStep: 2),
           const Spacer(),
           SizedBox(
             width: data.sx(155).clamp(140.0, 155.0),
@@ -898,58 +902,6 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _StepperWithLabel extends StatelessWidget {
-  const _StepperWithLabel({required this.data});
-
-  final ResponsivePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: data.sx(117).clamp(110.0, 117.0),
-      child: Row(
-        children: [
-          _FooterDot(data: data),
-          Expanded(
-            child: Container(
-              height: 2,
-              margin: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              color: AppColors.primaryGrStart,
-            ),
-          ),
-          _FooterDot(data: data),
-          Expanded(
-            child: Container(
-              height: 2,
-              margin: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              color: AppColors.primaryGrStart,
-            ),
-          ),
-          _FooterDot(data: data),
-        ],
-      ),
-    );
-  }
-}
-
-class _FooterDot extends StatelessWidget {
-  const _FooterDot({required this.data});
-
-  final ResponsivePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: data.sr(10),
-      height: data.sr(10),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: AppColors.primaryGrStart,
       ),
     );
   }

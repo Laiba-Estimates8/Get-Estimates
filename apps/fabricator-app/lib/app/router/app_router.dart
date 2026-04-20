@@ -271,7 +271,7 @@ class AppRouter {
         return _buildRoute(
           child: FabricatorSafetyGrillsEstimatePage(
             estimateName:
-                RouteArgs.string(args, 'estimateName') ?? 'Safety Grills',
+                RouteArgs.string(args, 'estimateName') ?? 'Railings & Grills',
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),

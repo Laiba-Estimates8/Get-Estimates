@@ -18,9 +18,9 @@ import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_design_p
 import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_summary_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_space_designer_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_ceilings_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_safety_grills_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_safety_grills_style_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_safety_grills_dimensions_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_inspiration_gallery_redirect.dart';
+import 'package:app/presentation/pages/roles/home_owner_safety_grills_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_safety_grills_estimate_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_main_gate_estimate_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_inspiration_gallery_page.dart';
@@ -267,7 +267,11 @@ class AppRouter {
         );
       case homeOwnerSafetyGrillsStyle:
         return _buildRoute(
-          child: const HomeOwnerSafetyGrillsStylePage(),
+          child: HomeOwnerInspirationGalleryRedirect(
+            fallbackArguments: Map<String, dynamic>.from(
+              RouteArgs.fromObject(settings.arguments),
+            ),
+          ),
           settings: settings,
         );
       case homeOwnerSafetyGrillsDimensions:
@@ -280,7 +284,7 @@ class AppRouter {
         return _buildRoute(
           child: HomeOwnerSafetyGrillsEstimatePage(
             estimateName:
-                RouteArgs.string(args, 'estimateName') ?? 'Safety Grills',
+                RouteArgs.string(args, 'estimateName') ?? 'Railings & Grills',
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
@@ -487,7 +491,13 @@ class AppRouter {
         );
       case fabricatorMainGate:
         return _buildRoute(
-          child: const HomeOwnerSafetyGrillsPage(),
+          child: const HomeOwnerInspirationGalleryRedirect(
+            fallbackArguments: <String, dynamic>{
+              'flowKind': 'mainGate',
+              'flowLabel': 'Main Gate',
+              'materialType': 'UPVC',
+            },
+          ),
           settings: RouteSettings(
             name: settings.name,
             arguments: const {'flowKind': 'mainGate', 'flowLabel': 'Main Gate'},
@@ -505,7 +515,8 @@ class AppRouter {
             name: settings.name,
             arguments: const {
               'flowKind': 'safetyGrills',
-              'flowLabel': 'Safety Grills',
+              'flowLabel': 'Railings & Grills',
+              'materialType': 'UPVC',
             },
           ),
         );

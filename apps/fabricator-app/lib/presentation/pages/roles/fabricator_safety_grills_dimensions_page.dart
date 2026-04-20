@@ -67,7 +67,7 @@ class _FabricatorSafetyGrillsDimensionsPageState
     final args = RouteArgs.fromContext(context);
     final flowKind = RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
     final isMainGateFlow = flowKind == 'mainGate';
-    final flowLabel = RouteArgs.string(args, 'flowLabel') ?? 'Safety Grills';
+    final flowLabel = RouteArgs.string(args, 'flowLabel') ?? 'Railings & Grills';
     final dimensionsTitle = 'Enter $flowLabel Dimensions';
 
     return ResponsivePage(

@@ -94,7 +94,7 @@ flutter:
 
   assets:
     - assets/images/
-    - assets/images/home_owner_hero_bg.jpg
+    - assets/images/home_owner_hero_bg.png
     - assets/sounds/chat_notification.mp3
 
   fonts:

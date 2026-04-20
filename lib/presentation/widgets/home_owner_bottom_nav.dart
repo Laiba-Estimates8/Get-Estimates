@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
@@ -19,8 +21,9 @@ class HomeOwnerBottomNav extends StatelessWidget {
     required this.onTabSelected,
     this.includeBottomInset = true,
     this.disableActiveState = false,
-    /// When true, bottom padding uses [MediaQuery.viewPadding] (with a fallback
-    /// to [ResponsivePageData.bottomOffset]) instead of
+    /// When true, bottom padding uses the larger of [MediaQuery.viewPadding] and
+    /// [MediaQuery.padding] (with a fallback to [ResponsivePageData.bottomOffset])
+    /// instead of
     /// [ResponsivePageData.pinnedChromeBottomInset], which applies an extra height
     /// share floor and can leave too much empty space above the home indicator
     /// when the bar is already aligned with the screen bottom (e.g. shell).
@@ -71,8 +74,14 @@ class HomeOwnerBottomNav extends StatelessWidget {
   double _resolveBottomInset(BuildContext context) {
     if (!includeBottomInset) return 0.0;
     if (useViewPaddingBottomInset) {
-      final v = MediaQuery.viewPaddingOf(context).bottom;
-      if (v > 0.5) return v;
+      final viewBottom = MediaQuery.viewPaddingOf(context).bottom;
+      final paddingBottom = MediaQuery.paddingOf(context).bottom;
+      final gestureBottom = MediaQuery.systemGestureInsetsOf(context).bottom;
+      final reportedBottom = math.max(
+        math.max(viewBottom, paddingBottom),
+        gestureBottom,
+      );
+      if (reportedBottom > 0.5) return reportedBottom;
       return data.bottomOffset;
     }
     return data.pinnedChromeBottomInset;

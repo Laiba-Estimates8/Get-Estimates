@@ -16,6 +16,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
+/// Hero headline typing animation (`Welcome.` / trending lines). Set to `true` to show it again.
+const bool _kHeroWelcomeSequenceVisible = true;
+
 class HomeOwnerInterfacePage extends StatelessWidget {
   const HomeOwnerInterfacePage({super.key});
 
@@ -33,7 +36,14 @@ class HomeOwnerInterfacePage extends StatelessWidget {
     } else if (index == 1) {
       await Navigator.of(context).pushNamed(AppRouter.homeOwnerWindowEstimate);
     } else if (index == 2) {
-      await Navigator.of(context).pushNamed(AppRouter.homeOwnerSafetyGrills);
+      await Navigator.of(context).pushNamed(
+        AppRouter.homeOwnerSafetyGrills,
+        arguments: const {
+          'flowKind': 'safetyGrills',
+          'flowLabel': 'Railings & Grills',
+          'materialType': 'UPVC',
+        },
+      );
     } else if (index == 3) {
       await Navigator.of(context).pushNamed(AppRouter.homeOwnerWardrobePanels);
     } else if (index == 4) {
@@ -324,7 +334,7 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                             [
                                                   'Main Gate',
                                                   'Windows',
-                                                  'Safety Grills',
+                                                  'Railings & Grills',
                                                   'Wardrobe & Panels',
                                                 ]
                                                 .map(
@@ -579,13 +589,6 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
             decoration: BoxDecoration(
               color: Colors.white,
               borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x14000000),
-                  blurRadius: 10,
-                  offset: Offset(0, -4),
-                ),
-              ],
             ),
           ),
         ),
@@ -671,7 +674,7 @@ class _HeroSection extends StatelessWidget {
       decoration: const BoxDecoration(
         color: Color(0xFF4C8F70),
         image: DecorationImage(
-          image: AssetImage('assets/images/home_owner_hero_bg.jpg'),
+          image: AssetImage('assets/images/home_owner_hero_bg.png'),
           fit: BoxFit.cover,
         ),
       ),
@@ -817,22 +820,28 @@ class _HeroSection extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      alignment: Alignment.centerLeft,
-                      child: _AnimatedWelcomeSequence(
-                        style: TextStyle(
-                          color: textColor,
-                          fontFamily: 'Poppins',
-                          fontWeight: FontWeight.bold,
-                          fontSize: data.sp(22).clamp(18.0, 24.0),
-                          shadows: [
-                            Shadow(
-                              color: Color.fromRGBO(0, 0, 0, shadowOpacity),
-                              blurRadius: 10,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
+                    Visibility(
+                      visible: _kHeroWelcomeSequenceVisible,
+                      maintainState: true,
+                      maintainAnimation: true,
+                      child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: _AnimatedWelcomeSequence(
+                          style: TextStyle(
+                            color: textColor,
+                            fontFamily: 'Poppins',
+                            fontWeight: FontWeight.bold,
+                            fontSize: data.sp(22).clamp(18.0, 24.0),
+                            shadows: [
+                              Shadow(
+                                color:
+                                    Color.fromRGBO(0, 0, 0, shadowOpacity),
+                                blurRadius: 10,
+                                offset: const Offset(0, 4),
+                              ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -874,9 +883,12 @@ class _QuickTabsState extends State<_QuickTabs> {
           aspectRatio: 1,
           child: _TabChip(
             data: data,
+            categoryId: item.id,
             label: item.label,
             svgAsset: item.svgAsset ?? '',
             pngAsset: item.pngAsset,
+            preserveSvgColors: item.preserveSvgColors,
+            tabIconScale: item.tabIconScale,
             selected: _selectedIndex == index,
             onTap: () async {
               setState(() => _selectedIndex = index);
@@ -1079,20 +1091,50 @@ class _AnimatedWelcomeSequenceState extends State<_AnimatedWelcomeSequence>
   }
 }
 
+Widget _tabChipSvg({
+  required String svgAsset,
+  required bool selected,
+  required bool preserveSvgColors,
+}) {
+  if (preserveSvgColors) {
+    return SvgPicture.asset(svgAsset, fit: BoxFit.contain);
+  }
+  return SvgPicture.asset(
+    svgAsset,
+    fit: BoxFit.contain,
+    colorFilter: ColorFilter.mode(
+      selected ? Colors.white : const Color(0xFF4B8F6F),
+      BlendMode.srcIn,
+    ),
+  );
+}
+
+/// Extra scale for Ceilings artwork only (same viewBox as others but less ink in-frame).
+const double _kCeilingsTabIconPaintBoost = 1.14;
+
+/// Doors & Gate artwork is wide/landscape in the viewBox; stretch Y so it matches other tiles.
+const double _kDoorsGateTabIconVerticalStretch = 1.16;
+
 class _TabChip extends StatelessWidget {
   const _TabChip({
     required this.data,
+    required this.categoryId,
     required this.label,
     required this.svgAsset,
     this.pngAsset,
+    this.preserveSvgColors = false,
+    this.tabIconScale = 1.0,
     required this.onTap,
     this.selected = false,
   });
 
   final ResponsivePageData data;
+  final String categoryId;
   final String label;
   final String svgAsset;
   final String? pngAsset;
+  final bool preserveSvgColors;
+  final double tabIconScale;
   final VoidCallback onTap;
   final bool selected;
 
@@ -1101,10 +1143,95 @@ class _TabChip extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final dim = constraints.biggest.shortestSide;
+        // Vertical budget slightly smaller than the tile so icon+gap+label never
+        // exceed the inner box (border / rounding / subpixel layout ≈ 2px).
+        final v = dim - 2;
         final radius = (dim * 0.14).clamp(12.0, 22.0);
-        final iconSide = (dim * 0.48).clamp(34.0, 72.0);
-        final labelGap = (dim * 0.045).clamp(3.0, 10.0);
-        final fontSize = (dim * 0.10).clamp(9.0, 14.0);
+        final baseIconSide = (dim * 0.64).clamp(48.0, 96.0);
+        // Same icon slot for every tile so rows line up; must be >= largest tabIconScale.
+        const maxTabIconScale = 1.22;
+        final labelGap = (dim * 0.028).clamp(2.0, 5.0);
+        final minLabelSlot = (dim * 0.28).clamp(36.0, 56.0);
+        var iconSlotSize = (baseIconSide * maxTabIconScale).clamp(52.0, 118.0);
+        final maxIconSlot = v - labelGap - minLabelSlot;
+        if (iconSlotSize > maxIconSlot) {
+          iconSlotSize = maxIconSlot.clamp(48.0, 118.0);
+        }
+        final labelSlotHeight = v - iconSlotSize - labelGap;
+        final iconDrawSize = (baseIconSide * tabIconScale).clamp(48.0, 118.0);
+        final iconInnerSize = min(iconDrawSize, iconSlotSize);
+        final fontSize = (dim * 0.118).clamp(10.0, 16.0);
+        final ceilingsPaintBoost =
+            categoryId == 'ceilings' ? _kCeilingsTabIconPaintBoost : 1.0;
+        final doorsGateStretchY =
+            categoryId == 'doors_gate' ? _kDoorsGateTabIconVerticalStretch : 1.0;
+        Widget tabIconGraphic() {
+          final raw = pngAsset != null
+              ? Image.asset(
+                  pngAsset!,
+                  fit: BoxFit.contain,
+                  color: preserveSvgColors
+                      ? null
+                      : (selected
+                          ? Colors.white
+                          : const Color(0xFF4B8F6F)),
+                  colorBlendMode: BlendMode.srcIn,
+                  errorBuilder: (context, error, stackTrace) {
+                    return _tabChipSvg(
+                      svgAsset: svgAsset,
+                      selected: selected,
+                      preserveSvgColors: preserveSvgColors,
+                    );
+                  },
+                )
+              : _tabChipSvg(
+                  svgAsset: svgAsset,
+                  selected: selected,
+                  preserveSvgColors: preserveSvgColors,
+                );
+          if (doorsGateStretchY == 1.0) return raw;
+          return Transform(
+            alignment: Alignment.center,
+            transform: Matrix4.diagonal3Values(1.0, doorsGateStretchY, 1.0),
+            child: raw,
+          );
+        }
+
+        final iconStack = SizedBox(
+          width: iconInnerSize,
+          height: iconInnerSize,
+          child: Stack(
+            clipBehavior:
+                categoryId == 'doors_gate' ? Clip.hardEdge : Clip.none,
+            alignment: Alignment.center,
+            children: [
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: Padding(
+                  padding: EdgeInsets.only(bottom: iconInnerSize * 0.04),
+                  child: IgnorePointer(
+                    child: Container(
+                      width: iconInnerSize * 0.32,
+                      height: (iconInnerSize * 0.028).clamp(2.0, 4.0),
+                      decoration: BoxDecoration(
+                        borderRadius: BorderRadius.circular(999),
+                        gradient: const RadialGradient(
+                          center: Alignment(0, -0.5),
+                          radius: 1.15,
+                          colors: [
+                            Color(0x12000000),
+                            Color(0x00000000),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Center(child: tabIconGraphic()),
+            ],
+          ),
+        );
         return Material(
           color: Colors.transparent,
           child: InkWell(
@@ -1133,60 +1260,60 @@ class _TabChip extends StatelessWidget {
                     ),
                 ],
               ),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.start,
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
                   SizedBox(
-                    width: iconSide,
-                    height: iconSide,
-                    child: pngAsset != null
-                        ? Image.asset(
-                            pngAsset!,
-                            fit: BoxFit.contain,
-                            color:
-                                selected ? Colors.white : const Color(0xFF4B8F6F),
-                            colorBlendMode: BlendMode.srcIn,
-                            errorBuilder: (context, error, stackTrace) {
-                              return SvgPicture.asset(
-                                svgAsset,
-                                fit: BoxFit.contain,
-                                colorFilter: ColorFilter.mode(
-                                  selected
-                                      ? Colors.white
-                                      : const Color(0xFF4B8F6F),
-                                  BlendMode.srcIn,
-                                ),
-                              );
-                            },
-                          )
-                        : SvgPicture.asset(
-                            svgAsset,
-                            fit: BoxFit.contain,
-                            colorFilter: ColorFilter.mode(
-                              selected ? Colors.white : const Color(0xFF4B8F6F),
-                              BlendMode.srcIn,
-                            ),
-                          ),
+                    width: dim,
+                    height: iconSlotSize,
+                    child: ClipRect(
+                      child: Center(
+                        child: ceilingsPaintBoost != 1.0
+                            ? Transform.scale(
+                                scale: ceilingsPaintBoost,
+                                alignment: Alignment.center,
+                                child: iconStack,
+                              )
+                            : iconStack,
+                      ),
+                    ),
                   ),
                   SizedBox(height: labelGap),
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: dim * 0.04),
-                    child: Text(
-                      label,
-                      maxLines: 2,
-                      softWrap: true,
-                      overflow: TextOverflow.visible,
-                      style: TextStyle(
-                        color:
-                            selected ? Colors.white : const Color(0xFF202020),
-                        fontSize: fontSize,
-                        fontWeight: FontWeight.w500,
-                        height: 1.1,
+                  SizedBox(
+                    height: labelSlotHeight,
+                    width: dim,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: dim * 0.03),
+                      child: ClipRect(
+                        child: Align(
+                          alignment: Alignment.center,
+                          child: Text(
+                            label,
+                            maxLines: 3,
+                            softWrap: true,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            textHeightBehavior: const TextHeightBehavior(
+                              applyHeightToLastDescent: false,
+                            ),
+                            style: TextStyle(
+                              color: selected
+                                  ? Colors.white
+                                  : const Color(0xFF202020),
+                              fontSize: fontSize,
+                              fontWeight: FontWeight.w400,
+                              height: 1.06,
+                            ),
+                          ),
+                        ),
                       ),
-                      textAlign: TextAlign.center,
                     ),
                   ),
                 ],
+                ),
               ),
             ),
           ),

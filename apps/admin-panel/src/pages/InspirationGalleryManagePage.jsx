@@ -162,7 +162,7 @@ function resolveGalleryFilterTagOptions({
 const INSPIRATION_GALLERY_CATEGORY_FILTERS = [
   { id: "doors_gate", label: "Doors & Gate" },
   { id: "windows", label: "Windows" },
-  { id: "safety_grills", label: "Safety Grills" },
+  { id: "safety_grills", label: "Railings & Grills" },
   { id: "wardrobe_panels", label: "Wardrobe & Panels" },
   { id: "space_designer", label: "Space Designer" },
   { id: "ceilings", label: "Ceilings" },

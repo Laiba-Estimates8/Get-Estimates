@@ -36,7 +36,7 @@ class FabricatorCategoryMap {
   );
   static const safetyGrillsMain = FabricatorCategoryItem(
     id: 'safety_grills',
-    label: 'Safety Grills',
+    label: 'Railings & Grills',
     svgAsset: 'assets/images/fabricator_safety_grills_icon.svg',
   );
   static const wardrobePanelsMain = FabricatorCategoryItem(
@@ -111,7 +111,7 @@ class FabricatorCategoryMap {
     fixedWindow,
   ];
 
-  // Safety Grills sub-categories
+  // Railings & Grills sub-categories
   static const frontElevationItalian = FabricatorCategoryItem(
     id: 'front_italian',
     label: 'Italian',
@@ -207,15 +207,13 @@ class FabricatorCategoryMap {
     };
 
     return {
-      'version': 2,
+      'version': 3,
       'mainCategories': mainCategories.map(mapItem).toList(),
       'subCategories': {
         'doors_gate': doorsAndGateSubCategories.map(mapItem).toList(),
         'windows': windowsSubCategories.map(mapItem).toList(),
-        'safety_grills_front_elevation': safetyGrillsFrontElevation
-            .map(mapItem)
-            .toList(),
-        'safety_grills_styles': safetyGrillsStyles.map(mapItem).toList(),
+        'safety_grills_front_elevation': <Map<String, dynamic>>[],
+        'safety_grills_styles': <Map<String, dynamic>>[],
         'wardrobe_panels': wardrobePanelsSubCategories.map(mapItem).toList(),
         'space_designer': spaceDesignerSubCategories.map(mapItem).toList(),
       },
@@ -266,23 +264,19 @@ class FabricatorCategoryMap {
         },
       },
       'safety_grills': {
-        'frontElevation': safetyGrillsFrontElevation
-            .map((e) => e.label)
-            .toList(),
-        'style': safetyGrillsStyles.map((e) => e.label).toList(),
+        'frontElevation': <String>[],
+        'style': <String>[],
       },
       'main_gate': {
         'entryUnder': 'Doors & Gate',
-        'frontElevation': safetyGrillsFrontElevation
-            .map((e) => e.label)
-            .toList(),
-        'style': safetyGrillsStyles.map((e) => e.label).toList(),
+        'frontElevation': <String>[],
+        'style': <String>[],
       },
       'wardrobe_panels': {
         'subCategories': wardrobePanelsSubCategories
             .map((e) => e.label)
             .toList(),
-        'wardrobeStyles': safetyGrillsStyles.map((e) => e.label).toList(),
+        'wardrobeStyles': <String>[],
         'includeAluminumPanelSelection': true,
       },
       'inspiration_gallery_tags': {
@@ -314,22 +308,18 @@ class FabricatorCategoryMap {
           },
         },
         'safetyGrills': {
-          'frontElevation': safetyGrillsFrontElevation
-              .map((e) => e.label)
-              .toList(),
-          'style': safetyGrillsStyles.map((e) => e.label).toList(),
+          'frontElevation': <String>[],
+          'style': <String>[],
         },
         'mainGate': {
-          'frontElevation': safetyGrillsFrontElevation
-              .map((e) => e.label)
-              .toList(),
-          'style': safetyGrillsStyles.map((e) => e.label).toList(),
+          'frontElevation': <String>[],
+          'style': <String>[],
         },
         'wardrobePanels': {
           'subCategories': wardrobePanelsSubCategories
               .map((e) => e.label)
               .toList(),
-          'styles': safetyGrillsStyles.map((e) => e.label).toList(),
+          'styles': <String>[],
         },
       },
       // Backend-only block for React Admin Panel.
@@ -339,15 +329,15 @@ class FabricatorCategoryMap {
         'version': 1,
         'editableScopes': {
           'windowEstimate': ['upvc', 'aluminum'],
-          'safetyGrills': ['frontElevation', 'style'],
-          'mainGate': ['frontElevation', 'style'],
-          'wardrobePanels': ['subCategories', 'styles'],
+          'safetyGrills': <String>[],
+          'mainGate': <String>[],
+          'wardrobePanels': ['subCategories'],
         },
         'customTags': {
           'windowEstimate': {'upvc': <String>[], 'aluminum': <String>[]},
-          'safetyGrills': {'frontElevation': <String>[], 'style': <String>[]},
-          'mainGate': {'frontElevation': <String>[], 'style': <String>[]},
-          'wardrobePanels': {'subCategories': <String>[], 'styles': <String>[]},
+          'safetyGrills': <String, dynamic>{},
+          'mainGate': <String, dynamic>{},
+          'wardrobePanels': <String, dynamic>{'subCategories': <String>[]},
         },
       },
     };

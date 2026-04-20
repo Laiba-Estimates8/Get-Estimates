@@ -10,6 +10,10 @@ class HomeOwnerCategoryItem {
     this.imageAsset,
     this.flowKind,
     this.flowLabel,
+    /// When true, SVGs are drawn without a theme tint so embedded fills stay visible.
+    this.preserveSvgColors = false,
+    /// Home interface category grid only: scales the icon within the tile (1.0 = default).
+    this.tabIconScale = 1.0,
   });
 
   final String id;
@@ -19,6 +23,8 @@ class HomeOwnerCategoryItem {
   final String? imageAsset;
   final String? flowKind;
   final String? flowLabel;
+  final bool preserveSvgColors;
+  final double tabIconScale;
 }
 
 class HomeOwnerCategoryMap {
@@ -28,34 +34,42 @@ class HomeOwnerCategoryMap {
   static const doorsAndGateMain = HomeOwnerCategoryItem(
     id: 'doors_gate',
     label: 'Doors & Gate',
-    svgAsset: 'assets/images/home_owner_main_gate_icon.svg',
-    pngAsset: 'assets/images/home_owner_main_gate_icon.png',
+    svgAsset: 'assets/images/home_owner_doors_gate_category_icon.svg',
+    pngAsset: null,
+    preserveSvgColors: true,
+    tabIconScale: 1.22,
   );
   static const windowsMain = HomeOwnerCategoryItem(
     id: 'windows',
     label: 'Windows',
     svgAsset: 'assets/images/home_owner_windows_icon.svg',
+    preserveSvgColors: true,
   );
   static const safetyGrillsMain = HomeOwnerCategoryItem(
     id: 'safety_grills',
-    label: 'Safety Grills',
+    label: 'Railings & Grills',
     svgAsset: 'assets/images/home_owner_safety_grills_icon.svg',
+    preserveSvgColors: true,
   );
   static const wardrobePanelsMain = HomeOwnerCategoryItem(
     id: 'wardrobe_panels',
     label: 'Wardrobe & Panels',
     svgAsset: 'assets/images/home_owner_wardrobes_panels_icon.svg',
+    preserveSvgColors: true,
   );
   static const spaceDesignerMain = HomeOwnerCategoryItem(
     id: 'space_designer',
     label: 'Space Designer',
     svgAsset: 'assets/images/home_owner_space_designer_icon.svg',
+    preserveSvgColors: true,
   );
   static const ceilingsMain = HomeOwnerCategoryItem(
     id: 'ceilings',
     label: 'Ceilings',
-    svgAsset:
-        'assets/images/home_owner_space_designer_icon.svg', // using placeholder
+    svgAsset: 'assets/images/home_owner_ceilings_icon.svg',
+    preserveSvgColors: true,
+    // Artwork sits smaller in the viewBox than e.g. Space Designer; match slot max + paint boost in UI.
+    tabIconScale: 1.22,
   );
 
   static const mainCategories = <HomeOwnerCategoryItem>[
@@ -71,24 +85,26 @@ class HomeOwnerCategoryMap {
   static const mainGate = HomeOwnerCategoryItem(
     id: 'main_gate',
     label: 'Main Gate',
-    svgAsset: 'assets/images/home_owner_main_gate_icon.svg',
-    pngAsset: 'assets/images/home_owner_main_gate_icon.png',
+    svgAsset: 'assets/images/home_owner_doors_gate_category_icon.svg',
     flowKind: 'mainGate',
     flowLabel: 'Main Gate',
+    preserveSvgColors: true,
   );
   static const entranceDoor = HomeOwnerCategoryItem(
     id: 'entrance_door',
     label: 'Entrance Door',
-    svgAsset: 'assets/images/home_owner_entrance_door_icon.svg',
+    svgAsset: 'assets/images/home_owner_entrance_door_tile_icon.svg',
     flowKind: 'entranceDoor',
     flowLabel: 'Entrance Door',
+    preserveSvgColors: true,
   );
   static const roomDoor = HomeOwnerCategoryItem(
     id: 'room_door',
     label: 'Room Door',
-    svgAsset: 'assets/images/home_owner_room_door_icon.svg',
+    svgAsset: 'assets/images/home_owner_room_door_tile_icon.svg',
     flowKind: 'roomDoor',
     flowLabel: 'Room Door',
+    preserveSvgColors: true,
   );
 
   static const doorsAndGateSubCategories = <HomeOwnerCategoryItem>[
@@ -120,7 +136,7 @@ class HomeOwnerCategoryMap {
     fixedWindow,
   ];
 
-  // Safety Grills sub-categories
+  // Railings & Grills sub-categories
   static const frontElevationItalian = HomeOwnerCategoryItem(
     id: 'front_italian',
     label: 'Italian',
@@ -292,15 +308,13 @@ class HomeOwnerCategoryMap {
     };
 
     return {
-      'version': 2,
+      'version': 3,
       'mainCategories': mainCategories.map(mapItem).toList(),
       'subCategories': {
         'doors_gate': doorsAndGateSubCategories.map(mapItem).toList(),
         'windows': windowsSubCategories.map(mapItem).toList(),
-        'safety_grills_front_elevation': safetyGrillsFrontElevation
-            .map(mapItem)
-            .toList(),
-        'safety_grills_styles': safetyGrillsStyles.map(mapItem).toList(),
+        'safety_grills_front_elevation': <Map<String, dynamic>>[],
+        'safety_grills_styles': <Map<String, dynamic>>[],
         'wardrobe_panels': wardrobePanelsSubCategories.map(mapItem).toList(),
         'space_designer': spaceDesignerSubCategories.map(mapItem).toList(),
         'ceilings': ceilingsSubCategories.map(mapItem).toList(),
@@ -358,23 +372,19 @@ class HomeOwnerCategoryMap {
         },
       },
       'safety_grills': {
-        'frontElevation': safetyGrillsFrontElevation
-            .map((e) => e.label)
-            .toList(),
-        'style': safetyGrillsStyles.map((e) => e.label).toList(),
+        'frontElevation': <String>[],
+        'style': <String>[],
       },
       'main_gate': {
         'entryUnder': 'Doors & Gate',
-        'frontElevation': safetyGrillsFrontElevation
-            .map((e) => e.label)
-            .toList(),
-        'style': safetyGrillsStyles.map((e) => e.label).toList(),
+        'frontElevation': <String>[],
+        'style': <String>[],
       },
       'wardrobe_panels': {
         'subCategories': wardrobePanelsSubCategories
             .map((e) => e.label)
             .toList(),
-        'wardrobeStyles': safetyGrillsStyles.map((e) => e.label).toList(),
+        'wardrobeStyles': <String>[],
         'includeAluminumPanelSelection': true,
       },
       'inspiration_gallery_tags': {
@@ -412,34 +422,26 @@ class HomeOwnerCategoryMap {
           },
         },
         'safetyGrills': {
-          'frontElevation': safetyGrillsFrontElevation
-              .map((e) => e.label)
-              .toList(),
-          'style': safetyGrillsStyles.map((e) => e.label).toList(),
+          'frontElevation': <String>[],
+          'style': <String>[],
         },
         'mainGate': {
-          'frontElevation': safetyGrillsFrontElevation
-              .map((e) => e.label)
-              .toList(),
-          'style': safetyGrillsStyles.map((e) => e.label).toList(),
+          'frontElevation': <String>[],
+          'style': <String>[],
         },
         'entranceDoor': {
-          'frontElevation': safetyGrillsFrontElevation
-              .map((e) => e.label)
-              .toList(),
-          'style': safetyGrillsStyles.map((e) => e.label).toList(),
+          'frontElevation': <String>[],
+          'style': <String>[],
         },
         'roomDoor': {
-          'frontElevation': safetyGrillsFrontElevation
-              .map((e) => e.label)
-              .toList(),
-          'style': safetyGrillsStyles.map((e) => e.label).toList(),
+          'frontElevation': <String>[],
+          'style': <String>[],
         },
         'wardrobePanels': {
           'subCategories': wardrobePanelsSubCategories
               .map((e) => e.label)
               .toList(),
-          'styles': safetyGrillsStyles.map((e) => e.label).toList(),
+          'styles': <String>[],
         },
       },
       // Backend-only block for React Admin Panel.
@@ -449,19 +451,19 @@ class HomeOwnerCategoryMap {
         'version': 1,
         'editableScopes': {
           'windowEstimate': ['upvc', 'aluminum'],
-          'safetyGrills': ['frontElevation', 'style'],
-          'mainGate': ['frontElevation', 'style'],
-          'entranceDoor': ['frontElevation', 'style'],
-          'roomDoor': ['frontElevation', 'style'],
-          'wardrobePanels': ['subCategories', 'styles'],
+          'safetyGrills': <String>[],
+          'mainGate': <String>[],
+          'entranceDoor': <String>[],
+          'roomDoor': <String>[],
+          'wardrobePanels': ['subCategories'],
         },
         'customTags': {
           'windowEstimate': {'upvc': <String>[], 'aluminum': <String>[]},
-          'safetyGrills': {'frontElevation': <String>[], 'style': <String>[]},
-          'mainGate': {'frontElevation': <String>[], 'style': <String>[]},
-          'entranceDoor': {'frontElevation': <String>[], 'style': <String>[]},
-          'roomDoor': {'frontElevation': <String>[], 'style': <String>[]},
-          'wardrobePanels': {'subCategories': <String>[], 'styles': <String>[]},
+          'safetyGrills': <String, dynamic>{},
+          'mainGate': <String, dynamic>{},
+          'entranceDoor': <String, dynamic>{},
+          'roomDoor': <String, dynamic>{},
+          'wardrobePanels': <String, dynamic>{'subCategories': <String>[]},
         },
       },
     };

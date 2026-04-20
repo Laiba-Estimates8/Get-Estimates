@@ -17,7 +17,7 @@ import 'package:printing/printing.dart';
 class FabricatorSafetyGrillsEstimatePage extends StatefulWidget {
   const FabricatorSafetyGrillsEstimatePage({
     super.key,
-    this.estimateName = 'Safety Grills',
+    this.estimateName = 'Railings & Grills',
     this.lengthText = '0',
     this.heightText = '0',
     this.previewImageAsset,
@@ -160,7 +160,7 @@ class _FabricatorSafetyGrillsEstimatePageState
   }
 
   Widget _buildTopBar(ResponsivePageData data) {
-    final flowLabel = widget.flowLabel ?? 'Safety Grills';
+    final flowLabel = widget.flowLabel ?? 'Railings & Grills';
     return SizedBox(
       height: data.sy(32).clamp(30.0, 36.0),
       child: Row(
@@ -563,7 +563,7 @@ class _FabricatorSafetyGrillsEstimatePageState
   }
 
   Future<void> _saveEstimateToFirebaseAndLocal() async {
-    final flowLabel = widget.flowLabel ?? 'Safety Grills';
+    final flowLabel = widget.flowLabel ?? 'Railings & Grills';
     final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
@@ -630,7 +630,7 @@ class _FabricatorSafetyGrillsEstimatePageState
 
   Future<void> _downloadAndShare() async {
     await _saveEstimateToFirebaseAndLocal();
-    final flowLabel = widget.flowLabel ?? 'Safety Grills';
+    final flowLabel = widget.flowLabel ?? 'Railings & Grills';
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
@@ -675,7 +675,7 @@ class _FabricatorSafetyGrillsEstimatePageState
   Future<void> _postInMarketplace() async {
     await _saveEstimateToFirebaseAndLocal();
 
-    final flowLabel = widget.flowLabel ?? 'Safety Grills';
+    final flowLabel = widget.flowLabel ?? 'Railings & Grills';
     final normalizedFlow = flowLabel.toLowerCase().replaceAll(' ', '-');
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel

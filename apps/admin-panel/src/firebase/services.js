@@ -42,8 +42,8 @@ const TAG_SCOPE_BY_MAIN_CATEGORY = {
 const HOMEOWNER_TAG_SCOPES = [
   { scopePath: ["windowEstimate", "upvc"], label: "Windows (UPVC)" },
   { scopePath: ["windowEstimate", "aluminum"], label: "Windows (Aluminum)" },
-  { scopePath: ["safetyGrills", "frontElevation"], label: "Safety Grills · Front elevation" },
-  { scopePath: ["safetyGrills", "style"], label: "Safety Grills · Style" },
+  { scopePath: ["safetyGrills", "frontElevation"], label: "Railings & Grills · Front elevation" },
+  { scopePath: ["safetyGrills", "style"], label: "Railings & Grills · Style" },
   { scopePath: ["mainGate", "frontElevation"], label: "Main Gate · Front elevation" },
   { scopePath: ["mainGate", "style"], label: "Main Gate · Style" },
   { scopePath: ["entranceDoor", "style"], label: "Entrance Door · Style" },
@@ -2371,7 +2371,7 @@ function _defaultMaterialPricingPayload() {
     lines: [
       { id: "windows.upvc.single", label: "Windows · UPVC · Single glazing (legacy fallback)", pricePerSqft: 2800 },
       { id: "windows.upvc.double", label: "Windows · UPVC · Double glazing (legacy fallback)", pricePerSqft: 3200 },
-      { id: "safety_grills.default", label: "Safety grills", pricePerSqft: 2160 },
+      { id: "safety_grills.default", label: "Railings & Grills", pricePerSqft: 2160 },
       { id: "main_gates.default", label: "Main gates", pricePerSqft: 2160 },
       { id: "wardrobe_panels.aluminum", label: "Wardrobe & aluminum panels", pricePerSqft: 2160 },
     ],

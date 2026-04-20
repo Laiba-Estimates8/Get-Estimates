@@ -70,7 +70,7 @@ String _detailLineFromBidProject(Map<String, dynamic> d) {
     case 'main_gate':
       return 'Main gate';
     case 'safety_grills':
-      return 'Safety grills';
+      return 'Railings & Grills';
     default:
       final s = scope.replaceAll('_', ' ').trim();
       return s.isEmpty ? 'Project' : s;

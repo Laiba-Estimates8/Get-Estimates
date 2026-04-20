@@ -568,7 +568,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                   _SignInInputField(
                                     data: data,
                                     label: 'Password',
-                                    hint: '***********',
+                                    hint: '',
                                     controller: _passwordController,
                                     prefixIcon: null,
                                     prefixSvg: _SignInInputField.passwordSvg,
@@ -577,7 +577,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                         _signInAuthError != null,
                                     obscuringCharacter: '*',
                                     suffixIcon: _obscurePassword
-                                        ? Icons.remove_red_eye_outlined
+                                        ? Icons.visibility_outlined
                                         : Icons.visibility_off_outlined,
                                     onSuffixTap: () {
                                       setState(() {
@@ -945,7 +945,7 @@ class _SignInInputField extends StatelessWidget {
                   ),
                   decoration: InputDecoration(
                     isDense: true,
-                    hintText: hint,
+                    hintText: hint.isEmpty ? null : hint,
                     hintStyle: TextStyle(
                       color: isError
                           ? const Color(0xFFD13E3E).withValues(alpha: 0.85)
@@ -961,10 +961,15 @@ class _SignInInputField extends StatelessWidget {
                   ),
                 ),
               ),
-              if (suffixIcon != null)
-                GestureDetector(
-                  onTap: onSuffixTap,
-                  child: Icon(
+              if (suffixIcon != null && onSuffixTap != null)
+                IconButton(
+                  onPressed: onSuffixTap,
+                  style: IconButton.styleFrom(
+                    padding: EdgeInsets.all(data.sx(8)),
+                    minimumSize: const Size(44, 44),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: Icon(
                     suffixIcon,
                     color: const Color(0xFFA2A8B7),
                     size: data.sy(22).clamp(18.0, 22.0),

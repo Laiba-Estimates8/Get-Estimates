@@ -1,14 +1,16 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/navigation/route_args.dart';
-import 'package:app/data/services/home_owner_category_backend_service.dart';
-import 'package:app/presentation/widgets/firestore_image.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
+import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
+/// Railings & Grills sub-options. Tiles match [HomeOwnerLetsCalculateDoorsGatePage].
 class HomeOwnerSafetyGrillsPage extends StatefulWidget {
   const HomeOwnerSafetyGrillsPage({super.key});
 
@@ -21,132 +23,26 @@ class HomeOwnerSafetyGrillsPage extends StatefulWidget {
 }
 
 class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
-  int? _selectedStyleIndex;
-  bool _isNavigating = false;
+  int _selectedIndex = -1;
 
-  late List<_FrontElevationStyle> _styles;
+  /// Same tile proportions as [HomeOwnerLetsCalculateDoorsGatePage].
+  static const double _buttonDesignWidth = 1200;
+  static const double _buttonDesignHeight = 665;
 
-  bool _didPrecache = false;
-
-  static List<_FrontElevationStyle> _mergeFrontElevations(dynamic raw) {
-    final defaults = HomeOwnerCategoryMap.safetyGrillsFrontElevation;
-    final byId = {for (final e in defaults) e.id: e};
-    if (raw is! List || raw.isEmpty) {
-      return [
-        for (final e in defaults)
-          _FrontElevationStyle(
-            id: e.id,
-            label: e.label,
-            imageAsset: e.imageAsset!,
-          ),
-      ];
-    }
-    final out = <_FrontElevationStyle>[];
-    for (final item in raw) {
-      if (item is! Map) continue;
-      final id = item['id'] as String?;
-      final label = item['label'] as String?;
-      if (id == null || label == null) continue;
-      final def = byId[id];
-      final asset = def?.imageAsset ?? defaults.first.imageAsset!;
-      final resolved = resolveFirestoreImageUri(
-        Map<String, dynamic>.from(item),
-      )?.trim();
-      final urlStr =
-          (resolved != null && resolved.isNotEmpty) ? resolved : null;
-      out.add(
-        _FrontElevationStyle(
-          id: id,
-          label: label,
-          imageAsset: asset,
-          imageUrl: urlStr,
-        ),
-      );
-    }
-    if (out.isEmpty) {
-      return [
-        for (final e in defaults)
-          _FrontElevationStyle(
-            id: e.id,
-            label: e.label,
-            imageAsset: e.imageAsset!,
-          ),
-      ];
-    }
-    return out;
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    _styles = _mergeFrontElevations(null);
-    _loadElevations();
-  }
-
-  Future<void> _loadElevations() async {
-    try {
-      final config = await HomeOwnerCategoryBackendService()
-          .fetchCategoryConfig();
-      final subs = config['subCategories'];
-      final raw = subs is Map ? subs['safety_grills_front_elevation'] : null;
-      final merged = _mergeFrontElevations(raw);
-      if (!mounted) return;
-      setState(() => _styles = merged);
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted) return;
-        for (final s in _styles) {
-          final u = s.imageUrl;
-          if (u != null &&
-              u.isNotEmpty &&
-              !u.trim().startsWith('data:image/')) {
-            precacheImage(
-              NetworkImage(u),
-              context,
-              onError: (Object e, StackTrace? s) {
-                /* ignore failed CDN / offline precache */
-              },
-            );
-          }
-        }
-      });
-    } catch (_) {
-      /* keep bundled defaults */
-    }
-  }
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    if (_didPrecache) return;
-    _didPrecache = true;
-    for (final style in _styles) {
-      precacheImage(AssetImage(style.imageAsset), context);
-    }
-  }
-
-  Widget _buildImageLayer(_FrontElevationStyle style) {
-    final url = style.imageUrl;
-    if (url != null && url.isNotEmpty) {
-      return FirestoreImage(
-        uri: url,
-        fit: BoxFit.cover,
-        width: double.infinity,
-        height: double.infinity,
-        placeholder: Image.asset(
-          style.imageAsset,
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: double.infinity,
-        ),
-      );
-    }
-    return Image.asset(
-      style.imageAsset,
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-    );
-  }
+  static final _items = [
+    _GrillsOptionItem(
+      railingsGrillsLine: 'railings',
+      label: 'Railings',
+      svgAsset: HomeOwnerCategoryMap.safetyGrillsMain.svgAsset!,
+      fallbackIcon: Icons.view_week_outlined,
+    ),
+    _GrillsOptionItem(
+      railingsGrillsLine: 'safety_grills',
+      label: 'Safety Grills',
+      svgAsset: HomeOwnerCategoryMap.safetyGrillsMain.svgAsset!,
+      fallbackIcon: Icons.grid_on_rounded,
+    ),
+  ];
 
   @override
   Widget build(BuildContext context) {
@@ -157,159 +53,63 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
     return ResponsivePage(
       designWidth: HomeOwnerSafetyGrillsPage._designWidth,
       designHeight: HomeOwnerSafetyGrillsPage._designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
+      backgroundColor: HomeOwnerMintSheetColors.mintBackground,
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final footerHeight = data.sy(64).clamp(58.0, 68.0);
-        final increasedCardHeight = data.sy(190).clamp(188.0, 216.0);
-        return Stack(
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(16),
-                data.sy(59),
-                data.sx(16),
-                (isProgressFlow
-                        ? footerHeight
-                        : data.homeOwnerShellNavOverlayHeight(context)) +
-                    data.sy(20),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildTopBar(data),
-                  SizedBox(height: data.sy(27)),
-                  Center(
-                    child: Text(
-                      'Front Elevation Style',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.black,
-                        fontWeight: FontWeight.w600,
-                        fontSize: data.sp(40).clamp(26.0, 40.0),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: data.sy(12)),
-                  Center(
-                    child: Text(
-                      'Choose your home Front  Elevation',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: const Color(0xFF646464),
-                        fontWeight: FontWeight.w500,
-                        fontSize: data.sp(16).clamp(13.0, 16.0),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: data.sy(21)),
-                  ...List.generate(_styles.length, (index) {
-                    final style = _styles[index];
-                    final selected = _selectedStyleIndex == index;
-                    return Padding(
-                      padding: EdgeInsets.only(
-                        bottom: index == _styles.length - 1 ? 0 : data.sy(14),
-                      ),
-                      child: InkWell(
-                        borderRadius: BorderRadius.circular(data.sr(16)),
-                        onTap: () => _onFrontElevationTap(
-                          selectedIndex: index,
-                          selectedStyle: style.label,
-                          args: args,
-                        ),
-                        child: Container(
-                          height: increasedCardHeight,
-                          decoration: BoxDecoration(
-                            borderRadius: BorderRadius.circular(data.sr(16)),
-                            border: selected
-                                ? Border.all(
-                                    color: const Color(0xFFD3D7DC),
-                                    width: 2,
-                                  )
-                                : null,
-                            boxShadow: [
-                              BoxShadow(
-                                color: selected
-                                    ? const Color(0x33000000)
-                                    : const Color(0x22000000),
-                                blurRadius: selected ? 16 : 4,
-                                spreadRadius: selected ? 1 : 0,
-                                offset: const Offset(0, 2),
+            Expanded(
+              child: HomeOwnerMintSheetBody(
+                data: data,
+                sheetHorizontalPadding: 16,
+                sheetTopPadding: 16,
+                sheetBottomPadding: 20,
+                header: HomeOwnerMintMessagesHeaderRow(
+                  data: data,
+                  title: 'Railings & Grills',
+                  onBack: () => Navigator.of(context).pop(),
+                ),
+                sheetChild: LayoutBuilder(
+                  builder: (context, constraints) {
+                    return SingleChildScrollView(
+                      child: ConstrainedBox(
+                        constraints:
+                            BoxConstraints(minHeight: constraints.maxHeight),
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (int i = 0; i < _items.length; i++) ...[
+                              _DoorsGateStyleOptionCard(
+                                data: data,
+                                designWidth: _buttonDesignWidth,
+                                designHeight: _buttonDesignHeight,
+                                item: _items[i],
+                                selected: i == _selectedIndex,
+                                onTap: () => _onChoiceTap(i, args),
                               ),
+                              if (i != _items.length - 1)
+                                SizedBox(height: data.sy(14)),
                             ],
-                          ),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(data.sr(16)),
-                            child: Stack(
-                              fit: StackFit.expand,
-                              children: [
-                                _buildImageLayer(style),
-                                Container(
-                                  decoration: BoxDecoration(
-                                    borderRadius: BorderRadius.circular(
-                                      data.sr(16),
-                                    ),
-                                    gradient: selected
-                                        ? const LinearGradient(
-                                            begin: Alignment.topCenter,
-                                            end: Alignment.bottomCenter,
-                                            colors: [
-                                              Color(0x14000000),
-                                              Color(0x24000000),
-                                            ],
-                                          )
-                                        : null,
-                                  ),
-                                ),
-                                Align(
-                                  alignment: Alignment.bottomLeft,
-                                  child: Padding(
-                                    padding: EdgeInsets.fromLTRB(
-                                      data.sx(10),
-                                      0,
-                                      data.sx(10),
-                                      data.sy(8),
-                                    ),
-                                    child: Text(
-                                      style.label,
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
+                          ],
                         ),
                       ),
                     );
-                  }),
-                ],
+                  },
+                ),
               ),
             ),
             if (isProgressFlow)
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: _buildFooter(data),
-              )
+              _buildFooter(data)
             else
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: HomeOwnerBottomNav(
-                  data: data,
-                  activeTab: HomeOwnerNavTab.home,
-                  disableActiveState: true,
-                  useViewPaddingBottomInset: true,
-                  onTabSelected: (i) =>
-                      HomeOwnerBottomNav.navigateToDashboardTab(context, i),
-                ),
+              HomeOwnerBottomNav(
+                data: data,
+                activeTab: HomeOwnerNavTab.home,
+                disableActiveState: true,
+                useViewPaddingBottomInset: true,
+                onTabSelected: (i) =>
+                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
           ],
         );
@@ -317,132 +117,149 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
     );
   }
 
-  Widget _buildTopBar(ResponsivePageData data) {
-    return SizedBox(
-      height: data.sy(32).clamp(30.0, 36.0),
-      child: Row(
-        children: [
-          InkWell(
-            onTap: () => Navigator.of(context).pop(),
-            borderRadius: BorderRadius.circular(data.sr(10)),
-            child: Container(
-              width: data.sr(27).clamp(24.0, 27.0),
-              height: data.sr(27).clamp(24.0, 27.0),
-              decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFF090909)),
-                borderRadius: BorderRadius.circular(data.sr(10)),
-              ),
-              child: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                size: data.sr(13).clamp(11.0, 13.0),
-                color: const Color(0xFF090909),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Widget _buildFooter(ResponsivePageData data) {
     return HomeOwnerProgressChromeFooter(
       data: data,
-      child: Row(children: [_ProgressStepper(data: data, activeStep: 0)]),
-    );
-  }
-
-  Future<void> _onFrontElevationTap({
-    required int selectedIndex,
-    required String selectedStyle,
-    required Map<String, dynamic> args,
-  }) async {
-    if (_isNavigating) return;
-    setState(() {
-      _selectedStyleIndex = selectedIndex;
-      _isNavigating = true;
-    });
-    await Future<void>.delayed(const Duration(milliseconds: 120));
-    if (!mounted) return;
-    final id = _styles[selectedIndex].id;
-    await Navigator.of(context).pushNamed(
-      AppRouter.homeOwnerSafetyGrillsStyle,
-      arguments: {
-        ...args,
-        'frontElevationStyle': selectedStyle,
-        'safetyGrillsFrontElevationId': id,
-      },
-    );
-    if (!mounted) return;
-    setState(() {
-      _isNavigating = false;
-      _selectedStyleIndex = null;
-    });
-  }
-}
-
-class _FrontElevationStyle {
-  const _FrontElevationStyle({
-    required this.id,
-    required this.label,
-    required this.imageAsset,
-    this.imageUrl,
-  });
-
-  final String id;
-  final String label;
-  final String imageAsset;
-  final String? imageUrl;
-}
-
-class _FooterDot extends StatelessWidget {
-  const _FooterDot({required this.active, required this.data});
-
-  final bool active;
-  final ResponsivePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: data.sr(10),
-      height: data.sr(10),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: active ? const Color(0xFF4C8F70) : const Color(0xFFD9D9D9),
+      child: Row(
+        children: [
+          HomeOwnerWizardProgressStepper(data: data, currentStep: 0),
+        ],
       ),
     );
   }
+
+  Future<void> _onChoiceTap(int index, Map<String, dynamic> args) async {
+    setState(() => _selectedIndex = index);
+    await Future<void>.delayed(const Duration(milliseconds: 120));
+    if (!mounted) return;
+    final choice = _items[index];
+    await Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerInspirationGallery,
+      arguments: <String, dynamic>{
+        ...args,
+        'flowKind': RouteArgs.string(args, 'flowKind') ?? 'safetyGrills',
+        'flowLabel':
+            RouteArgs.string(args, 'flowLabel') ?? 'Railings & Grills',
+        'materialType': RouteArgs.string(args, 'materialType') ?? 'UPVC',
+        'railingsGrillsLine': choice.railingsGrillsLine,
+      },
+    );
+    if (!mounted) return;
+    setState(() => _selectedIndex = -1);
+  }
 }
 
-class _ProgressStepper extends StatelessWidget {
-  const _ProgressStepper({required this.data, required this.activeStep});
+/// Mirrors [HomeOwnerLetsCalculateDoorsGatePage] / [_NeedEstimateItem] (SVG path).
+class _GrillsOptionItem {
+  const _GrillsOptionItem({
+    required this.railingsGrillsLine,
+    required this.label,
+    required this.svgAsset,
+    required this.fallbackIcon,
+  });
+
+  final String railingsGrillsLine;
+  final String label;
+  final String svgAsset;
+  final IconData fallbackIcon;
+}
+
+/// Copied from [HomeOwnerLetsCalculateDoorsGatePage] / [_NeedEstimateCard].
+class _DoorsGateStyleOptionCard extends StatelessWidget {
+  const _DoorsGateStyleOptionCard({
+    required this.data,
+    required this.designWidth,
+    required this.designHeight,
+    required this.item,
+    required this.selected,
+    required this.onTap,
+  });
 
   final ResponsivePageData data;
-  final int activeStep;
+  final double designWidth;
+  final double designHeight;
+  final _GrillsOptionItem item;
+  final bool selected;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: data.sx(117).clamp(110.0, 117.0),
-      child: Row(
-        children: [
-          _FooterDot(active: activeStep >= 0, data: data),
-          Expanded(
-            child: Container(
-              height: 2,
-              margin: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              color: const Color(0xFFD9D9D9),
+    final radius = data.sr(8);
+    return AspectRatio(
+      aspectRatio: designWidth / designHeight,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(radius),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: selected ? null : Colors.white,
+              gradient: selected ? AppColors.primaryGrGradient : null,
+              borderRadius: BorderRadius.circular(radius),
+              border: selected
+                  ? Border.all(color: Colors.white, width: 2)
+                  : Border.all(
+                      color: HomeOwnerMintSheetColors.innerCardBorder,
+                      width: 1,
+                    ),
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: data.sx(16),
+                vertical: data.sy(12),
+              ),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Expanded(
+                    child: Center(
+                      child: LayoutBuilder(
+                        builder: (context, c) {
+                          final side = (c.maxHeight * 0.42)
+                              .clamp(40.0, data.sr(88).clamp(72.0, 96.0));
+                          return SizedBox(
+                            width: side,
+                            height: side,
+                            child: SvgPicture.asset(
+                              item.svgAsset,
+                              fit: BoxFit.contain,
+                              colorFilter: ColorFilter.mode(
+                                selected ? Colors.white : Colors.black,
+                                BlendMode.srcIn,
+                              ),
+                              placeholderBuilder: (context) => Center(
+                                child: Icon(
+                                  item.fallbackIcon,
+                                  color:
+                                      selected ? Colors.white : Colors.black,
+                                  size: side * 0.72,
+                                ),
+                              ),
+                            ),
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  Text(
+                    item.label,
+                    textAlign: TextAlign.center,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w500,
+                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                      color: selected
+                          ? const Color(0xFFE6E6E6)
+                          : const Color(0xFF161A1D),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
-          _FooterDot(active: activeStep >= 1, data: data),
-          Expanded(
-            child: Container(
-              height: 2,
-              margin: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              color: const Color(0xFFD9D9D9),
-            ),
-          ),
-          _FooterDot(active: activeStep >= 2, data: data),
-        ],
+        ),
       ),
     );
   }

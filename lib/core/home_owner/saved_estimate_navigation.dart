@@ -45,7 +45,7 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
     final preview = (doc['previewImageAsset'] ?? '').toString().trim();
     final pid = (doc['productId'] ?? '').toString().trim();
     return {
-      'estimateName': doc['title'] ?? 'Safety Grills',
+      'estimateName': doc['title'] ?? 'Railings & Grills',
       'length': doc['lengthText'] ?? '0',
       'height': doc['heightText'] ?? '0',
       'flowLabel': doc['type'],

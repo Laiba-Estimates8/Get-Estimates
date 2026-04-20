@@ -5,6 +5,7 @@ import 'package:app/data/services/home_owner_category_backend_service.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
+import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
 import 'package:flutter/material.dart';
@@ -134,7 +135,7 @@ class _HomeOwnerSafetyGrillsStylePageState
   Widget build(BuildContext context) {
     final args = RouteArgs.fromContext(context);
     final flowKind = RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
-    final flowLabel = RouteArgs.string(args, 'flowLabel') ?? 'Safety Grills';
+    final flowLabel = RouteArgs.string(args, 'flowLabel') ?? 'Railings & Grills';
     final styleTitle = '$flowLabel Style';
     final styleSubtitle = 'Choose your $flowLabel Style';
     final isProgressFlow = flowKind == 'safetyGrills' || flowKind == 'mainGate';
@@ -437,7 +438,11 @@ class _HomeOwnerSafetyGrillsStylePageState
   Widget _buildFooter(ResponsivePageData data) {
     return HomeOwnerProgressChromeFooter(
       data: data,
-      child: Row(children: [_ProgressStepper(data: data, activeStep: 1)]),
+      child: Row(
+        children: [
+          HomeOwnerWizardProgressStepper(data: data, currentStep: 1),
+        ],
+      ),
     );
   }
 }
@@ -452,62 +457,4 @@ class _SafetyGrillsStyleItem {
   final String id;
   final String label;
   final String? imageUrl;
-}
-
-class _FooterDot extends StatelessWidget {
-  const _FooterDot({required this.active, required this.data});
-
-  final bool active;
-  final ResponsivePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: data.sr(10),
-      height: data.sr(10),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: active ? const Color(0xFF4C8F70) : const Color(0xFFD9D9D9),
-      ),
-    );
-  }
-}
-
-class _ProgressStepper extends StatelessWidget {
-  const _ProgressStepper({required this.data, required this.activeStep});
-
-  final ResponsivePageData data;
-  final int activeStep;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: data.sx(117).clamp(110.0, 117.0),
-      child: Row(
-        children: [
-          _FooterDot(active: activeStep >= 0, data: data),
-          Expanded(
-            child: Container(
-              height: 2,
-              margin: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              color: activeStep >= 1
-                  ? const Color(0xFF4C8F70)
-                  : const Color(0xFFD9D9D9),
-            ),
-          ),
-          _FooterDot(active: activeStep >= 1, data: data),
-          Expanded(
-            child: Container(
-              height: 2,
-              margin: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              color: activeStep >= 2
-                  ? const Color(0xFF4C8F70)
-                  : const Color(0xFFD9D9D9),
-            ),
-          ),
-          _FooterDot(active: activeStep >= 2, data: data),
-        ],
-      ),
-    );
-  }
 }

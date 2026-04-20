@@ -77,7 +77,7 @@ Optional Firestore config: app_config/home_owner_categories
 
 
 ================================================================================
-▼ MAIN CATEGORY: safety_grills  |  Label: "Safety Grills"
+▼ MAIN CATEGORY: safety_grills  |  Label: "Railings & Grills"
 ================================================================================
 
   Subcategories (gallery filter combines both kinds in one list)

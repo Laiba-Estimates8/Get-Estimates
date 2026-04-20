@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
+import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
@@ -232,49 +233,31 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
     return ResponsivePage(
       designWidth: HomeOwnerCeilingsPage._designWidth,
       designHeight: HomeOwnerCeilingsPage._designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
+      backgroundColor: HomeOwnerMintSheetColors.mintBackground,
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        return SingleChildScrollView(
-          padding: EdgeInsets.fromLTRB(
-            data.sx(16),
-            data.sy(48),
-            data.sx(16),
-            data.sy(20),
+        return HomeOwnerMintSheetBody(
+          data: data,
+          sheetBottomPadding: 20,
+          header: HomeOwnerMintMessagesHeaderRow(
+            data: data,
+            title: 'Ceilings',
+            onBack: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+                return;
+              }
+              Navigator.of(context).pushReplacementNamed(
+                AppRouter.homeOwnerInterface,
+              );
+            },
           ),
-          child: Column(
-            children: [
-              _buildTopRow(context, data),
-              SizedBox(height: data.sy(16)),
-              Text(
-                'Ceilings',
-                style: TextStyle(
-                  fontWeight: FontWeight.w600,
-                  fontSize: data.sp(40).clamp(26.0, 40.0),
-                  color: Colors.black,
-                ),
-              ),
-              SizedBox(height: data.sy(4)),
-              Text(
-                'Choose a room to browse ceiling designs',
-                style: TextStyle(
-                  fontWeight: FontWeight.w500,
-                  fontSize: data.sp(16).clamp(13.0, 16.0),
-                  color: const Color(0xFF646464),
-                ),
-              ),
-              SizedBox(height: data.sy(16)),
-              if (_loadingRooms)
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: data.sy(24)),
-                  child: const Center(
-                    child: CircularProgressIndicator(strokeWidth: 2),
-                  ),
+          sheetChild: _loadingRooms
+              ? const Center(
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 )
-              else
-                ListView.separated(
-                  shrinkWrap: true,
-                  physics: const NeverScrollableScrollPhysics(),
+              : ListView.separated(
+                  padding: EdgeInsets.zero,
                   itemCount: _rooms.length,
                   separatorBuilder: (_, _) => SizedBox(height: data.sy(10)),
                   itemBuilder: (context, index) {
@@ -298,50 +281,11 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
                     );
                   },
                 ),
-            ],
-          ),
         );
       },
     );
   }
 
-  Widget _buildTopRow(BuildContext context, ResponsivePageData data) {
-    return Row(
-      children: [
-        InkWell(
-          onTap: () {
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
-              return;
-            }
-            Navigator.of(context).pushReplacementNamed(
-              AppRouter.homeOwnerInterface,
-            );
-          },
-          borderRadius: BorderRadius.circular(data.sr(10)),
-          child: Container(
-            width: data.sr(27).clamp(24.0, 27.0),
-            height: data.sr(27).clamp(24.0, 27.0),
-            decoration: BoxDecoration(
-              border: Border.all(color: Colors.black),
-              borderRadius: BorderRadius.circular(data.sr(10)),
-            ),
-            child: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              size: data.sr(13).clamp(11.0, 13.0),
-              color: Colors.black,
-            ),
-          ),
-        ),
-        const Spacer(),
-        Icon(
-          Icons.help_outline_rounded,
-          size: data.sr(18).clamp(16.0, 18.0),
-          color: const Color(0xFF334155),
-        ),
-      ],
-    );
-  }
 }
 
 class _CeilingRoomCard extends StatelessWidget {
@@ -373,7 +317,10 @@ class _CeilingRoomCard extends StatelessWidget {
           color: selected ? null : Colors.white,
           gradient: selected ? AppColors.primaryGrGradient : null,
           borderRadius: BorderRadius.circular(data.sr(8)),
-          border: Border.all(color: const Color(0xFFF1F5F9), width: 2),
+          border: Border.all(
+            color: HomeOwnerMintSheetColors.innerCardBorder,
+            width: 1,
+          ),
           boxShadow: const [
             BoxShadow(
               color: Color(0x0D000000),

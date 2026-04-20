@@ -41,11 +41,8 @@ class _HomeOwnerInspirationGalleryPageState
   String _routeSpaceRoomId = '';
   String _routeCeilingRoomId = '';
   String _routeWardrobeSubCategoryId = '';
-  String _routeSafetyGrillsFrontElevationId = '';
-  String _routeSafetyGrillsStyleId = '';
-  String _routeSafetyGrillsStyleLabel = '';
-  String _routeMainGateStyle = '';
-  String _routeSelectedStyle = '';
+  /// `railings` | `safety_grills` from [HomeOwnerSafetyGrillsPage].
+  String _routeRailingsGrillsLine = '';
   String _routeWindowTypeId = '';
   String _routeWindowMaterialType = '';
   int _routeWindowPanelCount = 0;
@@ -133,15 +130,8 @@ class _HomeOwnerInspirationGalleryPageState
     _routeCeilingRoomId = RouteArgs.string(args, 'ceilingRoomId') ?? '';
     _routeWardrobeSubCategoryId =
         RouteArgs.string(args, 'wardrobeSubCategoryId') ?? '';
-    _routeSafetyGrillsFrontElevationId =
-        RouteArgs.string(args, 'safetyGrillsFrontElevationId') ?? '';
-    _routeSafetyGrillsStyleId =
-        RouteArgs.string(args, 'safetyGrillsStyleId') ?? '';
-    _routeSafetyGrillsStyleLabel = (args['safetyGrillsStyle'] ?? '')
-        .toString()
-        .trim();
-    _routeMainGateStyle = (args['mainGateStyle'] ?? '').toString().trim();
-    _routeSelectedStyle = (args['selectedStyle'] ?? '').toString().trim();
+    _routeRailingsGrillsLine =
+        RouteArgs.string(args, 'railingsGrillsLine') ?? '';
     _routeWindowTypeId = RouteArgs.string(args, 'windowTypeId') ?? '';
     _routeWindowMaterialType = RouteArgs.string(args, 'materialType') ?? '';
     _routeWindowPanelCount = RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
@@ -165,21 +155,12 @@ class _HomeOwnerInspirationGalleryPageState
       }
     } else if (_routeFlowKind == 'safetyGrills') {
       _filterCategoryId = 'safety_grills';
-      if (_routeSafetyGrillsStyleLabel.isNotEmpty) {
-        _filterSelectedTags.add(_routeSafetyGrillsStyleLabel);
-      }
     } else if (_routeFlowKind == 'mainGate') {
       _filterCategoryId = 'doors_gate';
       _filterSubCategoryId = 'main_gate';
-      if (_routeMainGateStyle.isNotEmpty) {
-        _filterSelectedTags.add(_routeMainGateStyle);
-      }
     } else if (_routeFlowKind == 'entranceDoor' ||
         _routeFlowKind == 'roomDoor') {
       _filterCategoryId = 'doors_gate';
-      if (_routeSelectedStyle.isNotEmpty) {
-        _filterSelectedTags.add(_routeSelectedStyle);
-      }
     } else if (_routeFlowKind == 'aluminumPanel') {
       _filterCategoryId = 'wardrobe_panels';
     } else if (_routeFlowKind == 'kitchenWardrobe' ||
@@ -317,37 +298,6 @@ class _HomeOwnerInspirationGalleryPageState
     return false;
   }
 
-  bool _matchesSafetyGrillsSelection(
-    _GalleryItemData item,
-    String frontElevationId,
-    String styleId,
-    String styleLabel,
-  ) {
-    final hasStyle = styleId.isNotEmpty || styleLabel.isNotEmpty;
-    if (hasStyle) {
-      var styleOk = false;
-      if (styleId.isNotEmpty) {
-        final needle = 'safety_style:$styleId'.toLowerCase();
-        styleOk = item.allTags.any((t) => t.toLowerCase() == needle);
-      }
-      if (!styleOk && styleLabel.isNotEmpty) {
-        final lower = styleLabel.toLowerCase();
-        styleOk = item.allTags.any((t) => t.toLowerCase() == lower);
-      }
-      if (!styleOk) return false;
-    }
-    if (frontElevationId.isNotEmpty) {
-      final feNeedle = 'safety_fe:$frontElevationId'.toLowerCase();
-      final hasAnyFe = item.allTags.any(
-        (t) => t.toLowerCase().startsWith('safety_fe:'),
-      );
-      if (hasAnyFe && !item.allTags.any((t) => t.toLowerCase() == feNeedle)) {
-        return false;
-      }
-    }
-    return true;
-  }
-
   bool _matchesAluminumPanelSelection(
     _GalleryItemData item,
     String wardrobeSubCategoryId,
@@ -356,6 +306,19 @@ class _HomeOwnerInspirationGalleryPageState
         ? 'aluminum_panel'
         : wardrobeSubCategoryId.trim();
     final needle = 'wardrobe_subcat:$id'.toLowerCase();
+    return item.allTags.any((t) => t.toLowerCase() == needle);
+  }
+
+  /// Tags: `railings_line:railings` | `railings_line:safety_grills`.
+  /// If no gallery row uses `railings_line:*`, all [safety_grills] items stay visible.
+  bool _matchesRailingsGrillsLine(_GalleryItemData item) {
+    final line = _routeRailingsGrillsLine.trim().toLowerCase();
+    if (line.isEmpty) return true;
+    final needle = 'railings_line:$line';
+    final hasAny = item.allTags.any(
+      (t) => t.toLowerCase().startsWith('railings_line:'),
+    );
+    if (!hasAny) return true;
     return item.allTags.any((t) => t.toLowerCase() == needle);
   }
 
@@ -553,7 +516,7 @@ class _HomeOwnerInspirationGalleryPageState
     return const [
       _FilterOption(id: 'doors_gate', label: 'Doors & Gates'),
       _FilterOption(id: 'windows', label: 'Windows'),
-      _FilterOption(id: 'safety_grills', label: 'Safety Grills'),
+      _FilterOption(id: 'safety_grills', label: 'Railings & Grills'),
       _FilterOption(id: 'wardrobe_panels', label: 'Wardrobe & Panels'),
       _FilterOption(id: 'space_designer', label: 'Space Designer'),
       _FilterOption(id: 'ceilings', label: 'Ceilings'),
@@ -575,16 +538,7 @@ class _HomeOwnerInspirationGalleryPageState
           _FilterOption(id: 'fixed_window', label: 'Fixed'),
         ];
       case 'safety_grills':
-        return const [
-          _FilterOption(id: 'front_italian', label: 'Italian'),
-          _FilterOption(id: 'front_spanish', label: 'Spanish'),
-          _FilterOption(id: 'front_victorian', label: 'Victorian'),
-          _FilterOption(id: 'front_straight', label: 'Straight'),
-          _FilterOption(id: 'style_modern', label: 'Modern'),
-          _FilterOption(id: 'style_traditional', label: 'Traditional'),
-          _FilterOption(id: 'style_classic', label: 'Classic'),
-          _FilterOption(id: 'style_luxury', label: 'Luxury'),
-        ];
+        return const [];
       case 'wardrobe_panels':
         return const [
           _FilterOption(id: 'kitchen_wardrobe', label: 'Kitchen Wardrobe'),
@@ -649,8 +603,7 @@ class _HomeOwnerInspirationGalleryPageState
     } else if (_routeFlowKind == 'windowEstimate' &&
         categoryIds.contains('windows')) {
       categoryId = 'windows';
-    } else if ((_routeFlowKind == 'safetyGrills' ||
-            _routeFlowKind == 'mainGate') &&
+    } else if (_routeFlowKind == 'safetyGrills' &&
         categoryIds.contains('safety_grills')) {
       categoryId = 'safety_grills';
     } else if ((_routeFlowKind == 'aluminumPanel' ||
@@ -675,10 +628,6 @@ class _HomeOwnerInspirationGalleryPageState
 
     if (_routeFlowLabel.isNotEmpty && availableTags.contains(_routeFlowLabel)) {
       tags.add(_routeFlowLabel);
-    }
-    if (_routeSafetyGrillsStyleLabel.isNotEmpty &&
-        availableTags.contains(_routeSafetyGrillsStyleLabel)) {
-      tags.add(_routeSafetyGrillsStyleLabel);
     }
     if (_routeWindowMaterialType.isNotEmpty) {
       final mat = _routeWindowMaterialType.trim();
@@ -761,11 +710,6 @@ class _HomeOwnerInspirationGalleryPageState
           _routeFlowKind == 'clothingWardrobe';
       final isSafetyGrillsRoute = _routeFlowKind == 'safetyGrills';
       final isMainGateRoute = _routeFlowKind == 'mainGate';
-      final scopedSafety =
-          isSafetyGrillsRoute &&
-          (_routeSafetyGrillsStyleId.isNotEmpty ||
-              _routeSafetyGrillsStyleLabel.isNotEmpty ||
-              _routeSafetyGrillsFrontElevationId.isNotEmpty);
       final scopedWindow =
           _routeFlowKind == 'windowEstimate' || _routeWindowEstimatesPresent;
       final isAluminumPanelRoute = _routeFlowKind == 'aluminumPanel';
@@ -806,15 +750,12 @@ class _HomeOwnerInspirationGalleryPageState
                   ),
                 )
                 .toList()
-          : scopedSafety
+          : isSafetyGrillsRoute
           ? mapped
                 .where(
-                  (item) => _matchesSafetyGrillsSelection(
-                    item,
-                    _routeSafetyGrillsFrontElevationId,
-                    _routeSafetyGrillsStyleId,
-                    _routeSafetyGrillsStyleLabel,
-                  ),
+                  (item) =>
+                      item.categoryId == 'safety_grills' &&
+                      _matchesRailingsGrillsLine(item),
                 )
                 .toList()
           : isMainGateRoute
@@ -871,13 +812,8 @@ class _HomeOwnerInspirationGalleryPageState
         } else {
           nextFilter = 'All';
         }
-      } else if (scopedSafety) {
-        if (_routeSafetyGrillsStyleLabel.isNotEmpty &&
-            tagSet.contains(_routeSafetyGrillsStyleLabel)) {
-          nextFilter = _routeSafetyGrillsStyleLabel;
-        } else {
-          nextFilter = 'All';
-        }
+      } else if (isSafetyGrillsRoute) {
+        nextFilter = 'All';
       } else if (scopedWindow || scopedAluminum) {
         nextFilter = 'All';
       } else if (nextFilter != 'All' && !tagSet.contains(nextFilter)) {
@@ -1196,29 +1132,16 @@ class _HomeOwnerInspirationGalleryPageState
   Widget build(BuildContext context) {
     final args = RouteArgs.fromContext(context);
     final windowEstimates = args['windowEstimates'];
-    final safetyGrillsStyle = args['safetyGrillsStyle'];
-    final mainGateStyle = args['mainGateStyle'];
-    final selectedStyle = args['selectedStyle'];
     final flowKind = RouteArgs.string(args, 'flowKind');
     final flowLabel = RouteArgs.string(args, 'flowLabel') ?? '';
     final spaceRoomId = RouteArgs.string(args, 'spaceRoomId') ?? '';
     final ceilingRoomIdArg = RouteArgs.string(args, 'ceilingRoomId') ?? '';
     final wardrobeSubCategoryId =
         RouteArgs.string(args, 'wardrobeSubCategoryId') ?? '';
-    final safetyGrillsStyleStr = (safetyGrillsStyle ?? '').toString().trim();
-    final safetyGrillsStyleIdArg =
-        RouteArgs.string(args, 'safetyGrillsStyleId') ?? '';
-    final safetyGrillsFrontElevationIdArg =
-        RouteArgs.string(args, 'safetyGrillsFrontElevationId') ?? '';
-    final isSafetyGrillsFlow =
-        flowKind == 'safetyGrills' ||
-        (flowKind == null && safetyGrillsStyle != null);
-    final isMainGateFlow =
-        flowKind == 'mainGate' || (flowKind == null && mainGateStyle != null);
+    final isSafetyGrillsFlow = flowKind == 'safetyGrills';
+    final isMainGateFlow = flowKind == 'mainGate';
     /// Home → Inspiration Gallery (no estimate flow): product details are browse-only.
     final isDirectFromHomeGallery = flowKind == null &&
-        mainGateStyle == null &&
-        safetyGrillsStyle == null &&
         windowEstimates == null &&
         wardrobeSubCategoryId.isEmpty &&
         spaceRoomId.isEmpty &&
@@ -1285,18 +1208,12 @@ class _HomeOwnerInspirationGalleryPageState
                 ),
               )
               .toList()
-        : isSafetyGrillsFlow &&
-              (safetyGrillsStyleIdArg.isNotEmpty ||
-                  safetyGrillsStyleStr.isNotEmpty ||
-                  safetyGrillsFrontElevationIdArg.isNotEmpty)
+        : isSafetyGrillsFlow
         ? _items
               .where(
-                (item) => _matchesSafetyGrillsSelection(
-                  item,
-                  safetyGrillsFrontElevationIdArg,
-                  safetyGrillsStyleIdArg,
-                  safetyGrillsStyleStr,
-                ),
+                (item) =>
+                    item.categoryId == 'safety_grills' &&
+                    _matchesRailingsGrillsLine(item),
               )
               .toList()
         : isMainGateFlow
@@ -1600,19 +1517,19 @@ class _HomeOwnerInspirationGalleryPageState
                                     'materialType': materialType,
                                     'isSafetyGrillsFlow': isSafetyGrillsFlow,
                                     'isMainGateFlow': isMainGateFlow,
-                                    'safetyGrillsStyle': safetyGrillsStyle,
-                                    'mainGateStyle': mainGateStyle,
-                                    'selectedStyle': selectedStyle,
                                     'flowKind': flowKind,
                                     'flowLabel': flowLabel,
+                                    'railingsGrillsLine':
+                                        RouteArgs.string(args, 'railingsGrillsLine'),
+                                    'safetyGrillsFrontElevationId':
+                                        RouteArgs.string(
+                                          args,
+                                          'safetyGrillsFrontElevationId',
+                                        ),
                                     'spaceRoomId': spaceRoomId,
                                     'ceilingRoomId': ceilingRoomIdArg,
                                     'wardrobeSubCategoryId':
                                         wardrobeSubCategoryId,
-                                    'safetyGrillsStyleId':
-                                        safetyGrillsStyleIdArg,
-                                    'safetyGrillsFrontElevationId':
-                                        safetyGrillsFrontElevationIdArg,
                                     'windowTypeId': windowTypeIdArg,
                                     'windowPanelCount': windowPanelCountArg,
                                     'hideProductActions': hideProductActions,
@@ -1674,19 +1591,19 @@ class _HomeOwnerInspirationGalleryPageState
                                     'materialType': materialType,
                                     'isSafetyGrillsFlow': isSafetyGrillsFlow,
                                     'isMainGateFlow': isMainGateFlow,
-                                    'safetyGrillsStyle': safetyGrillsStyle,
-                                    'mainGateStyle': mainGateStyle,
-                                    'selectedStyle': selectedStyle,
                                     'flowKind': flowKind,
                                     'flowLabel': flowLabel,
+                                    'railingsGrillsLine':
+                                        RouteArgs.string(args, 'railingsGrillsLine'),
+                                    'safetyGrillsFrontElevationId':
+                                        RouteArgs.string(
+                                          args,
+                                          'safetyGrillsFrontElevationId',
+                                        ),
                                     'spaceRoomId': spaceRoomId,
                                     'ceilingRoomId': ceilingRoomIdArg,
                                     'wardrobeSubCategoryId':
                                         wardrobeSubCategoryId,
-                                    'safetyGrillsStyleId':
-                                        safetyGrillsStyleIdArg,
-                                    'safetyGrillsFrontElevationId':
-                                        safetyGrillsFrontElevationIdArg,
                                     'windowTypeId': windowTypeIdArg,
                                     'windowPanelCount': windowPanelCountArg,
                                     'hideProductActions': hideProductActions,

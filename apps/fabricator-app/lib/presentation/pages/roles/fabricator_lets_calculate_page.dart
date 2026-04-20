@@ -30,7 +30,7 @@ class _FabricatorLetsCalculatePageState
       svgAsset: 'assets/images/fabricator_windows_icon.svg',
     ),
     _NeedEstimateItem(
-      label: 'Safety Grills',
+      label: 'Railings & Grills',
       svgAsset: 'assets/images/fabricator_safety_grills_icon.svg',
     ),
     _NeedEstimateItem(

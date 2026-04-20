@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -22,24 +23,33 @@ class _HomeOwnerLetsCalculatePageState
   static const _items = [
     _NeedEstimateItem(
       label: 'Doors & Gate',
-      svgAsset: 'assets/images/home_owner_main_gate_icon.svg',
-      pngAsset: 'assets/images/home_owner_main_gate_icon.png',
+      svgAsset: 'assets/images/home_owner_doors_gate_category_icon.svg',
+      preserveSvgColors: true,
     ),
     _NeedEstimateItem(
       label: 'Windows',
       svgAsset: 'assets/images/home_owner_windows_icon.svg',
+      preserveSvgColors: true,
     ),
     _NeedEstimateItem(
-      label: 'Safety Grills',
+      label: 'Railings & Grills',
       svgAsset: 'assets/images/home_owner_safety_grills_icon.svg',
+      preserveSvgColors: true,
     ),
     _NeedEstimateItem(
       label: 'Wardrobes & Panels',
       svgAsset: 'assets/images/home_owner_wardrobes_panels_icon.svg',
+      preserveSvgColors: true,
     ),
     _NeedEstimateItem(
       label: 'Space Designer',
       svgAsset: 'assets/images/home_owner_space_designer_icon.svg',
+      preserveSvgColors: true,
+    ),
+    _NeedEstimateItem(
+      label: 'Ceilings',
+      svgAsset: 'assets/images/home_owner_ceilings_icon.svg',
+      preserveSvgColors: true,
     ),
   ];
 
@@ -48,94 +58,64 @@ class _HomeOwnerLetsCalculatePageState
     return ResponsivePage(
       designWidth: HomeOwnerLetsCalculatePage._designWidth,
       designHeight: HomeOwnerLetsCalculatePage._designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
+      backgroundColor: HomeOwnerMintSheetColors.mintBackground,
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        return Stack(
-          children: [
-            SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(0, 0, 0, data.sy(24)),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: data.sx(24)),
-                child: Column(
-                  children: [
-                    SizedBox(height: data.sy(59)),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: InkWell(
-                        onTap: () => Navigator.of(context).maybePop(),
-                        borderRadius: BorderRadius.circular(data.sr(10)),
-                        child: Container(
-                          width: data.sr(27).clamp(24.0, 27.0),
-                          height: data.sr(27).clamp(24.0, 27.0),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.black),
-                            borderRadius: BorderRadius.circular(data.sr(10)),
-                          ),
-                          child: Icon(
-                            Icons.arrow_back_ios_new_rounded,
-                            size: data.sr(13).clamp(11.0, 13.0),
-                            color: Colors.black,
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: data.sy(22)),
-                    Text(
-                      "Let's Calculate",
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: data.sp(40).clamp(26.0, 40.0),
-                        color: Colors.black,
-                      ),
-                    ),
-                    SizedBox(height: data.sy(8)),
-                    Text(
-                      'What You Need To Estimate',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w500,
-                        fontSize: data.sp(16).clamp(13.0, 16.0),
-                        color: const Color(0xFF646464),
-                      ),
-                    ),
-                    SizedBox(height: data.sy(24)),
-                    for (int i = 0; i < _items.length; i++) ...[
-                      _NeedEstimateCard(
-                        data: data,
-                        item: _items[i],
-                        selected: i == _selectedIndex,
-                        onTap: () {
-                          setState(() => _selectedIndex = i);
-                          if (i == 0) {
-                            Navigator.of(context).pushNamed(
-                              AppRouter.homeOwnerLetsCalculateDoorsGate,
-                            );
-                          } else if (i == 1) {
-                            Navigator.of(
-                              context,
-                            ).pushNamed(AppRouter.homeOwnerWindowEstimate);
-                          } else if (i == 2) {
-                            Navigator.of(
-                              context,
-                            ).pushNamed(AppRouter.homeOwnerSafetyGrills);
-                          } else if (i == 3) {
-                            Navigator.of(
-                              context,
-                            ).pushNamed(AppRouter.homeOwnerWardrobePanels);
-                          } else if (i == 4) {
-                            Navigator.of(
-                              context,
-                            ).pushNamed(AppRouter.homeOwnerSpaceDesigner);
-                          }
-                        },
-                      ),
-                      if (i != _items.length - 1) SizedBox(height: data.sy(16)),
-                    ],
-                  ],
-                ),
-              ),
+        return HomeOwnerMintSheetBody(
+          data: data,
+          sheetBottomPadding: 24,
+          header: HomeOwnerMintMessagesHeaderRow(
+            data: data,
+            title: "Let's Calculate",
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+          sheetChild: SingleChildScrollView(
+            child: Column(
+              children: [
+                for (int i = 0; i < _items.length; i++) ...[
+                  _NeedEstimateCard(
+                    data: data,
+                    item: _items[i],
+                    selected: i == _selectedIndex,
+                    onTap: () {
+                      setState(() => _selectedIndex = i);
+                      if (i == 0) {
+                        Navigator.of(context).pushNamed(
+                          AppRouter.homeOwnerLetsCalculateDoorsGate,
+                        );
+                      } else if (i == 1) {
+                        Navigator.of(
+                          context,
+                        ).pushNamed(AppRouter.homeOwnerWindowEstimate);
+                      } else if (i == 2) {
+                        Navigator.of(context).pushNamed(
+                          AppRouter.homeOwnerSafetyGrills,
+                          arguments: const {
+                            'flowKind': 'safetyGrills',
+                            'flowLabel': 'Railings & Grills',
+                            'materialType': 'UPVC',
+                          },
+                        );
+                      } else if (i == 3) {
+                        Navigator.of(
+                          context,
+                        ).pushNamed(AppRouter.homeOwnerWardrobePanels);
+                      } else if (i == 4) {
+                        Navigator.of(
+                          context,
+                        ).pushNamed(AppRouter.homeOwnerSpaceDesigner);
+                      } else if (i == 5) {
+                        Navigator.of(
+                          context,
+                        ).pushNamed(AppRouter.homeOwnerCeilings);
+                      }
+                    },
+                  ),
+                  if (i != _items.length - 1) SizedBox(height: data.sy(16)),
+                ],
+              ],
             ),
-          ],
+          ),
         );
       },
     );
@@ -174,7 +154,10 @@ class _NeedEstimateCard extends StatelessWidget {
               borderRadius: BorderRadius.circular(data.sr(8)),
               border: selected
                   ? Border.all(color: Colors.white, width: 2)
-                  : null,
+                  : Border.all(
+                      color: HomeOwnerMintSheetColors.innerCardBorder,
+                      width: 1,
+                    ),
             ),
             child: Column(
               children: [
@@ -184,22 +167,10 @@ class _NeedEstimateCard extends StatelessWidget {
                     child: SizedBox(
                       width: data.sr(48).clamp(42.0, 48.0),
                       height: data.sr(48).clamp(42.0, 48.0),
-                      child: item.pngAsset != null
-                          ? Image.asset(
-                              item.pngAsset!,
+                      child: item.preserveSvgColors
+                          ? SvgPicture.asset(
+                              item.svgAsset,
                               fit: BoxFit.contain,
-                              color: selected ? Colors.white : Colors.black,
-                              colorBlendMode: BlendMode.srcIn,
-                              errorBuilder: (context, error, stackTrace) {
-                                return SvgPicture.asset(
-                                  item.svgAsset,
-                                  fit: BoxFit.contain,
-                                  colorFilter: ColorFilter.mode(
-                                    selected ? Colors.white : Colors.black,
-                                    BlendMode.srcIn,
-                                  ),
-                                );
-                              },
                             )
                           : SvgPicture.asset(
                               item.svgAsset,
@@ -237,10 +208,10 @@ class _NeedEstimateItem {
   const _NeedEstimateItem({
     required this.label,
     required this.svgAsset,
-    this.pngAsset,
+    this.preserveSvgColors = false,
   });
 
   final String label;
   final String svgAsset;
-  final String? pngAsset;
+  final bool preserveSvgColors;
 }

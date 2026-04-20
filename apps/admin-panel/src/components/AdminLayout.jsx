@@ -407,7 +407,7 @@ const mainNav = [
   { to: "/", label: "Dashboard", iconType: "home" },
   { to: "/homeowner/doors_gate", label: "Doors & Gate", iconImg: mainGateIconPng },
   { to: "/homeowner/windows", label: "Windows", iconSvg: windowsIconSvg },
-  { to: "/homeowner/safety_grills", label: "Safety Grills", iconSvg: safetyGrillsIconSvg },
+  { to: "/homeowner/safety_grills", label: "Railings & Grills", iconSvg: safetyGrillsIconSvg },
   { to: "/homeowner/wardrobe_panels", label: "Wardrobe & Panels", iconSvg: wardrobePanelsIconSvg },
   { to: "/homeowner/space_designer", label: "Space Designer", iconSvg: spaceDesignerIconSvg },
   { to: "/homeowner/ceilings", label: "Ceilings", iconSvg: spaceDesignerIconSvg },

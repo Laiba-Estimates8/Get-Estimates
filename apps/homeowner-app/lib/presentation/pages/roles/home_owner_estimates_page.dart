@@ -46,7 +46,7 @@ Map<String, dynamic> _savedEstimateEntryToDetailDoc(SavedEstimateEntry e) {
   }
   return {
     'title': e.title,
-    'type': e.flowLabel ?? 'Safety Grills',
+    'type': e.flowLabel ?? 'Railings & Grills',
     'lengthText': e.lengthText ?? '0',
     'heightText': e.heightText ?? '0',
     'designId': e.designId,

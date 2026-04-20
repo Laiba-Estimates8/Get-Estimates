@@ -21,7 +21,7 @@ import 'package:printing/printing.dart';
 class HomeOwnerSafetyGrillsEstimatePage extends StatefulWidget {
   const HomeOwnerSafetyGrillsEstimatePage({
     super.key,
-    this.estimateName = 'Safety Grills',
+    this.estimateName = 'Railings & Grills',
     this.lengthText = '0',
     this.heightText = '0',
     this.previewImageAsset,
@@ -76,7 +76,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
   String _computePersistedDesignId() {
     final preset = widget.estimateDesignId?.trim() ?? '';
     if (preset.isNotEmpty) return preset;
-    final flow = widget.flowLabel ?? 'Safety Grills';
+    final flow = widget.flowLabel ?? 'Railings & Grills';
     final normalizedFlow = flow.toLowerCase().replaceAll(' ', '-');
     final sid =
         widget.estimateSessionId ?? DateTime.now().millisecondsSinceEpoch;
@@ -200,7 +200,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
   }
 
   Widget _buildTopBar(ResponsivePageData data) {
-    final flowLabel = widget.flowLabel ?? 'Safety Grills';
+    final flowLabel = widget.flowLabel ?? 'Railings & Grills';
     return SizedBox(
       height: data.sy(32).clamp(30.0, 36.0),
       child: Row(
@@ -615,7 +615,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
 
   Future<bool> _saveEstimateToFirebaseAndLocal() async {
     if (!_rateReady) return false;
-    final flowLabel = widget.flowLabel ?? 'Safety Grills';
+    final flowLabel = widget.flowLabel ?? 'Railings & Grills';
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
@@ -723,7 +723,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
   Future<void> _downloadAndShare() async {
     if (!_ensureRateReadyForActions()) return;
     await _saveEstimateToFirebaseAndLocal();
-    final flowLabel = widget.flowLabel ?? 'Safety Grills';
+    final flowLabel = widget.flowLabel ?? 'Railings & Grills';
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
@@ -770,7 +770,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     if (!_ensureRateReadyForActions()) return;
     await _saveEstimateToFirebaseAndLocal();
 
-    final flowLabel = widget.flowLabel ?? 'Safety Grills';
+    final flowLabel = widget.flowLabel ?? 'Railings & Grills';
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
@@ -797,7 +797,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
       SavedProjectsStore.instance.saveProject(
         designId: _designId,
         title: title,
-        windowsText: 'Safety grills',
+        windowsText: 'Railings & Grills',
       );
       final user = FirebaseAuth.instance.currentUser;
       if (user != null) {

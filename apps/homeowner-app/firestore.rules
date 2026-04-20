@@ -119,6 +119,13 @@ service cloud.firestore {
       allow update, delete: if isAdminOrSupport();
     }
 
+    // Office suite: vetting per-category PKR rates.
+    match /system_settings/{docId} {
+      allow read: if isSignedIn();
+      allow create, update: if isSignedIn() && isAdminOrSupport();
+      allow delete: if isSignedIn() && isAdminOrSupport();
+    }
+
     // Default deny for any future collection until rules are defined.
     match /{document=**} {
       allow read, write: if false;

@@ -31,7 +31,7 @@ import straightElevationImg from "../../../../assets/images/front_elevation_stra
 const CATEGORY_CONFIG = {
   doors_gate: { label: "Doors & Gate", scopeRoots: ["mainGate"] },
   windows: { label: "Windows", scopeRoots: ["windowEstimate"] },
-  safety_grills: { label: "Safety Grills", scopeRoots: ["safetyGrills"] },
+  safety_grills: { label: "Railings & Grills", scopeRoots: ["safetyGrills"] },
   wardrobe_panels: { label: "Wardrobe & Panels", scopeRoots: ["wardrobePanels"] },
   space_designer: { label: "Space Designer", scopeRoots: [] },
   ceilings: { label: "Ceilings", scopeRoots: [] },
@@ -772,7 +772,7 @@ function HomeownerCategoryModulePage() {
   }, [data]);
 
   const wardrobeStyles = useMemo(() => {
-    // Homeowner app reuses the Safety Grills Style screen for Wardrobe flows,
+    // Homeowner app reuses the Railings & Grills Style screen for Wardrobe flows,
     // so wardrobe styles must come from `safety_grills_styles`.
     const raw = data?.subCategoriesByMain?.safety_grills_styles ?? [];
     return raw.map((item) => ({
@@ -2223,7 +2223,7 @@ function HomeownerCategoryModulePage() {
                     <div className="gate-style-section">
                       <div className="row-spread">
                         <div>
-                          <h3 className="gate-style-title">Safety Grill Style</h3>
+                          <h3 className="gate-style-title">Railings & Grills Style</h3>
                           <p className="muted">Choose your style</p>
                         </div>
                         <div className="row-inline">
@@ -2444,7 +2444,7 @@ function HomeownerCategoryModulePage() {
                                 type="text"
                                 value={productTitle}
                                 onChange={(e) => setProductTitle(e.target.value)}
-                                placeholder="e.g. Premium safety grill design"
+                                placeholder="e.g. Premium Railings & Grills design"
                               />
                             </div>
 

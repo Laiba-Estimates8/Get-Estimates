@@ -1,9 +1,51 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+
+/// Illustrator background for Main Gate / Entrance Door / Room Door tiles (inlined fills).
+const String _kDoorsGateOptionTileBackgroundSvg =
+    'assets/images/home_owner_doors_gate_option_tile_background.svg';
+
+Widget _doorsGateTileSvg({
+  required String asset,
+  required double side,
+  required bool selected,
+  required bool preserveSvgColors,
+  required IconData fallbackIcon,
+}) {
+  if (preserveSvgColors) {
+    return SvgPicture.asset(
+      asset,
+      fit: BoxFit.contain,
+      placeholderBuilder: (context) => Center(
+        child: Icon(
+          fallbackIcon,
+          color: Colors.white.withValues(alpha: 0.85),
+          size: side * 0.45,
+        ),
+      ),
+    );
+  }
+  return SvgPicture.asset(
+    asset,
+    fit: BoxFit.contain,
+    colorFilter: ColorFilter.mode(
+      selected ? Colors.white : Colors.black,
+      BlendMode.srcIn,
+    ),
+    placeholderBuilder: (context) => Center(
+      child: Icon(
+        fallbackIcon,
+        color: selected ? Colors.white : Colors.black,
+        size: side * 0.72,
+      ),
+    ),
+  );
+}
 
 class HomeOwnerLetsCalculateDoorsGatePage extends StatefulWidget {
   const HomeOwnerLetsCalculateDoorsGatePage({super.key});
@@ -20,11 +62,16 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
     extends State<HomeOwnerLetsCalculateDoorsGatePage> {
   int _selectedIndex = -1;
 
+  /// Design reference size for each option tile (width × height).
+  static const double _buttonDesignWidth = 1200;
+  static const double _buttonDesignHeight = 665;
+
   static final _items = [
     _NeedEstimateItem(
       label: HomeOwnerCategoryMap.mainGate.label,
       svgAsset: HomeOwnerCategoryMap.mainGate.svgAsset!,
       pngAsset: HomeOwnerCategoryMap.mainGate.pngAsset,
+      preserveSvgColors: HomeOwnerCategoryMap.mainGate.preserveSvgColors,
       fallbackIcon: Icons.garage_outlined,
       useFallbackOnly: false,
       disableSvgFallback: false,
@@ -32,11 +79,15 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
     _NeedEstimateItem(
       label: HomeOwnerCategoryMap.entranceDoor.label,
       svgAsset: HomeOwnerCategoryMap.entranceDoor.svgAsset!,
+      pngAsset: HomeOwnerCategoryMap.entranceDoor.pngAsset,
+      preserveSvgColors: HomeOwnerCategoryMap.entranceDoor.preserveSvgColors,
       fallbackIcon: Icons.door_front_door_outlined,
     ),
     _NeedEstimateItem(
       label: HomeOwnerCategoryMap.roomDoor.label,
       svgAsset: HomeOwnerCategoryMap.roomDoor.svgAsset!,
+      pngAsset: HomeOwnerCategoryMap.roomDoor.pngAsset,
+      preserveSvgColors: HomeOwnerCategoryMap.roomDoor.preserveSvgColors,
       fallbackIcon: Icons.meeting_room_outlined,
     ),
   ];
@@ -46,103 +97,82 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
     return ResponsivePage(
       designWidth: HomeOwnerLetsCalculateDoorsGatePage._designWidth,
       designHeight: HomeOwnerLetsCalculateDoorsGatePage._designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
+      backgroundColor: HomeOwnerMintSheetColors.mintBackground,
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        return Stack(
-          children: [
-            SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(0, 0, 0, data.sy(24)),
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: data.sx(24)),
-                child: Column(
-                  children: [
-                    SizedBox(height: data.sy(59)),
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: InkWell(
-                        onTap: () => Navigator.of(context).maybePop(),
-                        borderRadius: BorderRadius.circular(data.sr(10)),
-                        child: Container(
-                          width: data.sr(27).clamp(24.0, 27.0),
-                          height: data.sr(27).clamp(24.0, 27.0),
-                          decoration: BoxDecoration(
-                            border: Border.all(color: Colors.black),
-                            borderRadius: BorderRadius.circular(data.sr(10)),
-                          ),
-                          child: Icon(
-                            Icons.arrow_back_ios_new_rounded,
-                            size: data.sr(13).clamp(11.0, 13.0),
-                            color: Colors.black,
-                          ),
+        return HomeOwnerMintSheetBody(
+          data: data,
+          // Match inspiration gallery mint sheet inset.
+          sheetHorizontalPadding: 16,
+          sheetTopPadding: 16,
+          sheetBottomPadding: 20,
+          header: HomeOwnerMintMessagesHeaderRow(
+            data: data,
+            title: 'Doors & Gate',
+            onBack: () => Navigator.of(context).maybePop(),
+          ),
+          sheetChild: LayoutBuilder(
+            builder: (context, constraints) {
+              return SingleChildScrollView(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      for (int i = 0; i < _items.length; i++) ...[
+                        _NeedEstimateCard(
+                          data: data,
+                          designWidth: _buttonDesignWidth,
+                          designHeight: _buttonDesignHeight,
+                          item: _items[i],
+                          selected: i == _selectedIndex,
+                          onTap: () {
+                            if (i == 0) {
+                              Navigator.of(context).pushNamed(
+                                AppRouter.homeOwnerInspirationGallery,
+                                arguments: const {
+                                  'flowKind': 'mainGate',
+                                  'flowLabel': 'Main Gate',
+                                  'materialType': 'UPVC',
+                                },
+                              );
+                              return;
+                            }
+                            if (i == 1) {
+                              Navigator.of(context).pushNamed(
+                                AppRouter.homeOwnerInspirationGallery,
+                                arguments: const {
+                                  'flowKind': 'entranceDoor',
+                                  'flowLabel': 'Entrance Door',
+                                  'materialType': 'UPVC',
+                                },
+                              );
+                              return;
+                            }
+                            if (i == 2) {
+                              Navigator.of(context).pushNamed(
+                                AppRouter.homeOwnerInspirationGallery,
+                                arguments: const {
+                                  'flowKind': 'roomDoor',
+                                  'flowLabel': 'Room Door',
+                                  'materialType': 'UPVC',
+                                },
+                              );
+                              return;
+                            }
+                            setState(() => _selectedIndex = i);
+                          },
                         ),
-                      ),
-                    ),
-                    SizedBox(height: data.sy(22)),
-                    Text(
-                      'Doors & Gate',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: data.sp(40).clamp(26.0, 40.0),
-                        color: Colors.black,
-                      ),
-                    ),
-                    SizedBox(height: data.sy(8)),
-                    Text(
-                      'What You Need To Estimate',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w500,
-                        fontSize: data.sp(16).clamp(13.0, 16.0),
-                        color: const Color(0xFF646464),
-                      ),
-                    ),
-                    SizedBox(height: data.sy(24)),
-                    for (int i = 0; i < _items.length; i++) ...[
-                      _NeedEstimateCard(
-                        data: data,
-                        item: _items[i],
-                        selected: i == _selectedIndex,
-                        onTap: () {
-                          if (i == 0) {
-                            Navigator.of(context).pushNamed(
-                              AppRouter.homeOwnerSafetyGrills,
-                              arguments: const {
-                                'flowKind': 'mainGate',
-                                'flowLabel': 'Main Gate',
-                              },
-                            );
-                            return;
-                          }
-                          if (i == 1) {
-                            Navigator.of(context).pushNamed(
-                              AppRouter.homeOwnerSafetyGrills,
-                              arguments: const {
-                                'flowKind': 'entranceDoor',
-                                'flowLabel': 'Entrance Door',
-                              },
-                            );
-                            return;
-                          }
-                          if (i == 2) {
-                            Navigator.of(context).pushNamed(
-                              AppRouter.homeOwnerSafetyGrillsStyle,
-                              arguments: const {
-                                'flowKind': 'roomDoor',
-                                'flowLabel': 'Room Door',
-                              },
-                            );
-                            return;
-                          }
-                          setState(() => _selectedIndex = i);
-                        },
-                      ),
-                      if (i != _items.length - 1) SizedBox(height: data.sy(16)),
+                        if (i != _items.length - 1)
+                          SizedBox(height: data.sy(14)),
+                      ],
                     ],
-                  ],
+                  ),
                 ),
-              ),
-            ),
-          ],
+              );
+            },
+          ),
         );
       },
     );
@@ -152,109 +182,155 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
 class _NeedEstimateCard extends StatelessWidget {
   const _NeedEstimateCard({
     required this.data,
+    required this.designWidth,
+    required this.designHeight,
     required this.item,
     required this.selected,
     required this.onTap,
   });
 
   final ResponsivePageData data;
+  final double designWidth;
+  final double designHeight;
   final _NeedEstimateItem item;
   final bool selected;
   final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
-    return Align(
-      child: SizedBox(
-        width: data.sx(269).clamp(240.0, 269.0),
+    final radius = data.sr(8);
+    return AspectRatio(
+      aspectRatio: designWidth / designHeight,
+      child: Material(
+        color: Colors.transparent,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(radius),
+          side: BorderSide(
+            color: selected
+                ? Colors.white
+                : HomeOwnerMintSheetColors.innerCardBorder,
+            width: selected ? 2 : 1,
+          ),
+        ),
+        clipBehavior: Clip.antiAlias,
         child: InkWell(
           onTap: onTap,
-          borderRadius: BorderRadius.circular(data.sr(8)),
-          child: Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: data.sx(16),
-              vertical: data.sy(16),
-            ),
-            decoration: BoxDecoration(
-              color: selected ? null : Colors.white,
-              gradient: selected ? AppColors.primaryGrGradient : null,
-              borderRadius: BorderRadius.circular(data.sr(8)),
-              border: selected
-                  ? Border.all(color: Colors.white, width: 2)
-                  : null,
-            ),
-            child: Column(
-              children: [
-                SizedBox(
-                  height: data.sy(56).clamp(52.0, 56.0),
-                  child: Center(
-                    child: SizedBox(
-                      width: data.sr(48).clamp(42.0, 48.0),
-                      height: data.sr(48).clamp(42.0, 48.0),
-                      child: item.useFallbackOnly
-                          ? Icon(
-                              item.fallbackIcon,
-                              color: selected ? Colors.white : Colors.black,
-                              size: data.sr(36).clamp(30.0, 36.0),
-                            )
-                          : item.pngAsset != null
-                          ? Image.asset(
-                              item.pngAsset!,
-                              fit: BoxFit.contain,
-                              color: selected ? Colors.white : Colors.black,
-                              colorBlendMode: BlendMode.srcIn,
-                              errorBuilder: (context, error, stackTrace) {
-                                if (item.disableSvgFallback) {
-                                  return Icon(
-                                    item.fallbackIcon,
-                                    color: selected
-                                        ? Colors.white
-                                        : Colors.black,
-                                    size: data.sr(36).clamp(30.0, 36.0),
-                                  );
-                                }
-                                return SvgPicture.asset(
-                                  item.svgAsset,
-                                  fit: BoxFit.contain,
-                                  colorFilter: ColorFilter.mode(
-                                    selected ? Colors.white : Colors.black,
-                                    BlendMode.srcIn,
-                                  ),
-                                );
-                              },
-                            )
-                          : SvgPicture.asset(
-                              item.svgAsset,
-                              fit: BoxFit.contain,
-                              colorFilter: ColorFilter.mode(
-                                selected ? Colors.white : Colors.black,
-                                BlendMode.srcIn,
-                              ),
-                              placeholderBuilder: (context) => Center(
-                                child: Icon(
-                                  item.fallbackIcon,
-                                  color: selected ? Colors.white : Colors.black,
-                                  size: data.sr(36).clamp(30.0, 36.0),
-                                ),
-                              ),
-                            ),
+          borderRadius: BorderRadius.circular(radius),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Positioned.fill(
+                child: SvgPicture.asset(
+                  _kDoorsGateOptionTileBackgroundSvg,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                ),
+              ),
+              if (selected)
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: AppColors.primaryGrGradient,
                     ),
                   ),
                 ),
-                SizedBox(height: data.sy(4)),
-                Text(
-                  item.label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w500,
-                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                    color: selected
-                        ? const Color(0xFFE6E6E6)
-                        : const Color(0xFF161A1D),
-                  ),
+              Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: data.sx(16),
+                  vertical: data.sy(12),
                 ),
-              ],
-            ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Expanded(
+                      child: Center(
+                        child: LayoutBuilder(
+                          builder: (context, c) {
+                            final side = (c.maxHeight * 0.58)
+                                .clamp(56.0, data.sr(128).clamp(104.0, 140.0));
+                            return SizedBox(
+                              width: side,
+                              height: side,
+                              child: item.useFallbackOnly
+                                  ? Icon(
+                                      item.fallbackIcon,
+                                      color: selected
+                                          ? Colors.white
+                                          : Colors.black,
+                                      size: side * 0.72,
+                                    )
+                                  : item.pngAsset != null
+                                      ? Image.asset(
+                                          item.pngAsset!,
+                                          fit: BoxFit.contain,
+                                          color: item.preserveSvgColors
+                                              ? null
+                                              : (selected
+                                                  ? Colors.white
+                                                  : Colors.black),
+                                          colorBlendMode: item.preserveSvgColors
+                                              ? null
+                                              : BlendMode.srcIn,
+                                          errorBuilder:
+                                              (context, error, stackTrace) {
+                                            if (item.disableSvgFallback) {
+                                              return Icon(
+                                                item.fallbackIcon,
+                                                color: selected
+                                                    ? Colors.white
+                                                    : Colors.black,
+                                                size: side * 0.72,
+                                              );
+                                            }
+                                            return _doorsGateTileSvg(
+                                              asset: item.svgAsset,
+                                              side: side,
+                                              selected: selected,
+                                              preserveSvgColors:
+                                                  item.preserveSvgColors,
+                                              fallbackIcon: item.fallbackIcon,
+                                            );
+                                          },
+                                        )
+                                      : _doorsGateTileSvg(
+                                          asset: item.svgAsset,
+                                          side: side,
+                                          selected: selected,
+                                          preserveSvgColors:
+                                              item.preserveSvgColors,
+                                          fallbackIcon: item.fallbackIcon,
+                                        ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                    Text(
+                      item.label,
+                      textAlign: TextAlign.center,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w500,
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        color: selected
+                            ? const Color(0xFFE6E6E6)
+                            : Colors.white,
+                        shadows: selected
+                            ? null
+                            : const [
+                                Shadow(
+                                  color: Color(0x66000000),
+                                  blurRadius: 6,
+                                  offset: Offset(0, 1),
+                                ),
+                              ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -268,6 +344,7 @@ class _NeedEstimateItem {
     required this.svgAsset,
     required this.fallbackIcon,
     this.pngAsset,
+    this.preserveSvgColors = false,
     this.useFallbackOnly = false,
     this.disableSvgFallback = false,
   });
@@ -276,6 +353,7 @@ class _NeedEstimateItem {
   final String svgAsset;
   final IconData fallbackIcon;
   final String? pngAsset;
+  final bool preserveSvgColors;
   final bool useFallbackOnly;
   final bool disableSvgFallback;
 }

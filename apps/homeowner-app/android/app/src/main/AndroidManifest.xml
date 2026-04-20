@@ -48,6 +48,10 @@
         <meta-data
             android:name="flutterEmbedding"
             android:value="2" />
+        <!-- Impeller + some Android emulators show a persistent white/blank screen (OpenGLES). -->
+        <meta-data
+            android:name="io.flutter.embedding.android.EnableImpeller"
+            android:value="false" />
         <!-- FCM: use same channel id as [NotificationService] / flutter_local_notifications -->
         <meta-data
             android:name="com.google.firebase.messaging.default_notification_channel_id"

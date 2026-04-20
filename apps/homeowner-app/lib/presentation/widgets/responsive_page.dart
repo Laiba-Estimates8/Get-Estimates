@@ -41,12 +41,15 @@ class ResponsivePageData {
   double get homeOwnerBottomNavOuterHeight =>
       sy(64).clamp(58.0, 68.0) + pinnedChromeBottomInset;
 
-  /// Bottom inset so scroll/content clears [HomeOwnerBottomNav] or
-  /// [HomeOwnerProgressChromeFooter] (both use [homeOwnerBottomNavOuterHeight]).
-  ///
-  /// For [HomeOwnerMainShell] / stacked routes, prefer [homeOwnerShellNavOverlayHeight]
-  /// with [HomeOwnerBottomNav.useViewPaddingBottomInset] true so padding matches the bar.
+  /// Bottom inset so scroll/content clears [HomeOwnerBottomNav] when it uses
+  /// [ResponsivePageData.pinnedChromeBottomInset] (shell / default).
   double get stackedHomeOwnerNavContentBottomPad => homeOwnerBottomNavOuterHeight;
+
+  /// Bottom inset for scroll views that sit above a pinned
+  /// [HomeOwnerProgressChromeFooter] with default [useViewPaddingBottomInset] true
+  /// (same total height as [HomeOwnerBottomNav] on stacked routes).
+  double stackedProgressChromeContentBottomPad(BuildContext context) =>
+      homeOwnerShellNavOverlayHeight(context);
 
   /// Legacy API: previously added extra slack; now aliases [homeOwnerShellNavOverlayHeight].
   double stackedHomeOwnerNavShellBottomPad(BuildContext context) =>
@@ -57,7 +60,13 @@ class ResponsivePageData {
   double homeOwnerShellNavOverlayHeight(BuildContext context) {
     final navH = sy(64).clamp(58.0, 68.0);
     final viewBottom = MediaQuery.viewPaddingOf(context).bottom;
-    final inset = viewBottom > 0.5 ? viewBottom : bottomOffset;
+    final paddingBottom = MediaQuery.paddingOf(context).bottom;
+    final gestureBottom = MediaQuery.systemGestureInsetsOf(context).bottom;
+    final reportedBottom = math.max(
+      math.max(viewBottom, paddingBottom),
+      gestureBottom,
+    );
+    final inset = reportedBottom > 0.5 ? reportedBottom : bottomOffset;
     return navH + inset;
   }
 

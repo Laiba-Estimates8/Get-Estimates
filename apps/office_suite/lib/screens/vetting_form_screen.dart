@@ -8,7 +8,7 @@ import 'package:office_suite/theme/app_theme.dart';
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 
-const _kCategories = ['Main Gate', 'Safety Grill', 'Windows', 'Wardrobe Panel'];
+const _kCategories = ['Main Gate', 'Railings & Grills', 'Windows', 'Wardrobe Panel'];
 
 const _kSiteConditions = [
   'Ready for installation',
@@ -41,7 +41,7 @@ const _gateFinish = [
 ];
 const _gateColors = ['Black', 'White', 'Golden', 'Grey', 'Custom'];
 
-// ── Safety Grill options ──
+// ── Railings & Grills options ──
 const _grillMats = [
   'Mild Steel (MS) Flat Bar',
   'MS Square Bar',
@@ -147,7 +147,7 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
       _gateHinge = false,
       _gateRust = false;
 
-  // ── Safety Grill fields ──
+  // ── Railings & Grills fields ──
   String _grillMat = _grillMats.first;
   String _grillDesign = _grillDesigns.first;
   String _grillGauge = _grillGauges.first;
@@ -219,7 +219,11 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
   String _normalizeReqCategory(String raw) {
     final key = raw.trim().toLowerCase();
     if (key == 'main gate') return 'Main Gate';
-    if (key == 'safety grill') return 'Safety Grill';
+    if (key == 'safety grill' ||
+        key == 'safety grills' ||
+        key == 'railings & grills') {
+      return 'Railings & Grills';
+    }
     if (key == 'window' || key == 'windows') return 'Windows';
     if (key == 'wardrobe panel' || key == 'wardrobe & panels') {
       return 'Wardrobe Panel';
@@ -291,7 +295,7 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
           'rustVisible': _gateRust,
         });
         break;
-      case 'Safety Grill':
+      case 'Railings & Grills':
         data.addAll({
           'material': _grillMat,
           'designStyle': _grillDesign,
@@ -474,7 +478,7 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
 
               // ── Category-specific fields ──
               if (_category == 'Main Gate') _mainGateFields(),
-              if (_category == 'Safety Grill') _safetyGrillFields(),
+              if (_category == 'Railings & Grills') _safetyGrillFields(),
               if (_category == 'Windows') _windowsFields(),
               if (_category == 'Wardrobe Panel') _wardrobeFields(),
 
@@ -565,12 +569,12 @@ class _VettingFormScreenState extends State<VettingFormScreen> {
         ],
       );
 
-  // ─── Safety Grill ───────────────────────────────────────────────────────────
+  // ─── Railings & Grills ───────────────────────────────────────────────────────────
 
   Widget _safetyGrillFields() => Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _SectionTitle('Safety Grill Details'),
+          _SectionTitle('Railings & Grills Details'),
           _label('Material'),
           _dropdown(
               _grillMats, _grillMat, (v) => setState(() => _grillMat = v!)),

@@ -445,7 +445,7 @@ void showVettingPopup(BuildContext context, ResponsivePageData data) {
                                             [
                                                   'Main Gate',
                                                   'Windows',
-                                                  'Safety Grills',
+                                                  'Railings & Grills',
                                                   'Wardrobe & Panels',
                                                 ]
                                                 .map(
