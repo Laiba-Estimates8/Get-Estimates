@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
@@ -16,7 +17,6 @@ import 'package:app/data/services/window_estimate_material_pricing.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -1256,7 +1256,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (svgAsset != null)
-                SvgPicture.asset(
+                EmbeddedSvgPicture.asset(
                   svgAsset,
                   width: data.sr(18),
                   height: data.sr(18),
@@ -1306,7 +1306,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (svgAsset != null)
-                SvgPicture.asset(
+                EmbeddedSvgPicture.asset(
                   svgAsset,
                   width: data.sr(16),
                   height: data.sr(16),

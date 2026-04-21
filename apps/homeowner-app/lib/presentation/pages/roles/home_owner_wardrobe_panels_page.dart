@@ -1,11 +1,10 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-
 /// Wardrobe & Panels. Tiles match [HomeOwnerLetsCalculateDoorsGatePage].
 class HomeOwnerWardrobePanelsPage extends StatefulWidget {
   const HomeOwnerWardrobePanelsPage({super.key});
@@ -206,7 +205,7 @@ class _WardrobeDoorsStyleCard extends StatelessWidget {
                           return SizedBox(
                             width: side,
                             height: side,
-                            child: SvgPicture.asset(
+                            child: EmbeddedSvgPicture.asset(
                               item.svgAsset,
                               fit: BoxFit.contain,
                               colorFilter: ColorFilter.mode(

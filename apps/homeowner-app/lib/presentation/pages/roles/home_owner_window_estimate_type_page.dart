@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
@@ -7,8 +8,6 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-
 /// Per-window selections on the type step (each tab has its own draft).
 class _WindowTypeDraft {
   _WindowTypeDraft.fresh()
@@ -834,7 +833,7 @@ class _HomeOwnerWindowEstimateTypePageState
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (svgAsset != null)
-              SvgPicture.asset(
+              EmbeddedSvgPicture.asset(
                 svgAsset,
                 width: data.sr(30),
                 height: data.sr(24),

@@ -3,6 +3,7 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/home_owner/saved_estimate_navigation.dart';
@@ -14,10 +15,34 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 /// Hero headline typing animation (`Welcome.` / trending lines). Set to `true` to show it again.
 const bool _kHeroWelcomeSequenceVisible = true;
+
+Future<void> _navigateHomeQuickTab(BuildContext context, int index) async {
+  if (index == 0) {
+    await Navigator.of(
+      context,
+    ).pushNamed(AppRouter.homeOwnerLetsCalculateDoorsGate);
+  } else if (index == 1) {
+    await Navigator.of(context).pushNamed(AppRouter.homeOwnerWindowEstimate);
+  } else if (index == 2) {
+    await Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerSafetyGrills,
+      arguments: const {
+        'flowKind': 'safetyGrills',
+        'flowLabel': 'Railings & Grills',
+        'materialType': 'UPVC',
+      },
+    );
+  } else if (index == 3) {
+    await Navigator.of(context).pushNamed(AppRouter.homeOwnerWardrobePanels);
+  } else if (index == 4) {
+    await Navigator.of(context).pushNamed(AppRouter.homeOwnerSpaceDesigner);
+  } else if (index == 5) {
+    await Navigator.of(context).pushNamed(AppRouter.homeOwnerCeilings);
+  }
+}
 
 class HomeOwnerInterfacePage extends StatelessWidget {
   const HomeOwnerInterfacePage({super.key});
@@ -27,31 +52,6 @@ class HomeOwnerInterfacePage extends StatelessWidget {
 
   /// Vetting FAB on the home tab. Set to `true` to show it again.
   static const _showVettingFloatingAction = false;
-
-  Future<void> _navigateFromQuickTab(BuildContext context, int index) async {
-    if (index == 0) {
-      await Navigator.of(
-        context,
-      ).pushNamed(AppRouter.homeOwnerLetsCalculateDoorsGate);
-    } else if (index == 1) {
-      await Navigator.of(context).pushNamed(AppRouter.homeOwnerWindowEstimate);
-    } else if (index == 2) {
-      await Navigator.of(context).pushNamed(
-        AppRouter.homeOwnerSafetyGrills,
-        arguments: const {
-          'flowKind': 'safetyGrills',
-          'flowLabel': 'Railings & Grills',
-          'materialType': 'UPVC',
-        },
-      );
-    } else if (index == 3) {
-      await Navigator.of(context).pushNamed(AppRouter.homeOwnerWardrobePanels);
-    } else if (index == 4) {
-      await Navigator.of(context).pushNamed(AppRouter.homeOwnerSpaceDesigner);
-    } else if (index == 5) {
-      await Navigator.of(context).pushNamed(AppRouter.homeOwnerCeilings);
-    }
-  }
 
   @override
   Widget build(BuildContext context) {
@@ -71,63 +71,12 @@ class HomeOwnerInterfacePage extends StatelessWidget {
 
         return Stack(
           children: [
-            CustomScrollView(
-              physics: const ClampingScrollPhysics(),
-              slivers: [
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _HeaderDelegate(
-                    maxHeight: expandedHeight,
-                    minHeight: collapsedHeight,
-                    radius: data.sr(24),
-                    data: data,
-                  ),
-                ),
-                SliverToBoxAdapter(
-                  child: Container(
-                    decoration: const BoxDecoration(color: Colors.white),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            data.sx(10).clamp(8.0, 14.0),
-                            data.sy(8),
-                            data.sx(10).clamp(8.0, 14.0),
-                            0,
-                          ),
-                          child: _QuickTabs(
-                            data: data,
-                            onChanged: (index) async {
-                              if (index != null) {
-                                await _navigateFromQuickTab(context, index);
-                              }
-                            },
-                          ),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.only(top: data.sy(26)),
-                          child: _EstimatorCard(
-                            data: data,
-                            isTablet: isTablet,
-                            galleryButtonHorizontalPadding:
-                                contentHorizontalPadding,
-                          ),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            contentHorizontalPadding,
-                            data.sy(14),
-                            contentHorizontalPadding,
-                            data.homeOwnerShellNavOverlayHeight(context),
-                          ),
-                          child: _HomeSavedEstimatesSection(data: data),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
+            _HomeOwnerDashboardScroll(
+              data: data,
+              isTablet: isTablet,
+              contentHorizontalPadding: contentHorizontalPadding,
+              expandedHeight: expandedHeight,
+              collapsedHeight: collapsedHeight,
             ),
             if (_showVettingFloatingAction)
               Positioned(
@@ -160,7 +109,7 @@ class HomeOwnerInterfacePage extends StatelessWidget {
                       child: SizedBox(
                         width: data.sr(20).clamp(16.0, 20.0),
                         height: data.sr(20).clamp(16.0, 20.0),
-                        child: SvgPicture.asset(
+                        child: EmbeddedSvgPicture.asset(
                           'assets/images/home_owner_floating_icon.svg',
                           fit: BoxFit.contain,
                         ),
@@ -174,6 +123,419 @@ class HomeOwnerInterfacePage extends StatelessWidget {
       },
     );
   }
+}
+
+class _HomeOwnerDashboardScroll extends StatefulWidget {
+  const _HomeOwnerDashboardScroll({
+    required this.data,
+    required this.isTablet,
+    required this.contentHorizontalPadding,
+    required this.expandedHeight,
+    required this.collapsedHeight,
+  });
+
+  final ResponsivePageData data;
+  final bool isTablet;
+  final double contentHorizontalPadding;
+  final double expandedHeight;
+  final double collapsedHeight;
+
+  @override
+  State<_HomeOwnerDashboardScroll> createState() =>
+      _HomeOwnerDashboardScrollState();
+}
+
+class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll> {
+  StreamSubscription<User?>? _authSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _estimatesSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userProfileSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _notifSub;
+  String? _uid;
+  String? _userDocDisplayName;
+  bool _notifHasUnread = false;
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> _sortedEstimates = [];
+  bool _estimatesWaiting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _authSub = FirebaseAuth.instance.authStateChanges().listen(_onAuthChanged);
+  }
+
+  void _onAuthChanged(User? user) {
+    final nextUid = user?.uid;
+    if (nextUid == _uid) return;
+    _estimatesSub?.cancel();
+    _estimatesSub = null;
+    _userProfileSub?.cancel();
+    _userProfileSub = null;
+    _notifSub?.cancel();
+    _notifSub = null;
+    setState(() {
+      _uid = nextUid;
+      _userDocDisplayName = null;
+      _notifHasUnread = false;
+      _sortedEstimates = [];
+      _estimatesWaiting = nextUid != null;
+    });
+    if (nextUid == null) return;
+
+    _userProfileSub = FirebaseFirestore.instance
+        .collection('users')
+        .doc(nextUid)
+        .snapshots()
+        .listen(
+      (snap) {
+        if (!mounted) return;
+        if (!snap.exists) {
+          setState(() => _userDocDisplayName = null);
+          return;
+        }
+        final userData = snap.data();
+        if (userData == null) {
+          setState(() => _userDocDisplayName = null);
+          return;
+        }
+        final n = (userData['fullName'] ??
+                userData['name'] ??
+                userData['firstName'])
+            ?.toString();
+        setState(
+          () => _userDocDisplayName =
+              (n != null && n.trim().isNotEmpty) ? n.trim() : null,
+        );
+      },
+      onError: (Object e) {
+        if (mounted) {
+          setState(() => _userDocDisplayName = null);
+        }
+        debugPrint('Home header profile listen error: $e');
+      },
+    );
+
+    _notifSub = FirebaseFirestore.instance
+        .collection('notifications')
+        .where('targetUserId', isEqualTo: nextUid)
+        .where('isRead', isEqualTo: false)
+        .limit(1)
+        .snapshots()
+        .listen(
+      (snap) {
+        if (mounted) {
+          setState(() => _notifHasUnread = snap.docs.isNotEmpty);
+        }
+      },
+      onError: (Object e) {
+        if (mounted) {
+          setState(() => _notifHasUnread = false);
+        }
+        debugPrint('Home header notification listen error: $e');
+      },
+    );
+
+    _estimatesSub = FirebaseFirestore.instance
+        .collection('saved_estimates')
+        .where('userId', isEqualTo: nextUid)
+        .snapshots()
+        .listen(
+      (snap) {
+        final raw = snap.docs;
+        final sorted = [...raw]..sort((a, b) {
+            final aTs = a.data()['updatedAt'] as Timestamp?;
+            final bTs = b.data()['updatedAt'] as Timestamp?;
+            if (aTs == null && bTs == null) return 0;
+            if (aTs == null) return 1;
+            if (bTs == null) return -1;
+            return bTs.compareTo(aTs);
+          });
+        if (mounted) {
+          setState(() {
+            _sortedEstimates = sorted;
+            _estimatesWaiting = false;
+          });
+        }
+      },
+      onError: (_) {
+        if (mounted) setState(() => _estimatesWaiting = false);
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _authSub?.cancel();
+    _estimatesSub?.cancel();
+    _userProfileSub?.cancel();
+    _notifSub?.cancel();
+    super.dispose();
+  }
+
+  /// For the profile chip; does not run on the scroll path (parent reads once per frame).
+  String _resolvedHeaderProfileName() {
+    if (_uid == null) return 'User';
+    final fromDoc = _userDocDisplayName;
+    if (fromDoc != null && fromDoc.isNotEmpty) return fromDoc;
+    final dn = FirebaseAuth.instance.currentUser?.displayName;
+    if (dn != null && dn.trim().isNotEmpty) return dn.trim();
+    return 'User';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.data;
+    final bottomInset = data.homeOwnerShellNavOverlayHeight(context);
+    final hPad = widget.contentHorizontalPadding;
+    final sep = data.sy(10).clamp(8.0, 14.0);
+
+    return CustomScrollView(
+      physics: const ClampingScrollPhysics(),
+      slivers: [
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _HeaderDelegate(
+            maxHeight: widget.expandedHeight,
+            minHeight: widget.collapsedHeight,
+            radius: data.sr(24),
+            data: data,
+            profileDisplayName: _resolvedHeaderProfileName(),
+            hasUnreadNotifications: _notifHasUnread,
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: Container(
+            decoration: const BoxDecoration(color: Colors.white),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    data.sx(10).clamp(8.0, 14.0),
+                    data.sy(8),
+                    data.sx(10).clamp(8.0, 14.0),
+                    0,
+                  ),
+                  child: _QuickTabs(
+                    data: data,
+                    onChanged: (index) async {
+                      if (index != null) {
+                        await _navigateHomeQuickTab(context, index);
+                      }
+                    },
+                  ),
+                ),
+                Padding(
+                  padding: EdgeInsets.only(top: data.sy(26)),
+                  child: _EstimatorCard(
+                    data: data,
+                    isTablet: widget.isTablet,
+                    galleryButtonHorizontalPadding: hPad,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        ..._savedEstimatesSlivers(context, hPad, bottomInset, sep),
+      ],
+    );
+  }
+
+  List<Widget> _savedEstimatesSlivers(
+    BuildContext context,
+    double hPad,
+    double bottomInset,
+    double sep,
+  ) {
+    final data = widget.data;
+
+    if (_uid == null) {
+      return [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(hPad, data.sy(14), hPad, bottomInset),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'My Estimates',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: data.sp(18).clamp(14.0, 18.0),
+                        color: const Color(0xFF101010),
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: data.sy(8)),
+                Text(
+                  'Sign in to see your saved estimates here.',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w400,
+                    fontSize: data.sp(12).clamp(11.0, 12.0),
+                    color: const Color(0xFF6B6B6B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ];
+    }
+
+    if (_estimatesWaiting) {
+      return [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(hPad, data.sy(14), hPad, bottomInset),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'My Estimates',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: data.sp(18).clamp(14.0, 18.0),
+                        color: const Color(0xFF101010),
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: data.sy(16)),
+                const Center(
+                  child: SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      color: Color(0xFF4C8F70),
+                      strokeWidth: 2.5,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ];
+    }
+
+    final sorted = _sortedEstimates;
+    final folderLabel = sorted.isEmpty
+        ? 'No folders yet'
+        : (sorted.length == 1 ? '1 Folder' : '${sorted.length} Folders');
+
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              'My Estimates',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: data.sp(18).clamp(14.0, 18.0),
+                color: const Color(0xFF101010),
+              ),
+            ),
+            const Spacer(),
+            Text(
+              folderLabel,
+              style: TextStyle(
+                fontWeight: FontWeight.w400,
+                fontSize: data.sp(11).clamp(9.0, 11.0),
+                color: const Color(0xFF6B6B6B),
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: data.sy(8)),
+      ],
+    );
+
+    if (sorted.isEmpty) {
+      return [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(hPad, data.sy(14), hPad, bottomInset),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                header,
+                Text(
+                  'No saved estimates yet. Save one from the Estimates tab.',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w400,
+                    fontSize: data.sp(12).clamp(11.0, 12.0),
+                    color: const Color(0xFF6B6B6B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ];
+    }
+
+    return [
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(hPad, data.sy(14), hPad, 0),
+        sliver: SliverToBoxAdapter(child: header),
+      ),
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(hPad, 0, hPad, bottomInset),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, index) {
+              if (index.isOdd) {
+                return SizedBox(height: sep);
+              }
+              final docIndex = index ~/ 2;
+              final doc = sorted[docIndex];
+              final d = doc.data();
+              final ts = d['updatedAt'] as Timestamp?;
+              final title = d['title']?.toString() ?? 'Estimate';
+              final designId = d['designId']?.toString() ?? doc.id;
+              final dateText = formatSavedEstimateListDate(ts);
+              return _EstimateListTile(
+                data: data,
+                designId: designId,
+                title: title,
+                dateText: dateText,
+                onView: () => Navigator.of(context).pushNamed(
+                  savedEstimateDetailRoute(d),
+                  arguments: savedEstimateDetailArguments(d),
+                ),
+              );
+            },
+            childCount: sorted.length * 2 - 1,
+            addAutomaticKeepAlives: false,
+            addRepaintBoundaries: true,
+          ),
+        ),
+      ),
+    ];
+  }
+}
+
+String _initialsForProfileName(String name) {
+  var initials = '';
+  final parts = name.trim().split(RegExp(r'\s+'));
+  if (parts.isNotEmpty) {
+    if (parts.first.isNotEmpty) {
+      initials += parts.first[0].toUpperCase();
+    }
+    if (parts.length > 1) {
+      final last = parts.last;
+      if (last.isNotEmpty) {
+        initials += last[0].toUpperCase();
+      }
+    }
+  }
+  if (initials.isEmpty) return 'U';
+  return initials;
 }
 
 void _showVettingPopup(BuildContext context, ResponsivePageData data) {
@@ -523,12 +885,17 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.minHeight,
     required this.radius,
     required this.data,
+    required this.profileDisplayName,
+    required this.hasUnreadNotifications,
   });
 
   final double maxHeight;
   final double minHeight;
   final double radius;
   final ResponsivePageData data;
+  /// Resolved display name (Firestore + auth fallback) — from parent, not a stream.
+  final String profileDisplayName;
+  final bool hasUnreadNotifications;
 
   @override
   double get maxExtent => maxHeight;
@@ -541,7 +908,9 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     return maxHeight != oldDelegate.maxHeight ||
         minHeight != oldDelegate.minHeight ||
         radius != oldDelegate.radius ||
-        data != oldDelegate.data;
+        data != oldDelegate.data ||
+        profileDisplayName != oldDelegate.profileDisplayName ||
+        hasUnreadNotifications != oldDelegate.hasUnreadNotifications;
   }
 
   @override
@@ -550,12 +919,9 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    final arrowOpacity = (1.0 - (shrinkOffset / 30)).clamp(0.0, 1.0);
-
     return Stack(
       fit: StackFit.expand,
-      clipBehavior:
-          Clip.none, // Allow painting outside bounds for fade gradient
+      clipBehavior: Clip.none,
       children: [
         Positioned(
           top: 0,
@@ -566,33 +932,74 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
             child: OverflowBox(
               alignment: Alignment.topCenter,
               maxHeight: maxHeight,
-              child: _HeroSection(data: data, shrinkOffset: shrinkOffset),
+              child: _HeroScrollHeaderContent(
+                data: data,
+                heroHeight: maxHeight,
+                shrinkOffset: shrinkOffset,
+                profileDisplayName: profileDisplayName,
+                hasUnreadNotifications: hasUnreadNotifications,
+              ),
             ),
           ),
         ),
-        if (arrowOpacity > 0)
-          Positioned(
-            bottom: radius + 4,
-            left: 0,
-            right: 0,
-            child: Opacity(
-              opacity: arrowOpacity,
-              child: const Center(child: _AnimatedUpArrow(color: Colors.white)),
-            ),
-          ),
+        // Scroll-driven opacity only: minimal subtree per frame.
+        _HeaderArrowLayer(radius: radius, shrinkOffset: shrinkOffset),
         Positioned(
           left: 0,
           right: 0,
           bottom: 0,
-          height: radius + 2, // Slight extra height to hide any gap
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
-            ),
+          height: radius + 2,
+          child: RepaintBoundary(
+            child: _HeaderWhiteCurtain(radius: radius),
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Scroll-driven arrow fade only; keeps [shrinkOffset] out of the heavy hero subtree.
+class _HeaderArrowLayer extends StatelessWidget {
+  const _HeaderArrowLayer({
+    required this.radius,
+    required this.shrinkOffset,
+  });
+
+  final double radius;
+  final double shrinkOffset;
+
+  @override
+  Widget build(BuildContext context) {
+    final arrowOpacity = (1.0 - (shrinkOffset / 30)).clamp(0.0, 1.0);
+    if (arrowOpacity <= 0) {
+      return const SizedBox.shrink();
+    }
+    return Positioned(
+      bottom: radius + 4,
+      left: 0,
+      right: 0,
+      child: RepaintBoundary(
+        child: Opacity(
+          opacity: arrowOpacity,
+          child: const Center(child: _AnimatedUpArrow(color: Colors.white)),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeaderWhiteCurtain extends StatelessWidget {
+  const _HeaderWhiteCurtain({required this.radius});
+
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
+      ),
     );
   }
 }
@@ -648,39 +1055,91 @@ class _AnimatedUpArrowState extends State<_AnimatedUpArrow>
   }
 }
 
-class _HeroSection extends StatelessWidget {
-  const _HeroSection({required this.data, required this.shrinkOffset});
+/// Full hero column: static background in a [RepaintBoundary], scroll effects isolated.
+class _HeroScrollHeaderContent extends StatelessWidget {
+  const _HeroScrollHeaderContent({
+    required this.data,
+    required this.heroHeight,
+    required this.shrinkOffset,
+    required this.profileDisplayName,
+    required this.hasUnreadNotifications,
+  });
 
   final ResponsivePageData data;
+  final double heroHeight;
   final double shrinkOffset;
+  final String profileDisplayName;
+  final bool hasUnreadNotifications;
 
   @override
   Widget build(BuildContext context) {
-    final heroHeight = data.sy(286).clamp(252.0, 298.0);
+    final dpr = MediaQuery.of(context).devicePixelRatio;
     final topInset = MediaQuery.viewPaddingOf(context).top;
 
-    // Text remains white on scroll
-    final double textScrollProgress = (shrinkOffset / 100.0).clamp(0.0, 1.0);
-    const Color textColor = Colors.white;
-    final double shadowOpacity = (1.0 - textScrollProgress) * 0.16;
-
-    // Animation for top icons (Profile, Chat, Notifications)
-    // Starts hidden (opacity 0, translated Y upwards).
-    // Animates in from top (Y down to 0, opacity up to 1) when user scrolls.
-    final double iconScrollProgress = (shrinkOffset / 40.0).clamp(0.0, 1.0);
-    final double iconOffsetY = -20.0 * (1.0 - iconScrollProgress);
-
-    return Container(
+    return SizedBox(
       height: heroHeight,
-      decoration: const BoxDecoration(
-        color: Color(0xFF4C8F70),
-        image: DecorationImage(
-          image: AssetImage('assets/images/home_owner_hero_bg.png'),
-          fit: BoxFit.cover,
-        ),
-      ),
       child: Stack(
+        clipBehavior: Clip.none,
         children: [
+          Positioned.fill(
+            child: RepaintBoundary(
+              child: _HeroStaticBackground(
+                data: data,
+                heroHeight: heroHeight,
+                dpr: dpr,
+              ),
+            ),
+          ),
+          _HeroTopIconsWithScroll(
+            data: data,
+            topInset: topInset,
+            shrinkOffset: shrinkOffset,
+            profileDisplayName: profileDisplayName,
+            hasUnreadNotifications: hasUnreadNotifications,
+          ),
+          _HeroWelcomeWithScroll(
+            data: data,
+            topInset: topInset,
+            shrinkOffset: shrinkOffset,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _HeroStaticBackground extends StatelessWidget {
+  const _HeroStaticBackground({
+    required this.data,
+    required this.heroHeight,
+    required this.dpr,
+  });
+
+  final ResponsivePageData data;
+  final double heroHeight;
+  final double dpr;
+
+  @override
+  Widget build(BuildContext context) {
+    final wPx = (data.width * dpr).round();
+    final hPx = (heroHeight * dpr).round();
+
+    return ColoredBox(
+      color: const Color(0xFF4C8F70),
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/home_owner_hero_bg.png',
+              width: data.width,
+              height: heroHeight,
+              fit: BoxFit.cover,
+              cacheWidth: wPx,
+              cacheHeight: hPx,
+              gaplessPlayback: true,
+            ),
+          ),
           Positioned(
             top: data.sy(-8),
             left: 0,
@@ -700,158 +1159,168 @@ class _HeroSection extends StatelessWidget {
               ),
             ),
           ),
-          Positioned(
-            left: data.sx(21).clamp(14.0, 24.0),
-            top: topInset + data.sy(30).clamp(20.0, 38.0),
-            child: Transform.translate(
-              offset: Offset(0, iconOffsetY),
-              child: Opacity(
-                opacity: iconScrollProgress,
-                child: StreamBuilder<DocumentSnapshot>(
-                  stream: FirebaseAuth.instance.currentUser != null
-                      ? FirebaseFirestore.instance
-                            .collection('users')
-                            .doc(FirebaseAuth.instance.currentUser!.uid)
-                            .snapshots()
-                      : null,
-                  builder: (context, snapshot) {
-                    String name = 'User';
-                    if (snapshot.hasData && snapshot.data!.exists) {
-                      final userData =
-                          snapshot.data!.data() as Map<String, dynamic>?;
-                      if (userData != null) {
-                        name =
-                            userData['fullName'] ??
-                            userData['name'] ??
-                            userData['firstName'] ??
-                            'User';
-                      }
-                    } else if (FirebaseAuth.instance.currentUser?.displayName !=
-                            null &&
-                        FirebaseAuth
-                            .instance
-                            .currentUser!
-                            .displayName!
-                            .isNotEmpty) {
-                      name = FirebaseAuth.instance.currentUser!.displayName!;
-                    }
+        ],
+      ),
+    );
+  }
+}
 
-                    String initials = '';
-                    final parts = name.trim().split(RegExp(r'\s+'));
-                    if (parts.isNotEmpty) {
-                      initials += parts.first.isNotEmpty
-                          ? parts.first[0].toUpperCase()
-                          : '';
-                      if (parts.length > 1) {
-                        initials += parts.last.isNotEmpty
-                            ? parts.last[0].toUpperCase()
-                            : '';
-                      }
-                    }
-                    if (initials.isEmpty) initials = 'U';
+/// Only the icon row that depends on [shrinkOffset] (offset + opacity).
+class _HeroTopIconsWithScroll extends StatelessWidget {
+  const _HeroTopIconsWithScroll({
+    required this.data,
+    required this.topInset,
+    required this.shrinkOffset,
+    required this.profileDisplayName,
+    required this.hasUnreadNotifications,
+  });
 
-                    return InkWell(
-                      onTap: () {
-                        final shell =
-                            tryReadHomeOwnerDashboardShellHost(context);
-                        if (shell != null) {
-                          shell.selectHomeOwnerMainTab(3);
-                        } else {
-                          Navigator.of(context).pushNamed(
-                            AppRouter.homeOwnerProfile,
-                          );
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(data.sr(20)),
-                      child: Container(
-                        width: data.sr(40).clamp(36.0, 44.0),
-                        height: data.sr(40).clamp(36.0, 44.0),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF4B8F6F),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Color(0x1A000000),
-                              blurRadius: 8,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          initials,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w500,
-                            fontSize: data.sp(16).clamp(14.0, 18.0),
-                          ),
-                        ),
-                      ),
+  final ResponsivePageData data;
+  final double topInset;
+  final double shrinkOffset;
+  final String profileDisplayName;
+  final bool hasUnreadNotifications;
+
+  @override
+  Widget build(BuildContext context) {
+    final double iconScrollProgress = (shrinkOffset / 40.0).clamp(0.0, 1.0);
+    final double iconOffsetY = -20.0 * (1.0 - iconScrollProgress);
+
+    return Positioned(
+      left: data.sx(21).clamp(14.0, 24.0),
+      right: data.sx(12),
+      top: topInset + data.sy(30).clamp(20.0, 38.0),
+      child: Transform.translate(
+        offset: Offset(0, iconOffsetY),
+        child: Opacity(
+          opacity: iconScrollProgress,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              _ProfileInitialChip(
+                data: data,
+                displayName: profileDisplayName,
+                onOpenProfile: () {
+                  final shell = tryReadHomeOwnerDashboardShellHost(context);
+                  if (shell != null) {
+                    shell.selectHomeOwnerMainTab(3);
+                  } else {
+                    Navigator.of(context).pushNamed(
+                      AppRouter.homeOwnerProfile,
                     );
-                  },
+                  }
+                },
+              ),
+              const Spacer(),
+              _HeaderIcons(
+                data: data,
+                hasUnreadNotifications: hasUnreadNotifications,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileInitialChip extends StatelessWidget {
+  const _ProfileInitialChip({
+    required this.data,
+    required this.displayName,
+    required this.onOpenProfile,
+  });
+
+  final ResponsivePageData data;
+  final String displayName;
+  final VoidCallback onOpenProfile;
+
+  @override
+  Widget build(BuildContext context) {
+    final initials = _initialsForProfileName(displayName);
+    return InkWell(
+      onTap: onOpenProfile,
+      borderRadius: BorderRadius.circular(data.sr(20)),
+      child: Container(
+        width: data.sr(40).clamp(36.0, 44.0),
+        height: data.sr(40).clamp(36.0, 44.0),
+        decoration: const BoxDecoration(
+          color: Color(0xFF4B8F6F),
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x1A000000),
+              blurRadius: 8,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          initials,
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w500,
+            fontSize: data.sp(16).clamp(14.0, 18.0),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroWelcomeWithScroll extends StatelessWidget {
+  const _HeroWelcomeWithScroll({
+    required this.data,
+    required this.topInset,
+    required this.shrinkOffset,
+  });
+
+  final ResponsivePageData data;
+  final double topInset;
+  final double shrinkOffset;
+
+  @override
+  Widget build(BuildContext context) {
+    const Color textColor = Colors.white;
+    final double textScrollProgress = (shrinkOffset / 100.0).clamp(0.0, 1.0);
+    final double shadowOpacity = (1.0 - textScrollProgress) * 0.16;
+
+    return Positioned(
+      left: data.sx(21).clamp(14.0, 24.0),
+      right: data.sx(32).clamp(20.0, 36.0),
+      top: topInset + data.sy(85).clamp(70.0, 95.0),
+      child: RepaintBoundary(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Visibility(
+              visible: _kHeroWelcomeSequenceVisible,
+              maintainState: true,
+              maintainAnimation: true,
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                alignment: Alignment.centerLeft,
+                child: _AnimatedWelcomeSequence(
+                  style: TextStyle(
+                    color: textColor,
+                    fontFamily: 'Poppins',
+                    fontWeight: FontWeight.bold,
+                    fontSize: data.sp(22).clamp(18.0, 24.0),
+                    shadows: [
+                      Shadow(
+                        color: Color.fromRGBO(0, 0, 0, shadowOpacity),
+                        blurRadius: 10,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),
-          ),
-          Positioned(
-            right: data.sx(12),
-            top: data.sy(30).clamp(20.0, 38.0),
-            height: data.sy(49).clamp(42.0, 49.0),
-            child: Transform.translate(
-              offset: Offset(0, iconOffsetY),
-              child: Opacity(
-                opacity: iconScrollProgress,
-                child: _HeaderIcons(data: data),
-              ),
-            ),
-          ),
-          Positioned(
-            left: data.sx(21).clamp(14.0, 24.0),
-            right: data.sx(32).clamp(20.0, 36.0),
-            top: topInset + data.sy(85).clamp(70.0, 95.0),
-            child: StreamBuilder<DocumentSnapshot>(
-              stream: FirebaseAuth.instance.currentUser != null
-                  ? FirebaseFirestore.instance
-                        .collection('users')
-                        .doc(FirebaseAuth.instance.currentUser!.uid)
-                        .snapshots()
-                  : null,
-              builder: (context, snapshot) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Visibility(
-                      visible: _kHeroWelcomeSequenceVisible,
-                      maintainState: true,
-                      maintainAnimation: true,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: _AnimatedWelcomeSequence(
-                          style: TextStyle(
-                            color: textColor,
-                            fontFamily: 'Poppins',
-                            fontWeight: FontWeight.bold,
-                            fontSize: data.sp(22).clamp(18.0, 24.0),
-                            shadows: [
-                              Shadow(
-                                color:
-                                    Color.fromRGBO(0, 0, 0, shadowOpacity),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1098,9 +1567,9 @@ Widget _tabChipSvg({
   required bool preserveSvgColors,
 }) {
   if (preserveSvgColors) {
-    return SvgPicture.asset(svgAsset, fit: BoxFit.contain);
+    return EmbeddedSvgPicture.asset(svgAsset, fit: BoxFit.contain);
   }
-  return SvgPicture.asset(
+  return EmbeddedSvgPicture.asset(
     svgAsset,
     fit: BoxFit.contain,
     colorFilter: ColorFilter.mode(
@@ -1655,166 +2124,6 @@ class _CarouselCardItemState extends State<_CarouselCardItem>
   }
 }
 
-class _HomeSavedEstimatesSection extends StatelessWidget {
-  const _HomeSavedEstimatesSection({required this.data});
-
-  final ResponsivePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
-      builder: (context, authSnap) {
-        final uid = authSnap.data?.uid;
-        if (uid == null) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    'My Estimates',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: data.sp(18).clamp(14.0, 18.0),
-                      color: const Color(0xFF101010),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: data.sy(8)),
-              Text(
-                'Sign in to see your saved estimates here.',
-                style: TextStyle(
-                  fontWeight: FontWeight.w400,
-                  fontSize: data.sp(12).clamp(11.0, 12.0),
-                  color: const Color(0xFF6B6B6B),
-                ),
-              ),
-            ],
-          );
-        }
-
-        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: FirebaseFirestore.instance
-              .collection('saved_estimates')
-              .where('userId', isEqualTo: uid)
-              .snapshots(),
-          builder: (context, snap) {
-            if (snap.connectionState == ConnectionState.waiting) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        'My Estimates',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: data.sp(18).clamp(14.0, 18.0),
-                          color: const Color(0xFF101010),
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: data.sy(16)),
-                  const Center(
-                    child: SizedBox(
-                      width: 28,
-                      height: 28,
-                      child: CircularProgressIndicator(
-                        color: Color(0xFF4C8F70),
-                        strokeWidth: 2.5,
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            }
-
-            final rawDocs = snap.data?.docs ?? [];
-            final sorted = [...rawDocs]..sort((a, b) {
-                final aTs = a.data()['updatedAt'] as Timestamp?;
-                final bTs = b.data()['updatedAt'] as Timestamp?;
-                if (aTs == null && bTs == null) return 0;
-                if (aTs == null) return 1;
-                if (bTs == null) return -1;
-                return bTs.compareTo(aTs);
-              });
-
-            final folderLabel = sorted.isEmpty
-                ? 'No folders yet'
-                : (sorted.length == 1 ? '1 Folder' : '${sorted.length} Folders');
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'My Estimates',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: data.sp(18).clamp(14.0, 18.0),
-                        color: const Color(0xFF101010),
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      folderLabel,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w400,
-                        fontSize: data.sp(11).clamp(9.0, 11.0),
-                        color: const Color(0xFF6B6B6B),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: data.sy(8)),
-                if (sorted.isEmpty)
-                  Text(
-                    'No saved estimates yet. Save one from the Estimates tab.',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w400,
-                      fontSize: data.sp(12).clamp(11.0, 12.0),
-                      color: const Color(0xFF6B6B6B),
-                    ),
-                  )
-                else
-                  ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: sorted.length,
-                    separatorBuilder: (context, index) =>
-                        SizedBox(height: data.sy(10).clamp(8.0, 14.0)),
-                    itemBuilder: (context, index) {
-                      final doc = sorted[index];
-                      final d = doc.data();
-                      final ts = d['updatedAt'] as Timestamp?;
-                      final title = d['title']?.toString() ?? 'Estimate';
-                      final designId = d['designId']?.toString() ?? doc.id;
-                      final dateText = formatSavedEstimateListDate(ts);
-                      return _EstimateListTile(
-                        data: data,
-                        designId: designId,
-                        title: title,
-                        dateText: dateText,
-                        onView: () => Navigator.of(context).pushNamed(
-                          savedEstimateDetailRoute(d),
-                          arguments: savedEstimateDetailArguments(d),
-                        ),
-                      );
-                    },
-                  ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
 class _EstimateListTile extends StatelessWidget {
   const _EstimateListTile({
     required this.data,
@@ -1921,8 +2230,14 @@ class _EstimateListTile extends StatelessWidget {
 }
 
 class _HeaderIcons extends StatelessWidget {
-  const _HeaderIcons({required this.data});
+  const _HeaderIcons({
+    required this.data,
+    required this.hasUnreadNotifications,
+  });
+
   final ResponsivePageData data;
+  /// Injected from the scroll parent (Firestore subscription), not a [StreamBuilder].
+  final bool hasUnreadNotifications;
 
   @override
   Widget build(BuildContext context) {
@@ -1998,82 +2313,61 @@ class _HeaderIcons extends StatelessWidget {
           },
         ),
         SizedBox(width: data.sx(10)),
-        // Notification Icon
-        StreamBuilder<User?>(
-          stream: FirebaseAuth.instance.authStateChanges(),
-          builder: (context, authSnap) {
-            final uid = authSnap.data?.uid;
-            return StreamBuilder<QuerySnapshot>(
-              stream: uid == null
-                  ? const Stream.empty()
-                  : FirebaseFirestore.instance
-                        .collection('notifications')
-                        .where('targetUserId', isEqualTo: uid)
-                        .where('isRead', isEqualTo: false)
-                        .snapshots(),
-              builder: (context, snapshot) {
-                final unreadCount = snapshot.data?.docs.length ?? 0;
-                final hasUnread = unreadCount > 0;
-
-                return InkWell(
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pushNamed(AppRouter.homeOwnerNotification),
-                  borderRadius: BorderRadius.circular(data.sr(24)),
-                  child: Container(
-                    padding: EdgeInsets.all(data.sr(6)),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Color.fromRGBO(0, 0, 0, 0.4),
-                          blurRadius: 10,
-                          offset: Offset(0, 5),
-                        ),
-                      ],
+        InkWell(
+          onTap: () => Navigator.of(context).pushNamed(
+            AppRouter.homeOwnerNotification,
+          ),
+          borderRadius: BorderRadius.circular(data.sr(24)),
+          child: Container(
+            padding: EdgeInsets.all(data.sr(6)),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Color.fromRGBO(0, 0, 0, 0.4),
+                  blurRadius: 10,
+                  offset: Offset(0, 5),
+                ),
+              ],
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  Icons.notifications,
+                  color: hasUnreadNotifications
+                      ? const Color(0xFF4B8F6F)
+                      : const Color(0xFF2E2D2D),
+                  size: data.sr(20).clamp(18.0, 22.0),
+                  shadows: const [
+                    Shadow(
+                      color: Color.fromRGBO(0, 0, 0, 0.4),
+                      blurRadius: 4,
+                      offset: Offset(0, 2),
                     ),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Icon(
-                          Icons.notifications,
-                          color: hasUnread
-                              ? const Color(0xFF4B8F6F)
-                              : const Color(0xFF2E2D2D),
-                          size: data.sr(20).clamp(18.0, 22.0),
-                          shadows: const [
-                            Shadow(
-                              color: Color.fromRGBO(0, 0, 0, 0.4),
-                              blurRadius: 4,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
+                  ],
+                ),
+                if (hasUnreadNotifications)
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    child: Container(
+                      width: data.sr(7).clamp(5.0, 9.0),
+                      height: data.sr(7).clamp(5.0, 9.0),
+                      decoration: BoxDecoration(
+                        color: Colors.red,
+                        shape: BoxShape.circle,
+                        border: Border.all(
+                          color: Colors.white,
+                          width: 1.5,
                         ),
-                        if (hasUnread)
-                          Positioned(
-                            right: 0,
-                            top: 0,
-                            child: Container(
-                              width: data.sr(7).clamp(5.0, 9.0),
-                              height: data.sr(7).clamp(5.0, 9.0),
-                              decoration: BoxDecoration(
-                                color: Colors.red,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 1.5,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+                      ),
                     ),
                   ),
-                );
-              },
-            );
-          },
+              ],
+            ),
+          ),
         ),
       ],
     );

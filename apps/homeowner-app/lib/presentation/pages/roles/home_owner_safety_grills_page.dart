@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -8,8 +9,6 @@ import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart'
 import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-
 /// Railings & Grills sub-options. Tiles match [HomeOwnerLetsCalculateDoorsGatePage].
 class HomeOwnerSafetyGrillsPage extends StatefulWidget {
   const HomeOwnerSafetyGrillsPage({super.key});
@@ -221,7 +220,7 @@ class _DoorsGateStyleOptionCard extends StatelessWidget {
                           return SizedBox(
                             width: side,
                             height: side,
-                            child: SvgPicture.asset(
+                            child: EmbeddedSvgPicture.asset(
                               item.svgAsset,
                               fit: BoxFit.contain,
                               colorFilter: ColorFilter.mode(

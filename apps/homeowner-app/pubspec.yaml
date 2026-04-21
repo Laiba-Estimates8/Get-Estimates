@@ -142,6 +142,8 @@ flutter_launcher_icons:
   image_path: assets/images/ls_page_3_logo.png
   adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: assets/images/ls_page_3_logo.png
+  # Larger % = more padding = smaller graphic inside the adaptive-icon mask (was effectively ~4% in XML).
+  adaptive_icon_foreground_inset: 28
   remove_alpha_ios: true
 
 flutter_native_splash:

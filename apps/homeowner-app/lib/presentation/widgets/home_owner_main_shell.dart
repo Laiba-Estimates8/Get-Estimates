@@ -36,6 +36,13 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
+  /// [PageStorage] buckets so scroll state can survive tab switches when the
+  /// child subtree is torn down and rebuilt.
+  static const _tab0Key = PageStorageKey('homeowner_shell_tab0');
+  static const _tab1Key = PageStorageKey('homeowner_shell_tab1');
+  static const _tab2Key = PageStorageKey('homeowner_shell_tab2');
+  static const _tab3Key = PageStorageKey('homeowner_shell_tab3');
+
   late int _selectedIndex;
 
   @override
@@ -44,7 +51,9 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
     _selectedIndex = widget.initialTabIndex.clamp(0, 3);
   }
 
-  /// Switch the visible main tab (no route replacement — preserves tab state).
+  /// Switch the visible main tab. Only the active tab is mounted, so the
+  /// others dispose (stopping their streams) until the user returns; scroll
+  /// position is best-effort restored via [PageStorageKey].
   void selectTab(int index) {
     final next = index.clamp(0, 3);
     if (_selectedIndex == next) return;
@@ -67,6 +76,30 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
     selectTab(index);
   }
 
+  Widget _buildActiveTab() {
+    switch (_selectedIndex) {
+      case 0:
+        return const HomeOwnerInterfacePage(
+          key: _tab0Key,
+        );
+      case 1:
+        return HomeOwnerEstimatesPage(
+          key: _tab1Key,
+          highlightEstimateId: widget.highlightEstimateId,
+        );
+      case 2:
+        return const HomeOwnerProjectsPage(
+          key: _tab2Key,
+        );
+      case 3:
+        return const HomeOwnerProfilePage(
+          key: _tab3Key,
+        );
+      default:
+        return const SizedBox.shrink();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -83,19 +116,7 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
             clipBehavior: Clip.none,
             children: [
               Positioned.fill(
-                child: IndexedStack(
-                  index: _selectedIndex,
-                  sizing: StackFit.expand,
-                  clipBehavior: Clip.none,
-                  children: [
-                    const HomeOwnerInterfacePage(),
-                    HomeOwnerEstimatesPage(
-                      highlightEstimateId: widget.highlightEstimateId,
-                    ),
-                    const HomeOwnerProjectsPage(),
-                    const HomeOwnerProfilePage(),
-                  ],
-                ),
+                child: _buildActiveTab(),
               ),
               Positioned(
                 left: 0,

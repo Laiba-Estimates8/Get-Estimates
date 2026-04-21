@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
@@ -13,7 +14,6 @@ import 'package:app/data/services/material_estimate_pricing_subscription.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -189,7 +189,7 @@ class _HomeOwnerMainGateEstimatePageState
                 children: [
                   _buildTopBar(data),
                   SizedBox(height: data.sy(24)),
-                  _buildDesignPreviewCard(data),
+                  _buildDesignPreviewCard(context, data),
                   SizedBox(height: data.sy(18)),
                   _buildPriceCard(
                     data,
@@ -269,10 +269,18 @@ class _HomeOwnerMainGateEstimatePageState
     );
   }
 
-  Widget _buildDesignPreviewCard(ResponsivePageData data) {
+  Widget _buildDesignPreviewCard(
+    BuildContext context,
+    ResponsivePageData data,
+  ) {
+    final h = data.sy(180).clamp(160.0, 200.0);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final wLogical = MediaQuery.sizeOf(context).width;
+    final memW = (wLogical * dpr).round().clamp(1, 4096);
+    final memH = (h * dpr).round().clamp(1, 4096);
     return Container(
       width: double.infinity,
-      height: data.sy(180).clamp(160.0, 200.0),
+      height: h,
       decoration: BoxDecoration(
         color: const Color(0xFFF0F5F3),
         borderRadius: BorderRadius.circular(data.sr(25)),
@@ -288,6 +296,8 @@ class _HomeOwnerMainGateEstimatePageState
                 fit: BoxFit.cover,
                 width: double.infinity,
                 height: double.infinity,
+                cacheWidth: memW,
+                cacheHeight: memH,
                 errorBuilder: (context, error, stackTrace) => Image.asset(
                   _fallbackPreviewImageAsset,
                   fit: BoxFit.cover,
@@ -706,7 +716,7 @@ class _HomeOwnerMainGateEstimatePageState
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (svgAsset != null)
-                SvgPicture.asset(
+                EmbeddedSvgPicture.asset(
                   svgAsset,
                   width: data.sr(18),
                   height: data.sr(18),
@@ -756,7 +766,7 @@ class _HomeOwnerMainGateEstimatePageState
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (svgAsset != null)
-                SvgPicture.asset(
+                EmbeddedSvgPicture.asset(
                   svgAsset,
                   width: data.sr(16),
                   height: data.sr(16),

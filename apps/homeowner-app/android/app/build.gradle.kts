@@ -44,9 +44,10 @@ android {
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")
-            // R8 keeps size down; resource shrink can break sideload installs ("invalid package").
+            // R8 + resource shrinking: smaller APK/AAB, less I/O. If sideload/ADB install fails
+            // with "invalid package" on some test devices, try isShrinkResources = false.
             isMinifyEnabled = true
-            isShrinkResources = false
+            isShrinkResources = true
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",

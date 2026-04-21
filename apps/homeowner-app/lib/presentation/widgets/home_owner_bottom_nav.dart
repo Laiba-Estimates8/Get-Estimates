@@ -1,13 +1,12 @@
 import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-
 enum HomeOwnerNavTab { home, estimates, projects, profile }
 
 /// Bottom indices: 0 Home, 1 Estimates, 2 Projects, 3 Profile.
@@ -212,7 +211,7 @@ class _BottomNavItem extends StatelessWidget {
                           ? AppColors.primaryGrStart
                           : const Color(0xFF9A9A9A),
                     )
-                  : SvgPicture.asset(
+                  : EmbeddedSvgPicture.asset(
                       svgAsset,
                       fit: BoxFit.contain,
                       colorFilter: ColorFilter.mode(

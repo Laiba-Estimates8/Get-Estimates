@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/aluminum_glass_color_options.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
@@ -11,8 +12,6 @@ import 'package:app/presentation/widgets/feet_text_input.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-
 /// Window estimate glass type dropdown (matches pricing: tampered vs non-tampered).
 const _kWindowGlassTypes = ['Non Tampered', 'Tampered'];
 
@@ -1231,6 +1230,14 @@ class _HomeOwnerWindowEstimateDetailsPageState
                             fit: BoxFit.cover,
                             width: double.infinity,
                             height: double.infinity,
+                            cacheWidth: (data.sx(72).clamp(68.0, 78.0) *
+                                    MediaQuery.devicePixelRatioOf(context))
+                                .round()
+                                .clamp(1, 4096),
+                            cacheHeight: (data.sy(40).clamp(36.0, 42.0) *
+                                    MediaQuery.devicePixelRatioOf(context))
+                                .round()
+                                .clamp(1, 4096),
                             errorBuilder: (context, error, stackTrace) =>
                                 const ColoredBox(
                               color: Color(0xFF8B6914),
@@ -1566,7 +1573,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             if (svgAsset != null)
-              SvgPicture.asset(
+              EmbeddedSvgPicture.asset(
                 svgAsset,
                 width: data.sr(28),
                 height: data.sr(28),
