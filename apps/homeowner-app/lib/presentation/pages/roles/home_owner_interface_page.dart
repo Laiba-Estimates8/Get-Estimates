@@ -19,6 +19,17 @@ import 'package:flutter/material.dart';
 /// Hero headline typing animation (`Welcome.` / trending lines). Set to `true` to show it again.
 const bool _kHeroWelcomeSequenceVisible = true;
 
+/// Same total height as [_EstimatorCard] (carousel + gap + gallery button). Used to reserve
+/// space while the heavy body is deferred to after the route transition.
+double _homeEstimatorSectionHeight(ResponsivePageData data, bool isTablet) {
+  final carouselH = isTablet
+      ? (data.width * 0.36).clamp(300.0, 440.0)
+      : (data.width * 0.62).clamp(232.0, 300.0);
+  final gapBelowCarousel = data.sy(12);
+  final buttonH = data.sy(40).clamp(36.0, 44.0);
+  return carouselH + gapBelowCarousel + buttonH;
+}
+
 Future<void> _navigateHomeQuickTab(BuildContext context, int index) async {
   if (index == 0) {
     await Navigator.of(
@@ -145,7 +156,8 @@ class _HomeOwnerDashboardScroll extends StatefulWidget {
       _HomeOwnerDashboardScrollState();
 }
 
-class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll> {
+class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
+    with SingleTickerProviderStateMixin {
   StreamSubscription<User?>? _authSub;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _estimatesSub;
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userProfileSub;
@@ -156,10 +168,69 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll> {
   List<QueryDocumentSnapshot<Map<String, dynamic>>> _sortedEstimates = [];
   bool _estimatesWaiting = false;
 
+  /// Firestore is still the source of truth, but this avoids an empty list flash when
+  /// the home tab is re-created (tab dispose) and the same user returns before a new snapshot.
+  static List<QueryDocumentSnapshot<Map<String, dynamic>>>?
+      _sessionSavedEstimatesCache;
+  static String? _sessionSavedEstimatesCacheUid;
+
+  /// Heavy sections (estimator carousel, "My Estimates" list) mount after the route
+  /// entry animation completes, so the transition is not fighting layout + images.
+  bool _heavyBodyMounted = false;
+  Animation<double>? _entryRouteAnimation;
+  AnimationStatusListener? _entryRouteStatusListener;
+
+  static const _heavyFadeDuration = Duration(milliseconds: 200);
+  late final AnimationController _heavyFadeController;
+  late final CurvedAnimation _heavyFadeAnimation;
+
   @override
   void initState() {
     super.initState();
+    _heavyFadeController = AnimationController(
+      vsync: this,
+      duration: _heavyFadeDuration,
+    );
+    _heavyFadeAnimation = CurvedAnimation(
+      parent: _heavyFadeController,
+      curve: Curves.easeOut,
+    );
     _authSub = FirebaseAuth.instance.authStateChanges().listen(_onAuthChanged);
+    WidgetsBinding.instance
+        .addPostFrameCallback((_) => _mountHeavyBodyAfterEntryTransition());
+  }
+
+  void _setHeavyBodyMounted() {
+    if (!mounted) return;
+    if (_heavyBodyMounted) return;
+    setState(() => _heavyBodyMounted = true);
+    _heavyFadeController.forward(from: 0);
+  }
+
+  void _mountHeavyBodyAfterEntryTransition() {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    final anim = route?.animation;
+    if (anim == null) {
+      _setHeavyBodyMounted();
+      return;
+    }
+    if (anim.status == AnimationStatus.completed) {
+      _setHeavyBodyMounted();
+      return;
+    }
+    _entryRouteAnimation = anim;
+    _entryRouteStatusListener = (AnimationStatus status) {
+      if (status == AnimationStatus.completed) {
+        if (_entryRouteAnimation != null && _entryRouteStatusListener != null) {
+          _entryRouteAnimation!.removeStatusListener(_entryRouteStatusListener!);
+        }
+        _entryRouteAnimation = null;
+        _entryRouteStatusListener = null;
+        _setHeavyBodyMounted();
+      }
+    };
+    anim.addStatusListener(_entryRouteStatusListener!);
   }
 
   void _onAuthChanged(User? user) {
@@ -175,8 +246,22 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll> {
       _uid = nextUid;
       _userDocDisplayName = null;
       _notifHasUnread = false;
-      _sortedEstimates = [];
-      _estimatesWaiting = nextUid != null;
+      if (nextUid == null) {
+        _sessionSavedEstimatesCache = null;
+        _sessionSavedEstimatesCacheUid = null;
+        _sortedEstimates = [];
+        _estimatesWaiting = false;
+      } else if (_sessionSavedEstimatesCacheUid == nextUid &&
+          _sessionSavedEstimatesCache != null) {
+        _sortedEstimates =
+            List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
+          _sessionSavedEstimatesCache!,
+        );
+        _estimatesWaiting = false;
+      } else {
+        _sortedEstimates = [];
+        _estimatesWaiting = true;
+      }
     });
     if (nextUid == null) return;
 
@@ -252,6 +337,13 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll> {
           setState(() {
             _sortedEstimates = sorted;
             _estimatesWaiting = false;
+            if (_uid != null) {
+              _sessionSavedEstimatesCache =
+                  List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
+                sorted,
+              );
+              _sessionSavedEstimatesCacheUid = _uid;
+            }
           });
         }
       },
@@ -263,6 +355,11 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll> {
 
   @override
   void dispose() {
+    if (_entryRouteAnimation != null && _entryRouteStatusListener != null) {
+      _entryRouteAnimation!.removeStatusListener(_entryRouteStatusListener!);
+    }
+    _heavyFadeAnimation.dispose();
+    _heavyFadeController.dispose();
     _authSub?.cancel();
     _estimatesSub?.cancel();
     _userProfileSub?.cancel();
@@ -287,6 +384,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll> {
     final hPad = widget.contentHorizontalPadding;
     final sep = data.sy(10).clamp(8.0, 14.0);
 
+    final estH = _homeEstimatorSectionHeight(data, widget.isTablet);
     return CustomScrollView(
       physics: const ClampingScrollPhysics(),
       slivers: [
@@ -325,17 +423,42 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll> {
                 ),
                 Padding(
                   padding: EdgeInsets.only(top: data.sy(26)),
-                  child: _EstimatorCard(
-                    data: data,
-                    isTablet: widget.isTablet,
-                    galleryButtonHorizontalPadding: hPad,
+                  child: AnimatedSwitcher(
+                    duration: _heavyFadeDuration,
+                    switchInCurve: Curves.easeOut,
+                    switchOutCurve: Curves.easeIn,
+                    child: _heavyBodyMounted
+                        ? KeyedSubtree(
+                            key: const ValueKey<Object>('estimator_loaded'),
+                            child: _EstimatorCard(
+                              data: data,
+                              isTablet: widget.isTablet,
+                              galleryButtonHorizontalPadding: hPad,
+                            ),
+                          )
+                        : SizedBox(
+                            key: const ValueKey<Object>('estimator_placeholder'),
+                            height: estH,
+                            child: const ColoredBox(color: Colors.white),
+                          ),
                   ),
                 ),
               ],
             ),
           ),
         ),
-        ..._savedEstimatesSlivers(context, hPad, bottomInset, sep),
+        if (_heavyBodyMounted)
+          ..._savedEstimatesSlivers(context, hPad, bottomInset, sep)
+              .map(
+                (sliver) => SliverFadeTransition(
+                  opacity: _heavyFadeAnimation,
+                  sliver: sliver,
+                ),
+              )
+        else
+          SliverToBoxAdapter(
+            child: SizedBox(height: data.sy(12)),
+          ),
       ],
     );
   }
@@ -499,20 +622,22 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll> {
               final title = d['title']?.toString() ?? 'Estimate';
               final designId = d['designId']?.toString() ?? doc.id;
               final dateText = formatSavedEstimateListDate(ts);
-              return _EstimateListTile(
-                data: data,
-                designId: designId,
-                title: title,
-                dateText: dateText,
-                onView: () => Navigator.of(context).pushNamed(
-                  savedEstimateDetailRoute(d),
-                  arguments: savedEstimateDetailArguments(d),
+              return RepaintBoundary(
+                child: _EstimateListTile(
+                  data: data,
+                  designId: designId,
+                  title: title,
+                  dateText: dateText,
+                  onView: () => Navigator.of(context).pushNamed(
+                    savedEstimateDetailRoute(d),
+                    arguments: savedEstimateDetailArguments(d),
+                  ),
                 ),
               );
             },
             childCount: sorted.length * 2 - 1,
             addAutomaticKeepAlives: false,
-            addRepaintBoundaries: true,
+            addRepaintBoundaries: false,
           ),
         ),
       ),
@@ -979,6 +1104,8 @@ class _HeaderArrowLayer extends StatelessWidget {
       left: 0,
       right: 0,
       child: RepaintBoundary(
+        // Scroll-driven alpha: [AnimatedOpacity] is for time-based tweens; a plain [Opacity]
+        // with an explicit value avoids scheduling extra implicit animations each frame.
         child: Opacity(
           opacity: arrowOpacity,
           child: const Center(child: _AnimatedUpArrow(color: Colors.white)),
@@ -1192,6 +1319,7 @@ class _HeroTopIconsWithScroll extends StatelessWidget {
       top: topInset + data.sy(30).clamp(20.0, 38.0),
       child: Transform.translate(
         offset: Offset(0, iconOffsetY),
+        // Scroll-driven; see note on [_HeaderArrowLayer] re: Opacity vs AnimatedOpacity.
         child: Opacity(
           opacity: iconScrollProgress,
           child: Row(
@@ -1719,14 +1847,14 @@ class _TabChip extends StatelessWidget {
                   if (!selected)
                     const BoxShadow(
                       color: Color(0x14000000),
-                      blurRadius: 10,
-                      offset: Offset(0, 4),
+                      blurRadius: 5,
+                      offset: Offset(0, 3),
                     ),
                   if (selected)
                     BoxShadow(
-                      color: AppColors.primaryGrStart.withValues(alpha: 0.3),
-                      blurRadius: 12,
-                      offset: const Offset(0, 6),
+                      color: AppColors.primaryGrStart.withValues(alpha: 0.28),
+                      blurRadius: 6,
+                      offset: const Offset(0, 4),
                     ),
                 ],
               ),
@@ -1981,14 +2109,17 @@ class _EstimatorCardState extends State<_EstimatorCard> {
                           final scale =
                               (1 - (distance * 0.12)).clamp(0.86, 1.0);
                           final opacity = isFocused ? 1.0 : 0.42;
+                          // Page-scroll–driven; [Opacity] is appropriate (see header notes).
                           return Transform.scale(
                             scale: scale,
                             child: Opacity(opacity: opacity, child: child),
                           );
                         },
-                        child: _buildCarouselCard(
-                          data,
-                          _slides[index % _slides.length],
+                        child: RepaintBoundary(
+                          child: _buildCarouselCard(
+                            data,
+                            _slides[index % _slides.length],
+                          ),
                         ),
                       );
                     },
@@ -2029,11 +2160,12 @@ class _EstimatorCardState extends State<_EstimatorCard> {
         decoration: BoxDecoration(
           gradient: AppColors.primaryGrGradient,
           borderRadius: BorderRadius.circular(data.sr(10)),
+          // Tight shadow (low blur) — large blurs are costly on mid-range GPUs at mount.
           boxShadow: [
             BoxShadow(
-              color: AppColors.primaryGrStart.withValues(alpha: 0.3),
-              blurRadius: 12,
-              offset: const Offset(0, 6),
+              color: AppColors.primaryGrStart.withValues(alpha: 0.28),
+              blurRadius: 6,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
@@ -2093,16 +2225,18 @@ class _CarouselCardItemState extends State<_CarouselCardItem>
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(data.sr(20)),
         border: Border.all(color: const Color(0x220F172A), width: 1),
+        // Border carries most of the edge definition; keep shadow minimal for scroll performance.
         boxShadow: const [
           BoxShadow(
-            color: Color(0x22000000),
-            blurRadius: 14,
-            offset: Offset(0, 8),
+            color: Color(0x18000000),
+            blurRadius: 6,
+            offset: Offset(0, 3),
           ),
         ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(data.sr(20)),
+        clipBehavior: Clip.hardEdge,
         child: widget.isNetwork
             ? FirestoreImage(
                 uri: widget.imageAsset,
