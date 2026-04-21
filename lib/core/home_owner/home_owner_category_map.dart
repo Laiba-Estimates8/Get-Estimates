@@ -68,8 +68,8 @@ class HomeOwnerCategoryMap {
     label: 'Ceilings',
     svgAsset: 'assets/images/home_owner_ceilings_icon.svg',
     preserveSvgColors: true,
-    // Artwork sits smaller in the viewBox than e.g. Space Designer; match slot max + paint boost in UI.
-    tabIconScale: 1.22,
+    // New asset fills the viewBox more than Space Designer; scale down to match visual weight.
+    tabIconScale: 0.92,
   );
 
   static const mainCategories = <HomeOwnerCategoryItem>[

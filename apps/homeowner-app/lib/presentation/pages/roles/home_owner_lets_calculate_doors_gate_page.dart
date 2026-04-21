@@ -198,7 +198,7 @@ class _NeedEstimateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final radius = data.sr(8);
+    final radius = data.sr(22);
     return AspectRatio(
       aspectRatio: designWidth / designHeight,
       child: Material(
@@ -246,60 +246,75 @@ class _NeedEstimateCard extends StatelessWidget {
                       child: Center(
                         child: LayoutBuilder(
                           builder: (context, c) {
-                            final side = (c.maxHeight * 0.58)
-                                .clamp(56.0, data.sr(128).clamp(104.0, 140.0));
-                            return SizedBox(
-                              width: side,
-                              height: side,
-                              child: item.useFallbackOnly
-                                  ? Icon(
-                                      item.fallbackIcon,
-                                      color: selected
-                                          ? Colors.white
-                                          : Colors.black,
-                                      size: side * 0.72,
-                                    )
-                                  : item.pngAsset != null
-                                      ? Image.asset(
-                                          item.pngAsset!,
-                                          fit: BoxFit.contain,
-                                          color: item.preserveSvgColors
-                                              ? null
-                                              : (selected
+                            final maxSide =
+                                data.sr(152).clamp(120.0, 168.0);
+                            final side = (c.maxHeight * 0.74)
+                                .clamp(64.0, maxSide);
+                            final iconChild = item.useFallbackOnly
+                                ? Icon(
+                                    item.fallbackIcon,
+                                    color: selected
+                                        ? Colors.white
+                                        : Colors.black,
+                                    size: side * 0.72,
+                                  )
+                                : item.pngAsset != null
+                                    ? Image.asset(
+                                        item.pngAsset!,
+                                        fit: BoxFit.contain,
+                                        color: item.preserveSvgColors
+                                            ? null
+                                            : (selected
+                                                ? Colors.white
+                                                : Colors.black),
+                                        colorBlendMode: item.preserveSvgColors
+                                            ? null
+                                            : BlendMode.srcIn,
+                                        errorBuilder:
+                                            (context, error, stackTrace) {
+                                          if (item.disableSvgFallback) {
+                                            return Icon(
+                                              item.fallbackIcon,
+                                              color: selected
                                                   ? Colors.white
-                                                  : Colors.black),
-                                          colorBlendMode: item.preserveSvgColors
-                                              ? null
-                                              : BlendMode.srcIn,
-                                          errorBuilder:
-                                              (context, error, stackTrace) {
-                                            if (item.disableSvgFallback) {
-                                              return Icon(
-                                                item.fallbackIcon,
-                                                color: selected
-                                                    ? Colors.white
-                                                    : Colors.black,
-                                                size: side * 0.72,
-                                              );
-                                            }
-                                            return _doorsGateTileSvg(
-                                              asset: item.svgAsset,
-                                              side: side,
-                                              selected: selected,
-                                              preserveSvgColors:
-                                                  item.preserveSvgColors,
-                                              fallbackIcon: item.fallbackIcon,
+                                                  : Colors.black,
+                                              size: side * 0.72,
                                             );
-                                          },
-                                        )
-                                      : _doorsGateTileSvg(
-                                          asset: item.svgAsset,
-                                          side: side,
-                                          selected: selected,
-                                          preserveSvgColors:
-                                              item.preserveSvgColors,
-                                          fallbackIcon: item.fallbackIcon,
-                                        ),
+                                          }
+                                          return _doorsGateTileSvg(
+                                            asset: item.svgAsset,
+                                            side: side,
+                                            selected: selected,
+                                            preserveSvgColors:
+                                                item.preserveSvgColors,
+                                            fallbackIcon: item.fallbackIcon,
+                                          );
+                                        },
+                                      )
+                                    : _doorsGateTileSvg(
+                                        asset: item.svgAsset,
+                                        side: side,
+                                        selected: selected,
+                                        preserveSvgColors:
+                                            item.preserveSvgColors,
+                                        fallbackIcon: item.fallbackIcon,
+                                      );
+                            return Container(
+                              decoration: const BoxDecoration(
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Color(0x40000000),
+                                    blurRadius: 10,
+                                    offset: Offset(0, 4),
+                                    spreadRadius: 0,
+                                  ),
+                                ],
+                              ),
+                              child: SizedBox(
+                                width: side,
+                                height: side,
+                                child: iconChild,
+                              ),
                             );
                           },
                         ),

@@ -1109,8 +1109,8 @@ Widget _tabChipSvg({
   );
 }
 
-/// Extra scale for Ceilings artwork only (same viewBox as others but less ink in-frame).
-const double _kCeilingsTabIconPaintBoost = 1.14;
+/// Extra scale for Ceilings artwork only (legacy sparse art); new asset uses tabIconScale instead.
+const double _kCeilingsTabIconPaintBoost = 1.0;
 
 /// Doors & Gate artwork is wide/landscape in the viewBox; stretch Y so it matches other tiles.
 const double _kDoorsGateTabIconVerticalStretch = 1.16;
