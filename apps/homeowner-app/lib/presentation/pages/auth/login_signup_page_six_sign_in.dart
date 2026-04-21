@@ -373,21 +373,19 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
               ),
               // Back button — top left (icon only, no border / background)
               Positioned(
-                top: data.sy(54).clamp(44.0, 60.0),
+                top: MediaQuery.viewPaddingOf(context).top +
+                    data.sy(54).clamp(44.0, 60.0),
                 left: data.sx(20),
-                child: SafeArea(
-                  bottom: false,
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: () => Navigator.of(
-                      context,
-                    ).pushReplacementNamed(AppRouter.loginSignupOne),
-                    icon: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: Colors.white,
-                      size: data.sr(22).clamp(18.0, 24.0),
-                    ),
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).pushReplacementNamed(AppRouter.loginSignupOne),
+                  icon: Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    color: Colors.white,
+                    size: data.sr(22).clamp(18.0, 24.0),
                   ),
                 ),
               ),

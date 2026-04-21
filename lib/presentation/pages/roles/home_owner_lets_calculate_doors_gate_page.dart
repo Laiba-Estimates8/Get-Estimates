@@ -27,9 +27,11 @@ class _AbstractAnimatedTileBackground extends StatelessWidget {
       child: AnimatedBuilder(
         animation: animation,
         builder: (context, child) {
-          final t = animation.value * 2 * math.pi + phase;
           return CustomPaint(
-            painter: _AbstractTilePainter(t: t),
+            painter: _AbstractTilePainter(
+              anim: animation.value,
+              phase: phase,
+            ),
             child: const SizedBox.expand(),
           );
         },
@@ -39,20 +41,24 @@ class _AbstractAnimatedTileBackground extends StatelessWidget {
 }
 
 class _AbstractTilePainter extends CustomPainter {
-  _AbstractTilePainter({required this.t});
+  _AbstractTilePainter({required this.anim, required this.phase});
 
-  final double t;
+  /// 0..1 from [AnimationController]; one loop = one full cycle with no seam.
+  final double anim;
+  final double phase;
 
   @override
   void paint(Canvas canvas, Size size) {
     final rect = Offset.zero & size;
+    // Integer harmonics of u only so f(0)==f(2π) when [anim] resets 0→0.
+    final u = anim * 2 * math.pi;
     final begin = Alignment(
-      -0.85 + 0.25 * math.sin(t * 0.35),
-      -0.9 + 0.2 * math.cos(t * 0.28),
+      -0.85 + 0.25 * math.sin(u + phase),
+      -0.9 + 0.2 * math.cos(u + phase * 0.7),
     );
     final end = Alignment(
-      0.9 + 0.15 * math.sin(t * 0.22 + 1),
-      0.85 + 0.18 * math.cos(t * 0.31),
+      0.9 + 0.15 * math.sin(2 * u + phase + 1),
+      0.85 + 0.18 * math.cos(2 * u + phase),
     );
     final bg = Paint()
       ..shader = LinearGradient(
@@ -87,24 +93,24 @@ class _AbstractTilePainter extends CustomPainter {
 
     blob(
       Offset(
-        size.width * (0.28 + 0.14 * math.sin(t * 0.7)),
-        size.height * (0.22 + 0.1 * math.cos(t * 0.55)),
+        size.width * (0.28 + 0.14 * math.sin(u + phase)),
+        size.height * (0.22 + 0.1 * math.cos(2 * u + phase)),
       ),
       0.48,
       const Color(0xFFB8D4C9),
     );
     blob(
       Offset(
-        size.width * (0.74 + 0.12 * math.sin(t * 0.65 + 1.2)),
-        size.height * (0.62 + 0.11 * math.cos(t * 0.48)),
+        size.width * (0.74 + 0.12 * math.sin(2 * u + phase + 1.2)),
+        size.height * (0.62 + 0.11 * math.cos(u + phase)),
       ),
       0.52,
       const Color(0xFFA8C9BD),
     );
     blob(
       Offset(
-        size.width * (0.48 + 0.16 * math.sin(t * 0.52 + 2.1)),
-        size.height * (0.48 + 0.09 * math.sin(t * 0.82)),
+        size.width * (0.48 + 0.16 * math.sin(3 * u + phase + 2.1)),
+        size.height * (0.48 + 0.09 * math.sin(2 * u + phase)),
       ),
       0.4,
       const Color(0xFFC8DDD4),
@@ -116,7 +122,8 @@ class _AbstractTilePainter extends CustomPainter {
     for (var x = 0.0; x <= size.width; x += 3) {
       wave.lineTo(
         x,
-        baseY + math.sin(t * 1.1 + x / 48) * (size.height * 0.028),
+        baseY +
+            math.sin(u + x / 48) * (size.height * 0.028),
       );
     }
     wave.lineTo(size.width, size.height);
@@ -130,7 +137,7 @@ class _AbstractTilePainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _AbstractTilePainter oldDelegate) {
-    return oldDelegate.t != t;
+    return oldDelegate.anim != anim || oldDelegate.phase != phase;
   }
 }
 
@@ -446,10 +453,13 @@ class _NeedEstimateCard extends StatelessWidget {
                                             item.preserveSvgColors,
                                         fallbackIcon: item.fallbackIcon,
                                       );
-                            return SizedBox(
-                              width: side,
-                              height: side,
-                              child: iconChild,
+                            return Transform.translate(
+                              offset: const Offset(-4, 0),
+                              child: SizedBox(
+                                width: side,
+                                height: side,
+                                child: iconChild,
+                              ),
                             );
                           },
                         ),

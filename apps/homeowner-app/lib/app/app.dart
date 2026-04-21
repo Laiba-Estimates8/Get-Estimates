@@ -3,6 +3,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/l10n/app_locale_controller.dart';
 import 'package:app/core/l10n/app_localizations.dart';
 import 'package:app/core/theme/app_theme.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -39,6 +40,21 @@ class MyApp extends StatelessWidget {
           scrollBehavior: const _NoStretchScrollBehavior(),
           onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
           theme: AppTheme.lightTheme,
+          builder: (context, child) {
+            final widget = child ?? const SizedBox.shrink();
+            // iOS: default MediaQuery.padding.top reserves space below the status bar
+            // but nothing paints there, which reads as a black/empty band. Removing
+            // top padding lets full-bleed heroes/gradients draw edge-to-edge; use
+            // MediaQuery.viewPaddingOf(context).top when positioning controls.
+            if (kIsWeb || defaultTargetPlatform != TargetPlatform.iOS) {
+              return widget;
+            }
+            return MediaQuery.removePadding(
+              context: context,
+              removeTop: true,
+              child: widget,
+            );
+          },
           localizationsDelegates: const [
             AppLocalizationsDelegate(),
             GlobalMaterialLocalizations.delegate,

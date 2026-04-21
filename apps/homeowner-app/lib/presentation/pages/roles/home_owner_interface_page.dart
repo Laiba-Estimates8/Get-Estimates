@@ -657,6 +657,7 @@ class _HeroSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final heroHeight = data.sy(286).clamp(252.0, 298.0);
+    final topInset = MediaQuery.viewPaddingOf(context).top;
 
     // Text remains white on scroll
     final double textScrollProgress = (shrinkOffset / 100.0).clamp(0.0, 1.0);
@@ -701,7 +702,7 @@ class _HeroSection extends StatelessWidget {
           ),
           Positioned(
             left: data.sx(21).clamp(14.0, 24.0),
-            top: data.sy(30).clamp(20.0, 38.0),
+            top: topInset + data.sy(30).clamp(20.0, 38.0),
             child: Transform.translate(
               offset: Offset(0, iconOffsetY),
               child: Opacity(
@@ -807,7 +808,7 @@ class _HeroSection extends StatelessWidget {
           Positioned(
             left: data.sx(21).clamp(14.0, 24.0),
             right: data.sx(32).clamp(20.0, 36.0),
-            top: data.sy(85).clamp(70.0, 95.0),
+            top: topInset + data.sy(85).clamp(70.0, 95.0),
             child: StreamBuilder<DocumentSnapshot>(
               stream: FirebaseAuth.instance.currentUser != null
                   ? FirebaseFirestore.instance

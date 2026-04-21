@@ -68,6 +68,8 @@
 		</array>
 		<key>UIStatusBarHidden</key>
 		<false/>
+		<key>UIViewControllerBasedStatusBarAppearance</key>
+		<true/>
 		<key>NSCameraUsageDescription</key>
 		<string>Camera access is needed for AR visualize mode.</string>
 		<key>NSPhotoLibraryUsageDescription</key>

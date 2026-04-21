@@ -175,14 +175,22 @@ class ResponsivePage extends StatelessWidget {
   SystemUiOverlayStyle _overlayStyleFor(BuildContext context) {
     final foreground = _resolveStatusBarForegroundColor(context);
     final background = statusBarBackgroundColor ?? Colors.transparent;
-    final useLightIcons = foreground.computeLuminance() > 0.5;
+    // Same luminance rule for iOS [statusBarBrightness] and Android
+    // [statusBarIconBrightness]: on Android, Brightness.dark means *light* icons.
+    final useLightColoredIcons = foreground.computeLuminance() > 0.5;
     return SystemUiOverlayStyle(
       statusBarColor: background,
-      statusBarIconBrightness: useLightIcons
-          ? Brightness.light
-          : Brightness.dark,
-      statusBarBrightness: useLightIcons ? Brightness.dark : Brightness.light,
+      statusBarIconBrightness:
+          useLightColoredIcons ? Brightness.dark : Brightness.light,
+      statusBarBrightness:
+          useLightColoredIcons ? Brightness.dark : Brightness.light,
     );
+  }
+
+  Color _scaffoldBackgroundFor(BuildContext context) {
+    if (backgroundColor != null) return backgroundColor!;
+    if (decoration != null) return _resolveTopStatusBarColor(context);
+    return Theme.of(context).scaffoldBackgroundColor;
   }
 
   @override
@@ -224,20 +232,29 @@ class ResponsivePage extends StatelessWidget {
           value: overlayStyle,
           child: Scaffold(
             resizeToAvoidBottomInset: resizeToAvoidBottomInset,
-            backgroundColor: backgroundColor,
+            backgroundColor: _scaffoldBackgroundFor(context),
             body: SizedBox.expand(
               child: Material(
                 color: Colors.transparent,
                 child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Container(
-                      decoration: decoration,
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          top: bodyTopPadding,
-                          bottom: 0,
+                    Positioned.fill(
+                      child: Container(
+                        decoration: decoration,
+                        color: decoration == null
+                            ? (backgroundColor ??
+                                Theme.of(context).scaffoldBackgroundColor)
+                            : null,
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            top: bodyTopPadding,
+                            bottom: 0,
+                          ),
+                          child: SizedBox.expand(
+                            child: builder(context, data),
+                          ),
                         ),
-                        child: builder(context, data),
                       ),
                     ),
                     if (shouldShowMockStatusBar)

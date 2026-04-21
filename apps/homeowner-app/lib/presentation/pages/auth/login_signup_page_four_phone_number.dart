@@ -202,27 +202,25 @@ class _LoginSignupPageFourPhoneNumberState
               ),
               // Back button
               Positioned(
-                top: data.sy(54).clamp(44.0, 60.0),
+                top: MediaQuery.viewPaddingOf(context).top +
+                    data.sy(54).clamp(44.0, 60.0),
                 left: data.sx(20),
-                child: SafeArea(
-                  bottom: false,
-                  child: GestureDetector(
-                    onTap: () => _goBack(context),
-                    child: Container(
-                      width: data.sr(34).clamp(30.0, 36.0),
-                      height: data.sr(34).clamp(30.0, 36.0),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(data.sr(10)),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.45),
-                        ),
+                child: GestureDetector(
+                  onTap: () => _goBack(context),
+                  child: Container(
+                    width: data.sr(34).clamp(30.0, 36.0),
+                    height: data.sr(34).clamp(30.0, 36.0),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(data.sr(10)),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.45),
                       ),
-                      child: Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        color: Colors.white,
-                        size: data.sr(15).clamp(13.0, 16.0),
-                      ),
+                    ),
+                    child: Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      color: Colors.white,
+                      size: data.sr(15).clamp(13.0, 16.0),
                     ),
                   ),
                 ),
