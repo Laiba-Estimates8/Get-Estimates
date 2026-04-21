@@ -121,7 +121,7 @@ class ResponsivePageData {
       height: height,
       scaleX: scaleX,
       scaleY: scaleY,
-      topOffset: (viewPad.top - (44 * scaleY)).clamp(0.0, 24.0),
+      topOffset: viewPad.top,
       bottomOffset: bottomSafe,
     );
   }
@@ -210,12 +210,15 @@ class ResponsivePage extends StatelessWidget {
           height: height,
           scaleX: scaleX,
           scaleY: scaleY,
-          topOffset: (viewPad.top - (44 * scaleY)).clamp(0.0, 24.0),
+          topOffset: viewPad.top,
           bottomOffset: bottomSafe,
         );
 
         final resolvedForeground = _resolveStatusBarForegroundColor(context);
         final overlayStyle = _overlayStyleFor(context);
+        final bodyTopPadding = shouldShowMockStatusBar
+            ? (44 * scaleY).clamp(38.0, 48.0)
+            : 0.0;
 
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlayStyle,
@@ -231,7 +234,7 @@ class ResponsivePage extends StatelessWidget {
                       decoration: decoration,
                       child: Padding(
                         padding: EdgeInsets.only(
-                          top: data.topOffset,
+                          top: bodyTopPadding,
                           bottom: 0,
                         ),
                         child: builder(context, data),
