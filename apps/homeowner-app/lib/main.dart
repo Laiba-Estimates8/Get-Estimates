@@ -1,3 +1,6 @@
+// Global nav feel: [AppTheme.lightTheme] sets [PageTransitionsTheme] (fade, no
+// slide for Android/iOS). [AppRouter.onGenerateRoute] uses a ~180ms [FadeTransition].
+// See lib/core/theme/app_theme.dart and lib/app/router/app_router.dart.
 import 'package:app/app/app.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/home_owner/embedded_svg_warmup.dart';

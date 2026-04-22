@@ -1,4 +1,5 @@
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/theme/snappy_page_transitions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -16,6 +17,10 @@ class AppTheme {
     final appTextTheme = base.textTheme;
 
     return base.copyWith(
+      // Snappy nav: pure fade (no platform slide) for any route using default
+      // [MaterialPageRoute] / theme-driven transitions. App-wide [PageRouteBuilder]
+      // fades are in `app_router.dart` with matching short duration.
+      pageTransitionsTheme: kSnappyPageTransitionsTheme,
       scaffoldBackgroundColor: AppColors.background,
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.background,

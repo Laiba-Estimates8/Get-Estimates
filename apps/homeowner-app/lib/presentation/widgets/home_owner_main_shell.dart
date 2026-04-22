@@ -13,6 +13,9 @@ import 'package:flutter/material.dart';
 ///
 /// Sub-flows should use [Navigator.pushNamed] on top of this route so the
 /// entire shell (including bottom nav) is covered.
+///
+/// Tab switching is **instant** (single child from [build] — no [AnimatedSwitcher]
+/// or route); only [Navigator] pushes use the app’s short fade.
 class HomeOwnerMainShell extends StatefulWidget {
   const HomeOwnerMainShell({
     super.key,
