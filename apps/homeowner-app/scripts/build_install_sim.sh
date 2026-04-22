@@ -28,11 +28,17 @@ echo "Syncing $PROJECT_ROOT -> $SIM_COPY ..."
 rsync -a --delete \
   --exclude build/ \
   --exclude .dart_tool/ \
+  --exclude android/.gradle/ \
   --exclude ios/Pods/ \
   --exclude ios/Podfile.lock \
   --exclude ios/.symlinks/ \
   --exclude macos/Flutter/ephemeral/ \
   "$PROJECT_ROOT/" "$SIM_COPY/"
+
+# Regenerate iOS Flutter paths for this machine (avoids broken Podfile if the repo
+# had Windows FLUTTER_ROOT in Generated.xcconfig).
+rm -f "$SIM_COPY/ios/Flutter/Generated.xcconfig" \
+  "$SIM_COPY/ios/Flutter/flutter_export_environment.sh"
 
 xcrun simctl boot "$DEVICE_ID" 2>/dev/null || true
 open -a Simulator 2>/dev/null || true

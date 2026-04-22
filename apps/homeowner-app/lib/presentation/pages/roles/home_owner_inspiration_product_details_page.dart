@@ -1,6 +1,7 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
+import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
@@ -9,9 +10,13 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
-class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
-  const HomeOwnerInspirationProductDetailsPage({
-    super.key,
+const double _kInspProductDetailsDesignW = 375.0;
+const double _kInspProductDetailsDesignH = 812.0;
+
+/// Route arguments, parsed from [Map] in a [Future.microtask] (not in [AppRouter]).
+@immutable
+class _InspirationProductDetailsViewModel {
+  const _InspirationProductDetailsViewModel({
     required this.designId,
     this.productId,
     required this.title,
@@ -29,7 +34,6 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
     this.inspirationGalleryBackArguments = const <String, dynamic>{},
     this.homeownerEstimateName,
     this.folderIconId = EstimateFolderIcons.defaultId,
-    /// Which window row in [windowEstimates] receives the selected gallery design.
     this.selectedWindowIndexForGallery = 0,
     this.aluminumPanelCount,
     this.aluminumSelectedPanelIndex,
@@ -38,10 +42,7 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
     this.aluminumPanelDrafts = const <Map<String, dynamic>>[],
   });
 
-  static const _designWidth = 375.0;
-  static const _designHeight = 812.0;
   final String designId;
-  /// When set, loads `materialPricePerSqft` from `products/{productId}` (not shown in UI).
   final String? productId;
   final String title;
   final List<dynamic>? windowEstimates;
@@ -55,24 +56,81 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
   final String? flowKind;
   final String? flowLabel;
   final bool hideActionButtons;
-
   final Map<String, dynamic> inspirationGalleryBackArguments;
-
-  /// User-entered name from the window estimate flow (saved estimate title).
   final String? homeownerEstimateName;
-
-  /// Folder icon id from window estimate step 1 ([EstimateFolderIcons]).
   final String folderIconId;
-
-  /// Window tab index (0-based) to attach `preview_image_url` when confirming design.
   final int selectedWindowIndexForGallery;
-
-  /// Aluminum wardrobe panel flow: dimensions + per-panel option drafts from details.
   final int? aluminumPanelCount;
   final int? aluminumSelectedPanelIndex;
   final String? aluminumLengthText;
   final String? aluminumHeightText;
   final List<Map<String, dynamic>> aluminumPanelDrafts;
+
+  factory _InspirationProductDetailsViewModel.parse(Map<String, dynamic> args) {
+    final galleryBackArgs = Map<String, dynamic>.from(args)
+      ..remove('designId')
+      ..remove('title')
+      ..remove('previewImageAsset')
+      ..remove('previewImageUrl')
+      ..remove('description')
+      ..remove('displayTags')
+      ..remove('homeownerEstimateName')
+      ..remove('folderIconCodePoint')
+      ..remove('folderIconId');
+    final rawDisplayTags = args['displayTags'];
+    final displayTags = rawDisplayTags is List
+        ? rawDisplayTags.map((e) => e.toString()).toList()
+        : <String>[];
+    final rawAlDrafts = args['panelDrafts'];
+    final aluminumPanelDrafts = <Map<String, dynamic>>[];
+    if (rawAlDrafts is List) {
+      for (final e in rawAlDrafts) {
+        if (e is Map) {
+          aluminumPanelDrafts.add(Map<String, dynamic>.from(e));
+        }
+      }
+    }
+    return _InspirationProductDetailsViewModel(
+      designId: RouteArgs.string(args, 'designId') ?? 'metallic-silver-gate',
+      productId: RouteArgs.string(args, 'productId'),
+      title: RouteArgs.string(args, 'title') ?? 'Metallic Silver Gate',
+      windowEstimates: RouteArgs.list(args, 'windowEstimates'),
+      previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+      previewImageUrl: RouteArgs.string(args, 'previewImageUrl'),
+      description: RouteArgs.string(args, 'description') ?? '',
+      displayTags: displayTags,
+      materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
+      isSafetyGrillsFlow:
+          RouteArgs.boolValue(args, 'isSafetyGrillsFlow') ?? false,
+      isMainGateFlow: RouteArgs.boolValue(args, 'isMainGateFlow') ?? false,
+      flowKind: RouteArgs.string(args, 'flowKind'),
+      flowLabel: RouteArgs.string(args, 'flowLabel'),
+      hideActionButtons:
+          RouteArgs.boolValue(args, 'hideProductActions') ?? false,
+      inspirationGalleryBackArguments: galleryBackArgs,
+      homeownerEstimateName: RouteArgs.string(args, 'homeownerEstimateName'),
+      folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
+      selectedWindowIndexForGallery:
+          RouteArgs.intValue(args, 'selectedWindowIndex') ?? 0,
+      aluminumPanelCount: RouteArgs.intValue(args, 'panelCount'),
+      aluminumSelectedPanelIndex: RouteArgs.intValue(
+        args,
+        'selectedPanelIndex',
+      ),
+      aluminumLengthText: RouteArgs.string(args, 'length'),
+      aluminumHeightText: RouteArgs.string(args, 'height'),
+      aluminumPanelDrafts: aluminumPanelDrafts,
+    );
+  }
+}
+
+class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
+  const HomeOwnerInspirationProductDetailsPage({
+    super.key,
+    required this.routeArguments,
+  });
+
+  final Map<String, dynamic> routeArguments;
 
   @override
   State<HomeOwnerInspirationProductDetailsPage> createState() =>
@@ -81,6 +139,10 @@ class HomeOwnerInspirationProductDetailsPage extends StatefulWidget {
 
 class _HomeOwnerInspirationProductDetailsPageState
     extends State<HomeOwnerInspirationProductDetailsPage> {
+  _InspirationProductDetailsViewModel? _vm;
+
+  _InspirationProductDetailsViewModel get w => _vm!;
+
   double? _materialPricePerSqft;
 
   bool _isReadMoreExpanded = false;
@@ -88,7 +150,7 @@ class _HomeOwnerInspirationProductDetailsPageState
   final ScrollController _pageScrollController = ScrollController();
   int _activeImageIndex = 0;
   List<String> get _galleryImages {
-    final url = widget.previewImageUrl;
+    final url = w.previewImageUrl;
     if (url != null && url.isNotEmpty) {
       return [url];
     }
@@ -105,15 +167,25 @@ class _HomeOwnerInspirationProductDetailsPageState
     DesignWishlist.instance.savedDesignsListenable.addListener(
       _onWishlistChanged,
     );
+    Future.microtask(_parseRouteArguments);
+  }
+
+  void _parseRouteArguments() {
+    if (!mounted) return;
+    setState(() {
+      _vm = _InspirationProductDetailsViewModel.parse(widget.routeArguments);
+    });
     _loadMaterialPriceFromProduct();
   }
 
   Future<void> _loadMaterialPriceFromProduct() async {
-    final pid = widget.productId?.trim() ?? '';
+    final pid = w.productId?.trim() ?? '';
     if (pid.isEmpty) return;
     try {
-      final snap =
-          await FirebaseFirestore.instance.collection('products').doc(pid).get();
+      final snap = await FirebaseFirestore.instance
+          .collection('products')
+          .doc(pid)
+          .get();
       final v = snap.data()?['materialPricePerSqft'];
       if (!mounted) return;
       if (v is num && v >= 0) {
@@ -136,20 +208,20 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   /// Stores the chosen inspiration image on the active window row for the summary.
   List<dynamic>? _windowEstimatesWithInspirationSelection() {
-    final raw = widget.windowEstimates;
+    final raw = w.windowEstimates;
     if (raw == null || raw.isEmpty) return raw;
     final n = raw.length;
-    final idx = widget.selectedWindowIndexForGallery.clamp(0, n - 1);
+    final idx = w.selectedWindowIndexForGallery.clamp(0, n - 1);
     final list = List<dynamic>.from(raw);
     final entry = list[idx];
     if (entry is! Map) return raw;
     final m = Map<String, dynamic>.from(entry);
-    final url = (widget.previewImageUrl ?? '').trim();
+    final url = (w.previewImageUrl ?? '').trim();
     if (url.isNotEmpty) {
       m['preview_image_url'] = url;
     }
-    m['inspiration_design_id'] = widget.designId;
-    final pid = widget.productId?.trim() ?? '';
+    m['inspiration_design_id'] = w.designId;
+    final pid = w.productId?.trim() ?? '';
     if (pid.isNotEmpty) {
       m['inspiration_product_id'] = pid;
     }
@@ -164,7 +236,7 @@ class _HomeOwnerInspirationProductDetailsPageState
         child: _FullScreenImageGallery(
           images: _galleryImages,
           initialIndex: _activeImageIndex,
-          title: widget.title,
+          title: w.title,
         ),
       ),
     );
@@ -173,12 +245,19 @@ class _HomeOwnerInspirationProductDetailsPageState
   @override
   Widget build(BuildContext context) {
     return ResponsivePage(
-      designWidth: HomeOwnerInspirationProductDetailsPage._designWidth,
-      designHeight: HomeOwnerInspirationProductDetailsPage._designHeight,
+      designWidth: _kInspProductDetailsDesignW,
+      designHeight: _kInspProductDetailsDesignH,
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.white,
       builder: (context, data) {
-        final showActionSection = !widget.hideActionButtons;
+        if (_vm == null) {
+          return const Scaffold(
+            body: Center(
+              child: CircularProgressIndicator(color: Color(0xFF4B8F6F)),
+            ),
+          );
+        }
+        final showActionSection = !w.hideActionButtons;
         final stickySectionBottomOffset = showActionSection
             ? data.homeOwnerShellNavOverlayHeight(context) + data.sy(8)
             : 0.0;
@@ -309,9 +388,8 @@ class _HomeOwnerInspirationProductDetailsPageState
                     }
                     Navigator.of(context).pushReplacementNamed(
                       AppRouter.homeOwnerInspirationGallery,
-                      arguments:
-                          widget.inspirationGalleryBackArguments.isNotEmpty
-                          ? widget.inspirationGalleryBackArguments
+                      arguments: w.inspirationGalleryBackArguments.isNotEmpty
+                          ? w.inspirationGalleryBackArguments
                           : null,
                     );
                   },
@@ -333,7 +411,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                 SizedBox(width: data.sx(12)),
                 Expanded(
                   child: Text(
-                    ' ${widget.title}',
+                    ' ${w.title}',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       fontWeight: FontWeight.w600,
@@ -396,7 +474,7 @@ class _HomeOwnerInspirationProductDetailsPageState
             children: [
               Expanded(
                 child: Text(
-                  widget.title,
+                  w.title,
                   style: TextStyle(
                     color: const Color(0xFF22141E),
                     fontSize: data.sp(20).clamp(16.0, 20.0),
@@ -408,21 +486,20 @@ class _HomeOwnerInspirationProductDetailsPageState
                 onTap: () {
                   setState(() {
                     DesignWishlist.instance.toggle(
-                      designId: widget.designId,
-                      title: widget.title,
-                      previewImageUrl:
-                          (widget.previewImageUrl ?? '').trim(),
-                      productId: widget.productId?.trim().isEmpty ?? true
+                      designId: w.designId,
+                      title: w.title,
+                      previewImageUrl: (w.previewImageUrl ?? '').trim(),
+                      productId: w.productId?.trim().isEmpty ?? true
                           ? null
-                          : widget.productId?.trim(),
+                          : w.productId?.trim(),
                     );
                   });
                 },
                 child: Icon(
-                  DesignWishlist.instance.isSaved(widget.designId)
+                  DesignWishlist.instance.isSaved(w.designId)
                       ? Icons.favorite
                       : Icons.favorite_border_rounded,
-                  color: DesignWishlist.instance.isSaved(widget.designId)
+                  color: DesignWishlist.instance.isSaved(w.designId)
                       ? const Color(0xFFE74C5B)
                       : const Color(0xFFD7D7D7),
                   size: data.sr(24),
@@ -430,20 +507,18 @@ class _HomeOwnerInspirationProductDetailsPageState
               ),
             ],
           ),
-          if (widget.displayTags.isNotEmpty) ...[
+          if (w.displayTags.isNotEmpty) ...[
             SizedBox(height: data.sy(8)),
             Wrap(
               spacing: data.sx(8),
               runSpacing: data.sy(6),
-              children: widget.displayTags
-                  .map((t) => _TagChip(label: t))
-                  .toList(),
+              children: w.displayTags.map((t) => _TagChip(label: t)).toList(),
             ),
           ],
           SizedBox(height: data.sy(12)),
           Builder(
             builder: (ctx) {
-              final desc = widget.description.trim();
+              final desc = w.description.trim();
               final hasDesc = desc.isNotEmpty;
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
@@ -475,8 +550,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                             return;
                           }
                           final targetOffset = _isReadMoreExpanded
-                              ? _pageScrollController
-                                  .position.maxScrollExtent
+                              ? _pageScrollController.position.maxScrollExtent
                               : 0.0;
                           _pageScrollController.animateTo(
                             targetOffset,
@@ -665,66 +739,65 @@ class _HomeOwnerInspirationProductDetailsPageState
               color: Colors.transparent,
               child: InkWell(
                 onTap: () {
-                  if (widget.isSafetyGrillsFlow || widget.isMainGateFlow) {
+                  if (w.isSafetyGrillsFlow || w.isMainGateFlow) {
                     Navigator.of(context).pushNamed(
                       AppRouter.homeOwnerSafetyGrillsDimensions,
                       arguments: {
-                        'designId': widget.designId,
-                        'title': widget.title,
-                        'previewImageAsset': widget.previewImageUrl ?? widget.previewImageAsset,
-                        'flowKind': widget.isMainGateFlow
+                        'designId': w.designId,
+                        'title': w.title,
+                        'previewImageAsset':
+                            w.previewImageUrl ?? w.previewImageAsset,
+                        'flowKind': w.isMainGateFlow
                             ? 'mainGate'
                             : 'safetyGrills',
-                        'flowLabel': widget.flowLabel,
-                        if (widget.productId != null &&
-                            widget.productId!.trim().isNotEmpty)
-                          'productId': widget.productId!.trim(),
+                        'flowLabel': w.flowLabel,
+                        if (w.productId != null &&
+                            w.productId!.trim().isNotEmpty)
+                          'productId': w.productId!.trim(),
                         if (_materialPricePerSqft != null)
                           'materialPricePerSqft': _materialPricePerSqft,
                       },
                     );
                     return;
                   }
-                  if (widget.flowKind == 'aluminumPanel') {
+                  if (w.flowKind == 'aluminumPanel') {
                     Navigator.of(context).pushNamed(
                       AppRouter.homeOwnerAluminumPanelsSummary,
                       arguments: <String, dynamic>{
-                        'designId': widget.designId,
-                        'title': widget.title,
-                        'previewImageAsset': widget.previewImageAsset,
-                        'previewImageUrl': widget.previewImageUrl,
-                        'flowLabel': widget.flowLabel ?? 'Aluminum Panels',
-                        'length': widget.aluminumLengthText ?? '',
-                        'height': widget.aluminumHeightText ?? '',
-                        'panelCount': widget.aluminumPanelCount ?? 1,
-                        'selectedPanelIndex':
-                            widget.aluminumSelectedPanelIndex ?? 0,
-                        'folderIconId': widget.folderIconId,
+                        'designId': w.designId,
+                        'title': w.title,
+                        'previewImageAsset': w.previewImageAsset,
+                        'previewImageUrl': w.previewImageUrl,
+                        'flowLabel': w.flowLabel ?? 'Aluminum Panels',
+                        'length': w.aluminumLengthText ?? '',
+                        'height': w.aluminumHeightText ?? '',
+                        'panelCount': w.aluminumPanelCount ?? 1,
+                        'selectedPanelIndex': w.aluminumSelectedPanelIndex ?? 0,
+                        'folderIconId': w.folderIconId,
                         'panelDrafts': [
-                          for (final m in widget.aluminumPanelDrafts)
+                          for (final m in w.aluminumPanelDrafts)
                             Map<String, dynamic>.from(m),
                         ],
                       },
                     );
                     return;
                   }
-                  final userTitle =
-                      (widget.homeownerEstimateName ?? '').trim();
+                  final userTitle = (w.homeownerEstimateName ?? '').trim();
                   Navigator.of(context).pushNamed(
                     AppRouter.homeOwnerWindowEstimateSummary,
                     arguments: {
-                      'designId': widget.designId,
-                      'title':
-                          userTitle.isNotEmpty ? userTitle : widget.title,
+                      'designId': w.designId,
+                      'title': userTitle.isNotEmpty ? userTitle : w.title,
                       'windowEstimates':
                           _windowEstimatesWithInspirationSelection(),
-                      'previewImageAsset': (widget.previewImageUrl != null &&
-                              widget.previewImageUrl!.trim().isNotEmpty)
-                          ? widget.previewImageUrl!.trim()
-                          : widget.previewImageAsset,
-                      'materialType': widget.materialType,
-                      'selectedWindowIndex': widget.selectedWindowIndexForGallery,
-                      'folderIconId': widget.folderIconId,
+                      'previewImageAsset':
+                          (w.previewImageUrl != null &&
+                              w.previewImageUrl!.trim().isNotEmpty)
+                          ? w.previewImageUrl!.trim()
+                          : w.previewImageAsset,
+                      'materialType': w.materialType,
+                      'selectedWindowIndex': w.selectedWindowIndexForGallery,
+                      'folderIconId': w.folderIconId,
                     },
                   );
                 },

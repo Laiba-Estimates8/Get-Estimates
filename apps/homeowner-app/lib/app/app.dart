@@ -7,6 +7,13 @@ import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
+/// When non-empty, overrides [MaterialApp.initialRoute] (dev/testing only).
+/// Default is always [AppRouter.splash] so emulator matches real cold start.
+/// Examples:
+/// - `--dart-define=INITIAL_ROUTE=/role/home-owner` (jump to dashboard)
+/// - `--dart-define=INITIAL_ROUTE=/onboarding-2`
+const String _kInitialRouteFromEnv = String.fromEnvironment('INITIAL_ROUTE');
+
 class _NoStretchScrollBehavior extends MaterialScrollBehavior {
   const _NoStretchScrollBehavior();
 
@@ -62,7 +69,9 @@ class MyApp extends StatelessWidget {
             GlobalCupertinoLocalizations.delegate,
           ],
           supportedLocales: AppLocalizations.supportedLocales,
-          initialRoute: AppRouter.splash,
+          initialRoute: _kInitialRouteFromEnv.isNotEmpty
+              ? _kInitialRouteFromEnv
+              : AppRouter.splash,
           onGenerateRoute: AppRouter.onGenerateRoute,
         );
       },

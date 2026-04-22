@@ -37,10 +37,9 @@ android {
 
     buildTypes {
         release {
-            // Phones (ARM) + x86_64 so release APK can run on Android emulators.
-            ndk {
-                abiFilters += listOf("armeabi-v7a", "arm64-v8a", "x86_64")
-            }
+            // Do not set [ndk.abiFilters] here: it conflicts with
+            // `flutter build apk --split-per-abi` (smaller per-device APKs). Universal vs split is
+            // controlled by the Flutter build command, not this file.
             // TODO: Add your own signing config for the release build.
             // Signing with the debug keys for now, so `flutter run --release` works.
             signingConfig = signingConfigs.getByName("debug")

@@ -6,6 +6,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
+import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/home_owner/saved_estimate_navigation.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
@@ -14,7 +15,27 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
+
+/// Background-isolate sort: document ids, newest [updatedAt] first (nulls last).
+List<String> _sortSavedEstimateDocIdsByUpdatedAt(
+  Map<String, List<dynamic>> payload,
+) {
+  final ids = List<String>.from(payload['ids']!);
+  final millisRaw = List<dynamic>.from(payload['millis']!);
+  final millis = millisRaw.map((e) => e as int?).toList();
+  final order = List<int>.generate(ids.length, (i) => i);
+  order.sort((a, b) {
+    final ma = millis[a];
+    final mb = millis[b];
+    if (ma == null && mb == null) return 0;
+    if (ma == null) return 1;
+    if (mb == null) return -1;
+    return mb.compareTo(ma);
+  });
+  return [for (final i in order) ids[i]];
+}
 
 /// Hero headline typing animation (`Welcome.` / trending lines). Set to `true` to show it again.
 const bool _kHeroWelcomeSequenceVisible = true;
@@ -44,7 +65,7 @@ String _titleCaseEstimateTitle(String raw) {
       .join(' ');
 }
 
-/// Pre-computed row data for saved estimates (no string/title logic in tile [build]).
+/// Pre-computed row data for a single saved estimate (built lazily in list [itemBuilder]).
 @immutable
 class EstimateTileData {
   const EstimateTileData({
@@ -118,72 +139,76 @@ class HomeOwnerInterfacePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ResponsivePage(
-      designWidth: _designWidth,
-      designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF2F4F3),
-      statusBarForegroundColor: Colors.white,
-      resizeToAvoidBottomInset: false,
-      builder: (context, data) {
-        final isTablet = data.width >= 700;
-        final contentHorizontalPadding = isTablet
-            ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
-            : data.sx(32).clamp(20.0, 32.0).toDouble();
-        final expandedHeight = data.sy(286).clamp(252.0, 298.0);
-        final collapsedHeight = data.sy(180).clamp(160.0, 200.0);
+    return RouteToFrameLogScope(
+      label: 'HomeOwnerInterfacePage',
+      child: ResponsivePage(
+        designWidth: _designWidth,
+        designHeight: _designHeight,
+        backgroundColor: const Color(0xFFF2F4F3),
+        statusBarForegroundColor: Colors.white,
+        resizeToAvoidBottomInset: false,
+        builder: (context, data) {
+          final isTablet = data.width >= 700;
+          final contentHorizontalPadding = isTablet
+              ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
+              : data.sx(32).clamp(20.0, 32.0).toDouble();
+          final expandedHeight = data.sy(286).clamp(252.0, 298.0);
+          final collapsedHeight = data.sy(180).clamp(160.0, 200.0);
 
-        return Stack(
-          children: [
-            _HomeOwnerDashboardScroll(
-              data: data,
-              isTablet: isTablet,
-              contentHorizontalPadding: contentHorizontalPadding,
-              expandedHeight: expandedHeight,
-              collapsedHeight: collapsedHeight,
-            ),
-            if (_showVettingFloatingAction)
-              Positioned(
-                right: data.sx(22),
-                bottom:
-                    data.homeOwnerShellNavOverlayHeight(context) + data.sy(10),
-                child: InkWell(
-                  onTap: () => _showVettingPopup(context, data),
-                  borderRadius: BorderRadius.circular(data.sr(30)),
-                  child: Container(
-                    width: data.sx(56).clamp(48.0, 56.0),
-                    height: data.sy(56).clamp(48.0, 56.0),
-                    decoration: BoxDecoration(
-                      gradient: AppColors.primaryGrGradient,
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(data.sr(14)),
-                        topRight: Radius.circular(data.sr(36)),
-                        bottomLeft: Radius.circular(data.sr(36)),
-                        bottomRight: Radius.circular(data.sr(42)),
-                      ),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x22000000),
-                          blurRadius: 14,
-                          offset: Offset(0, 6),
+          return Stack(
+            children: [
+              _HomeOwnerDashboardScroll(
+                data: data,
+                isTablet: isTablet,
+                contentHorizontalPadding: contentHorizontalPadding,
+                expandedHeight: expandedHeight,
+                collapsedHeight: collapsedHeight,
+              ),
+              if (_showVettingFloatingAction)
+                Positioned(
+                  right: data.sx(22),
+                  bottom:
+                      data.homeOwnerShellNavOverlayHeight(context) +
+                      data.sy(10),
+                  child: InkWell(
+                    onTap: () => _showVettingPopup(context, data),
+                    borderRadius: BorderRadius.circular(data.sr(30)),
+                    child: Container(
+                      width: data.sx(56).clamp(48.0, 56.0),
+                      height: data.sy(56).clamp(48.0, 56.0),
+                      decoration: BoxDecoration(
+                        gradient: AppColors.primaryGrGradient,
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(data.sr(14)),
+                          topRight: Radius.circular(data.sr(36)),
+                          bottomLeft: Radius.circular(data.sr(36)),
+                          bottomRight: Radius.circular(data.sr(42)),
                         ),
-                      ],
-                    ),
-                    child: Center(
-                      child: SizedBox(
-                        width: data.sr(20).clamp(16.0, 20.0),
-                        height: data.sr(20).clamp(16.0, 20.0),
-                        child: EmbeddedSvgPicture.asset(
-                          'assets/images/home_owner_floating_icon.svg',
-                          fit: BoxFit.contain,
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x22000000),
+                            blurRadius: 14,
+                            offset: Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: Center(
+                        child: SizedBox(
+                          width: data.sr(20).clamp(16.0, 20.0),
+                          height: data.sr(20).clamp(16.0, 20.0),
+                          child: EmbeddedSvgPicture.asset(
+                            'assets/images/home_owner_floating_icon.svg',
+                            fit: BoxFit.contain,
+                          ),
                         ),
                       ),
                     ),
                   ),
                 ),
-              ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -415,34 +440,54 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
         .snapshots()
         .listen(
           (snap) {
-            final raw = snap.docs;
-            final sorted = [...raw]
-              ..sort((a, b) {
-                final aTs = a.data()['updatedAt'] as Timestamp?;
-                final bTs = b.data()['updatedAt'] as Timestamp?;
-                if (aTs == null && bTs == null) return 0;
-                if (aTs == null) return 1;
-                if (bTs == null) return -1;
-                return bTs.compareTo(aTs);
-              });
-            if (mounted) {
-              setState(() {
-                _sortedEstimates = sorted;
-                _estimatesWaiting = false;
-                if (_uid != null) {
-                  _sessionSavedEstimatesCache =
-                      List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
-                        sorted,
-                      );
-                  _sessionSavedEstimatesCacheUid = _uid;
-                }
-              });
-            }
+            unawaited(_applySavedEstimatesSnapshot(snap));
           },
           onError: (_) {
             if (mounted) setState(() => _estimatesWaiting = false);
           },
         );
+  }
+
+  Future<void> _applySavedEstimatesSnapshot(
+    QuerySnapshot<Map<String, dynamic>> snap,
+  ) async {
+    final raw = snap.docs;
+    if (raw.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _sortedEstimates = [];
+        _estimatesWaiting = false;
+        if (_uid != null) {
+          _sessionSavedEstimatesCache = [];
+          _sessionSavedEstimatesCacheUid = _uid;
+        }
+      });
+      return;
+    }
+    final payload = <String, List<dynamic>>{
+      'ids': [for (final d in raw) d.id],
+      'millis': [
+        for (final d in raw)
+          (d.data()['updatedAt'] as Timestamp?)?.millisecondsSinceEpoch,
+      ],
+    };
+    final orderedIds = await compute(
+      _sortSavedEstimateDocIdsByUpdatedAt,
+      payload,
+    );
+    if (!mounted) return;
+    final byId = {for (final d in raw) d.id: d};
+    setState(() {
+      _sortedEstimates = [for (final id in orderedIds) byId[id]!];
+      _estimatesWaiting = false;
+      if (_uid != null) {
+        _sessionSavedEstimatesCache =
+            List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
+              _sortedEstimates,
+            );
+        _sessionSavedEstimatesCacheUid = _uid;
+      }
+    });
   }
 
   @override
@@ -649,17 +694,6 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     }
 
     final sorted = _sortedEstimates;
-    final tileRows = <EstimateTileData>[
-      for (final doc in sorted)
-        EstimateTileData.fromSnapshot(doc, () {
-          if (!context.mounted) return;
-          final d = doc.data();
-          Navigator.of(context).pushNamed(
-            savedEstimateDetailRoute(d),
-            arguments: savedEstimateDetailArguments(d),
-          );
-        }),
-    ];
     final folderLabel = sorted.isEmpty
         ? 'No folders yet'
         : (sorted.length == 1 ? '1 Folder' : '${sorted.length} Folders');
@@ -730,7 +764,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                 return SizedBox(height: sep);
               }
               final docIndex = index ~/ 2;
-              return _EstimateListTile(data: data, tile: tileRows[docIndex]);
+              return _EstimateListTile(data: data, document: sorted[docIndex]);
             },
             childCount: sorted.length * 2 - 1,
             addAutomaticKeepAlives: true,
@@ -2383,13 +2417,21 @@ class _CarouselCardItemState extends State<_CarouselCardItem>
 }
 
 class _EstimateListTile extends StatelessWidget {
-  const _EstimateListTile({required this.data, required this.tile});
+  const _EstimateListTile({required this.data, required this.document});
 
   final ResponsivePageData data;
-  final EstimateTileData tile;
+  final QueryDocumentSnapshot<Map<String, dynamic>> document;
 
   @override
   Widget build(BuildContext context) {
+    final tile = EstimateTileData.fromSnapshot(document, () {
+      if (!context.mounted) return;
+      final d = document.data();
+      Navigator.of(context).pushNamed(
+        savedEstimateDetailRoute(d),
+        arguments: savedEstimateDetailArguments(d),
+      );
+    });
     return Container(
       padding: EdgeInsets.all(data.sr(13)),
       decoration: BoxDecoration(

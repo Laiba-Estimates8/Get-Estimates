@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/auth/social_auth_service.dart';
 import 'package:app/core/storage/local_storage_service.dart';
@@ -24,6 +25,7 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
   @override
   void initState() {
     super.initState();
+    logFirstFrameAfterPaint(runtimeType);
     debugPrint(
       "[STARTUP_FLOW] LoginSignupPageOne (Let's get started) initState",
     );

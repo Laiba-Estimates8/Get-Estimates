@@ -1,3 +1,4 @@
+import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/presentation/pages/roles/home_owner_estimates_page.dart';
@@ -52,6 +53,7 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
   void initState() {
     super.initState();
     _selectedIndex = widget.initialTabIndex.clamp(0, 3);
+    logFirstFrameAfterPaint(runtimeType);
   }
 
   /// Switch the visible main tab. Only the active tab is mounted, so the
@@ -82,22 +84,16 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
   Widget _buildActiveTab() {
     switch (_selectedIndex) {
       case 0:
-        return const HomeOwnerInterfacePage(
-          key: _tab0Key,
-        );
+        return const HomeOwnerInterfacePage(key: _tab0Key);
       case 1:
         return HomeOwnerEstimatesPage(
           key: _tab1Key,
           highlightEstimateId: widget.highlightEstimateId,
         );
       case 2:
-        return const HomeOwnerProjectsPage(
-          key: _tab2Key,
-        );
+        return const HomeOwnerProjectsPage(key: _tab2Key);
       case 3:
-        return const HomeOwnerProfilePage(
-          key: _tab3Key,
-        );
+        return const HomeOwnerProfilePage(key: _tab3Key);
       default:
         return const SizedBox.shrink();
     }
@@ -118,9 +114,7 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
           return Stack(
             clipBehavior: Clip.none,
             children: [
-              Positioned.fill(
-                child: _buildActiveTab(),
-              ),
+              Positioned.fill(child: _buildActiveTab()),
               Positioned(
                 left: 0,
                 right: 0,
