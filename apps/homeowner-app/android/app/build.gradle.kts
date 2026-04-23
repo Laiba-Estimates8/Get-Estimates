@@ -68,6 +68,8 @@ flutter {
 
 dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
+    // [WindowCompat] in MainActivity (edge-to-edge with Flutter).
+    implementation("androidx.core:core-ktx:1.15.0")
 }
 
 // Flutter writes release APKs under <project>/build/app/outputs/flutter-apk/ (not android/app/build).

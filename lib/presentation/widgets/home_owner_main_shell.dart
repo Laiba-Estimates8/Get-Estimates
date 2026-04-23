@@ -113,6 +113,9 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
         // Let each tab (e.g. home hero) own the first pixel; avoids a second scaffold
         // tint at the very top over the inner [ResponsivePage].
         backgroundColor: Colors.transparent,
+        // Align with [ResponsivePage] so the tab’s body (and any bottom padding)
+        // can paint behind [HomeOwnerBottomNav] the same as stacked shell routes.
+        extendBody: true,
         resizeToAvoidBottomInset: true,
         body: LayoutBuilder(
           builder: (context, constraints) {

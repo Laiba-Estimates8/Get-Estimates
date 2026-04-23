@@ -1137,10 +1137,16 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
 /// Top safe inset for hero overlay. On iOS, [MediaQuery.removePadding] leaves
 /// content edge-to-edge; we still use [viewPadding] here — if it is ever 0, use
 /// a fallback so the icon row is not placed under the status bar / island.
+/// On Android, also prefer [MediaQuery.padding] when [viewPadding] under-reports
+/// in edge-to-edge mode.
 double _resolveHeroTopSafeInset(BuildContext context) {
-  var t = MediaQuery.viewPaddingOf(context).top;
+  final mq = MediaQuery.of(context);
+  var t = max(mq.viewPadding.top, mq.padding.top);
   if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS && t < 0.5) {
     t = 47.0;
+  }
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android && t < 0.5) {
+    t = 24.0;
   }
   return t;
 }
@@ -1422,46 +1428,40 @@ class _HeroTopIconsWithScroll extends StatelessWidget {
   Widget build(BuildContext context) {
     final isIOS = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
     // Android: sit just under the status bar. iOS: clear status bar + island area.
-    final topLeadGap = isIOS ? 10.0 : 4.0;
+    final topLeadGap = isIOS ? 10.0 : 8.0;
     final top = topInset + topLeadGap;
 
     final double iconScrollProgress = (shrinkOffset / 40.0).clamp(0.0, 1.0);
-    // Upward nudge on scroll was pulling the row into the status bar (esp. on iOS).
-    final parallax = isIOS ? 0.0 : 20.0;
-    final double iconOffsetY = -parallax * (1.0 - iconScrollProgress);
 
     return Positioned(
       left: data.sx(21).clamp(14.0, 24.0),
       right: data.sx(12),
       top: top,
-      child: Transform.translate(
-        offset: Offset(0, iconOffsetY),
-        // Scroll-driven; see note on [_HeaderArrowLayer] re: Opacity vs AnimatedOpacity.
-        child: Opacity(
-          // At rest (top of list): full opacity. Fades as the header compresses.
-          opacity: 1.0 - iconScrollProgress,
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              _ProfileInitialChip(
-                data: data,
-                displayName: profileDisplayName,
-                onOpenProfile: () {
-                  final shell = tryReadHomeOwnerDashboardShellHost(context);
-                  if (shell != null) {
-                    shell.selectHomeOwnerMainTab(3);
-                  } else {
-                    Navigator.of(context).pushNamed(AppRouter.homeOwnerProfile);
-                  }
-                },
-              ),
-              const Spacer(),
-              _HeaderIcons(
-                data: data,
-                hasUnreadNotifications: hasUnreadNotifications,
-              ),
-            ],
-          ),
+      // Scroll-driven; see note on [_HeaderArrowLayer] re: Opacity vs AnimatedOpacity.
+      child: Opacity(
+        // At rest (top of list): full opacity. Fades as the header compresses.
+        opacity: 1.0 - iconScrollProgress,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+          children: [
+            _ProfileInitialChip(
+              data: data,
+              displayName: profileDisplayName,
+              onOpenProfile: () {
+                final shell = tryReadHomeOwnerDashboardShellHost(context);
+                if (shell != null) {
+                  shell.selectHomeOwnerMainTab(3);
+                } else {
+                  Navigator.of(context).pushNamed(AppRouter.homeOwnerProfile);
+                }
+              },
+            ),
+            const Spacer(),
+            _HeaderIcons(
+              data: data,
+              hasUnreadNotifications: hasUnreadNotifications,
+            ),
+          ],
         ),
       ),
     );

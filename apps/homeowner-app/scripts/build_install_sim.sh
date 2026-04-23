@@ -4,6 +4,8 @@
 set -euo pipefail
 
 export DEVELOPER_DIR="${DEVELOPER_DIR:-$HOME/Applications/Xcode.app/Contents/Developer}"
+# Required so xcrun (e.g. objective_c / native assets hooks) resolves SDK paths like non-interactive builds.
+export PATH="$DEVELOPER_DIR/usr/bin:$PATH"
 export LANG=en_US.UTF-8
 export LC_ALL=en_US.UTF-8
 

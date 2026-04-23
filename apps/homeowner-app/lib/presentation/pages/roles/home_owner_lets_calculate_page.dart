@@ -60,7 +60,9 @@ class _HomeOwnerLetsCalculatePageState
       backgroundColor: HomeOwnerMintSheetColors.mintBackground,
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        return HomeOwnerMintSheetBody(
+        return HomeOwnerFullBleedRouteBody(
+          backdrop: HomeOwnerMintSheetColors.mintBackground,
+          child: HomeOwnerMintSheetBody(
           data: data,
           sheetBottomPadding: 24,
           header: HomeOwnerMintMessagesHeaderRow(
@@ -115,6 +117,7 @@ class _HomeOwnerLetsCalculatePageState
               ],
             ),
           ),
+        ),
         );
       },
     );

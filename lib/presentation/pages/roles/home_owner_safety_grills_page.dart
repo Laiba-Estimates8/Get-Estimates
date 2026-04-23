@@ -74,79 +74,78 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage>
       designHeight: HomeOwnerSafetyGrillsPage._designHeight,
       backgroundColor: HomeOwnerMintSheetColors.mintBackground,
       builder: (context, data) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: HomeOwnerMintSheetBody(
-                data: data,
-                sheetHorizontalPadding: 16,
-                sheetTopPadding: 16,
-                sheetBottomPadding: 20,
-                header: HomeOwnerMintMessagesHeaderRow(
-                  data: data,
-                  title: 'Railings & Grills',
-                  onBack: () => Navigator.of(context).pop(),
-                ),
-                sheetChild: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return SingleChildScrollView(
-                      child: ConstrainedBox(
-                        constraints:
-                            BoxConstraints(minHeight: constraints.maxHeight),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (int i = 0; i < _items.length; i++) ...[
-                              HomeOwnerAbstractMintOptionCard(
-                                data: data,
-                                designWidth: _buttonDesignWidth,
-                                designHeight: _buttonDesignHeight,
-                                backgroundAnimation: _bgMotion,
-                                tileIndex: i,
-                                selected: i == _selectedIndex,
-                                onTap: () => _onChoiceTap(i, args),
-                                label: _items[i].label,
-                                iconBuilder:
-                                    (context, {
-                                      required side,
-                                      required selected,
-                                      required maxSide,
-                                    }) {
-                                  final item = _items[i];
-                                  return homeOwnerMintTileEmbeddedSvg(
-                                    asset: item.svgAsset,
-                                    side: side,
-                                    selected: selected,
-                                    preserveSvgColors: item.preserveSvgColors,
-                                    fallbackIcon: item.fallbackIcon,
-                                  );
-                                },
-                              ),
-                              if (i != _items.length - 1)
-                                SizedBox(height: data.sy(14)),
-                            ],
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
+        return HomeOwnerStackedRouteWithBottomChrome(
+          backdrop: HomeOwnerMintSheetColors.mintBackground,
+          main: HomeOwnerMintSheetBody(
+            data: data,
+            sheetHorizontalPadding: 16,
+            sheetTopPadding: 16,
+            sheetBottomPadding: 20,
+            header: HomeOwnerMintMessagesHeaderRow(
+              data: data,
+              title: 'Railings & Grills',
+              onBack: () => Navigator.of(context).pop(),
             ),
-            if (isProgressFlow)
-              _buildFooter(data)
-            else
-              HomeOwnerBottomNav(
-                data: data,
-                activeTab: HomeOwnerNavTab.home,
-                disableActiveState: true,
-                useViewPaddingBottomInset: true,
-                onTabSelected: (i) =>
-                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
-              ),
-          ],
+            sheetChild: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  padding: HomeOwnerStackedNavLayout.scrollBottomOnly(
+                    context,
+                    data,
+                  ),
+                  child: ConstrainedBox(
+                    constraints:
+                        BoxConstraints(minHeight: constraints.maxHeight),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (int i = 0; i < _items.length; i++) ...[
+                          HomeOwnerAbstractMintOptionCard(
+                            data: data,
+                            designWidth: _buttonDesignWidth,
+                            designHeight: _buttonDesignHeight,
+                            backgroundAnimation: _bgMotion,
+                            tileIndex: i,
+                            selected: i == _selectedIndex,
+                            onTap: () => _onChoiceTap(i, args),
+                            label: _items[i].label,
+                            iconBuilder:
+                                (context, {
+                                  required side,
+                                  required selected,
+                                  required maxSide,
+                                }) {
+                              final item = _items[i];
+                              return homeOwnerMintTileEmbeddedSvg(
+                                asset: item.svgAsset,
+                                side: side,
+                                selected: selected,
+                                preserveSvgColors: item.preserveSvgColors,
+                                fallbackIcon: item.fallbackIcon,
+                              );
+                            },
+                          ),
+                          if (i != _items.length - 1)
+                            SizedBox(height: data.sy(14)),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          bottom: isProgressFlow
+              ? _buildFooter(data)
+              : HomeOwnerBottomNav(
+                  data: data,
+                  activeTab: HomeOwnerNavTab.home,
+                  disableActiveState: true,
+                  useViewPaddingBottomInset: true,
+                  onTabSelected: (i) =>
+                      HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+                ),
         );
       },
     );

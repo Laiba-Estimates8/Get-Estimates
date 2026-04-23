@@ -1,11 +1,12 @@
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
-/// Mint background (#f0f5f3) with a messages-style white sheet (top rounded corners).
+/// Mint / sheet background — same pixel as [AppColors.background] and the home tab.
 class HomeOwnerMintSheetColors {
   HomeOwnerMintSheetColors._();
 
-  static const Color mintBackground = Color(0xFFF0F5F3);
+  static const Color mintBackground = AppColors.background;
   static const Color sheetCard = Color(0xFFFFFFFF);
 
   /// Hairline border for inner option cards when they sit on the white sheet.
@@ -140,6 +141,84 @@ class HomeOwnerMintSheetBody extends StatelessWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// Paints [backdrop] behind the whole route, including the transparent strip under
+/// [HomeOwnerBottomNav] / [HomeOwnerProgressChromeFooter] gesture insets, so the
+/// Android window or theme [AppColors.background] never shows a mismatched bar.
+class HomeOwnerFullBleedRouteBody extends StatelessWidget {
+  const HomeOwnerFullBleedRouteBody({
+    super.key,
+    required this.backdrop,
+    required this.child,
+  });
+
+  final Color backdrop;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(child: ColoredBox(color: backdrop)),
+        child,
+      ],
+    );
+  }
+}
+
+/// Bottom padding for scrollables when [HomeOwnerBottomNav] or
+/// [HomeOwnerProgressChromeFooter] overlays the sheet, matching
+/// [HomeOwnerMainShell] (nav strip + system bottom inset).
+class HomeOwnerStackedNavLayout {
+  HomeOwnerStackedNavLayout._();
+
+  static EdgeInsets scrollBottomOnly(
+    BuildContext context,
+    ResponsivePageData data,
+  ) =>
+      EdgeInsets.only(bottom: data.homeOwnerShellNavOverlayHeight(context));
+}
+
+/// Full-bleed route with [Positioned.fill] main content and floating bottom
+/// chrome — same [Stack] pattern as [HomeOwnerMainShell] (content paints under
+/// the bar; use [HomeOwnerStackedNavLayout.scrollBottomOnly] on scrollables).
+class HomeOwnerStackedRouteWithBottomChrome extends StatelessWidget {
+  const HomeOwnerStackedRouteWithBottomChrome({
+    super.key,
+    required this.backdrop,
+    required this.main,
+    required this.bottom,
+  });
+
+  final Color backdrop;
+  final Widget main;
+  final Widget bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    return HomeOwnerFullBleedRouteBody(
+      backdrop: backdrop,
+      child: Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(child: main),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Material(
+              type: MaterialType.transparency,
+              child: bottom,
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

@@ -33,6 +33,10 @@ class AppTheme {
           statusBarIconBrightness: Brightness.dark, // Android: white status icons
           statusBarBrightness: Brightness.light, // iOS: light content
           systemStatusBarContrastEnforced: false,
+          systemNavigationBarColor: Colors.transparent,
+          systemNavigationBarDividerColor: Colors.transparent,
+          systemNavigationBarIconBrightness: Brightness.dark,
+          systemNavigationBarContrastEnforced: false,
         ),
       ),
       cardTheme: CardThemeData(

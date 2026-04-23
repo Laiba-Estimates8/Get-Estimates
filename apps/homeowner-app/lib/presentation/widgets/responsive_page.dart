@@ -192,13 +192,13 @@ class ResponsivePage extends StatelessWidget {
       statusBarBrightness:
           useLightStatusIcons ? Brightness.light : Brightness.dark,
       systemStatusBarContrastEnforced: false,
+      // Keep system nav bar transparent on every [ResponsivePage] (otherwise Android
+      // can show an opaque default grey when only status bar fields are set).
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness: Brightness.dark,
+      systemNavigationBarContrastEnforced: false,
     );
-  }
-
-  Color _scaffoldBackgroundFor(BuildContext context) {
-    if (backgroundColor != null) return backgroundColor!;
-    if (decoration != null) return _resolveTopStatusBarColor(context);
-    return Theme.of(context).scaffoldBackgroundColor;
   }
 
   @override
@@ -239,8 +239,15 @@ class ResponsivePage extends StatelessWidget {
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlayStyle,
           child: Scaffold(
+            // Let body paint edge-to-edge behind transparent system bars; pairs with
+            // [HomeOwnerFullBleedRouteBody] on stacked routes.
+            extendBody: true,
             resizeToAvoidBottomInset: resizeToAvoidBottomInset,
-            backgroundColor: _scaffoldBackgroundFor(context),
+            // Opaque [backgroundColor] on [Scaffold] (Material 3) can read as a second
+            // layer behind a floating [HomeOwnerBottomNav] / [HomeOwnerProgressChromeFooter],
+            // unlike [HomeOwnerMainShell] where the shell is transparent. Paint the
+            // scene only in the body [Container] below (full-bleed) so it matches the home tab.
+            backgroundColor: Colors.transparent,
             body: SizedBox.expand(
               child: Material(
                 color: Colors.transparent,

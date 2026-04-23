@@ -30,6 +30,7 @@ Future<void> main() async {
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         systemNavigationBarColor: Colors.transparent,
+        systemNavigationBarDividerColor: Colors.transparent,
         statusBarIconBrightness: Brightness.dark, // Android: "dark" = light/white icons
         statusBarBrightness: Brightness.light, // iOS: dark bar + light (white) system glyphs
         systemNavigationBarIconBrightness: Brightness.dark,

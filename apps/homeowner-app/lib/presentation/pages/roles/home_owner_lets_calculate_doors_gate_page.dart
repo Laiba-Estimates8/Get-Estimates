@@ -79,7 +79,9 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
       designHeight: HomeOwnerLetsCalculateDoorsGatePage._designHeight,
       backgroundColor: HomeOwnerMintSheetColors.mintBackground,
       builder: (context, data) {
-        return HomeOwnerMintSheetBody(
+        return HomeOwnerFullBleedRouteBody(
+          backdrop: HomeOwnerMintSheetColors.mintBackground,
+          child: HomeOwnerMintSheetBody(
           data: data,
           // Match inspiration gallery mint sheet inset.
           sheetHorizontalPadding: 16,
@@ -216,6 +218,7 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
               );
             },
           ),
+        ),
         );
       },
     );

@@ -12,7 +12,9 @@ class AppColors {
     colors: [primaryGrStart, primaryGrEnd],
     stops: [0.0, 1.0],
   );
-  static const background = Color(0xFFF4F8FB);
+  /// Same as the home tab ([HomeOwnerInterfacePage]) so pushed routes and the
+  /// system window do not show a bluer / greyer band than the dashboard.
+  static const background = Color(0xFFF2F4F3);
   static const surface = Color(0xFFFFFFFF);
   static const text = Color(0xFF16222A);
   static const mutedText = Color(0xFF5F7380);

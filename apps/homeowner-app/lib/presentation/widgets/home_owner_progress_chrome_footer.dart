@@ -51,8 +51,8 @@ class HomeOwnerProgressChromeFooter extends StatelessWidget {
     final bottomInset = _resolveBottomInset(context);
     final horizontal = data.sx(20).clamp(16.0, 32.0);
     final barRadius = data.sr(28).clamp(22.0, 34.0);
-    // Same as [HomeOwnerBottomNav]: pad-only safe area let theme grey show; paint white
-    // under the home indicator to match the pill.
+    // Same as [HomeOwnerBottomNav]: system inset is spacing only; no extra opaque fill
+    // (transparent nav + edge-to-edge let the page show through under the home indicator).
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -86,10 +86,7 @@ class HomeOwnerProgressChromeFooter extends StatelessWidget {
           ),
         ),
         if (bottomInset > 0.5)
-          ColoredBox(
-            color: Colors.white,
-            child: SizedBox(width: double.infinity, height: bottomInset),
-          ),
+          SizedBox(width: double.infinity, height: bottomInset),
       ],
     );
   }

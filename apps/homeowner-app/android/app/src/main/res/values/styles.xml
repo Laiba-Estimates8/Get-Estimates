@@ -17,6 +17,10 @@
 
          This Theme is only used starting with V2 of Flutter's Android embedding. -->
     <style name="NormalTheme" parent="@android:style/Theme.Light.NoTitleBar">
-        <item name="android:windowBackground">?android:colorBackground</item>
+        <!-- Match homeowner home / mint routes (#F2F4F3), not the default grey colorBackground. -->
+        <item name="android:windowBackground">#FFF2F4F3</item>
+        <!-- Edge-to-edge: let Flutter paint behind the gesture bar; avoids opaque grey nav. -->
+        <item name="android:windowDrawsSystemBarBackgrounds">true</item>
+        <item name="android:navigationBarColor">@android:color/transparent</item>
     </style>
 </resources>

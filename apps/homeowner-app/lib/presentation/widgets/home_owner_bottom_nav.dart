@@ -14,6 +14,9 @@ enum HomeOwnerNavTab { home, estimates, projects, profile }
 /// Bottom indices: 0 Home, 1 Estimates, 2 Projects, 3 Profile.
 typedef HomeOwnerBottomNavTabCallback = void Function(int index);
 
+/// Stacked (non–main-shell) routes that float this bar over a mint sheet should use
+/// [HomeOwnerStackedRouteWithBottomChrome] + [HomeOwnerStackedNavLayout.scrollBottomOnly]
+/// on scrollables to match [HomeOwnerMainShell].
 class HomeOwnerBottomNav extends StatelessWidget {
   const HomeOwnerBottomNav({
     super.key,
@@ -95,8 +98,8 @@ class HomeOwnerBottomNav extends StatelessWidget {
     // Inset from screen sides + fully rounded (not edge-to-edge full width).
     final horizontal = data.sx(20).clamp(16.0, 32.0);
     final barRadius = data.sr(28).clamp(22.0, 34.0);
-    // Safe-area was previously [Padding] only; the gap under the pill was transparent
-    // and showed the scaffold (grey-blue), read as a “grey box” above the home bar.
+    // System gesture inset: reserve space only — no extra opaque fill. The app shell
+    // and [SystemUiOverlayStyle] (transparent nav) let content show through edge-to-edge.
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -209,10 +212,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
           ),
         ),
         if (includeBottomInset && bottomInset > 0.5)
-          ColoredBox(
-            color: Colors.white,
-            child: SizedBox(width: double.infinity, height: bottomInset),
-          ),
+          SizedBox(width: double.infinity, height: bottomInset),
       ],
     );
   }

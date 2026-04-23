@@ -257,67 +257,65 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
       backgroundColor: HomeOwnerMintSheetColors.mintBackground,
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: HomeOwnerMintSheetBody(
-                data: data,
-                sheetBottomPadding: 20,
-                header: HomeOwnerMintMessagesHeaderRow(
-                  data: data,
-                  title: 'Ceilings',
-                  onBack: () {
-                    if (Navigator.of(context).canPop()) {
-                      Navigator.of(context).pop();
-                      return;
-                    }
-                    Navigator.of(context).pushReplacementNamed(
-                      AppRouter.homeOwnerInterface,
-                    );
-                  },
-                ),
-                sheetChild: _loadingRooms
-                    ? const Center(
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      )
-                    : ListView.separated(
-                        padding: EdgeInsets.zero,
-                        itemCount: _rooms.length,
-                        separatorBuilder: (_, _) =>
-                            SizedBox(height: data.sy(10)),
-                        itemBuilder: (context, index) {
-                          final item = _rooms[index];
-                          final selected = index == _selectedIndex;
-                          return _CeilingRoomCard(
-                            data: data,
-                            item: item,
-                            selected: selected,
-                            onTap: () {
-                              setState(() => _selectedIndex = index);
-                              Navigator.of(context).pushNamed(
-                                AppRouter.homeOwnerInspirationGallery,
-                                arguments: {
-                                  'flowKind': 'ceilings',
-                                  'flowLabel': item.label,
-                                  'ceilingRoomId': item.id,
-                                },
-                              );
+        return HomeOwnerStackedRouteWithBottomChrome(
+          backdrop: HomeOwnerMintSheetColors.mintBackground,
+          main: HomeOwnerMintSheetBody(
+            data: data,
+            sheetBottomPadding: 20,
+            header: HomeOwnerMintMessagesHeaderRow(
+              data: data,
+              title: 'Ceilings',
+              onBack: () {
+                if (Navigator.of(context).canPop()) {
+                  Navigator.of(context).pop();
+                  return;
+                }
+                Navigator.of(context).pushReplacementNamed(
+                  AppRouter.homeOwnerInterface,
+                );
+              },
+            ),
+            sheetChild: _loadingRooms
+                ? const Center(
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : ListView.separated(
+                    padding: HomeOwnerStackedNavLayout.scrollBottomOnly(
+                      context,
+                      data,
+                    ),
+                    itemCount: _rooms.length,
+                    separatorBuilder: (_, _) => SizedBox(height: data.sy(10)),
+                    itemBuilder: (context, index) {
+                      final item = _rooms[index];
+                      final selected = index == _selectedIndex;
+                      return _CeilingRoomCard(
+                        data: data,
+                        item: item,
+                        selected: selected,
+                        onTap: () {
+                          setState(() => _selectedIndex = index);
+                          Navigator.of(context).pushNamed(
+                            AppRouter.homeOwnerInspirationGallery,
+                            arguments: {
+                              'flowKind': 'ceilings',
+                              'flowLabel': item.label,
+                              'ceilingRoomId': item.id,
                             },
                           );
                         },
-                      ),
-              ),
-            ),
-            HomeOwnerBottomNav(
-              data: data,
-              activeTab: HomeOwnerNavTab.home,
-              disableActiveState: true,
-              useViewPaddingBottomInset: true,
-              onTabSelected: (i) =>
-                  HomeOwnerBottomNav.navigateToDashboardTab(context, i),
-            ),
-          ],
+                      );
+                    },
+                  ),
+          ),
+          bottom: HomeOwnerBottomNav(
+            data: data,
+            activeTab: HomeOwnerNavTab.home,
+            disableActiveState: true,
+            useViewPaddingBottomInset: true,
+            onTabSelected: (i) =>
+                HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+          ),
         );
       },
     );

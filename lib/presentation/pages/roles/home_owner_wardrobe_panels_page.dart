@@ -113,76 +113,76 @@ class _HomeOwnerWardrobePanelsPageState extends State<HomeOwnerWardrobePanelsPag
       designHeight: HomeOwnerWardrobePanelsPage._designHeight,
       backgroundColor: HomeOwnerMintSheetColors.mintBackground,
       builder: (context, data) {
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: HomeOwnerMintSheetBody(
-                data: data,
-                sheetHorizontalPadding: 16,
-                sheetTopPadding: 16,
-                sheetBottomPadding: 20,
-                header: HomeOwnerMintMessagesHeaderRow(
-                  data: data,
-                  title: 'Wardrobe & Panels',
-                  onBack: () => Navigator.of(context).maybePop(),
-                ),
-                sheetChild: LayoutBuilder(
-                  builder: (context, constraints) {
-                    return SingleChildScrollView(
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          minHeight: constraints.maxHeight,
-                        ),
-                        child: Column(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (int i = 0; i < _items.length; i++) ...[
-                              HomeOwnerAbstractMintOptionCard(
-                                data: data,
-                                designWidth: _buttonDesignWidth,
-                                designHeight: _buttonDesignHeight,
-                                backgroundAnimation: _bgMotion,
-                                tileIndex: i,
-                                selected: i == _selectedIndex,
-                                onTap: () => _handleItemTap(i),
-                                label: _items[i].label,
-                                iconBuilder: (context, {
-                                  required side,
-                                  required selected,
-                                  required maxSide,
-                                }) {
-                                  final item = _items[i];
-                                  return homeOwnerMintTileEmbeddedSvg(
-                                    asset: item.svgAsset,
-                                    side: side,
-                                    selected: selected,
-                                    preserveSvgColors: item.preserveSvgColors,
-                                    fallbackIcon: item.fallbackIcon,
-                                  );
-                                },
-                              ),
-                              if (i != _items.length - 1)
-                                SizedBox(height: data.sy(14)),
-                            ],
-                          ],
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-            HomeOwnerBottomNav(
+        return HomeOwnerStackedRouteWithBottomChrome(
+          backdrop: HomeOwnerMintSheetColors.mintBackground,
+          main: HomeOwnerMintSheetBody(
+            data: data,
+            sheetHorizontalPadding: 16,
+            sheetTopPadding: 16,
+            sheetBottomPadding: 20,
+            header: HomeOwnerMintMessagesHeaderRow(
               data: data,
-              activeTab: HomeOwnerNavTab.home,
-              disableActiveState: true,
-              useViewPaddingBottomInset: true,
-              onTabSelected: (i) =>
-                  HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+              title: 'Wardrobe & Panels',
+              onBack: () => Navigator.of(context).maybePop(),
             ),
-          ],
+            sheetChild: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  padding: HomeOwnerStackedNavLayout.scrollBottomOnly(
+                    context,
+                    data,
+                  ),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
+                    ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (int i = 0; i < _items.length; i++) ...[
+                          HomeOwnerAbstractMintOptionCard(
+                            data: data,
+                            designWidth: _buttonDesignWidth,
+                            designHeight: _buttonDesignHeight,
+                            backgroundAnimation: _bgMotion,
+                            tileIndex: i,
+                            selected: i == _selectedIndex,
+                            onTap: () => _handleItemTap(i),
+                            label: _items[i].label,
+                            iconBuilder: (context, {
+                              required side,
+                              required selected,
+                              required maxSide,
+                            }) {
+                              final item = _items[i];
+                              return homeOwnerMintTileEmbeddedSvg(
+                                asset: item.svgAsset,
+                                side: side,
+                                selected: selected,
+                                preserveSvgColors: item.preserveSvgColors,
+                                fallbackIcon: item.fallbackIcon,
+                              );
+                            },
+                          ),
+                          if (i != _items.length - 1)
+                            SizedBox(height: data.sy(14)),
+                        ],
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+          bottom: HomeOwnerBottomNav(
+            data: data,
+            activeTab: HomeOwnerNavTab.home,
+            disableActiveState: true,
+            useViewPaddingBottomInset: true,
+            onTabSelected: (i) =>
+                HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+          ),
         );
       },
     );

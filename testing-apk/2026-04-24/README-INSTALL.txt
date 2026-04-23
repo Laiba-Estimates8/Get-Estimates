@@ -1,21 +1,15 @@
-INSTALL — use the .apk for your device (do not rename a .zip to .apk; install the .apk file)
+INSTALL — open the .apk for your device’s CPU (see below).
 
-Git commit: d879172
-Built: flutter build apk --release --split-per-abi (see SHA256-checksums.txt)
+Build: flutter build apk --release --split-per-abi
+pubspec: version 1.0.0+3  (versionCode 3 in Android; use to confirm a fresh install)
+Git: 82157d3
+Folder: E:\Get Estimates\APP\testing-apk\2026-04-24\
+Checksums: SHA256-checksums.txt
 
-Full folder path on this machine:
-  E:\Get Estimates\APP\testing-apk\2026-04-24\
-
-FOR MOST REAL PHONES (64-bit ARM) — use this build first:
-  homeowner-app-arm64-v8a-2026-04-24.apk  (~57 MB)
-
-Alternatives (same app, different CPU):
-  Older 32-bit phones:  homeowner-app-armeabi-v7a-2026-04-24.apk
-  Emulator / x86:       homeowner-app-x86_64-2026-04-24.apk
-
-If install fails:
-  - Confirm file size on phone matches PC
-  - Verify SHA256 in SHA256-checksums.txt
-  - Uninstall existing app.getestimates.hw, then install again
+Phones (64-bit ARM):  homeowner-app-arm64-v8a-2026-04-24.apk
+32-bit ARM:           homeowner-app-armeabi-v7a-2026-04-24.apk
+Emulator (x86_64):   homeowner-app-x86_64-2026-04-24.apk
 
 Package: app.getestimates.hw
+If the app looked “stale”, ensure `flutter pub get` was run on this machine so
+`.dart_tool/package_config.json` does not point at another user’s machine paths.
