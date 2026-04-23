@@ -122,58 +122,70 @@ class HomeOwnerBottomNav extends StatelessWidget {
                 padding: EdgeInsets.symmetric(horizontal: data.sx(6)),
                 child: Center(
                   child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceAround,
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              _BottomNavItem(
-                label: 'Home',
-                svgAsset: 'assets/images/bottom_nav_home_icon.svg',
-                active:
-                    !disableActiveState && activeTab == HomeOwnerNavTab.home,
-                onTap: () => onTabSelected(0),
+              Expanded(
+                child: _BottomNavItem(
+                  label: 'Home',
+                  svgAsset: 'assets/images/bottom_nav_home_icon.svg',
+                  active:
+                      !disableActiveState && activeTab == HomeOwnerNavTab.home,
+                  onTap: () => onTabSelected(0),
+                  data: data,
+                ),
               ),
-              ValueListenableBuilder<bool>(
-                valueListenable:
-                    SavedEstimatesStore.instance.estimatesGlowListenable,
-                builder: (context, showGlow, _) {
-                  return _BottomNavItem(
-                    label: 'Estimates',
-                    svgAsset: 'assets/images/bottom_nav_estimates_icon.svg',
-                    active:
-                        !disableActiveState &&
-                        activeTab == HomeOwnerNavTab.estimates,
-                    showGlow:
-                        showGlow &&
-                        (disableActiveState ||
-                            activeTab != HomeOwnerNavTab.estimates),
-                    onTap: () => onTabSelected(1),
-                  );
-                },
+              Expanded(
+                child: ValueListenableBuilder<bool>(
+                  valueListenable:
+                      SavedEstimatesStore.instance.estimatesGlowListenable,
+                  builder: (context, showGlow, _) {
+                    return _BottomNavItem(
+                      label: 'Estimates',
+                      svgAsset: 'assets/images/bottom_nav_estimates_icon.svg',
+                      active:
+                          !disableActiveState &&
+                          activeTab == HomeOwnerNavTab.estimates,
+                      showGlow:
+                          showGlow &&
+                          (disableActiveState ||
+                              activeTab != HomeOwnerNavTab.estimates),
+                      onTap: () => onTabSelected(1),
+                      data: data,
+                    );
+                  },
+                ),
               ),
-              ValueListenableBuilder<bool>(
-                valueListenable:
-                    SavedProjectsStore.instance.projectsGlowListenable,
-                builder: (context, showGlow, _) {
-                  return _BottomNavItem(
-                    label: 'Projects',
-                    svgAsset: 'assets/images/bottom_nav_projects_icon.svg',
-                    active:
-                        !disableActiveState &&
-                        activeTab == HomeOwnerNavTab.projects,
-                    showGlow:
-                        showGlow &&
-                        (disableActiveState ||
-                            activeTab != HomeOwnerNavTab.projects),
-                    onTap: () => onTabSelected(2),
-                  );
-                },
+              Expanded(
+                child: ValueListenableBuilder<bool>(
+                  valueListenable:
+                      SavedProjectsStore.instance.projectsGlowListenable,
+                  builder: (context, showGlow, _) {
+                    return _BottomNavItem(
+                      label: 'Projects',
+                      svgAsset: 'assets/images/bottom_nav_projects_icon.svg',
+                      active:
+                          !disableActiveState &&
+                          activeTab == HomeOwnerNavTab.projects,
+                      showGlow:
+                          showGlow &&
+                          (disableActiveState ||
+                              activeTab != HomeOwnerNavTab.projects),
+                      onTap: () => onTabSelected(2),
+                      data: data,
+                    );
+                  },
+                ),
               ),
-              _BottomNavItem(
-                label: 'Profile',
-                svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
-                active:
-                    !disableActiveState && activeTab == HomeOwnerNavTab.profile,
-                onTap: () => onTabSelected(3),
+              Expanded(
+                child: _BottomNavItem(
+                  label: 'Profile',
+                  svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
+                  active: !disableActiveState &&
+                      activeTab == HomeOwnerNavTab.profile,
+                  onTap: () => onTabSelected(3),
+                  data: data,
+                ),
               ),
             ],
                   ),
@@ -193,6 +205,7 @@ class _BottomNavItem extends StatelessWidget {
     required this.svgAsset,
     required this.active,
     required this.onTap,
+    required this.data,
     this.showGlow = false,
   });
 
@@ -201,16 +214,21 @@ class _BottomNavItem extends StatelessWidget {
   final bool active;
   final VoidCallback onTap;
   final bool showGlow;
+  final ResponsivePageData data;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          AnimatedContainer(
+    final side = homeOwnerNavIconSide(data.sr);
+    final labelSize = data.sy(9).clamp(7.0, 10.0);
+    const inactive = Color(0xFF9A9A9A);
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Center(
+          child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             padding: EdgeInsets.all(showGlow ? 3 : 0),
             decoration: BoxDecoration(
@@ -225,41 +243,39 @@ class _BottomNavItem extends StatelessWidget {
                     ]
                   : null,
             ),
-            child: SizedBox(
-              width: 20,
-              height: 20,
-              child: label == 'Profile'
-                  ? Icon(
-                      active ? Icons.person : Icons.person_outline,
-                      size: 20,
-                      color: active
-                          ? AppColors.primaryGrStart
-                          : const Color(0xFF9A9A9A),
-                    )
-                  : SvgPicture.asset(
-                      svgAsset,
-                      fit: BoxFit.contain,
-                      colorFilter: ColorFilter.mode(
-                        active
-                            ? AppColors.primaryGrStart
-                            : const Color(0xFF9A9A9A),
-                        BlendMode.srcIn,
-                      ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: side,
+                  height: side,
+                  child: SvgPicture.asset(
+                    svgAsset,
+                    fit: BoxFit.contain,
+                    colorFilter: ColorFilter.mode(
+                      active ? AppColors.primaryGrStart : inactive,
+                      BlendMode.srcIn,
                     ),
+                  ),
+                ),
+                SizedBox(height: data.sy(3).clamp(2.0, 4.0)),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: active ? AppColors.primaryGrStart : inactive,
+                    fontSize: labelSize,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    height: 1.0,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 9,
-              color: active
-                  ? AppColors.primaryGrStart
-                  : const Color(0xFF9A9A9A),
-              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

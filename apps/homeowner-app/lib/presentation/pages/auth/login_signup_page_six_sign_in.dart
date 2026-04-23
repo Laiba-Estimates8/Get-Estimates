@@ -566,7 +566,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                   _SignInInputField(
                                     data: data,
                                     label: 'Password',
-                                    hint: '',
+                                    hint: 'Password',
                                     controller: _passwordController,
                                     prefixIcon: null,
                                     prefixSvg: _SignInInputField.passwordSvg,

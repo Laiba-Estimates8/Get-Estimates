@@ -1,7 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -11,10 +10,8 @@ class SplashPage extends StatefulWidget {
 }
 
 class _SplashPageState extends State<SplashPage> {
-  /// Vector source of truth (replace [assets/images/Asset_1.svg] in the project).
-  static const _logoSvgAsset = 'assets/images/Asset_1.svg';
-  /// Raster fallback (native splash / launcher still use PNG from [tool/rasterize_asset1_svg_to_png.cjs]).
-  static const _logoPngFallback = 'assets/images/Asset_1.png';
+  /// Full brand lockup; matches native splash + launcher (see [pubspec] flutter_native_splash).
+  static const _logoPng = 'assets/images/artboard_1.png';
 
   /// One layout constant for t = 0 and the native `launch_background` handoff
   /// (centered bitmap; ~45% of width matches the generated splash on typical handsets).
@@ -40,19 +37,11 @@ class _SplashPageState extends State<SplashPage> {
   }
 
   Widget _buildLogoChild() {
-    return SvgPicture.asset(
-      _logoSvgAsset,
+    return Image.asset(
+      _logoPng,
       fit: BoxFit.contain,
       alignment: Alignment.center,
-      allowDrawingOutsideViewBox: true,
-      errorBuilder: (context, error, stackTrace) {
-        return Image.asset(
-          _logoPngFallback,
-          fit: BoxFit.contain,
-          alignment: Alignment.center,
-          filterQuality: FilterQuality.high,
-        );
-      },
+      filterQuality: FilterQuality.high,
     );
   }
 
@@ -105,7 +94,7 @@ class _SplashPageState extends State<SplashPage> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: const Color(0xFF0A1625),
       extendBodyBehindAppBar: true,
       // No [SafeArea], [Padding], or insets: full-bleed to match the native window.
       body: SizedBox.expand(

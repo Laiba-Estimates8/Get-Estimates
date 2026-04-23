@@ -37,9 +37,6 @@ List<String> _sortSavedEstimateDocIdsByUpdatedAt(
   return [for (final i in order) ids[i]];
 }
 
-/// Hero headline typing animation (`Welcome.` / trending lines). Set to `true` to show it again.
-const bool _kHeroWelcomeSequenceVisible = true;
-
 /// Same total height as [_EstimatorCard] (carousel + gap + gallery button + padding below).
 /// Used to reserve space while the heavy body is deferred to after the route transition.
 double _homeEstimatorSectionHeight(ResponsivePageData data, bool isTablet) {
@@ -262,9 +259,6 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
   late final AnimationController _heavyFadeController;
   late final CurvedAnimation _heavyFadeAnimation;
 
-  /// Drives header parallax/opacity; [SliverPersistentHeader] still calls [build] each
-  /// frame, but [ValueListenableBuilder] children only rebuild when the value changes.
-  late final ValueNotifier<double> _headerShrinkOffset;
   late final ScrollController _mainScrollController;
 
   /// True while the home [Scrollable] is actively scrolling (including fling).
@@ -274,7 +268,6 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
   @override
   void initState() {
     super.initState();
-    _headerShrinkOffset = ValueNotifier<double>(0);
     _mainScrollController = ScrollController();
     _homeListIsScrolling = ValueNotifier<bool>(false);
     _mainScrollController.addListener(_tryAttachScrollBusyListener);
@@ -503,7 +496,6 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
       );
     }
     _mainScrollController.dispose();
-    _headerShrinkOffset.dispose();
     _homeListIsScrolling.dispose();
     _heavyFadeAnimation.dispose();
     _heavyFadeController.dispose();
@@ -545,7 +537,6 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
             data: data,
             profileDisplayName: _resolvedHeaderProfileName(),
             hasUnreadNotifications: _notifHasUnread,
-            shrinkOffsetNotifier: _headerShrinkOffset,
           ),
         ),
         SliverToBoxAdapter(
@@ -1150,7 +1141,6 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     required this.data,
     required this.profileDisplayName,
     required this.hasUnreadNotifications,
-    required this.shrinkOffsetNotifier,
   });
 
   final double maxHeight;
@@ -1161,7 +1151,6 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
   /// Resolved display name (Firestore + auth fallback) — from parent, not a stream.
   final String profileDisplayName;
   final bool hasUnreadNotifications;
-  final ValueNotifier<double> shrinkOffsetNotifier;
 
   @override
   double get maxExtent => maxHeight;
@@ -1176,8 +1165,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
         radius != oldDelegate.radius ||
         data != oldDelegate.data ||
         profileDisplayName != oldDelegate.profileDisplayName ||
-        hasUnreadNotifications != oldDelegate.hasUnreadNotifications ||
-        shrinkOffsetNotifier != oldDelegate.shrinkOffsetNotifier;
+        hasUnreadNotifications != oldDelegate.hasUnreadNotifications;
   }
 
   @override
@@ -1186,70 +1174,63 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    shrinkOffsetNotifier.value = shrinkOffset;
     final dpr = MediaQuery.of(context).devicePixelRatio;
+    final topInset = MediaQuery.viewPaddingOf(context).top;
     return RepaintBoundary(
-      child: ValueListenableBuilder<double>(
-        valueListenable: shrinkOffsetNotifier,
-        child: RepaintBoundary(
-          child: _HeroStaticBackground(
-            data: data,
-            heroHeight: maxHeight,
-            dpr: dpr,
-          ),
-        ),
-        builder: (context, shrink, staticBg) {
-          final topInset = MediaQuery.viewPaddingOf(context).top;
-          return Stack(
-            fit: StackFit.expand,
-            clipBehavior: Clip.none,
-            children: [
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: ClipRect(
-                  child: OverflowBox(
-                    alignment: Alignment.topCenter,
-                    maxHeight: maxHeight,
-                    child: SizedBox(
-                      height: maxHeight,
-                      child: Stack(
-                        clipBehavior: Clip.none,
-                        children: [
-                          Positioned.fill(child: staticBg!),
-                          _HeroTopIconsWithScroll(
-                            data: data,
-                            topInset: topInset,
-                            shrinkOffset: shrink,
-                            profileDisplayName: profileDisplayName,
-                            hasUnreadNotifications: hasUnreadNotifications,
-                          ),
-                          _HeroWelcomeWithScroll(
-                            data: data,
-                            topInset: topInset,
-                            shrinkOffset: shrink,
-                          ),
-                        ],
+      child: Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                maxHeight: maxHeight,
+                child: SizedBox(
+                  height: maxHeight,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: _HeroStaticBackground(
+                          data: data,
+                          heroHeight: maxHeight,
+                          dpr: dpr,
+                        ),
                       ),
-                    ),
+                      _HeroTopIconsWithScroll(
+                        data: data,
+                        topInset: topInset,
+                        shrinkOffset: shrinkOffset,
+                        profileDisplayName: profileDisplayName,
+                        hasUnreadNotifications: hasUnreadNotifications,
+                      ),
+                      _HeroWelcomeWithScroll(
+                        data: data,
+                        topInset: topInset,
+                        shrinkOffset: shrinkOffset,
+                      ),
+                    ],
                   ),
                 ),
               ),
-              _HeaderArrowLayer(radius: radius, shrinkOffset: shrink),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                height: radius + 2,
-                child: RepaintBoundary(
-                  child: _HeaderWhiteCurtain(radius: radius),
-                ),
-              ),
-            ],
-          );
-        },
+            ),
+          ),
+          _HeaderArrowLayer(radius: radius, shrinkOffset: shrinkOffset),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: radius + 2,
+            child: RepaintBoundary(
+              child: _HeaderWhiteCurtain(radius: radius),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1534,35 +1515,27 @@ class _HeroWelcomeWithScroll extends StatelessWidget {
       right: data.sx(32).clamp(20.0, 36.0),
       top: topInset + data.sy(85).clamp(70.0, 95.0),
       child: RepaintBoundary(
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Visibility(
-              visible: _kHeroWelcomeSequenceVisible,
-              maintainState: true,
-              maintainAnimation: true,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: _AnimatedWelcomeSequence(
-                  style: TextStyle(
-                    color: textColor,
-                    fontFamily: 'Poppins',
-                    fontWeight: FontWeight.bold,
-                    fontSize: data.sp(22).clamp(18.0, 24.0),
-                    shadows: [
-                      Shadow(
-                        color: Color.fromRGBO(0, 0, 0, shadowOpacity),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
-                  ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Trending designs of 2026.',
+            maxLines: 2,
+            softWrap: true,
+            style: TextStyle(
+              color: textColor,
+              fontFamily: 'Poppins',
+              fontWeight: FontWeight.bold,
+              fontSize: data.sp(22).clamp(18.0, 24.0),
+              shadows: [
+                Shadow(
+                  color: Color.fromRGBO(0, 0, 0, shadowOpacity),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -1653,167 +1626,6 @@ class _QuickTabsState extends State<_QuickTabs> {
   }
 }
 
-class _AnimatedWelcomeSequence extends StatefulWidget {
-  const _AnimatedWelcomeSequence({required this.style});
-
-  final TextStyle style;
-
-  @override
-  State<_AnimatedWelcomeSequence> createState() =>
-      _AnimatedWelcomeSequenceState();
-}
-
-class _AnimatedWelcomeSequenceState extends State<_AnimatedWelcomeSequence>
-    with TickerProviderStateMixin {
-  late final AnimationController _waveController;
-  late final Animation<double> _waveAnimation;
-
-  int _textIndex = -1; // -1 means "Welcome.", 0, 1, 2 for repeating text
-  int _visibleChars = 0;
-  Timer? _typingTimer;
-
-  final List<String> _sequenceTexts = [
-    "Trending designs of 2026.",
-    "Give soul to your dream.",
-    "Get smarter, Get estimates",
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-
-    _waveController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-    );
-    // 0.0 to 0.4 represents a wave rotation
-    _waveAnimation = Tween<double>(begin: 0.0, end: 0.4).animate(
-      CurvedAnimation(parent: _waveController, curve: Curves.easeInOut),
-    );
-
-    _startSequence();
-  }
-
-  void _typeText(String text, VoidCallback onComplete) {
-    _typingTimer?.cancel();
-    setState(() => _visibleChars = 0);
-    _typingTimer = Timer.periodic(const Duration(milliseconds: 120), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_visibleChars >= text.length) {
-        timer.cancel();
-        onComplete();
-        return;
-      }
-      setState(() {
-        _visibleChars++;
-      });
-    });
-  }
-
-  void _eraseText(VoidCallback onComplete) {
-    _typingTimer?.cancel();
-    _typingTimer = Timer.periodic(const Duration(milliseconds: 40), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_visibleChars <= 0) {
-        timer.cancel();
-        onComplete();
-        return;
-      }
-      setState(() {
-        _visibleChars--;
-      });
-    });
-  }
-
-  void _startSequence() {
-    if (!mounted) return;
-
-    setState(() => _textIndex = -1);
-    _typeText("Welcome.", () async {
-      if (!mounted) return;
-
-      // Wave two times
-      for (int i = 0; i < 2; i++) {
-        if (!mounted) return;
-        await _waveController.forward();
-        if (!mounted) return;
-        await _waveController.reverse();
-      }
-
-      // Small pause after welcome
-      await Future.delayed(const Duration(milliseconds: 800));
-
-      if (!mounted) return;
-
-      _eraseText(() {
-        if (!mounted) return;
-        _nextSequence();
-      });
-    });
-  }
-
-  void _nextSequence() {
-    setState(() {
-      _textIndex = (_textIndex + 1) % _sequenceTexts.length;
-    });
-    final text = _sequenceTexts[_textIndex];
-
-    _typeText(text, () async {
-      if (!mounted) return;
-      // Pause to read the text
-      await Future.delayed(const Duration(seconds: 3));
-      if (!mounted) return;
-
-      _eraseText(() {
-        if (!mounted) return;
-        _nextSequence();
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _typingTimer?.cancel();
-    _waveController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final fullText = _textIndex == -1 ? "Welcome." : _sequenceTexts[_textIndex];
-    final safeChars = _visibleChars.clamp(0, fullText.length).toInt();
-    final visibleText = fullText.substring(0, safeChars);
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(visibleText, style: widget.style),
-        if (_textIndex == -1 && _visibleChars >= fullText.length)
-          AnimatedBuilder(
-            animation: _waveAnimation,
-            builder: (context, child) {
-              return Transform.rotate(
-                angle: _waveAnimation.value,
-                alignment: Alignment.bottomRight,
-                child: child,
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.only(left: 6.0),
-              child: Text('👋🏻', style: widget.style),
-            ),
-          ),
-      ],
-    );
-  }
-}
-
 Widget _tabChipSvg({
   required String svgAsset,
   required bool selected,
@@ -1892,11 +1704,16 @@ class _TabChip extends StatelessWidget {
     final doorsGateStretchY = categoryId == 'doors_gate'
         ? _kDoorsGateTabIconVerticalStretch
         : 1.0;
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    final iconPx = (iconInnerSize * dpr).round().clamp(64, 768);
     Widget tabIconGraphic() {
       final raw = pngAsset != null
           ? Image.asset(
               pngAsset!,
               fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+              cacheWidth: iconPx,
+              cacheHeight: iconPx,
               color: preserveSvgColors
                   ? null
                   : (selected ? Colors.white : const Color(0xFF4B8F6F)),
@@ -2259,37 +2076,13 @@ class _EstimatorCardState extends State<_EstimatorCard>
                       _configureAutoSlide();
                     },
                     itemCount: _virtualItemCount,
+                    // Avoid [AnimatedBuilder] on every page: it listened to the controller
+                    // and rebuilt neighbors each frame (expensive during scroll / timer ticks).
                     itemBuilder: (context, index) {
-                      return AnimatedBuilder(
-                        animation: _pageController,
-                        builder: (context, child) {
-                          double distance = (_currentIndex - index)
-                              .abs()
-                              .toDouble();
-                          if (_pageController.hasClients &&
-                              _pageController.position.hasContentDimensions) {
-                            final page =
-                                _pageController.page ??
-                                _currentIndex.toDouble();
-                            distance = (page - index).abs();
-                          }
-                          final isFocused = distance < 0.45;
-                          final scale = (1 - (distance * 0.12)).clamp(
-                            0.86,
-                            1.0,
-                          );
-                          final opacity = isFocused ? 1.0 : 0.42;
-                          // Page-scroll–driven; [Opacity] is appropriate (see header notes).
-                          return Transform.scale(
-                            scale: scale,
-                            child: Opacity(opacity: opacity, child: child),
-                          );
-                        },
-                        child: RepaintBoundary(
-                          child: _buildCarouselCard(
-                            data,
-                            _slides[index % _slides.length],
-                          ),
+                      return RepaintBoundary(
+                        child: _buildCarouselCard(
+                          data,
+                          _slides[index % _slides.length],
                         ),
                       );
                     },
@@ -2395,6 +2188,9 @@ class _CarouselCardItemState extends State<_CarouselCardItem>
   Widget build(BuildContext context) {
     super.build(context);
     final data = widget.data;
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    final wPx = (data.width * dpr).round().clamp(400, 2048);
+    final hPx = (data.width * 0.7 * dpr).round().clamp(300, 2048);
 
     return Container(
       margin: EdgeInsets.zero,
@@ -2428,7 +2224,14 @@ class _CarouselCardItemState extends State<_CarouselCardItem>
                   ),
                 ),
               )
-            : Image.asset(widget.imageAsset, fit: BoxFit.cover),
+            : Image.asset(
+                widget.imageAsset,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.medium,
+                cacheWidth: wPx,
+                cacheHeight: hPx,
+                gaplessPlayback: true,
+              ),
       ),
     );
   }

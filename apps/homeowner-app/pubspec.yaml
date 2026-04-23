@@ -139,29 +139,26 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
 
-# Branding: edit assets/images/Asset_1.svg (vector). In-app splash uses the SVG; native
-# splash and launcher use Asset_1.png. After changing the SVG, run:
-#   cd tool && npm install && node rasterize_asset1_svg_to_png.cjs
-#   cd .. && dart run flutter_launcher_icons && dart run flutter_native_splash:create
-# Launcher: white plate + foreground; inset keeps the logo inside the adaptive mask.
+# Branding: use assets/images/artboard_1.png (full-bleed white squircle on dark blue).
+# Re-run after changing the artboard: dart run flutter_launcher_icons && dart run flutter_native_splash:create
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: assets/images/Asset_1.png
-  adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: assets/images/Asset_1.png
-  # Larger % = more padding = smaller graphic inside the adaptive-icon mask (was effectively ~4% in XML).
-  adaptive_icon_foreground_inset: 28
+  image_path: assets/images/artboard_1.png
+  # Outer blue from the artboard; white squircle + texture stay visible in adaptive/safe zone.
+  adaptive_icon_background: "#0A1625"
+  adaptive_icon_foreground: assets/images/artboard_1.png
+  adaptive_icon_foreground_inset: 12
   remove_alpha_ios: true
 
 flutter_native_splash:
-  color: "#FFFFFF"
-  image: assets/images/Asset_1.png
+  # Match artboard_1.png outer field so the bitmap blends at edges.
+  color: "#0A1625"
+  image: assets/images/artboard_1.png
   android: true
   ios: true
   web: false
   android_12:
-    color: "#FFFFFF"
-    image: assets/images/Asset_1.png
-    # Visually unifies A12+ circular mask with the white adaptive icon & splash
-    icon_background_color: "#FFFFFF"
+    color: "#0A1625"
+    image: assets/images/artboard_1.png
+    icon_background_color: "#0A1625"

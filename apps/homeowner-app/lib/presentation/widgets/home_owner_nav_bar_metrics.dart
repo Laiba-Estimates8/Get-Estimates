@@ -1,8 +1,8 @@
 /// Design height (px at design width) of the **white strip** of [HomeOwnerBottomNav]
-/// above the home indicator, icon-only. Keep in sync with any duplicate clamps.
-const double kHomeOwnerNavBarContentDesignPx = 54;
-const double kHomeOwnerNavBarContentHeightMin = 48;
-const double kHomeOwnerNavBarContentHeightMax = 60;
+/// above the home indicator (icon + label). Keep in sync with any duplicate clamps.
+const double kHomeOwnerNavBarContentDesignPx = 72;
+const double kHomeOwnerNavBarContentHeightMin = 64;
+const double kHomeOwnerNavBarContentHeightMax = 86;
 
 /// Icon side length inside the bottom nav.
 const double kHomeOwnerNavIconSizeMin = 22;
