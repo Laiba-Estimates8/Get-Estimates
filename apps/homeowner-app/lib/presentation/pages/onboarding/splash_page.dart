@@ -1,6 +1,7 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -10,17 +11,64 @@ class SplashPage extends StatefulWidget {
 }
 
 class _SplashPageState extends State<SplashPage> {
+  /// Vector source of truth (replace [assets/images/Asset_1.svg] in the project).
+  static const _logoSvgAsset = 'assets/images/Asset_1.svg';
+  /// Raster fallback (native splash / launcher still use PNG from [tool/rasterize_asset1_svg_to_png.cjs]).
+  static const _logoPngFallback = 'assets/images/Asset_1.png';
+
+  /// One layout constant for t = 0 and the native `launch_background` handoff
+  /// (centered bitmap; ~45% of width matches the generated splash on typical handsets).
+  static const _logoWidthFraction = 0.45;
+
+  static const _introDuration = Duration(milliseconds: 800);
+  static const _scaleEnd = 1.2;
+
+  /// After first frame, run the 800ms scale+fade.
+  bool _runIntro = false;
+
+  /// Resolved while the intro runs so navigation is ready at [onEnd].
+  late final Future<String> _targetRoute;
+
+  late final Widget _logoChild;
+
   @override
   void initState() {
     super.initState();
-    debugPrint('[STARTUP_FLOW] SplashPage.initState: scheduling bootstrap');
-    WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
+    _logoChild = _buildLogoChild();
+    _targetRoute = _resolveTargetRoute();
+    _bootstrap();
   }
 
-  Future<void> _bootstrap() async {
+  Widget _buildLogoChild() {
+    return SvgPicture.asset(
+      _logoSvgAsset,
+      fit: BoxFit.contain,
+      alignment: Alignment.center,
+      allowDrawingOutsideViewBox: true,
+      errorBuilder: (context, error, stackTrace) {
+        return Image.asset(
+          _logoPngFallback,
+          fit: BoxFit.contain,
+          alignment: Alignment.center,
+          filterQuality: FilterQuality.high,
+        );
+      },
+    );
+  }
+
+  void _bootstrap() {
+    // Next frame: zero gap after native splash — start continuous scaling + fade.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _runIntro = true);
+    });
+  }
+
+  Future<String> _resolveTargetRoute() async {
+    var route = AppRouter.onboardingTwo;
     try {
       await LocalStorageService.instance.ensureInitialized();
-      if (!mounted) return;
+      if (!mounted) return route;
 
       final storage = LocalStorageService.instance;
       final loggedIn = storage.isLoggedIn;
@@ -28,73 +76,76 @@ class _SplashPageState extends State<SplashPage> {
       final quickSignIn = storage.quickSignInEnabled;
 
       debugPrint(
-        '[STARTUP_FLOW] SplashPage._bootstrap: isLoggedIn=$loggedIn '
+        '[STARTUP_FLOW] SplashPage: isLoggedIn=$loggedIn '
         'quickSignInEnabled=$quickSignIn hasSeenOnboarding=$seenOnboarding',
       );
 
       if (loggedIn && quickSignIn) {
-        debugPrint(
-          '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.loginSignupSixSignIn}) '
-          '(Quick Sign-In)',
-        );
-        Navigator.of(
-          context,
-        ).pushReplacementNamed(AppRouter.loginSignupSixSignIn);
-        return;
+        route = AppRouter.loginSignupSixSignIn;
+      } else if (loggedIn && !quickSignIn) {
+        route = AppRouter.homeOwnerInterface;
+      } else if (seenOnboarding) {
+        route = AppRouter.loginSignupOne;
+      } else {
+        route = AppRouter.onboardingTwo;
       }
-
-      if (loggedIn && !quickSignIn) {
-        debugPrint(
-          '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.homeOwnerInterface}) '
-          '(session restore, no Quick Sign-In)',
-        );
-        Navigator.of(
-          context,
-        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
-        return;
-      }
-
-      if (seenOnboarding) {
-        debugPrint(
-          '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.loginSignupOne})',
-        );
-        Navigator.of(context).pushReplacementNamed(AppRouter.loginSignupOne);
-        return;
-      }
-
-      debugPrint(
-        '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.onboardingTwo})',
-      );
-      Navigator.of(context).pushReplacementNamed(AppRouter.onboardingTwo);
     } catch (e, st) {
-      debugPrint('[STARTUP_FLOW] SplashPage._bootstrap failed: $e');
+      debugPrint('[STARTUP_FLOW] SplashPage._resolveTargetRoute failed: $e');
       debugPrintStack(stackTrace: st);
-      if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed(AppRouter.onboardingTwo);
     }
+    return route;
+  }
+
+  Future<void> _onIntroEnd() async {
+    final route = await _targetRoute;
+    if (!mounted) return;
+    Navigator.of(context).pushReplacementNamed(route);
   }
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFFFFFFF),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final maxW = constraints.maxWidth * 0.45;
-          return Center(
-            child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: maxW),
-              child: Image.asset(
-                'assets/images/ls_page_3_logo.png',
-                fit: BoxFit.contain,
+      backgroundColor: Colors.white,
+      extendBodyBehindAppBar: true,
+      // No [SafeArea], [Padding], or insets: full-bleed to match the native window.
+      body: SizedBox.expand(
+        child: _runIntro
+            ? TweenAnimationBuilder<double>(
+                key: const ValueKey<String>('splash_continuous_scale'),
+                tween: Tween<double>(begin: 0, end: 1),
+                duration: _introDuration,
+                curve: Curves.easeInOutCubic,
+                onEnd: _onIntroEnd,
+                child: _logoChild,
+                builder: (context, t, child) =>
+                    _buildLogoAtProgress(t, child!),
+              )
+            : _buildLogoAtProgress(0, _logoChild),
+      ),
+    );
+  }
+
+  /// [t] in [0, 1]: scale 1.0 -> [_scaleEnd], opacity 1.0 -> 0.0.
+  Widget _buildLogoAtProgress(double t, Widget logo) {
+    final scale = 1.0 + (_scaleEnd - 1.0) * t;
+    final opacity = 1.0 - t;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.maxWidth * _logoWidthFraction;
+        return Center(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxW),
+            child: Opacity(
+              opacity: opacity,
+              child: Transform.scale(
+                scale: scale,
                 alignment: Alignment.center,
-                // No extra padding: matches native center-in-window gravity.
-                filterQuality: FilterQuality.high,
+                child: logo,
               ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }

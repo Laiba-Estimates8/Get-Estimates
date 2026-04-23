@@ -7,7 +7,7 @@ import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart'
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
-/// Homeowner **Window estimate** entry: material + estimate name, then **Next** starts
+/// Homeowner **Window estimate** entry: material (+ optional estimate name), then **Next** starts
 /// the per-window flow **Dims → Window style → Inspiration gallery → Summary** (each tab
 /// repeats that sequence when added).
 class HomeOwnerWindowEstimatePage extends StatefulWidget {
@@ -90,7 +90,6 @@ class _HomeOwnerWindowEstimatePageState
       return false;
     }
     if (_windowCount < 1) return false;
-    if (_estimateNameController.text.trim().isEmpty) return false;
     return true;
   }
 

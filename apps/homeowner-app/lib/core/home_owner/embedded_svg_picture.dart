@@ -156,6 +156,10 @@ class _EmbeddedSvgPictureState extends State<EmbeddedSvgPicture> {
     if (!kEmbeddedSvgBase64.containsKey(widget.assetName)) {
       return _assetPicture();
     }
+    final syncXml = _svgXmlCache[widget.assetName];
+    if (syncXml != null && syncXml.isNotEmpty) {
+      return _stringPicture(syncXml);
+    }
     return FutureBuilder<String?>(
       future: _loadFuture,
       builder: (context, snapshot) {
@@ -163,8 +167,8 @@ class _EmbeddedSvgPictureState extends State<EmbeddedSvgPicture> {
         if (xml != null && xml.isNotEmpty) {
           return _stringPicture(xml);
         }
-        //Decode still in flight or failed: use asset (same path) to avoid a blank.
         if (snapshot.connectionState != ConnectionState.done) {
+          // Same asset path; brief overlap with [compute] only on first shell frame.
           return _assetPicture();
         }
         return _assetPicture();

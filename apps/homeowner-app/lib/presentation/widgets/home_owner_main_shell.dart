@@ -16,7 +16,7 @@ import 'package:flutter/material.dart';
 /// entire shell (including bottom nav) is covered.
 ///
 /// Tab switching is **instant** (single child from [build] — no [AnimatedSwitcher]
-/// or route); only [Navigator] pushes use the app’s short fade.
+/// or route); [Navigator] pushes use the app’s instant (zero-duration) transition.
 class HomeOwnerMainShell extends StatefulWidget {
   const HomeOwnerMainShell({
     super.key,
@@ -102,6 +102,9 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      // Let each tab (e.g. home hero) own the first pixel; avoids a second scaffold
+      // tint at the very top over the inner [ResponsivePage].
+      backgroundColor: Colors.transparent,
       resizeToAvoidBottomInset: true,
       body: LayoutBuilder(
         builder: (context, constraints) {

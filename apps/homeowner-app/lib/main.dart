@@ -1,6 +1,6 @@
-// Global nav feel: [AppTheme.lightTheme] sets [PageTransitionsTheme] (fade, no
-// slide for Android/iOS). [AppRouter.onGenerateRoute] uses a ~180ms [FadeTransition].
-// See lib/core/theme/app_theme.dart and lib/app/router/app_router.dart.
+// Global nav: [AppRouter.onGenerateRoute] uses zero-duration transitions so
+// [pushNamed] screens open on the first frame. [AppTheme] [PageTransitionsTheme]
+// applies if any route uses theme-driven transitions. See app_router.dart.
 import 'package:app/app/app.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/home_owner/embedded_svg_warmup.dart';
@@ -10,11 +10,34 @@ import 'package:app/data/services/firebase_initializer.dart';
 import 'dart:async' show unawaited;
 
 import 'package:firebase_messaging/firebase_messaging.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  // Let Flutter draw from the first pixel under the notch / status bar. Without this,
+  // iOS can keep a system-colored band above content even when the hero is full-bleed.
+  if (!kIsWeb) {
+    await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
+  }
+  if (!kIsWeb) {
+    // Default: light (white) status bar glyphs over dark/photo heroes. Per-route
+    // [AnnotatedRegion] in [ResponsivePage] can override. Android + iOS field meanings differ; see
+    // [SystemUiOverlayStyle] documentation.
+    SystemChrome.setSystemUIOverlayStyle(
+      const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        systemNavigationBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark, // Android: "dark" = light/white icons
+        statusBarBrightness: Brightness.light, // iOS: dark bar + light (white) system glyphs
+        systemNavigationBarIconBrightness: Brightness.dark,
+        systemStatusBarContrastEnforced: false,
+        systemNavigationBarContrastEnforced: false,
+      ),
+    );
+  }
   FirebaseMessaging.onBackgroundMessage(
     homeownerFirebaseMessagingBackgroundHandler,
   );

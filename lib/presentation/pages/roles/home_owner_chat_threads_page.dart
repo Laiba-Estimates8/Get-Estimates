@@ -220,6 +220,14 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                   titleBold: unread,
                   showUnreadDot: unread,
                   onTap: () {
+                    final lastId = row.lastMessageDocId;
+                    if (lastId != null && lastId.isNotEmpty) {
+                      center.acknowledgeFabricatorThreadReadThrough(
+                        row.bidProjectId,
+                        row.vendorId,
+                        lastId,
+                      );
+                    }
                     Navigator.of(context).pushNamed(
                       AppRouter.homeOwnerBidVendorChat,
                       arguments: {

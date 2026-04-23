@@ -9,6 +9,7 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 const double _kInspProductDetailsDesignW = 375.0;
 const double _kInspProductDetailsDesignH = 812.0;
@@ -292,18 +293,26 @@ class _HomeOwnerInspirationProductDetailsPageState
                 left: data.sx(8),
                 right: data.sx(8),
                 bottom: stickySectionBottomOffset,
-                child: Container(
-                  padding: EdgeInsets.symmetric(vertical: data.sy(12)),
-                  decoration: BoxDecoration(
-                    color: Colors.transparent,
-                    borderRadius: BorderRadius.circular(data.sr(16)),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildStoreSection(data),
-                      SizedBox(height: data.sy(12)),
-                      _buildActionButtons(context, data),
-                    ],
+                child: Material(
+                  color: Colors.transparent,
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: data.sx(12),
+                      vertical: data.sy(14),
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(data.sr(16)),
+                      boxShadow: AppColors.summaryPrimaryCardShadow,
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _buildStoreSection(data),
+                        SizedBox(height: data.sy(12)),
+                        _buildActionButtons(context, data),
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -578,56 +587,72 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
+  static const _brandLogoSvgAsset = 'assets/images/Asset_1.svg';
+  /// [Asset_1.png] in-repo is a solid white bitmap (invisible on the chip). This
+  /// backup has the real green mark until a proper `Asset_1.png` export exists.
+  static const _brandLogoPngAsset = 'assets/images/Asset_1_94px_backup.png';
+
   Widget _buildStoreSection(ResponsivePageData data) {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
-      child: Row(
-        children: [
-          CircleAvatar(
-            radius: data.sr(20),
-            backgroundColor: const Color(0xFFE8EEEC),
-            child: Icon(
-              Icons.storefront_outlined,
-              color: AppColors.primaryGrStart,
-              size: data.sr(20),
-            ),
-          ),
-          SizedBox(width: data.sx(12)),
-          Expanded(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Text(
-                  'Get Estimates',
-                  style: TextStyle(
-                    color: const Color(0xFF22141E),
-                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                    fontWeight: FontWeight.w700,
-                  ),
+    return Row(
+      children: [
+        _buildBrandLogoInCircle(data),
+        SizedBox(width: data.sx(12)),
+        Expanded(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              Text(
+                'Get Estimates',
+                style: TextStyle(
+                  color: const Color(0xFF22141E),
+                  fontSize: data.sp(14).clamp(12.0, 14.0),
+                  fontWeight: FontWeight.w700,
                 ),
-                SizedBox(width: data.sx(8)),
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: data.sx(6),
-                    vertical: data.sy(2),
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF059669),
-                    borderRadius: BorderRadius.circular(data.sr(16)),
-                  ),
-                  child: Text(
-                    'Verified',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(9).clamp(8.0, 9.0),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ],
-            ),
+              ),
+              SizedBox(width: data.sx(6)),
+              Icon(
+                Icons.verified,
+                size: data.sr(20).clamp(18.0, 22.0),
+                color: AppColors.primaryGrStart,
+              ),
+            ],
           ),
-        ],
+        ),
+      ],
+    );
+  }
+
+  /// Uses a PNG with real artwork; [Asset_1.svg] is a white rect only—SVG fallback
+  /// is tinted green so something shows if the raster is missing.
+  Widget _buildBrandLogoInCircle(ResponsivePageData data) {
+    final size = data.sr(40).clamp(36.0, 44.0);
+    return ClipOval(
+      child: Container(
+        width: size,
+        height: size,
+        color: const Color(0xFFE8EEEC),
+        alignment: Alignment.center,
+        child: Padding(
+          padding: EdgeInsets.all(data.sr(6)),
+          child: Image.asset(
+            _brandLogoPngAsset,
+            fit: BoxFit.contain,
+            alignment: Alignment.center,
+            filterQuality: FilterQuality.high,
+            errorBuilder: (context, error, stackTrace) {
+              return SvgPicture.asset(
+                _brandLogoSvgAsset,
+                fit: BoxFit.contain,
+                alignment: Alignment.center,
+                allowDrawingOutsideViewBox: true,
+                colorFilter: const ColorFilter.mode(
+                  AppColors.primaryGrStart,
+                  BlendMode.srcIn,
+                ),
+              );
+            },
+          ),
+        ),
       ),
     );
   }
@@ -730,10 +755,8 @@ class _HomeOwnerInspirationProductDetailsPageState
   }
 
   Widget _buildActionButtons(BuildContext context, ResponsivePageData data) {
-    return Padding(
-      padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
-      child: Row(
-        children: [
+    return Row(
+      children: [
           Expanded(
             child: Material(
               color: Colors.transparent,
@@ -874,7 +897,6 @@ class _HomeOwnerInspirationProductDetailsPageState
             ),
           ),
         ],
-      ),
     );
   }
 }

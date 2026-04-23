@@ -5,6 +5,7 @@ import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 enum HomeOwnerNavTab { home, estimates, projects, profile }
@@ -88,19 +89,39 @@ class HomeOwnerBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final navHeight = data.sy(64).clamp(58.0, 68.0);
+    final navHeight = homeOwnerNavBarContentHeight(data.sy);
     final bottomInset = _resolveBottomInset(context);
-    return Container(
-      height: navHeight + bottomInset,
-      padding: EdgeInsets.fromLTRB(data.sx(12), 0, data.sx(12), bottomInset),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(data.sr(16))),
+    // Inset from screen sides + fully rounded (not edge-to-edge full width).
+    final horizontal = data.sx(20).clamp(16.0, 32.0);
+    final barRadius = data.sr(28).clamp(22.0, 34.0);
+    return Padding(
+      padding: EdgeInsets.only(
+        left: horizontal,
+        right: horizontal,
+        bottom: bottomInset,
       ),
-      child: SizedBox(
-        height: navHeight,
-        child: Center(
-          child: Row(
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.all(Radius.circular(barRadius)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x140F172A),
+              blurRadius: 16,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.all(Radius.circular(barRadius)),
+          child: Material(
+            color: Colors.transparent,
+            child: SizedBox(
+              height: navHeight,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: data.sx(6)),
+                child: Center(
+                  child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceAround,
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -110,6 +131,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
                 active:
                     !disableActiveState && activeTab == HomeOwnerNavTab.home,
                 onTap: () => onTabSelected(0),
+                data: data,
               ),
               ValueListenableBuilder<bool>(
                 valueListenable:
@@ -126,6 +148,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
                         (disableActiveState ||
                             activeTab != HomeOwnerNavTab.estimates),
                     onTap: () => onTabSelected(1),
+                    data: data,
                   );
                 },
               ),
@@ -144,6 +167,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
                         (disableActiveState ||
                             activeTab != HomeOwnerNavTab.projects),
                     onTap: () => onTabSelected(2),
+                    data: data,
                   );
                 },
               ),
@@ -153,8 +177,13 @@ class HomeOwnerBottomNav extends StatelessWidget {
                 active:
                     !disableActiveState && activeTab == HomeOwnerNavTab.profile,
                 onTap: () => onTabSelected(3),
+                data: data,
               ),
             ],
+                  ),
+                ),
+              ),
+            ),
           ),
         ),
       ),
@@ -168,6 +197,7 @@ class _BottomNavItem extends StatelessWidget {
     required this.svgAsset,
     required this.active,
     required this.onTap,
+    required this.data,
     this.showGlow = false,
   });
 
@@ -176,16 +206,19 @@ class _BottomNavItem extends StatelessWidget {
   final bool active;
   final VoidCallback onTap;
   final bool showGlow;
+  final ResponsivePageData data;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          AnimatedContainer(
+    final side = homeOwnerNavIconSide(data.sr);
+    return Semantics(
+      button: true,
+      label: label,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Center(
+          child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             padding: EdgeInsets.all(showGlow ? 3 : 0),
             decoration: BoxDecoration(
@@ -201,40 +234,21 @@ class _BottomNavItem extends StatelessWidget {
                   : null,
             ),
             child: SizedBox(
-              width: 20,
-              height: 20,
-              child: label == 'Profile'
-                  ? Icon(
-                      active ? Icons.person : Icons.person_outline,
-                      size: 20,
-                      color: active
-                          ? AppColors.primaryGrStart
-                          : const Color(0xFF9A9A9A),
-                    )
-                  : EmbeddedSvgPicture.asset(
-                      svgAsset,
-                      fit: BoxFit.contain,
-                      colorFilter: ColorFilter.mode(
-                        active
-                            ? AppColors.primaryGrStart
-                            : const Color(0xFF9A9A9A),
-                        BlendMode.srcIn,
-                      ),
-                    ),
+              width: side,
+              height: side,
+              child: EmbeddedSvgPicture.asset(
+                svgAsset,
+                fit: BoxFit.contain,
+                colorFilter: ColorFilter.mode(
+                  active
+                      ? AppColors.primaryGrStart
+                      : const Color(0xFF9A9A9A),
+                  BlendMode.srcIn,
+                ),
+              ),
             ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 9,
-              color: active
-                  ? AppColors.primaryGrStart
-                  : const Color(0xFF9A9A9A),
-              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter/services.dart';
 
+import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
+
 typedef ResponsivePageBuilder =
     Widget Function(BuildContext context, ResponsivePageData data);
 
@@ -39,7 +41,7 @@ class ResponsivePageData {
 
   /// Outer height of [HomeOwnerBottomNav] when it pads for the system bottom inset.
   double get homeOwnerBottomNavOuterHeight =>
-      sy(64).clamp(58.0, 68.0) + pinnedChromeBottomInset;
+      homeOwnerNavBarContentHeight(sy) + pinnedChromeBottomInset;
 
   /// Bottom inset so scroll/content clears [HomeOwnerBottomNav] when it uses
   /// [ResponsivePageData.pinnedChromeBottomInset] (shell / default).
@@ -58,7 +60,7 @@ class ResponsivePageData {
   /// Outer height of [HomeOwnerBottomNav] with [HomeOwnerBottomNav.useViewPaddingBottomInset]
   /// true (main shell + stacked dashboard routes). Matches the painted bar, not extra slack.
   double homeOwnerShellNavOverlayHeight(BuildContext context) {
-    final navH = sy(64).clamp(58.0, 68.0);
+    final navH = homeOwnerNavBarContentHeight(sy);
     final viewBottom = MediaQuery.viewPaddingOf(context).bottom;
     final paddingBottom = MediaQuery.paddingOf(context).bottom;
     final gestureBottom = MediaQuery.systemGestureInsetsOf(context).bottom;
@@ -173,17 +175,23 @@ class ResponsivePage extends StatelessWidget {
   }
 
   SystemUiOverlayStyle _overlayStyleFor(BuildContext context) {
+    // Use resolved foreground (explicit [statusBarForegroundColor] or inferred from
+    // scene) so a light [backgroundColor] does not override white status icons
+    // on a dark, full-bleed hero (e.g. homeowner home).
     final foreground = _resolveStatusBarForegroundColor(context);
     final background = statusBarBackgroundColor ?? Colors.transparent;
-    // Same luminance rule for iOS [statusBarBrightness] and Android
-    // [statusBarIconBrightness]: on Android, Brightness.dark means *light* icons.
-    final useLightColoredIcons = foreground.computeLuminance() > 0.5;
+    // True => we need light (white) system glyphs on a visually dark top scene.
+    final useLightStatusIcons = foreground.computeLuminance() > 0.5;
     return SystemUiOverlayStyle(
       statusBarColor: background,
+      // Android: [Brightness.dark] here means light/white status icons; [Brightness.light] means dark icons.
       statusBarIconBrightness:
-          useLightColoredIcons ? Brightness.dark : Brightness.light,
+          useLightStatusIcons ? Brightness.dark : Brightness.light,
+      // iOS: [Brightness.light] = dark status bar with light (white) system content.
+      // [Brightness.dark] = light status bar with dark system content.
       statusBarBrightness:
-          useLightColoredIcons ? Brightness.dark : Brightness.light,
+          useLightStatusIcons ? Brightness.light : Brightness.dark,
+      systemStatusBarContrastEnforced: false,
     );
   }
 

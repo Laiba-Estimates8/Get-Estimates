@@ -9,6 +9,9 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:package_info_plus/package_info_plus.dart';
+
+final Future<PackageInfo> _kAppPackageInfo = PackageInfo.fromPlatform();
 
 class HomeOwnerProfilePage extends StatefulWidget {
   const HomeOwnerProfilePage({super.key});
@@ -201,16 +204,39 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
                     SizedBox(height: data.sy(24)),
                     _buildAccountCard(context, data),
                     SizedBox(height: data.sy(60)),
-                    Text(
-                      'Get Estimates v1.0.0ia',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                        fontWeight: FontWeight.w400,
-                      ),
+                    FutureBuilder<PackageInfo>(
+                      future: _kAppPackageInfo,
+                      builder: (context, snap) {
+                        final style = TextStyle(
+                          color: Colors.white,
+                          fontSize: data.sp(14).clamp(12.0, 14.0),
+                          fontWeight: FontWeight.w400,
+                        );
+                        if (snap.hasData) {
+                          final p = snap.data!;
+                          return Text(
+                            'Get Estimates Beta ${p.version}+${p.buildNumber}',
+                            textAlign: TextAlign.center,
+                            style: style,
+                          );
+                        }
+                        if (snap.hasError) {
+                          return Text(
+                            'Get Estimates Beta',
+                            textAlign: TextAlign.center,
+                            style: style,
+                          );
+                        }
+                        return Text(
+                          'Get Estimates Beta',
+                          textAlign: TextAlign.center,
+                          style: style,
+                        );
+                      },
                     ),
                     Text(
-                      '© 2025 Get Estimates',
+                      '© 2026 Get Estimates',
+                      textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: data.sp(14).clamp(12.0, 14.0),

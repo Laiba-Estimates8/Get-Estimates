@@ -196,6 +196,7 @@ class HomeOwnerCategoryMap {
     svgAsset: 'assets/images/home_owner_kitchen_wardrobe_icon.svg',
     flowKind: 'kitchenWardrobe',
     flowLabel: 'Kitchen Wardrobe',
+    preserveSvgColors: true,
   );
   static const clothingWardrobe = HomeOwnerCategoryItem(
     id: 'clothing_wardrobe',
@@ -203,6 +204,7 @@ class HomeOwnerCategoryMap {
     svgAsset: 'assets/images/home_owner_clothing_wardrobe_icon.svg',
     flowKind: 'clothingWardrobe',
     flowLabel: 'Clothing Wardrobe',
+    preserveSvgColors: true,
   );
   static const aluminumPanel = HomeOwnerCategoryItem(
     id: 'aluminum_panel',
@@ -210,6 +212,7 @@ class HomeOwnerCategoryMap {
     svgAsset: 'assets/images/home_owner_aluminium_panel_icon.svg',
     flowKind: 'aluminumPanel',
     flowLabel: 'Aluminum Panel',
+    preserveSvgColors: true,
   );
 
   static const wardrobePanelsSubCategories = <HomeOwnerCategoryItem>[

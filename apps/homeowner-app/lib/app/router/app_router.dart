@@ -116,8 +116,8 @@ class AppRouter {
   static const fabricatorSafetyGrills = '/role/fabricator/safety-grills';
   static const fabricatorWardrobePanels = '/role/fabricator/wardrobe-panels';
 
-  /// Snappy fade (no slide). ~180ms — below default ~300ms Material timing.
-  static const _transitionDuration = Duration(milliseconds: 180);
+  /// No transition: next route is shown on the first frame (instant).
+  static const _transitionDuration = Duration.zero;
 
   static PageRouteBuilder<T> _buildRoute<T>({
     required Widget child,
@@ -128,15 +128,8 @@ class AppRouter {
       transitionDuration: _transitionDuration,
       reverseTransitionDuration: _transitionDuration,
       pageBuilder: (context, animation, secondaryAnimation) => child,
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        // Pure fade: cheaper than slide+transform for full-screen pushes on Android.
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOut,
-          reverseCurve: Curves.easeIn,
-        );
-        return FadeTransition(opacity: curved, child: child);
-      },
+      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+          child,
     );
   }
 

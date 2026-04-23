@@ -40,15 +40,16 @@ List<String> _sortSavedEstimateDocIdsByUpdatedAt(
 /// Hero headline typing animation (`Welcome.` / trending lines). Set to `true` to show it again.
 const bool _kHeroWelcomeSequenceVisible = true;
 
-/// Same total height as [_EstimatorCard] (carousel + gap + gallery button). Used to reserve
-/// space while the heavy body is deferred to after the route transition.
+/// Same total height as [_EstimatorCard] (carousel + gap + gallery button + padding below).
+/// Used to reserve space while the heavy body is deferred to after the route transition.
 double _homeEstimatorSectionHeight(ResponsivePageData data, bool isTablet) {
   final carouselH = isTablet
       ? (data.width * 0.36).clamp(300.0, 440.0)
       : (data.width * 0.62).clamp(232.0, 300.0);
   final gapBelowCarousel = data.sy(12);
   final buttonH = data.sy(40).clamp(36.0, 44.0);
-  return carouselH + gapBelowCarousel + buttonH;
+  final paddingBelowGalleryButton = data.sy(16).clamp(12.0, 22.0);
+  return carouselH + gapBelowCarousel + buttonH + paddingBelowGalleryButton;
 }
 
 /// Display title for the saved-estimate list (computed once per document, not in the tile [build]).
@@ -548,53 +549,59 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
           ),
         ),
         SliverToBoxAdapter(
-          child: Container(
-            decoration: const BoxDecoration(color: Colors.white),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    data.sx(10).clamp(8.0, 14.0),
-                    data.sy(8),
-                    data.sx(10).clamp(8.0, 14.0),
-                    0,
+          child: ClipRRect(
+            borderRadius: BorderRadius.only(
+              bottomLeft: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
+              bottomRight: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
+            ),
+            child: ColoredBox(
+              color: Colors.white,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      data.sx(10).clamp(8.0, 14.0),
+                      data.sy(8),
+                      data.sx(10).clamp(8.0, 14.0),
+                      0,
+                    ),
+                    child: _QuickTabs(
+                      data: data,
+                      onChanged: (index) async {
+                        if (index != null) {
+                          await _navigateHomeQuickTab(context, index);
+                        }
+                      },
+                    ),
                   ),
-                  child: _QuickTabs(
-                    data: data,
-                    onChanged: (index) async {
-                      if (index != null) {
-                        await _navigateHomeQuickTab(context, index);
-                      }
-                    },
-                  ),
-                ),
-                Padding(
-                  padding: EdgeInsets.only(top: data.sy(26)),
-                  child: AnimatedSwitcher(
-                    duration: _heavyFadeDuration,
-                    switchInCurve: Curves.easeOut,
-                    switchOutCurve: Curves.easeIn,
-                    child: _heavyBodyMounted
-                        ? KeyedSubtree(
-                            key: const ValueKey<Object>('estimator_loaded'),
-                            child: _EstimatorCard(
-                              data: data,
-                              isTablet: widget.isTablet,
-                              galleryButtonHorizontalPadding: hPad,
-                              homeListIsScrolling: _homeListIsScrolling,
+                  Padding(
+                    padding: EdgeInsets.only(top: data.sy(26)),
+                    child: AnimatedSwitcher(
+                      duration: _heavyFadeDuration,
+                      switchInCurve: Curves.easeOut,
+                      switchOutCurve: Curves.easeIn,
+                      child: _heavyBodyMounted
+                          ? KeyedSubtree(
+                              key: const ValueKey<Object>('estimator_loaded'),
+                              child: _EstimatorCard(
+                                data: data,
+                                isTablet: widget.isTablet,
+                                galleryButtonHorizontalPadding: hPad,
+                                homeListIsScrolling: _homeListIsScrolling,
+                              ),
+                            )
+                          : SizedBox(
+                              key: const ValueKey<Object>(
+                                'estimator_placeholder',
+                              ),
+                              height: estH,
+                              child: const ColoredBox(color: Colors.white),
                             ),
-                          )
-                        : SizedBox(
-                            key: const ValueKey<Object>(
-                              'estimator_placeholder',
-                            ),
-                            height: estH,
-                            child: const ColoredBox(color: Colors.white),
-                          ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -1361,13 +1368,13 @@ class _HeroStaticBackground extends StatelessWidget {
     final hPx = (heroHeight * dpr).round();
 
     return ColoredBox(
-      color: const Color(0xFF4C8F70),
+      color: const Color(0xFFF0F5F3),
       child: Stack(
         fit: StackFit.expand,
         children: [
           Positioned.fill(
             child: Image.asset(
-              'assets/images/home_owner_hero_bg.png',
+              'assets/images/hero.png',
               width: data.width,
               height: heroHeight,
               fit: BoxFit.cover,
@@ -1376,6 +1383,7 @@ class _HeroStaticBackground extends StatelessWidget {
               gaplessPlayback: true,
             ),
           ),
+          // Light scrim so white hero copy stays readable on varied photos.
           Positioned(
             top: data.sy(-8),
             left: 0,
@@ -1388,7 +1396,7 @@ class _HeroStaticBackground extends StatelessWidget {
                   end: Alignment.bottomCenter,
                   stops: [0.1105, 1],
                   colors: [
-                    Color.fromRGBO(0, 0, 0, 0.5),
+                    Color.fromRGBO(0, 0, 0, 0.28),
                     Color.fromRGBO(0, 0, 0, 0),
                   ],
                 ),
@@ -1589,9 +1597,10 @@ class _QuickTabsState extends State<_QuickTabs> {
         Widget chip(int index) {
           final item = tabsData[index];
           return Expanded(
-            child: AspectRatio(
-              aspectRatio: 1,
-              child: _TabChip(
+            child: RepaintBoundary(
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: _TabChip(
                 data: data,
                 cellSide: cellSide,
                 categoryId: item.id,
@@ -1609,7 +1618,8 @@ class _QuickTabsState extends State<_QuickTabs> {
                 },
               ),
             ),
-          );
+          ),
+        );
         }
 
         return Column(
@@ -2224,7 +2234,9 @@ class _EstimatorCardState extends State<_EstimatorCard>
         : (data.width * 0.62).clamp(232.0, 300.0);
     final gapBelowCarousel = data.sy(12);
     final buttonH = data.sy(40).clamp(36.0, 44.0);
-    final totalH = carouselH + gapBelowCarousel + buttonH;
+    final paddingBelowGalleryButton = data.sy(16).clamp(12.0, 22.0);
+    final totalH =
+        carouselH + gapBelowCarousel + buttonH + paddingBelowGalleryButton;
     return Container(
       height: totalH,
       color: Colors.transparent,
@@ -2293,6 +2305,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
             ),
             child: _buildCalculateButton(context, data),
           ),
+          SizedBox(height: paddingBelowGalleryButton),
         ],
       ),
     );
@@ -2330,10 +2343,15 @@ class _EstimatorCardState extends State<_EstimatorCard>
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.photo_library_outlined,
-              color: Colors.white,
-              size: data.sr(18).clamp(16.0, 20.0),
+            SizedBox(
+              width: data.sr(20).clamp(18.0, 22.0),
+              height: data.sr(20).clamp(18.0, 22.0),
+              child: EmbeddedSvgPicture.asset(
+                'assets/images/inspiration_gallery_button_icon.svg',
+                fit: BoxFit.contain,
+                alignment: Alignment.center,
+                allowDrawingOutsideViewBox: true,
+              ),
             ),
             SizedBox(width: data.sx(10)),
             Text(

@@ -2,9 +2,10 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class HomeOwnerNotificationPage extends StatefulWidget {
   const HomeOwnerNotificationPage({super.key});
@@ -60,7 +61,9 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
     }
   }
 
-  ({Color bubble, Color icon, IconData iconData}) _resolveStyle(
+  static const _newBidIconSvg = 'assets/images/notification_new_bid.svg';
+
+  ({Color bubble, Color icon, IconData iconData, String? svgAsset}) _resolveStyle(
     String type,
     String title,
     String message,
@@ -68,12 +71,22 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
     final t = title.toLowerCase();
     final m = message.toLowerCase();
 
+    if (t.contains('new bid') || m.contains('submitted a bid')) {
+      return (
+        bubble: const Color(0xFFF0F5F3),
+        icon: const Color(0xFF4B8E6F),
+        iconData: Icons.handyman_outlined,
+        svgAsset: _newBidIconSvg,
+      );
+    }
+
     if (t.contains('estimate saved') ||
         (t.contains('estimate') && m.contains('my estimates'))) {
       return (
         bubble: const Color(0xFFDCFCE7),
         icon: const Color(0xFF166534),
         iconData: Icons.folder_rounded,
+        svgAsset: null,
       );
     }
 
@@ -84,6 +97,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
         bubble: const Color(0xFFE0F2FE),
         icon: const Color(0xFF0369A1),
         iconData: Icons.storefront_outlined,
+        svgAsset: null,
       );
     }
 
@@ -92,6 +106,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
         bubble: const Color(0xFFE8F5E9),
         icon: const Color(0xFF2E7D32),
         iconData: Icons.fingerprint_rounded,
+        svgAsset: null,
       );
     }
 
@@ -100,6 +115,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
         bubble: const Color(0xFFDCFCE7),
         icon: const Color(0xFF166534),
         iconData: Icons.task_alt_rounded,
+        svgAsset: null,
       );
     }
     if (type == 'warning' || t.contains('different') || t.contains('cost')) {
@@ -107,12 +123,14 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
         bubble: const Color(0xFFFEFBDA),
         icon: const Color(0xFFCC7A00),
         iconData: Icons.warning_amber_rounded,
+        svgAsset: null,
       );
     }
     return (
       bubble: const Color(0xFFE0F2FE),
       icon: const Color(0xFF0369A1),
       iconData: Icons.info_outline_rounded,
+      svgAsset: null,
     );
   }
 
@@ -359,6 +377,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
           bubbleColor: style.bubble,
           iconColor: style.icon,
           icon: style.iconData,
+          svgAsset: style.svgAsset,
           isRead: isRead,
           onTap: () async {
             if (!isRead) {
@@ -496,6 +515,7 @@ class _NotificationCard extends StatelessWidget {
     required this.bubbleColor,
     required this.iconColor,
     required this.icon,
+    this.svgAsset,
     required this.isRead,
     required this.onTap,
   });
@@ -507,6 +527,7 @@ class _NotificationCard extends StatelessWidget {
   final Color bubbleColor;
   final Color iconColor;
   final IconData icon;
+  final String? svgAsset;
   final bool isRead;
   final VoidCallback onTap;
 
@@ -542,11 +563,21 @@ class _NotificationCard extends StatelessWidget {
                 color: bubbleColor,
                 shape: BoxShape.circle,
               ),
-              child: Icon(
-                icon,
-                color: iconColor,
-                size: data.sr(34).clamp(26.0, 34.0),
-              ),
+              child: svgAsset != null
+                  ? Padding(
+                      padding: EdgeInsets.all(data.sr(16).clamp(12.0, 18.0)),
+                      child: SvgPicture.asset(
+                        svgAsset!,
+                        fit: BoxFit.contain,
+                        allowDrawingOutsideViewBox: true,
+                        colorFilter: null,
+                      ),
+                    )
+                  : Icon(
+                      icon,
+                      color: iconColor,
+                      size: data.sr(34).clamp(26.0, 34.0),
+                    ),
             ),
             SizedBox(width: data.sx(18)),
             Expanded(

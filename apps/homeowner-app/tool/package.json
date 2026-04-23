@@ -1,0 +1,8 @@
+{
+  "name": "homeowner-splash-raster",
+  "private": true,
+  "description": "Rasterize assets/images/Asset_1.svg to Asset_1.png for flutter_native_splash / launcher icons",
+  "dependencies": {
+    "sharp": "^0.33.5"
+  }
+}

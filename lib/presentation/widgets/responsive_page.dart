@@ -5,6 +5,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter/services.dart';
 
+import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
+
 typedef ResponsivePageBuilder =
     Widget Function(BuildContext context, ResponsivePageData data);
 
@@ -39,7 +41,7 @@ class ResponsivePageData {
 
   /// Outer height of [HomeOwnerBottomNav] when it pads for the system bottom inset.
   double get homeOwnerBottomNavOuterHeight =>
-      sy(64).clamp(58.0, 68.0) + pinnedChromeBottomInset;
+      homeOwnerNavBarContentHeight(sy) + pinnedChromeBottomInset;
 
   /// Bottom inset so scroll/content clears [HomeOwnerBottomNav] when it uses
   /// [ResponsivePageData.pinnedChromeBottomInset] (shell / default).
@@ -58,7 +60,7 @@ class ResponsivePageData {
   /// Outer height of [HomeOwnerBottomNav] with [HomeOwnerBottomNav.useViewPaddingBottomInset]
   /// true (main shell + stacked dashboard routes). Matches the painted bar, not extra slack.
   double homeOwnerShellNavOverlayHeight(BuildContext context) {
-    final navH = sy(64).clamp(58.0, 68.0);
+    final navH = homeOwnerNavBarContentHeight(sy);
     final viewBottom = MediaQuery.viewPaddingOf(context).bottom;
     final paddingBottom = MediaQuery.paddingOf(context).bottom;
     final gestureBottom = MediaQuery.systemGestureInsetsOf(context).bottom;
@@ -175,13 +177,16 @@ class ResponsivePage extends StatelessWidget {
   SystemUiOverlayStyle _overlayStyleFor(BuildContext context) {
     final foreground = _resolveStatusBarForegroundColor(context);
     final background = statusBarBackgroundColor ?? Colors.transparent;
-    final useLightIcons = foreground.computeLuminance() > 0.5;
+    // True => light (white) system glyphs. Android: [Brightness.dark] = light icons.
+    // iOS: [Brightness.light] = dark bar + light (white) system content.
+    final useLightStatusIcons = foreground.computeLuminance() > 0.5;
     return SystemUiOverlayStyle(
       statusBarColor: background,
-      statusBarIconBrightness: useLightIcons
-          ? Brightness.light
-          : Brightness.dark,
-      statusBarBrightness: useLightIcons ? Brightness.dark : Brightness.light,
+      statusBarIconBrightness:
+          useLightStatusIcons ? Brightness.dark : Brightness.light,
+      statusBarBrightness:
+          useLightStatusIcons ? Brightness.light : Brightness.dark,
+      systemStatusBarContrastEnforced: false,
     );
   }
 

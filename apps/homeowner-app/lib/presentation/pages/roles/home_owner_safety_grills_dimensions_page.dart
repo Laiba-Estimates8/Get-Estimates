@@ -154,11 +154,10 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     return double.tryParse(normalized) ?? 0;
   }
 
-  /// Width/length and height must be greater than 0; name non-empty; main gate needs pillar.
+  /// Width/length and height must be greater than 0; main gate needs pillar.
   bool _canProceedNext(bool isMainGateFlow) {
     if (_parseFeetNumeric(_lengthController.text) <= 0) return false;
     if (_parseFeetNumeric(_heightController.text) <= 0) return false;
-    if (_estimateNameController.text.trim().isEmpty) return false;
     if (isMainGateFlow && _selectedPillarOption == null) return false;
     return true;
   }

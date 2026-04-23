@@ -64,6 +64,7 @@ dependencies:
   flutter_cache_manager: ^3.4.1
   shimmer: ^3.0.0
   audioplayers: ^6.1.0
+  package_info_plus: ^8.1.0
 
 dependency_overrides:
   intl: ^0.20.2
@@ -94,6 +95,8 @@ flutter:
 
   assets:
     - assets/images/
+    - assets/images/hero.png
+    - assets/images/notification_new_bid.svg
     - assets/images/home_owner_hero_bg.png
     - assets/sounds/chat_notification.mp3
 
@@ -136,22 +139,29 @@ flutter:
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
 
+# Branding: edit assets/images/Asset_1.svg (vector). In-app splash uses the SVG; native
+# splash and launcher use Asset_1.png. After changing the SVG, run:
+#   cd tool && npm install && node rasterize_asset1_svg_to_png.cjs
+#   cd .. && dart run flutter_launcher_icons && dart run flutter_native_splash:create
+# Launcher: white plate + foreground; inset keeps the logo inside the adaptive mask.
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: assets/images/ls_page_3_logo.png
+  image_path: assets/images/Asset_1.png
   adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: assets/images/ls_page_3_logo.png
+  adaptive_icon_foreground: assets/images/Asset_1.png
   # Larger % = more padding = smaller graphic inside the adaptive-icon mask (was effectively ~4% in XML).
   adaptive_icon_foreground_inset: 28
   remove_alpha_ios: true
 
 flutter_native_splash:
   color: "#FFFFFF"
-  image: assets/images/ls_page_3_logo.png
+  image: assets/images/Asset_1.png
   android: true
   ios: true
   web: false
   android_12:
     color: "#FFFFFF"
-    image: assets/images/ls_page_3_logo.png
+    image: assets/images/Asset_1.png
+    # Visually unifies A12+ circular mask with the white adaptive icon & splash
+    icon_background_color: "#FFFFFF"

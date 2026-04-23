@@ -1570,10 +1570,15 @@ class _EstimatorCardState extends State<_EstimatorCard> {
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(
-              Icons.photo_library_outlined,
-              color: Colors.white,
-              size: data.sr(18).clamp(16.0, 20.0),
+            SizedBox(
+              width: data.sr(20).clamp(18.0, 22.0),
+              height: data.sr(20).clamp(18.0, 22.0),
+              child: SvgPicture.asset(
+                'assets/images/inspiration_gallery_button_icon.svg',
+                fit: BoxFit.contain,
+                alignment: Alignment.center,
+                allowDrawingOutsideViewBox: true,
+              ),
             ),
             SizedBox(width: data.sx(10)),
             Text(

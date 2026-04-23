@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:app/core/home_owner/bid_chat_image_encode.dart';
 import 'package:app/core/home_owner/bid_chat_incoming_feedback.dart';
@@ -8,6 +9,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Deterministic Firestore id for the homeowner ↔ support thread.
 String homeownerSupportThreadDocId(String uid) => 'homeowner_support_$uid';
@@ -133,6 +135,8 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     return ack != docId;
   }
 
+  static String _fabricAckPrefsKey(String uid) => 'ho_fabric_read_ack_v1_$uid';
+
   void acknowledgeFabricatorThreadReadThrough(
     String bidProjectId,
     String vendorId,
@@ -141,7 +145,41 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     if (latestMessageDocId.isEmpty) return;
     final key = '$bidProjectId::$vendorId';
     _fabricAcknowledgedMessageId[key] = latestMessageDocId;
+    unawaited(_persistFabricReadAcks());
     notifyListeners();
+  }
+
+  Future<void> _persistFabricReadAcks() async {
+    final uid = _uid;
+    if (uid == null || uid.isEmpty) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(
+        _fabricAckPrefsKey(uid),
+        jsonEncode(_fabricAcknowledgedMessageId),
+      );
+    } catch (e) {
+      debugPrint('[HomeownerMessagingCenter] persist fabric acks: $e');
+    }
+  }
+
+  Future<void> _loadFabricReadAcks(String uid) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_fabricAckPrefsKey(uid));
+      if (raw == null || raw.isEmpty) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      for (final e in decoded.entries) {
+        final k = e.key.toString();
+        final v = e.value.toString();
+        if (k.isNotEmpty && v.isNotEmpty) {
+          _fabricAcknowledgedMessageId[k] = v;
+        }
+      }
+    } catch (e) {
+      debugPrint('[HomeownerMessagingCenter] load fabric acks: $e');
+    }
   }
 
   void ensureStarted() {
@@ -176,6 +214,8 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     notifyListeners();
 
     if (uid == null || uid.isEmpty) return;
+
+    await _loadFabricReadAcks(uid);
 
     try {
       await homeownerEnsureSupportThread(uid);

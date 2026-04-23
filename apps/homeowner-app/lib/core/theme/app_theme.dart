@@ -17,9 +17,8 @@ class AppTheme {
     final appTextTheme = base.textTheme;
 
     return base.copyWith(
-      // Snappy nav: pure fade (no platform slide) for any route using default
-      // [MaterialPageRoute] / theme-driven transitions. App-wide [PageRouteBuilder]
-      // fades are in `app_router.dart` with matching short duration.
+      // Fade (no platform slide) for theme-driven routes. Named routes use
+      // [AppRouter] with instant [PageRouteBuilder] transitions.
       pageTransitionsTheme: kSnappyPageTransitionsTheme,
       scaffoldBackgroundColor: AppColors.background,
       appBarTheme: const AppBarTheme(
@@ -28,10 +27,12 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        // Aligns with [main] / [ResponsivePage] defaults: light glyphs on a dark/transparent top.
         systemOverlayStyle: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.dark,
-          statusBarBrightness: Brightness.light,
+          statusBarIconBrightness: Brightness.dark, // Android: white status icons
+          statusBarBrightness: Brightness.light, // iOS: light content
+          systemStatusBarContrastEnforced: false,
         ),
       ),
       cardTheme: CardThemeData(

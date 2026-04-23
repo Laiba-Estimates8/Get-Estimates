@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
@@ -45,21 +46,42 @@ class HomeOwnerProgressChromeFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final navHeight = data.sy(64).clamp(58.0, 68.0);
+    final navHeight = homeOwnerNavBarContentHeight(data.sy);
     final bottomInset = _resolveBottomInset(context);
-    return Container(
-      height: navHeight + bottomInset,
-      padding: EdgeInsets.fromLTRB(data.sx(12), 0, data.sx(12), bottomInset),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(
-          top: Radius.circular(data.sr(16)),
-        ),
+    final horizontal = data.sx(20).clamp(16.0, 32.0);
+    final barRadius = data.sr(28).clamp(22.0, 34.0);
+    return Padding(
+      padding: EdgeInsets.only(
+        left: horizontal,
+        right: horizontal,
+        bottom: bottomInset,
       ),
-      child: SizedBox(
-        height: navHeight,
-        child: Center(
-          child: child,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.all(Radius.circular(barRadius)),
+          boxShadow: const [
+            BoxShadow(
+              color: Color(0x140F172A),
+              blurRadius: 16,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        child: ClipRRect(
+          borderRadius: BorderRadius.all(Radius.circular(barRadius)),
+          child: Material(
+            color: Colors.transparent,
+            child: SizedBox(
+              height: navHeight,
+              child: Padding(
+                padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
+                child: Center(
+                  child: child,
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

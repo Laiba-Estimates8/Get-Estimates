@@ -73,7 +73,6 @@ class _HomeOwnerAluminumPanelsPageState
     if (_panelCount < 1) return false;
     if (!_hasPositiveFeetMeasurement(_lengthController.text)) return false;
     if (!_hasPositiveFeetMeasurement(_heightController.text)) return false;
-    if (_estimateNameController.text.trim().isEmpty) return false;
     return true;
   }
 
