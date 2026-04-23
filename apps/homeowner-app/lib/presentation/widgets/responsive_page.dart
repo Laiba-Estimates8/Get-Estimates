@@ -180,17 +180,16 @@ class ResponsivePage extends StatelessWidget {
     // on a dark, full-bleed hero (e.g. homeowner home).
     final foreground = _resolveStatusBarForegroundColor(context);
     final background = statusBarBackgroundColor ?? Colors.transparent;
-    // True => we need light (white) system glyphs on a visually dark top scene.
+    // True => we need light/white system glyphs (dark app bar). False => dark icons (light app bar).
+    // Match Flutter’s built-ins: [SystemUiOverlayStyle.dark] = dark icons for light UIs;
+    // [SystemUiOverlayStyle.light] = light icons for dark UIs. (Names refer to *icon* tone.)
     final useLightStatusIcons = foreground.computeLuminance() > 0.5;
     return SystemUiOverlayStyle(
       statusBarColor: background,
-      // Android: [Brightness.dark] here means light/white status icons; [Brightness.light] means dark icons.
       statusBarIconBrightness:
-          useLightStatusIcons ? Brightness.dark : Brightness.light,
-      // iOS: [Brightness.light] = dark status bar with light (white) system content.
-      // [Brightness.dark] = light status bar with dark system content.
-      statusBarBrightness:
           useLightStatusIcons ? Brightness.light : Brightness.dark,
+      statusBarBrightness:
+          useLightStatusIcons ? Brightness.dark : Brightness.light,
       systemStatusBarContrastEnforced: false,
       // Keep system nav bar transparent on every [ResponsivePage] (otherwise Android
       // can show an opaque default grey when only status bar fields are set).

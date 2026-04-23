@@ -23,17 +23,17 @@ Future<void> main() async {
     await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
   }
   if (!kIsWeb) {
-    // Default: light (white) status bar glyphs over dark/photo heroes. Per-route
-    // [AnnotatedRegion] in [ResponsivePage] can override. Android + iOS field meanings differ; see
-    // [SystemUiOverlayStyle] documentation.
+    // Default before first [ResponsivePage]: white status icons for dark/photo heroes.
+    // Aligned with [SystemUiOverlayStyle.light] in package:flutter/services/system_chrome.dart.
+    // Per-route [AnnotatedRegion] in [ResponsivePage] overrides.
     SystemChrome.setSystemUIOverlayStyle(
       const SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarDividerColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark, // Android: "dark" = light/white icons
-        statusBarBrightness: Brightness.light, // iOS: dark bar + light (white) system glyphs
-        systemNavigationBarIconBrightness: Brightness.dark,
+        statusBarIconBrightness: Brightness.light,
+        statusBarBrightness: Brightness.dark,
+        systemNavigationBarIconBrightness: Brightness.light,
         systemStatusBarContrastEnforced: false,
         systemNavigationBarContrastEnforced: false,
       ),

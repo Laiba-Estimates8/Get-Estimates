@@ -21,21 +21,19 @@ class AppTheme {
       // [AppRouter] with instant [PageRouteBuilder] transitions.
       pageTransitionsTheme: kSnappyPageTransitionsTheme,
       scaffoldBackgroundColor: AppColors.background,
-      appBarTheme: const AppBarTheme(
+      appBarTheme: AppBarTheme(
         backgroundColor: AppColors.background,
         foregroundColor: AppColors.text,
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
-        // Aligns with [main] / [ResponsivePage] defaults: light glyphs on a dark/transparent top.
-        systemOverlayStyle: SystemUiOverlayStyle(
+        // Light app bar → dark status icons. Use Flutter preset [SystemUiOverlayStyle.dark]
+        // (name means dark *icon* set for a light app background), not the inverted mapping.
+        systemOverlayStyle: SystemUiOverlayStyle.dark.copyWith(
           statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.dark, // Android: white status icons
-          statusBarBrightness: Brightness.light, // iOS: light content
           systemStatusBarContrastEnforced: false,
           systemNavigationBarColor: Colors.transparent,
           systemNavigationBarDividerColor: Colors.transparent,
-          systemNavigationBarIconBrightness: Brightness.dark,
           systemNavigationBarContrastEnforced: false,
         ),
       ),
