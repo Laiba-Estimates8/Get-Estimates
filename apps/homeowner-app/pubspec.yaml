@@ -43,7 +43,8 @@ dependencies:
   firebase_core: ^4.5.0
   firebase_auth: ^6.2.0
   # 6.3+ uses Firestore pipeline snapshot APIs not present in ios/Podfile $FirebaseSDKVersion 11.11.0.
-  cloud_firestore: ">=6.1.3 <6.3.0"
+  # 6.1.3+ can stall snapshot listeners on Android (FlutterFire #18158) — keep 6.1.2 until verified.
+  cloud_firestore: 6.1.2
   firebase_storage: ^13.1.0
   firebase_messaging: ^16.1.2
   flutter_local_notifications: ^21.0.0

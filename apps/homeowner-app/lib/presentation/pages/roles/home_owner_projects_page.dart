@@ -5,6 +5,7 @@ import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -116,6 +117,33 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                     child: StreamBuilder<User?>(
                       stream: FirebaseAuth.instance.authStateChanges(),
                       builder: (context, authSnap) {
+                        if (authSnap.hasError) {
+                          return Center(
+                            child: Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: data.sx(24),
+                              ),
+                              child: Text(
+                                'Could not verify sign-in.\n'
+                                '${kDebugMode ? authSnap.error : ''}',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: const Color(0xFF8C95A3),
+                                  fontSize: data.sp(14).clamp(12.0, 14.0),
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ),
+                          );
+                        }
+                        if (authSnap.connectionState ==
+                            ConnectionState.waiting) {
+                          return const Center(
+                            child: CircularProgressIndicator(
+                              color: Color(0xFF4C8F70),
+                            ),
+                          );
+                        }
                         final uid = authSnap.data?.uid;
                         if (uid == null) {
                           return Center(
@@ -137,12 +165,25 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                               .snapshots(),
                           builder: (context, snap) {
                             if (snap.hasError) {
+                              final err = snap.error;
+                              final extra = (kDebugMode && err != null)
+                                  ? (err is FirebaseException
+                                      ? '\n$err\n(${err.code})'
+                                      : '\n$err')
+                                  : '';
                               return Center(
                                 child: Padding(
                                   padding: EdgeInsets.all(data.sx(16)),
                                   child: Text(
-                                    'Could not load projects.\n${snap.error}',
+                                    'Could not load projects. '
+                                    'Check your connection and try again.$extra',
                                     textAlign: TextAlign.center,
+                                    style: TextStyle(
+                                      color: const Color(0xFF8C95A3),
+                                      fontSize: data.sp(14)
+                                          .clamp(12.0, 14.0),
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
                                 ),
                               );

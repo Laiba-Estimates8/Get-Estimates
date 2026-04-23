@@ -858,10 +858,19 @@ class _HomeOwnerInspirationGalleryPageState
             ..addAll(preset.tags);
         }
       });
-    } catch (_) {
+    } catch (e, st) {
+      debugPrint('Inspiration gallery load failed: $e\n$st');
       if (!mounted) return;
       setState(() {
-        _error = 'Failed to load inspiration gallery.';
+        if (e is FirebaseException && e.code == 'failed-precondition') {
+          _error =
+              'Search index is still building. Try again in a few minutes, or ask your admin to deploy Firestore indexes.';
+        } else if (e is FirebaseException &&
+            (e.code == 'permission-denied' || e.code == 'unauthenticated')) {
+          _error = 'You do not have access to the inspiration gallery.';
+        } else {
+          _error = 'Failed to load inspiration gallery.';
+        }
       });
     } finally {
       if (mounted) {
