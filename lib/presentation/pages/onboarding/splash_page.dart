@@ -1,8 +1,8 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
-import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -12,122 +12,137 @@ class SplashPage extends StatefulWidget {
 }
 
 class _SplashPageState extends State<SplashPage> {
-  static const _designWidth = 375.0;
-  static const _designHeight = 812.0;
+  /// Full brand lockup; matches native splash + launcher (see [pubspec] flutter_native_splash).
+  static const _logoPng = 'assets/images/artboard_1.png';
+
+  /// One layout constant for t = 0 and the native `launch_background` handoff
+  /// (centered bitmap; ~45% of width matches the generated splash on typical handsets).
+  static const _logoWidthFraction = 0.45;
+
+  static const _introDuration = Duration(milliseconds: 800);
+  /// Zoom-in: start smaller, ease to 1.0, then [pushReplacement].
+  static const _scaleStart = 0.82;
+  static const _scaleEnd = 1.0;
+
+  /// After first frame, run the 800ms zoom-in, then [Navigator.pushReplacementNamed].
+  bool _runIntro = false;
+
+  /// Resolved while the intro runs so navigation is ready at [onEnd].
+  late final Future<String> _targetRoute;
+
+  late final Widget _logoChild;
 
   @override
   void initState() {
     super.initState();
-    debugPrint('[STARTUP_FLOW] SplashPage.initState: scheduling bootstrap');
-    WidgetsBinding.instance.addPostFrameCallback((_) => _bootstrap());
+    _logoChild = _buildLogoChild();
+    _targetRoute = _resolveTargetRoute();
+    _bootstrap();
   }
 
-  Future<void> _bootstrap() async {
+  Widget _buildLogoChild() {
+    return Image.asset(
+      _logoPng,
+      fit: BoxFit.contain,
+      alignment: Alignment.center,
+      filterQuality: FilterQuality.high,
+    );
+  }
+
+  void _bootstrap() {
+    // Next frame: match native white splash, then run zoom-in, then navigate.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _runIntro = true);
+    });
+  }
+
+  Future<String> _resolveTargetRoute() async {
+    var route = AppRouter.onboardingTwo;
     try {
       await LocalStorageService.instance.ensureInitialized();
-      if (!mounted) return;
+      if (!mounted) return route;
 
       final storage = LocalStorageService.instance;
+      final firebaseUser = FirebaseAuth.instance.currentUser;
+      if (firebaseUser != null) {
+        await storage.setIsLoggedIn(true);
+      } else {
+        await storage.setIsLoggedIn(false);
+      }
       final loggedIn = storage.isLoggedIn;
       final seenOnboarding = storage.hasSeenOnboarding;
-      final quickSignIn = storage.quickSignInEnabled;
 
       debugPrint(
-        '[STARTUP_FLOW] SplashPage._bootstrap: isLoggedIn=$loggedIn '
-        'quickSignInEnabled=$quickSignIn hasSeenOnboarding=$seenOnboarding',
+        '[STARTUP_FLOW] SplashPage: isLoggedIn=$loggedIn '
+        'hasSeenOnboarding=$seenOnboarding firebaseUser=${firebaseUser != null}',
       );
 
-      if (loggedIn && quickSignIn) {
-        debugPrint(
-          '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.loginSignupSixSignIn}) '
-          '(Quick Sign-In)',
-        );
-        Navigator.of(context).pushReplacementNamed(
-          AppRouter.loginSignupSixSignIn,
-        );
-        return;
+      if (loggedIn) {
+        route = AppRouter.homeOwnerInterface;
+      } else if (seenOnboarding) {
+        route = AppRouter.loginSignupOne;
+      } else {
+        route = AppRouter.onboardingTwo;
       }
-
-      if (loggedIn && !quickSignIn) {
-        debugPrint(
-          '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.homeOwnerInterface}) '
-          '(session restore, no Quick Sign-In)',
-        );
-        Navigator.of(context).pushReplacementNamed(
-          AppRouter.homeOwnerInterface,
-        );
-        return;
-      }
-
-      if (seenOnboarding) {
-        debugPrint(
-          '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.loginSignupOne})',
-        );
-        Navigator.of(context).pushReplacementNamed(AppRouter.loginSignupOne);
-        return;
-      }
-
-      debugPrint(
-        '[STARTUP_FLOW] Splash -> pushReplacementNamed(${AppRouter.onboardingTwo})',
-      );
-      Navigator.of(context).pushReplacementNamed(AppRouter.onboardingTwo);
     } catch (e, st) {
-      debugPrint('[STARTUP_FLOW] SplashPage._bootstrap failed: $e');
+      debugPrint('[STARTUP_FLOW] SplashPage._resolveTargetRoute failed: $e');
       debugPrintStack(stackTrace: st);
-      if (!mounted) return;
-      Navigator.of(context).pushReplacementNamed(AppRouter.onboardingTwo);
     }
+    return route;
+  }
+
+  Future<void> _onIntroEnd() async {
+    final route = await _targetRoute;
+    if (!mounted) return;
+    Navigator.of(context).pushReplacementNamed(route);
   }
 
   @override
   Widget build(BuildContext context) {
-    return ResponsivePage(
-      designWidth: _designWidth,
-      designHeight: _designHeight,
-      backgroundColor: Colors.white,
-      statusBarForegroundColor: Colors.black,
-      builder: (context, data) {
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+        systemNavigationBarColor: Colors.white,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        extendBodyBehindAppBar: true,
+        // No [SafeArea], [Padding], or insets: full-bleed to match the native window.
+        body: SizedBox.expand(
+          child: _runIntro
+              ? TweenAnimationBuilder<double>(
+                  key: const ValueKey<String>('splash_zoom_in'),
+                  tween: Tween<double>(begin: 0, end: 1),
+                  duration: _introDuration,
+                  curve: Curves.easeOutCubic,
+                  onEnd: _onIntroEnd,
+                  child: _logoChild,
+                  builder: (context, t, child) =>
+                      _buildLogoAtProgress(t, child!),
+                )
+              : _buildLogoAtProgress(0, _logoChild),
+        ),
+      ),
+    );
+  }
+
+  /// [t] in [0, 1]: zoom-in [_scaleStart] -> [_scaleEnd] (logo stays fully opaque).
+  Widget _buildLogoAtProgress(double t, Widget logo) {
+    final scale = _scaleStart + (_scaleEnd - _scaleStart) * t;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.maxWidth * _logoWidthFraction;
         return Center(
-          child: SizedBox(
-            width: data.sr(315).clamp(280.0, 330.0),
-            height: data.sr(315).clamp(280.0, 330.0),
-            child: Stack(
+          child: ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: maxW),
+            child: Transform.scale(
+              scale: scale,
               alignment: Alignment.center,
-              children: [
-                Image.asset(
-                  'assets/images/Ellipse 12.png',
-                  width: double.infinity,
-                  height: double.infinity,
-                  fit: BoxFit.contain,
-                ),
-                SizedBox(
-                  width: data.sx(118).clamp(104.0, 124.0),
-                  height: data.sy(118).clamp(104.0, 124.0),
-                  child: Image.asset(
-                    'assets/images/logo_page1.png',
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) {
-                      return DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: AppColors.primaryGrStart,
-                          borderRadius: BorderRadius.circular(data.sr(16)),
-                        ),
-                        child: Center(
-                          child: Text(
-                            'ESTIMATES',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: data.sp(14).clamp(12.0, 14.0),
-                              fontWeight: FontWeight.w700,
-                              letterSpacing: 0.4,
-                            ),
-                          ),
-                        ),
-                      );
-                    },
-                  ),
-                ),
-              ],
+              child: logo,
             ),
           ),
         );

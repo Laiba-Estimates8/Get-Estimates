@@ -725,7 +725,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
               border: Border.all(color: AppColors.primaryGrStart),
             ),
             child: Icon(
-              Icons.support_agent_rounded,
+              Icons.handyman_outlined,
               size: data.sr(22),
               color: AppColors.primaryGrStart,
             ),
@@ -759,6 +759,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                   ),
                 ),
                 child: _bubbleBody(
+                  context,
                   data,
                   message: message,
                   imageBytes: imageBytes,
@@ -815,6 +816,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
               ),
             ),
             child: _bubbleBody(
+              context,
               data,
               message: text ?? '',
               imageBytes: imageBytes,
@@ -836,6 +838,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
   }
 
   Widget _bubbleBody(
+    BuildContext context,
     ResponsivePageData data, {
     required String message,
     Uint8List? imageBytes,
@@ -848,6 +851,8 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
       return Text('…', style: textStyle);
     }
     final maxW = data.sx(220).clamp(160.0, 280.0);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final memCacheSide = (maxW * 2 * dpr).round().clamp(1, 4096);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
@@ -859,6 +864,8 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
               bytes,
               width: maxW,
               fit: BoxFit.cover,
+              cacheWidth: memCacheSide,
+              cacheHeight: memCacheSide,
               gaplessPlayback: true,
               errorBuilder: (_, _, _) => const SizedBox.shrink(),
             ),

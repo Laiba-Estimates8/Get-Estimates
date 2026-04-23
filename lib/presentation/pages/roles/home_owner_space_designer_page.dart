@@ -1,10 +1,16 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/space_designer/space_designer_room_icons_base64.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
+import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 class HomeOwnerSpaceDesignerPage extends StatefulWidget {
   const HomeOwnerSpaceDesignerPage({super.key});
@@ -29,63 +35,72 @@ class _HomeOwnerSpaceDesignerPageState
       label: 'Kitchen',
       icon: Icons.tune_rounded,
       iconColor: Color(0xFFF97316),
-      iconBg: Color(0xFFFFF7ED),
+      iconBg: Color(0x00FFFFFF),
+      iconSvgBase64: SpaceDesignerRoomIconsBase64.kitchen,
     ),
     _RoomItem(
       id: 'living_room',
       label: 'Living Room',
       icon: Icons.chair_alt_outlined,
       iconColor: Color(0xFF3A7057),
-      iconBg: Color(0xFFF0F5F3),
+      iconBg: Color(0x00FFFFFF),
+      iconSvgBase64: SpaceDesignerRoomIconsBase64.livingRoom,
     ),
     _RoomItem(
       id: 'bedroom',
       label: 'Bedroom',
       icon: Icons.bedroom_parent_outlined,
       iconColor: Color(0xFF8B5CF6),
-      iconBg: Color(0xFFFAF5FF),
+      iconBg: Color(0x00FFFFFF),
+      iconSvgBase64: SpaceDesignerRoomIconsBase64.bedroom,
     ),
     _RoomItem(
       id: 'home_office',
       label: 'Home Office',
       icon: Icons.desktop_windows_outlined,
       iconColor: Color(0xFF10B981),
-      iconBg: Color(0xFFECFDF5),
+      iconBg: Color(0x00FFFFFF),
+      iconSvgBase64: SpaceDesignerRoomIconsBase64.homeOffice,
     ),
     _RoomItem(
       id: 'bathroom',
       label: 'Bathroom',
       icon: Icons.bathtub_outlined,
       iconColor: Color(0xFF06B6D4),
-      iconBg: Color(0xFFECFEFF),
+      iconBg: Color(0x00FFFFFF),
+      iconSvgBase64: SpaceDesignerRoomIconsBase64.bathroom,
     ),
     _RoomItem(
       id: 'dining_room',
       label: 'Dining Room',
       icon: Icons.menu_book_outlined,
       iconColor: Color(0xFFF43F5E),
-      iconBg: Color(0xFFFFF1F2),
+      iconBg: Color(0x00FFFFFF),
+      iconSvgBase64: SpaceDesignerRoomIconsBase64.diningRoom,
     ),
     _RoomItem(
       id: 'study_room',
       label: 'Study Room',
       icon: Icons.auto_stories_outlined,
       iconColor: Color(0xFF4F46E5),
-      iconBg: Color(0xFFEEF2FF),
+      iconBg: Color(0x00FFFFFF),
+      iconSvgBase64: SpaceDesignerRoomIconsBase64.studyRoom,
     ),
     _RoomItem(
       id: 'restaurant',
       label: 'Restaurant',
       icon: Icons.dinner_dining_outlined,
       iconColor: Color(0xFFEAB308),
-      iconBg: Color(0xFFFEFCE8),
+      iconBg: Color(0x00FFFFFF),
+      iconSvgBase64: SpaceDesignerRoomIconsBase64.restaurant,
     ),
     _RoomItem(
       id: 'gaming_room',
       label: 'Gaming Room',
       icon: Icons.sports_esports_outlined,
       iconColor: Color(0xFF8B5CF6),
-      iconBg: Color(0xFFF5F3FF),
+      iconBg: Color(0x00FFFFFF),
+      iconSvgBase64: SpaceDesignerRoomIconsBase64.gamingRoom,
     ),
     _RoomItem(
       id: 'office',
@@ -99,14 +114,16 @@ class _HomeOwnerSpaceDesignerPageState
       label: 'Attic',
       icon: Icons.cottage_outlined,
       iconColor: Color(0xFF78716C),
-      iconBg: Color(0xFFF5F5F4),
+      iconBg: Color(0x00FFFFFF),
+      iconSvgBase64: SpaceDesignerRoomIconsBase64.attic,
     ),
     _RoomItem(
       id: 'toilet',
       label: 'Toilet',
       icon: Icons.wc_outlined,
       iconColor: Color(0xFF14B8A6),
-      iconBg: Color(0xFFF0FDFA),
+      iconBg: Color(0x00FFFFFF),
+      iconSvgBase64: SpaceDesignerRoomIconsBase64.toilet,
     ),
   ];
 
@@ -196,8 +213,11 @@ class _HomeOwnerSpaceDesignerPageState
           label: (label != null && label.isNotEmpty) ? label : def.label,
           icon: def.icon,
           iconColor: baseColor,
-          iconBg: Color.lerp(baseColor, Colors.white, 0.88) ?? def.iconBg,
+          iconBg: def.iconSvgBase64 != null
+              ? def.iconBg
+              : (Color.lerp(baseColor, Colors.white, 0.88) ?? def.iconBg),
           imageUrl: imageUrl.isNotEmpty ? imageUrl : null,
+          iconSvgBase64: def.iconSvgBase64,
         ),
       );
     }
@@ -220,6 +240,7 @@ class _HomeOwnerSpaceDesignerPageState
               Color.lerp(iconColor, Colors.white, 0.88) ??
               const Color(0xFFF0F5F3),
           imageUrl: imageUrl.isNotEmpty ? imageUrl : null,
+          iconSvgBase64: null,
         ),
       );
     }
@@ -235,51 +256,67 @@ class _HomeOwnerSpaceDesignerPageState
       backgroundColor: HomeOwnerMintSheetColors.mintBackground,
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        return HomeOwnerMintSheetBody(
-          data: data,
-          sheetBottomPadding: 20,
-          header: HomeOwnerMintMessagesHeaderRow(
-            data: data,
-            title: 'Space Designer',
-            onBack: () {
-              if (Navigator.of(context).canPop()) {
-                Navigator.of(context).pop();
-                return;
-              }
-              Navigator.of(context).pushReplacementNamed(
-                AppRouter.homeOwnerLetsCalculate,
-              );
-            },
-          ),
-          sheetChild: _loadingRooms
-              ? const Center(
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : ListView.separated(
-                  padding: EdgeInsets.zero,
-                  itemCount: _rooms.length,
-                  separatorBuilder: (_, _) => SizedBox(height: data.sy(10)),
-                  itemBuilder: (context, index) {
-                    final item = _rooms[index];
-                    final selected = index == _selectedIndex;
-                    return _RoomCard(
-                      data: data,
-                      item: item,
-                      selected: selected,
-                      onTap: () {
-                        setState(() => _selectedIndex = index);
-                        Navigator.of(context).pushNamed(
-                          AppRouter.homeOwnerInspirationGallery,
-                          arguments: {
-                            'flowKind': 'spaceDesigner',
-                            'flowLabel': item.label,
-                            'spaceRoomId': item.id,
-                          },
-                        );
-                      },
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: HomeOwnerMintSheetBody(
+                data: data,
+                sheetBottomPadding: 20,
+                header: HomeOwnerMintMessagesHeaderRow(
+                  data: data,
+                  title: 'Space Designer',
+                  onBack: () {
+                    if (Navigator.of(context).canPop()) {
+                      Navigator.of(context).pop();
+                      return;
+                    }
+                    Navigator.of(context).pushReplacementNamed(
+                      AppRouter.homeOwnerLetsCalculate,
                     );
                   },
                 ),
+                sheetChild: _loadingRooms
+                    ? const Center(
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : ListView.separated(
+                        padding: EdgeInsets.zero,
+                        itemCount: _rooms.length,
+                        separatorBuilder: (_, _) =>
+                            SizedBox(height: data.sy(10)),
+                        itemBuilder: (context, index) {
+                          final item = _rooms[index];
+                          final selected = index == _selectedIndex;
+                          return _RoomCard(
+                            data: data,
+                            item: item,
+                            selected: selected,
+                            onTap: () {
+                              setState(() => _selectedIndex = index);
+                              Navigator.of(context).pushNamed(
+                                AppRouter.homeOwnerInspirationGallery,
+                                arguments: {
+                                  'flowKind': 'spaceDesigner',
+                                  'flowLabel': item.label,
+                                  'spaceRoomId': item.id,
+                                },
+                              );
+                            },
+                          );
+                        },
+                      ),
+              ),
+            ),
+            HomeOwnerBottomNav(
+              data: data,
+              activeTab: HomeOwnerNavTab.home,
+              disableActiveState: true,
+              useViewPaddingBottomInset: true,
+              onTabSelected: (i) =>
+                  HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+            ),
+          ],
         );
       },
     );
@@ -348,11 +385,7 @@ class _RoomCard extends StatelessWidget {
                         size: data.sr(24).clamp(20.0, 24.0),
                       ),
                     )
-                  : Icon(
-                      item.icon,
-                      color: item.iconColor,
-                      size: data.sr(24).clamp(20.0, 24.0),
-                    ),
+                  : _buildRoomIconGlyph(data, item),
             ),
             SizedBox(width: data.sx(16)),
             Expanded(
@@ -370,6 +403,35 @@ class _RoomCard extends StatelessWidget {
       ),
     );
   }
+
+  /// Firestore image URL wins; else minified SVG (base64); else Material icon.
+  static Widget _buildRoomIconGlyph(ResponsivePageData data, _RoomItem item) {
+    final b64 = item.iconSvgBase64;
+    if (b64 != null && b64.isNotEmpty) {
+      final side = data.sr(48).clamp(44.0, 48.0);
+      try {
+        final bytes = Uint8List.fromList(base64Decode(b64));
+        return SvgPicture.memory(
+          bytes,
+          width: side,
+          height: side,
+          fit: BoxFit.contain,
+          allowDrawingOutsideViewBox: true,
+        );
+      } catch (_) {
+        return Icon(
+          item.icon,
+          color: item.iconColor,
+          size: data.sr(24).clamp(20.0, 24.0),
+        );
+      }
+    }
+    return Icon(
+      item.icon,
+      color: item.iconColor,
+      size: data.sr(24).clamp(20.0, 24.0),
+    );
+  }
 }
 
 class _RoomItem {
@@ -380,6 +442,7 @@ class _RoomItem {
     required this.iconColor,
     required this.iconBg,
     this.imageUrl,
+    this.iconSvgBase64,
   });
 
   final String id;
@@ -388,4 +451,6 @@ class _RoomItem {
   final Color iconColor;
   final Color iconBg;
   final String? imageUrl;
+  /// Minified UTF-8 SVG stored as base64 (see [SpaceDesignerRoomIconsBase64]).
+  final String? iconSvgBase64;
 }

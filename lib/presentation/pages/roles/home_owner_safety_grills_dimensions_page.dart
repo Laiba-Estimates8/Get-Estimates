@@ -6,6 +6,7 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
+import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/presentation/widgets/feet_text_input.dart';
@@ -828,77 +829,51 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         children: [
           HomeOwnerWizardProgressStepper(data: data, currentStep: 2),
           const Spacer(),
-          SizedBox(
-            width: data.sx(155).clamp(140.0, 155.0),
-            height: data.sy(46).clamp(42.0, 46.0),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient:
-                    canProceed ? AppColors.primaryGrGradient : null,
-                color: canProceed ? null : const Color(0xFFE5E7EB),
-                borderRadius: BorderRadius.circular(data.sr(12)),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(data.sr(12)),
-                onTap: canProceed
-                    ? () {
-                        final flowKind =
-                            RouteArgs.string(args, 'flowKind') ??
-                                'safetyGrills';
-                        final isMainGate = flowKind == 'mainGate';
-                        final productId = RouteArgs.string(args, 'productId');
-                        final existingDesignId = RouteArgs.string(
-                          args,
-                          'existingEstimateDesignId',
-                        )?.trim();
-                        final nextArgs = <String, dynamic>{
-                          'estimateName':
-                              _estimateNameController.text.trim(),
-                          'length': _lengthController.text.trim(),
-                          'height': _heightController.text.trim(),
-                          if (_selectedPillarOption != null)
-                            'pillarOption': _selectedPillarOption,
-                          'previewImageAsset': RouteArgs.string(
-                            args,
-                            'previewImageAsset',
-                          ),
-                          'flowLabel': RouteArgs.string(args, 'flowLabel'),
-                          'folderIconId': _selectedFolderIconId,
-                          if (productId != null && productId.isNotEmpty)
-                            'productId': productId,
-                          if (args['materialPricePerSqft'] != null)
-                            'materialPricePerSqft':
-                                args['materialPricePerSqft'],
-                        };
-                        if (existingDesignId != null &&
-                            existingDesignId.isNotEmpty) {
-                          nextArgs['estimateDesignId'] = existingDesignId;
-                        } else {
-                          nextArgs['estimateSessionId'] =
-                              DateTime.now().millisecondsSinceEpoch;
-                        }
-                        Navigator.of(context).pushNamed(
-                          isMainGate
-                              ? AppRouter.homeOwnerMainGateEstimate
-                              : AppRouter.homeOwnerSafetyGrillsEstimate,
-                          arguments: nextArgs,
-                        );
-                      }
-                    : null,
-                child: Center(
-                  child: Text(
-                    'Next',
-                    style: TextStyle(
-                      color: canProceed
-                          ? Colors.white
-                          : const Color(0xFF9CA3AF),
-                      fontSize: data.sp(14).clamp(13.0, 14.0),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
+          HomeOwnerWizardNextButton(
+            data: data,
+            enabled: canProceed,
+            onPressed: () {
+              final flowKind =
+                  RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
+              final isMainGate = flowKind == 'mainGate';
+              final productId = RouteArgs.string(args, 'productId');
+              final existingDesignId = RouteArgs.string(
+                args,
+                'existingEstimateDesignId',
+              )?.trim();
+              final nextArgs = <String, dynamic>{
+                'estimateName': _estimateNameController.text.trim(),
+                'length': _lengthController.text.trim(),
+                'height': _heightController.text.trim(),
+                if (_selectedPillarOption != null)
+                  'pillarOption': _selectedPillarOption,
+                'previewImageAsset': RouteArgs.string(
+                  args,
+                  'previewImageAsset',
                 ),
-              ),
-            ),
+                if (RouteArgs.stringList(args, 'previewImageAssets') != null)
+                  'previewImageAssets':
+                      RouteArgs.stringList(args, 'previewImageAssets')!,
+                'flowLabel': RouteArgs.string(args, 'flowLabel'),
+                'folderIconId': _selectedFolderIconId,
+                if (productId != null && productId.isNotEmpty)
+                  'productId': productId,
+                if (args['materialPricePerSqft'] != null)
+                  'materialPricePerSqft': args['materialPricePerSqft'],
+              };
+              if (existingDesignId != null && existingDesignId.isNotEmpty) {
+                nextArgs['estimateDesignId'] = existingDesignId;
+              } else {
+                nextArgs['estimateSessionId'] =
+                    DateTime.now().millisecondsSinceEpoch;
+              }
+              Navigator.of(context).pushNamed(
+                isMainGate
+                    ? AppRouter.homeOwnerMainGateEstimate
+                    : AppRouter.homeOwnerSafetyGrillsEstimate,
+                arguments: nextArgs,
+              );
+            },
           ),
         ],
       ),

@@ -4,8 +4,9 @@ import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
-import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/presentation/widgets/summary/home_owner_full_screen_image_gallery.dart';
+import 'package:app/presentation/widgets/summary/home_owner_summary_image_tile.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -24,6 +25,7 @@ class _InspirationProductDetailsViewModel {
     this.windowEstimates,
     this.previewImageAsset,
     this.previewImageUrl,
+    this.previewImageAssets,
     this.description = '',
     this.displayTags = const [],
     this.materialType = 'UPVC',
@@ -49,6 +51,7 @@ class _InspirationProductDetailsViewModel {
   final List<dynamic>? windowEstimates;
   final String? previewImageAsset;
   final String? previewImageUrl;
+  final List<String>? previewImageAssets;
   final String description;
   final List<String> displayTags;
   final String materialType;
@@ -73,6 +76,7 @@ class _InspirationProductDetailsViewModel {
       ..remove('title')
       ..remove('previewImageAsset')
       ..remove('previewImageUrl')
+      ..remove('previewImageAssets')
       ..remove('description')
       ..remove('displayTags')
       ..remove('homeownerEstimateName')
@@ -98,6 +102,7 @@ class _InspirationProductDetailsViewModel {
       windowEstimates: RouteArgs.list(args, 'windowEstimates'),
       previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
       previewImageUrl: RouteArgs.string(args, 'previewImageUrl'),
+      previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
       description: RouteArgs.string(args, 'description') ?? '',
       displayTags: displayTags,
       materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
@@ -151,9 +156,17 @@ class _HomeOwnerInspirationProductDetailsPageState
   final ScrollController _pageScrollController = ScrollController();
   int _activeImageIndex = 0;
   List<String> get _galleryImages {
+    final list = w.previewImageAssets;
+    if (list != null && list.isNotEmpty) {
+      return list;
+    }
     final url = w.previewImageUrl;
-    if (url != null && url.isNotEmpty) {
-      return [url];
+    if (url != null && url.trim().isNotEmpty) {
+      return [url.trim()];
+    }
+    final asset = w.previewImageAsset;
+    if (asset != null && asset.trim().isNotEmpty) {
+      return [asset.trim()];
     }
     return [];
   }
@@ -231,15 +244,11 @@ class _HomeOwnerInspirationProductDetailsPageState
   }
 
   void _openFullScreenGallery() {
-    Navigator.of(context).push(
-      AppRouter.buildDefaultRoute<void>(
-        settings: const RouteSettings(name: 'full-screen-image-gallery'),
-        child: _FullScreenImageGallery(
-          images: _galleryImages,
-          initialIndex: _activeImageIndex,
-          title: w.title,
-        ),
-      ),
+    HomeOwnerFullScreenImageGallery.open(
+      context,
+      images: _galleryImages,
+      initialIndex: _activeImageIndex,
+      title: w.title,
     );
   }
 
@@ -362,10 +371,12 @@ class _HomeOwnerInspirationProductDetailsPageState
                   if (_galleryImages.isEmpty) {
                     return const ColoredBox(color: Color(0xFFE5E7EB));
                   }
-                  return FirestoreImage(
+                  return HomeOwnerSummaryImageTile(
                     uri: _galleryImages[index],
                     fit: BoxFit.cover,
-                    placeholder: const ColoredBox(color: Color(0xFFE5E7EB)),
+                    width: double.infinity,
+                    height: double.infinity,
+                    fallbackAsset: 'assets/images/frame_12.png',
                   );
                 },
               ),
@@ -770,6 +781,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                         'title': w.title,
                         'previewImageAsset':
                             w.previewImageUrl ?? w.previewImageAsset,
+                        if (w.previewImageAssets != null &&
+                            w.previewImageAssets!.isNotEmpty)
+                          'previewImageAssets': w.previewImageAssets,
                         'flowKind': w.isMainGateFlow
                             ? 'mainGate'
                             : 'safetyGrills',
@@ -791,6 +805,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                         'title': w.title,
                         'previewImageAsset': w.previewImageAsset,
                         'previewImageUrl': w.previewImageUrl,
+                        if (w.previewImageAssets != null &&
+                            w.previewImageAssets!.isNotEmpty)
+                          'previewImageAssets': w.previewImageAssets,
                         'flowLabel': w.flowLabel ?? 'Aluminum Panels',
                         'length': w.aluminumLengthText ?? '',
                         'height': w.aluminumHeightText ?? '',
@@ -818,6 +835,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                               w.previewImageUrl!.trim().isNotEmpty)
                           ? w.previewImageUrl!.trim()
                           : w.previewImageAsset,
+                      if (w.previewImageAssets != null &&
+                          w.previewImageAssets!.isNotEmpty)
+                        'previewImageAssets': w.previewImageAssets,
                       'materialType': w.materialType,
                       'selectedWindowIndex': w.selectedWindowIndexForGallery,
                       'folderIconId': w.folderIconId,
@@ -920,132 +940,6 @@ class _TagChip extends StatelessWidget {
           color: Color(0xFF646464),
           fontSize: 10,
           fontWeight: FontWeight.w500,
-        ),
-      ),
-    );
-  }
-}
-
-class _FullScreenImageGallery extends StatefulWidget {
-  const _FullScreenImageGallery({
-    required this.images,
-    required this.initialIndex,
-    required this.title,
-  });
-
-  final List<String> images;
-  final int initialIndex;
-  final String title;
-
-  @override
-  State<_FullScreenImageGallery> createState() =>
-      _FullScreenImageGalleryState();
-}
-
-class _FullScreenImageGalleryState extends State<_FullScreenImageGallery> {
-  late final PageController _controller;
-  late int _currentIndex;
-
-  @override
-  void initState() {
-    super.initState();
-    _currentIndex = widget.initialIndex.clamp(0, widget.images.length - 1);
-    _controller = PageController(initialPage: _currentIndex);
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            PageView.builder(
-              controller: _controller,
-              itemCount: widget.images.isNotEmpty ? widget.images.length : 1,
-              onPageChanged: (index) {
-                setState(() {
-                  _currentIndex = index;
-                });
-              },
-              itemBuilder: (context, index) {
-                if (widget.images.isEmpty) {
-                  return const Center(
-                    child: ColoredBox(color: Color(0xFFE5E7EB)),
-                  );
-                }
-                return Center(
-                  child: InteractiveViewer(
-                    minScale: 1,
-                    maxScale: 4,
-                    child: FirestoreImage(
-                      uri: widget.images[index],
-                      fit: BoxFit.contain,
-                      width: double.infinity,
-                      placeholder: const ColoredBox(color: Color(0xFFE5E7EB)),
-                    ),
-                  ),
-                );
-              },
-            ),
-            Positioned(
-              top: 8,
-              left: 8,
-              right: 8,
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded, color: Colors.white),
-                  ),
-                  Expanded(
-                    child: Text(
-                      widget.title,
-                      textAlign: TextAlign.center,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        color: Colors.white,
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 48),
-                ],
-              ),
-            ),
-            if (widget.images.length > 1)
-              Positioned(
-                bottom: 20,
-                left: 0,
-                right: 0,
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: List.generate(widget.images.length, (index) {
-                    final active = index == _currentIndex;
-                    return AnimatedContainer(
-                      duration: const Duration(milliseconds: 180),
-                      margin: const EdgeInsets.symmetric(horizontal: 4),
-                      width: active ? 16 : 6,
-                      height: 6,
-                      decoration: BoxDecoration(
-                        color: active
-                            ? Colors.white
-                            : Color.fromRGBO(255, 255, 255, 0.45),
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                    );
-                  }),
-                ),
-              ),
-          ],
         ),
       ),
     );

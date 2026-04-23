@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
@@ -8,12 +9,13 @@ import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_cta_button.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/presentation/widgets/summary/home_owner_summary_image_uris.dart';
+import 'package:app/presentation/widgets/summary/home_owner_summary_product_image_preview.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:app/data/services/material_estimate_pricing_subscription.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
@@ -26,6 +28,7 @@ class HomeOwnerMainGateEstimatePage extends StatefulWidget {
     this.heightText = '0',
     this.pillarOption = 'Without MS Pillar',
     this.previewImageAsset,
+    this.previewImageAssets,
     this.flowLabel,
     this.materialPricePerSqft,
     this.productId,
@@ -44,6 +47,7 @@ class HomeOwnerMainGateEstimatePage extends StatefulWidget {
   final String heightText;
   final String pillarOption;
   final String? previewImageAsset;
+  final List<String>? previewImageAssets;
   final String? flowLabel;
 
   /// From admin product upload (PKR / sq. ft.); estimate uses this instead of
@@ -183,7 +187,7 @@ class _HomeOwnerMainGateEstimatePageState
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                data.stackedHomeOwnerNavContentBottomPad,
+                data.homeOwnerShellNavOverlayHeight(context),
               ),
               child: Column(
                 children: [
@@ -211,6 +215,7 @@ class _HomeOwnerMainGateEstimatePageState
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
                 disableActiveState: true,
+                useViewPaddingBottomInset: true,
                 onTabSelected: (i) =>
                     HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
@@ -269,38 +274,15 @@ class _HomeOwnerMainGateEstimatePageState
   }
 
   Widget _buildDesignPreviewCard(ResponsivePageData data) {
-    return Container(
-      width: double.infinity,
-      height: data.sy(180).clamp(160.0, 200.0),
-      decoration: BoxDecoration(
-        color: const Color(0xFFF0F5F3),
-        borderRadius: BorderRadius.circular(data.sr(25)),
-        border: Border.all(color: const Color(0xFF4C8F70)),
-        boxShadow: AppColors.summaryPreviewCardShadow,
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(data.sr(24)),
-        child: widget.previewImageAsset != null &&
-                widget.previewImageAsset!.startsWith('http')
-            ? Image.network(
-                widget.previewImageAsset!,
-                fit: BoxFit.cover,
-                width: double.infinity,
-                height: double.infinity,
-                errorBuilder: (context, error, stackTrace) => Image.asset(
-                  _fallbackPreviewImageAsset,
-                  fit: BoxFit.cover,
-                  width: double.infinity,
-                  height: double.infinity,
-                ),
-              )
-            : Image.asset(
-                widget.previewImageAsset ?? _fallbackPreviewImageAsset,
-                fit: BoxFit.cover,
-                width: double.infinity,
-                height: double.infinity,
-              ),
-      ),
+    final uris = homeOwnerCoalesceSummaryImageUris(
+      previewImageAssets: widget.previewImageAssets,
+      single: widget.previewImageAsset,
+    );
+    return HomeOwnerSummaryProductImagePreview(
+      data: data,
+      imageUris: uris,
+      fallbackAsset: _fallbackPreviewImageAsset,
+      title: widget.flowLabel ?? 'Main Gate',
     );
   }
 
@@ -705,7 +687,7 @@ class _HomeOwnerMainGateEstimatePageState
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (svgAsset != null)
-                SvgPicture.asset(
+                EmbeddedSvgPicture.asset(
                   svgAsset,
                   width: data.sr(18),
                   height: data.sr(18),
@@ -755,7 +737,7 @@ class _HomeOwnerMainGateEstimatePageState
             mainAxisAlignment: MainAxisAlignment.center,
             children: [
               if (svgAsset != null)
-                SvgPicture.asset(
+                EmbeddedSvgPicture.asset(
                   svgAsset,
                   width: data.sr(16),
                   height: data.sr(16),
@@ -835,6 +817,10 @@ class _HomeOwnerMainGateEstimatePageState
       final pImg = widget.previewImageAsset?.trim();
       if (pImg != null && pImg.isNotEmpty) {
         payload['previewImageAsset'] = pImg;
+      }
+      final pMulti = widget.previewImageAssets;
+      if (pMulti != null && pMulti.isNotEmpty) {
+        payload['previewImageAssets'] = pMulti;
       }
       final pid = widget.productId?.trim();
       if (pid != null && pid.isNotEmpty) {

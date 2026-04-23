@@ -114,7 +114,7 @@ class NotificationService {
     FlutterLocalNotificationsPlugin plugin,
   ) async {
     await plugin.initialize(
-      const InitializationSettings(
+      settings: const InitializationSettings(
         android: AndroidInitializationSettings('@mipmap/ic_launcher'),
         iOS: DarwinInitializationSettings(),
       ),
@@ -205,7 +205,13 @@ class NotificationService {
       iOS: iosDetails,
     );
 
-    await plugin.show(id, title, body, details, payload: payload);
+    await plugin.show(
+      id: id,
+      title: title,
+      body: body,
+      notificationDetails: details,
+      payload: payload,
+    );
   }
 
   /// Foreground/local alert for inbound support or fabricator chat messages.
@@ -238,7 +244,13 @@ class NotificationService {
     );
 
     try {
-      await _local.show(id, title, body, details, payload: payload);
+      await _local.show(
+        id: id,
+        title: title,
+        body: body,
+        notificationDetails: details,
+        payload: payload,
+      );
     } catch (e, st) {
       debugPrint('[NotificationService] inbound chat show failed: $e');
       debugPrintStack(stackTrace: st);
@@ -297,9 +309,9 @@ class NotificationService {
     }
 
     await _local.initialize(
-      InitializationSettings(
-        android: const AndroidInitializationSettings('@mipmap/ic_launcher'),
-        iOS: const DarwinInitializationSettings(),
+      settings: const InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        iOS: DarwinInitializationSettings(),
       ),
       onDidReceiveNotificationResponse: (response) {
         unawaited(_onLocalNotificationResponse(response));

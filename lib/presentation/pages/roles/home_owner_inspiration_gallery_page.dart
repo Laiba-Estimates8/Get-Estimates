@@ -188,6 +188,24 @@ class _HomeOwnerInspirationGalleryPageState
         .toList();
   }
 
+  /// Primary image from [resolveFirestoreImageUri] plus optional `imageUrls` array.
+  List<String> _mergeGalleryImageUrls(
+    String primary,
+    List<String> extras,
+  ) {
+    final out = <String>[];
+    final p = primary.trim();
+    if (p.isNotEmpty) {
+      out.add(p);
+    }
+    for (final e in extras) {
+      if (e.isNotEmpty && !out.contains(e)) {
+        out.add(e);
+      }
+    }
+    return out;
+  }
+
   List<String> _collectAllTags(Map<String, dynamic> data) {
     final fromList = _readStringList(data['tags']);
     final singleTag = (data['tag'] ?? '').toString().trim();
@@ -676,6 +694,8 @@ class _HomeOwnerInspirationGalleryPageState
 
             final title = (data['title'] ?? '').toString().trim();
             final imageUrl = resolveFirestoreImageUri(data) ?? '';
+            final extraImageUrls = _readStringList(data['imageUrls']);
+            final galleryImageUrls = _mergeGalleryImageUrls(imageUrl, extraImageUrls);
             final allTags = _collectAllTags(data);
             final description =
                 (data['description'] ?? '').toString().trim();
@@ -693,6 +713,7 @@ class _HomeOwnerInspirationGalleryPageState
               displayTags: displayTags,
               description: description,
               imageUrl: imageUrl,
+              galleryImageUrls: galleryImageUrls,
               category: (data['category'] ?? '').toString().trim(),
               categoryId: (data['categoryId'] ?? '').toString().trim(),
               subCategory: (data['subCategory'] ?? '').toString().trim(),
@@ -1511,6 +1532,8 @@ class _HomeOwnerInspirationGalleryPageState
                                     'productId': item.productId,
                                     'title': item.title,
                                     'previewImageUrl': item.imageUrl,
+                                    if (item.galleryImageUrls.isNotEmpty)
+                                      'previewImageAssets': item.galleryImageUrls,
                                     'description': item.description,
                                     'displayTags': item.displayTags,
                                     'windowEstimates': windowEstimates,
@@ -1585,6 +1608,8 @@ class _HomeOwnerInspirationGalleryPageState
                                     'productId': item.productId,
                                     'title': item.title,
                                     'previewImageUrl': item.imageUrl,
+                                    if (item.galleryImageUrls.isNotEmpty)
+                                      'previewImageAssets': item.galleryImageUrls,
                                     'description': item.description,
                                     'displayTags': item.displayTags,
                                     'windowEstimates': windowEstimates,
@@ -1962,6 +1987,7 @@ class _GalleryItemData {
     required this.subCategory,
     required this.subCategoryId,
     this.imageUrl,
+    this.galleryImageUrls = const [],
     this.productId = '',
   });
 
@@ -1973,6 +1999,9 @@ class _GalleryItemData {
   final List<String> displayTags;
   final String description;
   final String? imageUrl;
+
+  /// All gallery images (hero + `imageUrls` from Firestore). May be empty.
+  final List<String> galleryImageUrls;
   final String category;
   final String categoryId;
   final String subCategory;

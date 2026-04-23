@@ -1,5 +1,7 @@
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/theme/snappy_page_transitions.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class AppTheme {
   static ThemeData get lightTheme {
@@ -15,6 +17,9 @@ class AppTheme {
     final appTextTheme = base.textTheme;
 
     return base.copyWith(
+      // Fade (no platform slide) for theme-driven routes. Named routes use
+      // [AppRouter] with instant [PageRouteBuilder] transitions.
+      pageTransitionsTheme: kSnappyPageTransitionsTheme,
       scaffoldBackgroundColor: AppColors.background,
       appBarTheme: const AppBarTheme(
         backgroundColor: AppColors.background,
@@ -22,6 +27,13 @@ class AppTheme {
         elevation: 0,
         scrolledUnderElevation: 0,
         centerTitle: false,
+        // Aligns with [main] / [ResponsivePage] defaults: light glyphs on a dark/transparent top.
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarIconBrightness: Brightness.dark, // Android: white status icons
+          statusBarBrightness: Brightness.light, // iOS: light content
+          systemStatusBarContrastEnforced: false,
+        ),
       ),
       cardTheme: CardThemeData(
         color: AppColors.surface,

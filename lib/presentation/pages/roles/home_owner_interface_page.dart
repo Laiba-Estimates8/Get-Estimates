@@ -3,8 +3,10 @@ import 'dart:math';
 import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
+import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/home_owner/saved_estimate_navigation.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
@@ -13,11 +15,117 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart'
+    show compute, defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
-/// Hero headline typing animation (`Welcome.` / trending lines). Set to `true` to show it again.
-const bool _kHeroWelcomeSequenceVisible = true;
+/// Background-isolate sort: document ids, newest [updatedAt] first (nulls last).
+List<String> _sortSavedEstimateDocIdsByUpdatedAt(
+  Map<String, List<dynamic>> payload,
+) {
+  final ids = List<String>.from(payload['ids']!);
+  final millisRaw = List<dynamic>.from(payload['millis']!);
+  final millis = millisRaw.map((e) => e as int?).toList();
+  final order = List<int>.generate(ids.length, (i) => i);
+  order.sort((a, b) {
+    final ma = millis[a];
+    final mb = millis[b];
+    if (ma == null && mb == null) return 0;
+    if (ma == null) return 1;
+    if (mb == null) return -1;
+    return mb.compareTo(ma);
+  });
+  return [for (final i in order) ids[i]];
+}
+
+/// Same total height as [_EstimatorCard] (carousel + gap + gallery button + padding below).
+/// Used to reserve space while the heavy body is deferred to after the route transition.
+double _homeEstimatorSectionHeight(ResponsivePageData data, bool isTablet) {
+  final carouselH = isTablet
+      ? (data.width * 0.36).clamp(300.0, 440.0)
+      : (data.width * 0.62).clamp(232.0, 300.0);
+  final gapBelowCarousel = data.sy(12);
+  final buttonH = data.sy(40).clamp(36.0, 44.0);
+  final paddingBelowGalleryButton = data.sy(16).clamp(12.0, 22.0);
+  return carouselH + gapBelowCarousel + buttonH + paddingBelowGalleryButton;
+}
+
+/// Display title for the saved-estimate list (computed once per document, not in the tile [build]).
+String _titleCaseEstimateTitle(String raw) {
+  final t = raw.trim();
+  if (t.isEmpty) return 'Estimate';
+  return t
+      .split(RegExp(r'\s+'))
+      .map((w) {
+        if (w.isEmpty) return w;
+        if (w.length == 1) return w.toUpperCase();
+        return '${w[0].toUpperCase()}${w.substring(1).toLowerCase()}';
+      })
+      .join(' ');
+}
+
+/// Pre-computed row data for a single saved estimate (built lazily in list [itemBuilder]).
+@immutable
+class EstimateTileData {
+  const EstimateTileData({
+    required this.designId,
+    required this.title,
+    required this.dateLabel,
+    required this.useBuildingIcon,
+    required this.onView,
+  });
+
+  final String designId;
+  final String title;
+  final String dateLabel;
+  final bool useBuildingIcon;
+  final VoidCallback onView;
+
+  static EstimateTileData fromSnapshot(
+    QueryDocumentSnapshot<Map<String, dynamic>> doc,
+    VoidCallback onView,
+  ) {
+    final d = doc.data();
+    final rawTitle = d['title']?.toString() ?? 'Estimate';
+    final displayTitle = _titleCaseEstimateTitle(rawTitle);
+    final lower = rawTitle.toLowerCase();
+    final useBuilding =
+        lower.contains('residential') || lower.contains('commercial');
+    final ts = d['updatedAt'] as Timestamp?;
+    return EstimateTileData(
+      designId: d['designId']?.toString() ?? doc.id,
+      title: displayTitle,
+      dateLabel: formatSavedEstimateListDate(ts),
+      useBuildingIcon: useBuilding,
+      onView: onView,
+    );
+  }
+}
+
+Future<void> _navigateHomeQuickTab(BuildContext context, int index) async {
+  if (index == 0) {
+    await Navigator.of(
+      context,
+    ).pushNamed(AppRouter.homeOwnerLetsCalculateDoorsGate);
+  } else if (index == 1) {
+    await Navigator.of(context).pushNamed(AppRouter.homeOwnerWindowEstimate);
+  } else if (index == 2) {
+    await Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerSafetyGrills,
+      arguments: const {
+        'flowKind': 'safetyGrills',
+        'flowLabel': 'Railings & Grills',
+        'materialType': 'UPVC',
+      },
+    );
+  } else if (index == 3) {
+    await Navigator.of(context).pushNamed(AppRouter.homeOwnerWardrobePanels);
+  } else if (index == 4) {
+    await Navigator.of(context).pushNamed(AppRouter.homeOwnerSpaceDesigner);
+  } else if (index == 5) {
+    await Navigator.of(context).pushNamed(AppRouter.homeOwnerCeilings);
+  }
+}
 
 class HomeOwnerInterfacePage extends StatelessWidget {
   const HomeOwnerInterfacePage({super.key});
@@ -28,152 +136,661 @@ class HomeOwnerInterfacePage extends StatelessWidget {
   /// Vetting FAB on the home tab. Set to `true` to show it again.
   static const _showVettingFloatingAction = false;
 
-  Future<void> _navigateFromQuickTab(BuildContext context, int index) async {
-    if (index == 0) {
-      await Navigator.of(
-        context,
-      ).pushNamed(AppRouter.homeOwnerLetsCalculateDoorsGate);
-    } else if (index == 1) {
-      await Navigator.of(context).pushNamed(AppRouter.homeOwnerWindowEstimate);
-    } else if (index == 2) {
-      await Navigator.of(context).pushNamed(
-        AppRouter.homeOwnerSafetyGrills,
-        arguments: const {
-          'flowKind': 'safetyGrills',
-          'flowLabel': 'Railings & Grills',
-          'materialType': 'UPVC',
+  @override
+  Widget build(BuildContext context) {
+    return RouteToFrameLogScope(
+      label: 'HomeOwnerInterfacePage',
+      child: ResponsivePage(
+        designWidth: _designWidth,
+        designHeight: _designHeight,
+        backgroundColor: const Color(0xFFF2F4F3),
+        statusBarForegroundColor: Colors.white,
+        resizeToAvoidBottomInset: false,
+        builder: (context, data) {
+          final isTablet = data.width >= 700;
+          final contentHorizontalPadding = isTablet
+              ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
+              : data.sx(32).clamp(20.0, 32.0).toDouble();
+          final expandedHeight = data.sy(286).clamp(252.0, 298.0);
+          final collapsedHeight = data.sy(180).clamp(160.0, 200.0);
+
+          return Stack(
+            children: [
+              _HomeOwnerDashboardScroll(
+                data: data,
+                isTablet: isTablet,
+                contentHorizontalPadding: contentHorizontalPadding,
+                expandedHeight: expandedHeight,
+                collapsedHeight: collapsedHeight,
+              ),
+              if (_showVettingFloatingAction)
+                Positioned(
+                  right: data.sx(22),
+                  bottom:
+                      data.homeOwnerShellNavOverlayHeight(context) +
+                      data.sy(10),
+                  child: InkWell(
+                    onTap: () => _showVettingPopup(context, data),
+                    borderRadius: BorderRadius.circular(data.sr(30)),
+                    child: Container(
+                      width: data.sx(56).clamp(48.0, 56.0),
+                      height: data.sy(56).clamp(48.0, 56.0),
+                      decoration: BoxDecoration(
+                        gradient: AppColors.primaryGrGradient,
+                        borderRadius: BorderRadius.only(
+                          topLeft: Radius.circular(data.sr(14)),
+                          topRight: Radius.circular(data.sr(36)),
+                          bottomLeft: Radius.circular(data.sr(36)),
+                          bottomRight: Radius.circular(data.sr(42)),
+                        ),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x22000000),
+                            blurRadius: 14,
+                            offset: Offset(0, 6),
+                          ),
+                        ],
+                      ),
+                      child: Center(
+                        child: SizedBox(
+                          width: data.sr(20).clamp(16.0, 20.0),
+                          height: data.sr(20).clamp(16.0, 20.0),
+                          child: EmbeddedSvgPicture.asset(
+                            'assets/images/home_owner_floating_icon.svg',
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+            ],
+          );
         },
-      );
-    } else if (index == 3) {
-      await Navigator.of(context).pushNamed(AppRouter.homeOwnerWardrobePanels);
-    } else if (index == 4) {
-      await Navigator.of(context).pushNamed(AppRouter.homeOwnerSpaceDesigner);
-    } else if (index == 5) {
-      await Navigator.of(context).pushNamed(AppRouter.homeOwnerCeilings);
+      ),
+    );
+  }
+}
+
+class _HomeOwnerDashboardScroll extends StatefulWidget {
+  const _HomeOwnerDashboardScroll({
+    required this.data,
+    required this.isTablet,
+    required this.contentHorizontalPadding,
+    required this.expandedHeight,
+    required this.collapsedHeight,
+  });
+
+  final ResponsivePageData data;
+  final bool isTablet;
+  final double contentHorizontalPadding;
+  final double expandedHeight;
+  final double collapsedHeight;
+
+  @override
+  State<_HomeOwnerDashboardScroll> createState() =>
+      _HomeOwnerDashboardScrollState();
+}
+
+class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
+    with SingleTickerProviderStateMixin {
+  StreamSubscription<User?>? _authSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _estimatesSub;
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userProfileSub;
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _notifSub;
+  String? _uid;
+  String? _userDocDisplayName;
+  bool _notifHasUnread = false;
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> _sortedEstimates = [];
+  bool _estimatesWaiting = false;
+
+  /// Firestore is still the source of truth, but this avoids an empty list flash when
+  /// the home tab is re-created (tab dispose) and the same user returns before a new snapshot.
+  static List<QueryDocumentSnapshot<Map<String, dynamic>>>?
+  _sessionSavedEstimatesCache;
+  static String? _sessionSavedEstimatesCacheUid;
+
+  /// Heavy sections (estimator carousel, "My Estimates" list) mount after the route
+  /// entry animation completes, so the transition is not fighting layout + images.
+  bool _heavyBodyMounted = false;
+  Animation<double>? _entryRouteAnimation;
+  AnimationStatusListener? _entryRouteStatusListener;
+
+  static const _heavyFadeDuration = Duration(milliseconds: 200);
+  late final AnimationController _heavyFadeController;
+  late final CurvedAnimation _heavyFadeAnimation;
+
+  late final ScrollController _mainScrollController;
+
+  /// True while the home [Scrollable] is actively scrolling (including fling).
+  late final ValueNotifier<bool> _homeListIsScrolling;
+  bool _scrollIsBusyListenerAttached = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _mainScrollController = ScrollController();
+    _homeListIsScrolling = ValueNotifier<bool>(false);
+    _mainScrollController.addListener(_tryAttachScrollBusyListener);
+    _heavyFadeController = AnimationController(
+      vsync: this,
+      duration: _heavyFadeDuration,
+    );
+    _heavyFadeAnimation = CurvedAnimation(
+      parent: _heavyFadeController,
+      curve: Curves.easeOut,
+    );
+    _authSub = FirebaseAuth.instance.authStateChanges().listen(_onAuthChanged);
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _mountHeavyBodyAfterEntryTransition(),
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _tryAttachScrollBusyListener();
+    });
+  }
+
+  void _tryAttachScrollBusyListener() {
+    if (!mounted || _scrollIsBusyListenerAttached) return;
+    if (!_mainScrollController.hasClients) return;
+    _scrollIsBusyListenerAttached = true;
+    _mainScrollController.position.isScrollingNotifier.addListener(
+      _onHomeScrollActivity,
+    );
+    _onHomeScrollActivity();
+  }
+
+  void _onHomeScrollActivity() {
+    if (!mounted || !_mainScrollController.hasClients) return;
+    final v = _mainScrollController.position.isScrollingNotifier.value;
+    if (_homeListIsScrolling.value != v) {
+      _homeListIsScrolling.value = v;
     }
+  }
+
+  void _setHeavyBodyMounted() {
+    if (!mounted) return;
+    if (_heavyBodyMounted) return;
+    setState(() => _heavyBodyMounted = true);
+    _heavyFadeController.forward(from: 0);
+  }
+
+  void _mountHeavyBodyAfterEntryTransition() {
+    if (!mounted) return;
+    final route = ModalRoute.of(context);
+    final anim = route?.animation;
+    if (anim == null) {
+      _setHeavyBodyMounted();
+      return;
+    }
+    if (anim.status == AnimationStatus.completed) {
+      _setHeavyBodyMounted();
+      return;
+    }
+    _entryRouteAnimation = anim;
+    _entryRouteStatusListener = (AnimationStatus status) {
+      if (status == AnimationStatus.completed) {
+        if (_entryRouteAnimation != null && _entryRouteStatusListener != null) {
+          _entryRouteAnimation!.removeStatusListener(
+            _entryRouteStatusListener!,
+          );
+        }
+        _entryRouteAnimation = null;
+        _entryRouteStatusListener = null;
+        _setHeavyBodyMounted();
+      }
+    };
+    anim.addStatusListener(_entryRouteStatusListener!);
+  }
+
+  void _onAuthChanged(User? user) {
+    final nextUid = user?.uid;
+    if (nextUid == _uid) return;
+    _estimatesSub?.cancel();
+    _estimatesSub = null;
+    _userProfileSub?.cancel();
+    _userProfileSub = null;
+    _notifSub?.cancel();
+    _notifSub = null;
+    setState(() {
+      _uid = nextUid;
+      _userDocDisplayName = null;
+      _notifHasUnread = false;
+      if (nextUid == null) {
+        _sessionSavedEstimatesCache = null;
+        _sessionSavedEstimatesCacheUid = null;
+        _sortedEstimates = [];
+        _estimatesWaiting = false;
+      } else if (_sessionSavedEstimatesCacheUid == nextUid &&
+          _sessionSavedEstimatesCache != null) {
+        _sortedEstimates =
+            List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
+              _sessionSavedEstimatesCache!,
+            );
+        _estimatesWaiting = false;
+      } else {
+        _sortedEstimates = [];
+        _estimatesWaiting = true;
+      }
+    });
+    if (nextUid == null) return;
+
+    _userProfileSub = FirebaseFirestore.instance
+        .collection('users')
+        .doc(nextUid)
+        .snapshots()
+        .listen(
+          (snap) {
+            if (!mounted) return;
+            if (!snap.exists) {
+              setState(() => _userDocDisplayName = null);
+              return;
+            }
+            final userData = snap.data();
+            if (userData == null) {
+              setState(() => _userDocDisplayName = null);
+              return;
+            }
+            final n =
+                (userData['fullName'] ??
+                        userData['name'] ??
+                        userData['firstName'])
+                    ?.toString();
+            setState(
+              () => _userDocDisplayName = (n != null && n.trim().isNotEmpty)
+                  ? n.trim()
+                  : null,
+            );
+          },
+          onError: (Object e) {
+            if (mounted) {
+              setState(() => _userDocDisplayName = null);
+            }
+            debugPrint('Home header profile listen error: $e');
+          },
+        );
+
+    _notifSub = FirebaseFirestore.instance
+        .collection('notifications')
+        .where('targetUserId', isEqualTo: nextUid)
+        .where('isRead', isEqualTo: false)
+        .limit(1)
+        .snapshots()
+        .listen(
+          (snap) {
+            if (mounted) {
+              setState(() => _notifHasUnread = snap.docs.isNotEmpty);
+            }
+          },
+          onError: (Object e) {
+            if (mounted) {
+              setState(() => _notifHasUnread = false);
+            }
+            debugPrint('Home header notification listen error: $e');
+          },
+        );
+
+    _estimatesSub = FirebaseFirestore.instance
+        .collection('saved_estimates')
+        .where('userId', isEqualTo: nextUid)
+        .snapshots()
+        .listen(
+          (snap) {
+            unawaited(_applySavedEstimatesSnapshot(snap));
+          },
+          onError: (_) {
+            if (mounted) setState(() => _estimatesWaiting = false);
+          },
+        );
+  }
+
+  Future<void> _applySavedEstimatesSnapshot(
+    QuerySnapshot<Map<String, dynamic>> snap,
+  ) async {
+    final raw = snap.docs;
+    if (raw.isEmpty) {
+      if (!mounted) return;
+      setState(() {
+        _sortedEstimates = [];
+        _estimatesWaiting = false;
+        if (_uid != null) {
+          _sessionSavedEstimatesCache = [];
+          _sessionSavedEstimatesCacheUid = _uid;
+        }
+      });
+      return;
+    }
+    final payload = <String, List<dynamic>>{
+      'ids': [for (final d in raw) d.id],
+      'millis': [
+        for (final d in raw)
+          (d.data()['updatedAt'] as Timestamp?)?.millisecondsSinceEpoch,
+      ],
+    };
+    final orderedIds = await compute(
+      _sortSavedEstimateDocIdsByUpdatedAt,
+      payload,
+    );
+    if (!mounted) return;
+    final byId = {for (final d in raw) d.id: d};
+    setState(() {
+      _sortedEstimates = [for (final id in orderedIds) byId[id]!];
+      _estimatesWaiting = false;
+      if (_uid != null) {
+        _sessionSavedEstimatesCache =
+            List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
+              _sortedEstimates,
+            );
+        _sessionSavedEstimatesCacheUid = _uid;
+      }
+    });
+  }
+
+  @override
+  void dispose() {
+    if (_entryRouteAnimation != null && _entryRouteStatusListener != null) {
+      _entryRouteAnimation!.removeStatusListener(_entryRouteStatusListener!);
+    }
+    _mainScrollController.removeListener(_tryAttachScrollBusyListener);
+    if (_scrollIsBusyListenerAttached && _mainScrollController.hasClients) {
+      _mainScrollController.position.isScrollingNotifier.removeListener(
+        _onHomeScrollActivity,
+      );
+    }
+    _mainScrollController.dispose();
+    _homeListIsScrolling.dispose();
+    _heavyFadeAnimation.dispose();
+    _heavyFadeController.dispose();
+    _authSub?.cancel();
+    _estimatesSub?.cancel();
+    _userProfileSub?.cancel();
+    _notifSub?.cancel();
+    super.dispose();
+  }
+
+  /// For the profile chip; does not run on the scroll path (parent reads once per frame).
+  String _resolvedHeaderProfileName() {
+    if (_uid == null) return 'User';
+    final fromDoc = _userDocDisplayName;
+    if (fromDoc != null && fromDoc.isNotEmpty) return fromDoc;
+    final dn = FirebaseAuth.instance.currentUser?.displayName;
+    if (dn != null && dn.trim().isNotEmpty) return dn.trim();
+    return 'User';
   }
 
   @override
   Widget build(BuildContext context) {
-    return ResponsivePage(
-      designWidth: _designWidth,
-      designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF2F4F3),
-      statusBarForegroundColor: Colors.white,
-      resizeToAvoidBottomInset: false,
-      builder: (context, data) {
-        final isTablet = data.width >= 700;
-        final contentHorizontalPadding = isTablet
-            ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
-            : data.sx(32).clamp(20.0, 32.0).toDouble();
-        final expandedHeight = data.sy(286).clamp(252.0, 298.0);
-        final collapsedHeight = data.sy(180).clamp(160.0, 200.0);
+    final data = widget.data;
+    final bottomInset = data.homeOwnerShellNavOverlayHeight(context);
+    final hPad = widget.contentHorizontalPadding;
+    final sep = data.sy(10).clamp(8.0, 14.0);
 
-        return Stack(
-          children: [
-            CustomScrollView(
-              physics: const ClampingScrollPhysics(),
-              slivers: [
-                SliverPersistentHeader(
-                  pinned: true,
-                  delegate: _HeaderDelegate(
-                    maxHeight: expandedHeight,
-                    minHeight: collapsedHeight,
-                    radius: data.sr(24),
-                    data: data,
+    final estH = _homeEstimatorSectionHeight(data, widget.isTablet);
+    return CustomScrollView(
+      controller: _mainScrollController,
+      physics: const ClampingScrollPhysics(),
+      slivers: [
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _HeaderDelegate(
+            maxHeight: widget.expandedHeight,
+            minHeight: widget.collapsedHeight,
+            radius: data.sr(24),
+            data: data,
+            profileDisplayName: _resolvedHeaderProfileName(),
+            hasUnreadNotifications: _notifHasUnread,
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: ClipRRect(
+            borderRadius: BorderRadius.only(
+              bottomLeft: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
+              bottomRight: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
+            ),
+            child: ColoredBox(
+              color: Colors.white,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      data.sx(10).clamp(8.0, 14.0),
+                      data.sy(8),
+                      data.sx(10).clamp(8.0, 14.0),
+                      0,
+                    ),
+                    child: _QuickTabs(
+                      data: data,
+                      onChanged: (index) async {
+                        if (index != null) {
+                          await _navigateHomeQuickTab(context, index);
+                        }
+                      },
+                    ),
+                  ),
+                  Padding(
+                    padding: EdgeInsets.only(top: data.sy(26)),
+                    child: AnimatedSwitcher(
+                      duration: _heavyFadeDuration,
+                      switchInCurve: Curves.easeOut,
+                      switchOutCurve: Curves.easeIn,
+                      child: _heavyBodyMounted
+                          ? KeyedSubtree(
+                              key: const ValueKey<Object>('estimator_loaded'),
+                              child: _EstimatorCard(
+                                data: data,
+                                isTablet: widget.isTablet,
+                                galleryButtonHorizontalPadding: hPad,
+                                homeListIsScrolling: _homeListIsScrolling,
+                              ),
+                            )
+                          : SizedBox(
+                              key: const ValueKey<Object>(
+                                'estimator_placeholder',
+                              ),
+                              height: estH,
+                              child: const ColoredBox(color: Colors.white),
+                            ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (_heavyBodyMounted)
+          ..._savedEstimatesSlivers(context, hPad, bottomInset, sep).map(
+            (sliver) => SliverFadeTransition(
+              opacity: _heavyFadeAnimation,
+              sliver: sliver,
+            ),
+          )
+        else
+          SliverToBoxAdapter(child: SizedBox(height: data.sy(12))),
+      ],
+    );
+  }
+
+  List<Widget> _savedEstimatesSlivers(
+    BuildContext context,
+    double hPad,
+    double bottomInset,
+    double sep,
+  ) {
+    final data = widget.data;
+
+    if (_uid == null) {
+      return [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(hPad, data.sy(14), hPad, bottomInset),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'My Estimates',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: data.sp(18).clamp(14.0, 18.0),
+                        color: const Color(0xFF101010),
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: data.sy(8)),
+                Text(
+                  'Sign in to see your saved estimates here.',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w400,
+                    fontSize: data.sp(12).clamp(11.0, 12.0),
+                    color: const Color(0xFF6B6B6B),
                   ),
                 ),
-                SliverToBoxAdapter(
-                  child: Container(
-                    decoration: const BoxDecoration(color: Colors.white),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            data.sx(10).clamp(8.0, 14.0),
-                            data.sy(8),
-                            data.sx(10).clamp(8.0, 14.0),
-                            0,
-                          ),
-                          child: _QuickTabs(
-                            data: data,
-                            onChanged: (index) async {
-                              if (index != null) {
-                                await _navigateFromQuickTab(context, index);
-                              }
-                            },
-                          ),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.only(top: data.sy(26)),
-                          child: _EstimatorCard(
-                            data: data,
-                            isTablet: isTablet,
-                            galleryButtonHorizontalPadding:
-                                contentHorizontalPadding,
-                          ),
-                        ),
-                        Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            contentHorizontalPadding,
-                            data.sy(14),
-                            contentHorizontalPadding,
-                            data.homeOwnerShellNavOverlayHeight(context),
-                          ),
-                          child: _HomeSavedEstimatesSection(data: data),
-                        ),
-                      ],
+              ],
+            ),
+          ),
+        ),
+      ];
+    }
+
+    if (_estimatesWaiting) {
+      return [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(hPad, data.sy(14), hPad, bottomInset),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'My Estimates',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: data.sp(18).clamp(14.0, 18.0),
+                        color: const Color(0xFF101010),
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: data.sy(16)),
+                const Center(
+                  child: SizedBox(
+                    width: 28,
+                    height: 28,
+                    child: CircularProgressIndicator(
+                      color: Color(0xFF4C8F70),
+                      strokeWidth: 2.5,
                     ),
                   ),
                 ),
               ],
             ),
-            if (_showVettingFloatingAction)
-              Positioned(
-                right: data.sx(22),
-                bottom:
-                    data.homeOwnerShellNavOverlayHeight(context) + data.sy(10),
-                child: InkWell(
-                  onTap: () => _showVettingPopup(context, data),
-                  borderRadius: BorderRadius.circular(data.sr(30)),
-                  child: Container(
-                    width: data.sx(56).clamp(48.0, 56.0),
-                    height: data.sy(56).clamp(48.0, 56.0),
-                    decoration: BoxDecoration(
-                      gradient: AppColors.primaryGrGradient,
-                      borderRadius: BorderRadius.only(
-                        topLeft: Radius.circular(data.sr(14)),
-                        topRight: Radius.circular(data.sr(36)),
-                        bottomLeft: Radius.circular(data.sr(36)),
-                        bottomRight: Radius.circular(data.sr(42)),
-                      ),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x22000000),
-                          blurRadius: 14,
-                          offset: Offset(0, 6),
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: SizedBox(
-                        width: data.sr(20).clamp(16.0, 20.0),
-                        height: data.sr(20).clamp(16.0, 20.0),
-                        child: SvgPicture.asset(
-                          'assets/images/home_owner_floating_icon.svg',
-                          fit: BoxFit.contain,
-                        ),
-                      ),
-                    ),
+          ),
+        ),
+      ];
+    }
+
+    final sorted = _sortedEstimates;
+    final folderLabel = sorted.isEmpty
+        ? 'No folders yet'
+        : (sorted.length == 1 ? '1 Folder' : '${sorted.length} Folders');
+
+    final header = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              'My Estimates',
+              style: TextStyle(
+                fontWeight: FontWeight.w600,
+                fontSize: data.sp(18).clamp(14.0, 18.0),
+                color: const Color(0xFF101010),
+              ),
+            ),
+            const Spacer(),
+            Text(
+              folderLabel,
+              style: TextStyle(
+                fontWeight: FontWeight.w400,
+                fontSize: data.sp(11).clamp(9.0, 11.0),
+                color: const Color(0xFF6B6B6B),
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: data.sy(8)),
+      ],
+    );
+
+    if (sorted.isEmpty) {
+      return [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(hPad, data.sy(14), hPad, bottomInset),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                header,
+                Text(
+                  'No saved estimates yet. Save one from the Estimates tab.',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w400,
+                    fontSize: data.sp(12).clamp(11.0, 12.0),
+                    color: const Color(0xFF6B6B6B),
                   ),
                 ),
-              ),
-          ],
-        );
-      },
-    );
+              ],
+            ),
+          ),
+        ),
+      ];
+    }
+
+    return [
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(hPad, data.sy(14), hPad, 0),
+        sliver: SliverToBoxAdapter(child: header),
+      ),
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(hPad, 0, hPad, bottomInset),
+        sliver: SliverList(
+          delegate: SliverChildBuilderDelegate(
+            (context, index) {
+              if (index.isOdd) {
+                return SizedBox(height: sep);
+              }
+              final docIndex = index ~/ 2;
+              return _EstimateListTile(data: data, document: sorted[docIndex]);
+            },
+            childCount: sorted.length * 2 - 1,
+            addAutomaticKeepAlives: true,
+            addRepaintBoundaries: true,
+          ),
+        ),
+      ),
+    ];
   }
+}
+
+String _initialsForProfileName(String name) {
+  var initials = '';
+  final parts = name.trim().split(RegExp(r'\s+'));
+  if (parts.isNotEmpty) {
+    if (parts.first.isNotEmpty) {
+      initials += parts.first[0].toUpperCase();
+    }
+    if (parts.length > 1) {
+      final last = parts.last;
+      if (last.isNotEmpty) {
+        initials += last[0].toUpperCase();
+      }
+    }
+  }
+  if (initials.isEmpty) return 'U';
+  return initials;
 }
 
 void _showVettingPopup(BuildContext context, ResponsivePageData data) {
@@ -517,18 +1134,35 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
   ).whenComplete(allowDropdownInteraction.dispose);
 }
 
+/// Top safe inset for hero overlay. On iOS, [MediaQuery.removePadding] leaves
+/// content edge-to-edge; we still use [viewPadding] here — if it is ever 0, use
+/// a fallback so the icon row is not placed under the status bar / island.
+double _resolveHeroTopSafeInset(BuildContext context) {
+  var t = MediaQuery.viewPaddingOf(context).top;
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS && t < 0.5) {
+    t = 47.0;
+  }
+  return t;
+}
+
 class _HeaderDelegate extends SliverPersistentHeaderDelegate {
   _HeaderDelegate({
     required this.maxHeight,
     required this.minHeight,
     required this.radius,
     required this.data,
+    required this.profileDisplayName,
+    required this.hasUnreadNotifications,
   });
 
   final double maxHeight;
   final double minHeight;
   final double radius;
   final ResponsivePageData data;
+
+  /// Resolved display name (Firestore + auth fallback) — from parent, not a stream.
+  final String profileDisplayName;
+  final bool hasUnreadNotifications;
 
   @override
   double get maxExtent => maxHeight;
@@ -541,7 +1175,9 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     return maxHeight != oldDelegate.maxHeight ||
         minHeight != oldDelegate.minHeight ||
         radius != oldDelegate.radius ||
-        data != oldDelegate.data;
+        data != oldDelegate.data ||
+        profileDisplayName != oldDelegate.profileDisplayName ||
+        hasUnreadNotifications != oldDelegate.hasUnreadNotifications;
   }
 
   @override
@@ -550,49 +1186,109 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     double shrinkOffset,
     bool overlapsContent,
   ) {
-    final arrowOpacity = (1.0 - (shrinkOffset / 30)).clamp(0.0, 1.0);
-
-    return Stack(
-      fit: StackFit.expand,
-      clipBehavior:
-          Clip.none, // Allow painting outside bounds for fade gradient
-      children: [
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: ClipRect(
-            child: OverflowBox(
-              alignment: Alignment.topCenter,
-              maxHeight: maxHeight,
-              child: _HeroSection(data: data, shrinkOffset: shrinkOffset),
-            ),
-          ),
-        ),
-        if (arrowOpacity > 0)
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    final topInset = _resolveHeroTopSafeInset(context);
+    return RepaintBoundary(
+      child: Stack(
+        fit: StackFit.expand,
+        clipBehavior: Clip.none,
+        children: [
           Positioned(
-            bottom: radius + 4,
+            top: 0,
             left: 0,
             right: 0,
-            child: Opacity(
-              opacity: arrowOpacity,
-              child: const Center(child: _AnimatedUpArrow(color: Colors.white)),
+            bottom: 0,
+            child: ClipRect(
+              child: OverflowBox(
+                alignment: Alignment.topCenter,
+                maxHeight: maxHeight,
+                child: SizedBox(
+                  height: maxHeight,
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    children: [
+                      Positioned.fill(
+                        child: _HeroStaticBackground(
+                          data: data,
+                          heroHeight: maxHeight,
+                          dpr: dpr,
+                        ),
+                      ),
+                      _HeroTopIconsWithScroll(
+                        data: data,
+                        topInset: topInset,
+                        shrinkOffset: shrinkOffset,
+                        profileDisplayName: profileDisplayName,
+                        hasUnreadNotifications: hasUnreadNotifications,
+                      ),
+                      _HeroWelcomeWithScroll(
+                        data: data,
+                        topInset: topInset,
+                        shrinkOffset: shrinkOffset,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
             ),
           ),
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          height: radius + 2, // Slight extra height to hide any gap
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
+          _HeaderArrowLayer(radius: radius, shrinkOffset: shrinkOffset),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: radius + 2,
+            child: RepaintBoundary(
+              child: _HeaderWhiteCurtain(radius: radius),
             ),
           ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Scroll-driven arrow fade only; keeps [shrinkOffset] out of the heavy hero subtree.
+class _HeaderArrowLayer extends StatelessWidget {
+  const _HeaderArrowLayer({required this.radius, required this.shrinkOffset});
+
+  final double radius;
+  final double shrinkOffset;
+
+  @override
+  Widget build(BuildContext context) {
+    final arrowOpacity = (1.0 - (shrinkOffset / 30)).clamp(0.0, 1.0);
+    if (arrowOpacity <= 0) {
+      return const SizedBox.shrink();
+    }
+    return Positioned(
+      bottom: radius + 4,
+      left: 0,
+      right: 0,
+      child: RepaintBoundary(
+        // Scroll-driven alpha: [AnimatedOpacity] is for time-based tweens; a plain [Opacity]
+        // with an explicit value avoids scheduling extra implicit animations each frame.
+        child: Opacity(
+          opacity: arrowOpacity,
+          child: const Center(child: _AnimatedUpArrow(color: Colors.white)),
         ),
-      ],
+      ),
+    );
+  }
+}
+
+class _HeaderWhiteCurtain extends StatelessWidget {
+  const _HeaderWhiteCurtain({required this.radius});
+
+  final double radius;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
+      ),
     );
   }
 }
@@ -648,38 +1344,39 @@ class _AnimatedUpArrowState extends State<_AnimatedUpArrow>
   }
 }
 
-class _HeroSection extends StatelessWidget {
-  const _HeroSection({required this.data, required this.shrinkOffset});
+class _HeroStaticBackground extends StatelessWidget {
+  const _HeroStaticBackground({
+    required this.data,
+    required this.heroHeight,
+    required this.dpr,
+  });
 
   final ResponsivePageData data;
-  final double shrinkOffset;
+  final double heroHeight;
+  final double dpr;
 
   @override
   Widget build(BuildContext context) {
-    final heroHeight = data.sy(286).clamp(252.0, 298.0);
+    final wPx = (data.width * dpr).round();
+    final hPx = (heroHeight * dpr).round();
 
-    // Text remains white on scroll
-    final double textScrollProgress = (shrinkOffset / 100.0).clamp(0.0, 1.0);
-    const Color textColor = Colors.white;
-    final double shadowOpacity = (1.0 - textScrollProgress) * 0.16;
-
-    // Animation for top icons (Profile, Chat, Notifications)
-    // Starts hidden (opacity 0, translated Y upwards).
-    // Animates in from top (Y down to 0, opacity up to 1) when user scrolls.
-    final double iconScrollProgress = (shrinkOffset / 40.0).clamp(0.0, 1.0);
-    final double iconOffsetY = -20.0 * (1.0 - iconScrollProgress);
-
-    return Container(
-      height: heroHeight,
-      decoration: const BoxDecoration(
-        color: Color(0xFF4C8F70),
-        image: DecorationImage(
-          image: AssetImage('assets/images/home_owner_hero_bg.png'),
-          fit: BoxFit.cover,
-        ),
-      ),
+    return ColoredBox(
+      color: const Color(0xFFF0F5F3),
       child: Stack(
+        fit: StackFit.expand,
         children: [
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/hero.png',
+              width: data.width,
+              height: heroHeight,
+              fit: BoxFit.cover,
+              cacheWidth: wPx,
+              cacheHeight: hPx,
+              gaplessPlayback: true,
+            ),
+          ),
+          // Light scrim so white hero copy stays readable on varied photos.
           Positioned(
             top: data.sy(-8),
             left: 0,
@@ -692,165 +1389,174 @@ class _HeroSection extends StatelessWidget {
                   end: Alignment.bottomCenter,
                   stops: [0.1105, 1],
                   colors: [
-                    Color.fromRGBO(0, 0, 0, 0.5),
+                    Color.fromRGBO(0, 0, 0, 0.28),
                     Color.fromRGBO(0, 0, 0, 0),
                   ],
                 ),
               ),
             ),
           ),
-          Positioned(
-            left: data.sx(21).clamp(14.0, 24.0),
-            top: data.sy(30).clamp(20.0, 38.0),
-            child: Transform.translate(
-              offset: Offset(0, iconOffsetY),
-              child: Opacity(
-                opacity: iconScrollProgress,
-                child: StreamBuilder<DocumentSnapshot>(
-                  stream: FirebaseAuth.instance.currentUser != null
-                      ? FirebaseFirestore.instance
-                            .collection('users')
-                            .doc(FirebaseAuth.instance.currentUser!.uid)
-                            .snapshots()
-                      : null,
-                  builder: (context, snapshot) {
-                    String name = 'User';
-                    if (snapshot.hasData && snapshot.data!.exists) {
-                      final userData =
-                          snapshot.data!.data() as Map<String, dynamic>?;
-                      if (userData != null) {
-                        name =
-                            userData['fullName'] ??
-                            userData['name'] ??
-                            userData['firstName'] ??
-                            'User';
-                      }
-                    } else if (FirebaseAuth.instance.currentUser?.displayName !=
-                            null &&
-                        FirebaseAuth
-                            .instance
-                            .currentUser!
-                            .displayName!
-                            .isNotEmpty) {
-                      name = FirebaseAuth.instance.currentUser!.displayName!;
-                    }
-
-                    String initials = '';
-                    final parts = name.trim().split(RegExp(r'\s+'));
-                    if (parts.isNotEmpty) {
-                      initials += parts.first.isNotEmpty
-                          ? parts.first[0].toUpperCase()
-                          : '';
-                      if (parts.length > 1) {
-                        initials += parts.last.isNotEmpty
-                            ? parts.last[0].toUpperCase()
-                            : '';
-                      }
-                    }
-                    if (initials.isEmpty) initials = 'U';
-
-                    return InkWell(
-                      onTap: () {
-                        final shell =
-                            tryReadHomeOwnerDashboardShellHost(context);
-                        if (shell != null) {
-                          shell.selectHomeOwnerMainTab(3);
-                        } else {
-                          Navigator.of(context).pushNamed(
-                            AppRouter.homeOwnerProfile,
-                          );
-                        }
-                      },
-                      borderRadius: BorderRadius.circular(data.sr(20)),
-                      child: Container(
-                        width: data.sr(40).clamp(36.0, 44.0),
-                        height: data.sr(40).clamp(36.0, 44.0),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFF4B8F6F),
-                          shape: BoxShape.circle,
-                          boxShadow: [
-                            BoxShadow(
-                              color: Color(0x1A000000),
-                              blurRadius: 8,
-                              offset: Offset(0, 4),
-                            ),
-                          ],
-                        ),
-                        alignment: Alignment.center,
-                        child: Text(
-                          initials,
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontWeight: FontWeight.w500,
-                            fontSize: data.sp(16).clamp(14.0, 18.0),
-                          ),
-                        ),
-                      ),
-                    );
-                  },
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            right: data.sx(12),
-            top: data.sy(30).clamp(20.0, 38.0),
-            height: data.sy(49).clamp(42.0, 49.0),
-            child: Transform.translate(
-              offset: Offset(0, iconOffsetY),
-              child: Opacity(
-                opacity: iconScrollProgress,
-                child: _HeaderIcons(data: data),
-              ),
-            ),
-          ),
-          Positioned(
-            left: data.sx(21).clamp(14.0, 24.0),
-            right: data.sx(32).clamp(20.0, 36.0),
-            top: data.sy(85).clamp(70.0, 95.0),
-            child: StreamBuilder<DocumentSnapshot>(
-              stream: FirebaseAuth.instance.currentUser != null
-                  ? FirebaseFirestore.instance
-                        .collection('users')
-                        .doc(FirebaseAuth.instance.currentUser!.uid)
-                        .snapshots()
-                  : null,
-              builder: (context, snapshot) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Visibility(
-                      visible: _kHeroWelcomeSequenceVisible,
-                      maintainState: true,
-                      maintainAnimation: true,
-                      child: FittedBox(
-                        fit: BoxFit.scaleDown,
-                        alignment: Alignment.centerLeft,
-                        child: _AnimatedWelcomeSequence(
-                          style: TextStyle(
-                            color: textColor,
-                            fontFamily: 'Poppins',
-                            fontWeight: FontWeight.bold,
-                            fontSize: data.sp(22).clamp(18.0, 24.0),
-                            shadows: [
-                              Shadow(
-                                color:
-                                    Color.fromRGBO(0, 0, 0, shadowOpacity),
-                                blurRadius: 10,
-                                offset: const Offset(0, 4),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
         ],
+      ),
+    );
+  }
+}
+
+/// Only the icon row that depends on [shrinkOffset] (offset + opacity).
+class _HeroTopIconsWithScroll extends StatelessWidget {
+  const _HeroTopIconsWithScroll({
+    required this.data,
+    required this.topInset,
+    required this.shrinkOffset,
+    required this.profileDisplayName,
+    required this.hasUnreadNotifications,
+  });
+
+  final ResponsivePageData data;
+  final double topInset;
+  final double shrinkOffset;
+  final String profileDisplayName;
+  final bool hasUnreadNotifications;
+
+  @override
+  Widget build(BuildContext context) {
+    final isIOS = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    // Android: sit just under the status bar. iOS: clear status bar + island area.
+    final topLeadGap = isIOS ? 10.0 : 4.0;
+    final top = topInset + topLeadGap;
+
+    final double iconScrollProgress = (shrinkOffset / 40.0).clamp(0.0, 1.0);
+    // Upward nudge on scroll was pulling the row into the status bar (esp. on iOS).
+    final parallax = isIOS ? 0.0 : 20.0;
+    final double iconOffsetY = -parallax * (1.0 - iconScrollProgress);
+
+    return Positioned(
+      left: data.sx(21).clamp(14.0, 24.0),
+      right: data.sx(12),
+      top: top,
+      child: Transform.translate(
+        offset: Offset(0, iconOffsetY),
+        // Scroll-driven; see note on [_HeaderArrowLayer] re: Opacity vs AnimatedOpacity.
+        child: Opacity(
+          // At rest (top of list): full opacity. Fades as the header compresses.
+          opacity: 1.0 - iconScrollProgress,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              _ProfileInitialChip(
+                data: data,
+                displayName: profileDisplayName,
+                onOpenProfile: () {
+                  final shell = tryReadHomeOwnerDashboardShellHost(context);
+                  if (shell != null) {
+                    shell.selectHomeOwnerMainTab(3);
+                  } else {
+                    Navigator.of(context).pushNamed(AppRouter.homeOwnerProfile);
+                  }
+                },
+              ),
+              const Spacer(),
+              _HeaderIcons(
+                data: data,
+                hasUnreadNotifications: hasUnreadNotifications,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _ProfileInitialChip extends StatelessWidget {
+  const _ProfileInitialChip({
+    required this.data,
+    required this.displayName,
+    required this.onOpenProfile,
+  });
+
+  final ResponsivePageData data;
+  final String displayName;
+  final VoidCallback onOpenProfile;
+
+  @override
+  Widget build(BuildContext context) {
+    final initials = _initialsForProfileName(displayName);
+    return InkWell(
+      onTap: onOpenProfile,
+      borderRadius: BorderRadius.circular(data.sr(20)),
+      child: Container(
+        width: data.sr(40).clamp(36.0, 44.0),
+        height: data.sr(40).clamp(36.0, 44.0),
+        decoration: const BoxDecoration(
+          color: Color(0xFF4B8F6F),
+          shape: BoxShape.circle,
+          boxShadow: [
+            BoxShadow(
+              color: Color(0x1A000000),
+              blurRadius: 8,
+              offset: Offset(0, 4),
+            ),
+          ],
+        ),
+        alignment: Alignment.center,
+        child: Text(
+          initials,
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w500,
+            fontSize: data.sp(16).clamp(14.0, 18.0),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroWelcomeWithScroll extends StatelessWidget {
+  const _HeroWelcomeWithScroll({
+    required this.data,
+    required this.topInset,
+    required this.shrinkOffset,
+  });
+
+  final ResponsivePageData data;
+  final double topInset;
+  final double shrinkOffset;
+
+  @override
+  Widget build(BuildContext context) {
+    const Color textColor = Colors.white;
+    final double textScrollProgress = (shrinkOffset / 100.0).clamp(0.0, 1.0);
+    final double shadowOpacity = (1.0 - textScrollProgress) * 0.16;
+
+    return Positioned(
+      left: data.sx(21).clamp(14.0, 24.0),
+      right: data.sx(32).clamp(20.0, 36.0),
+      top: topInset + data.sy(85).clamp(70.0, 95.0),
+      child: RepaintBoundary(
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            'Trending designs of 2026.',
+            maxLines: 2,
+            softWrap: true,
+            style: TextStyle(
+              color: textColor,
+              fontFamily: 'Poppins',
+              fontWeight: FontWeight.bold,
+              fontSize: data.sp(22).clamp(18.0, 24.0),
+              shadows: [
+                Shadow(
+                  color: Color.fromRGBO(0, 0, 0, shadowOpacity),
+                  blurRadius: 10,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+          ),
+        ),
       ),
     );
   }
@@ -876,217 +1582,66 @@ class _QuickTabsState extends State<_QuickTabs> {
     final rowGap = data.sy(12).clamp(10.0, 16.0);
     final tabsData = HomeOwnerCategoryMap.mainCategories;
 
-    Widget chip(int index) {
-      final item = tabsData[index];
-      return Expanded(
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: _TabChip(
-            data: data,
-            categoryId: item.id,
-            label: item.label,
-            svgAsset: item.svgAsset ?? '',
-            pngAsset: item.pngAsset,
-            preserveSvgColors: item.preserveSvgColors,
-            tabIconScale: item.tabIconScale,
-            selected: _selectedIndex == index,
-            onTap: () async {
-              setState(() => _selectedIndex = index);
-              await widget.onChanged(_selectedIndex);
-              if (!mounted) return;
-              setState(() => _selectedIndex = null);
-            },
-          ),
-        ),
-      );
-    }
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.maxWidth;
+        final cellSide = (maxW - 2 * tabGap) / 3;
 
-    return Column(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            chip(0),
-            SizedBox(width: tabGap),
-            chip(1),
-            SizedBox(width: tabGap),
-            chip(2),
-          ],
-        ),
-        SizedBox(height: rowGap),
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            chip(3),
-            SizedBox(width: tabGap),
-            chip(4),
-            SizedBox(width: tabGap),
-            chip(5),
-          ],
-        ),
-      ],
-    );
-  }
-}
-
-class _AnimatedWelcomeSequence extends StatefulWidget {
-  const _AnimatedWelcomeSequence({required this.style});
-
-  final TextStyle style;
-
-  @override
-  State<_AnimatedWelcomeSequence> createState() =>
-      _AnimatedWelcomeSequenceState();
-}
-
-class _AnimatedWelcomeSequenceState extends State<_AnimatedWelcomeSequence>
-    with TickerProviderStateMixin {
-  late final AnimationController _waveController;
-  late final Animation<double> _waveAnimation;
-
-  int _textIndex = -1; // -1 means "Welcome.", 0, 1, 2 for repeating text
-  int _visibleChars = 0;
-  Timer? _typingTimer;
-
-  final List<String> _sequenceTexts = [
-    "Trending designs of 2026.",
-    "Give soul to your dream.",
-    "Get smarter, Get estimates",
-  ];
-
-  @override
-  void initState() {
-    super.initState();
-
-    _waveController = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 300),
-    );
-    // 0.0 to 0.4 represents a wave rotation
-    _waveAnimation = Tween<double>(begin: 0.0, end: 0.4).animate(
-      CurvedAnimation(parent: _waveController, curve: Curves.easeInOut),
-    );
-
-    _startSequence();
-  }
-
-  void _typeText(String text, VoidCallback onComplete) {
-    _typingTimer?.cancel();
-    setState(() => _visibleChars = 0);
-    _typingTimer = Timer.periodic(const Duration(milliseconds: 120), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_visibleChars >= text.length) {
-        timer.cancel();
-        onComplete();
-        return;
-      }
-      setState(() {
-        _visibleChars++;
-      });
-    });
-  }
-
-  void _eraseText(VoidCallback onComplete) {
-    _typingTimer?.cancel();
-    _typingTimer = Timer.periodic(const Duration(milliseconds: 40), (timer) {
-      if (!mounted) {
-        timer.cancel();
-        return;
-      }
-      if (_visibleChars <= 0) {
-        timer.cancel();
-        onComplete();
-        return;
-      }
-      setState(() {
-        _visibleChars--;
-      });
-    });
-  }
-
-  void _startSequence() {
-    if (!mounted) return;
-
-    setState(() => _textIndex = -1);
-    _typeText("Welcome.", () async {
-      if (!mounted) return;
-
-      // Wave two times
-      for (int i = 0; i < 2; i++) {
-        if (!mounted) return;
-        await _waveController.forward();
-        if (!mounted) return;
-        await _waveController.reverse();
-      }
-
-      // Small pause after welcome
-      await Future.delayed(const Duration(milliseconds: 800));
-
-      if (!mounted) return;
-
-      _eraseText(() {
-        if (!mounted) return;
-        _nextSequence();
-      });
-    });
-  }
-
-  void _nextSequence() {
-    setState(() {
-      _textIndex = (_textIndex + 1) % _sequenceTexts.length;
-    });
-    final text = _sequenceTexts[_textIndex];
-
-    _typeText(text, () async {
-      if (!mounted) return;
-      // Pause to read the text
-      await Future.delayed(const Duration(seconds: 3));
-      if (!mounted) return;
-
-      _eraseText(() {
-        if (!mounted) return;
-        _nextSequence();
-      });
-    });
-  }
-
-  @override
-  void dispose() {
-    _typingTimer?.cancel();
-    _waveController.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final fullText = _textIndex == -1 ? "Welcome." : _sequenceTexts[_textIndex];
-    final safeChars = _visibleChars.clamp(0, fullText.length).toInt();
-    final visibleText = fullText.substring(0, safeChars);
-
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Text(visibleText, style: widget.style),
-        if (_textIndex == -1 && _visibleChars >= fullText.length)
-          AnimatedBuilder(
-            animation: _waveAnimation,
-            builder: (context, child) {
-              return Transform.rotate(
-                angle: _waveAnimation.value,
-                alignment: Alignment.bottomRight,
-                child: child,
-              );
-            },
-            child: Padding(
-              padding: const EdgeInsets.only(left: 6.0),
-              child: Text('👋🏻', style: widget.style),
+        Widget chip(int index) {
+          final item = tabsData[index];
+          return Expanded(
+            child: RepaintBoundary(
+              child: AspectRatio(
+                aspectRatio: 1,
+                child: _TabChip(
+                data: data,
+                cellSide: cellSide,
+                categoryId: item.id,
+                label: item.label,
+                svgAsset: item.svgAsset ?? '',
+                pngAsset: item.pngAsset,
+                preserveSvgColors: item.preserveSvgColors,
+                tabIconScale: item.tabIconScale,
+                selected: _selectedIndex == index,
+                onTap: () async {
+                  setState(() => _selectedIndex = index);
+                  await widget.onChanged(_selectedIndex);
+                  if (!mounted) return;
+                  setState(() => _selectedIndex = null);
+                },
+              ),
             ),
           ),
-      ],
+        );
+        }
+
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                chip(0),
+                SizedBox(width: tabGap),
+                chip(1),
+                SizedBox(width: tabGap),
+                chip(2),
+              ],
+            ),
+            SizedBox(height: rowGap),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                chip(3),
+                SizedBox(width: tabGap),
+                chip(4),
+                SizedBox(width: tabGap),
+                chip(5),
+              ],
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -1097,9 +1652,9 @@ Widget _tabChipSvg({
   required bool preserveSvgColors,
 }) {
   if (preserveSvgColors) {
-    return SvgPicture.asset(svgAsset, fit: BoxFit.contain);
+    return EmbeddedSvgPicture.asset(svgAsset, fit: BoxFit.contain);
   }
-  return SvgPicture.asset(
+  return EmbeddedSvgPicture.asset(
     svgAsset,
     fit: BoxFit.contain,
     colorFilter: ColorFilter.mode(
@@ -1118,6 +1673,7 @@ const double _kDoorsGateTabIconVerticalStretch = 1.16;
 class _TabChip extends StatelessWidget {
   const _TabChip({
     required this.data,
+    required this.cellSide,
     required this.categoryId,
     required this.label,
     required this.svgAsset,
@@ -1129,6 +1685,9 @@ class _TabChip extends StatelessWidget {
   });
 
   final ResponsivePageData data;
+
+  /// From one [LayoutBuilder] on the quick-tab grid (square cell side length).
+  final double cellSide;
   final String categoryId;
   final String label;
   final String svgAsset;
@@ -1140,185 +1699,184 @@ class _TabChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final dim = constraints.biggest.shortestSide;
-        // Vertical budget slightly smaller than the tile so icon+gap+label never
-        // exceed the inner box (border / rounding / subpixel layout ≈ 2px).
-        final v = dim - 2;
-        final radius = (dim * 0.14).clamp(12.0, 22.0);
-        final baseIconSide = (dim * 0.64).clamp(48.0, 96.0);
-        // Same icon slot for every tile so rows line up; must be >= largest tabIconScale.
-        const maxTabIconScale = 1.22;
-        final labelGap = (dim * 0.028).clamp(2.0, 5.0);
-        final minLabelSlot = (dim * 0.28).clamp(36.0, 56.0);
-        var iconSlotSize = (baseIconSide * maxTabIconScale).clamp(52.0, 118.0);
-        final maxIconSlot = v - labelGap - minLabelSlot;
-        if (iconSlotSize > maxIconSlot) {
-          iconSlotSize = maxIconSlot.clamp(48.0, 118.0);
-        }
-        final labelSlotHeight = v - iconSlotSize - labelGap;
-        final iconDrawSize = (baseIconSide * tabIconScale).clamp(48.0, 118.0);
-        final iconInnerSize = min(iconDrawSize, iconSlotSize);
-        final fontSize = (dim * 0.118).clamp(10.0, 16.0);
-        final ceilingsPaintBoost =
-            categoryId == 'ceilings' ? _kCeilingsTabIconPaintBoost : 1.0;
-        final doorsGateStretchY =
-            categoryId == 'doors_gate' ? _kDoorsGateTabIconVerticalStretch : 1.0;
-        Widget tabIconGraphic() {
-          final raw = pngAsset != null
-              ? Image.asset(
-                  pngAsset!,
-                  fit: BoxFit.contain,
-                  color: preserveSvgColors
-                      ? null
-                      : (selected
-                          ? Colors.white
-                          : const Color(0xFF4B8F6F)),
-                  colorBlendMode: BlendMode.srcIn,
-                  errorBuilder: (context, error, stackTrace) {
-                    return _tabChipSvg(
-                      svgAsset: svgAsset,
-                      selected: selected,
-                      preserveSvgColors: preserveSvgColors,
-                    );
-                  },
-                )
-              : _tabChipSvg(
+    final dim = cellSide;
+    // Vertical budget slightly smaller than the tile so icon+gap+label never
+    // exceed the inner box (border / rounding / subpixel layout ≈ 2px).
+    final v = dim - 2;
+    final radius = (dim * 0.14).clamp(12.0, 22.0);
+    final baseIconSide = (dim * 0.64).clamp(48.0, 96.0);
+    // Same icon slot for every tile so rows line up; must be >= largest tabIconScale.
+    const maxTabIconScale = 1.22;
+    final labelGap = (dim * 0.028).clamp(2.0, 5.0);
+    final minLabelSlot = (dim * 0.28).clamp(36.0, 56.0);
+    var iconSlotSize = (baseIconSide * maxTabIconScale).clamp(52.0, 118.0);
+    final maxIconSlot = v - labelGap - minLabelSlot;
+    if (iconSlotSize > maxIconSlot) {
+      iconSlotSize = maxIconSlot.clamp(48.0, 118.0);
+    }
+    final labelSlotHeight = v - iconSlotSize - labelGap;
+    final iconDrawSize = (baseIconSide * tabIconScale).clamp(48.0, 118.0);
+    final iconInnerSize = min(iconDrawSize, iconSlotSize);
+    final fontSize = (dim * 0.118).clamp(10.0, 16.0);
+    final ceilingsPaintBoost = categoryId == 'ceilings'
+        ? _kCeilingsTabIconPaintBoost
+        : 1.0;
+    final doorsGateStretchY = categoryId == 'doors_gate'
+        ? _kDoorsGateTabIconVerticalStretch
+        : 1.0;
+    final dpr = MediaQuery.of(context).devicePixelRatio;
+    final iconPx = (iconInnerSize * dpr).round().clamp(64, 768);
+    Widget tabIconGraphic() {
+      final raw = pngAsset != null
+          ? Image.asset(
+              pngAsset!,
+              fit: BoxFit.contain,
+              filterQuality: FilterQuality.medium,
+              cacheWidth: iconPx,
+              cacheHeight: iconPx,
+              color: preserveSvgColors
+                  ? null
+                  : (selected ? Colors.white : const Color(0xFF4B8F6F)),
+              colorBlendMode: BlendMode.srcIn,
+              errorBuilder: (context, error, stackTrace) {
+                return _tabChipSvg(
                   svgAsset: svgAsset,
                   selected: selected,
                   preserveSvgColors: preserveSvgColors,
                 );
-          if (doorsGateStretchY == 1.0) return raw;
-          return Transform(
-            alignment: Alignment.center,
-            transform: Matrix4.diagonal3Values(1.0, doorsGateStretchY, 1.0),
-            child: raw,
-          );
-        }
+              },
+            )
+          : _tabChipSvg(
+              svgAsset: svgAsset,
+              selected: selected,
+              preserveSvgColors: preserveSvgColors,
+            );
+      if (doorsGateStretchY == 1.0) return raw;
+      return Transform(
+        alignment: Alignment.center,
+        transform: Matrix4.diagonal3Values(1.0, doorsGateStretchY, 1.0),
+        child: raw,
+      );
+    }
 
-        final iconStack = SizedBox(
-          width: iconInnerSize,
-          height: iconInnerSize,
-          child: Stack(
-            clipBehavior:
-                categoryId == 'doors_gate' ? Clip.hardEdge : Clip.none,
-            alignment: Alignment.center,
-            children: [
-              Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: EdgeInsets.only(bottom: iconInnerSize * 0.04),
-                  child: IgnorePointer(
-                    child: Container(
-                      width: iconInnerSize * 0.32,
-                      height: (iconInnerSize * 0.028).clamp(2.0, 4.0),
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(999),
-                        gradient: const RadialGradient(
-                          center: Alignment(0, -0.5),
-                          radius: 1.15,
-                          colors: [
-                            Color(0x12000000),
-                            Color(0x00000000),
-                          ],
-                        ),
-                      ),
+    final iconStack = SizedBox(
+      width: iconInnerSize,
+      height: iconInnerSize,
+      child: Stack(
+        clipBehavior: categoryId == 'doors_gate' ? Clip.hardEdge : Clip.none,
+        alignment: Alignment.center,
+        children: [
+          Align(
+            alignment: Alignment.bottomCenter,
+            child: Padding(
+              padding: EdgeInsets.only(bottom: iconInnerSize * 0.04),
+              child: IgnorePointer(
+                child: Container(
+                  width: iconInnerSize * 0.32,
+                  height: (iconInnerSize * 0.028).clamp(2.0, 4.0),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(999),
+                    gradient: const RadialGradient(
+                      center: Alignment(0, -0.5),
+                      radius: 1.15,
+                      colors: [Color(0x12000000), Color(0x00000000)],
                     ),
                   ),
                 ),
               ),
-              Center(child: tabIconGraphic()),
+            ),
+          ),
+          Center(child: tabIconGraphic()),
+        ],
+      ),
+    );
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(radius),
+        child: Container(
+          width: dim,
+          height: dim,
+          decoration: BoxDecoration(
+            color: selected ? null : const Color(0xFFF0F5F3),
+            gradient: selected ? AppColors.primaryGrGradient : null,
+            borderRadius: BorderRadius.circular(radius),
+            border: selected
+                ? null
+                : Border.all(color: const Color(0xFFE0E3E1)),
+            boxShadow: [
+              if (!selected)
+                const BoxShadow(
+                  color: Color(0x14000000),
+                  blurRadius: 5,
+                  offset: Offset(0, 3),
+                ),
+              if (selected)
+                BoxShadow(
+                  color: AppColors.primaryGrStart.withValues(alpha: 0.28),
+                  blurRadius: 6,
+                  offset: const Offset(0, 4),
+                ),
             ],
           ),
-        );
-        return Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(radius),
-            child: Container(
-              width: dim,
-              height: dim,
-              decoration: BoxDecoration(
-                color: selected ? null : const Color(0xFFF0F5F3),
-                gradient: selected ? AppColors.primaryGrGradient : null,
-                borderRadius: BorderRadius.circular(radius),
-                border: selected ? null : Border.all(color: const Color(0xFFE0E3E1)),
-                boxShadow: [
-                  if (!selected)
-                    const BoxShadow(
-                      color: Color(0x14000000),
-                      blurRadius: 10,
-                      offset: Offset(0, 4),
-                    ),
-                  if (selected)
-                    BoxShadow(
-                      color: AppColors.primaryGrStart.withValues(alpha: 0.3),
-                      blurRadius: 12,
-                      offset: const Offset(0, 6),
-                    ),
-                ],
-              ),
-              child: Align(
-                alignment: Alignment.topCenter,
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                  SizedBox(
-                    width: dim,
-                    height: iconSlotSize,
-                    child: ClipRect(
-                      child: Center(
-                        child: ceilingsPaintBoost != 1.0
-                            ? Transform.scale(
-                                scale: ceilingsPaintBoost,
-                                alignment: Alignment.center,
-                                child: iconStack,
-                              )
-                            : iconStack,
-                      ),
+          child: Align(
+            alignment: Alignment.topCenter,
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(
+                  width: dim,
+                  height: iconSlotSize,
+                  child: ClipRect(
+                    child: Center(
+                      child: ceilingsPaintBoost != 1.0
+                          ? Transform.scale(
+                              scale: ceilingsPaintBoost,
+                              alignment: Alignment.center,
+                              child: iconStack,
+                            )
+                          : iconStack,
                     ),
                   ),
-                  SizedBox(height: labelGap),
-                  SizedBox(
-                    height: labelSlotHeight,
-                    width: dim,
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: dim * 0.03),
-                      child: ClipRect(
-                        child: Align(
-                          alignment: Alignment.center,
-                          child: Text(
-                            label,
-                            maxLines: 3,
-                            softWrap: true,
-                            textAlign: TextAlign.center,
-                            overflow: TextOverflow.ellipsis,
-                            textHeightBehavior: const TextHeightBehavior(
-                              applyHeightToLastDescent: false,
-                            ),
-                            style: TextStyle(
-                              color: selected
-                                  ? Colors.white
-                                  : const Color(0xFF202020),
-                              fontSize: fontSize,
-                              fontWeight: FontWeight.w400,
-                              height: 1.06,
-                            ),
+                ),
+                SizedBox(height: labelGap),
+                SizedBox(
+                  height: labelSlotHeight,
+                  width: dim,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: dim * 0.03),
+                    child: ClipRect(
+                      child: Align(
+                        alignment: Alignment.center,
+                        child: Text(
+                          label,
+                          maxLines: 3,
+                          softWrap: true,
+                          textAlign: TextAlign.center,
+                          overflow: TextOverflow.ellipsis,
+                          textHeightBehavior: const TextHeightBehavior(
+                            applyHeightToLastDescent: false,
+                          ),
+                          style: TextStyle(
+                            color: selected
+                                ? Colors.white
+                                : const Color(0xFF202020),
+                            fontSize: fontSize,
+                            fontWeight: FontWeight.w400,
+                            height: 1.06,
                           ),
                         ),
                       ),
                     ),
                   ),
-                ],
                 ),
-              ),
+              ],
             ),
           ),
-        );
-      },
+        ),
+      ),
     );
   }
 }
@@ -1328,18 +1886,24 @@ class _EstimatorCard extends StatefulWidget {
     required this.data,
     required this.isTablet,
     required this.galleryButtonHorizontalPadding,
+    required this.homeListIsScrolling,
   });
 
   final ResponsivePageData data;
   final bool isTablet;
+
   /// Keeps “Inspiration Gallery” inset while the image carousel is edge-to-edge.
   final double galleryButtonHorizontalPadding;
+
+  /// When true, pauses the carousel auto-advance [Timer] (home list is scrolling).
+  final ValueNotifier<bool> homeListIsScrolling;
 
   @override
   State<_EstimatorCard> createState() => _EstimatorCardState();
 }
 
-class _EstimatorCardState extends State<_EstimatorCard> {
+class _EstimatorCardState extends State<_EstimatorCard>
+    with WidgetsBindingObserver {
   static const _virtualItemCount = 1000000;
   static const _fallbackSlides = [
     'assets/images/home_owner_estimate_slide_a.png',
@@ -1369,9 +1933,20 @@ class _EstimatorCardState extends State<_EstimatorCard> {
   List<String> _slides = const [];
   bool _loadedFromGallery = false;
 
+  void _onHomeListScrollActivity() {
+    if (!mounted) return;
+    if (widget.homeListIsScrolling.value) {
+      _timer?.cancel();
+    } else {
+      _configureAutoSlide();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    widget.homeListIsScrolling.addListener(_onHomeListScrollActivity);
     _slides = List<String>.from(_fallbackSlides)..shuffle(_random);
     final midpoint = _virtualItemCount ~/ 2;
     _currentIndex = midpoint - (midpoint % _slides.length);
@@ -1381,6 +1956,17 @@ class _EstimatorCardState extends State<_EstimatorCard> {
     );
     _configureAutoSlide();
     _loadRandomGallerySlides();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused ||
+        state == AppLifecycleState.inactive ||
+        state == AppLifecycleState.hidden) {
+      _timer?.cancel();
+    } else if (state == AppLifecycleState.resumed) {
+      _configureAutoSlide();
+    }
   }
 
   Future<void> _loadRandomGallerySlides() async {
@@ -1430,6 +2016,10 @@ class _EstimatorCardState extends State<_EstimatorCard> {
   @override
   void didUpdateWidget(covariant _EstimatorCard oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.homeListIsScrolling != widget.homeListIsScrolling) {
+      oldWidget.homeListIsScrolling.removeListener(_onHomeListScrollActivity);
+      widget.homeListIsScrolling.addListener(_onHomeListScrollActivity);
+    }
     if (oldWidget.isTablet != widget.isTablet) {
       _pageController.dispose();
       _pageController = PageController(
@@ -1442,6 +2032,14 @@ class _EstimatorCardState extends State<_EstimatorCard> {
   void _configureAutoSlide() {
     _timer?.cancel();
     if (_slides.isEmpty) return;
+    if (widget.homeListIsScrolling.value) return;
+    final life = WidgetsBinding.instance.lifecycleState;
+    if (life == AppLifecycleState.paused ||
+        life == AppLifecycleState.inactive ||
+        life == AppLifecycleState.hidden ||
+        life == AppLifecycleState.detached) {
+      return;
+    }
 
     _timer = Timer.periodic(const Duration(seconds: 8), (_) {
       if (_pageController.hasClients) {
@@ -1457,6 +2055,8 @@ class _EstimatorCardState extends State<_EstimatorCard> {
 
   @override
   void dispose() {
+    widget.homeListIsScrolling.removeListener(_onHomeListScrollActivity);
+    WidgetsBinding.instance.removeObserver(this);
     _timer?.cancel();
     _pageController.dispose();
     super.dispose();
@@ -1471,7 +2071,11 @@ class _EstimatorCardState extends State<_EstimatorCard> {
         : (data.width * 0.62).clamp(232.0, 300.0);
     final gapBelowCarousel = data.sy(12);
     final buttonH = data.sy(40).clamp(36.0, 44.0);
-    final totalH = carouselH + gapBelowCarousel + buttonH;
+    final paddingBelowGalleryButton = data.sy(16).clamp(12.0, 22.0);
+    final totalH =
+        carouselH + gapBelowCarousel + buttonH + paddingBelowGalleryButton;
+    final cardW = (data.width - 2 * widget.galleryButtonHorizontalPadding)
+        .clamp(1.0, double.infinity);
     return Container(
       height: totalH,
       color: Colors.transparent,
@@ -1481,49 +2085,37 @@ class _EstimatorCardState extends State<_EstimatorCard> {
             padding: EdgeInsets.symmetric(
               horizontal: widget.galleryButtonHorizontalPadding,
             ),
-            child: SizedBox(
-              height: carouselH,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
+            child: RepaintBoundary(
+              child: SizedBox(
+                height: carouselH,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
                   PageView.builder(
                     controller: _pageController,
-                    physics: const BouncingScrollPhysics(),
+                    // Match parent [CustomScrollView] physics: bouncing here fights
+                    // vertical drags and causes jank.
+                    physics: const ClampingScrollPhysics(),
                     onPageChanged: (index) {
-                      setState(() => _currentIndex = index);
+                      _currentIndex = index;
                       _configureAutoSlide();
                     },
                     itemCount: _virtualItemCount,
+                    // Avoid [AnimatedBuilder] on every page: it listened to the controller
+                    // and rebuilt neighbors each frame (expensive during scroll / timer ticks).
                     itemBuilder: (context, index) {
-                      return AnimatedBuilder(
-                        animation: _pageController,
-                        builder: (context, child) {
-                          double distance = (_currentIndex - index)
-                              .abs()
-                              .toDouble();
-                          if (_pageController.hasClients &&
-                              _pageController.position.hasContentDimensions) {
-                            final page = _pageController.page ??
-                                _currentIndex.toDouble();
-                            distance = (page - index).abs();
-                          }
-                          final isFocused = distance < 0.45;
-                          final scale =
-                              (1 - (distance * 0.12)).clamp(0.86, 1.0);
-                          final opacity = isFocused ? 1.0 : 0.42;
-                          return Transform.scale(
-                            scale: scale,
-                            child: Opacity(opacity: opacity, child: child),
-                          );
-                        },
+                      return RepaintBoundary(
                         child: _buildCarouselCard(
                           data,
                           _slides[index % _slides.length],
+                          cardWidth: cardW,
+                          cardHeight: carouselH,
                         ),
                       );
                     },
                   ),
                 ],
+                ),
               ),
             ),
           ),
@@ -1534,17 +2126,24 @@ class _EstimatorCardState extends State<_EstimatorCard> {
             ),
             child: _buildCalculateButton(context, data),
           ),
+          SizedBox(height: paddingBelowGalleryButton),
         ],
       ),
     );
   }
 
-  Widget _buildCarouselCard(ResponsivePageData data, String imageAsset) {
+  Widget _buildCarouselCard(
+    ResponsivePageData data,
+    String imageAsset, {
+    required double cardWidth,
+    required double cardHeight,
+  }) {
     return _CarouselCardItem(
       data: data,
       imageAsset: imageAsset,
       isNetwork: _loadedFromGallery,
-      fallbackSlides: _fallbackSlides,
+      cardWidth: cardWidth,
+      cardHeight: cardHeight,
     );
   }
 
@@ -1559,11 +2158,12 @@ class _EstimatorCardState extends State<_EstimatorCard> {
         decoration: BoxDecoration(
           gradient: AppColors.primaryGrGradient,
           borderRadius: BorderRadius.circular(data.sr(10)),
+          // Tight shadow (low blur) — large blurs are costly on mid-range GPUs at mount.
           boxShadow: [
             BoxShadow(
-              color: AppColors.primaryGrStart.withValues(alpha: 0.3),
-              blurRadius: 12,
-              offset: const Offset(0, 6),
+              color: AppColors.primaryGrStart.withValues(alpha: 0.28),
+              blurRadius: 6,
+              offset: const Offset(0, 3),
             ),
           ],
         ),
@@ -1573,7 +2173,7 @@ class _EstimatorCardState extends State<_EstimatorCard> {
             SizedBox(
               width: data.sr(20).clamp(18.0, 22.0),
               height: data.sr(20).clamp(18.0, 22.0),
-              child: SvgPicture.asset(
+              child: EmbeddedSvgPicture.asset(
                 'assets/images/inspiration_gallery_button_icon.svg',
                 fit: BoxFit.contain,
                 alignment: Alignment.center,
@@ -1596,249 +2196,87 @@ class _EstimatorCardState extends State<_EstimatorCard> {
   }
 }
 
-class _CarouselCardItem extends StatefulWidget {
+class _CarouselCardItem extends StatelessWidget {
   const _CarouselCardItem({
     required this.data,
     required this.imageAsset,
     required this.isNetwork,
-    required this.fallbackSlides,
+    required this.cardWidth,
+    required this.cardHeight,
   });
 
   final ResponsivePageData data;
   final String imageAsset;
   final bool isNetwork;
-  final List<String> fallbackSlides;
+  final double cardWidth;
+  final double cardHeight;
 
-  @override
-  State<_CarouselCardItem> createState() => _CarouselCardItemState();
-}
-
-class _CarouselCardItemState extends State<_CarouselCardItem>
-    with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
+  static const _loadPlaceholder = ColoredBox(
+    color: Color(0xFFF2F4F3),
+  );
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-    final data = widget.data;
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final wPx = (cardWidth * dpr).round().clamp(400, 2048);
+    final hPx = (cardHeight * dpr).round().clamp(300, 2048);
 
     return Container(
       margin: EdgeInsets.zero,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(data.sr(20)),
         border: Border.all(color: const Color(0x220F172A), width: 1),
+        // Border carries most of the edge definition; keep shadow minimal for scroll performance.
         boxShadow: const [
           BoxShadow(
-            color: Color(0x22000000),
-            blurRadius: 14,
-            offset: Offset(0, 8),
+            color: Color(0x18000000),
+            blurRadius: 6,
+            offset: Offset(0, 3),
           ),
         ],
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(data.sr(20)),
-        child: widget.isNetwork
+        clipBehavior: Clip.hardEdge,
+        child: isNetwork
             ? FirestoreImage(
-                uri: widget.imageAsset,
+                uri: imageAsset,
                 fit: BoxFit.cover,
-                placeholder: Container(
-                  color: const Color(0xFFF2F4F3),
-                  child: const Center(
-                    child: CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        Color(0xFF4B8F6F),
-                      ),
-                    ),
-                  ),
-                ),
+                width: cardWidth,
+                height: cardHeight,
+                fadeInDuration: Duration.zero,
+                progressPlaceholder: _loadPlaceholder,
+                placeholder: _loadPlaceholder,
               )
-            : Image.asset(widget.imageAsset, fit: BoxFit.cover),
+            : Image.asset(
+                imageAsset,
+                fit: BoxFit.cover,
+                filterQuality: FilterQuality.medium,
+                cacheWidth: wPx,
+                cacheHeight: hPx,
+                gaplessPlayback: true,
+              ),
       ),
     );
   }
 }
 
-class _HomeSavedEstimatesSection extends StatelessWidget {
-  const _HomeSavedEstimatesSection({required this.data});
-
-  final ResponsivePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
-      builder: (context, authSnap) {
-        final uid = authSnap.data?.uid;
-        if (uid == null) {
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Text(
-                    'My Estimates',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: data.sp(18).clamp(14.0, 18.0),
-                      color: const Color(0xFF101010),
-                    ),
-                  ),
-                ],
-              ),
-              SizedBox(height: data.sy(8)),
-              Text(
-                'Sign in to see your saved estimates here.',
-                style: TextStyle(
-                  fontWeight: FontWeight.w400,
-                  fontSize: data.sp(12).clamp(11.0, 12.0),
-                  color: const Color(0xFF6B6B6B),
-                ),
-              ),
-            ],
-          );
-        }
-
-        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: FirebaseFirestore.instance
-              .collection('saved_estimates')
-              .where('userId', isEqualTo: uid)
-              .snapshots(),
-          builder: (context, snap) {
-            if (snap.connectionState == ConnectionState.waiting) {
-              return Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Text(
-                        'My Estimates',
-                        style: TextStyle(
-                          fontWeight: FontWeight.w600,
-                          fontSize: data.sp(18).clamp(14.0, 18.0),
-                          color: const Color(0xFF101010),
-                        ),
-                      ),
-                    ],
-                  ),
-                  SizedBox(height: data.sy(16)),
-                  const Center(
-                    child: SizedBox(
-                      width: 28,
-                      height: 28,
-                      child: CircularProgressIndicator(
-                        color: Color(0xFF4C8F70),
-                        strokeWidth: 2.5,
-                      ),
-                    ),
-                  ),
-                ],
-              );
-            }
-
-            final rawDocs = snap.data?.docs ?? [];
-            final sorted = [...rawDocs]..sort((a, b) {
-                final aTs = a.data()['updatedAt'] as Timestamp?;
-                final bTs = b.data()['updatedAt'] as Timestamp?;
-                if (aTs == null && bTs == null) return 0;
-                if (aTs == null) return 1;
-                if (bTs == null) return -1;
-                return bTs.compareTo(aTs);
-              });
-
-            final folderLabel = sorted.isEmpty
-                ? 'No folders yet'
-                : (sorted.length == 1 ? '1 Folder' : '${sorted.length} Folders');
-
-            return Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    Text(
-                      'My Estimates',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: data.sp(18).clamp(14.0, 18.0),
-                        color: const Color(0xFF101010),
-                      ),
-                    ),
-                    const Spacer(),
-                    Text(
-                      folderLabel,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w400,
-                        fontSize: data.sp(11).clamp(9.0, 11.0),
-                        color: const Color(0xFF6B6B6B),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: data.sy(8)),
-                if (sorted.isEmpty)
-                  Text(
-                    'No saved estimates yet. Save one from the Estimates tab.',
-                    style: TextStyle(
-                      fontWeight: FontWeight.w400,
-                      fontSize: data.sp(12).clamp(11.0, 12.0),
-                      color: const Color(0xFF6B6B6B),
-                    ),
-                  )
-                else
-                  ListView.separated(
-                    shrinkWrap: true,
-                    physics: const NeverScrollableScrollPhysics(),
-                    itemCount: sorted.length,
-                    separatorBuilder: (context, index) =>
-                        SizedBox(height: data.sy(10).clamp(8.0, 14.0)),
-                    itemBuilder: (context, index) {
-                      final doc = sorted[index];
-                      final d = doc.data();
-                      final ts = d['updatedAt'] as Timestamp?;
-                      final title = d['title']?.toString() ?? 'Estimate';
-                      final designId = d['designId']?.toString() ?? doc.id;
-                      final dateText = formatSavedEstimateListDate(ts);
-                      return _EstimateListTile(
-                        data: data,
-                        designId: designId,
-                        title: title,
-                        dateText: dateText,
-                        onView: () => Navigator.of(context).pushNamed(
-                          savedEstimateDetailRoute(d),
-                          arguments: savedEstimateDetailArguments(d),
-                        ),
-                      );
-                    },
-                  ),
-              ],
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
 class _EstimateListTile extends StatelessWidget {
-  const _EstimateListTile({
-    required this.data,
-    required this.designId,
-    required this.title,
-    required this.dateText,
-    required this.onView,
-  });
+  const _EstimateListTile({required this.data, required this.document});
 
   final ResponsivePageData data;
-  final String designId;
-  final String title;
-  final String dateText;
-  final VoidCallback onView;
+  final QueryDocumentSnapshot<Map<String, dynamic>> document;
 
   @override
   Widget build(BuildContext context) {
-    final isBuildingType =
-        title.toLowerCase().contains('residential') ||
-        title.toLowerCase().contains('commercial');
+    final tile = EstimateTileData.fromSnapshot(document, () {
+      if (!context.mounted) return;
+      final d = document.data();
+      Navigator.of(context).pushNamed(
+        savedEstimateDetailRoute(d),
+        arguments: savedEstimateDetailArguments(d),
+      );
+    });
     return Container(
       padding: EdgeInsets.all(data.sr(13)),
       decoration: BoxDecoration(
@@ -1856,7 +2294,9 @@ class _EstimateListTile extends StatelessWidget {
               borderRadius: BorderRadius.circular(data.sr(10)),
             ),
             child: Icon(
-              isBuildingType ? Icons.apartment_outlined : Icons.folder_rounded,
+              tile.useBuildingIcon
+                  ? Icons.apartment_outlined
+                  : Icons.folder_rounded,
               color: const Color(0xFF4C8F70),
               size: data.sr(22),
             ),
@@ -1867,7 +2307,7 @@ class _EstimateListTile extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  title,
+                  tile.title,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
@@ -1878,7 +2318,7 @@ class _EstimateListTile extends StatelessWidget {
                 ),
                 SizedBox(height: data.sy(2)),
                 Text(
-                  dateText,
+                  tile.dateLabel,
                   style: TextStyle(
                     color: const Color(0xFF6A7282),
                     fontSize: data.sp(10).clamp(9.0, 10.0),
@@ -1889,7 +2329,7 @@ class _EstimateListTile extends StatelessWidget {
             ),
           ),
           InkWell(
-            onTap: onView,
+            onTap: tile.onView,
             borderRadius: BorderRadius.circular(data.sr(8)),
             child: Container(
               height: data.sy(30).clamp(28.0, 32.0),
@@ -1925,8 +2365,15 @@ class _EstimateListTile extends StatelessWidget {
 }
 
 class _HeaderIcons extends StatelessWidget {
-  const _HeaderIcons({required this.data});
+  const _HeaderIcons({
+    required this.data,
+    required this.hasUnreadNotifications,
+  });
+
   final ResponsivePageData data;
+
+  /// Injected from the scroll parent (Firestore subscription), not a [StreamBuilder].
+  final bool hasUnreadNotifications;
 
   @override
   Widget build(BuildContext context) {
@@ -1964,9 +2411,7 @@ class _HeaderIcons extends StatelessWidget {
                   children: [
                     Icon(
                       Icons.chat_bubble_rounded,
-                      color: hasUnread
-                          ? Colors.white
-                          : const Color(0xFF2E2D2D),
+                      color: hasUnread ? Colors.white : const Color(0xFF2E2D2D),
                       size: data.sr(20).clamp(18.0, 22.0),
                       shadows: hasUnread
                           ? null
@@ -1988,10 +2433,7 @@ class _HeaderIcons extends StatelessWidget {
                           decoration: BoxDecoration(
                             color: Colors.red,
                             shape: BoxShape.circle,
-                            border: Border.all(
-                              color: Colors.white,
-                              width: 1.5,
-                            ),
+                            border: Border.all(color: Colors.white, width: 1.5),
                           ),
                         ),
                       ),
@@ -2002,82 +2444,57 @@ class _HeaderIcons extends StatelessWidget {
           },
         ),
         SizedBox(width: data.sx(10)),
-        // Notification Icon
-        StreamBuilder<User?>(
-          stream: FirebaseAuth.instance.authStateChanges(),
-          builder: (context, authSnap) {
-            final uid = authSnap.data?.uid;
-            return StreamBuilder<QuerySnapshot>(
-              stream: uid == null
-                  ? const Stream.empty()
-                  : FirebaseFirestore.instance
-                        .collection('notifications')
-                        .where('targetUserId', isEqualTo: uid)
-                        .where('isRead', isEqualTo: false)
-                        .snapshots(),
-              builder: (context, snapshot) {
-                final unreadCount = snapshot.data?.docs.length ?? 0;
-                final hasUnread = unreadCount > 0;
-
-                return InkWell(
-                  onTap: () => Navigator.of(
-                    context,
-                  ).pushNamed(AppRouter.homeOwnerNotification),
-                  borderRadius: BorderRadius.circular(data.sr(24)),
-                  child: Container(
-                    padding: EdgeInsets.all(data.sr(6)),
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      shape: BoxShape.circle,
-                      boxShadow: [
-                        BoxShadow(
-                          color: Color.fromRGBO(0, 0, 0, 0.4),
-                          blurRadius: 10,
-                          offset: Offset(0, 5),
-                        ),
-                      ],
+        InkWell(
+          onTap: () =>
+              Navigator.of(context).pushNamed(AppRouter.homeOwnerNotification),
+          borderRadius: BorderRadius.circular(data.sr(24)),
+          child: Container(
+            padding: EdgeInsets.all(data.sr(6)),
+            decoration: const BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              boxShadow: [
+                BoxShadow(
+                  color: Color.fromRGBO(0, 0, 0, 0.4),
+                  blurRadius: 10,
+                  offset: Offset(0, 5),
+                ),
+              ],
+            ),
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(
+                  Icons.notifications,
+                  color: hasUnreadNotifications
+                      ? const Color(0xFF4B8F6F)
+                      : const Color(0xFF2E2D2D),
+                  size: data.sr(20).clamp(18.0, 22.0),
+                  shadows: const [
+                    Shadow(
+                      color: Color.fromRGBO(0, 0, 0, 0.4),
+                      blurRadius: 4,
+                      offset: Offset(0, 2),
                     ),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        Icon(
-                          Icons.notifications,
-                          color: hasUnread
-                              ? const Color(0xFF4B8F6F)
-                              : const Color(0xFF2E2D2D),
-                          size: data.sr(20).clamp(18.0, 22.0),
-                          shadows: const [
-                            Shadow(
-                              color: Color.fromRGBO(0, 0, 0, 0.4),
-                              blurRadius: 4,
-                              offset: Offset(0, 2),
-                            ),
-                          ],
-                        ),
-                        if (hasUnread)
-                          Positioned(
-                            right: 0,
-                            top: 0,
-                            child: Container(
-                              width: data.sr(7).clamp(5.0, 9.0),
-                              height: data.sr(7).clamp(5.0, 9.0),
-                              decoration: BoxDecoration(
-                                color: Colors.red,
-                                shape: BoxShape.circle,
-                                border: Border.all(
-                                  color: Colors.white,
-                                  width: 1.5,
-                                ),
-                              ),
-                            ),
-                          ),
-                      ],
+                  ],
+                ),
+                if (hasUnreadNotifications)
+                  Positioned(
+                    right: 0,
+                    top: 0,
+                    child: Container(
+                      width: data.sr(7).clamp(5.0, 9.0),
+                      height: data.sr(7).clamp(5.0, 9.0),
+                      decoration: BoxDecoration(
+                        color: Colors.red,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: Colors.white, width: 1.5),
+                      ),
                     ),
                   ),
-                );
-              },
-            );
-          },
+              ],
+            ),
+          ),
         ),
       ],
     );

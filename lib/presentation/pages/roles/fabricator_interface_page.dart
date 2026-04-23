@@ -1,9 +1,8 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
-
 class FabricatorInterfacePage extends StatefulWidget {
   const FabricatorInterfacePage({super.key});
 
@@ -130,7 +129,7 @@ class _FabricatorCategoryCard extends StatelessWidget {
                               : const Color(0xFF161A1D),
                           colorBlendMode: BlendMode.srcIn,
                           errorBuilder: (context, error, stackTrace) {
-                            return SvgPicture.asset(
+                            return EmbeddedSvgPicture.asset(
                               item.svgAsset,
                               fit: BoxFit.contain,
                               colorFilter: ColorFilter.mode(
@@ -142,7 +141,7 @@ class _FabricatorCategoryCard extends StatelessWidget {
                             );
                           },
                         )
-                      : SvgPicture.asset(
+                      : EmbeddedSvgPicture.asset(
                           item.svgAsset,
                           fit: BoxFit.contain,
                           colorFilter: ColorFilter.mode(

@@ -5,6 +5,8 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/presentation/widgets/summary/home_owner_summary_image_uris.dart';
+import 'package:app/presentation/widgets/summary/home_owner_summary_product_image_preview.dart';
 import 'package:flutter/material.dart';
 
 class HomeOwnerEstimatePreviewPage extends StatefulWidget {
@@ -13,12 +15,14 @@ class HomeOwnerEstimatePreviewPage extends StatefulWidget {
     required this.designId,
     required this.title,
     this.previewImageAsset,
+    this.previewImageAssets,
     this.dateText,
   });
 
   final String designId;
   final String title;
   final String? previewImageAsset;
+  final List<String>? previewImageAssets;
   final String? dateText;
 
   @override
@@ -40,8 +44,18 @@ class _HomeOwnerEstimatePreviewPageState
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    final fromList = widget.previewImageAssets;
+    if (fromList != null) {
+      for (final u in fromList) {
+        if (u.isNotEmpty && !u.startsWith('http')) {
+          precacheImage(AssetImage(u), context);
+        }
+      }
+    }
     final previewAsset = widget.previewImageAsset ?? _fallbackPreviewAsset;
-    precacheImage(AssetImage(previewAsset), context);
+    if (!previewAsset.startsWith('http')) {
+      precacheImage(AssetImage(previewAsset), context);
+    }
   }
 
   @override
@@ -59,7 +73,7 @@ class _HomeOwnerEstimatePreviewPageState
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                data.stackedHomeOwnerNavContentBottomPad,
+                data.homeOwnerShellNavOverlayHeight(context),
               ),
               child: Column(
                 children: [
@@ -82,6 +96,7 @@ class _HomeOwnerEstimatePreviewPageState
               child: HomeOwnerBottomNav(
                 data: data,
                 activeTab: HomeOwnerNavTab.estimates,
+                useViewPaddingBottomInset: true,
                 onTabSelected: (i) =>
                     HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
@@ -283,7 +298,10 @@ class _HomeOwnerEstimatePreviewPageState
   }
 
   Widget _buildPreviewCard(ResponsivePageData data) {
-    final previewAsset = widget.previewImageAsset ?? _fallbackPreviewAsset;
+    final uris = homeOwnerCoalesceSummaryImageUris(
+      previewImageAssets: widget.previewImageAssets,
+      single: widget.previewImageAsset,
+    );
     final selectedWindowName = _windowNames[_selectedWindowIndex];
     return Container(
       width: double.infinity,
@@ -348,18 +366,12 @@ class _HomeOwnerEstimatePreviewPageState
             ),
           ),
           SizedBox(height: data.sy(12)),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(data.sr(12)),
-            child: SizedBox(
-              height: data.sy(105).clamp(92.0, 112.0),
-              width: double.infinity,
-              child: Image.asset(
-                previewAsset,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) =>
-                    Image.asset(_fallbackPreviewAsset, fit: BoxFit.cover),
-              ),
-            ),
+          HomeOwnerSummaryProductImagePreview(
+            data: data,
+            imageUris: uris,
+            fallbackAsset: _fallbackPreviewAsset,
+            title: widget.title,
+            showOuterFrame: false,
           ),
         ],
       ),

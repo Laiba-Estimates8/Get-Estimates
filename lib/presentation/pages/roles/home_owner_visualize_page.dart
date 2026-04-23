@@ -4,6 +4,8 @@ import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/upvc_material_origin_options.dart';
 import 'package:app/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
+import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
+import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
@@ -330,7 +332,11 @@ class _HomeOwnerWindowEstimatePageState
             ),
             SizedBox(height: data.sy(4)),
             DropdownButtonFormField<String>(
-              value: isAluminumSelected ? _selectedCompany : _selectedOrigin,
+              key: ValueKey<String>(
+                '${isAluminumSelected}_${isAluminumSelected ? _selectedCompany : _selectedOrigin}',
+              ),
+              initialValue:
+                  isAluminumSelected ? _selectedCompany : _selectedOrigin,
               isDense: true,
               menuMaxHeight: data.sy(240).clamp(180.0, 260.0),
               borderRadius: BorderRadius.circular(data.sr(12)),
@@ -401,13 +407,13 @@ class _HomeOwnerWindowEstimatePageState
               fontWeight: FontWeight.w500,
             ),
           ),
-          SizedBox(height: data.sy(12)),
+          SizedBox(height: data.sy(8)),
           Text(
-            'Number of windows',
+            'Use + and − to set how many windows to include in this estimate.',
             style: TextStyle(
               color: const Color(0xFF4C8F70),
               fontSize: data.sp(12).clamp(11.0, 12.0),
-              fontWeight: FontWeight.w600,
+              fontWeight: FontWeight.w500,
             ),
           ),
           SizedBox(height: data.sy(12)),
@@ -504,62 +510,30 @@ class _HomeOwnerWindowEstimatePageState
   }
 
   Widget _buildFooter(ResponsivePageData data) {
-    final buttonWidth = data.sx(155).clamp(140.0, 155.0);
-    final buttonHeight = data.sy(46).clamp(42.0, 46.0);
     final canProceed = _canProceedToDetails();
     return HomeOwnerProgressChromeFooter(
       data: data,
       child: Row(
         children: [
-          _ProgressStepper(data: data, activeStep: 0),
+          HomeOwnerWizardProgressStepper(data: data, currentStep: 0),
           const Spacer(),
-          SizedBox(
-            width: buttonWidth,
-            height: buttonHeight,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: canProceed
-                    ? const LinearGradient(
-                        colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
-                      )
-                    : null,
-                color: canProceed ? null : const Color(0xFFE5E7EB),
-                borderRadius: BorderRadius.circular(data.sr(12)),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(data.sr(12)),
-                onTap: canProceed
-                    ? () {
-                        final mat = _selectedMaterial!;
-                        Navigator.of(context).pushNamed(
-                          AppRouter.homeOwnerWindowEstimateDetails,
-                          arguments: {
-                            'windowCount': _windowCount,
-                            'materialType': mat,
-                            if (mat == 'Aluminum') 'company': _selectedCompany!,
-                            if (mat == 'UPVC')
-                              'materialOrigin': _selectedOrigin!,
-                            'estimateName':
-                                _estimateNameController.text.trim(),
-                            'folderIconId': _selectedFolderIconId,
-                          },
-                        );
-                      }
-                    : null,
-                child: Center(
-                  child: Text(
-                    'Next',
-                    style: TextStyle(
-                      color: canProceed
-                          ? Colors.white
-                          : const Color(0xFF9CA3AF),
-                      fontSize: data.sp(14).clamp(13.0, 14.0),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          HomeOwnerWizardNextButton(
+            data: data,
+            enabled: canProceed,
+            onPressed: () {
+              final mat = _selectedMaterial!;
+              Navigator.of(context).pushNamed(
+                AppRouter.homeOwnerWindowEstimateDetails,
+                arguments: {
+                  'windowCount': _windowCount,
+                  'materialType': mat,
+                  if (mat == 'Aluminum') 'company': _selectedCompany!,
+                  if (mat == 'UPVC') 'materialOrigin': _selectedOrigin!,
+                  'estimateName': _estimateNameController.text.trim(),
+                  'folderIconId': _selectedFolderIconId,
+                },
+              );
+            },
           ),
         ],
       ),
@@ -699,61 +673,6 @@ class _StepButton extends StatelessWidget {
             ),
           ),
         ),
-      ),
-    );
-  }
-}
-
-class _FooterDot extends StatelessWidget {
-  const _FooterDot({required this.active, required this.data});
-
-  final bool active;
-  final ResponsivePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: data.sr(10),
-      height: data.sr(10),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: active ? const Color(0xFF4C8F70) : const Color(0xFFD9D9D9),
-      ),
-    );
-  }
-}
-
-class _ProgressStepper extends StatelessWidget {
-  const _ProgressStepper({required this.data, required this.activeStep});
-
-  final ResponsivePageData data;
-  final int activeStep;
-
-  @override
-  Widget build(BuildContext context) {
-    final inactiveColor = const Color(0xFFD9D9D9);
-    return SizedBox(
-      width: data.sx(129).clamp(112.0, 129.0),
-      child: Row(
-        children: [
-          _FooterDot(active: activeStep >= 0, data: data),
-          Expanded(
-            child: Container(
-              height: 2,
-              margin: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              color: inactiveColor,
-            ),
-          ),
-          _FooterDot(active: activeStep >= 1, data: data),
-          Expanded(
-            child: Container(
-              height: 2,
-              margin: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              color: inactiveColor,
-            ),
-          ),
-          _FooterDot(active: activeStep >= 2, data: data),
-        ],
       ),
     );
   }

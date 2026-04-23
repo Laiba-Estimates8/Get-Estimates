@@ -36,6 +36,7 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
         Map<String, dynamic>.from(doc),
       ),
       if (preview.isNotEmpty) 'previewImageAsset': preview,
+      if (doc['previewImageAssets'] is List) 'previewImageAssets': doc['previewImageAssets'],
       if (pid.isNotEmpty) 'productId': pid,
       if (doc['materialPricePerSqft'] != null)
         'materialPricePerSqft': doc['materialPricePerSqft'],
@@ -54,6 +55,7 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
         Map<String, dynamic>.from(doc),
       ),
       if (preview.isNotEmpty) 'previewImageAsset': preview,
+      if (doc['previewImageAssets'] is List) 'previewImageAssets': doc['previewImageAssets'],
       if (pid.isNotEmpty) 'productId': pid,
       if (doc['materialPricePerSqft'] != null)
         'materialPricePerSqft': doc['materialPricePerSqft'],
@@ -77,6 +79,7 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
         'previewImageUrl': doc['previewImageUrl'].toString().trim(),
       if ((doc['previewImageAsset'] ?? '').toString().trim().isNotEmpty)
         'previewImageAsset': doc['previewImageAsset'].toString().trim(),
+      if (doc['previewImageAssets'] is List) 'previewImageAssets': doc['previewImageAssets'],
     };
   }
   return {

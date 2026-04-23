@@ -8,6 +8,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
+
 enum HomeOwnerNavTab { home, estimates, projects, profile }
 
 /// Bottom indices: 0 Home, 1 Estimates, 2 Projects, 3 Profile.
@@ -21,6 +22,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
     required this.onTabSelected,
     this.includeBottomInset = true,
     this.disableActiveState = false,
+
     /// When true, bottom padding uses the larger of [MediaQuery.viewPadding] and
     /// [MediaQuery.padding] (with a fallback to [ResponsivePageData.bottomOffset])
     /// instead of
@@ -56,16 +58,15 @@ class HomeOwnerBottomNav extends StatelessWidget {
         break;
       case 3:
         final prev = ModalRoute.of(context)?.settings.name;
-        final returnTo = (prev != null &&
+        final returnTo =
+            (prev != null &&
                 prev.isNotEmpty &&
                 prev != AppRouter.homeOwnerProfile)
             ? prev
             : AppRouter.homeOwnerInterface;
         nav.pushReplacementNamed(
           AppRouter.homeOwnerProfile,
-          arguments: {
-            AppRouter.homeOwnerProfilePopRouteKey: returnTo,
-          },
+          arguments: {AppRouter.homeOwnerProfilePopRouteKey: returnTo},
         );
         break;
     }
@@ -94,107 +95,125 @@ class HomeOwnerBottomNav extends StatelessWidget {
     // Inset from screen sides + fully rounded (not edge-to-edge full width).
     final horizontal = data.sx(20).clamp(16.0, 32.0);
     final barRadius = data.sr(28).clamp(22.0, 34.0);
-    return Padding(
-      padding: EdgeInsets.only(
-        left: horizontal,
-        right: horizontal,
-        bottom: bottomInset,
-      ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.all(Radius.circular(barRadius)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x140F172A),
-              blurRadius: 16,
-              offset: Offset(0, 4),
+    // Safe-area was previously [Padding] only; the gap under the pill was transparent
+    // and showed the scaffold (grey-blue), read as a “grey box” above the home bar.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(left: horizontal, right: horizontal),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.all(Radius.circular(barRadius)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x140F172A),
+                  blurRadius: 16,
+                  offset: Offset(0, 4),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.all(Radius.circular(barRadius)),
-          child: Material(
-            color: Colors.transparent,
-            child: SizedBox(
-              height: navHeight,
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: data.sx(6)),
-                child: Center(
-                  child: Row(
-            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Expanded(
-                child: _BottomNavItem(
-                  label: 'Home',
-                  svgAsset: 'assets/images/bottom_nav_home_icon.svg',
-                  active:
-                      !disableActiveState && activeTab == HomeOwnerNavTab.home,
-                  onTap: () => onTabSelected(0),
-                  data: data,
-                ),
-              ),
-              Expanded(
-                child: ValueListenableBuilder<bool>(
-                  valueListenable:
-                      SavedEstimatesStore.instance.estimatesGlowListenable,
-                  builder: (context, showGlow, _) {
-                    return _BottomNavItem(
-                      label: 'Estimates',
-                      svgAsset: 'assets/images/bottom_nav_estimates_icon.svg',
-                      active:
-                          !disableActiveState &&
-                          activeTab == HomeOwnerNavTab.estimates,
-                      showGlow:
-                          showGlow &&
-                          (disableActiveState ||
-                              activeTab != HomeOwnerNavTab.estimates),
-                      onTap: () => onTabSelected(1),
-                      data: data,
-                    );
-                  },
-                ),
-              ),
-              Expanded(
-                child: ValueListenableBuilder<bool>(
-                  valueListenable:
-                      SavedProjectsStore.instance.projectsGlowListenable,
-                  builder: (context, showGlow, _) {
-                    return _BottomNavItem(
-                      label: 'Projects',
-                      svgAsset: 'assets/images/bottom_nav_projects_icon.svg',
-                      active:
-                          !disableActiveState &&
-                          activeTab == HomeOwnerNavTab.projects,
-                      showGlow:
-                          showGlow &&
-                          (disableActiveState ||
-                              activeTab != HomeOwnerNavTab.projects),
-                      onTap: () => onTabSelected(2),
-                      data: data,
-                    );
-                  },
-                ),
-              ),
-              Expanded(
-                child: _BottomNavItem(
-                  label: 'Profile',
-                  svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
-                  active: !disableActiveState &&
-                      activeTab == HomeOwnerNavTab.profile,
-                  onTap: () => onTabSelected(3),
-                  data: data,
-                ),
-              ),
-            ],
+            child: ClipRRect(
+              borderRadius: BorderRadius.all(Radius.circular(barRadius)),
+              child: Material(
+                color: Colors.transparent,
+                child: SizedBox(
+                  height: navHeight,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: data.sx(6)),
+                    child: Center(
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          Expanded(
+                            child: _BottomNavItem(
+                              label: 'Home',
+                              svgAsset:
+                                  'assets/images/bottom_nav_home_icon.svg',
+                              active:
+                                  !disableActiveState &&
+                                  activeTab == HomeOwnerNavTab.home,
+                              onTap: () => onTabSelected(0),
+                              data: data,
+                            ),
+                          ),
+                          Expanded(
+                            child: ValueListenableBuilder<bool>(
+                              valueListenable: SavedEstimatesStore
+                                  .instance
+                                  .estimatesGlowListenable,
+                              builder: (context, showGlow, _) {
+                                return _BottomNavItem(
+                                  label: 'Estimates',
+                                  svgAsset:
+                                      'assets/images/bottom_nav_estimates_icon.svg',
+                                  active:
+                                      !disableActiveState &&
+                                      activeTab == HomeOwnerNavTab.estimates,
+                                  showGlow:
+                                      showGlow &&
+                                      (disableActiveState ||
+                                          activeTab !=
+                                              HomeOwnerNavTab.estimates),
+                                  onTap: () => onTabSelected(1),
+                                  data: data,
+                                );
+                              },
+                            ),
+                          ),
+                          Expanded(
+                            child: ValueListenableBuilder<bool>(
+                              valueListenable: SavedProjectsStore
+                                  .instance
+                                  .projectsGlowListenable,
+                              builder: (context, showGlow, _) {
+                                return _BottomNavItem(
+                                  label: 'Projects',
+                                  svgAsset:
+                                      'assets/images/bottom_nav_projects_icon.svg',
+                                  active:
+                                      !disableActiveState &&
+                                      activeTab == HomeOwnerNavTab.projects,
+                                  showGlow:
+                                      showGlow &&
+                                      (disableActiveState ||
+                                          activeTab !=
+                                              HomeOwnerNavTab.projects),
+                                  onTap: () => onTabSelected(2),
+                                  data: data,
+                                );
+                              },
+                            ),
+                          ),
+                          Expanded(
+                            child: _BottomNavItem(
+                              label: 'Profile',
+                              svgAsset:
+                                  'assets/images/bottom_nav_profile_icon.svg',
+                              active:
+                                  !disableActiveState &&
+                                  activeTab == HomeOwnerNavTab.profile,
+                              onTap: () => onTabSelected(3),
+                              data: data,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   ),
                 ),
               ),
             ),
           ),
         ),
-      ),
+        if (includeBottomInset && bottomInset > 0.5)
+          ColoredBox(
+            color: Colors.white,
+            child: SizedBox(width: double.infinity, height: bottomInset),
+          ),
+      ],
     );
   }
 }
@@ -219,7 +238,8 @@ class _BottomNavItem extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final side = homeOwnerNavIconSide(data.sr);
-    final labelSize = data.sy(9).clamp(7.0, 10.0);
+    // Slightly smaller than body copy so the bar feels lighter (icons unchanged).
+    final labelSize = data.sy(8).clamp(6.0, 9.0);
     const inactive = Color(0xFF9A9A9A);
     return Semantics(
       button: true,

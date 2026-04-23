@@ -99,6 +99,8 @@ class FirestoreImage extends StatelessWidget {
     this.height,
     this.placeholder,
     this.progressPlaceholder,
+    this.fadeInDuration = const Duration(milliseconds: 180),
+    this.fadeOutDuration = Duration.zero,
   });
 
   final String? uri;
@@ -109,6 +111,11 @@ class FirestoreImage extends StatelessWidget {
 
   /// Shown while a remote image is loading (defaults to a small progress ring).
   final Widget? progressPlaceholder;
+
+  /// Fades in the cached image when it appears. Use [Duration.zero] in scroll
+  /// surfaces to avoid extra compositor work.
+  final Duration fadeInDuration;
+  final Duration fadeOutDuration;
 
   @override
   Widget build(BuildContext context) {
@@ -155,8 +162,8 @@ class FirestoreImage extends StatelessWidget {
         httpHeaders: const {
           'Accept': 'image/*',
         },
-        fadeInDuration: const Duration(milliseconds: 180),
-        fadeOutDuration: Duration.zero,
+        fadeInDuration: fadeInDuration,
+        fadeOutDuration: fadeOutDuration,
         placeholder: (context, url) =>
             progressPlaceholder ?? _defaultNetworkLoading(),
         errorWidget: (context, url, error) => placeholder ??

@@ -7,6 +7,8 @@ import 'package:app/core/home_owner/aluminum_company_options.dart';
 import 'package:app/core/home_owner/upvc_material_origin_options.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
+import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
+import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/presentation/widgets/feet_text_input.dart';
 import 'package:flutter/material.dart';
@@ -1279,91 +1281,67 @@ class _HomeOwnerWindowEstimateDetailsPageState
       data: data,
       child: Row(
         children: [
-          _ProgressStepper(data: data, activeStep: 1),
+          HomeOwnerWizardProgressStepper(data: data, currentStep: 1),
           const Spacer(),
-          SizedBox(
-            width: data.sx(155).clamp(140.0, 155.0),
-            height: data.sy(46).clamp(42.0, 46.0),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: canProceed
-                    ? const LinearGradient(
-                        colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
-                      )
-                    : null,
-                color: canProceed ? null : const Color(0xFFE5E7EB),
-                borderRadius: BorderRadius.circular(data.sr(12)),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(data.sr(12)),
-                onTap: () {
-                  _persistActiveDraftFromInputs();
-                  if (_dimsBridgeToType) {
-                    final missing = _missingForDraftPartialPop(
-                      _windowDrafts[_selectedWindowIndex],
-                    );
-                    if (missing.isNotEmpty) {
-                      setState(() => _highlightMissing = missing.toSet());
-                      return;
-                    }
-                    Navigator.of(context).pop(<String, dynamic>{
-                      'windowEstimates': _mergedEstimatesForPop(),
-                      'bridgeToWindowType': true,
-                    });
-                    return;
-                  }
-                  if (_popToTypeWithEstimates) {
-                    final missing = _missingForDraftPartialPop(
-                      _windowDrafts[_selectedWindowIndex],
-                    );
-                    if (missing.isNotEmpty) {
-                      setState(() => _highlightMissing = missing.toSet());
-                      return;
-                    }
-                    _popToCallerWithEstimates();
-                    return;
-                  }
-                  if (!_allWindowsComplete()) {
-                    final firstBad = _windowDrafts.indexWhere(
-                      (d) => _missingForDraft(d).isNotEmpty,
-                    );
-                    if (firstBad >= 0) {
-                      setState(() {
-                        _selectedWindowIndex = firstBad;
-                        _loadDraftToInputs(_windowDrafts[firstBad]);
-                        _highlightMissing =
-                            _missingForDraft(_windowDrafts[firstBad]).toSet();
-                      });
-                    }
-                    return;
-                  }
-                  Navigator.of(context).pushNamed(
-                    AppRouter.homeOwnerWindowEstimateType,
-                    arguments: {
-                      'windowEstimates': _windowDrafts
-                          .map((draft) => draft.toJson())
-                          .toList(),
-                      'materialType': _selectedMaterial,
-                      if (_flowEstimateName.isNotEmpty)
-                        'estimateName': _flowEstimateName,
-                      'folderIconId': _flowFolderIconId,
-                    },
-                  );
+          HomeOwnerWizardNextButton(
+            data: data,
+            label: _popToTypeWithEstimates ? 'Done' : 'Next',
+            enabled: canProceed,
+            allowTapWhenVisuallyDisabled: true,
+            onPressed: () {
+              _persistActiveDraftFromInputs();
+              if (_dimsBridgeToType) {
+                final missing = _missingForDraftPartialPop(
+                  _windowDrafts[_selectedWindowIndex],
+                );
+                if (missing.isNotEmpty) {
+                  setState(() => _highlightMissing = missing.toSet());
+                  return;
+                }
+                Navigator.of(context).pop(<String, dynamic>{
+                  'windowEstimates': _mergedEstimatesForPop(),
+                  'bridgeToWindowType': true,
+                });
+                return;
+              }
+              if (_popToTypeWithEstimates) {
+                final missing = _missingForDraftPartialPop(
+                  _windowDrafts[_selectedWindowIndex],
+                );
+                if (missing.isNotEmpty) {
+                  setState(() => _highlightMissing = missing.toSet());
+                  return;
+                }
+                _popToCallerWithEstimates();
+                return;
+              }
+              if (!_allWindowsComplete()) {
+                final firstBad = _windowDrafts.indexWhere(
+                  (d) => _missingForDraft(d).isNotEmpty,
+                );
+                if (firstBad >= 0) {
+                  setState(() {
+                    _selectedWindowIndex = firstBad;
+                    _loadDraftToInputs(_windowDrafts[firstBad]);
+                    _highlightMissing =
+                        _missingForDraft(_windowDrafts[firstBad]).toSet();
+                  });
+                }
+                return;
+              }
+              Navigator.of(context).pushNamed(
+                AppRouter.homeOwnerWindowEstimateType,
+                arguments: {
+                  'windowEstimates': _windowDrafts
+                      .map((draft) => draft.toJson())
+                      .toList(),
+                  'materialType': _selectedMaterial,
+                  if (_flowEstimateName.isNotEmpty)
+                    'estimateName': _flowEstimateName,
+                  'folderIconId': _flowFolderIconId,
                 },
-                child: Center(
-                  child: Text(
-                    _popToTypeWithEstimates ? 'Done' : 'Next',
-                    style: TextStyle(
-                      color: canProceed
-                          ? Colors.white
-                          : const Color(0xFF9CA3AF),
-                      fontSize: data.sp(14).clamp(13.0, 14.0),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+              );
+            },
           ),
         ],
       ),
@@ -1866,60 +1844,6 @@ class _SectionCard extends StatelessWidget {
         border: Border.all(color: const Color(0xFFD7D7D7)),
       ),
       child: child,
-    );
-  }
-}
-
-class _FooterDot extends StatelessWidget {
-  const _FooterDot({required this.active, required this.data});
-
-  final bool active;
-  final ResponsivePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: data.sr(10),
-      height: data.sr(10),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: active ? const Color(0xFF4C8F70) : const Color(0xFFD9D9D9),
-      ),
-    );
-  }
-}
-
-class _ProgressStepper extends StatelessWidget {
-  const _ProgressStepper({required this.data, required this.activeStep});
-
-  final ResponsivePageData data;
-  final int activeStep;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: data.sx(117).clamp(110.0, 117.0),
-      child: Row(
-        children: [
-          _FooterDot(active: activeStep >= 0, data: data),
-          Expanded(
-            child: Container(
-              height: 2,
-              margin: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              color: const Color(0xFFD9D9D9),
-            ),
-          ),
-          _FooterDot(active: activeStep >= 1, data: data),
-          Expanded(
-            child: Container(
-              height: 2,
-              margin: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              color: const Color(0xFFD9D9D9),
-            ),
-          ),
-          _FooterDot(active: activeStep >= 2, data: data),
-        ],
-      ),
     );
   }
 }

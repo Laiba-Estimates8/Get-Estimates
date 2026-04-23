@@ -6,6 +6,7 @@ import 'package:app/core/space_designer/space_designer_room_icons_base64.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
+import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -255,51 +256,67 @@ class _HomeOwnerSpaceDesignerPageState
       backgroundColor: HomeOwnerMintSheetColors.mintBackground,
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        return HomeOwnerMintSheetBody(
-          data: data,
-          sheetBottomPadding: 20,
-          header: HomeOwnerMintMessagesHeaderRow(
-            data: data,
-            title: 'Space Designer',
-            onBack: () {
-              if (Navigator.of(context).canPop()) {
-                Navigator.of(context).pop();
-                return;
-              }
-              Navigator.of(context).pushReplacementNamed(
-                AppRouter.homeOwnerLetsCalculate,
-              );
-            },
-          ),
-          sheetChild: _loadingRooms
-              ? const Center(
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : ListView.separated(
-                  padding: EdgeInsets.zero,
-                  itemCount: _rooms.length,
-                  separatorBuilder: (_, _) => SizedBox(height: data.sy(10)),
-                  itemBuilder: (context, index) {
-                    final item = _rooms[index];
-                    final selected = index == _selectedIndex;
-                    return _RoomCard(
-                      data: data,
-                      item: item,
-                      selected: selected,
-                      onTap: () {
-                        setState(() => _selectedIndex = index);
-                        Navigator.of(context).pushNamed(
-                          AppRouter.homeOwnerInspirationGallery,
-                          arguments: {
-                            'flowKind': 'spaceDesigner',
-                            'flowLabel': item.label,
-                            'spaceRoomId': item.id,
-                          },
-                        );
-                      },
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: HomeOwnerMintSheetBody(
+                data: data,
+                sheetBottomPadding: 20,
+                header: HomeOwnerMintMessagesHeaderRow(
+                  data: data,
+                  title: 'Space Designer',
+                  onBack: () {
+                    if (Navigator.of(context).canPop()) {
+                      Navigator.of(context).pop();
+                      return;
+                    }
+                    Navigator.of(context).pushReplacementNamed(
+                      AppRouter.homeOwnerLetsCalculate,
                     );
                   },
                 ),
+                sheetChild: _loadingRooms
+                    ? const Center(
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : ListView.separated(
+                        padding: EdgeInsets.zero,
+                        itemCount: _rooms.length,
+                        separatorBuilder: (_, _) =>
+                            SizedBox(height: data.sy(10)),
+                        itemBuilder: (context, index) {
+                          final item = _rooms[index];
+                          final selected = index == _selectedIndex;
+                          return _RoomCard(
+                            data: data,
+                            item: item,
+                            selected: selected,
+                            onTap: () {
+                              setState(() => _selectedIndex = index);
+                              Navigator.of(context).pushNamed(
+                                AppRouter.homeOwnerInspirationGallery,
+                                arguments: {
+                                  'flowKind': 'spaceDesigner',
+                                  'flowLabel': item.label,
+                                  'spaceRoomId': item.id,
+                                },
+                              );
+                            },
+                          );
+                        },
+                      ),
+              ),
+            ),
+            HomeOwnerBottomNav(
+              data: data,
+              activeTab: HomeOwnerNavTab.home,
+              disableActiveState: true,
+              useViewPaddingBottomInset: true,
+              onTabSelected: (i) =>
+                  HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+            ),
+          ],
         );
       },
     );

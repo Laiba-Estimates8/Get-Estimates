@@ -5,6 +5,36 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+/// Top-level (required for [compute]). Parses [savedDesignStrings] JSON only.
+List<Map<String, String?>> _parseSavedDesignRowsIsolate(List<String> strings) {
+  final r = <Map<String, String?>>[];
+  for (final item in strings) {
+    final trimmed = item.trim();
+    if (trimmed.isEmpty) continue;
+    try {
+      final decoded = jsonDecode(trimmed);
+      if (decoded is! Map) continue;
+      final m = Map<String, dynamic>.from(decoded);
+      final id = m['i']?.toString();
+      if (id == null || id.isEmpty) continue;
+      r.add({
+        'id': id,
+        't': m['t']?.toString() ?? '',
+        'u': m['u']?.toString() ?? '',
+        'p': m['p']?.toString(),
+      });
+    } catch (_) {
+      r.add({
+        'id': trimmed,
+        't': 'Saved design',
+        'u': '',
+        'p': null,
+      });
+    }
+  }
+  return r;
+}
+
 /// Metadata for one inspiration item saved from the gallery (My Designs).
 class SavedDesignMeta {
   const SavedDesignMeta({
@@ -57,26 +87,39 @@ class DesignWishlist {
     final ref = FirebaseFirestore.instance.collection('users').doc(user.uid);
     _userDocSub = ref.snapshots().listen(
       (snap) {
-        final raw = snap.data()?[firestoreField];
-        _applyFromFirestore(raw);
+        unawaited(_applyFromFirestore(snap.data()?[firestoreField]));
       },
       onError: (Object e) => debugPrint('DesignWishlist listen error: $e'),
     );
   }
 
-  void _applyFromFirestore(dynamic raw) {
+  Future<void> _applyFromFirestore(dynamic raw) async {
+    if (raw == null) {
+      _savedDesigns.value = {};
+      return;
+    }
+    if (raw is! List) return;
+    final strings = <String>[];
+    for (final item in raw) {
+      if (item is String) strings.add(item);
+    }
     _applyingRemote = true;
     try {
-      if (raw == null) {
+      if (strings.isEmpty) {
         _savedDesigns.value = {};
         return;
       }
-      if (raw is! List) return;
+      final rows = await compute(_parseSavedDesignRowsIsolate, strings);
       final next = <String, SavedDesignMeta>{};
-      for (final item in raw) {
-        if (item is! String) continue;
-        final decoded = decodeEntry(item);
-        if (decoded != null) next[decoded.key] = decoded.value;
+      for (final row in rows) {
+        final id = row['id'];
+        if (id == null || id.isEmpty) continue;
+        final p = row['p'];
+        next[id] = SavedDesignMeta(
+          title: row['t'] ?? '',
+          previewImageUrl: row['u'] ?? '',
+          productId: (p != null && p.isNotEmpty) ? p : null,
+        );
       }
       _savedDesigns.value = next;
     } finally {

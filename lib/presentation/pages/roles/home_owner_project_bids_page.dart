@@ -1,3 +1,5 @@
+import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
@@ -6,13 +8,56 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:intl/intl.dart';
 
 int _bidResponseInt(dynamic v) {
   if (v is int) return v;
   if (v is num) return v.round();
   return int.tryParse('$v') ?? 0;
+}
+
+Future<void> _commitHomeownerBidAcceptance({
+  required BuildContext context,
+  required String bidProjectId,
+  required _BidData bid,
+}) async {
+  if (bid.responseDocId.isEmpty || bid.vendorId.isEmpty) return;
+  try {
+    await FirebaseFirestore.instance.runTransaction((tx) async {
+      final ref =
+          FirebaseFirestore.instance.collection('bid_projects').doc(bidProjectId);
+      final snap = await tx.get(ref);
+      if (!snap.exists) {
+        throw StateError('Project not found.');
+      }
+      final cur = (snap.data()?['acceptedResponseId'] ?? '').toString().trim();
+      if (cur.isNotEmpty) {
+        throw StateError('already_accepted');
+      }
+      tx.update(ref, {
+        'status': 'Closed',
+        'acceptedResponseId': bid.responseDocId,
+        'acceptedAt': FieldValue.serverTimestamp(),
+        'acceptedVendorId': bid.vendorId,
+        'acceptedVendorName': bid.bidderName,
+        'acceptedCompanyName': bid.companyName,
+        'acceptedQuotationAmount': bid.quotationAmount,
+        'acceptedProposalText': bid.proposal,
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    });
+    if (context.mounted) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Bid accepted. This listing is now closed.')),
+      );
+    }
+  } catch (e) {
+    if (!context.mounted) return;
+    final msg = e is StateError && e.message == 'already_accepted'
+        ? 'A bid was already accepted for this project.'
+        : 'Could not accept bid: $e';
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+  }
 }
 
 String _bidSubmittedLabel(dynamic createdAt) {
@@ -182,6 +227,8 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
         final scope = (d['scope'] ?? '').toString();
         final payload = bidProjectEstimatePayload(d);
         final amountPkr = bidProjectEstimatedAmountPkr(d);
+        final acceptedResponseId =
+            (d['acceptedResponseId'] ?? '').toString().trim();
 
         return ListView(
           physics: const ClampingScrollPhysics(),
@@ -273,7 +320,10 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                       ...[
                         for (var i = 0; i < docs.length; i++) ...[
                           _buildBidCard(
+                            context,
                             data,
+                            bidProjectId,
+                            acceptedResponseId,
                             _BidData.fromFirestore(docs[i], _pkrFmt),
                           ),
                           if (i != docs.length - 1)
@@ -376,7 +426,16 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
     );
   }
 
-  Widget _buildBidCard(ResponsivePageData data, _BidData bid) {
+  Widget _buildBidCard(
+    BuildContext context,
+    ResponsivePageData data,
+    String bidProjectId,
+    String acceptedResponseId,
+    _BidData bid,
+  ) {
+    final isThisAccepted =
+        acceptedResponseId.isNotEmpty && acceptedResponseId == bid.responseDocId;
+    final anyAccepted = acceptedResponseId.isNotEmpty;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(data.sx(20)),
@@ -431,23 +490,54 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                   ],
                 ),
               ),
-              Container(
-                width: data.sr(47),
-                height: data.sr(47),
-                decoration: BoxDecoration(
-                  gradient: AppColors.primaryGrGradient,
+              Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () {
+                    if (bid.vendorId.isEmpty) {
+                      ScaffoldMessenger.of(context).showSnackBar(
+                        const SnackBar(
+                          content: Text(
+                            'Chat is unavailable for this bid (missing vendor).',
+                          ),
+                        ),
+                      );
+                      return;
+                    }
+                    Navigator.of(context).pushNamed(
+                      AppRouter.homeOwnerBidVendorChat,
+                      arguments: {
+                        'bidProjectId': bidProjectId,
+                        'vendorId': bid.vendorId,
+                        'peerTitle': bid.bidderName,
+                      },
+                    );
+                  },
                   borderRadius: BorderRadius.only(
                     topLeft: Radius.circular(data.sr(11)),
                     topRight: Radius.circular(data.sr(111)),
                     bottomLeft: Radius.circular(data.sr(111)),
                     bottomRight: Radius.circular(data.sr(111)),
                   ),
-                ),
-                child: Center(
-                  child: SvgPicture.asset(
-                    'assets/images/ChatIcon.svg',
-                    width: data.sr(24),
-                    height: data.sr(24),
+                  child: Ink(
+                    width: data.sr(47),
+                    height: data.sr(47),
+                    decoration: BoxDecoration(
+                      gradient: AppColors.primaryGrGradient,
+                      borderRadius: BorderRadius.only(
+                        topLeft: Radius.circular(data.sr(11)),
+                        topRight: Radius.circular(data.sr(111)),
+                        bottomLeft: Radius.circular(data.sr(111)),
+                        bottomRight: Radius.circular(data.sr(111)),
+                      ),
+                    ),
+                    child: Center(
+                      child: EmbeddedSvgPicture.asset(
+                        'assets/images/ChatIcon.svg',
+                        width: data.sr(24),
+                        height: data.sr(24),
+                      ),
+                    ),
                   ),
                 ),
               ),
@@ -550,37 +640,104 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
             ),
           ),
           SizedBox(height: data.sy(10)),
-          SizedBox(
-            width: double.infinity,
-            height: data.sy(40).clamp(38.0, 42.0),
-            child: DecoratedBox(
+          if (isThisAccepted)
+            Container(
+              width: double.infinity,
+              height: data.sy(40).clamp(38.0, 42.0),
               decoration: BoxDecoration(
-                gradient: AppColors.primaryGrGradient,
+                color: const Color(0xFFE8F5EF),
                 borderRadius: BorderRadius.circular(data.sr(8)),
+                border: Border.all(color: const Color(0xFF4C8F70)),
               ),
               child: Center(
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Icon(
-                      Icons.check_circle_outline_rounded,
-                      color: Colors.white,
-                      size: data.sr(16),
+                      Icons.check_circle_rounded,
+                      color: const Color(0xFF4C8F70),
+                      size: data.sr(18),
                     ),
                     SizedBox(width: data.sx(8)),
                     Text(
-                      'Accept Bid',
+                      'Accepted',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: const Color(0xFF3F7F62),
                         fontSize: data.sp(14).clamp(12.0, 14.0),
-                        fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
                   ],
                 ),
               ),
+            )
+          else if (!anyAccepted)
+            SizedBox(
+              width: double.infinity,
+              height: data.sy(40).clamp(38.0, 42.0),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: AppColors.primaryGrGradient,
+                  borderRadius: BorderRadius.circular(data.sr(8)),
+                ),
+                child: Material(
+                  color: Colors.transparent,
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(data.sr(8)),
+                    onTap: () async {
+                      final ok = await showDialog<bool>(
+                        context: context,
+                        builder: (ctx) => AlertDialog(
+                          title: const Text('Accept this bid?'),
+                          content: const Text(
+                            'Your marketplace listing will close and other '
+                            'fabricators will no longer be able to bid.',
+                          ),
+                          actions: [
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, false),
+                              child: const Text('Cancel'),
+                            ),
+                            TextButton(
+                              onPressed: () => Navigator.pop(ctx, true),
+                              child: const Text('Accept'),
+                            ),
+                          ],
+                        ),
+                      );
+                      if (ok == true && context.mounted) {
+                        await _commitHomeownerBidAcceptance(
+                          context: context,
+                          bidProjectId: bidProjectId,
+                          bid: bid,
+                        );
+                      }
+                    },
+                    child: Center(
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.check_circle_outline_rounded,
+                            color: Colors.white,
+                            size: data.sr(16),
+                          ),
+                          SizedBox(width: data.sx(8)),
+                          Text(
+                            'Accept Bid',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: data.sp(14).clamp(12.0, 14.0),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             ),
-          ),
         ],
       ),
     );
@@ -665,6 +822,9 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
 
 class _BidData {
   _BidData({
+    required this.responseDocId,
+    required this.quotationAmount,
+    required this.vendorId,
     required this.bidderName,
     required this.companyName,
     required this.yourBudget,
@@ -681,6 +841,7 @@ class _BidData {
     NumberFormat pkrFmt,
   ) {
     final m = doc.data();
+    final vendorId = (m['vendorId'] ?? '').toString().trim();
     final vendorName = (m['vendorName'] ?? '').toString().trim();
     final name = vendorName.isNotEmpty ? vendorName : 'Fabricator';
     final company = (m['companyName'] ??
@@ -722,6 +883,9 @@ class _BidData {
         m['verified'] == true;
 
     return _BidData(
+      responseDocId: doc.id,
+      quotationAmount: quote,
+      vendorId: vendorId,
       bidderName: name,
       companyName: companyLine,
       yourBudget: 'PKR ${pkrFmt.format(customerBudget)}',
@@ -734,6 +898,9 @@ class _BidData {
     );
   }
 
+  final String responseDocId;
+  final int quotationAmount;
+  final String vendorId;
   final String bidderName;
   final String companyName;
   final String yourBudget;

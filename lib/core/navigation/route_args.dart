@@ -53,4 +53,16 @@ class RouteArgs {
     final value = args[key];
     return value is List ? value : null;
   }
+
+  /// Non-empty trimmed strings, or `null` if the key is missing or all blank.
+  static List<String>? stringList(Map<String, dynamic> args, String key) {
+    final raw = list(args, key);
+    if (raw == null) return null;
+    final o = <String>[];
+    for (final e in raw) {
+      final s = e?.toString().trim() ?? '';
+      if (s.isNotEmpty) o.add(s);
+    }
+    return o.isEmpty ? null : o;
+  }
 }

@@ -1,8 +1,9 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
-import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
+import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
+import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
@@ -302,90 +303,12 @@ class _HomeOwnerAluminumPanelsDesignPageState
       data: data,
       child: Row(
         children: [
-          _ProgressStepper(data: data, activeStep: 2),
+          HomeOwnerWizardProgressStepper(data: data, currentStep: 2),
           const Spacer(),
-          SizedBox(
-            width: data.sx(155).clamp(140.0, 155.0),
-            height: data.sy(46).clamp(42.0, 46.0),
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: AppColors.primaryGrGradient,
-                borderRadius: BorderRadius.circular(data.sr(12)),
-              ),
-              child: InkWell(
-                borderRadius: BorderRadius.circular(data.sr(12)),
-                onTap: _openInspirationGallery,
-                child: Center(
-                  child: Text(
-                    'Next',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(14).clamp(13.0, 14.0),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-              ),
-            ),
+          HomeOwnerWizardNextButton(
+            data: data,
+            onPressed: _openInspirationGallery,
           ),
-        ],
-      ),
-    );
-  }
-}
-
-class _FooterDot extends StatelessWidget {
-  const _FooterDot({required this.active, required this.data});
-
-  final bool active;
-  final ResponsivePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      width: data.sr(10),
-      height: data.sr(10),
-      decoration: BoxDecoration(
-        shape: BoxShape.circle,
-        color: active ? const Color(0xFF4C8F70) : const Color(0xFFD9D9D9),
-      ),
-    );
-  }
-}
-
-class _ProgressStepper extends StatelessWidget {
-  const _ProgressStepper({required this.data, required this.activeStep});
-
-  final ResponsivePageData data;
-  final int activeStep;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: data.sx(117).clamp(110.0, 117.0),
-      child: Row(
-        children: [
-          _FooterDot(active: activeStep >= 0, data: data),
-          Expanded(
-            child: Container(
-              height: 2,
-              margin: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              color: activeStep >= 1
-                  ? const Color(0xFF4C8F70)
-                  : const Color(0xFFD9D9D9),
-            ),
-          ),
-          _FooterDot(active: activeStep >= 1, data: data),
-          Expanded(
-            child: Container(
-              height: 2,
-              margin: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              color: activeStep >= 2
-                  ? const Color(0xFF4C8F70)
-                  : const Color(0xFFD9D9D9),
-            ),
-          ),
-          _FooterDot(active: activeStep >= 2, data: data),
         ],
       ),
     );

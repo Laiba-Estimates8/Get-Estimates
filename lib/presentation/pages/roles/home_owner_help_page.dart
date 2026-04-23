@@ -71,7 +71,7 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                   data.sx(16),
                   data.sy(59),
                   data.sx(16),
-                  data.stackedHomeOwnerNavContentBottomPad,
+                  data.homeOwnerShellNavOverlayHeight(context),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -207,6 +207,7 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
               child: HomeOwnerBottomNav(
                 data: data,
                 activeTab: HomeOwnerNavTab.profile,
+                useViewPaddingBottomInset: true,
                 onTabSelected: (i) =>
                     HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),

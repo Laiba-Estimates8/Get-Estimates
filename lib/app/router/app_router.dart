@@ -41,6 +41,7 @@ import 'package:app/presentation/pages/roles/home_owner_bid_vendor_chat_page.dar
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/navigation/route_args.dart';
+import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:flutter/material.dart';
 
 class AppRouter {
@@ -115,8 +116,8 @@ class AppRouter {
   static const fabricatorSafetyGrills = '/role/fabricator/safety-grills';
   static const fabricatorWardrobePanels = '/role/fabricator/wardrobe-panels';
 
-  /// Push: new page fades in. Pop: same animation in reverse (fades out).
-  static const _transitionDuration = Duration(milliseconds: 280);
+  /// No transition: next route is shown on the first frame (instant).
+  static const _transitionDuration = Duration.zero;
 
   static PageRouteBuilder<T> _buildRoute<T>({
     required Widget child,
@@ -127,14 +128,8 @@ class AppRouter {
       transitionDuration: _transitionDuration,
       reverseTransitionDuration: _transitionDuration,
       pageBuilder: (context, animation, secondaryAnimation) => child,
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOut,
-          reverseCurve: Curves.easeIn,
-        );
-        return FadeTransition(opacity: curved, child: child);
-      },
+      transitionsBuilder: (context, animation, secondaryAnimation, child) =>
+          child,
     );
   }
 
@@ -149,12 +144,10 @@ class AppRouter {
   }
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
+    logOnGenerateRouteStart(settings.name);
     switch (settings.name) {
       case splash:
-        return _buildRoute(
-          child: const SplashPage(),
-          settings: settings,
-        );
+        return _buildRoute(child: const SplashPage(), settings: settings);
       case onboardingTwo:
         return _buildRoute(
           child: const OnboardingPageTwo(),
@@ -244,6 +237,7 @@ class AppRouter {
             title: RouteArgs.string(args, 'title') ?? 'Aluminum Panel Design',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
             previewImageUrl: RouteArgs.string(args, 'previewImageUrl'),
+            previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
             flowLabel: RouteArgs.string(args, 'flowLabel') ?? 'Aluminum Panels',
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',
@@ -288,9 +282,12 @@ class AppRouter {
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
             flowLabel: RouteArgs.string(args, 'flowLabel'),
-            materialPricePerSqft:
-                RouteArgs.doubleValue(args, 'materialPricePerSqft'),
+            materialPricePerSqft: RouteArgs.doubleValue(
+              args,
+              'materialPricePerSqft',
+            ),
             productId: RouteArgs.string(args, 'productId'),
             estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
             estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
@@ -302,24 +299,28 @@ class AppRouter {
         final args = RouteArgs.fromObject(settings.arguments);
         return _buildRoute(
           child: HomeOwnerMainGateEstimatePage(
-            estimateName:
-                RouteArgs.string(args, 'estimateName') ?? 'Main Gate',
+            estimateName: RouteArgs.string(args, 'estimateName') ?? 'Main Gate',
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',
-            pillarOption: RouteArgs.string(args, 'pillarOption') ??
-                'Without MS Pillar',
+            pillarOption:
+                RouteArgs.string(args, 'pillarOption') ?? 'Without MS Pillar',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
             flowLabel: RouteArgs.string(args, 'flowLabel'),
-            materialPricePerSqft:
-                RouteArgs.doubleValue(args, 'materialPricePerSqft'),
+            materialPricePerSqft: RouteArgs.doubleValue(
+              args,
+              'materialPricePerSqft',
+            ),
             productId: RouteArgs.string(args, 'productId'),
             estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
             estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
             folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
             viewingSavedEstimate:
                 RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
-            savedEstimateFirestoreDocId:
-                RouteArgs.string(args, 'savedEstimateFirestoreDocId'),
+            savedEstimateFirestoreDocId: RouteArgs.string(
+              args,
+              'savedEstimateFirestoreDocId',
+            ),
           ),
           settings: settings,
         );
@@ -329,62 +330,9 @@ class AppRouter {
           settings: settings,
         );
       case homeOwnerInspirationProductDetails:
-        final args = RouteArgs.fromObject(settings.arguments);
-        final galleryBackArgs = Map<String, dynamic>.from(args)
-          ..remove('designId')
-          ..remove('title')
-          ..remove('previewImageAsset')
-          ..remove('previewImageUrl')
-          ..remove('description')
-          ..remove('displayTags')
-          ..remove('homeownerEstimateName')
-          ..remove('folderIconCodePoint')
-          ..remove('folderIconId');
-        final rawDisplayTags = args['displayTags'];
-        final displayTags = rawDisplayTags is List
-            ? rawDisplayTags.map((e) => e.toString()).toList()
-            : <String>[];
-        final rawAlDrafts = args['panelDrafts'];
-        final aluminumPanelDrafts = <Map<String, dynamic>>[];
-        if (rawAlDrafts is List) {
-          for (final e in rawAlDrafts) {
-            if (e is Map) {
-              aluminumPanelDrafts.add(Map<String, dynamic>.from(e));
-            }
-          }
-        }
         return _buildRoute(
           child: HomeOwnerInspirationProductDetailsPage(
-            designId:
-                RouteArgs.string(args, 'designId') ?? 'metallic-silver-gate',
-            productId: RouteArgs.string(args, 'productId'),
-            title: RouteArgs.string(args, 'title') ?? 'Metallic Silver Gate',
-            windowEstimates: RouteArgs.list(args, 'windowEstimates'),
-            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-            previewImageUrl: RouteArgs.string(args, 'previewImageUrl'),
-            description: RouteArgs.string(args, 'description') ?? '',
-            displayTags: displayTags,
-            materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
-            isSafetyGrillsFlow:
-                RouteArgs.boolValue(args, 'isSafetyGrillsFlow') ?? false,
-            isMainGateFlow:
-                RouteArgs.boolValue(args, 'isMainGateFlow') ?? false,
-            flowKind: RouteArgs.string(args, 'flowKind'),
-            flowLabel: RouteArgs.string(args, 'flowLabel'),
-            hideActionButtons:
-                RouteArgs.boolValue(args, 'hideProductActions') ?? false,
-            inspirationGalleryBackArguments: galleryBackArgs,
-            homeownerEstimateName:
-                RouteArgs.string(args, 'homeownerEstimateName'),
-            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
-            selectedWindowIndexForGallery:
-                RouteArgs.intValue(args, 'selectedWindowIndex') ?? 0,
-            aluminumPanelCount: RouteArgs.intValue(args, 'panelCount'),
-            aluminumSelectedPanelIndex:
-                RouteArgs.intValue(args, 'selectedPanelIndex'),
-            aluminumLengthText: RouteArgs.string(args, 'length'),
-            aluminumHeightText: RouteArgs.string(args, 'height'),
-            aluminumPanelDrafts: aluminumPanelDrafts,
+            routeArguments: RouteArgs.fromObject(settings.arguments),
           ),
           settings: settings,
         );
@@ -411,10 +359,13 @@ class AppRouter {
             title: RouteArgs.string(args, 'title') ?? 'Window Design',
             windowEstimates: RouteArgs.list(args, 'windowEstimates'),
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
             materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
             folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
-            initialSelectedWindowIndex:
-                RouteArgs.intValue(args, 'selectedWindowIndex'),
+            initialSelectedWindowIndex: RouteArgs.intValue(
+              args,
+              'selectedWindowIndex',
+            ),
           ),
           settings: settings,
         );
@@ -425,6 +376,7 @@ class AppRouter {
             designId: RouteArgs.string(args, 'designId') ?? 'window-design',
             title: RouteArgs.string(args, 'title') ?? 'Window Estimate',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
             dateText: RouteArgs.string(args, 'dateText'),
           ),
           settings: settings,
@@ -439,8 +391,10 @@ class AppRouter {
         return _buildRoute(
           child: HomeOwnerMainShell(
             initialTabIndex: 1,
-            highlightEstimateId:
-                RouteArgs.string(estArgs, kHomeOwnerEstimateHighlightIdArg),
+            highlightEstimateId: RouteArgs.string(
+              estArgs,
+              kHomeOwnerEstimateHighlightIdArg,
+            ),
           ),
           settings: settings,
         );

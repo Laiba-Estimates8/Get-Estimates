@@ -6,6 +6,7 @@ import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
+import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
 import 'package:flutter/material.dart';
@@ -146,12 +147,13 @@ class _HomeOwnerSafetyGrillsStylePageState
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final footerHeight = data.sy(64).clamp(58.0, 68.0);
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
+        final footerHeight = homeOwnerNavBarContentHeight(data.sy);
         final responsiveNavSpacer = isProgressFlow
             ? (data.height * 0.24).clamp(120.0, 220.0)
             : (data.height * 0.2).clamp(140.0, 260.0);
-        final stickyNavHeight = isProgressFlow ? footerHeight : bottomNavHeight;
+        final stickyNavHeight = isProgressFlow
+            ? footerHeight
+            : data.homeOwnerShellNavOverlayHeight(context);
         return Stack(
           clipBehavior: Clip.none,
           children: [
@@ -171,7 +173,9 @@ class _HomeOwnerSafetyGrillsStylePageState
                 data.sx(16),
                 data.sy(59),
                 data.sx(16),
-                (isProgressFlow ? footerHeight : bottomNavHeight) +
+                (isProgressFlow
+                        ? footerHeight
+                        : data.homeOwnerShellNavOverlayHeight(context)) +
                     data.sy(20) +
                     responsiveNavSpacer,
               ),
@@ -343,6 +347,7 @@ class _HomeOwnerSafetyGrillsStylePageState
                   data: data,
                   activeTab: HomeOwnerNavTab.home,
                   disableActiveState: true,
+                  useViewPaddingBottomInset: true,
                   onTabSelected: (i) =>
                       HomeOwnerBottomNav.navigateToDashboardTab(context, i),
                 ),

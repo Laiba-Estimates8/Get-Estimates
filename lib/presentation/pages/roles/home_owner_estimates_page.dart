@@ -187,7 +187,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                 0,
                 data.sy(59),
                 0,
-                data.stackedHomeOwnerNavContentBottomPad + data.sy(4),
+                data.homeOwnerShellNavOverlayHeight(context),
               ),
               child: Column(
                 children: [

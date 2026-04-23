@@ -4,6 +4,7 @@ import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/auth/synthetic_auth_email.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
+import 'package:app/presentation/widgets/home_owner_shell_lock_actions.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -56,6 +57,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
       await authService.disableQuickSignIn();
       if (!mounted) return;
       setState(() => _isQuickSignInEnabled = false);
+      HomeOwnerShellLockActions.maybeOf(context)?.onQuickSignInDisabled();
       await AppSuccessFeedback.show(
         context,
         'Quick Sign-In disabled.',

@@ -237,6 +237,7 @@ class AppRouter {
             title: RouteArgs.string(args, 'title') ?? 'Aluminum Panel Design',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
             previewImageUrl: RouteArgs.string(args, 'previewImageUrl'),
+            previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
             flowLabel: RouteArgs.string(args, 'flowLabel') ?? 'Aluminum Panels',
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',
@@ -281,6 +282,7 @@ class AppRouter {
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
             flowLabel: RouteArgs.string(args, 'flowLabel'),
             materialPricePerSqft: RouteArgs.doubleValue(
               args,
@@ -303,6 +305,7 @@ class AppRouter {
             pillarOption:
                 RouteArgs.string(args, 'pillarOption') ?? 'Without MS Pillar',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
             flowLabel: RouteArgs.string(args, 'flowLabel'),
             materialPricePerSqft: RouteArgs.doubleValue(
               args,
@@ -356,6 +359,7 @@ class AppRouter {
             title: RouteArgs.string(args, 'title') ?? 'Window Design',
             windowEstimates: RouteArgs.list(args, 'windowEstimates'),
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
             materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
             folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
             initialSelectedWindowIndex: RouteArgs.intValue(
@@ -372,6 +376,7 @@ class AppRouter {
             designId: RouteArgs.string(args, 'designId') ?? 'window-design',
             title: RouteArgs.string(args, 'title') ?? 'Window Estimate',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
             dateText: RouteArgs.string(args, 'dateText'),
           ),
           settings: settings,

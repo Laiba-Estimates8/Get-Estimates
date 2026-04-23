@@ -14,6 +14,7 @@ class HomeOwnerProgressChromeFooter extends StatelessWidget {
     super.key,
     required this.data,
     required this.child,
+
     /// When true (default), bottom padding follows the larger of
     /// [MediaQuery.viewPadding] and [MediaQuery.padding] (same rule as
     /// [ResponsivePageData] / [ResponsivePageData.homeOwnerShellNavOverlayHeight]),
@@ -50,40 +51,46 @@ class HomeOwnerProgressChromeFooter extends StatelessWidget {
     final bottomInset = _resolveBottomInset(context);
     final horizontal = data.sx(20).clamp(16.0, 32.0);
     final barRadius = data.sr(28).clamp(22.0, 34.0);
-    return Padding(
-      padding: EdgeInsets.only(
-        left: horizontal,
-        right: horizontal,
-        bottom: bottomInset,
-      ),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.all(Radius.circular(barRadius)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x140F172A),
-              blurRadius: 16,
-              offset: Offset(0, 4),
+    // Same as [HomeOwnerBottomNav]: pad-only safe area let theme grey show; paint white
+    // under the home indicator to match the pill.
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(left: horizontal, right: horizontal),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.all(Radius.circular(barRadius)),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x140F172A),
+                  blurRadius: 16,
+                  offset: Offset(0, 4),
+                ),
+              ],
             ),
-          ],
-        ),
-        child: ClipRRect(
-          borderRadius: BorderRadius.all(Radius.circular(barRadius)),
-          child: Material(
-            color: Colors.transparent,
-            child: SizedBox(
-              height: navHeight,
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
-                child: Center(
-                  child: child,
+            child: ClipRRect(
+              borderRadius: BorderRadius.all(Radius.circular(barRadius)),
+              child: Material(
+                color: Colors.transparent,
+                child: SizedBox(
+                  height: navHeight,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
+                    child: Center(child: child),
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
+        if (bottomInset > 0.5)
+          ColoredBox(
+            color: Colors.white,
+            child: SizedBox(width: double.infinity, height: bottomInset),
+          ),
+      ],
     );
   }
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
@@ -40,6 +41,40 @@ Uint8List? _decodeDataUriToBytes(String dataUri) {
   }
 }
 
+/// Physical pixel sizes for the image *decode* cache, capped to avoid huge bitmaps.
+/// [width]/[height] are logical (dp); when both null, uses a screen-based fallback.
+(int? cacheWidth, int? cacheHeight) _decodeCachePixelDimensions(
+  BuildContext context, {
+  required double? width,
+  required double? height,
+}) {
+  final dpr = MediaQuery.devicePixelRatioOf(context);
+  const int maxSide = 4096;
+
+  int toPx(double logical) =>
+      (logical * dpr).round().clamp(1, maxSide);
+
+  if (width != null &&
+      width.isFinite &&
+      width > 0 &&
+      height != null &&
+      height.isFinite &&
+      height > 0) {
+    return (toPx(width), toPx(height));
+  }
+  if (width != null && width.isFinite && width > 0) {
+    return (toPx(width), null);
+  }
+  if (height != null && height.isFinite && height > 0) {
+    return (null, toPx(height));
+  }
+  // No layout hints: cap decode to ~800 logical px on the shorter screen side.
+  final s = MediaQuery.sizeOf(context);
+  final maxLogical = math.min(800.0, math.max(s.width, s.height) * 0.85);
+  final side = toPx(maxLogical);
+  return (side, side);
+}
+
 Widget _defaultNetworkLoading() {
   return const Center(
     child: SizedBox(
@@ -64,6 +99,8 @@ class FirestoreImage extends StatelessWidget {
     this.height,
     this.placeholder,
     this.progressPlaceholder,
+    this.fadeInDuration = const Duration(milliseconds: 180),
+    this.fadeOutDuration = Duration.zero,
   });
 
   final String? uri;
@@ -75,6 +112,11 @@ class FirestoreImage extends StatelessWidget {
   /// Shown while a remote image is loading (defaults to a small progress ring).
   final Widget? progressPlaceholder;
 
+  /// Fades in the cached image when it appears. Use [Duration.zero] in scroll
+  /// surfaces to avoid extra compositor work.
+  final Duration fadeInDuration;
+  final Duration fadeOutDuration;
+
   @override
   Widget build(BuildContext context) {
     final u = uri?.trim() ?? '';
@@ -85,6 +127,11 @@ class FirestoreImage extends StatelessWidget {
             child: const Center(child: Icon(Icons.image_not_supported_outlined)),
           );
     }
+    final (memW, memH) = _decodeCachePixelDimensions(
+      context,
+      width: width,
+      height: height,
+    );
     if (isFirestoreDataImageUri(u)) {
       final bytes = _decodeDataUriToBytes(u);
       if (bytes != null && bytes.isNotEmpty) {
@@ -93,6 +140,8 @@ class FirestoreImage extends StatelessWidget {
           fit: fit,
           width: width,
           height: height,
+          cacheWidth: memW,
+          cacheHeight: memH,
           gaplessPlayback: true,
         );
       }
@@ -108,11 +157,13 @@ class FirestoreImage extends StatelessWidget {
         fit: fit,
         width: width,
         height: height,
+        memCacheWidth: memW,
+        memCacheHeight: memH,
         httpHeaders: const {
           'Accept': 'image/*',
         },
-        fadeInDuration: const Duration(milliseconds: 180),
-        fadeOutDuration: Duration.zero,
+        fadeInDuration: fadeInDuration,
+        fadeOutDuration: fadeOutDuration,
         placeholder: (context, url) =>
             progressPlaceholder ?? _defaultNetworkLoading(),
         errorWidget: (context, url, error) => placeholder ??
@@ -127,6 +178,8 @@ class FirestoreImage extends StatelessWidget {
       fit: fit,
       width: width,
       height: height,
+      cacheWidth: memW,
+      cacheHeight: memH,
       headers: const {
         'Accept': 'image/*',
       },

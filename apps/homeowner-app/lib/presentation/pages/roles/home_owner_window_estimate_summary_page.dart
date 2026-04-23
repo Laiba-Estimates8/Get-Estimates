@@ -7,10 +7,11 @@ import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
-import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_cta_button.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/presentation/widgets/summary/home_owner_summary_image_uris.dart';
+import 'package:app/presentation/widgets/summary/home_owner_summary_product_image_preview.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:app/data/services/material_pricing_service.dart';
 import 'package:app/data/services/window_estimate_material_pricing.dart';
@@ -30,6 +31,7 @@ class HomeOwnerWindowEstimateSummaryPage extends StatefulWidget {
     required this.title,
     this.windowEstimates,
     this.previewImageAsset,
+    this.previewImageAssets,
     this.materialType = 'UPVC',
     this.managementMode = false,
     this.folderIconId = EstimateFolderIcons.defaultId,
@@ -40,6 +42,7 @@ class HomeOwnerWindowEstimateSummaryPage extends StatefulWidget {
   final String title;
   final List<dynamic>? windowEstimates;
   final String? previewImageAsset;
+  final List<String>? previewImageAssets;
   final String materialType;
   final bool managementMode;
   final String folderIconId;
@@ -121,6 +124,14 @@ class _HomeOwnerWindowEstimateSummaryPageState
           synced.add(_emptyWindowEstimate());
         }
         _windowEstimatesData = synced;
+      }
+    }
+    final fromList = widget.previewImageAssets;
+    if (fromList != null) {
+      for (final u in fromList) {
+        if (u.isNotEmpty && !u.startsWith('http')) {
+          precacheImage(AssetImage(u), context);
+        }
       }
     }
     final previewAsset = widget.previewImageAsset ?? _fallbackPreviewAsset;
@@ -562,84 +573,28 @@ class _HomeOwnerWindowEstimateSummaryPageState
   Map<String, dynamic> _emptyWindowEstimate() =>
       Map<String, dynamic>.from(defaultEmptyWindowEstimateRow());
 
-  /// Shown while the inspiration / product image is loading from the network.
-  Widget _windowPreviewLoadingPlaceholder() {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.18),
-      ),
-      child: const Center(
-        child: SizedBox(
-          width: 28,
-          height: 28,
-          child: CircularProgressIndicator(
-            strokeWidth: 2.5,
-            color: Colors.white70,
-          ),
-        ),
-      ),
-    );
-  }
-
-  /// Per-window inspiration image (same idea as main gate summary: network URL or asset).
-  Widget _buildWindowPreviewImage({
-    required String previewUrl,
-    required String legacyAssetOrUrl,
-  }) {
-    final fallback = Image.asset(
-      _fallbackPreviewAsset,
-      fit: BoxFit.cover,
-      width: double.infinity,
-      height: double.infinity,
-    );
+  List<String> _summaryCardPreviewUris() {
+    final fromRoute = widget.previewImageAssets;
+    if (fromRoute != null && fromRoute.isNotEmpty) {
+      return fromRoute;
+    }
+    final est = _activeEstimate();
+    final previewUrl = (est['preview_image_url'] ?? '').toString().trim();
     if (previewUrl.isNotEmpty) {
-      if (previewUrl.startsWith('http') || isFirestoreDataImageUri(previewUrl)) {
-        return FirestoreImage(
-          uri: previewUrl,
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: double.infinity,
-          placeholder: fallback,
-          progressPlaceholder: _windowPreviewLoadingPlaceholder(),
-        );
-      }
-      return Image.asset(
-        previewUrl,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => fallback,
-      );
+      return [previewUrl];
     }
-    final leg = legacyAssetOrUrl.trim();
-    if (leg.isNotEmpty && leg != _fallbackPreviewAsset) {
-      if (leg.startsWith('http') || isFirestoreDataImageUri(leg)) {
-        return FirestoreImage(
-          uri: leg,
-          fit: BoxFit.cover,
-          width: double.infinity,
-          height: double.infinity,
-          placeholder: fallback,
-          progressPlaceholder: _windowPreviewLoadingPlaceholder(),
-        );
-      }
-      return Image.asset(
-        leg,
-        fit: BoxFit.cover,
-        errorBuilder: (_, _, _) => fallback,
-      );
-    }
-    return fallback;
+    return homeOwnerCoalesceSummaryImageUris(
+      previewImageAssets: null,
+      single: widget.previewImageAsset,
+    );
   }
 
   Widget _buildPreviewCard(ResponsivePageData data) {
-    final est = _activeEstimate();
-    final previewUrl = (est['preview_image_url'] ?? '').toString().trim();
-    final legacyPreview = widget.previewImageAsset ?? _fallbackPreviewAsset;
     final n = _windowNames.length;
     final i = n == 0 ? 0 : _selectedWindowIndex.clamp(0, n - 1);
     final selectedWindowName = n == 0
         ? 'Window 1'
         : (_windowNames[i].trim().isEmpty ? 'Window ${i + 1}' : _windowNames[i].trim());
-    final imageHeight = data.sy(210).clamp(188.0, 280.0);
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
@@ -648,43 +603,40 @@ class _HomeOwnerWindowEstimateSummaryPageState
         boxShadow: AppColors.summaryPreviewCardShadow,
       ),
       clipBehavior: Clip.antiAlias,
-      child: SizedBox(
-        height: imageHeight,
-        width: double.infinity,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            Positioned.fill(
-              child: _buildWindowPreviewImage(
-                previewUrl: previewUrl,
-                legacyAssetOrUrl: legacyPreview,
+      child: Stack(
+        fit: StackFit.expand,
+        children: [
+          HomeOwnerSummaryProductImagePreview(
+            data: data,
+            imageUris: _summaryCardPreviewUris(),
+            fallbackAsset: _fallbackPreviewAsset,
+            title: widget.title,
+            showOuterFrame: false,
+          ),
+          Positioned(
+            left: data.sx(16),
+            top: data.sy(14),
+            right: data.sx(16),
+            child: Text(
+              selectedWindowName,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: data.sp(16).clamp(14.0, 18.0),
+                fontWeight: FontWeight.w600,
+                height: 1.2,
+                shadows: const [
+                  Shadow(
+                    offset: Offset(0, 1),
+                    blurRadius: 8,
+                    color: Color(0xB0000000),
+                  ),
+                ],
               ),
             ),
-            Positioned(
-              left: data.sx(16),
-              top: data.sy(14),
-              right: data.sx(16),
-              child: Text(
-                selectedWindowName,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: data.sp(16).clamp(14.0, 18.0),
-                  fontWeight: FontWeight.w600,
-                  height: 1.2,
-                  shadows: const [
-                    Shadow(
-                      offset: Offset(0, 1),
-                      blurRadius: 8,
-                      color: Color(0xB0000000),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }

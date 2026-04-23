@@ -15,7 +15,8 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart'
+    show compute, defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
 
 /// Background-isolate sort: document ids, newest [updatedAt] first (nulls last).
@@ -1133,6 +1134,17 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
   ).whenComplete(allowDropdownInteraction.dispose);
 }
 
+/// Top safe inset for hero overlay. On iOS, [MediaQuery.removePadding] leaves
+/// content edge-to-edge; we still use [viewPadding] here — if it is ever 0, use
+/// a fallback so the icon row is not placed under the status bar / island.
+double _resolveHeroTopSafeInset(BuildContext context) {
+  var t = MediaQuery.viewPaddingOf(context).top;
+  if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS && t < 0.5) {
+    t = 47.0;
+  }
+  return t;
+}
+
 class _HeaderDelegate extends SliverPersistentHeaderDelegate {
   _HeaderDelegate({
     required this.maxHeight,
@@ -1175,7 +1187,7 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     bool overlapsContent,
   ) {
     final dpr = MediaQuery.of(context).devicePixelRatio;
-    final topInset = MediaQuery.viewPaddingOf(context).top;
+    final topInset = _resolveHeroTopSafeInset(context);
     return RepaintBoundary(
       child: Stack(
         fit: StackFit.expand,
@@ -1408,18 +1420,26 @@ class _HeroTopIconsWithScroll extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isIOS = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
+    // Android: sit just under the status bar. iOS: clear status bar + island area.
+    final topLeadGap = isIOS ? 10.0 : 4.0;
+    final top = topInset + topLeadGap;
+
     final double iconScrollProgress = (shrinkOffset / 40.0).clamp(0.0, 1.0);
-    final double iconOffsetY = -20.0 * (1.0 - iconScrollProgress);
+    // Upward nudge on scroll was pulling the row into the status bar (esp. on iOS).
+    final parallax = isIOS ? 0.0 : 20.0;
+    final double iconOffsetY = -parallax * (1.0 - iconScrollProgress);
 
     return Positioned(
       left: data.sx(21).clamp(14.0, 24.0),
       right: data.sx(12),
-      top: topInset + data.sy(30).clamp(20.0, 38.0),
+      top: top,
       child: Transform.translate(
         offset: Offset(0, iconOffsetY),
         // Scroll-driven; see note on [_HeaderArrowLayer] re: Opacity vs AnimatedOpacity.
         child: Opacity(
-          opacity: iconScrollProgress,
+          // At rest (top of list): full opacity. Fades as the header compresses.
+          opacity: 1.0 - iconScrollProgress,
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
@@ -2054,6 +2074,8 @@ class _EstimatorCardState extends State<_EstimatorCard>
     final paddingBelowGalleryButton = data.sy(16).clamp(12.0, 22.0);
     final totalH =
         carouselH + gapBelowCarousel + buttonH + paddingBelowGalleryButton;
+    final cardW = (data.width - 2 * widget.galleryButtonHorizontalPadding)
+        .clamp(1.0, double.infinity);
     return Container(
       height: totalH,
       color: Colors.transparent,
@@ -2063,16 +2085,19 @@ class _EstimatorCardState extends State<_EstimatorCard>
             padding: EdgeInsets.symmetric(
               horizontal: widget.galleryButtonHorizontalPadding,
             ),
-            child: SizedBox(
-              height: carouselH,
-              child: Stack(
-                alignment: Alignment.center,
-                children: [
+            child: RepaintBoundary(
+              child: SizedBox(
+                height: carouselH,
+                child: Stack(
+                  alignment: Alignment.center,
+                  children: [
                   PageView.builder(
                     controller: _pageController,
-                    physics: const BouncingScrollPhysics(),
+                    // Match parent [CustomScrollView] physics: bouncing here fights
+                    // vertical drags and causes jank.
+                    physics: const ClampingScrollPhysics(),
                     onPageChanged: (index) {
-                      setState(() => _currentIndex = index);
+                      _currentIndex = index;
                       _configureAutoSlide();
                     },
                     itemCount: _virtualItemCount,
@@ -2083,11 +2108,14 @@ class _EstimatorCardState extends State<_EstimatorCard>
                         child: _buildCarouselCard(
                           data,
                           _slides[index % _slides.length],
+                          cardWidth: cardW,
+                          cardHeight: carouselH,
                         ),
                       );
                     },
                   ),
                 ],
+                ),
               ),
             ),
           ),
@@ -2104,12 +2132,18 @@ class _EstimatorCardState extends State<_EstimatorCard>
     );
   }
 
-  Widget _buildCarouselCard(ResponsivePageData data, String imageAsset) {
+  Widget _buildCarouselCard(
+    ResponsivePageData data,
+    String imageAsset, {
+    required double cardWidth,
+    required double cardHeight,
+  }) {
     return _CarouselCardItem(
       data: data,
       imageAsset: imageAsset,
       isNetwork: _loadedFromGallery,
-      fallbackSlides: _fallbackSlides,
+      cardWidth: cardWidth,
+      cardHeight: cardHeight,
     );
   }
 
@@ -2162,35 +2196,30 @@ class _EstimatorCardState extends State<_EstimatorCard>
   }
 }
 
-class _CarouselCardItem extends StatefulWidget {
+class _CarouselCardItem extends StatelessWidget {
   const _CarouselCardItem({
     required this.data,
     required this.imageAsset,
     required this.isNetwork,
-    required this.fallbackSlides,
+    required this.cardWidth,
+    required this.cardHeight,
   });
 
   final ResponsivePageData data;
   final String imageAsset;
   final bool isNetwork;
-  final List<String> fallbackSlides;
+  final double cardWidth;
+  final double cardHeight;
 
-  @override
-  State<_CarouselCardItem> createState() => _CarouselCardItemState();
-}
-
-class _CarouselCardItemState extends State<_CarouselCardItem>
-    with AutomaticKeepAliveClientMixin {
-  @override
-  bool get wantKeepAlive => true;
+  static const _loadPlaceholder = ColoredBox(
+    color: Color(0xFFF2F4F3),
+  );
 
   @override
   Widget build(BuildContext context) {
-    super.build(context);
-    final data = widget.data;
-    final dpr = MediaQuery.of(context).devicePixelRatio;
-    final wPx = (data.width * dpr).round().clamp(400, 2048);
-    final hPx = (data.width * 0.7 * dpr).round().clamp(300, 2048);
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final wPx = (cardWidth * dpr).round().clamp(400, 2048);
+    final hPx = (cardHeight * dpr).round().clamp(300, 2048);
 
     return Container(
       margin: EdgeInsets.zero,
@@ -2209,23 +2238,18 @@ class _CarouselCardItemState extends State<_CarouselCardItem>
       child: ClipRRect(
         borderRadius: BorderRadius.circular(data.sr(20)),
         clipBehavior: Clip.hardEdge,
-        child: widget.isNetwork
+        child: isNetwork
             ? FirestoreImage(
-                uri: widget.imageAsset,
+                uri: imageAsset,
                 fit: BoxFit.cover,
-                placeholder: Container(
-                  color: const Color(0xFFF2F4F3),
-                  child: const Center(
-                    child: CircularProgressIndicator(
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        Color(0xFF4B8F6F),
-                      ),
-                    ),
-                  ),
-                ),
+                width: cardWidth,
+                height: cardHeight,
+                fadeInDuration: Duration.zero,
+                progressPlaceholder: _loadPlaceholder,
+                placeholder: _loadPlaceholder,
               )
             : Image.asset(
-                widget.imageAsset,
+                imageAsset,
                 fit: BoxFit.cover,
                 filterQuality: FilterQuality.medium,
                 cacheWidth: wPx,

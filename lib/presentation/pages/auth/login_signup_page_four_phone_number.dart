@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/phone_auth_error_messages.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/auth/phone_signup_profile_sync.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
@@ -112,7 +113,7 @@ class _LoginSignupPageFourPhoneNumberState
         verificationFailed: (FirebaseAuthException e) {
           if (!mounted) return;
           setState(() => _isLoading = false);
-          _showError(_friendlyError(e.code, e.message));
+          _showError(friendlyPhoneAuthMessage(e.code, e.message));
         },
         codeSent: (String verificationId, int? resendToken) {
           if (!mounted) return;
@@ -159,35 +160,6 @@ class _LoginSignupPageFourPhoneNumberState
     );
   }
 
-  String _friendlyError(String code, [String? message]) {
-    switch (code) {
-      case 'invalid-phone-number':
-        return 'The phone number entered is invalid.';
-      case 'too-many-requests':
-        return 'Too many attempts. Please try again later.';
-      case 'quota-exceeded':
-        return 'SMS quota exceeded. Please try again later.';
-      case 'network-request-failed':
-        return 'No internet connection. Please check your network.';
-      case 'missing-phone-number':
-        return 'Please enter a phone number.';
-      case 'operation-not-allowed':
-        return 'Phone sign-in is not enabled. Enable it in Firebase Console → Authentication → Sign-in method.';
-      case 'app-not-authorized':
-        return 'App not authorized. Add the debug SHA-1 fingerprint to your Firebase project.';
-      case 'captcha-check-failed':
-        return 'Security check failed. Please try again.';
-      case 'missing-app-credential':
-        return 'App credential missing. Check google-services.json configuration.';
-      case 'user-disabled':
-        return 'This account has been disabled.';
-      default:
-        // Show actual code in message so we can diagnose unfamiliar errors
-        final detail = message != null && message.isNotEmpty ? message : code;
-        return 'Error: $detail';
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     final fullName = (SignUpFlow.instance.fullName?.trim().isNotEmpty ?? false)
@@ -230,27 +202,25 @@ class _LoginSignupPageFourPhoneNumberState
               ),
               // Back button
               Positioned(
-                top: data.sy(54).clamp(44.0, 60.0),
+                top: MediaQuery.viewPaddingOf(context).top +
+                    data.sy(54).clamp(44.0, 60.0),
                 left: data.sx(20),
-                child: SafeArea(
-                  bottom: false,
-                  child: GestureDetector(
-                    onTap: () => _goBack(context),
-                    child: Container(
-                      width: data.sr(34).clamp(30.0, 36.0),
-                      height: data.sr(34).clamp(30.0, 36.0),
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.18),
-                        borderRadius: BorderRadius.circular(data.sr(10)),
-                        border: Border.all(
-                          color: Colors.white.withValues(alpha: 0.45),
-                        ),
+                child: GestureDetector(
+                  onTap: () => _goBack(context),
+                  child: Container(
+                    width: data.sr(34).clamp(30.0, 36.0),
+                    height: data.sr(34).clamp(30.0, 36.0),
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.18),
+                      borderRadius: BorderRadius.circular(data.sr(10)),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.45),
                       ),
-                      child: Icon(
-                        Icons.arrow_back_ios_new_rounded,
-                        color: Colors.white,
-                        size: data.sr(15).clamp(13.0, 16.0),
-                      ),
+                    ),
+                    child: Icon(
+                      Icons.arrow_back_ios_new_rounded,
+                      color: Colors.white,
+                      size: data.sr(15).clamp(13.0, 16.0),
                     ),
                   ),
                 ),

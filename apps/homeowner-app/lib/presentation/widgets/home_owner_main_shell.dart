@@ -5,7 +5,9 @@ import 'package:app/presentation/pages/roles/home_owner_estimates_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_interface_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_profile_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_projects_page.dart';
+import 'package:app/presentation/widgets/home_owner_biometric_app_lock.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/home_owner_shell_lock_actions.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -48,6 +50,9 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
   static const _tab3Key = PageStorageKey('homeowner_shell_tab3');
 
   late int _selectedIndex;
+
+  final GlobalKey<HomeOwnerBiometricAppLockState> _biometricAppLockKey =
+      GlobalKey<HomeOwnerBiometricAppLockState>();
 
   @override
   void initState() {
@@ -101,40 +106,47 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      // Let each tab (e.g. home hero) own the first pixel; avoids a second scaffold
-      // tint at the very top over the inner [ResponsivePage].
-      backgroundColor: Colors.transparent,
-      resizeToAvoidBottomInset: true,
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final data = ResponsivePageData.fromConstraints(
-            context,
-            constraints,
-            designWidth: _designWidth,
-            designHeight: _designHeight,
-          );
-          return Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(child: _buildActiveTab()),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: HomeOwnerBottomNav(
-                    data: data,
-                    activeTab: _activeTab,
-                    onTabSelected: _onTabSelected,
-                    useViewPaddingBottomInset: true,
+    return HomeOwnerShellLockActions(
+      onQuickSignInDisabled: () => _biometricAppLockKey.currentState
+          ?.onQuickSignInDisabledFromSettings(),
+      child: Scaffold(
+        // Let each tab (e.g. home hero) own the first pixel; avoids a second scaffold
+        // tint at the very top over the inner [ResponsivePage].
+        backgroundColor: Colors.transparent,
+        resizeToAvoidBottomInset: true,
+        body: LayoutBuilder(
+          builder: (context, constraints) {
+            final data = ResponsivePageData.fromConstraints(
+              context,
+              constraints,
+              designWidth: _designWidth,
+              designHeight: _designHeight,
+            );
+            return HomeOwnerBiometricAppLock(
+              key: _biometricAppLockKey,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Positioned.fill(child: _buildActiveTab()),
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 0,
+                    child: Material(
+                      type: MaterialType.transparency,
+                      child: HomeOwnerBottomNav(
+                        data: data,
+                        activeTab: _activeTab,
+                        onTabSelected: _onTabSelected,
+                        useViewPaddingBottomInset: true,
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-            ],
-          );
-        },
+            );
+          },
+        ),
       ),
     );
   }

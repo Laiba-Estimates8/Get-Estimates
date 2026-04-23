@@ -5,11 +5,12 @@ import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/material_pricing_service.dart';
-import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_cta_button.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/presentation/widgets/summary/home_owner_summary_image_uris.dart';
+import 'package:app/presentation/widgets/summary/home_owner_summary_product_image_preview.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -26,6 +27,7 @@ class HomeOwnerAluminumPanelsSummaryPage extends StatefulWidget {
     required this.title,
     this.previewImageAsset,
     this.previewImageUrl,
+    this.previewImageAssets,
     this.flowLabel = 'Aluminum Panels',
     this.lengthText = '0',
     this.heightText = '0',
@@ -38,6 +40,7 @@ class HomeOwnerAluminumPanelsSummaryPage extends StatefulWidget {
   final String title;
   final String? previewImageAsset;
   final String? previewImageUrl;
+  final List<String>? previewImageAssets;
   final String flowLabel;
   final String lengthText;
   final String heightText;
@@ -304,40 +307,23 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     );
   }
 
+  List<String> _summaryPreviewUris() {
+    return homeOwnerCoalesceSummaryImageUris(
+      previewImageAssets: widget.previewImageAssets,
+      single: (widget.previewImageUrl != null &&
+              widget.previewImageUrl!.trim().isNotEmpty)
+          ? widget.previewImageUrl
+          : widget.previewImageAsset,
+    );
+  }
+
   Widget _buildDesignPreviewCard(ResponsivePageData data) {
-    final previewH = data.sy(320).clamp(260.0, 440.0);
-    return Container(
-      width: double.infinity,
-      height: previewH,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(data.sr(25)),
-        border: Border.all(color: const Color(0xFF4C8F70)),
-        boxShadow: AppColors.summaryPreviewCardShadow,
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(data.sr(18)),
-        child: SizedBox(
-          width: double.infinity,
-          height: previewH,
-          child: ColoredBox(
-            color: Colors.white,
-            child: (widget.previewImageUrl ?? '').trim().isNotEmpty
-                ? FirestoreImage(
-                    uri: widget.previewImageUrl!.trim(),
-                    fit: BoxFit.contain,
-                    placeholder: Image.asset(
-                      widget.previewImageAsset ?? _fallbackPreviewImageAsset,
-                      fit: BoxFit.contain,
-                    ),
-                  )
-                : Image.asset(
-                    widget.previewImageAsset ?? _fallbackPreviewImageAsset,
-                    fit: BoxFit.contain,
-                  ),
-          ),
-        ),
-      ),
+    return HomeOwnerSummaryProductImagePreview(
+      data: data,
+      imageUris: _summaryPreviewUris(),
+      fallbackAsset: _fallbackPreviewImageAsset,
+      title: widget.title,
+      frameBackground: Colors.white,
     );
   }
 

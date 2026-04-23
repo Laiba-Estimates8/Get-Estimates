@@ -175,19 +175,30 @@ class ResponsivePage extends StatelessWidget {
   }
 
   SystemUiOverlayStyle _overlayStyleFor(BuildContext context) {
+    // Use resolved foreground (explicit [statusBarForegroundColor] or inferred from
+    // scene) so a light [backgroundColor] does not override white status icons
+    // on a dark, full-bleed hero (e.g. homeowner home).
     final foreground = _resolveStatusBarForegroundColor(context);
     final background = statusBarBackgroundColor ?? Colors.transparent;
-    // True => light (white) system glyphs. Android: [Brightness.dark] = light icons.
-    // iOS: [Brightness.light] = dark bar + light (white) system content.
+    // True => we need light (white) system glyphs on a visually dark top scene.
     final useLightStatusIcons = foreground.computeLuminance() > 0.5;
     return SystemUiOverlayStyle(
       statusBarColor: background,
+      // Android: [Brightness.dark] here means light/white status icons; [Brightness.light] means dark icons.
       statusBarIconBrightness:
           useLightStatusIcons ? Brightness.dark : Brightness.light,
+      // iOS: [Brightness.light] = dark status bar with light (white) system content.
+      // [Brightness.dark] = light status bar with dark system content.
       statusBarBrightness:
           useLightStatusIcons ? Brightness.light : Brightness.dark,
       systemStatusBarContrastEnforced: false,
     );
+  }
+
+  Color _scaffoldBackgroundFor(BuildContext context) {
+    if (backgroundColor != null) return backgroundColor!;
+    if (decoration != null) return _resolveTopStatusBarColor(context);
+    return Theme.of(context).scaffoldBackgroundColor;
   }
 
   @override
@@ -221,7 +232,6 @@ class ResponsivePage extends StatelessWidget {
 
         final resolvedForeground = _resolveStatusBarForegroundColor(context);
         final overlayStyle = _overlayStyleFor(context);
-        // Native: full-bleed under the real status bar (no extra top strip). Web/desktop mock bar: pad below it.
         final bodyTopPadding = shouldShowMockStatusBar
             ? (44 * scaleY).clamp(38.0, 48.0)
             : 0.0;
@@ -230,20 +240,29 @@ class ResponsivePage extends StatelessWidget {
           value: overlayStyle,
           child: Scaffold(
             resizeToAvoidBottomInset: resizeToAvoidBottomInset,
-            backgroundColor: backgroundColor,
+            backgroundColor: _scaffoldBackgroundFor(context),
             body: SizedBox.expand(
               child: Material(
                 color: Colors.transparent,
                 child: Stack(
+                  fit: StackFit.expand,
                   children: [
-                    Container(
-                      decoration: decoration,
-                      child: Padding(
-                        padding: EdgeInsets.only(
-                          top: bodyTopPadding,
-                          bottom: 0,
+                    Positioned.fill(
+                      child: Container(
+                        decoration: decoration,
+                        color: decoration == null
+                            ? (backgroundColor ??
+                                Theme.of(context).scaffoldBackgroundColor)
+                            : null,
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            top: bodyTopPadding,
+                            bottom: 0,
+                          ),
+                          child: SizedBox.expand(
+                            child: builder(context, data),
+                          ),
                         ),
-                        child: builder(context, data),
                       ),
                     ),
                     if (shouldShowMockStatusBar)

@@ -47,6 +47,11 @@ cd "$SIM_COPY"
 flutter pub get
 ( cd ios && pod install )
 
+# Drop stale .app; otherwise a failed or partial xcode run can leave an old
+# build/ios/iphonesimulator/Runner.app and it looks "installed" but not current.
+echo "Wiping previous iOS build output (build/ios) for a fresh binary..."
+rm -rf "$SIM_COPY/build/ios"
+
 echo "Building for simulator (no pipe — avoids stuck logs)..."
 flutter build ios --simulator --debug
 

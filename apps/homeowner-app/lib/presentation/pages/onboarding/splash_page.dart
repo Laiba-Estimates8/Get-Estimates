@@ -1,6 +1,8 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -18,9 +20,11 @@ class _SplashPageState extends State<SplashPage> {
   static const _logoWidthFraction = 0.45;
 
   static const _introDuration = Duration(milliseconds: 800);
-  static const _scaleEnd = 1.2;
+  /// Zoom-in: start smaller, ease to 1.0, then [pushReplacement].
+  static const _scaleStart = 0.82;
+  static const _scaleEnd = 1.0;
 
-  /// After first frame, run the 800ms scale+fade.
+  /// After first frame, run the 800ms zoom-in, then [Navigator.pushReplacementNamed].
   bool _runIntro = false;
 
   /// Resolved while the intro runs so navigation is ready at [onEnd].
@@ -46,7 +50,7 @@ class _SplashPageState extends State<SplashPage> {
   }
 
   void _bootstrap() {
-    // Next frame: zero gap after native splash — start continuous scaling + fade.
+    // Next frame: match native white splash, then run zoom-in, then navigate.
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       setState(() => _runIntro = true);
@@ -60,18 +64,21 @@ class _SplashPageState extends State<SplashPage> {
       if (!mounted) return route;
 
       final storage = LocalStorageService.instance;
+      final firebaseUser = FirebaseAuth.instance.currentUser;
+      if (firebaseUser != null) {
+        await storage.setIsLoggedIn(true);
+      } else {
+        await storage.setIsLoggedIn(false);
+      }
       final loggedIn = storage.isLoggedIn;
       final seenOnboarding = storage.hasSeenOnboarding;
-      final quickSignIn = storage.quickSignInEnabled;
 
       debugPrint(
         '[STARTUP_FLOW] SplashPage: isLoggedIn=$loggedIn '
-        'quickSignInEnabled=$quickSignIn hasSeenOnboarding=$seenOnboarding',
+        'hasSeenOnboarding=$seenOnboarding firebaseUser=${firebaseUser != null}',
       );
 
-      if (loggedIn && quickSignIn) {
-        route = AppRouter.loginSignupSixSignIn;
-      } else if (loggedIn && !quickSignIn) {
+      if (loggedIn) {
         route = AppRouter.homeOwnerInterface;
       } else if (seenOnboarding) {
         route = AppRouter.loginSignupOne;
@@ -93,44 +100,49 @@ class _SplashPageState extends State<SplashPage> {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFF0A1625),
-      extendBodyBehindAppBar: true,
-      // No [SafeArea], [Padding], or insets: full-bleed to match the native window.
-      body: SizedBox.expand(
-        child: _runIntro
-            ? TweenAnimationBuilder<double>(
-                key: const ValueKey<String>('splash_continuous_scale'),
-                tween: Tween<double>(begin: 0, end: 1),
-                duration: _introDuration,
-                curve: Curves.easeInOutCubic,
-                onEnd: _onIntroEnd,
-                child: _logoChild,
-                builder: (context, t, child) =>
-                    _buildLogoAtProgress(t, child!),
-              )
-            : _buildLogoAtProgress(0, _logoChild),
+    return AnnotatedRegion<SystemUiOverlayStyle>(
+      value: const SystemUiOverlayStyle(
+        statusBarColor: Colors.transparent,
+        statusBarIconBrightness: Brightness.dark,
+        statusBarBrightness: Brightness.light,
+        systemNavigationBarColor: Colors.white,
+        systemNavigationBarIconBrightness: Brightness.dark,
+      ),
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        extendBodyBehindAppBar: true,
+        // No [SafeArea], [Padding], or insets: full-bleed to match the native window.
+        body: SizedBox.expand(
+          child: _runIntro
+              ? TweenAnimationBuilder<double>(
+                  key: const ValueKey<String>('splash_zoom_in'),
+                  tween: Tween<double>(begin: 0, end: 1),
+                  duration: _introDuration,
+                  curve: Curves.easeOutCubic,
+                  onEnd: _onIntroEnd,
+                  child: _logoChild,
+                  builder: (context, t, child) =>
+                      _buildLogoAtProgress(t, child!),
+                )
+              : _buildLogoAtProgress(0, _logoChild),
+        ),
       ),
     );
   }
 
-  /// [t] in [0, 1]: scale 1.0 -> [_scaleEnd], opacity 1.0 -> 0.0.
+  /// [t] in [0, 1]: zoom-in [_scaleStart] -> [_scaleEnd] (logo stays fully opaque).
   Widget _buildLogoAtProgress(double t, Widget logo) {
-    final scale = 1.0 + (_scaleEnd - 1.0) * t;
-    final opacity = 1.0 - t;
+    final scale = _scaleStart + (_scaleEnd - _scaleStart) * t;
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxW = constraints.maxWidth * _logoWidthFraction;
         return Center(
           child: ConstrainedBox(
             constraints: BoxConstraints(maxWidth: maxW),
-            child: Opacity(
-              opacity: opacity,
-              child: Transform.scale(
-                scale: scale,
-                alignment: Alignment.center,
-                child: logo,
-              ),
+            child: Transform.scale(
+              scale: scale,
+              alignment: Alignment.center,
+              child: logo,
             ),
           ),
         );

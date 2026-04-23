@@ -158,7 +158,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                       data.sx(16),
                       data.sy(59),
                       data.sx(16),
-                      data.stackedHomeOwnerNavContentBottomPad,
+                      data.homeOwnerShellNavOverlayHeight(context),
                     ),
                     child: Column(
                       children: [
@@ -185,7 +185,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                       data.sx(16),
                       data.sy(59),
                       data.sx(16),
-                      data.stackedHomeOwnerNavContentBottomPad,
+                      data.homeOwnerShellNavOverlayHeight(context),
                     ),
                     child: Column(
                       children: [
@@ -243,7 +243,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                         data.sx(16),
                         data.sy(59),
                         data.sx(16),
-                        data.stackedHomeOwnerNavContentBottomPad,
+                        data.homeOwnerShellNavOverlayHeight(context),
                       ),
                       child: Column(
                         children: [
@@ -273,6 +273,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                 data: data,
                 activeTab: HomeOwnerNavTab.home,
                 disableActiveState: true,
+                useViewPaddingBottomInset: true,
                 onTabSelected: (i) =>
                     HomeOwnerBottomNav.navigateToDashboardTab(context, i),
               ),
@@ -527,6 +528,7 @@ class _NotificationCard extends StatelessWidget {
   final Color bubbleColor;
   final Color iconColor;
   final IconData icon;
+  /// When set, shown instead of [icon] (e.g. new-bid mark).
   final String? svgAsset;
   final bool isRead;
   final VoidCallback onTap;

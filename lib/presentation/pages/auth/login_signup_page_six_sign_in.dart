@@ -3,12 +3,9 @@ import 'dart:math' as math;
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/storage/local_storage_service.dart';
-import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/auth/biometric_auth_service.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
-import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -84,113 +81,6 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
         password: _passwordController.text,
       );
       if (!mounted) return;
-      
-      // Check if Biometrics can be set up
-      final biometricAuth = BiometricAuthService.instance;
-      final canAuth = await biometricAuth.canAuthenticate();
-      final hasSetup = await biometricAuth.hasSetupQuickSignIn();
-      
-      if (canAuth && !hasSetup && mounted) {
-        final biometricType = await biometricAuth.getBiometricTypeLabel();
-        if (!mounted) return;
-        final shouldEnable = await showDialog<bool>(
-          context: context,
-          builder: (ctx) => Dialog(
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 8, 8, 20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Align(
-                    alignment: Alignment.centerRight,
-                    child: IconButton(
-                      padding: EdgeInsets.zero,
-                      constraints: const BoxConstraints(
-                        minWidth: 40,
-                        minHeight: 40,
-                      ),
-                      icon: const Icon(Icons.close_rounded),
-                      color: const Color(0xFF6B7280),
-                      tooltip: 'Not now',
-                      onPressed: () => Navigator.of(ctx).pop(false),
-                    ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12),
-                    child: Column(
-                      children: [
-                        SizedBox(
-                          height: 64,
-                          child: Image.asset(
-                            'assets/images/ls_page_3_logo.png',
-                            fit: BoxFit.contain,
-                            errorBuilder: (context, error, stackTrace) {
-                              return Icon(
-                                Icons.shield_rounded,
-                                size: 48,
-                                color: Theme.of(context).colorScheme.primary,
-                              );
-                            },
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        Text(
-                          'Enable Quick Sign-In',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(ctx).textTheme.titleLarge?.copyWith(
-                                fontWeight: FontWeight.w600,
-                              ),
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          'Would you like to enable Quick Sign-In using your $biometricType?',
-                          textAlign: TextAlign.center,
-                          style: Theme.of(ctx).textTheme.bodyMedium?.copyWith(
-                                color: const Color(0xFF6B7280),
-                              ),
-                        ),
-                        const SizedBox(height: 24),
-                        SizedBox(
-                          width: double.infinity,
-                          child: ElevatedButton(
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: const Color(0xFF4C8F70),
-                              foregroundColor: Colors.white,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
-                              ),
-                            ),
-                            onPressed: () => Navigator.of(ctx).pop(true),
-                            child: const Text('Enable'),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-        
-        if (shouldEnable == true) {
-          final success = await biometricAuth.setupQuickSignIn(_rawPhone, _passwordController.text);
-          if (success && mounted) {
-            await AppSuccessFeedback.show(
-              context,
-              'Quick Sign-In enabled successfully!',
-            );
-          }
-        }
-      }
-
-      await _ensureQuickSignInSetupNotification();
-
-      if (!mounted) return;
       await LocalStorageService.instance.setIsLoggedIn(true);
       if (!mounted) return;
       Navigator.of(context).pushReplacementNamed(_routeForSelectedRole());
@@ -206,45 +96,6 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
       });
     } finally {
       if (mounted) setState(() => _isLoading = false);
-    }
-  }
-
-  Future<void> _ensureQuickSignInSetupNotification() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user == null) return;
-
-    switch (SignUpFlow.instance.selectedRole) {
-      case UserRole.fabricator:
-        return;
-      case UserRole.architect:
-      case UserRole.homeOwner:
-      case null:
-        break;
-    }
-
-    final biometricAuth = BiometricAuthService.instance;
-    if (await biometricAuth.hasSetupQuickSignIn()) return;
-    if (!await biometricAuth.canAuthenticate()) return;
-
-    try {
-      final ref = FirebaseFirestore.instance
-          .collection('notifications')
-          .doc('${user.uid}_quick_sign_in_setup');
-      final existing = await ref.get();
-      if (existing.exists) return;
-
-      await ref.set({
-        'targetUserId': user.uid,
-        'title': 'Set up Quick Sign-In',
-        'message':
-            'Sign in faster with fingerprint or face recognition. Open Profile and enable Quick Sign-In.',
-        'createdAt': FieldValue.serverTimestamp(),
-        'isRead': false,
-        'type': 'info',
-        kHomeOwnerNotificationAction: kNotificationActionQuickSignInSetup,
-      });
-    } catch (e) {
-      debugPrint('Quick sign-in notification: $e');
     }
   }
 
@@ -373,21 +224,19 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
               ),
               // Back button — top left (icon only, no border / background)
               Positioned(
-                top: data.sy(54).clamp(44.0, 60.0),
+                top: MediaQuery.viewPaddingOf(context).top +
+                    data.sy(54).clamp(44.0, 60.0),
                 left: data.sx(20),
-                child: SafeArea(
-                  bottom: false,
-                  child: IconButton(
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(),
-                    onPressed: () => Navigator.of(
-                      context,
-                    ).pushReplacementNamed(AppRouter.loginSignupOne),
-                    icon: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: Colors.white,
-                      size: data.sr(22).clamp(18.0, 24.0),
-                    ),
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(),
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).pushReplacementNamed(AppRouter.loginSignupOne),
+                  icon: Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    color: Colors.white,
+                    size: data.sr(22).clamp(18.0, 24.0),
                   ),
                 ),
               ),
