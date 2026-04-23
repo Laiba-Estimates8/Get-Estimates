@@ -1,6 +1,6 @@
 ﻿INSTALL — use the .apk for your device (do not rename a .zip to .apk; install the .apk file)
 
-Git commit: f127593
+Git commit: 930014d
 Built: flutter build apk --release --split-per-abi (see SHA256-checksums.txt)
 
 FOR MOST REAL PHONES (64-bit ARM) — use this build first:
