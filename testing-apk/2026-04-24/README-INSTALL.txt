@@ -2,7 +2,7 @@ INSTALL — open the .apk for your device’s CPU (see below).
 
 Build: flutter build apk --release --split-per-abi
 pubspec: version 1.0.0+3  (versionCode 3 in Android; use to confirm a fresh install)
-Git: 82157d3
+Git: 7356413
 Folder: E:\Get Estimates\APP\testing-apk\2026-04-24\
 Checksums: SHA256-checksums.txt
 
