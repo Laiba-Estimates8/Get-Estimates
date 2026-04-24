@@ -1,6 +1,9 @@
+# Run from any machine: paths are relative to this script (apps/homeowner-app).
 Add-Type -AssemblyName System.Drawing
 
-$path = "E:\Get Estimates\APP\apps\homeowner-app\assets\images\home_owner_hero_bg.jpg"
+$root = $PSScriptRoot
+$path = Join-Path $root "assets\images\home_owner_hero_bg.jpg"
+$outPath = Join-Path $root "lib\presentation\pages\roles\home_owner_hero_bg_base64.dart"
 
 if (-Not (Test-Path $path)) {
     Write-Host "File not found: $path"
@@ -20,10 +23,10 @@ $bytes = $ms.ToArray()
 $base64 = [Convert]::ToBase64String($bytes)
 
 $dartContent = "const String homeOwnerHeroBgBase64 = `"$base64`";"
-Set-Content -Path "E:\Get Estimates\APP\apps\homeowner-app\lib\presentation\pages\roles\home_owner_hero_bg_base64.dart" -Value $dartContent
+Set-Content -Path $outPath -Value $dartContent
 
 $img.Dispose()
 $bmp.Dispose()
 $ms.Dispose()
 
-Write-Host "Base64 generation complete."
+Write-Host "Base64 generation complete: $outPath"

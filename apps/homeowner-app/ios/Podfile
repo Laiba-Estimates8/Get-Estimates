@@ -27,6 +27,24 @@ def flutter_root
   raise "FLUTTER_ROOT not found in #{generated_xcode_build_settings_path}. Try deleting Generated.xcconfig, then run flutter pub get"
 end
 
+# Dart pub cache: respect PUB_CACHE, then the OS default (macOS/Linux ~/.pub-cache;
+# Windows %LOCALAPPDATA%\Pub\Cache). No hardcoded drive letters or a single-OS home layout.
+def dart_pub_cache_root
+  env = ENV['PUB_CACHE']
+  return env.strip if env && !env.strip.empty?
+
+  home_unix = File.join(Dir.home, '.pub-cache')
+  return home_unix if File.directory?(home_unix)
+
+  local = ENV['LOCALAPPDATA']
+  if local && !local.to_s.empty?
+    win = File.join(local, 'Pub', 'Cache')
+    return win if File.directory?(win)
+  end
+
+  home_unix
+end
+
 require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelper'), flutter_root)
 
 flutter_ios_podfile_setup
@@ -62,7 +80,8 @@ post_install do |installer|
   end
 
   # Xcode 15.2 Swift overlay omits AVCaptureSession.wasInterruptedNotification / runtimeErrorNotification.
-  Dir.glob(File.expand_path('~/.pub-cache/hosted/pub.dev/camera_avfoundation-*/ios/camera_avfoundation/Sources/camera_avfoundation/DefaultCamera.swift')).each do |path|
+  cache_hosted = File.join(dart_pub_cache_root, 'hosted', 'pub.dev', 'camera_avfoundation-*/ios/camera_avfoundation/Sources/camera_avfoundation/DefaultCamera.swift')
+  Dir.glob(cache_hosted).each do |path|
     contents = File.read(path)
     next unless contents.include?('AVCaptureSession.wasInterruptedNotification')
     patched = contents

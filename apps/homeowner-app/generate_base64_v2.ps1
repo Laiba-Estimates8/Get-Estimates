@@ -1,13 +1,22 @@
+# Optional: pass a custom source image as the first argument; otherwise use the project asset.
+param(
+    [string] $SourcePath = $null
+)
+
 Add-Type -AssemblyName System.Drawing
 
-$sourcePath = "C:\Users\Laptop Solutions\Downloads\33bb9e8acc1df96a0c217d36a067e933.jpg"
+$root = $PSScriptRoot
+if ([string]::IsNullOrEmpty($SourcePath)) {
+    $SourcePath = Join-Path $root "assets\images\home_owner_hero_bg.jpg"
+}
+$outPath = Join-Path $root "lib\presentation\pages\roles\home_owner_hero_bg_base64.dart"
 
-if (-Not (Test-Path $sourcePath)) {
-    Write-Host "File not found: $sourcePath"
+if (-Not (Test-Path $SourcePath)) {
+    Write-Host "File not found: $SourcePath"
     exit 1
 }
 
-$img = [System.Drawing.Image]::FromFile($sourcePath)
+$img = [System.Drawing.Image]::FromFile($SourcePath)
 $ratio = $img.Width / $img.Height
 $newWidth = 600
 $newHeight = [int]($newWidth / $ratio)
@@ -22,10 +31,10 @@ $base64 = [Convert]::ToBase64String($bytes)
 Write-Host "Base64 length: $($base64.Length)"
 
 $dartContent = "const String homeOwnerHeroBgBase64 = `"$base64`";"
-Set-Content -Path "E:\Get Estimates\APP\apps\homeowner-app\lib\presentation\pages\roles\home_owner_hero_bg_base64.dart" -Value $dartContent
+Set-Content -Path $outPath -Value $dartContent
 
 $img.Dispose()
 $bmp.Dispose()
 $ms.Dispose()
 
-Write-Host "Base64 generation complete and saved."
+Write-Host "Base64 generation complete: $outPath"
