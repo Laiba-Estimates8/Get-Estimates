@@ -23,6 +23,12 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
 
   static final _pkrFmt = NumberFormat('#,##0', 'en_PK');
 
+  /// One-shot [.get] parallel to [snapshots] for stalled listeners.
+  String? _bidProjOneShotUid;
+  QuerySnapshot<Map<String, dynamic>>? _bidProjOneShot;
+  Object? _bidProjOneShotError;
+  bool _bidProjOneShotComplete = false;
+
   @override
   Widget build(BuildContext context) {
     return ResponsivePage(
@@ -146,6 +152,12 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                         }
                         final uid = authSnap.data?.uid;
                         if (uid == null) {
+                          if (_bidProjOneShotUid != null) {
+                            _bidProjOneShotUid = null;
+                            _bidProjOneShot = null;
+                            _bidProjOneShotError = null;
+                            _bidProjOneShotComplete = false;
+                          }
                           return Center(
                             child: Text(
                               'Sign in to see projects you posted to the Marketplace.',
@@ -158,14 +170,39 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                             ),
                           );
                         }
+                        if (_bidProjOneShotUid != uid) {
+                          _bidProjOneShotUid = uid;
+                          _bidProjOneShot = null;
+                          _bidProjOneShotError = null;
+                          _bidProjOneShotComplete = false;
+                          FirebaseFirestore.instance
+                              .collection('bid_projects')
+                              .where('homeownerId', isEqualTo: uid)
+                              .get()
+                              .then((s) {
+                            if (mounted && _bidProjOneShotUid == uid) {
+                              setState(() {
+                                _bidProjOneShot = s;
+                                _bidProjOneShotComplete = true;
+                                _bidProjOneShotError = null;
+                              });
+                            }
+                          }).catchError((e) {
+                            if (mounted && _bidProjOneShotUid == uid) {
+                              setState(() {
+                                _bidProjOneShotError = e;
+                                _bidProjOneShotComplete = true;
+                              });
+                            }
+                          });
+                        }
                         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                           stream: FirebaseFirestore.instance
                               .collection('bid_projects')
                               .where('homeownerId', isEqualTo: uid)
                               .snapshots(),
                           builder: (context, snap) {
-                            if (snap.hasError) {
-                              final err = snap.error;
+                            Widget buildErr(Object? err) {
                               final extra = (kDebugMode && err != null)
                                   ? (err is FirebaseException
                                       ? '\n$err\n(${err.code})'
@@ -188,15 +225,32 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                                 ),
                               );
                             }
-                            if (snap.connectionState ==
-                                ConnectionState.waiting) {
-                              return const Center(
-                                child: CircularProgressIndicator(
-                                  color: Color(0xFF4C8F70),
-                                ),
-                              );
+
+                            final oneShot = _bidProjOneShot;
+                            final List<QueryDocumentSnapshot<Map<String, dynamic>>>
+                            docs;
+                            if (snap.hasData) {
+                              docs = snap.data!.docs;
+                            } else if (oneShot != null) {
+                              docs = oneShot.docs;
+                            } else {
+                              if (snap.hasError) {
+                                return buildErr(snap.error);
+                              }
+                              if (snap.connectionState ==
+                                      ConnectionState.waiting &&
+                                  !_bidProjOneShotComplete) {
+                                return const Center(
+                                  child: CircularProgressIndicator(
+                                    color: Color(0xFF4C8F70),
+                                  ),
+                                );
+                              }
+                              if (_bidProjOneShotError != null) {
+                                return buildErr(_bidProjOneShotError);
+                              }
+                              docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
                             }
-                            final docs = snap.data?.docs ?? [];
                             docs.sort((a, b) {
                               final at = a.data()['createdAt'];
                               final bt = b.data()['createdAt'];

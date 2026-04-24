@@ -73,6 +73,13 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
+  /// One-shot [.get] runs in parallel with [snapshots] so we do not sit forever on
+  /// a stalled listener (Android/FlutterFire edge cases).
+  String? _savedEstOneShotUid;
+  QuerySnapshot? _savedEstOneShot;
+  Object? _savedEstOneShotError;
+  bool _savedEstOneShotComplete = false;
+
   void _onWishlistChanged() {
     if (mounted) setState(() {});
   }
@@ -367,6 +374,12 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                               }
                               final uid = authSnap.data?.uid;
                               if (uid == null) {
+                                if (_savedEstOneShotUid != null) {
+                                  _savedEstOneShotUid = null;
+                                  _savedEstOneShot = null;
+                                  _savedEstOneShotError = null;
+                                  _savedEstOneShotComplete = false;
+                                }
                                 return ValueListenableBuilder<List<SavedEstimateEntry>>(
                                   valueListenable: SavedEstimatesStore
                                       .instance
@@ -455,14 +468,39 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                   },
                                 );
                               }
+                              if (_savedEstOneShotUid != uid) {
+                                _savedEstOneShotUid = uid;
+                                _savedEstOneShot = null;
+                                _savedEstOneShotError = null;
+                                _savedEstOneShotComplete = false;
+                                FirebaseFirestore.instance
+                                    .collection('saved_estimates')
+                                    .where('userId', isEqualTo: uid)
+                                    .get()
+                                    .then((s) {
+                                  if (mounted && _savedEstOneShotUid == uid) {
+                                    setState(() {
+                                      _savedEstOneShot = s;
+                                      _savedEstOneShotComplete = true;
+                                      _savedEstOneShotError = null;
+                                    });
+                                  }
+                                }).catchError((e) {
+                                  if (mounted && _savedEstOneShotUid == uid) {
+                                    setState(() {
+                                      _savedEstOneShotError = e;
+                                      _savedEstOneShotComplete = true;
+                                    });
+                                  }
+                                });
+                              }
                               return StreamBuilder<QuerySnapshot>(
                                 stream: FirebaseFirestore.instance
                                     .collection('saved_estimates')
                                     .where('userId', isEqualTo: uid)
                                     .snapshots(),
                                 builder: (context, snap) {
-                                  if (snap.hasError) {
-                                    final err = snap.error;
+                                  Widget buildErr(Object? err) {
                                     final extra = (kDebugMode && err != null)
                                         ? (err is FirebaseException
                                             ? '\n$err\n(${err.code})'
@@ -487,15 +525,32 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                       ),
                                     );
                                   }
-                                  if (snap.connectionState ==
-                                      ConnectionState.waiting) {
-                                    return const Center(
-                                      child: CircularProgressIndicator(
-                                        color: Color(0xFF4C8F70),
-                                      ),
-                                    );
+
+                                  final oneShot = _savedEstOneShot;
+                                  final List<QueryDocumentSnapshot<Object?>>
+                                  rawDocs;
+                                  if (snap.hasData) {
+                                    rawDocs = snap.data!.docs;
+                                  } else if (oneShot != null) {
+                                    rawDocs = oneShot.docs;
+                                  } else {
+                                    if (snap.hasError) {
+                                      return buildErr(snap.error);
+                                    }
+                                    if (snap.connectionState ==
+                                            ConnectionState.waiting &&
+                                        !_savedEstOneShotComplete) {
+                                      return const Center(
+                                        child: CircularProgressIndicator(
+                                          color: Color(0xFF4C8F70),
+                                        ),
+                                      );
+                                    }
+                                    if (_savedEstOneShotError != null) {
+                                      return buildErr(_savedEstOneShotError);
+                                    }
+                                    rawDocs = <QueryDocumentSnapshot<Object?>>[];
                                   }
-                                  final rawDocs = snap.data?.docs ?? [];
                                   final sorted = [...rawDocs]..sort((a, b) {
                                     final aTs = (a.data()
                                             as Map<String, dynamic>)['updatedAt']

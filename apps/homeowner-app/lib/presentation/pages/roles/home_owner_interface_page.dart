@@ -442,6 +442,23 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
             if (mounted) setState(() => _estimatesWaiting = false);
           },
         );
+
+    unawaited(
+      FirebaseFirestore.instance
+          .collection('saved_estimates')
+          .where('userId', isEqualTo: nextUid)
+          .get()
+          .then(
+            (s) {
+              if (!mounted || _uid != nextUid) return;
+              unawaited(_applySavedEstimatesSnapshot(s));
+            },
+            onError: (Object e) {
+              if (!mounted || _uid != nextUid) return;
+              debugPrint('saved_estimates get fallback: $e');
+            },
+          ),
+    );
   }
 
   Future<void> _applySavedEstimatesSnapshot(
