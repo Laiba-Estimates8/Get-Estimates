@@ -65,26 +65,35 @@ class _SplashPageState extends State<SplashPage> {
 
       final storage = LocalStorageService.instance;
       final firebaseUser = FirebaseAuth.instance.currentUser;
-      if (firebaseUser != null) {
-        await storage.setIsLoggedIn(true);
-      } else {
-        await storage.setIsLoggedIn(false);
-      }
-      final loggedIn = storage.isLoggedIn;
       final seenOnboarding = storage.hasSeenOnboarding;
 
-      debugPrint(
-        '[STARTUP_FLOW] SplashPage: isLoggedIn=$loggedIn '
-        'hasSeenOnboarding=$seenOnboarding firebaseUser=${firebaseUser != null}',
-      );
-
-      if (loggedIn) {
-        route = AppRouter.homeOwnerInterface;
-      } else if (seenOnboarding) {
+      // Order matters: do not send users to the home role until they have
+      // completed onboarding at least once. Otherwise a restored Firebase
+      // session (or keychain) skips login/onboarding.
+      if (!seenOnboarding) {
+        if (firebaseUser != null) {
+          await storage.setIsLoggedIn(true);
+        } else {
+          await storage.setIsLoggedIn(false);
+        }
+        route = AppRouter.onboardingTwo;
+      } else if (firebaseUser == null) {
+        await storage.setIsLoggedIn(false);
         route = AppRouter.loginSignupOne;
       } else {
-        route = AppRouter.onboardingTwo;
+        await storage.setIsLoggedIn(true);
+        route = AppRouter.homeOwnerInterface;
       }
+
+      final targetLabel = route == AppRouter.homeOwnerInterface
+          ? 'home'
+          : route == AppRouter.onboardingTwo
+              ? 'onboarding'
+              : 'login';
+      debugPrint(
+        '[STARTUP_FLOW] SplashPage: hasSeenOnboarding=$seenOnboarding '
+        'firebaseUser=${firebaseUser != null} -> $targetLabel',
+      );
     } catch (e, st) {
       debugPrint('[STARTUP_FLOW] SplashPage._resolveTargetRoute failed: $e');
       debugPrintStack(stackTrace: st);

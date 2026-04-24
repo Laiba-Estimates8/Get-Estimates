@@ -1,6 +1,7 @@
 import 'package:app/core/services/notification_service.dart';
 import 'package:app/firebase_options.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -60,6 +61,12 @@ class FirebaseInitializer {
     if (Firebase.apps.isNotEmpty) return;
 
     await _firebaseInitializeWithRetry();
+
+    try {
+      await FirebaseFirestore.instance.enableNetwork();
+    } catch (e) {
+      debugPrint('FirebaseFirestore.enableNetwork: $e');
+    }
 
     // Phone auth on Android needs Play Integrity / SHA linkage in release.
     // Debug builds can skip app verification on emulators when explicitly allowed.
