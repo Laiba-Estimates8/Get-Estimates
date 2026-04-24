@@ -5,6 +5,7 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/core/home_owner/inspiration_gallery_active_query.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -668,56 +669,6 @@ class _HomeOwnerInspirationGalleryPageState
     return (categoryId: categoryId, subCategoryId: subCategoryId, tags: tags);
   }
 
-  /// True when the ordered query failed because a composite index is not deployed
-  /// (or the error string only comes through from the platform channel).
-  static bool _isGalleryIndexMissingError(Object e) {
-    if (e is FirebaseException) {
-      return e.code == 'failed-precondition';
-    }
-    final s = e.toString();
-    return s.contains('failed-precondition') ||
-        s.contains('FAILED_PRECONDITION') ||
-        s.contains('requires an index') ||
-        s.contains('The query contains');
-  }
-
-  /// Prefers the indexed [orderBy] query. If the project has not deployed
-  /// `inspiration_gallery`: status + updatedAt, Firestore returns
-  /// [failed-precondition]; we then load active docs and sort in memory (same 200 cap).
-  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-  _loadActiveInspirationGalleryDocs() async {
-    final col = FirebaseFirestore.instance.collection('inspiration_gallery');
-    try {
-      final snapshot = await col
-          .where('status', isEqualTo: 'active')
-          .orderBy('updatedAt', descending: true)
-          .limit(200)
-          .get();
-      return snapshot.docs;
-    } catch (e, st) {
-      if (!_isGalleryIndexMissingError(e)) rethrow;
-      debugPrint(
-        'Inspiration gallery: indexed query failed; using in-memory sort. $e\n$st',
-      );
-      final snapshot = await col.where('status', isEqualTo: 'active').get();
-      final docs = snapshot.docs.toList()
-        ..sort((a, b) {
-          final at = a.data()['updatedAt'];
-          final bt = b.data()['updatedAt'];
-          if (at is Timestamp && bt is Timestamp) {
-            return bt.compareTo(at);
-          }
-          if (at is Timestamp) return -1;
-          if (bt is Timestamp) return 1;
-          return 0;
-        });
-      if (docs.length > 200) {
-        return docs.sublist(0, 200);
-      }
-      return docs;
-    }
-  }
-
   Future<void> _loadGalleryItems() async {
     try {
       setState(() {
@@ -725,7 +676,7 @@ class _HomeOwnerInspirationGalleryPageState
         _error = '';
       });
 
-      final galleryDocs = await _loadActiveInspirationGalleryDocs();
+      final galleryDocs = await fetchActiveInspirationGalleryDocuments();
 
       final mapped = galleryDocs
           .map((doc) {

@@ -5,6 +5,7 @@ import 'dart:ui';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
+import 'package:app/core/home_owner/inspiration_gallery_active_query.dart';
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/home_owner/saved_estimate_navigation.dart';
@@ -1971,14 +1972,9 @@ class _EstimatorCardState extends State<_EstimatorCard>
 
   Future<void> _loadRandomGallerySlides() async {
     try {
-      final snapshot = await FirebaseFirestore.instance
-          .collection('inspiration_gallery')
-          .where('status', isEqualTo: 'active')
-          .orderBy('updatedAt', descending: true)
-          .limit(200)
-          .get();
+      final docs = await fetchActiveInspirationGalleryDocuments();
 
-      final urls = snapshot.docs
+      final urls = docs
           .map((doc) => doc.data())
           .where((data) {
             final targetApps = data['targetApps'];
@@ -2008,8 +2004,9 @@ class _EstimatorCardState extends State<_EstimatorCard>
 
       _pageController.jumpToPage(newInitial);
       _configureAutoSlide();
-    } catch (_) {
-      // Keep local fallback slides if gallery fetch fails.
+    } catch (e, st) {
+      debugPrint('Home carousel: could not load inspiration_gallery ($e)\n$st');
+      // Keep shuffled local [_fallbackSlides] from [initState].
     }
   }
 
