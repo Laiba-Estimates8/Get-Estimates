@@ -1,21 +1,69 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
+int _cmpUpdatedAtNewestFirst(
+  QueryDocumentSnapshot<Map<String, dynamic>> a,
+  QueryDocumentSnapshot<Map<String, dynamic>> b,
+) {
+  final at = a.data()['updatedAt'];
+  final bt = b.data()['updatedAt'];
+  if (at is Timestamp && bt is Timestamp) {
+    return bt.compareTo(at);
+  }
+  if (at is Timestamp) return -1;
+  if (bt is Timestamp) return 1;
+  return 0;
+}
+
+List<QueryDocumentSnapshot<Map<String, dynamic>>> _atMost200(
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+) {
+  if (docs.length > 200) {
+    return docs.sublist(0, 200);
+  }
+  return docs;
+}
+
+/// True when this row should appear in the homeowner gallery (lowercase [status]).
+bool _isActiveForGallery(Map<String, dynamic> data) {
+  final s = (data['status'] ?? '').toString().toLowerCase().trim();
+  return s.isEmpty || s == 'active';
+}
+
 /// Shared loader for "active" [inspiration_gallery] rows used by the gallery page
-/// and the home carousel. Tries the indexed order query first, then falls back to
-/// a [status] equality query + in-memory sort so UIs work even if the composite
-/// index is still building (or a transient primary-query failure occurred).
+/// and the home carousel.
+///
+/// We intentionally **do not** use `orderBy('updatedAt')` on the server: in Firestore,
+/// a compound `where` + `orderBy` on another field can **exclude documents that are
+/// missing [updatedAt]**, which makes the UI look "empty" even when rows exist.
+/// Sorting is done in memory after a plain equality query on [status] (or a capped read).
 /// Per Firebase rules, [permission-denied] / [unauthenticated] rethrows — no second call.
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
     fetchActiveInspirationGalleryDocuments() async {
   final col = FirebaseFirestore.instance.collection('inspiration_gallery');
   try {
-    final snapshot = await col
-        .where('status', isEqualTo: 'active')
-        .orderBy('updatedAt', descending: true)
-        .limit(200)
-        .get();
-    return snapshot.docs;
+    // Single-field `status` equality — includes every active doc, even if [updatedAt] is null.
+    final snapshot = await col.where('status', isEqualTo: 'active').get();
+    var docs = snapshot.docs.toList();
+    if (kDebugMode) {
+      debugPrint('inspiration_gallery: status==active count=${docs.length}');
+    }
+
+    if (docs.isEmpty) {
+      // Legacy rows: missing or differently-cased [status] (e.g. only older admin imports).
+      final broad = await col.limit(400).get();
+      docs = broad.docs
+          .where(
+            (d) => _isActiveForGallery(d.data()),
+          )
+          .toList();
+      if (kDebugMode) {
+        debugPrint('inspiration_gallery: legacy cap scan (active/empty status) count=${docs.length}');
+      }
+    }
+
+    docs.sort(_cmpUpdatedAtNewestFirst);
+    return _atMost200(docs);
   } catch (e, st) {
     if (e is FirebaseException) {
       if (e.code == 'permission-denied' || e.code == 'unauthenticated') {
@@ -23,23 +71,16 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
       }
     }
     debugPrint(
-      'inspiration_gallery: primary query failed; using in-memory sort fallback. $e\n$st',
+      'inspiration_gallery: primary load failed; trying capped read. $e\n$st',
     );
-    final snapshot = await col.where('status', isEqualTo: 'active').get();
-    final docs = snapshot.docs.toList()
-      ..sort((a, b) {
-        final at = a.data()['updatedAt'];
-        final bt = b.data()['updatedAt'];
-        if (at is Timestamp && bt is Timestamp) {
-          return bt.compareTo(at);
-        }
-        if (at is Timestamp) return -1;
-        if (bt is Timestamp) return 1;
-        return 0;
-      });
-    if (docs.length > 200) {
-      return docs.sublist(0, 200);
+    final broad = await col.limit(400).get();
+    var docs = broad.docs
+        .where((d) => _isActiveForGallery(d.data()))
+        .toList();
+    docs.sort(_cmpUpdatedAtNewestFirst);
+    if (kDebugMode) {
+      debugPrint('inspiration_gallery: capped read count=${docs.length}');
     }
-    return docs;
+    return _atMost200(docs);
   }
 }
