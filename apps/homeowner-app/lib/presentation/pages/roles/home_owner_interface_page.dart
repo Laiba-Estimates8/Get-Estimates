@@ -559,58 +559,64 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
           ),
         ),
         SliverToBoxAdapter(
-          child: ClipRRect(
-            borderRadius: BorderRadius.only(
-              bottomLeft: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
-              bottomRight: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
-            ),
-            child: ColoredBox(
-              color: Colors.white,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      data.sx(10).clamp(8.0, 14.0),
-                      data.sy(8),
-                      data.sx(10).clamp(8.0, 14.0),
-                      0,
+          child: RepaintBoundary(
+            child: ClipRRect(
+              borderRadius: BorderRadius.only(
+                bottomLeft: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
+                bottomRight: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
+              ),
+              child: ColoredBox(
+                color: Colors.white,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        data.sx(10).clamp(8.0, 14.0),
+                        data.sy(8),
+                        data.sx(10).clamp(8.0, 14.0),
+                        0,
+                      ),
+                      child: _QuickTabs(
+                        data: data,
+                        onChanged: (index) async {
+                          if (index != null) {
+                            await _navigateHomeQuickTab(context, index);
+                          }
+                        },
+                      ),
                     ),
-                    child: _QuickTabs(
-                      data: data,
-                      onChanged: (index) async {
-                        if (index != null) {
-                          await _navigateHomeQuickTab(context, index);
-                        }
-                      },
-                    ),
-                  ),
-                  Padding(
-                    padding: EdgeInsets.only(top: data.sy(26)),
-                    child: AnimatedSwitcher(
-                      duration: _heavyFadeDuration,
-                      switchInCurve: Curves.easeOut,
-                      switchOutCurve: Curves.easeIn,
-                      child: _heavyBodyMounted
-                          ? KeyedSubtree(
-                              key: const ValueKey<Object>('estimator_loaded'),
-                              child: _EstimatorCard(
-                                data: data,
-                                isTablet: widget.isTablet,
-                                galleryButtonHorizontalPadding: hPad,
-                                homeListIsScrolling: _homeListIsScrolling,
+                    Padding(
+                      padding: EdgeInsets.only(top: data.sy(26)),
+                      child: AnimatedSwitcher(
+                        duration: _heavyFadeDuration,
+                        switchInCurve: Curves.easeOut,
+                        switchOutCurve: Curves.easeIn,
+                        child: _heavyBodyMounted
+                            ? KeyedSubtree(
+                                key: const ValueKey<Object>(
+                                  'estimator_loaded',
+                                ),
+                                child: _EstimatorCard(
+                                  data: data,
+                                  isTablet: widget.isTablet,
+                                  galleryButtonHorizontalPadding: hPad,
+                                  homeListIsScrolling: _homeListIsScrolling,
+                                ),
+                              )
+                            : SizedBox(
+                                key: const ValueKey<Object>(
+                                  'estimator_placeholder',
+                                ),
+                                height: estH,
+                                child: const ColoredBox(
+                                  color: Colors.white,
+                                ),
                               ),
-                            )
-                          : SizedBox(
-                              key: const ValueKey<Object>(
-                                'estimator_placeholder',
-                              ),
-                              height: estH,
-                              child: const ColoredBox(color: Colors.white),
-                            ),
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -1580,22 +1586,16 @@ class _HeroWelcomeWithScroll extends StatelessWidget {
   }
 }
 
-class _QuickTabs extends StatefulWidget {
+/// Category grid: [StatelessWidget] on purpose — a local “selected” state with
+/// [setState] was rebuilding all six [EmbeddedSvgPicture] tiles per tap (jank on scroll).
+class _QuickTabs extends StatelessWidget {
   const _QuickTabs({required this.data, required this.onChanged});
 
   final ResponsivePageData data;
   final Future<void> Function(int?) onChanged;
 
   @override
-  State<_QuickTabs> createState() => _QuickTabsState();
-}
-
-class _QuickTabsState extends State<_QuickTabs> {
-  int? _selectedIndex;
-
-  @override
   Widget build(BuildContext context) {
-    final data = widget.data;
     final tabGap = data.sx(8).clamp(6.0, 12.0);
     final rowGap = data.sy(12).clamp(10.0, 16.0);
     final tabsData = HomeOwnerCategoryMap.mainCategories;
@@ -1612,25 +1612,21 @@ class _QuickTabsState extends State<_QuickTabs> {
               child: AspectRatio(
                 aspectRatio: 1,
                 child: _TabChip(
-                data: data,
-                cellSide: cellSide,
-                categoryId: item.id,
-                label: item.label,
-                svgAsset: item.svgAsset ?? '',
-                pngAsset: item.pngAsset,
-                preserveSvgColors: item.preserveSvgColors,
-                tabIconScale: item.tabIconScale,
-                selected: _selectedIndex == index,
-                onTap: () async {
-                  setState(() => _selectedIndex = index);
-                  await widget.onChanged(_selectedIndex);
-                  if (!mounted) return;
-                  setState(() => _selectedIndex = null);
-                },
+                  data: data,
+                  cellSide: cellSide,
+                  categoryId: item.id,
+                  label: item.label,
+                  svgAsset: item.svgAsset ?? '',
+                  pngAsset: item.pngAsset,
+                  preserveSvgColors: item.preserveSvgColors,
+                  tabIconScale: item.tabIconScale,
+                  onTap: () async {
+                    await onChanged(index);
+                  },
+                ),
               ),
             ),
-          ),
-        );
+          );
         }
 
         return Column(
@@ -1666,7 +1662,6 @@ class _QuickTabsState extends State<_QuickTabs> {
 
 Widget _tabChipSvg({
   required String svgAsset,
-  required bool selected,
   required bool preserveSvgColors,
 }) {
   if (preserveSvgColors) {
@@ -1675,8 +1670,8 @@ Widget _tabChipSvg({
   return EmbeddedSvgPicture.asset(
     svgAsset,
     fit: BoxFit.contain,
-    colorFilter: ColorFilter.mode(
-      selected ? Colors.white : const Color(0xFF4B8F6F),
+    colorFilter: const ColorFilter.mode(
+      Color(0xFF4B8F6F),
       BlendMode.srcIn,
     ),
   );
@@ -1699,7 +1694,6 @@ class _TabChip extends StatelessWidget {
     this.preserveSvgColors = false,
     this.tabIconScale = 1.0,
     required this.onTap,
-    this.selected = false,
   });
 
   final ResponsivePageData data;
@@ -1713,7 +1707,6 @@ class _TabChip extends StatelessWidget {
   final bool preserveSvgColors;
   final double tabIconScale;
   final VoidCallback onTap;
-  final bool selected;
 
   @override
   Widget build(BuildContext context) {
@@ -1745,28 +1738,26 @@ class _TabChip extends StatelessWidget {
     final dpr = MediaQuery.of(context).devicePixelRatio;
     final iconPx = (iconInnerSize * dpr).round().clamp(64, 768);
     Widget tabIconGraphic() {
+      const iconTint = Color(0xFF4B8F6F);
       final raw = pngAsset != null
           ? Image.asset(
               pngAsset!,
               fit: BoxFit.contain,
-              filterQuality: FilterQuality.medium,
+              filterQuality: FilterQuality.low,
+              isAntiAlias: true,
               cacheWidth: iconPx,
               cacheHeight: iconPx,
-              color: preserveSvgColors
-                  ? null
-                  : (selected ? Colors.white : const Color(0xFF4B8F6F)),
+              color: preserveSvgColors ? null : iconTint,
               colorBlendMode: BlendMode.srcIn,
               errorBuilder: (context, error, stackTrace) {
                 return _tabChipSvg(
                   svgAsset: svgAsset,
-                  selected: selected,
                   preserveSvgColors: preserveSvgColors,
                 );
               },
             )
           : _tabChipSvg(
               svgAsset: svgAsset,
-              selected: selected,
               preserveSvgColors: preserveSvgColors,
             );
       if (doorsGateStretchY == 1.0) return raw;
@@ -1817,25 +1808,16 @@ class _TabChip extends StatelessWidget {
           width: dim,
           height: dim,
           decoration: BoxDecoration(
-            color: selected ? null : const Color(0xFFF0F5F3),
-            gradient: selected ? AppColors.primaryGrGradient : null,
+            color: const Color(0xFFF0F5F3),
             borderRadius: BorderRadius.circular(radius),
-            border: selected
-                ? null
-                : Border.all(color: const Color(0xFFE0E3E1)),
-            boxShadow: [
-              if (!selected)
-                const BoxShadow(
-                  color: Color(0x14000000),
-                  blurRadius: 5,
-                  offset: Offset(0, 3),
-                ),
-              if (selected)
-                BoxShadow(
-                  color: AppColors.primaryGrStart.withValues(alpha: 0.28),
-                  blurRadius: 6,
-                  offset: const Offset(0, 4),
-                ),
+            border: Border.all(color: const Color(0xFFE0E3E1)),
+            // Small blur: large shadows repaint expensively with the sliver.
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x12000000),
+                blurRadius: 3,
+                offset: Offset(0, 2),
+              ),
             ],
           ),
           child: Align(
@@ -1878,9 +1860,7 @@ class _TabChip extends StatelessWidget {
                             applyHeightToLastDescent: false,
                           ),
                           style: TextStyle(
-                            color: selected
-                                ? Colors.white
-                                : const Color(0xFF202020),
+                            color: const Color(0xFF202020),
                             fontSize: fontSize,
                             fontWeight: FontWeight.w400,
                             height: 1.06,
@@ -1974,6 +1954,13 @@ class _EstimatorCardState extends State<_EstimatorCard>
     );
     _configureAutoSlide();
     _loadRandomGallerySlides();
+    // Warm a few local slide assets so the first [PageView] frames decode off the hot path.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      for (final path in _fallbackSlides.take(4)) {
+        unawaited(precacheImage(AssetImage(path), context));
+      }
+    });
   }
 
   @override
@@ -2265,7 +2252,8 @@ class _CarouselCardItem extends StatelessWidget {
             : Image.asset(
                 imageAsset,
                 fit: BoxFit.cover,
-                filterQuality: FilterQuality.medium,
+                filterQuality: FilterQuality.low,
+                isAntiAlias: true,
                 cacheWidth: wPx,
                 cacheHeight: hPx,
                 gaplessPlayback: true,
