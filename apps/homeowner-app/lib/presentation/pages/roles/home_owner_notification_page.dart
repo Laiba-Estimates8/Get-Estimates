@@ -4,6 +4,7 @@ import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -21,6 +22,13 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
 
   // Tracks whether _markAllAsRead is in progress so the button shows a loader.
   bool _markingRead = false;
+
+  /// One-shot [get] in parallel with [snapshots] so a stalled iOS/FlutterFire listener
+  /// does not show an endless spinner.
+  String? _notifOneShotUid;
+  QuerySnapshot? _notifOneShot;
+  Object? _notifOneShotError;
+  bool _notifOneShotComplete = false;
 
   String _formatTimeAgo(DateTime? date) {
     if (date == null) return '';
@@ -180,6 +188,12 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
 
                 // Not signed in — show a prompt instead of a broken query.
                 if (userId == null) {
+                  if (_notifOneShotUid != null) {
+                    _notifOneShotUid = null;
+                    _notifOneShot = null;
+                    _notifOneShotError = null;
+                    _notifOneShotComplete = false;
+                  }
                   return Padding(
                     padding: EdgeInsets.fromLTRB(
                       data.sx(16),
@@ -207,6 +221,33 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                   );
                 }
 
+                if (_notifOneShotUid != userId) {
+                  _notifOneShotUid = userId;
+                  _notifOneShot = null;
+                  _notifOneShotError = null;
+                  _notifOneShotComplete = false;
+                  FirebaseFirestore.instance
+                      .collection('notifications')
+                      .where('targetUserId', isEqualTo: userId)
+                      .get()
+                      .then((s) {
+                    if (mounted && _notifOneShotUid == userId) {
+                      setState(() {
+                        _notifOneShot = s;
+                        _notifOneShotComplete = true;
+                        _notifOneShotError = null;
+                      });
+                    }
+                  }).catchError((e) {
+                    if (mounted && _notifOneShotUid == userId) {
+                      setState(() {
+                        _notifOneShotError = e;
+                        _notifOneShotComplete = true;
+                      });
+                    }
+                  });
+                }
+
                 // Query without orderBy to avoid requiring a composite
                 // Firestore index. Results are sorted client-side.
                 return StreamBuilder<QuerySnapshot>(
@@ -215,7 +256,25 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                       .where('targetUserId', isEqualTo: userId)
                       .snapshots(),
                   builder: (context, snapshot) {
-                    final rawDocs = snapshot.data?.docs ?? [];
+                    final oneShot = _notifOneShot;
+                    final List<QueryDocumentSnapshot> rawDocs;
+                    if (snapshot.hasData) {
+                      rawDocs = snapshot.data!.docs;
+                    } else if (oneShot != null) {
+                      rawDocs = oneShot.docs;
+                    } else {
+                      if (snapshot.hasError) {
+                        rawDocs = [];
+                      } else if (snapshot.connectionState ==
+                              ConnectionState.waiting &&
+                          !_notifOneShotComplete) {
+                        rawDocs = [];
+                      } else if (_notifOneShotError != null) {
+                        rawDocs = [];
+                      } else {
+                        rawDocs = [];
+                      }
+                    }
                     final docs = [...rawDocs]..sort((a, b) {
                       final aTs =
                           (a.data() as Map<String, dynamic>)['createdAt']
@@ -228,6 +287,13 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                       if (bTs == null) return -1;
                       return bTs.compareTo(aTs);
                     });
+
+                    if (kDebugMode && !snapshot.hasData) {
+                      debugPrint(
+                        'NotificationPage: stream waiting=${snapshot.connectionState} '
+                        'oneShot=$oneShot getErr=$_notifOneShotError',
+                      );
+                    }
 
                     final unreadDocs = docs
                         .where(
@@ -291,13 +357,15 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
     List<QueryDocumentSnapshot> docs,
     String userId,
   ) {
-    if (snapshot.connectionState == ConnectionState.waiting && docs.isEmpty) {
+    if (snapshot.connectionState == ConnectionState.waiting &&
+        docs.isEmpty &&
+        !_notifOneShotComplete) {
       return const Center(
         child: CircularProgressIndicator(color: Color(0xFF4C8F70)),
       );
     }
 
-    if (snapshot.hasError) {
+    if (docs.isEmpty && (snapshot.hasError || _notifOneShotError != null)) {
       return Center(
         child: Column(
           mainAxisSize: MainAxisSize.min,

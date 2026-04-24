@@ -1,8 +1,9 @@
 # Firebase / cloud_firestore require iOS 15+ (see flutter.dev/to/ios-deploy).
 platform :ios, '15.0'
 
-# Firebase iOS 12.x requires Swift 6 / newer Xcode; pin to 11.x for Xcode 15.2.
-$FirebaseSDKVersion = '11.11.0'
+# Let FlutterFire / cloud_firestore podspecs pull a single compatible Firebase iOS SDK.
+# Pinned 11.11.0 (legacy for old Xcode) caused Pigeon "Unable to establish connection on channel"
+# with current cloud_firestore (native / Dart type mismatches across mixed versions).
 
 # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
 ENV['COCOAPODS_DISABLE_STATS'] = 'true'
@@ -31,13 +32,8 @@ require File.expand_path(File.join('packages', 'flutter_tools', 'bin', 'podhelpe
 flutter_ios_podfile_setup
 
 target 'Runner' do
-  use_frameworks!
-
-  # CocoaPods otherwise resolves these to 11.15.x, which requires Swift 6 / Xcode 16+.
-  pod 'FirebaseSharedSwift', '11.11.0'
-  pod 'FirebaseRemoteConfigInterop', '11.11.0'
-  pod 'FirebaseAppCheckInterop', '11.11.0'
-  pod 'FirebaseAuthInterop', '11.11.0'
+  # Static linkage avoids some Firebase + Swift header edge cases; aligns with current FlutterFire docs.
+  use_frameworks! :linkage => :static
 
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
   target 'RunnerTests' do
@@ -57,7 +53,7 @@ post_install do |installer|
     File.write(path, contents.gsub('DT_TOOLCHAIN_DIR', 'TOOLCHAIN_DIR'))
   end
 
-  # Swift 6 attribute; strip for Xcode 15.2 / Swift 5.9.
+  # Legacy: older Firebase 11.x Swift interop; safe no-op on newer trees if the file path changes.
   Dir.glob(File.join(installer.sandbox.root, 'FirebaseSharedSwift/**/FirebaseDataEncoder.swift')).each do |path|
     contents = File.read(path)
     next unless contents.include?('nonisolated(unsafe)')
