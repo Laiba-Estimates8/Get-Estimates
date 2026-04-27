@@ -33,6 +33,7 @@ class _InspirationProductDetailsViewModel {
     this.isMainGateFlow = false,
     this.flowKind,
     this.flowLabel,
+    this.railingsGrillsLine,
     this.hideActionButtons = false,
     this.inspirationGalleryBackArguments = const <String, dynamic>{},
     this.homeownerEstimateName,
@@ -59,6 +60,8 @@ class _InspirationProductDetailsViewModel {
   final bool isMainGateFlow;
   final String? flowKind;
   final String? flowLabel;
+  /// `railings` / `safety_grills` from the Railings & Grills hub for dynamic copy.
+  final String? railingsGrillsLine;
   final bool hideActionButtons;
   final Map<String, dynamic> inspirationGalleryBackArguments;
   final String? homeownerEstimateName;
@@ -111,6 +114,7 @@ class _InspirationProductDetailsViewModel {
       isMainGateFlow: RouteArgs.boolValue(args, 'isMainGateFlow') ?? false,
       flowKind: RouteArgs.string(args, 'flowKind'),
       flowLabel: RouteArgs.string(args, 'flowLabel'),
+      railingsGrillsLine: RouteArgs.string(args, 'railingsGrillsLine'),
       hideActionButtons:
           RouteArgs.boolValue(args, 'hideProductActions') ?? false,
       inspirationGalleryBackArguments: galleryBackArgs,
@@ -788,6 +792,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                             ? 'mainGate'
                             : 'safetyGrills',
                         'flowLabel': w.flowLabel,
+                        if (w.railingsGrillsLine != null &&
+                            w.railingsGrillsLine!.trim().isNotEmpty)
+                          'railingsGrillsLine': w.railingsGrillsLine!.trim(),
                         if (w.productId != null &&
                             w.productId!.trim().isNotEmpty)
                           'productId': w.productId!.trim(),

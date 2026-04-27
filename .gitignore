@@ -44,6 +44,9 @@ app.*.map.json
 /android/app/profile
 /android/app/release
 
+# Local release exports (versioned APK/IPA); see scripts/export_homeowner_release.ps1
+/releases/
+
 # Monorepo apps
 /apps/website/node_modules/
 /apps/website/dist/

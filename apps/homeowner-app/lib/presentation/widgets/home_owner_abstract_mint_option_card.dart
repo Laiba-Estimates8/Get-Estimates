@@ -20,7 +20,10 @@ Widget homeOwnerMintTileEmbeddedSvg({
   if (preserveSvgColors) {
     return EmbeddedSvgPicture.asset(
       asset,
+      width: side,
+      height: side,
       fit: BoxFit.contain,
+      // Do not set [color] or [colorFilter] — illustrator fills must pass through.
       placeholderBuilder: (context) => Center(
         child: Icon(
           fallbackIcon,
@@ -32,6 +35,8 @@ Widget homeOwnerMintTileEmbeddedSvg({
   }
   return EmbeddedSvgPicture.asset(
     asset,
+    width: side,
+    height: side,
     fit: BoxFit.contain,
     colorFilter: ColorFilter.mode(
       selected ? Colors.white : Colors.black,

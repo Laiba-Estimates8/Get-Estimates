@@ -136,7 +136,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
     }
     final previewAsset = widget.previewImageAsset ?? _fallbackPreviewAsset;
     if (!previewAsset.startsWith('http')) {
-      precacheImage(AssetImage(previewAsset), context);
+    precacheImage(AssetImage(previewAsset), context);
     }
   }
 
@@ -618,10 +618,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
             top: data.sy(14),
             right: data.sx(16),
             child: Text(
-              selectedWindowName,
+            selectedWindowName,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
+            style: TextStyle(
                 color: Colors.white,
                 fontSize: data.sp(16).clamp(14.0, 18.0),
                 fontWeight: FontWeight.w600,
@@ -743,7 +743,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
                     ],
                   ),
                   if (extraRows.isNotEmpty) ...[
-                    SizedBox(height: data.sy(10)),
+          SizedBox(height: data.sy(10)),
                     AnimatedSize(
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeInOut,
@@ -763,7 +763,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
                                 ),
                               ),
                             ],
-                            SizedBox(height: data.sy(10)),
+          SizedBox(height: data.sy(10)),
                           ],
                           Center(
                             child: InkWell(
@@ -960,8 +960,8 @@ class _HomeOwnerWindowEstimateSummaryPageState
         ),
         SizedBox(height: data.sy(10)),
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
             Expanded(
               child: _specItem(
                 data,
@@ -976,26 +976,26 @@ class _HomeOwnerWindowEstimateSummaryPageState
 
     final n = _windowNames.length;
     final children = <Widget>[
-      Text(
-        'Final Specifications',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: data.sp(16).clamp(14.0, 16.0),
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      SizedBox(height: data.sy(12)),
+          Text(
+            'Final Specifications',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: data.sp(16).clamp(14.0, 16.0),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          SizedBox(height: data.sy(12)),
       Container(height: 1, color: Colors.white.withValues(alpha: 0.45)),
       SizedBox(height: data.sy(10)),
-      infoRow(
-        'Dimensions',
+          infoRow(
+            'Dimensions',
         _totalDimensionsLabelForAllWindows(),
-        'Material',
-        widget.materialType,
-      ),
-      SizedBox(height: data.sy(10)),
-      Container(height: 1, color: Colors.white.withValues(alpha: 0.45)),
-      SizedBox(height: data.sy(10)),
+            'Material',
+            widget.materialType,
+          ),
+          SizedBox(height: data.sy(10)),
+          Container(height: 1, color: Colors.white.withValues(alpha: 0.45)),
+          SizedBox(height: data.sy(10)),
     ];
 
     for (var i = 0; i < n; i++) {
@@ -1442,7 +1442,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
       await MarketplaceBidService().postBidProject(
         scope: 'windows',
         projectTitle: widget.title,
-        designId: widget.designId,
+      designId: widget.designId,
         estimatedAmountByApp: budgetPkr,
         estimatePayload: {
           'materialType': widget.materialType,
@@ -1450,10 +1450,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
           'windowEstimates': _windowEstimatesData,
           'folderIconId': widget.folderIconId,
         },
-      );
-      SavedProjectsStore.instance.saveProject(
-        designId: widget.designId,
-        title: widget.title,
+    );
+    SavedProjectsStore.instance.saveProject(
+      designId: widget.designId,
+      title: widget.title,
         windowsText: '${_windowNames.length} windows',
       );
       final user = FirebaseAuth.instance.currentUser;
@@ -1511,7 +1511,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
     if (deleted) {
       await AppSuccessFeedback.show(context, 'Estimate deleted.');
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
+    ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
           content: Text('Estimate not found in saved list.'),
         ),

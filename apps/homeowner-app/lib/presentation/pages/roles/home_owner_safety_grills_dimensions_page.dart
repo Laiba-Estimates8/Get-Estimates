@@ -5,6 +5,7 @@ import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
+import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
@@ -13,6 +14,21 @@ import 'package:app/presentation/widgets/feet_text_input.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+
+/// Hero title and estimate type line: "Railings" / "Safety Grills" from
+/// [railingsGrillsLine]; main gate uses [flowLabel].
+String _dimensionsFlowDisplayLabel(Map<String, dynamic> args) {
+  final flowKind = RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
+  if (flowKind == 'mainGate') {
+    return RouteArgs.string(args, 'flowLabel') ?? 'Main Gate';
+  }
+  final line = RouteArgs.string(args, 'railingsGrillsLine')?.trim() ?? '';
+  if (line == 'railings') return 'Railings';
+  if (line == 'safety_grills') return 'Safety Grills';
+  final fromRoute = RouteArgs.string(args, 'flowLabel')?.trim() ?? '';
+  if (fromRoute.isNotEmpty) return fromRoute;
+  return 'Railings & Grills';
+}
 
 class HomeOwnerSafetyGrillsDimensionsPage extends StatefulWidget {
   const HomeOwnerSafetyGrillsDimensionsPage({super.key});
@@ -168,84 +184,80 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     final args = RouteArgs.fromContext(context);
     final flowKind = RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
     final isMainGateFlow = flowKind == 'mainGate';
-    final flowLabel = RouteArgs.string(args, 'flowLabel') ?? 'Railings & Grills';
-    final dimensionsTitle = 'Enter $flowLabel Dimensions';
+    final displayLabel = _dimensionsFlowDisplayLabel(args);
+    final dimensionsTitle = 'Enter $displayLabel Dimensions';
 
     return ResponsivePage(
       designWidth: HomeOwnerSafetyGrillsDimensionsPage._designWidth,
       designHeight: HomeOwnerSafetyGrillsDimensionsPage._designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
+      backgroundColor: HomeOwnerMintSheetColors.mintBackground,
+      statusBarBackgroundColor: HomeOwnerMintSheetColors.mintBackground,
       statusBarForegroundColor: Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
         _pageData = data;
-        // Column + Expanded (not Stack + Positioned) pins the footer to the scaffold
-        // bottom so the white chrome sits flush above the system gesture area.
-        return Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Expanded(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
+        // Same [Stack] + full-bleed backdrop as [HomeOwnerMainShell] / other mint
+        // flows so the strip under [HomeOwnerProgressChromeFooter] stays the app mint
+        // (not the platform default grey).
+        return HomeOwnerStackedRouteWithBottomChrome(
+          backdrop: HomeOwnerMintSheetColors.mintBackground,
+          main: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
                   data.sx(16),
                   data.sy(59),
                   data.sx(16),
                   data.sy(24),
-                ),
-                child: Column(
-                  children: [
-                    _buildTopBar(data),
-                    SizedBox(height: data.sy(37)),
-                    Text(
-                      flowLabel,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.black,
-                        fontWeight: FontWeight.w600,
-                        fontSize: data.sp(40).clamp(28.0, 40.0),
-                        shadows: const [
-                          Shadow(
-                            color: Color(0x40000000),
-                            blurRadius: 4,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
+                ) +
+                HomeOwnerStackedNavLayout.scrollBottomOnly(context, data),
+            child: Column(
+              children: [
+                _buildTopBar(data),
+                SizedBox(height: data.sy(37)),
+                Text(
+                  displayLabel,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.black,
+                    fontWeight: FontWeight.w600,
+                    fontSize: data.sp(40).clamp(28.0, 40.0),
+                    shadows: const [
+                      Shadow(
+                        color: Color(0x40000000),
+                        blurRadius: 4,
+                        offset: Offset(0, 2),
                       ),
-                    ),
-                    SizedBox(height: data.sy(37)),
-                    Text(
-                      dimensionsTitle,
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: const Color(0xFF646464),
-                        fontWeight: FontWeight.w500,
-                        fontSize: data.sp(16).clamp(14.0, 16.0),
-                        shadows: const [
-                          Shadow(
-                            color: Color(0x30000000),
-                            blurRadius: 4,
-                            offset: Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: data.sy(37)),
-                    _buildDimensionsCard(
-                      data,
-                      dimensionsTitle,
-                      isMainGateFlow: isMainGateFlow,
-                    ),
-                    SizedBox(height: data.sy(14)),
-                    _buildEstimateNameSection(data),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+                SizedBox(height: data.sy(37)),
+                Text(
+                  dimensionsTitle,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: const Color(0xFF646464),
+                    fontWeight: FontWeight.w500,
+                    fontSize: data.sp(16).clamp(14.0, 16.0),
+                    shadows: const [
+                      Shadow(
+                        color: Color(0x30000000),
+                        blurRadius: 4,
+                        offset: Offset(0, 2),
+                      ),
+                    ],
+                  ),
+                ),
+                SizedBox(height: data.sy(37)),
+                _buildDimensionsCard(
+                  data,
+                  dimensionsTitle,
+                  isMainGateFlow: isMainGateFlow,
+                ),
+                SizedBox(height: data.sy(14)),
+                _buildEstimateNameSection(data),
+              ],
             ),
-            Material(
-              type: MaterialType.transparency,
-              child: _buildFooter(data, args, isMainGateFlow),
-            ),
-          ],
+          ),
+          bottom: _buildFooter(data, args, isMainGateFlow),
         );
       },
     );
@@ -519,10 +531,12 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
           color: const Color(0xFFF0F5F3),
           borderRadius: BorderRadius.circular(data.sr(10)),
         ),
-        child: Icon(
-          EstimateFolderIcons.iconForId(_selectedFolderIconId),
-          color: const Color(0xFF4C8F70),
-          size: data.sr(20).clamp(18.0, 20.0),
+        child: Center(
+          child: EstimateFolderIcons.iconWidgetForId(
+            _selectedFolderIconId,
+            size: data.sr(20).clamp(18.0, 20.0),
+            color: AppColors.primaryGrStart,
+          ),
         ),
       ),
     );
@@ -854,7 +868,11 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                 if (RouteArgs.stringList(args, 'previewImageAssets') != null)
                   'previewImageAssets':
                       RouteArgs.stringList(args, 'previewImageAssets')!,
-                'flowLabel': RouteArgs.string(args, 'flowLabel'),
+                'flowLabel': _dimensionsFlowDisplayLabel(args),
+                if (RouteArgs.string(args, 'railingsGrillsLine') != null &&
+                    RouteArgs.string(args, 'railingsGrillsLine')!.trim().isNotEmpty)
+                  'railingsGrillsLine':
+                      RouteArgs.string(args, 'railingsGrillsLine')!.trim(),
                 'folderIconId': _selectedFolderIconId,
                 if (productId != null && productId.isNotEmpty)
                   'productId': productId,

@@ -4,6 +4,7 @@ import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
+import 'package:app/core/home_owner/home_tab_reselect_scroll.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/home_owner/inspiration_gallery_active_query.dart';
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
@@ -288,6 +289,17 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _tryAttachScrollBusyListener();
     });
+    HomeTabReselectScroll.registerHandler(_onHomeTabReselected);
+  }
+
+  void _onHomeTabReselected() {
+    if (!mounted) return;
+    if (!_mainScrollController.hasClients) return;
+    _mainScrollController.animateTo(
+      0,
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+    );
   }
 
   void _tryAttachScrollBusyListener() {
@@ -505,6 +517,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
 
   @override
   void dispose() {
+    HomeTabReselectScroll.clearHandler();
     if (_entryRouteAnimation != null && _entryRouteStatusListener != null) {
       _entryRouteAnimation!.removeStatusListener(_entryRouteStatusListener!);
     }
@@ -1562,6 +1575,19 @@ class _HeroWelcomeWithScroll extends StatelessWidget {
     const Color textColor = Colors.white;
     final double textScrollProgress = (shrinkOffset / 100.0).clamp(0.0, 1.0);
     final double shadowOpacity = (1.0 - textScrollProgress) * 0.16;
+    final textStyle = TextStyle(
+      color: textColor,
+      fontFamily: 'Poppins',
+      fontWeight: FontWeight.bold,
+      fontSize: data.sp(22).clamp(18.0, 24.0),
+      shadows: [
+        Shadow(
+          color: Color.fromRGBO(0, 0, 0, shadowOpacity),
+          blurRadius: 10,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    );
 
     return Positioned(
       left: data.sx(21).clamp(14.0, 24.0),
@@ -1571,26 +1597,175 @@ class _HeroWelcomeWithScroll extends StatelessWidget {
         child: FittedBox(
           fit: BoxFit.scaleDown,
           alignment: Alignment.centerLeft,
-          child: Text(
-            'Trending designs of 2026.',
-            maxLines: 2,
-            softWrap: true,
-            style: TextStyle(
-              color: textColor,
-              fontFamily: 'Poppins',
-              fontWeight: FontWeight.bold,
-              fontSize: data.sp(22).clamp(18.0, 24.0),
-              shadows: [
-                Shadow(
-                  color: Color.fromRGBO(0, 0, 0, shadowOpacity),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                ),
-              ],
-            ),
+          child: _HeroTypoSequence(
+            style: textStyle,
+            animateActive: textScrollProgress < 0.35,
           ),
         ),
       ),
+    );
+  }
+}
+
+/// Lightweight looping typo sequence for the home hero.
+///
+/// Sequence:
+/// 1) Welcome 👋🏻 (hand tilts twice)
+/// 2) No. 1 Platform for your designs
+/// 3) Get Smart, Get Estimates
+///
+/// Kept intentionally cheap: one controller + small text subtree rebuild.
+class _HeroTypoSequence extends StatefulWidget {
+  const _HeroTypoSequence({
+    required this.style,
+    required this.animateActive,
+  });
+
+  final TextStyle style;
+  final bool animateActive;
+
+  @override
+  State<_HeroTypoSequence> createState() => _HeroTypoSequenceState();
+}
+
+class _HeroTypoSequenceState extends State<_HeroTypoSequence>
+    with SingleTickerProviderStateMixin {
+  static const _charStepMs = 34;
+  static const _pauseMs = 950;
+  static const _welcomeWaveMs = 850;
+  static const _emoji = '👋🏻';
+
+  static const _line2 = 'No. 1 Platform for your designs';
+  static const _line3 = 'Get Smart, Get Estimates';
+
+  late final AnimationController _controller;
+  late final int _welcomeChars;
+  late final int _line2Chars;
+  late final int _line3Chars;
+  late final int _cycleMs;
+
+  @override
+  void initState() {
+    super.initState();
+    _welcomeChars = 'Welcome '.length;
+    _line2Chars = _line2.length;
+    _line3Chars = _line3.length;
+    _cycleMs =
+        (_welcomeChars * _charStepMs) +
+        _welcomeWaveMs +
+        _pauseMs +
+        (_line2Chars * _charStepMs) +
+        _pauseMs +
+        (_line3Chars * _charStepMs) +
+        _pauseMs;
+    _controller = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: _cycleMs),
+    );
+    _syncAnimationState();
+  }
+
+  @override
+  void didUpdateWidget(covariant _HeroTypoSequence oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.animateActive == widget.animateActive) return;
+    _syncAnimationState();
+  }
+
+  void _syncAnimationState() {
+    if (widget.animateActive) {
+      if (!_controller.isAnimating) {
+        _controller.repeat();
+      }
+      return;
+    }
+    _controller.stop(canceled: false);
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String _takePrefix(String source, int count) =>
+      source.substring(0, count.clamp(0, source.length));
+
+  @override
+  Widget build(BuildContext context) {
+    if (!widget.animateActive) {
+      return Text(
+        _line3,
+        maxLines: 2,
+        softWrap: true,
+        style: widget.style,
+      );
+    }
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final elapsedMs = (_controller.value * _cycleMs).round();
+        final welcomeTypingEnd = _welcomeChars * _charStepMs;
+        final welcomeWaveEnd = welcomeTypingEnd + _welcomeWaveMs;
+        final welcomePauseEnd = welcomeWaveEnd + _pauseMs;
+        final line2TypingEnd = welcomePauseEnd + (_line2Chars * _charStepMs);
+        final line2PauseEnd = line2TypingEnd + _pauseMs;
+        if (elapsedMs <= welcomePauseEnd) {
+          final visibleWelcome =
+              (elapsedMs / _charStepMs).ceil().clamp(0, _welcomeChars);
+          final typedWelcome = _takePrefix('Welcome ', visibleWelcome);
+          final emojiVisible = visibleWelcome >= _welcomeChars;
+          final waveProgress = elapsedMs <= welcomeTypingEnd
+              ? 0.0
+              : ((elapsedMs - welcomeTypingEnd) / _welcomeWaveMs).clamp(0.0, 1.0);
+          final waveTurns = 2.0;
+          final waveAngle = emojiVisible
+              ? (0.36 *
+                        sin(waveProgress * waveTurns * pi * 2) *
+                        (1 - (waveProgress * 0.35)))
+                    .clamp(-0.36, 0.36)
+              : 0.0;
+          return RichText(
+            text: TextSpan(
+              style: widget.style,
+              children: [
+                TextSpan(text: typedWelcome),
+                if (emojiVisible)
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Transform.rotate(
+                      angle: waveAngle,
+                      child: Text(_emoji, style: widget.style),
+                    ),
+                  ),
+              ],
+            ),
+          );
+        }
+
+        if (elapsedMs <= line2PauseEnd) {
+          final line2Elapsed = (elapsedMs - welcomePauseEnd).clamp(
+            0,
+            _line2Chars * _charStepMs,
+          );
+          final visibleLine2 =
+              (line2Elapsed / _charStepMs).ceil().clamp(0, _line2Chars);
+          return Text(_takePrefix(_line2, visibleLine2), style: widget.style);
+        }
+
+        final line3Elapsed = (elapsedMs - line2PauseEnd).clamp(
+          0,
+          _line3Chars * _charStepMs,
+        );
+        final visibleLine3 =
+            (line3Elapsed / _charStepMs).ceil().clamp(0, _line3Chars);
+        return Text(
+          _takePrefix(_line3, visibleLine3),
+          maxLines: 2,
+          softWrap: true,
+          style: widget.style,
+        );
+      },
     );
   }
 }
@@ -1671,12 +1846,20 @@ class _QuickTabs extends StatelessWidget {
 Widget _tabChipSvg({
   required String svgAsset,
   required bool preserveSvgColors,
+  required double side,
 }) {
   if (preserveSvgColors) {
-    return EmbeddedSvgPicture.asset(svgAsset, fit: BoxFit.contain);
+    return EmbeddedSvgPicture.asset(
+      svgAsset,
+      width: side,
+      height: side,
+      fit: BoxFit.contain,
+    );
   }
   return EmbeddedSvgPicture.asset(
     svgAsset,
+    width: side,
+    height: side,
     fit: BoxFit.contain,
     colorFilter: const ColorFilter.mode(
       Color(0xFF4B8F6F),
@@ -1761,12 +1944,14 @@ class _TabChip extends StatelessWidget {
                 return _tabChipSvg(
                   svgAsset: svgAsset,
                   preserveSvgColors: preserveSvgColors,
+                  side: iconInnerSize,
                 );
               },
             )
           : _tabChipSvg(
               svgAsset: svgAsset,
               preserveSvgColors: preserveSvgColors,
+              side: iconInnerSize,
             );
       if (doorsGateStretchY == 1.0) return raw;
       return Transform(

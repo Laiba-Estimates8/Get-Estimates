@@ -4,6 +4,7 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_estimate_price_card.dart';
+import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -47,8 +48,9 @@ Future<void> _commitHomeownerBidAcceptance({
       });
     });
     if (context.mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bid accepted. This listing is now closed.')),
+      await AppMessagePopup.show(
+        context,
+        message: 'Bid accepted. This listing is now closed.',
       );
     }
   } catch (e) {
@@ -56,7 +58,7 @@ Future<void> _commitHomeownerBidAcceptance({
     final msg = e is StateError && e.message == 'already_accepted'
         ? 'A bid was already accepted for this project.'
         : 'Could not accept bid: $e';
-    ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(msg)));
+    await AppMessagePopup.show(context, message: msg, isError: true);
   }
 }
 
@@ -495,12 +497,10 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                 child: InkWell(
                   onTap: () {
                     if (bid.vendorId.isEmpty) {
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        const SnackBar(
-                          content: Text(
+                      AppMessagePopup.show(
+                        context,
+                        message:
                             'Chat is unavailable for this bid (missing vendor).',
-                          ),
-                        ),
                       );
                       return;
                     }

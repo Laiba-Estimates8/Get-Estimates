@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -133,8 +134,10 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
       await batch.commit();
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not send: $e')),
+        await AppMessagePopup.show(
+          context,
+          message: 'Could not send: $e',
+          isError: true,
         );
       }
     }

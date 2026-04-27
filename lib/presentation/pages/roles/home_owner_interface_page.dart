@@ -103,13 +103,13 @@ class EstimateTileData {
 }
 
 Future<void> _navigateHomeQuickTab(BuildContext context, int index) async {
-  if (index == 0) {
-    await Navigator.of(
-      context,
-    ).pushNamed(AppRouter.homeOwnerLetsCalculateDoorsGate);
-  } else if (index == 1) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerWindowEstimate);
-  } else if (index == 2) {
+    if (index == 0) {
+      await Navigator.of(
+        context,
+      ).pushNamed(AppRouter.homeOwnerLetsCalculateDoorsGate);
+    } else if (index == 1) {
+      await Navigator.of(context).pushNamed(AppRouter.homeOwnerWindowEstimate);
+    } else if (index == 2) {
     await Navigator.of(context).pushNamed(
       AppRouter.homeOwnerSafetyGrills,
       arguments: const {
@@ -118,10 +118,10 @@ Future<void> _navigateHomeQuickTab(BuildContext context, int index) async {
         'materialType': 'UPVC',
       },
     );
-  } else if (index == 3) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerWardrobePanels);
-  } else if (index == 4) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerSpaceDesigner);
+    } else if (index == 3) {
+      await Navigator.of(context).pushNamed(AppRouter.homeOwnerWardrobePanels);
+    } else if (index == 4) {
+      await Navigator.of(context).pushNamed(AppRouter.homeOwnerSpaceDesigner);
   } else if (index == 5) {
     await Navigator.of(context).pushNamed(AppRouter.homeOwnerCeilings);
   }
@@ -141,21 +141,21 @@ class HomeOwnerInterfacePage extends StatelessWidget {
     return RouteToFrameLogScope(
       label: 'HomeOwnerInterfacePage',
       child: ResponsivePage(
-        designWidth: _designWidth,
-        designHeight: _designHeight,
-        backgroundColor: const Color(0xFFF2F4F3),
-        statusBarForegroundColor: Colors.white,
+      designWidth: _designWidth,
+      designHeight: _designHeight,
+      backgroundColor: const Color(0xFFF2F4F3),
+      statusBarForegroundColor: Colors.white,
         resizeToAvoidBottomInset: false,
-        builder: (context, data) {
-          final isTablet = data.width >= 700;
-          final contentHorizontalPadding = isTablet
-              ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
-              : data.sx(32).clamp(20.0, 32.0).toDouble();
+      builder: (context, data) {
+        final isTablet = data.width >= 700;
+        final contentHorizontalPadding = isTablet
+            ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
+            : data.sx(32).clamp(20.0, 32.0).toDouble();
           final expandedHeight = data.sy(286).clamp(252.0, 298.0);
           final collapsedHeight = data.sy(180).clamp(160.0, 200.0);
 
-          return Stack(
-            children: [
+        return Stack(
+          children: [
               _HomeOwnerDashboardScroll(
                 data: data,
                 isTablet: isTablet,
@@ -527,7 +527,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     final estH = _homeEstimatorSectionHeight(data, widget.isTablet);
     return CustomScrollView(
       controller: _mainScrollController,
-      physics: const ClampingScrollPhysics(),
+              physics: const ClampingScrollPhysics(),
       slivers: [
         SliverPersistentHeader(
           pinned: true,
@@ -559,13 +559,13 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                       0,
                     ),
                     child: _QuickTabs(
-                      data: data,
-                      onChanged: (index) async {
-                        if (index != null) {
+                          data: data,
+                          onChanged: (index) async {
+                            if (index != null) {
                           await _navigateHomeQuickTab(context, index);
-                        }
-                      },
-                    ),
+                            }
+                          },
+                        ),
                   ),
                   Padding(
                     padding: EdgeInsets.only(top: data.sy(26)),
@@ -576,8 +576,8 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                       child: _heavyBodyMounted
                           ? KeyedSubtree(
                               key: const ValueKey<Object>('estimator_loaded'),
-                              child: _EstimatorCard(
-                                data: data,
+                            child: _EstimatorCard(
+                              data: data,
                                 isTablet: widget.isTablet,
                                 galleryButtonHorizontalPadding: hPad,
                                 homeListIsScrolling: _homeListIsScrolling,
@@ -626,29 +626,29 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Row(
-                  children: [
-                    Text(
-                      'My Estimates',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w600,
-                        fontSize: data.sp(18).clamp(14.0, 18.0),
-                        color: const Color(0xFF101010),
-                      ),
-                    ),
+                        Row(
+                          children: [
+                            Text(
+                              'My Estimates',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w600,
+                                fontSize: data.sp(18).clamp(14.0, 18.0),
+                                color: const Color(0xFF101010),
+                              ),
+                            ),
                   ],
                 ),
                 SizedBox(height: data.sy(8)),
-                Text(
+                            Text(
                   'Sign in to see your saved estimates here.',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w400,
+                              style: TextStyle(
+                                fontWeight: FontWeight.w400,
                     fontSize: data.sp(12).clamp(11.0, 12.0),
-                    color: const Color(0xFF6B6B6B),
-                  ),
-                ),
-              ],
-            ),
+                                color: const Color(0xFF6B6B6B),
+                              ),
+                            ),
+                          ],
+                        ),
           ),
         ),
       ];
@@ -683,11 +683,11 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                       color: Color(0xFF4C8F70),
                       strokeWidth: 2.5,
                     ),
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
         ),
       ];
     }
@@ -718,9 +718,9 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                 fontSize: data.sp(11).clamp(9.0, 11.0),
                 color: const Color(0xFF6B6B6B),
               ),
-            ),
-          ],
-        ),
+                      ),
+                    ],
+                  ),
         SizedBox(height: data.sy(8)),
       ],
     );
@@ -743,9 +743,9 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                   ),
                 ),
               ],
-            ),
-          ),
-        ),
+                  ),
+                ),
+              ),
       ];
     }
 
@@ -1210,9 +1210,9 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
                 maxHeight: maxHeight,
                 child: SizedBox(
                   height: maxHeight,
-                  child: Stack(
+            child: Stack(
                     clipBehavior: Clip.none,
-                    children: [
+              children: [
                       Positioned.fill(
                         child: _HeroStaticBackground(
                           data: data,
@@ -1231,10 +1231,10 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
                         data: data,
                         topInset: topInset,
                         shrinkOffset: shrinkOffset,
-                      ),
-                    ],
-                  ),
                 ),
+              ],
+            ),
+          ),
               ),
             ),
           ),
@@ -1370,13 +1370,13 @@ class _HeroStaticBackground extends StatelessWidget {
       color: const Color(0xFFF0F5F3),
       child: Stack(
         fit: StackFit.expand,
-        children: [
+              children: [
           Positioned.fill(
-            child: Image.asset(
+                  child: Image.asset(
               'assets/images/hero.png',
               width: data.width,
               height: heroHeight,
-              fit: BoxFit.cover,
+                    fit: BoxFit.cover,
               cacheWidth: wPx,
               cacheHeight: hPx,
               gaplessPlayback: true,
@@ -1386,13 +1386,13 @@ class _HeroStaticBackground extends StatelessWidget {
           Positioned(
             top: data.sy(-8),
             left: 0,
-            child: Container(
+                  child: Container(
               width: data.width,
               height: data.sy(445),
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
+                    decoration: const BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
                   stops: [0.1105, 1],
                   colors: [
                     Color.fromRGBO(0, 0, 0, 0.28),
@@ -1443,7 +1443,7 @@ class _HeroTopIconsWithScroll extends StatelessWidget {
         opacity: 1.0 - iconScrollProgress,
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
+                      children: [
             _ProfileInitialChip(
               data: data,
               displayName: profileDisplayName,
@@ -1500,10 +1500,10 @@ class _ProfileInitialChip extends StatelessWidget {
           ],
         ),
         alignment: Alignment.center,
-        child: Text(
+                          child: Text(
           initials,
-          style: TextStyle(
-            color: Colors.white,
+                            style: TextStyle(
+                              color: Colors.white,
             fontWeight: FontWeight.w500,
             fontSize: data.sp(16).clamp(14.0, 18.0),
           ),
@@ -1552,11 +1552,11 @@ class _HeroWelcomeWithScroll extends StatelessWidget {
                   color: Color.fromRGBO(0, 0, 0, shadowOpacity),
                   blurRadius: 10,
                   offset: const Offset(0, 4),
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-              ],
-            ),
-          ),
-        ),
       ),
     );
   }
@@ -1728,24 +1728,24 @@ class _TabChip extends StatelessWidget {
     final iconPx = (iconInnerSize * dpr).round().clamp(64, 768);
     Widget tabIconGraphic() {
       final raw = pngAsset != null
-          ? Image.asset(
-              pngAsset!,
-              fit: BoxFit.contain,
+                      ? Image.asset(
+                          pngAsset!,
+                          fit: BoxFit.contain,
               filterQuality: FilterQuality.medium,
               cacheWidth: iconPx,
               cacheHeight: iconPx,
               color: preserveSvgColors
                   ? null
                   : (selected ? Colors.white : const Color(0xFF4B8F6F)),
-              colorBlendMode: BlendMode.srcIn,
-              errorBuilder: (context, error, stackTrace) {
+                          colorBlendMode: BlendMode.srcIn,
+                          errorBuilder: (context, error, stackTrace) {
                 return _tabChipSvg(
                   svgAsset: svgAsset,
                   selected: selected,
                   preserveSvgColors: preserveSvgColors,
-                );
-              },
-            )
+                            );
+                          },
+                        )
           : _tabChipSvg(
               svgAsset: svgAsset,
               selected: selected,
@@ -1780,8 +1780,8 @@ class _TabChip extends StatelessWidget {
                       center: Alignment(0, -0.5),
                       radius: 1.15,
                       colors: [Color(0x12000000), Color(0x00000000)],
-                    ),
-                  ),
+                          ),
+                        ),
                 ),
               ),
             ),
@@ -1826,11 +1826,11 @@ class _TabChip extends StatelessWidget {
               mainAxisAlignment: MainAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                SizedBox(
+          SizedBox(
                   width: dim,
                   height: iconSlotSize,
                   child: ClipRect(
-                    child: Center(
+            child: Center(
                       child: ceilingsPaintBoost != 1.0
                           ? Transform.scale(
                               scale: ceilingsPaintBoost,
@@ -1850,16 +1850,16 @@ class _TabChip extends StatelessWidget {
                     child: ClipRect(
                       child: Align(
                         alignment: Alignment.center,
-                        child: Text(
-                          label,
+              child: Text(
+                label,
                           maxLines: 3,
-                          softWrap: true,
+                softWrap: true,
                           textAlign: TextAlign.center,
                           overflow: TextOverflow.ellipsis,
                           textHeightBehavior: const TextHeightBehavior(
                             applyHeightToLastDescent: false,
                           ),
-                          style: TextStyle(
+                style: TextStyle(
                             color: selected
                                 ? Colors.white
                                 : const Color(0xFF202020),
@@ -1869,10 +1869,10 @@ class _TabChip extends StatelessWidget {
                           ),
                         ),
                       ),
-                    ),
-                  ),
-                ),
-              ],
+              ),
+            ),
+          ),
+        ],
             ),
           ),
         ),
@@ -2088,11 +2088,11 @@ class _EstimatorCardState extends State<_EstimatorCard>
             child: RepaintBoundary(
               child: SizedBox(
                 height: carouselH,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                  PageView.builder(
-                    controller: _pageController,
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                PageView.builder(
+                  controller: _pageController,
                     // Match parent [CustomScrollView] physics: bouncing here fights
                     // vertical drags and causes jank.
                     physics: const ClampingScrollPhysics(),
@@ -2100,23 +2100,23 @@ class _EstimatorCardState extends State<_EstimatorCard>
                       _currentIndex = index;
                       _configureAutoSlide();
                     },
-                    itemCount: _virtualItemCount,
+                  itemCount: _virtualItemCount,
                     // Avoid [AnimatedBuilder] on every page: it listened to the controller
                     // and rebuilt neighbors each frame (expensive during scroll / timer ticks).
-                    itemBuilder: (context, index) {
+                  itemBuilder: (context, index) {
                       return RepaintBoundary(
-                        child: _buildCarouselCard(
-                          data,
-                          _slides[index % _slides.length],
+                      child: _buildCarouselCard(
+                        data,
+                        _slides[index % _slides.length],
                           cardWidth: cardW,
                           cardHeight: carouselH,
-                        ),
-                      );
-                    },
-                  ),
-                ],
+                      ),
+                    );
+                  },
                 ),
-              ),
+              ],
+            ),
+          ),
             ),
           ),
           SizedBox(height: gapBelowCarousel),

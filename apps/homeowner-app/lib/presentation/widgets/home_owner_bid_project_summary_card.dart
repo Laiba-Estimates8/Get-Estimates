@@ -8,6 +8,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:app/data/services/material_pricing_service.dart';
 import 'package:app/data/services/window_estimate_material_pricing.dart';
+import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_estimate_price_card.dart'
     show bidProjectEstimatedAmountPkr;
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -39,15 +40,21 @@ bool bidProjectExpiredWithoutAcceptance(Map<String, dynamic> d) {
   return !exp.toDate().isAfter(DateTime.now());
 }
 
-IconData _folderIconForBidProject(Map<String, dynamic> d) {
+Widget _folderIconWidgetForBid(
+  Map<String, dynamic> d, {
+  required double size,
+}) {
   final raw = d['estimatePayload'];
-  if (raw is! Map) {
-    return EstimateFolderIcons.iconForId(null);
-  }
-  final id = EstimateFolderIcons.resolvedIdFromFirestoreMap(
-    Map<String, dynamic>.from(raw),
+  final id = raw is Map
+      ? EstimateFolderIcons.resolvedIdFromFirestoreMap(
+          Map<String, dynamic>.from(raw),
+        )
+      : null;
+  return EstimateFolderIcons.iconWidgetForId(
+    id,
+    size: size,
+    color: AppColors.primaryGrStart,
   );
-  return EstimateFolderIcons.iconForId(id);
 }
 
 String _detailLineFromBidProject(Map<String, dynamic> d) {
@@ -257,7 +264,6 @@ Future<void> _relistExpiredProjectToMarketplace({
   required BuildContext context,
   required Map<String, dynamic> d,
 }) async {
-  final messenger = ScaffoldMessenger.of(context);
   final scope = (d['scope'] ?? '').toString().trim();
   final designId = (d['designId'] ?? '').toString().trim();
   final projectTitle = (d['projectTitle'] ?? 'Project').toString().trim();
@@ -273,10 +279,9 @@ Future<void> _relistExpiredProjectToMarketplace({
           : int.tryParse('$amtRaw') ?? 0;
 
   if (scope.isEmpty || designId.isEmpty) {
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text('Cannot post: this listing is missing estimate data.'),
-      ),
+    await AppMessagePopup.show(
+      context,
+      message: 'Cannot post: this listing is missing estimate data.',
     );
     return;
   }
@@ -285,12 +290,10 @@ Future<void> _relistExpiredProjectToMarketplace({
       await MarketplaceBidService().hasActiveListingForDesign(designId);
   if (!context.mounted) return;
   if (hasActive) {
-    messenger.showSnackBar(
-      const SnackBar(
-        content: Text(
+    await AppMessagePopup.show(
+      context,
+      message:
           'You already have an active listing for this estimate in the marketplace.',
-        ),
-      ),
     );
     return;
   }
@@ -319,14 +322,17 @@ Future<void> _relistExpiredProjectToMarketplace({
     );
     if (!context.mounted) return;
     Navigator.of(context).pop();
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Posted to Marketplace for another 7 days.')),
+    await AppMessagePopup.show(
+      context,
+      message: 'Posted to Marketplace for another 7 days.',
     );
   } catch (e) {
     if (!context.mounted) return;
     Navigator.of(context).pop();
-    messenger.showSnackBar(
-      SnackBar(content: Text('Could not post: $e')),
+    await AppMessagePopup.show(
+      context,
+      message: 'Could not post: $e',
+      isError: true,
     );
   }
 }
@@ -689,10 +695,11 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                   color: const Color(0xFFF0F5F3),
                   borderRadius: BorderRadius.circular(data.sr(10)),
                 ),
-                child: Icon(
-                  _folderIconForBidProject(d),
-                  color: const Color(0xFF4C8F70),
-                  size: data.sr(22),
+                child: Center(
+                  child: _folderIconWidgetForBid(
+                    d,
+                    size: data.sr(22),
+                  ),
                 ),
               ),
               SizedBox(width: data.sx(12)),

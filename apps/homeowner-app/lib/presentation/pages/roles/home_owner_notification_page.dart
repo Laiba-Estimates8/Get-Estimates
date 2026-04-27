@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -78,19 +79,19 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
     IconData iconData,
     String? svgAsset,
     bool flipSvg,
-  }) _resolveStyle(
-    String type,
-    String title,
-    String message,
-  ) {
+  })
+  _resolveStyle(String type, String title, String message, String? action) {
     final t = title.toLowerCase();
     final m = message.toLowerCase();
 
-    if (t.contains('new bid') || m.contains('submitted a bid')) {
+    // Prefer server action so bid styling survives title/body copy changes.
+    if (action == 'bid_received' ||
+        t.contains('new bid') ||
+        m.contains('submitted a bid')) {
       return (
         bubble: const Color(0xFFFFF8E1),
         icon: AppColors.primaryGrStart,
-        iconData: Icons.handyman_outlined,
+        iconData: Icons.gavel_outlined,
         svgAsset: _newBidIconSvg,
         flipSvg: true,
       );
@@ -164,204 +165,238 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
+      // Scene is painted in [HomeOwnerFullBleedRouteBody] (same as stacked
+      // shell routes) so the gesture strip under [HomeOwnerBottomNav] is not
+      // the theme / window default grey.
+      backgroundColor: Colors.transparent,
+      statusBarBackgroundColor: AppColors.background,
       statusBarForegroundColor: Colors.black,
+      resizeToAvoidBottomInset: false,
       builder: (context, data) {
-        return Stack(
-          children: [
-            // Wait for Firebase Auth to restore the session before querying
-            // Firestore. Using currentUser synchronously in build() can give
-            // null on the first frame, causing a fallback UID that the
-            // security rules deny.
-            StreamBuilder<User?>(
-              stream: FirebaseAuth.instance.authStateChanges(),
-              builder: (context, authSnap) {
-                // Still resolving auth — show a centered loader.
-                if (authSnap.connectionState == ConnectionState.waiting) {
-                  return Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      data.sx(16),
-                      data.sy(59),
-                      data.sx(16),
-                      data.homeOwnerShellNavOverlayHeight(context),
-                    ),
-                    child: Column(
-                      children: [
-                        _buildTopBar(context, data, []),
-                        SizedBox(height: data.sy(20)),
-                        const Expanded(
-                          child: Center(
-                            child: CircularProgressIndicator(
-                              color: Color(0xFF4C8F70),
-                            ),
-                          ),
+        // Match [HomeOwnerStackedRouteWithBottomChrome]: [ColoredBox] behind
+        // the whole stack + [Material] on nav, like [HomeOwnerMainShell].
+        return HomeOwnerFullBleedRouteBody(
+          backdrop: AppColors.background,
+          child: Stack(
+            fit: StackFit.expand,
+            clipBehavior: Clip.none,
+            children: [
+              // Wait for Firebase Auth to restore the session before querying
+              // Firestore. Using currentUser synchronously in build() can give
+              // null on the first frame, causing a fallback UID that the
+              // security rules deny.
+              Positioned.fill(
+                child: StreamBuilder<User?>(
+                  stream: FirebaseAuth.instance.authStateChanges(),
+                  builder: (context, authSnap) {
+                    // Still resolving auth — show a centered loader.
+                    if (authSnap.connectionState == ConnectionState.waiting) {
+                      return Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          data.sx(16),
+                          data.sy(59),
+                          data.sx(16),
+                          0,
                         ),
-                      ],
-                    ),
-                  );
-                }
-
-                final userId = authSnap.data?.uid;
-
-                // Not signed in — show a prompt instead of a broken query.
-                if (userId == null) {
-                  if (_notifOneShotUid != null) {
-                    _notifOneShotUid = null;
-                    _notifOneShot = null;
-                    _notifOneShotError = null;
-                    _notifOneShotComplete = false;
-                  }
-                  return Padding(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(16),
-                data.sy(59),
-                data.sx(16),
-                      data.homeOwnerShellNavOverlayHeight(context),
-              ),
-              child: Column(
-                children: [
-                        _buildTopBar(context, data, []),
-                        SizedBox(height: data.sy(20)),
-                  Expanded(
-                          child: Center(
-                            child: Text(
-                              'Sign in to view notifications',
-                              style: TextStyle(
-                                fontSize: data.sp(15).clamp(13.0, 15.0),
-                                color: const Color(0xFF6B7280),
+                        child: Column(
+                          children: [
+                            _buildTopBar(context, data, []),
+                            SizedBox(height: data.sy(20)),
+                            Expanded(
+                              child: Padding(
+                                padding:
+                                    HomeOwnerStackedNavLayout.scrollBottomOnly(
+                                      context,
+                                      data,
+                                    ),
+                                child: const Center(
+                                  child: CircularProgressIndicator(
+                                    color: Color(0xFF4C8F70),
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ),
-                      ],
-                    ),
-                  );
-                }
-
-                if (_notifOneShotUid != userId) {
-                  _notifOneShotUid = userId;
-                  _notifOneShot = null;
-                  _notifOneShotError = null;
-                  _notifOneShotComplete = false;
-                  FirebaseFirestore.instance
-                      .collection('notifications')
-                      .where('targetUserId', isEqualTo: userId)
-                      .get()
-                      .then((s) {
-                    if (mounted && _notifOneShotUid == userId) {
-                      setState(() {
-                        _notifOneShot = s;
-                        _notifOneShotComplete = true;
-                        _notifOneShotError = null;
-                      });
-                    }
-                  }).catchError((e) {
-                    if (mounted && _notifOneShotUid == userId) {
-                      setState(() {
-                        _notifOneShotError = e;
-                        _notifOneShotComplete = true;
-                      });
-                    }
-                  });
-                }
-
-                // Query without orderBy to avoid requiring a composite
-                // Firestore index. Results are sorted client-side.
-                return StreamBuilder<QuerySnapshot>(
-                  stream: FirebaseFirestore.instance
-                      .collection('notifications')
-                      .where('targetUserId', isEqualTo: userId)
-                      .snapshots(),
-                  builder: (context, snapshot) {
-                    final oneShot = _notifOneShot;
-                    final List<QueryDocumentSnapshot> rawDocs;
-                    if (snapshot.hasData) {
-                      rawDocs = snapshot.data!.docs;
-                    } else if (oneShot != null) {
-                      rawDocs = oneShot.docs;
-                    } else {
-                      if (snapshot.hasError) {
-                        rawDocs = [];
-                      } else if (snapshot.connectionState ==
-                              ConnectionState.waiting &&
-                          !_notifOneShotComplete) {
-                        rawDocs = [];
-                      } else if (_notifOneShotError != null) {
-                        rawDocs = [];
-                      } else {
-                        rawDocs = [];
-                      }
-                    }
-                    final docs = [...rawDocs]..sort((a, b) {
-                      final aTs =
-                          (a.data() as Map<String, dynamic>)['createdAt']
-                              as Timestamp?;
-                      final bTs =
-                          (b.data() as Map<String, dynamic>)['createdAt']
-                              as Timestamp?;
-                      if (aTs == null && bTs == null) return 0;
-                      if (aTs == null) return 1;
-                      if (bTs == null) return -1;
-                      return bTs.compareTo(aTs);
-                    });
-
-                    if (kDebugMode && !snapshot.hasData) {
-                      debugPrint(
-                        'NotificationPage: stream waiting=${snapshot.connectionState} '
-                        'oneShot=$oneShot getErr=$_notifOneShotError',
                       );
                     }
 
-                    final unreadDocs = docs
-                        .where(
-                          (d) =>
-                              ((d.data() as Map<String, dynamic>)['isRead'] ??
-                                  false) ==
-                              false,
-                        )
-                        .toList();
+                    final userId = authSnap.data?.uid;
 
-                    return Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        data.sx(16),
-                        data.sy(59),
-                        data.sx(16),
-                        data.homeOwnerShellNavOverlayHeight(context),
-                      ),
-                      child: Column(
-                        children: [
-                          _buildTopBar(context, data, unreadDocs),
-                          SizedBox(height: data.sy(20)),
-                          Expanded(
-                            child: _buildBody(
-                              context,
-                              data,
-                              snapshot,
-                              docs,
-                              userId,
-                    ),
-                  ),
-                ],
-              ),
+                    // Not signed in — show a prompt instead of a broken query.
+                    if (userId == null) {
+                      if (_notifOneShotUid != null) {
+                        _notifOneShotUid = null;
+                        _notifOneShot = null;
+                        _notifOneShotError = null;
+                        _notifOneShotComplete = false;
+                      }
+                      return Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          data.sx(16),
+                          data.sy(59),
+                          data.sx(16),
+                          0,
+                        ),
+                        child: Column(
+                          children: [
+                            _buildTopBar(context, data, []),
+                            SizedBox(height: data.sy(20)),
+                            Expanded(
+                              child: Padding(
+                                padding:
+                                    HomeOwnerStackedNavLayout.scrollBottomOnly(
+                                      context,
+                                      data,
+                                    ),
+                                child: Center(
+                                  child: Text(
+                                    'Sign in to view notifications',
+                                    style: TextStyle(
+                                      fontSize: data.sp(15).clamp(13.0, 15.0),
+                                      color: const Color(0xFF6B7280),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      );
+                    }
+
+                    if (_notifOneShotUid != userId) {
+                      _notifOneShotUid = userId;
+                      _notifOneShot = null;
+                      _notifOneShotError = null;
+                      _notifOneShotComplete = false;
+                      FirebaseFirestore.instance
+                          .collection('notifications')
+                          .where('targetUserId', isEqualTo: userId)
+                          .get()
+                          .then((s) {
+                            if (mounted && _notifOneShotUid == userId) {
+                              setState(() {
+                                _notifOneShot = s;
+                                _notifOneShotComplete = true;
+                                _notifOneShotError = null;
+                              });
+                            }
+                          })
+                          .catchError((e) {
+                            if (mounted && _notifOneShotUid == userId) {
+                              setState(() {
+                                _notifOneShotError = e;
+                                _notifOneShotComplete = true;
+                              });
+                            }
+                          });
+                    }
+
+                    // Query without orderBy to avoid requiring a composite
+                    // Firestore index. Results are sorted client-side.
+                    return StreamBuilder<QuerySnapshot>(
+                      stream: FirebaseFirestore.instance
+                          .collection('notifications')
+                          .where('targetUserId', isEqualTo: userId)
+                          .snapshots(),
+                      builder: (context, snapshot) {
+                        final oneShot = _notifOneShot;
+                        final List<QueryDocumentSnapshot> rawDocs;
+                        if (snapshot.hasData) {
+                          rawDocs = snapshot.data!.docs;
+                        } else if (oneShot != null) {
+                          rawDocs = oneShot.docs;
+                        } else {
+                          if (snapshot.hasError) {
+                            rawDocs = [];
+                          } else if (snapshot.connectionState ==
+                                  ConnectionState.waiting &&
+                              !_notifOneShotComplete) {
+                            rawDocs = [];
+                          } else if (_notifOneShotError != null) {
+                            rawDocs = [];
+                          } else {
+                            rawDocs = [];
+                          }
+                        }
+                        final docs = [...rawDocs]
+                          ..sort((a, b) {
+                            final aTs =
+                                (a.data() as Map<String, dynamic>)['createdAt']
+                                    as Timestamp?;
+                            final bTs =
+                                (b.data() as Map<String, dynamic>)['createdAt']
+                                    as Timestamp?;
+                            if (aTs == null && bTs == null) return 0;
+                            if (aTs == null) return 1;
+                            if (bTs == null) return -1;
+                            return bTs.compareTo(aTs);
+                          });
+
+                        if (kDebugMode && !snapshot.hasData) {
+                          debugPrint(
+                            'NotificationPage: stream waiting=${snapshot.connectionState} '
+                            'oneShot=$oneShot getErr=$_notifOneShotError',
+                          );
+                        }
+
+                        final unreadDocs = docs
+                            .where(
+                              (d) =>
+                                  ((d.data()
+                                          as Map<String, dynamic>)['isRead'] ??
+                                      false) ==
+                                  false,
+                            )
+                            .toList();
+
+                        return Padding(
+                          padding: EdgeInsets.fromLTRB(
+                            data.sx(16),
+                            data.sy(59),
+                            data.sx(16),
+                            0,
+                          ),
+                          child: Column(
+                            children: [
+                              _buildTopBar(context, data, unreadDocs),
+                              SizedBox(height: data.sy(20)),
+                              Expanded(
+                                child: _buildBody(
+                                  context,
+                                  data,
+                                  snapshot,
+                                  docs,
+                                  userId,
+                                ),
+                              ),
+                            ],
+                          ),
+                        );
+                      },
                     );
                   },
-                );
-              },
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: HomeOwnerBottomNav(
-                data: data,
-                activeTab: HomeOwnerNavTab.home,
-                disableActiveState: true,
-                useViewPaddingBottomInset: true,
-                onTabSelected: (i) =>
-                    HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+                ),
               ),
-            ),
-          ],
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: Material(
+                  type: MaterialType.transparency,
+                  child: HomeOwnerBottomNav(
+                    data: data,
+                    activeTab: HomeOwnerNavTab.home,
+                    disableActiveState: true,
+                    useViewPaddingBottomInset: true,
+                    onTabSelected: (i) =>
+                        HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+                  ),
+                ),
+              ),
+            ],
+          ),
         );
       },
     );
@@ -374,72 +409,87 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
     List<QueryDocumentSnapshot> docs,
     String userId,
   ) {
+    final scrollNavPad = HomeOwnerStackedNavLayout.scrollBottomOnly(
+      context,
+      data,
+    );
+
     if (snapshot.connectionState == ConnectionState.waiting &&
         docs.isEmpty &&
         !_notifOneShotComplete) {
-      return const Center(
-        child: CircularProgressIndicator(color: Color(0xFF4C8F70)),
+      return Padding(
+        padding: scrollNavPad,
+        child: const Center(
+          child: CircularProgressIndicator(color: Color(0xFF4C8F70)),
+        ),
       );
     }
 
     if (docs.isEmpty && (snapshot.hasError || _notifOneShotError != null)) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.wifi_off_rounded,
-              size: data.sr(48).clamp(40.0, 52.0),
-              color: const Color(0xFFD1D5DB),
-            ),
-            SizedBox(height: data.sy(16)),
-            Text(
-              'Could not load notifications',
-              style: TextStyle(
-                fontSize: data.sp(15).clamp(13.0, 15.0),
-                color: const Color(0xFF6B7280),
-                fontWeight: FontWeight.w500,
+      return Padding(
+        padding: scrollNavPad,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.wifi_off_rounded,
+                size: data.sr(48).clamp(40.0, 52.0),
+                color: const Color(0xFFD1D5DB),
               ),
-            ),
-            SizedBox(height: data.sy(6)),
-            Text(
-              'Check your connection and try again',
-              style: TextStyle(
-                fontSize: data.sp(13).clamp(11.0, 13.0),
-                color: const Color(0xFF9CA3AF),
+              SizedBox(height: data.sy(16)),
+              Text(
+                'Could not load notifications',
+                style: TextStyle(
+                  fontSize: data.sp(15).clamp(13.0, 15.0),
+                  color: const Color(0xFF6B7280),
+                  fontWeight: FontWeight.w500,
+                ),
               ),
-            ),
-          ],
+              SizedBox(height: data.sy(6)),
+              Text(
+                'Check your connection and try again',
+                style: TextStyle(
+                  fontSize: data.sp(13).clamp(11.0, 13.0),
+                  color: const Color(0xFF9CA3AF),
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
 
     if (docs.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              Icons.notifications_none_rounded,
-              size: data.sr(52).clamp(44.0, 56.0),
-              color: const Color(0xFFD1D5DB),
-            ),
-            SizedBox(height: data.sy(14)),
-            Text(
-              'No notifications yet',
-              style: TextStyle(
-                fontSize: data.sp(16).clamp(14.0, 16.0),
-                color: const Color(0xFF6B7280),
-                fontWeight: FontWeight.w500,
+      return Padding(
+        padding: scrollNavPad,
+        child: Center(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                Icons.notifications_none_rounded,
+                size: data.sr(52).clamp(44.0, 56.0),
+                color: const Color(0xFFD1D5DB),
               ),
-            ),
-          ],
+              SizedBox(height: data.sy(14)),
+              Text(
+                'No notifications yet',
+                style: TextStyle(
+                  fontSize: data.sp(16).clamp(14.0, 16.0),
+                  color: const Color(0xFF6B7280),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
         ),
       );
     }
 
     return ListView.separated(
       physics: const ClampingScrollPhysics(),
+      padding: scrollNavPad,
       itemCount: docs.length,
       separatorBuilder: (_, _) => SizedBox(height: data.sy(12)),
       itemBuilder: (context, index) {
@@ -447,13 +497,14 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
         final docData = doc.data() as Map<String, dynamic>;
 
         final title = (docData['title'] ?? 'Notification').toString();
-        final message =
-            (docData['message'] ?? docData['body'] ?? '').toString();
+        final message = (docData['message'] ?? docData['body'] ?? '')
+            .toString();
         final timestamp = docData['createdAt'] as Timestamp?;
         final isRead = (docData['isRead'] ?? false) as bool;
         final type = (docData['type'] ?? 'info').toString();
+        final action = docData['action']?.toString();
 
-        final style = _resolveStyle(type, title, message);
+        final style = _resolveStyle(type, title, message, action);
 
         return _NotificationCard(
           data: data,
@@ -491,34 +542,34 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
   ) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          InkWell(
-            onTap: () {
-              if (Navigator.of(context).canPop()) {
-                Navigator.of(context).pop();
-                return;
-              }
-              Navigator.of(
-                context,
-              ).pushReplacementNamed(AppRouter.homeOwnerInterface);
-            },
-            borderRadius: BorderRadius.circular(data.sr(10)),
-            child: Container(
-              width: data.sr(27).clamp(24.0, 27.0),
-              height: data.sr(27).clamp(24.0, 27.0),
-              decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFF1F1F39)),
-                borderRadius: BorderRadius.circular(data.sr(10)),
-              ),
-              child: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                size: data.sr(13).clamp(11.0, 13.0),
-                color: const Color(0xFF1F1F39),
-              ),
+      children: [
+        InkWell(
+          onTap: () {
+            if (Navigator.of(context).canPop()) {
+              Navigator.of(context).pop();
+              return;
+            }
+            Navigator.of(
+              context,
+            ).pushReplacementNamed(AppRouter.homeOwnerInterface);
+          },
+          borderRadius: BorderRadius.circular(data.sr(10)),
+          child: Container(
+            width: data.sr(27).clamp(24.0, 27.0),
+            height: data.sr(27).clamp(24.0, 27.0),
+            decoration: BoxDecoration(
+              border: Border.all(color: const Color(0xFF1F1F39)),
+              borderRadius: BorderRadius.circular(data.sr(10)),
+            ),
+            child: Icon(
+              Icons.arrow_back_ios_new_rounded,
+              size: data.sr(13).clamp(11.0, 13.0),
+              color: const Color(0xFF1F1F39),
             ),
           ),
-          SizedBox(width: data.sx(12)),
-          Expanded(
+        ),
+        SizedBox(width: data.sx(12)),
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             mainAxisSize: MainAxisSize.min,
@@ -543,9 +594,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
               // Right-aligned under title; brush + label. Only when unread exist.
               if (unreadDocs.isNotEmpty)
                 InkWell(
-                  onTap: _markingRead
-                      ? null
-                      : () => _markAllAsRead(unreadDocs),
+                  onTap: _markingRead ? null : () => _markAllAsRead(unreadDocs),
                   borderRadius: BorderRadius.circular(data.sr(10)),
                   child: Padding(
                     padding: EdgeInsets.symmetric(
@@ -582,11 +631,11 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                                 ),
                               ),
                             ],
-              ),
-            ),
+                          ),
+                  ),
+                ),
+            ],
           ),
-        ],
-      ),
         ),
       ],
     );
@@ -615,8 +664,10 @@ class _NotificationCard extends StatelessWidget {
   final Color bubbleColor;
   final Color iconColor;
   final IconData icon;
+
   /// When set, shown instead of [icon] (e.g. new-bid mark).
   final String? svgAsset;
+
   /// Mirror the SVG horizontally (e.g. gavel facing the other way).
   final bool flipSvgAsset;
   final bool isRead;
@@ -628,13 +679,13 @@ class _NotificationCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(data.sr(20)),
       child: Container(
-      height: data.sy(100).clamp(92.0, 108.0),
-      padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
-      decoration: BoxDecoration(
+        height: data.sy(100).clamp(92.0, 108.0),
+        padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
+        decoration: BoxDecoration(
           color: isRead
               ? const Color.fromRGBO(255, 255, 255, 0.7)
               : Colors.white,
-        borderRadius: BorderRadius.circular(data.sr(20)),
+          borderRadius: BorderRadius.circular(data.sr(20)),
           boxShadow: isRead
               ? []
               : const [
@@ -644,16 +695,16 @@ class _NotificationCard extends StatelessWidget {
                     offset: Offset(0, 4),
                   ),
                 ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: data.sr(72).clamp(62.0, 72.0),
-            height: data.sr(72).clamp(62.0, 72.0),
-            decoration: BoxDecoration(
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: data.sr(72).clamp(62.0, 72.0),
+              height: data.sr(72).clamp(62.0, 72.0),
+              decoration: BoxDecoration(
                 color: bubbleColor,
-              shape: BoxShape.circle,
-            ),
+                shape: BoxShape.circle,
+              ),
               child: svgAsset != null
                   ? Padding(
                       padding: EdgeInsets.all(data.sr(16).clamp(12.0, 18.0)),
@@ -668,32 +719,41 @@ class _NotificationCard extends StatelessWidget {
                             iconColor,
                             BlendMode.srcIn,
                           ),
+                          errorBuilder: (context, error, stackTrace) => Icon(
+                            icon,
+                            color: iconColor,
+                            size: data.sr(34).clamp(26.0, 34.0),
+                          ),
                         ),
                       ),
                     )
-                  : Icon(
-                      icon,
-                      color: iconColor,
-              size: data.sr(34).clamp(26.0, 34.0),
+                  : Transform.flip(
+                      flipX: flipSvgAsset,
+                      flipY: false,
+                      child: Icon(
+                        icon,
+                        color: iconColor,
+                        size: data.sr(34).clamp(26.0, 34.0),
+                      ),
+                    ),
             ),
-          ),
-          SizedBox(width: data.sx(18)),
-          Expanded(
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
+            SizedBox(width: data.sx(18)),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
                     title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+                    style: TextStyle(
                       fontWeight: isRead ? FontWeight.w500 : FontWeight.w700,
-                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                    color: const Color(0xFF1F1F39),
-                    height: 1.2,
+                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                      color: const Color(0xFF1F1F39),
+                      height: 1.2,
+                    ),
                   ),
-                ),
                   if (message.isNotEmpty) ...[
                     SizedBox(height: data.sy(4)),
                     Text(
@@ -707,16 +767,16 @@ class _NotificationCard extends StatelessWidget {
                       ),
                     ),
                   ],
-                SizedBox(height: data.sy(8)),
-                Text(
+                  SizedBox(height: data.sy(8)),
+                  Text(
                     time,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w400,
-                    fontSize: data.sp(12).clamp(10.0, 12.0),
-                    color: const Color(0xFFA9A9A9),
+                    style: TextStyle(
+                      fontWeight: FontWeight.w400,
+                      fontSize: data.sp(12).clamp(10.0, 12.0),
+                      color: const Color(0xFFA9A9A9),
+                    ),
                   ),
-                ),
-              ],
+                ],
               ),
             ),
             if (!isRead)
@@ -726,9 +786,9 @@ class _NotificationCard extends StatelessWidget {
                 decoration: const BoxDecoration(
                   color: Color(0xFF4C8F70),
                   shape: BoxShape.circle,
-            ),
-          ),
-        ],
+                ),
+              ),
+          ],
         ),
       ),
     );

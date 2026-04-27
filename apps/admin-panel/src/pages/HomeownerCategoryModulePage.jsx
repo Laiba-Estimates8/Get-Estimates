@@ -27,6 +27,7 @@ import italianElevationImg from "../../../../assets/images/front_elevation_itali
 import spanishElevationImg from "../../../../assets/images/front_elevation_spanish.png";
 import victorianElevationImg from "../../../../assets/images/front_elevation_victorian.png";
 import straightElevationImg from "../../../../assets/images/front_elevation_straight.png";
+import { DEFAULT_SPACE_DESIGNER_ROOM_ICON_SVG } from "../data/spaceDesignerRoomIconsFromApp.js";
 
 const CATEGORY_CONFIG = {
   doors_gate: { label: "Doors & Gate", scopeRoots: ["mainGate"] },
@@ -37,20 +38,37 @@ const CATEGORY_CONFIG = {
   ceilings: { label: "Ceilings", scopeRoots: [] },
 };
 
+/** Matches homeowner Ceilings / Space Designer: transparent tile behind SVG art; office uses app iconBg. */
+const SPACE_ROOM_TILE_TRANSPARENT = "#00000000";
+
 const SPACE_DESIGNER_ROOMS = [
-  { id: "kitchen", label: "Kitchen", icon: "🍽" },
-  { id: "living_room", label: "Living Room", icon: "🛋" },
-  { id: "bedroom", label: "Bedroom", icon: "🛏" },
-  { id: "home_office", label: "Home Office", icon: "🖥" },
-  { id: "bathroom", label: "Bathroom", icon: "🛁" },
-  { id: "dining_room", label: "Dining Room", icon: "📖" },
-  { id: "study_room", label: "Study Room", icon: "📚" },
-  { id: "restaurant", label: "Restaurant", icon: "🍴" },
-  { id: "gaming_room", label: "Gaming Room", icon: "🎮" },
-  { id: "office", label: "Office", icon: "💼" },
-  { id: "attic", label: "Attic", icon: "🏠" },
-  { id: "toilet", label: "Toilet", icon: "🚻" },
+  { id: "kitchen", label: "Kitchen", icon: "🍽", defaultIconColor: SPACE_ROOM_TILE_TRANSPARENT },
+  { id: "living_room", label: "Living Room", icon: "🛋", defaultIconColor: SPACE_ROOM_TILE_TRANSPARENT },
+  { id: "bedroom", label: "Bedroom", icon: "🛏", defaultIconColor: SPACE_ROOM_TILE_TRANSPARENT },
+  { id: "home_office", label: "Home Office", icon: "🖥", defaultIconColor: SPACE_ROOM_TILE_TRANSPARENT },
+  { id: "bathroom", label: "Bathroom", icon: "🛁", defaultIconColor: SPACE_ROOM_TILE_TRANSPARENT },
+  { id: "dining_room", label: "Dining Room", icon: "📖", defaultIconColor: SPACE_ROOM_TILE_TRANSPARENT },
+  { id: "study_room", label: "Study Room", icon: "📚", defaultIconColor: SPACE_ROOM_TILE_TRANSPARENT },
+  { id: "restaurant", label: "Restaurant", icon: "🍴", defaultIconColor: SPACE_ROOM_TILE_TRANSPARENT },
+  { id: "gaming_room", label: "Gaming Room", icon: "🎮", defaultIconColor: SPACE_ROOM_TILE_TRANSPARENT },
+  { id: "office", label: "Office", icon: "💼", defaultIconColor: "#eff6ffff" },
+  { id: "attic", label: "Attic", icon: "🏠", defaultIconColor: SPACE_ROOM_TILE_TRANSPARENT },
+  { id: "toilet", label: "Toilet", icon: "🚻", defaultIconColor: SPACE_ROOM_TILE_TRANSPARENT },
 ];
+
+function mergeDefaultSpaceRoomFromDb(room, fromDb) {
+  const dbSvg = typeof fromDb?.iconSvg === "string" ? fromDb.iconSvg.trim() : "";
+  const dbColor = typeof fromDb?.iconColor === "string" ? fromDb.iconColor.trim() : "";
+  const fallbackSvg = DEFAULT_SPACE_DESIGNER_ROOM_ICON_SVG[room.id] ?? "";
+  return {
+    id: room.id,
+    label: fromDb?.label ?? room.label,
+    icon: room.icon,
+    imageUrl: fromDb?.imageUrl ?? "",
+    iconSvg: dbSvg || fallbackSvg,
+    iconColor: dbColor || (room.defaultIconColor ?? ""),
+  };
+}
 
 const CEILINGS_ROOM_DEFAULTS = SPACE_DESIGNER_ROOMS;
 
@@ -965,27 +983,22 @@ function HomeownerCategoryModulePage() {
     // Always show the full default room list; overlay labels / images / SVG / color from Firestore.
     const merged = SPACE_DESIGNER_ROOMS.map((room) => {
       const fromDb = byId.get(room.id);
-      return {
-        id: room.id,
-        label: fromDb?.label ?? room.label,
-        icon: room.icon,
-        imageUrl: fromDb?.imageUrl ?? "",
-        iconSvg: fromDb?.iconSvg ?? "",
-        iconColor: fromDb?.iconColor ?? "",
-      };
+      return mergeDefaultSpaceRoomFromDb(room, fromDb);
     });
 
     // Admin-added rooms not in the default list (skip bucket id "space_designer").
     raw.forEach((item) => {
       const id = item?.id;
       if (!id || id === "space_designer" || defaultIds.has(id)) return;
+      const dbSvg = typeof item?.iconSvg === "string" ? item.iconSvg.trim() : "";
+      const dbColor = typeof item?.iconColor === "string" ? item.iconColor.trim() : "";
       merged.push({
         id,
         label: item.label ?? id,
         icon: "🏷",
         imageUrl: item.imageUrl ?? "",
-        iconSvg: item.iconSvg ?? "",
-        iconColor: item.iconColor ?? "",
+        iconSvg: dbSvg || (DEFAULT_SPACE_DESIGNER_ROOM_ICON_SVG[id] ?? ""),
+        iconColor: dbColor || "",
       });
     });
 
@@ -1000,25 +1013,20 @@ function HomeownerCategoryModulePage() {
     const defaultIds = new Set(CEILINGS_ROOM_DEFAULTS.map((r) => r.id));
     const merged = CEILINGS_ROOM_DEFAULTS.map((room) => {
       const fromDb = byId.get(room.id);
-      return {
-        id: room.id,
-        label: fromDb?.label ?? room.label,
-        icon: room.icon,
-        imageUrl: fromDb?.imageUrl ?? "",
-        iconSvg: fromDb?.iconSvg ?? "",
-        iconColor: fromDb?.iconColor ?? "",
-      };
+      return mergeDefaultSpaceRoomFromDb(room, fromDb);
     });
     raw.forEach((item) => {
       const id = item?.id;
       if (!id || id === "ceilings" || defaultIds.has(id)) return;
+      const dbSvg = typeof item?.iconSvg === "string" ? item.iconSvg.trim() : "";
+      const dbColor = typeof item?.iconColor === "string" ? item.iconColor.trim() : "";
       merged.push({
         id,
         label: item.label ?? id,
         icon: "🏷",
         imageUrl: item.imageUrl ?? "",
-        iconSvg: item.iconSvg ?? "",
-        iconColor: item.iconColor ?? "",
+        iconSvg: dbSvg || (DEFAULT_SPACE_DESIGNER_ROOM_ICON_SVG[id] ?? ""),
+        iconColor: dbColor || "",
       });
     });
     return merged;
@@ -1589,11 +1597,11 @@ function HomeownerCategoryModulePage() {
                         }}
                         aria-pressed={isActive}
                       >
-                        {item.iconImg ? (
-                          <span
+                    {item.iconImg ? (
+                      <span
                             className="h-6 w-6 shrink-0"
-                            aria-hidden="true"
-                            style={{
+                        aria-hidden="true"
+                        style={{
                               background: "var(--admin-primary-gr)",
                               WebkitMaskRepeat: "no-repeat",
                               maskRepeat: "no-repeat",
@@ -1601,19 +1609,19 @@ function HomeownerCategoryModulePage() {
                               maskPosition: "center",
                               WebkitMaskSize: "contain",
                               maskSize: "contain",
-                              WebkitMaskImage: `url(${item.iconImg})`,
-                              maskImage: `url(${item.iconImg})`,
-                            }}
-                          />
-                        ) : item.iconSvg ? (
-                          <span
+                          WebkitMaskImage: `url(${item.iconImg})`,
+                          maskImage: `url(${item.iconImg})`,
+                        }}
+                      />
+                    ) : item.iconSvg ? (
+                      <span
                             className="h-6 w-6 shrink-0 text-[var(--admin-primary-gr-start)] [&_svg]:h-6 [&_svg]:w-6 [&_svg]:block [&_svg]:max-h-full [&_svg]:max-w-full"
-                            aria-hidden="true"
-                            dangerouslySetInnerHTML={{ __html: normalizeInlineSvg(item.iconSvg) }}
-                          />
-                        ) : null}
+                        aria-hidden="true"
+                        dangerouslySetInnerHTML={{ __html: normalizeInlineSvg(item.iconSvg) }}
+                      />
+                    ) : null}
                         <span className="min-w-0 truncate">{item.label}</span>
-                      </button>
+                  </button>
                     );
                   })}
                   </div>
@@ -1751,53 +1759,53 @@ function HomeownerCategoryModulePage() {
                             return (
                             <div className="opt-wrap flex w-[128px] flex-col gap-1.5" key={style.id}>
                               <div className="relative">
-                                <button
-                                  className={
-                                    removeBucketKey === "safety_grills_styles" &&
-                                    pendingRemoval?.bucketKey === "safety_grills_styles" &&
-                                    pendingRemoval?.optionId === style.id
-                                      ? "gate-style-btn gate-style-remove-pick"
-                                      : style.id === activeStyleId
-                                        ? "gate-style-btn gate-style-active"
-                                        : "gate-style-btn"
+                              <button
+                                className={
+                                  removeBucketKey === "safety_grills_styles" &&
+                                  pendingRemoval?.bucketKey === "safety_grills_styles" &&
+                                  pendingRemoval?.optionId === style.id
+                                    ? "gate-style-btn gate-style-remove-pick"
+                                    : style.id === activeStyleId
+                                      ? "gate-style-btn gate-style-active"
+                                      : "gate-style-btn"
+                                }
+                                type="button"
+                                onClick={() => {
+                                  if (removeBucketKey === "safety_grills_styles") {
+                                    setPendingRemoval({
+                                      bucketKey: "safety_grills_styles",
+                                      optionId: style.id,
+                                      optionLabel: style.label,
+                                    });
+                                    return;
                                   }
-                                  type="button"
-                                  onClick={() => {
-                                    if (removeBucketKey === "safety_grills_styles") {
-                                      setPendingRemoval({
-                                        bucketKey: "safety_grills_styles",
-                                        optionId: style.id,
-                                        optionLabel: style.label,
-                                      });
-                                      return;
-                                    }
-                                    setActiveStyleId(style.id);
-                                  }}
-                                  aria-pressed={style.id === activeStyleId}
-                                >
+                                  setActiveStyleId(style.id);
+                                }}
+                                aria-pressed={style.id === activeStyleId}
+                              >
                                   <img
                                     className="gate-style-img"
                                     src={style.imageUrl || italianElevationImg}
                                     alt={style.label}
                                   />
-                                  <span className="gate-style-label">{style.label}</span>
-                                </button>
-                                {removeBucketKey === "" ? (
+                                <span className="gate-style-label">{style.label}</span>
+                              </button>
+                              {removeBucketKey === "" ? (
                                   <>
-                                    <button
-                                      type="button"
-                                      className="opt-edit"
-                                      title="Edit"
-                                      onClick={() =>
-                                        openEditModal({
-                                          bucketKey: "safety_grills_styles",
-                                          optionId: style.id,
-                                          optionLabel: style.label,
-                                        })
-                                      }
-                                    >
+                                <button
+                                  type="button"
+                                  className="opt-edit"
+                                  title="Edit"
+                                  onClick={() =>
+                                    openEditModal({
+                                      bucketKey: "safety_grills_styles",
+                                      optionId: style.id,
+                                      optionLabel: style.label,
+                                    })
+                                  }
+                                >
                                       <span className="opt-edit-glyph" aria-hidden>✎</span>
-                                    </button>
+                                </button>
                                     <CategoryStylePictureUpload
                                       categoryDocId={categoryDocId}
                                       uploading={categoryImageUploadingId === categoryDocId}
@@ -1805,8 +1813,8 @@ function HomeownerCategoryModulePage() {
                                       onUpload={handleCategoryUpload}
                                     />
                                   </>
-                                ) : null}
-                              </div>
+                              ) : null}
+                            </div>
                             </div>
                             );
                           })}
@@ -1935,10 +1943,10 @@ function HomeownerCategoryModulePage() {
                               </div>
 
                               {activeSubCategoryId === "main_gate" ? (
-                                <div className="uploader-field uploader-span-2">
+                              <div className="uploader-field uploader-span-2">
                                   <label className="uploader-label" htmlFor="main-gate-pillar">
                                     Pillar Option
-                                  </label>
+                                    </label>
                                   <select
                                     id="main-gate-pillar"
                                     value={mainGatePillarOptionId}
@@ -1956,7 +1964,7 @@ function HomeownerCategoryModulePage() {
                                     Required for upload. Added to product tags for the homeowner app (same labels as
                                     estimate flow).
                                   </p>
-                                </div>
+                                  </div>
                               ) : null}
 
                               <div className="uploader-field uploader-span-2">
@@ -2258,53 +2266,53 @@ function HomeownerCategoryModulePage() {
                           return (
                           <div className="opt-wrap flex w-[128px] flex-col gap-1.5" key={style.id}>
                             <div className="relative">
-                              <button
-                                className={
-                                  removeBucketKey === "safety_grills_styles" &&
-                                  pendingRemoval?.bucketKey === "safety_grills_styles" &&
-                                  pendingRemoval?.optionId === style.id
-                                    ? "gate-style-btn gate-style-remove-pick"
-                                    : style.id === activeStyleId
-                                      ? "gate-style-btn gate-style-active"
-                                      : "gate-style-btn"
+                            <button
+                              className={
+                                removeBucketKey === "safety_grills_styles" &&
+                                pendingRemoval?.bucketKey === "safety_grills_styles" &&
+                                pendingRemoval?.optionId === style.id
+                                  ? "gate-style-btn gate-style-remove-pick"
+                                  : style.id === activeStyleId
+                                    ? "gate-style-btn gate-style-active"
+                                    : "gate-style-btn"
+                              }
+                              type="button"
+                              onClick={() => {
+                                if (removeBucketKey === "safety_grills_styles") {
+                                  setPendingRemoval({
+                                    bucketKey: "safety_grills_styles",
+                                    optionId: style.id,
+                                    optionLabel: style.label,
+                                  });
+                                  return;
                                 }
-                                type="button"
-                                onClick={() => {
-                                  if (removeBucketKey === "safety_grills_styles") {
-                                    setPendingRemoval({
-                                      bucketKey: "safety_grills_styles",
-                                      optionId: style.id,
-                                      optionLabel: style.label,
-                                    });
-                                    return;
-                                  }
-                                  setActiveStyleId(style.id);
-                                }}
-                                aria-pressed={style.id === activeStyleId}
-                              >
+                                setActiveStyleId(style.id);
+                              }}
+                              aria-pressed={style.id === activeStyleId}
+                            >
                                 <img
                                   className="gate-style-img"
                                   src={style.imageUrl || italianElevationImg}
                                   alt={style.label}
                                 />
-                                <span className="gate-style-label">{style.label}</span>
-                              </button>
-                              {removeBucketKey === "" ? (
+                              <span className="gate-style-label">{style.label}</span>
+                            </button>
+                            {removeBucketKey === "" ? (
                                 <>
-                                  <button
-                                    type="button"
-                                    className="opt-edit"
-                                    title="Edit"
-                                    onClick={() =>
-                                      openEditModal({
-                                        bucketKey: "safety_grills_styles",
-                                        optionId: style.id,
-                                        optionLabel: style.label,
-                                      })
-                                    }
-                                  >
+                              <button
+                                type="button"
+                                className="opt-edit"
+                                title="Edit"
+                                onClick={() =>
+                                  openEditModal({
+                                    bucketKey: "safety_grills_styles",
+                                    optionId: style.id,
+                                    optionLabel: style.label,
+                                  })
+                                }
+                              >
                                     <span className="opt-edit-glyph" aria-hidden>✎</span>
-                                  </button>
+                              </button>
                                   <CategoryStylePictureUpload
                                     categoryDocId={categoryDocId}
                                     uploading={categoryImageUploadingId === categoryDocId}
@@ -2312,8 +2320,8 @@ function HomeownerCategoryModulePage() {
                                     onUpload={handleCategoryUpload}
                                   />
                                 </>
-                              ) : null}
-                            </div>
+                            ) : null}
+                          </div>
                           </div>
                           );
                         })}
@@ -3035,33 +3043,33 @@ function HomeownerCategoryModulePage() {
               <>
                 <div className="rounded-xl border border-[var(--admin-border)] bg-white p-2 sm:p-3">
                   <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-stretch">
-                    {wardrobeButtons.map((item) => {
-                      const isActive = item.id === activeSubCategoryId;
-                      return (
-                        <button
+                  {wardrobeButtons.map((item) => {
+                    const isActive = item.id === activeSubCategoryId;
+                    return (
+                      <button
                           className={[
                             "flex min-h-[120px] w-full flex-1 flex-col items-center justify-center gap-2 rounded-xl border px-4 py-4 text-center text-sm font-semibold transition sm:min-h-[132px]",
                             isActive
                               ? "border-transparent bg-[rgba(30,111,159,0.14)] text-[var(--admin-text)]"
                               : "border-[var(--admin-border)] bg-white text-[var(--admin-text)] hover:bg-[rgba(30,111,159,0.08)]",
                           ].join(" ")}
-                          type="button"
-                          key={item.id}
-                          onClick={() => {
-                            setActiveSubCategoryId(item.id);
-                            setActiveStyleId("");
-                          }}
-                          aria-pressed={isActive}
-                        >
-                          <span
+                        type="button"
+                        key={item.id}
+                        onClick={() => {
+                          setActiveSubCategoryId(item.id);
+                          setActiveStyleId("");
+                        }}
+                        aria-pressed={isActive}
+                      >
+                        <span
                             className="h-8 w-8 shrink-0 text-[var(--admin-primary-gr-start)] [&_svg]:h-8 [&_svg]:w-8 [&_svg]:block [&_svg]:max-h-full [&_svg]:max-w-full"
-                            aria-hidden="true"
-                            dangerouslySetInnerHTML={{ __html: normalizeInlineSvg(item.iconSvg) }}
-                          />
+                          aria-hidden="true"
+                          dangerouslySetInnerHTML={{ __html: normalizeInlineSvg(item.iconSvg) }}
+                        />
                           <span className="leading-tight">{item.label}</span>
-                        </button>
-                      );
-                    })}
+                      </button>
+                    );
+                  })}
                   </div>
                 </div>
 
@@ -3115,53 +3123,53 @@ function HomeownerCategoryModulePage() {
                             return (
                             <div className="opt-wrap flex w-[128px] flex-col gap-1.5" key={style.id}>
                               <div className="relative">
-                                <button
-                                  className={
-                                    removeBucketKey === "safety_grills_styles" &&
-                                    pendingRemoval?.bucketKey === "safety_grills_styles" &&
-                                    pendingRemoval?.optionId === style.id
-                                      ? "gate-style-btn gate-style-remove-pick"
-                                      : style.id === activeStyleId
-                                        ? "gate-style-btn gate-style-active"
-                                        : "gate-style-btn"
+                              <button
+                                className={
+                                  removeBucketKey === "safety_grills_styles" &&
+                                  pendingRemoval?.bucketKey === "safety_grills_styles" &&
+                                  pendingRemoval?.optionId === style.id
+                                    ? "gate-style-btn gate-style-remove-pick"
+                                    : style.id === activeStyleId
+                                      ? "gate-style-btn gate-style-active"
+                                      : "gate-style-btn"
+                                }
+                                type="button"
+                                onClick={() => {
+                                  if (removeBucketKey === "safety_grills_styles") {
+                                    setPendingRemoval({
+                                      bucketKey: "safety_grills_styles",
+                                      optionId: style.id,
+                                      optionLabel: style.label,
+                                    });
+                                    return;
                                   }
-                                  type="button"
-                                  onClick={() => {
-                                    if (removeBucketKey === "safety_grills_styles") {
-                                      setPendingRemoval({
-                                        bucketKey: "safety_grills_styles",
-                                        optionId: style.id,
-                                        optionLabel: style.label,
-                                      });
-                                      return;
-                                    }
-                                    setActiveStyleId(style.id);
-                                  }}
-                                  aria-pressed={style.id === activeStyleId}
-                                >
+                                  setActiveStyleId(style.id);
+                                }}
+                                aria-pressed={style.id === activeStyleId}
+                              >
                                   <img
                                     className="gate-style-img"
                                     src={style.imageUrl || italianElevationImg}
                                     alt={style.label}
                                   />
-                                  <span className="gate-style-label">{style.label}</span>
-                                </button>
-                                {removeBucketKey === "" ? (
+                                <span className="gate-style-label">{style.label}</span>
+                              </button>
+                              {removeBucketKey === "" ? (
                                   <>
-                                    <button
-                                      type="button"
-                                      className="opt-edit"
-                                      title="Edit"
-                                      onClick={() =>
-                                        openEditModal({
-                                          bucketKey: "safety_grills_styles",
-                                          optionId: style.id,
-                                          optionLabel: style.label,
-                                        })
-                                      }
-                                    >
+                                <button
+                                  type="button"
+                                  className="opt-edit"
+                                  title="Edit"
+                                  onClick={() =>
+                                    openEditModal({
+                                      bucketKey: "safety_grills_styles",
+                                      optionId: style.id,
+                                      optionLabel: style.label,
+                                    })
+                                  }
+                                >
                                       <span className="opt-edit-glyph" aria-hidden>✎</span>
-                                    </button>
+                                </button>
                                     <CategoryStylePictureUpload
                                       categoryDocId={categoryDocId}
                                       uploading={categoryImageUploadingId === categoryDocId}
@@ -3169,8 +3177,8 @@ function HomeownerCategoryModulePage() {
                                       onUpload={handleCategoryUpload}
                                     />
                                   </>
-                                ) : null}
-                              </div>
+                              ) : null}
+                            </div>
                             </div>
                             );
                           })}
@@ -3804,7 +3812,7 @@ function HomeownerCategoryModulePage() {
             ) : mainCategoryId === "space_designer" || mainCategoryId === "ceilings" ? (
               <>
                 <section className="card admin-room-picker-card">
-                  <div className="row-spread">
+                <div className="row-spread">
                   <div>
                     <h3 className="gate-style-title">
                       {mainCategoryId === "ceilings" ? "Ceiling room" : "Room"}
@@ -3875,7 +3883,7 @@ function HomeownerCategoryModulePage() {
                             if (mainCategoryId === "ceilings") {
                               setActiveCeilingsRoomId(room.id);
                             } else {
-                              setActiveSpaceRoomId(room.id);
+                            setActiveSpaceRoomId(room.id);
                             }
                           }}
                           aria-pressed={isActive}

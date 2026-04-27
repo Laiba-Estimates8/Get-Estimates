@@ -9,6 +9,7 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_estimate_price_card.dart'
     show bidProjectEstimatedAmountPkr;
+import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -145,8 +146,10 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not send: $e')),
+        await AppMessagePopup.show(
+          context,
+          message: 'Could not send: $e',
+          isError: true,
         );
       }
     }
@@ -169,8 +172,10 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
       final path = x.path;
       if (path.isEmpty) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(content: Text('Could not read that image.')),
+          await AppMessagePopup.show(
+            context,
+            message: 'Could not read that image.',
+            isError: true,
           );
         }
         return;
@@ -178,12 +183,11 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
       final b64 = await compressImageFileToBase64Jpeg(path);
       if (!mounted) return;
       if (b64 == null) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
+        await AppMessagePopup.show(
+          context,
+          message:
               'Image is still too large after compression. Try a smaller photo.',
-            ),
-          ),
+          isError: true,
         );
         return;
       }
@@ -203,8 +207,10 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
       });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not send photo: $e')),
+        await AppMessagePopup.show(
+          context,
+          message: 'Could not send photo: $e',
+          isError: true,
         );
       }
     } finally {

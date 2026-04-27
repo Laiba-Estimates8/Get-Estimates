@@ -2584,7 +2584,7 @@ const MAX_FEASIBILITY_PDF_BYTES = 15 * 1024 * 1024;
 
 const SOCIAL_DAILY_PLATFORM_LINKS_COLLECTION = "social_daily_platform_links";
 
-const SOCIAL_PLATFORM_KEYS = [
+export const SOCIAL_PLATFORM_KEYS = [
   "facebook",
   "instagram",
   "threads",
@@ -2595,6 +2595,19 @@ const SOCIAL_PLATFORM_KEYS = [
   "linkedin",
   "google_business",
 ];
+
+/** Labels for admin UI (daily checklist / super-admin monitoring). */
+export const SOCIAL_PLATFORM_LABELS = {
+  facebook: "Facebook",
+  instagram: "Instagram",
+  threads: "Threads",
+  x: "X (Twitter)",
+  tiktok: "Tiktok",
+  snapchat: "Snapchat",
+  youtube: "Youtube",
+  linkedin: "Linked In",
+  google_business: "Google Business Profile",
+};
 
 function emptySocialPlatformMap() {
   /** @type {Record<string, { checked: boolean, url: string }>} */
@@ -2709,6 +2722,23 @@ export function currentWeekKeyLocal(reference = new Date()) {
   return isoDateParts(getMondayOfWeekLocal(reference));
 }
 
+/**
+ * Monday YYYY-MM-DD that starts the calendar week *after* the week containing `reference`.
+ * Used for social reporter weekly PDFs (submit for the upcoming week, not the partial current week).
+ */
+export function nextWeekMondayKeyLocal(reference = new Date()) {
+  const thisMonday = getMondayOfWeekLocal(reference);
+  const nextMonday = new Date(
+    thisMonday.getFullYear(),
+    thisMonday.getMonth(),
+    thisMonday.getDate() + 7,
+    12,
+    0,
+    0,
+  );
+  return isoDateParts(nextMonday);
+}
+
 /** Calendar month key YYYY-MM. */
 export function currentMonthKeyLocal(reference = new Date()) {
   return `${reference.getFullYear()}-${String(reference.getMonth() + 1).padStart(2, "0")}`;
@@ -2716,7 +2746,7 @@ export function currentMonthKeyLocal(reference = new Date()) {
 
 export async function getSocialReporterWeeklyReport(uid, reference = new Date()) {
   if (!uid) return null;
-  const weekKey = currentWeekKeyLocal(reference);
+  const weekKey = nextWeekMondayKeyLocal(reference);
   const snap = await getDoc(doc(db, SOCIAL_REPORTER_WEEKLY_ROOT, uid, "weeks", weekKey));
   if (!snap.exists()) return null;
   const data = snap.data() ?? {};
@@ -2748,7 +2778,7 @@ function assertPdfFile(file) {
 export async function uploadSocialReporterWeeklyPdf(uid, file) {
   if (!uid) throw new Error("Not signed in.");
   assertPdfFile(file);
-  const weekKey = currentWeekKeyLocal(new Date());
+  const weekKey = nextWeekMondayKeyLocal(new Date());
   const storagePath = `social_reporter_compliance/${uid}/weekly_${weekKey}_${Date.now()}.pdf`;
   const storageRef = ref(storage, storagePath);
   await uploadBytes(storageRef, file, { contentType: "application/pdf" });
@@ -2912,6 +2942,27 @@ export async function listSocialCalendarDesigns(maxItems = 200) {
 /**
  * Daily checklist docs saved by this reporter (requires submittedByUid on writes).
  */
+function parsePlatformsFromDailyDocData(data) {
+  const base = emptySocialPlatformMap();
+  const raw = data?.platforms;
+  if (raw && typeof raw === "object") {
+    for (const k of SOCIAL_PLATFORM_KEYS) {
+      const row = raw[k];
+      if (row && typeof row === "object") {
+        base[k] = {
+          checked: Boolean(row.checked),
+          url: typeof row.url === "string" ? row.url : "",
+        };
+      }
+    }
+  }
+  return base;
+}
+
+/**
+ * Daily checklist docs for a reporter, including full platform rows for display.
+ * @returns {Promise<Array<{ dateKey: string, contentHint: string, updatedAt?: unknown, platforms: Record<string, { checked: boolean, url: string }> }>>}
+ */
 export async function getSocialDailyPlatformLinksForReporter(submittedByUid, maxItems = 200) {
   if (!submittedByUid) return [];
   const cap = Math.min(Math.max(1, maxItems), 500);
@@ -2929,6 +2980,7 @@ export async function getSocialDailyPlatformLinksForReporter(submittedByUid, max
         dateKey: d.id,
         updatedAt: data.updatedAt ?? null,
         contentHint: typeof data.contentHint === "string" ? data.contentHint : "",
+        platforms: parsePlatformsFromDailyDocData(data),
       };
     })
     .sort((a, b) => String(b.dateKey).localeCompare(String(a.dateKey)));

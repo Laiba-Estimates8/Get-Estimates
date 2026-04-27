@@ -5,6 +5,7 @@ import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_cta_button.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -133,10 +134,10 @@ class _HomeOwnerSafetyGrillsEstimatePageState
 
   bool _ensureRateReadyForActions() {
     if (_rateReady) return true;
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text('Resolving material price… please try again in a moment.'),
-      ),
+    AppMessagePopup.show(
+      context,
+      message:
+          'Resolving material price… please try again in a moment.',
     );
     return false;
   }
@@ -653,12 +654,10 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     if (!mounted) return;
     final user = FirebaseAuth.instance.currentUser;
     if (user == null) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
+      await AppMessagePopup.show(
+        context,
+        message:
             'Estimate saved on this device. Sign in to sync to My Estimates in the cloud.',
-          ),
-        ),
       );
     } else if (cloudOk) {
       await AppSuccessFeedback.show(
@@ -666,12 +665,11 @@ class _HomeOwnerSafetyGrillsEstimatePageState
         'Estimate saved successfully.',
       );
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
+      await AppMessagePopup.show(
+        context,
+        message:
             'Saved on this device only. Cloud sync failed — check connection and try again.',
-          ),
-        ),
+        isError: true,
       );
     }
   }
@@ -783,9 +781,11 @@ class _HomeOwnerSafetyGrillsEstimatePageState
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(
+      await AppMessagePopup.show(
         context,
-      ).showSnackBar(SnackBar(content: Text('Failed to post: $e')));
+        message: 'Failed to post: $e',
+        isError: true,
+      );
     }
   }
 }

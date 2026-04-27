@@ -57,16 +57,16 @@ class BiometricAuthService {
     }
   }
 
-  /// Check if the user has previously opted-in and set up Quick Sign-In
+  /// Check if the user has previously opted-in and set up Safe Sign-In
   Future<bool> hasSetupQuickSignIn() async {
     await LocalStorageService.instance.ensureInitialized();
     return LocalStorageService.instance.quickSignInEnabled;
   }
 
-  /// Save credentials securely after user agrees to Quick Sign-In setup
+  /// Save credentials securely after user agrees to Safe Sign-In setup
   Future<bool> setupQuickSignIn(String phone, String password) async {
     final bool didAuthenticate = await authenticate(
-      reason: 'Verify your identity to enable Quick Sign-In',
+      reason: 'Verify your identity to enable Safe Sign-In',
     );
 
     if (didAuthenticate) {
@@ -98,7 +98,7 @@ class BiometricAuthService {
     return null;
   }
 
-  /// Disable Quick Sign-In and clear secure storage
+  /// Disable Safe Sign-In and clear secure storage
   Future<void> disableQuickSignIn() async {
     await _secureStorage.delete(key: _securePhoneKey);
     await _secureStorage.delete(key: _securePasswordKey);

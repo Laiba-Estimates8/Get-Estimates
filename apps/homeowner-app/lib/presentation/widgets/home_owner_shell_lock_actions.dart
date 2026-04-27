@@ -9,7 +9,7 @@ class HomeOwnerShellLockActions extends InheritedWidget {
     required super.child,
   });
 
-  /// Clear biometric gate after user disables Quick Sign-In in Profile.
+  /// Clear biometric gate after user disables Safe Sign-In in Profile.
   final VoidCallback onQuickSignInDisabled;
 
   @override

@@ -3,6 +3,7 @@ import 'package:app/core/auth/phone_auth_error_messages.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/auth/phone_signup_profile_sync.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -152,12 +153,7 @@ class _LoginSignupPageFourPhoneNumberState
 
   void _showError(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: const Color(0xFFD9534F),
-      ),
-    );
+    AppMessagePopup.show(context, message: message, isError: true);
   }
 
   @override

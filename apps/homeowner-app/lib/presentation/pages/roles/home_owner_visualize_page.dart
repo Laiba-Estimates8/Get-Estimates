@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/aluminum_company_options.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/upvc_material_origin_options.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
@@ -563,10 +564,12 @@ class _HomeOwnerWindowEstimatePageState
           color: const Color(0xFFF0F5F3),
           borderRadius: BorderRadius.circular(data.sr(10)),
         ),
-        child: Icon(
-          EstimateFolderIcons.iconForId(_selectedFolderIconId),
-          color: const Color(0xFF4C8F70),
-          size: data.sr(24),
+        child: Center(
+          child: EstimateFolderIcons.iconWidgetForId(
+            _selectedFolderIconId,
+            size: data.sr(24),
+            color: AppColors.primaryGrStart,
+          ),
         ),
       ),
     );

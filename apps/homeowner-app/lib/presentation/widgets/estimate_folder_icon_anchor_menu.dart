@@ -1,8 +1,9 @@
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
-/// Anchored popup to pick an estimate row icon by stable id (tree-shake friendly).
+/// Anchored popup to pick an estimate row icon by stable id (SVG grid, no labels).
 Future<void> showEstimateFolderIconAnchorMenu({
   required BuildContext context,
   required ResponsivePageData data,
@@ -27,8 +28,8 @@ Future<void> showEstimateFolderIconAnchorMenu({
   );
   final buttonRect = buttonOffset & buttonRenderBox.size;
 
-  final menuWidth = data.sx(220).clamp(200.0, 260.0);
-  final menuHeight = data.sy(248).clamp(220.0, 280.0);
+  final menuWidth = data.sx(288).clamp(260.0, 340.0);
+  final menuHeight = data.sy(232).clamp(200.0, 300.0);
   final menuGap = data.sy(8).clamp(6.0, 10.0);
   final overlayWidth = overlayRenderBox.size.width;
   final menuLeft = buttonRect.left.clamp(
@@ -76,7 +77,10 @@ Future<void> showEstimateFolderIconAnchorMenu({
                     color: Colors.transparent,
                     child: Container(
                       width: menuWidth,
-                      constraints: BoxConstraints(minHeight: menuHeight),
+                      constraints: BoxConstraints(
+                        minHeight: menuHeight,
+                        maxHeight: menuHeight,
+                      ),
                       padding: EdgeInsets.fromLTRB(
                         data.sx(12),
                         data.sy(10),
@@ -117,83 +121,54 @@ Future<void> showEstimateFolderIconAnchorMenu({
                             ),
                           ),
                           SizedBox(height: data.sy(10)),
-                          GridView.builder(
-                            shrinkWrap: true,
-                            physics: const NeverScrollableScrollPhysics(),
-                            itemCount: EstimateFolderIcons.pickerOptions.length,
-                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              crossAxisSpacing: data.sx(8),
-                              mainAxisSpacing: data.sy(8),
-                              childAspectRatio: 0.95,
-                            ),
-                            itemBuilder: (context, index) {
-                              final opt = EstimateFolderIcons.pickerOptions[index];
-                              final selected = opt.id == selectedId;
-                              return InkWell(
-                                borderRadius: BorderRadius.circular(data.sr(10)),
-                                onTap: () {
-                                  onSelected(opt.id);
-                                  Navigator.of(dialogContext).pop();
-                                },
-                                child: AnimatedContainer(
-                                  duration: const Duration(milliseconds: 160),
-                                  curve: Curves.easeOut,
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: data.sx(6),
-                                    vertical: data.sy(6),
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: selected
-                                        ? const Color(0xFFE8EEEB)
-                                        : const Color(0xFFF9FAFB),
-                                    borderRadius:
-                                        BorderRadius.circular(data.sr(10)),
-                                    border: Border.all(
+                          Expanded(
+                            child: GridView.builder(
+                              physics: const BouncingScrollPhysics(),
+                              itemCount: EstimateFolderIcons.pickerOptions.length,
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: 3,
+                                crossAxisSpacing: data.sx(6),
+                                mainAxisSpacing: data.sy(6),
+                                childAspectRatio: 1.05,
+                              ),
+                              itemBuilder: (context, index) {
+                                final opt = EstimateFolderIcons.pickerOptions[index];
+                                final selected = opt.id == selectedId;
+                                final iconSize = data.sr(22).clamp(18.0, 24.0);
+                                return InkWell(
+                                  borderRadius: BorderRadius.circular(data.sr(10)),
+                                  onTap: () {
+                                    onSelected(opt.id);
+                                    Navigator.of(dialogContext).pop();
+                                  },
+                                  child: AnimatedContainer(
+                                    duration: const Duration(milliseconds: 160),
+                                    curve: Curves.easeOut,
+                                    alignment: Alignment.center,
+                                    padding: EdgeInsets.all(data.sr(4)),
+                                    decoration: BoxDecoration(
                                       color: selected
-                                          ? const Color(0xFF4C8F70)
-                                          : const Color(0xFFE5E7EB),
-                                      width: selected ? 1.5 : 1,
+                                          ? const Color(0xFFE8EEEB)
+                                          : const Color(0xFFF9FAFB),
+                                      borderRadius:
+                                          BorderRadius.circular(data.sr(10)),
+                                      border: Border.all(
+                                        color: selected
+                                            ? AppColors.primaryGrStart
+                                            : const Color(0xFFE5E7EB),
+                                        width: selected ? 1.5 : 1,
+                                      ),
+                                    ),
+                                    child: EstimateFolderIcons.iconWidgetForId(
+                                      opt.id,
+                                      size: iconSize,
+                                      color: AppColors.primaryGrStart,
                                     ),
                                   ),
-                                  child: Column(
-                                    mainAxisAlignment: MainAxisAlignment.center,
-                                    children: [
-                                      Icon(
-                                        opt.icon,
-                                        size: data.sr(22),
-                                        color: const Color(0xFF4C8F70),
-                                      ),
-                                      SizedBox(height: data.sy(4)),
-                                      Text(
-                                        opt.shortLabel,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          color: const Color(0xFF374151),
-                                          fontSize:
-                                              data.sp(11).clamp(10.0, 12.0),
-                                          fontWeight: FontWeight.w600,
-                                        ),
-                                      ),
-                                      SizedBox(height: data.sy(2)),
-                                      Text(
-                                        opt.subtitle,
-                                        maxLines: 2,
-                                        overflow: TextOverflow.ellipsis,
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          color: const Color(0xFF6B7280),
-                                          fontSize:
-                                              data.sp(9).clamp(8.0, 10.0),
-                                          height: 1.2,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              );
-                            },
+                                );
+                              },
+                            ),
                           ),
                         ],
                       ),

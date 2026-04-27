@@ -4,7 +4,7 @@ import { useOutletContext } from "react-router-dom";
 import { db } from "../firebase/config";
 import {
   currentMonthKeyLocal,
-  currentWeekKeyLocal,
+  nextWeekMondayKeyLocal,
   getSocialCalendarDesign,
   getSocialDailyPlatformLinks,
   getSocialReporterDailySubmissionGate,
@@ -789,7 +789,9 @@ function ContentCalendar({ onOpenDesign, selectedDate, onSelectDate, submittedDa
           {interactive ? (
             <p className="muted small mt-2 mb-0">
               Tap <strong>today or a past day</strong> to fill or edit the daily checklist. Future dates are read-only
-              until that day arrives. Days with a green dot already have a saved checklist.
+              until that day arrives. Days with a green dot already have a saved checklist. Past or today{" "}
+              <strong>working days</strong> without a saved checklist are highlighted in{" "}
+              <span className="font-semibold text-red-700">red</span>.
             </p>
           ) : null}
         </div>
@@ -853,6 +855,12 @@ function ContentCalendar({ onOpenDesign, selectedDate, onSelectDate, submittedDa
                 ? "cursor-pointer transition hover:brightness-[0.98]"
                 : "";
           const commonClass = `${baseCell} ${todayRing} ${selectedRing} ${cursor}`.trim();
+
+          const needsWorkingDayChecklist = kind.type !== "holiday" && !hasSaved && !isFuture;
+          const workdaySurface = needsWorkingDayChecklist
+            ? "bg-[rgba(254,202,202,0.55)] shadow-[inset_0_0_0_2px_rgba(185,28,28,0.88)]"
+            : "bg-white";
+          const missingA11y = needsWorkingDayChecklist ? ", checklist not saved" : "";
 
           const savedDot = hasSaved ? (
             <span
@@ -939,8 +947,8 @@ function ContentCalendar({ onOpenDesign, selectedDate, onSelectDate, submittedDa
                 <button
                   key={date.getTime()}
                   type="button"
-                  className={`${commonClass} bg-white`}
-                  aria-label={`${date.toDateString()}, initial setup`}
+                  className={`${commonClass} ${workdaySurface}`}
+                  aria-label={`${date.toDateString()}, initial setup${missingA11y}`}
                   onClick={() => pickDate(date)}
                 >
                   {innerInitial}
@@ -961,7 +969,11 @@ function ContentCalendar({ onOpenDesign, selectedDate, onSelectDate, submittedDa
               );
             }
             return (
-              <div key={date.getTime()} className={`${commonClass} bg-white`} aria-label={`${date.toDateString()}, initial setup`}>
+              <div
+                key={date.getTime()}
+                className={`${commonClass} ${workdaySurface}`}
+                aria-label={`${date.toDateString()}, initial setup${missingA11y}`}
+              >
                 {innerInitial}
               </div>
             );
@@ -973,8 +985,8 @@ function ContentCalendar({ onOpenDesign, selectedDate, onSelectDate, submittedDa
                 <button
                   key={date.getTime()}
                   type="button"
-                  className={`${commonClass} bg-white`}
-                  aria-label={`${date.toDateString()}, reel`}
+                  className={`${commonClass} ${workdaySurface}`}
+                  aria-label={`${date.toDateString()}, reel${missingA11y}`}
                   onClick={() => pickDate(date)}
                 >
                   {innerReel}
@@ -995,7 +1007,7 @@ function ContentCalendar({ onOpenDesign, selectedDate, onSelectDate, submittedDa
               );
             }
             return (
-              <div key={date.getTime()} className={`${commonClass} bg-white`} aria-label={`${date.toDateString()}, reel`}>
+              <div key={date.getTime()} className={`${commonClass} ${workdaySurface}`} aria-label={`${date.toDateString()}, reel${missingA11y}`}>
                 {innerReel}
               </div>
             );
@@ -1006,8 +1018,8 @@ function ContentCalendar({ onOpenDesign, selectedDate, onSelectDate, submittedDa
               <button
                 key={date.getTime()}
                 type="button"
-                className={`${commonClass} bg-white`}
-                aria-label={`${date.toDateString()}, post${kind.videoShoot ? ", video shoot" : ""}`}
+                className={`${commonClass} ${workdaySurface}`}
+                aria-label={`${date.toDateString()}, post${kind.videoShoot ? ", video shoot" : ""}${missingA11y}`}
                 onClick={() => pickDate(date)}
               >
                 {innerPost}
@@ -1030,8 +1042,8 @@ function ContentCalendar({ onOpenDesign, selectedDate, onSelectDate, submittedDa
           return (
             <div
               key={date.getTime()}
-              className={`${commonClass} bg-white`}
-              aria-label={`${date.toDateString()}, post${kind.videoShoot ? ", video shoot" : ""}`}
+              className={`${commonClass} ${workdaySurface}`}
+              aria-label={`${date.toDateString()}, post${kind.videoShoot ? ", video shoot" : ""}${missingA11y}`}
             >
               {innerPost}
             </div>
@@ -1083,7 +1095,7 @@ function ReporterComplianceGate({ uid, children }) {
   const needsWeekly = monthlyDone && !weeklyDone;
   const isMonday = new Date().getDay() === 1;
   const monthLabel = currentMonthKeyLocal(new Date());
-  const weekLabel = currentWeekKeyLocal(new Date());
+  const weekLabel = nextWeekMondayKeyLocal(new Date());
 
   async function submitMonthly() {
     if (!monthlyFile) {
@@ -1199,9 +1211,9 @@ function ReporterComplianceGate({ uid, children }) {
             {isMonday ? "Monday: Weekly report required" : "Weekly report required"}
           </h2>
           <p className="muted mt-3 text-sm leading-relaxed">
-            Each week you must upload <strong>one PDF</strong> for the week starting <strong>{weekLabel}</strong> (Monday)
-            with <strong>all platform summaries in that single file</strong>. Daily checklists stay locked until this is
-            submitted.
+            Each week you must upload <strong>one PDF</strong> for the <strong>upcoming</strong> week (Monday{" "}
+            <strong>{weekLabel}</strong>) with <strong>all platform summaries in that single file</strong>.
+            Daily checklists stay locked until this is submitted.
           </p>
           <label className="ig-field mt-4 block">
             <span className="ig-field-label">Weekly report (PDF)</span>

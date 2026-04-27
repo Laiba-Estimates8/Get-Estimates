@@ -1,6 +1,7 @@
 import 'package:app/core/auth/synthetic_auth_email.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
+import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -222,12 +223,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
 
   void _toast(String message) {
     if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(message),
-        backgroundColor: const Color(0xFFD9534F),
-      ),
-    );
+    AppMessagePopup.show(context, message: message, isError: true);
   }
 
   String get _initials {

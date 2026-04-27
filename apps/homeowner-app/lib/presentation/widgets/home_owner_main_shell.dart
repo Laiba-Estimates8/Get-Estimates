@@ -1,4 +1,5 @@
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
+import 'package:app/core/home_owner/home_tab_reselect_scroll.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/presentation/pages/roles/home_owner_estimates_page.dart';
@@ -72,12 +73,20 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
 
   @override
   void selectHomeOwnerMainTab(int index) {
+    if (index == 0 && _selectedIndex == 0) {
+      HomeTabReselectScroll.scrollHomeToTop();
+      return;
+    }
     selectTab(index);
   }
 
   HomeOwnerNavTab get _activeTab => HomeOwnerNavTab.values[_selectedIndex];
 
   void _onTabSelected(int index) {
+    if (index == 0 && _selectedIndex == 0) {
+      HomeTabReselectScroll.scrollHomeToTop();
+      return;
+    }
     if (index == 1) {
       SavedEstimatesStore.instance.clearGlow();
     } else if (index == 2) {

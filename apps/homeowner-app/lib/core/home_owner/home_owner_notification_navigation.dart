@@ -89,7 +89,8 @@ Future<void> navigateFromHomeOwnerNotificationData(
   final titleLower = title.toLowerCase();
 
   if (action == kNotificationActionQuickSignInSetup ||
-      titleLower.contains('quick sign')) {
+      titleLower.contains('quick sign') ||
+      titleLower.contains('safe sign')) {
     await Navigator.of(context).pushNamed(AppRouter.homeOwnerProfile);
     return;
   }

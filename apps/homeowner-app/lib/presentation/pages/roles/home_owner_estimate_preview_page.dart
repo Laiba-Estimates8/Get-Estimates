@@ -3,6 +3,7 @@ import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_uris.dart';
@@ -605,10 +606,9 @@ class _HomeOwnerEstimatePreviewPageState
     if (deleted) {
       await AppSuccessFeedback.show(context, 'Estimate deleted.');
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Estimate not found in saved list.'),
-        ),
+      await AppMessagePopup.show(
+        context,
+        message: 'Estimate not found in saved list.',
       );
     }
     if (!mounted) return;

@@ -6,6 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "gen:space-room-icons": "node scripts/gen-space-room-icons.mjs",
     "lint": "eslint .",
     "preview": "vite preview"
   },

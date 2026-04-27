@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/app_footer_version_label.dart';
 import 'package:app/core/auth/biometric_auth_service.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/auth/synthetic_auth_email.dart';
@@ -10,11 +11,6 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-
-/// Resolves once; reads [PackageInfo] from the built app (pubspec/CI `version`+`build-number`).
-final Future<PackageInfo> _kAppPackageInfo = PackageInfo.fromPlatform();
-
 class HomeOwnerProfilePage extends StatefulWidget {
   const HomeOwnerProfilePage({super.key});
 
@@ -167,6 +163,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
           ),
         ),
         builder: (context, data) {
+          final now = DateTime.now();
           return Stack(
             children: [
               Positioned(
@@ -207,38 +204,17 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
                     SizedBox(height: data.sy(24)),
                     _buildAccountCard(context, data),
                     SizedBox(height: data.sy(60)),
-                    FutureBuilder<PackageInfo>(
-                      future: _kAppPackageInfo,
-                      builder: (context, snap) {
-                        final style = TextStyle(
-                          color: Colors.white,
-                          fontSize: data.sp(14).clamp(12.0, 14.0),
-                          fontWeight: FontWeight.w400,
-                        );
-                        if (snap.hasData) {
-                          final p = snap.data!;
-                          return Text(
-                            'Get Estimates Beta ${p.version}+${p.buildNumber}',
-                            textAlign: TextAlign.center,
-                            style: style,
-                          );
-                        }
-                        if (snap.hasError) {
-                          return Text(
-                            'Get Estimates Beta',
-                            textAlign: TextAlign.center,
-                            style: style,
-                          );
-                        }
-                        return Text(
-                          'Get Estimates Beta',
-                          textAlign: TextAlign.center,
-                          style: style,
-                        );
-                      },
+                    Text(
+                      AppFooterVersionLabel.line(now),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
                     Text(
-                      '© 2026 Get Estimates',
+                      '© ${now.year} Get Estimates',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Colors.white,

@@ -6,6 +6,8 @@ import {
   listSocialCalendarDesigns,
   listSocialReporterMonthlyReports,
   listSocialReporterWeeklyReports,
+  SOCIAL_PLATFORM_KEYS,
+  SOCIAL_PLATFORM_LABELS,
 } from "../firebase/services";
 
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
@@ -37,6 +39,67 @@ function weekMondayKeyFromYmd(ymd) {
 function dateInClosedRange(isoDay, startStr, endStr) {
   if (!isoDay || !startStr || !endStr) return false;
   return isoDay >= startStr && isoDay <= endStr;
+}
+
+/**
+ * @param {{ dateKey: string, contentHint: string, platforms: Record<string, { checked: boolean, url: string }> }} row
+ */
+function DailySubmissionRow({ row }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <li className="overflow-hidden rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] text-sm">
+      <button
+        type="button"
+        className="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-left transition hover:bg-[rgba(30,111,159,0.06)]"
+        onClick={() => setOpen((v) => !v)}
+        aria-expanded={open}
+      >
+        <span className="font-medium text-[var(--admin-text)]">{row.dateKey}</span>
+        <span className="flex flex-wrap items-center gap-2">
+          {row.contentHint ? (
+            <span className="rounded-full border border-[var(--admin-border)] bg-white/80 px-2 py-0.5 text-xs font-semibold uppercase text-[var(--admin-text-muted)]">
+              {row.contentHint}
+            </span>
+          ) : null}
+          <span className="text-xs font-medium text-[var(--admin-accent-strong)]">{open ? "Hide details" : "Show details"}</span>
+        </span>
+      </button>
+      {open ? (
+        <div className="border-t border-[var(--admin-border)] bg-white/60 px-3 py-3">
+          <p className="muted m-0 mb-2 text-xs">Platform checklist saved for this day:</p>
+          <ul className="m-0 list-none space-y-0 divide-y divide-[var(--admin-border)] p-0">
+            {SOCIAL_PLATFORM_KEYS.map((key) => {
+              const p = row.platforms?.[key] ?? { checked: false, url: "" };
+              const label = SOCIAL_PLATFORM_LABELS[key] ?? key;
+              return (
+                <li key={key} className="flex flex-col gap-1 py-2 sm:flex-row sm:items-start sm:gap-3">
+                  <span className="min-w-[11rem] shrink-0 text-xs font-semibold text-[var(--admin-text)]">{label}</span>
+                  <div className="flex min-w-0 flex-1 flex-col gap-1 text-xs sm:flex-row sm:items-center sm:gap-3">
+                    <span className={p.checked ? "font-medium text-[var(--admin-success)]" : "text-[var(--admin-text-muted)]"}>
+                      {p.checked ? "Checked (in use)" : "Not checked"}
+                    </span>
+                    {p.url ? (
+                      <a
+                        className="truncate font-medium text-[var(--admin-accent-strong)] underline"
+                        href={p.url}
+                        target="_blank"
+                        rel="noreferrer"
+                        title={p.url}
+                      >
+                        {p.url}
+                      </a>
+                    ) : (
+                      <span className="text-[var(--admin-text-muted)]">No link</span>
+                    )}
+                  </div>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
+    </li>
+  );
 }
 
 function CollapsibleSection({ title, defaultOpen, children }) {
@@ -236,17 +299,9 @@ export default function SuperAdminReporterMonitoring({ viewerUid }) {
         ) : filteredDaily.length === 0 ? (
           <p className="muted small m-0">No entries for the selected month. Try another date or clear the filter.</p>
         ) : (
-          <ul className="m-0 max-h-64 list-none space-y-2 overflow-y-auto p-0">
+          <ul className="m-0 max-h-[min(70vh,36rem)] list-none space-y-2 overflow-y-auto p-0">
             {filteredDaily.map((row) => (
-              <li
-                key={row.dateKey}
-                className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] px-3 py-2 text-sm"
-              >
-                <span className="font-medium">{row.dateKey}</span>
-                {row.contentHint ? (
-                  <span className="text-xs text-[var(--admin-text-muted)]">{row.contentHint}</span>
-                ) : null}
-              </li>
+              <DailySubmissionRow key={row.dateKey} row={row} />
             ))}
           </ul>
         )}
@@ -270,7 +325,10 @@ export default function SuperAdminReporterMonitoring({ viewerUid }) {
             </button>
           ) : null}
         </div>
-        <p className="muted small mb-3 mt-0">Choose any day in the week; the report for that week (Monday start) is shown.</p>
+        <p className="muted small mb-3 mt-0">
+          Pick a date; the list filters to the report for the week whose Monday matches that calendar week (Monday
+          start).
+        </p>
         {weeklyRows.length === 0 ? (
           <p className="muted small m-0">No weekly PDFs.</p>
         ) : filteredWeekly.length === 0 ? (

@@ -1,6 +1,9 @@
 // Generates lib/core/home_owner/embedded_svg_assets.g.dart
 // Run from apps/homeowner-app: dart run tool/embed_svgs.dart
 //
+// Illustrator exports with `<style>.stN{fill:…}`: run
+// `dart run tool/inline_svg_style_fills.dart` first so flutter_svg shows colors.
+//
 // Only a small whitelist is embedded (home category grid + bottom nav + FAB) so the
 // generated file stays small and decode/warmup stays fast. All other SVGs load via
 // [SvgPicture.asset] when not present in [kEmbeddedSvgBase64].
@@ -9,9 +12,17 @@ import 'dart:convert';
 import 'dart:io';
 
 /// Minify text SVG to reduce base64 size and parse cost.
+///
+/// Avoids collapsing **all** whitespace: Illustrator exports use `<style>` with many
+/// `.stN` rules; a single long line is fine, but an aggressive `\\s+` -> ` ` pass can
+/// [in rare cases] affect how [flutter_svg] resolves classes and fills. We only strip
+/// comments and inter-tag space so **preserved fills** stay reliable and size stays
+/// smaller than the raw file.
 String minifySvgXml(String raw) {
   var t = raw.replaceAll(RegExp(r'<!--[\s\S]*?-->'), '');
-  t = t.replaceAll(RegExp(r'\s+'), ' ');
+  t = t.replaceAll(RegExp(r'>\s*<'), '><');
+  t = t.replaceAll(RegExp(r'[\r\n\t]+'), ' ');
+  t = t.replaceAll(RegExp(r'  +'), ' ');
   return t.trim();
 }
 

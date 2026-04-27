@@ -5,6 +5,7 @@ import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/auth/social_auth_service.dart';
 import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/gestures.dart';
@@ -76,12 +77,10 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
       }
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(_friendlyError(e.toString())),
-          backgroundColor: const Color(0xFFD9534F),
-          behavior: SnackBarBehavior.floating,
-        ),
+      await AppMessagePopup.show(
+        context,
+        message: _friendlyError(e.toString()),
+        isError: true,
       );
     } finally {
       if (mounted) setState(() => _isSocialLoading = false);

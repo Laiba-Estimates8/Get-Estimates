@@ -1,7 +1,8 @@
-﻿import 'package:app/app/router/app_router.dart';
+import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bid_project_summary_card.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
+import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -34,276 +35,358 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
+      backgroundColor: Colors.transparent,
+      statusBarBackgroundColor: AppColors.background,
       statusBarForegroundColor: Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
-        return Stack(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(16),
-                data.sy(59),
-                data.sx(16),
-                data.homeOwnerShellNavOverlayHeight(context),
-              ),
-              child: Column(
-                children: [
-                  _buildTopBar(context, data),
-                  SizedBox(height: data.sy(18)),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFE8E8E8),
-                      borderRadius: BorderRadius.circular(data.sr(14)),
-                    ),
-                    padding: EdgeInsets.all(data.sr(3)),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            height: data.sy(42).clamp(38.0, 44.0),
-                            decoration: BoxDecoration(
-                              gradient: _showClosedProjects
-                                  ? null
-                                  : AppColors.primaryGrGradient,
-                              borderRadius: BorderRadius.circular(data.sr(12)),
-                            ),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(data.sr(12)),
-                              onTap: () =>
-                                  setState(() => _showClosedProjects = false),
-                              child: Center(
-                                child: Text(
-                                  'Open Projects',
-                                  style: TextStyle(
-                                    color: _showClosedProjects
-                                        ? const Color(0xFF0A0A0A)
-                                        : Colors.white,
-                                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                        Expanded(
-                          child: Container(
-                            height: data.sy(42).clamp(38.0, 44.0),
-                            decoration: BoxDecoration(
-                              gradient: _showClosedProjects
-                                  ? AppColors.primaryGrGradient
-                                  : null,
-                              borderRadius: BorderRadius.circular(data.sr(12)),
-                            ),
-                            child: InkWell(
-                              borderRadius: BorderRadius.circular(data.sr(12)),
-                              onTap: () =>
-                                  setState(() => _showClosedProjects = true),
-                              child: Center(
-                                child: Text(
-                                  'Close Projects',
-                                  style: TextStyle(
-                                    color: _showClosedProjects
-                                        ? Colors.white
-                                        : const Color(0xFF0A0A0A),
-                                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
+        // [HomeOwnerFullBleedRouteBody] keeps the bottom inset the same mint as
+        // the home tab (avoids a grey band under the shell [HomeOwnerBottomNav]).
+        return HomeOwnerFullBleedRouteBody(
+          backdrop: AppColors.background,
+          child: Stack(
+            fit: StackFit.expand,
+            clipBehavior: Clip.none,
+            children: [
+              Positioned.fill(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    data.sx(16),
+                    data.sy(59),
+                    data.sx(16),
+                    0,
                   ),
-                  SizedBox(height: data.sy(12)),
-                  Expanded(
-                    child: StreamBuilder<User?>(
-                      stream: FirebaseAuth.instance.authStateChanges(),
-                      builder: (context, authSnap) {
-                        if (authSnap.hasError) {
-                          return Center(
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: data.sx(24),
-                              ),
-                              child: Text(
-                                'Could not verify sign-in.\n'
-                                '${kDebugMode ? authSnap.error : ''}',
-                                textAlign: TextAlign.center,
-                                style: TextStyle(
-                                  color: const Color(0xFF8C95A3),
-                                  fontSize: data.sp(14).clamp(12.0, 14.0),
-                                  fontWeight: FontWeight.w500,
+                  child: Column(
+                    children: [
+                      _buildTopBar(context, data),
+                      SizedBox(height: data.sy(18)),
+                      Container(
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFE8E8E8),
+                          borderRadius: BorderRadius.circular(data.sr(14)),
+                        ),
+                        padding: EdgeInsets.all(data.sr(3)),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Container(
+                                height: data.sy(42).clamp(38.0, 44.0),
+                                decoration: BoxDecoration(
+                                  gradient: _showClosedProjects
+                                      ? null
+                                      : AppColors.primaryGrGradient,
+                                  borderRadius: BorderRadius.circular(
+                                    data.sr(12),
+                                  ),
+                                ),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                    data.sr(12),
+                                  ),
+                                  onTap: () => setState(
+                                    () => _showClosedProjects = false,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      'Open Projects',
+                                      style: TextStyle(
+                                        color: _showClosedProjects
+                                            ? const Color(0xFF0A0A0A)
+                                            : Colors.white,
+                                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
-                          );
-                        }
-                        if (authSnap.connectionState ==
-                            ConnectionState.waiting) {
-                          return const Center(
-                            child: CircularProgressIndicator(
-                              color: Color(0xFF4C8F70),
-                            ),
-                          );
-                        }
-                        final uid = authSnap.data?.uid;
-                        if (uid == null) {
-                          if (_bidProjOneShotUid != null) {
-                            _bidProjOneShotUid = null;
-                            _bidProjOneShot = null;
-                            _bidProjOneShotError = null;
-                            _bidProjOneShotComplete = false;
-                          }
-                          return Center(
-                            child: Text(
-                              'Sign in to see projects you posted to the Marketplace.',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: const Color(0xFF8C95A3),
-                                fontSize: data.sp(14).clamp(12.0, 14.0),
-                                fontWeight: FontWeight.w500,
+                            Expanded(
+                              child: Container(
+                                height: data.sy(42).clamp(38.0, 44.0),
+                                decoration: BoxDecoration(
+                                  gradient: _showClosedProjects
+                                      ? AppColors.primaryGrGradient
+                                      : null,
+                                  borderRadius: BorderRadius.circular(
+                                    data.sr(12),
+                                  ),
+                                ),
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
+                                    data.sr(12),
+                                  ),
+                                  onTap: () => setState(
+                                    () => _showClosedProjects = true,
+                                  ),
+                                  child: Center(
+                                    child: Text(
+                                      'Close Projects',
+                                      style: TextStyle(
+                                        color: _showClosedProjects
+                                            ? Colors.white
+                                            : const Color(0xFF0A0A0A),
+                                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
-                          );
-                        }
-                        if (_bidProjOneShotUid != uid) {
-                          _bidProjOneShotUid = uid;
-                          _bidProjOneShot = null;
-                          _bidProjOneShotError = null;
-                          _bidProjOneShotComplete = false;
-                          FirebaseFirestore.instance
-                              .collection('bid_projects')
-                              .where('homeownerId', isEqualTo: uid)
-                              .get()
-                              .then((s) {
-                            if (mounted && _bidProjOneShotUid == uid) {
-                              setState(() {
-                                _bidProjOneShot = s;
-                                _bidProjOneShotComplete = true;
+                          ],
+                        ),
+                      ),
+                      SizedBox(height: data.sy(12)),
+                      Expanded(
+                        child: StreamBuilder<User?>(
+                          stream: FirebaseAuth.instance.authStateChanges(),
+                          builder: (context, authSnap) {
+                            if (authSnap.hasError) {
+                              return Padding(
+                                padding:
+                                    HomeOwnerStackedNavLayout.scrollBottomOnly(
+                                      context,
+                                      data,
+                                    ),
+                                child: Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: data.sx(24),
+                                    ),
+                                    child: Text(
+                                      'Could not verify sign-in.\n'
+                                      '${kDebugMode ? authSnap.error : ''}',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: const Color(0xFF8C95A3),
+                                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+                            if (authSnap.connectionState ==
+                                ConnectionState.waiting) {
+                              return Padding(
+                                padding:
+                                    HomeOwnerStackedNavLayout.scrollBottomOnly(
+                                      context,
+                                      data,
+                                    ),
+                                child: const Center(
+                                  child: CircularProgressIndicator(
+                                    color: Color(0xFF4C8F70),
+                                  ),
+                                ),
+                              );
+                            }
+                            final uid = authSnap.data?.uid;
+                            if (uid == null) {
+                              if (_bidProjOneShotUid != null) {
+                                _bidProjOneShotUid = null;
+                                _bidProjOneShot = null;
                                 _bidProjOneShotError = null;
-                              });
-                            }
-                          }).catchError((e) {
-                            if (mounted && _bidProjOneShotUid == uid) {
-                              setState(() {
-                                _bidProjOneShotError = e;
-                                _bidProjOneShotComplete = true;
-                              });
-                            }
-                          });
-                        }
-                        return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-                          stream: FirebaseFirestore.instance
-                              .collection('bid_projects')
-                              .where('homeownerId', isEqualTo: uid)
-                              .snapshots(),
-                          builder: (context, snap) {
-                            Widget buildErr(Object? err) {
-                              final extra = (kDebugMode && err != null)
-                                  ? (err is FirebaseException
-                                      ? '\n$err\n(${err.code})'
-                                      : '\n$err')
-                                  : '';
-                              return Center(
-                                child: Padding(
-                                  padding: EdgeInsets.all(data.sx(16)),
+                                _bidProjOneShotComplete = false;
+                              }
+                              return Padding(
+                                padding:
+                                    HomeOwnerStackedNavLayout.scrollBottomOnly(
+                                      context,
+                                      data,
+                                    ),
+                                child: Center(
                                   child: Text(
-                                    'Could not load projects. '
-                                    'Check your connection and try again.$extra',
+                                    'Sign in to see projects you posted to the Marketplace.',
                                     textAlign: TextAlign.center,
                                     style: TextStyle(
                                       color: const Color(0xFF8C95A3),
-                                      fontSize: data.sp(14)
-                                          .clamp(12.0, 14.0),
+                                      fontSize: data.sp(14).clamp(12.0, 14.0),
                                       fontWeight: FontWeight.w500,
                                     ),
                                   ),
                                 ),
                               );
                             }
+                            if (_bidProjOneShotUid != uid) {
+                              _bidProjOneShotUid = uid;
+                              _bidProjOneShot = null;
+                              _bidProjOneShotError = null;
+                              _bidProjOneShotComplete = false;
+                              FirebaseFirestore.instance
+                                  .collection('bid_projects')
+                                  .where('homeownerId', isEqualTo: uid)
+                                  .get()
+                                  .then((s) {
+                                    if (mounted && _bidProjOneShotUid == uid) {
+                                      setState(() {
+                                        _bidProjOneShot = s;
+                                        _bidProjOneShotComplete = true;
+                                        _bidProjOneShotError = null;
+                                      });
+                                    }
+                                  })
+                                  .catchError((e) {
+                                    if (mounted && _bidProjOneShotUid == uid) {
+                                      setState(() {
+                                        _bidProjOneShotError = e;
+                                        _bidProjOneShotComplete = true;
+                                      });
+                                    }
+                                  });
+                            }
+                            return StreamBuilder<
+                              QuerySnapshot<Map<String, dynamic>>
+                            >(
+                              stream: FirebaseFirestore.instance
+                                  .collection('bid_projects')
+                                  .where('homeownerId', isEqualTo: uid)
+                                  .snapshots(),
+                              builder: (context, snap) {
+                                Widget buildErr(Object? err) {
+                                  final extra = (kDebugMode && err != null)
+                                      ? (err is FirebaseException
+                                            ? '\n$err\n(${err.code})'
+                                            : '\n$err')
+                                      : '';
+                                  return Padding(
+                                    padding:
+                                        HomeOwnerStackedNavLayout.scrollBottomOnly(
+                                          context,
+                                          data,
+                                        ),
+                                    child: Center(
+                                      child: Padding(
+                                        padding: EdgeInsets.all(data.sx(16)),
+                                        child: Text(
+                                          'Could not load projects. '
+                                          'Check your connection and try again.$extra',
+                                          textAlign: TextAlign.center,
+                                          style: TextStyle(
+                                            color: const Color(0xFF8C95A3),
+                                            fontSize: data
+                                                .sp(14)
+                                                .clamp(12.0, 14.0),
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }
 
-                            final oneShot = _bidProjOneShot;
-                            final List<QueryDocumentSnapshot<Map<String, dynamic>>>
-                            docs;
-                            if (snap.hasData) {
-                              docs = snap.data!.docs;
-                            } else if (oneShot != null) {
-                              docs = oneShot.docs;
-                            } else {
-                              if (snap.hasError) {
-                                return buildErr(snap.error);
-                              }
-                              if (snap.connectionState ==
-                                      ConnectionState.waiting &&
-                                  !_bidProjOneShotComplete) {
-                                return const Center(
-                                  child: CircularProgressIndicator(
-                                    color: Color(0xFF4C8F70),
+                                final oneShot = _bidProjOneShot;
+                                final List<
+                                  QueryDocumentSnapshot<Map<String, dynamic>>
+                                >
+                                docs;
+                                if (snap.hasData) {
+                                  docs = snap.data!.docs;
+                                } else if (oneShot != null) {
+                                  docs = oneShot.docs;
+                                } else {
+                                  if (snap.hasError) {
+                                    return buildErr(snap.error);
+                                  }
+                                  if (snap.connectionState ==
+                                          ConnectionState.waiting &&
+                                      !_bidProjOneShotComplete) {
+                                    return Padding(
+                                      padding:
+                                          HomeOwnerStackedNavLayout.scrollBottomOnly(
+                                            context,
+                                            data,
+                                          ),
+                                      child: const Center(
+                                        child: CircularProgressIndicator(
+                                          color: Color(0xFF4C8F70),
+                                        ),
+                                      ),
+                                    );
+                                  }
+                                  if (_bidProjOneShotError != null) {
+                                    return buildErr(_bidProjOneShotError);
+                                  }
+                                  docs =
+                                      <
+                                        QueryDocumentSnapshot<
+                                          Map<String, dynamic>
+                                        >
+                                      >[];
+                                }
+                                docs.sort((a, b) {
+                                  final at = a.data()['createdAt'];
+                                  final bt = b.data()['createdAt'];
+                                  if (at is Timestamp && bt is Timestamp) {
+                                    return bt.compareTo(at);
+                                  }
+                                  return 0;
+                                });
+                                final visible = docs.where((doc) {
+                                  final open = isHomeOwnerBidProjectListingOpen(
+                                    doc.data(),
+                                  );
+                                  return _showClosedProjects ? !open : open;
+                                }).toList();
+                                if (visible.isEmpty) {
+                                  return Padding(
+                                    padding:
+                                        HomeOwnerStackedNavLayout.scrollBottomOnly(
+                                          context,
+                                          data,
+                                        ),
+                                    child: Center(
+                                      child: Text(
+                                        _showClosedProjects
+                                            ? 'No closed projects yet.'
+                                            : 'No open projects. Post an estimate to the Marketplace to list it here for 7 days.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: const Color(0xFF8C95A3),
+                                          fontSize: data
+                                              .sp(14)
+                                              .clamp(12.0, 14.0),
+                                          fontWeight: FontWeight.w500,
+                                        ),
+                                      ),
+                                    ),
+                                  );
+                                }
+                                return ListView.separated(
+                                  clipBehavior: Clip.hardEdge,
+                                  physics: const ClampingScrollPhysics(),
+                                  padding: EdgeInsets.only(
+                                    bottom:
+                                        data.homeOwnerShellNavOverlayHeight(
+                                          context,
+                                        ) +
+                                        data.sy(8),
                                   ),
-                                );
-                              }
-                              if (_bidProjOneShotError != null) {
-                                return buildErr(_bidProjOneShotError);
-                              }
-                              docs = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-                            }
-                            docs.sort((a, b) {
-                              final at = a.data()['createdAt'];
-                              final bt = b.data()['createdAt'];
-                              if (at is Timestamp && bt is Timestamp) {
-                                return bt.compareTo(at);
-                              }
-                              return 0;
-                            });
-                            final visible = docs.where((doc) {
-                              final open =
-                                  isHomeOwnerBidProjectListingOpen(doc.data());
-                              return _showClosedProjects ? !open : open;
-                            }).toList();
-                            if (visible.isEmpty) {
-                              return Center(
-                                child: Text(
-                                  _showClosedProjects
-                                      ? 'No closed projects yet.'
-                                      : 'No open projects. Post an estimate to the Marketplace to list it here for 7 days.',
-                                  textAlign: TextAlign.center,
-                                  style: TextStyle(
-                                    color: const Color(0xFF8C95A3),
-                                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                              );
-                            }
-                            return ListView.separated(
-                              clipBehavior: Clip.hardEdge,
-                              physics: const ClampingScrollPhysics(),
-                              padding: EdgeInsets.only(bottom: data.sy(8)),
-                              itemCount: visible.length,
-                              separatorBuilder: (_, _) =>
-                                  SizedBox(height: data.sy(14)),
-                              itemBuilder: (context, index) {
-                                return HomeOwnerBidProjectSummaryCard(
-                                  data: data,
-                                  doc: visible[index],
-                                  showClosedTab: _showClosedProjects,
-                                  budgetFormatter: _pkrFmt,
+                                  itemCount: visible.length,
+                                  separatorBuilder: (_, _) =>
+                                      SizedBox(height: data.sy(14)),
+                                  itemBuilder: (context, index) {
+                                    return HomeOwnerBidProjectSummaryCard(
+                                      data: data,
+                                      doc: visible[index],
+                                      showClosedTab: _showClosedProjects,
+                                      budgetFormatter: _pkrFmt,
+                                    );
+                                  },
                                 );
                               },
                             );
                           },
-                        );
-                      },
-                    ),
+                        ),
+                      ),
+                    ],
                   ),
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         );
       },
     );

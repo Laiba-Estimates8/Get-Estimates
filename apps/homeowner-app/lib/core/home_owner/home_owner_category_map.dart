@@ -209,7 +209,7 @@ class HomeOwnerCategoryMap {
   static const aluminumPanel = HomeOwnerCategoryItem(
     id: 'aluminum_panel',
     label: 'Aluminum Panel',
-    svgAsset: 'assets/images/home_owner_aluminium_panel_icon.svg',
+    svgAsset: 'assets/images/home_owner_wardrobes_panels_icon.svg',
     flowKind: 'aluminumPanel',
     flowLabel: 'Aluminum Panel',
     preserveSvgColors: true,

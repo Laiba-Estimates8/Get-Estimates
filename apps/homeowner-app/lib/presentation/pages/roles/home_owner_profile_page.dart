@@ -1,19 +1,17 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/app_footer_version_label.dart';
 import 'package:app/core/auth/biometric_auth_service.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/auth/synthetic_auth_email.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/home_owner_shell_lock_actions.dart';
+import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-
-/// Resolves once; reads [PackageInfo] from the built app (pubspec/CI `version`+`build-number`).
-final Future<PackageInfo> _kAppPackageInfo = PackageInfo.fromPlatform();
 
 class HomeOwnerProfilePage extends StatefulWidget {
   const HomeOwnerProfilePage({super.key});
@@ -39,16 +37,16 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     if (mounted) setState(() => _isQuickSignInEnabled = enabled);
   }
 
-  void _toggleQuickSignIn() async {
+  Future<void> _toggleQuickSignIn() async {
     final authService = BiometricAuthService.instance;
     final canAuth = await authService.canAuthenticate();
     if (!canAuth) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Biometrics are not supported or enrolled on this device.'),
-          backgroundColor: Color(0xFFD9534F),
-        ),
+      await AppMessagePopup.show(
+        context,
+        message:
+            'Biometrics are not supported or enrolled on this device.',
+        isError: true,
       );
       return;
     }
@@ -60,7 +58,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
       HomeOwnerShellLockActions.maybeOf(context)?.onQuickSignInDisabled();
       await AppSuccessFeedback.show(
         context,
-        'Quick Sign-In disabled.',
+        'Safe Sign-In disabled.',
       );
     } else {
       // Need password to set it up, but since they're logged in, we don't have it here natively.
@@ -77,13 +75,11 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     final phone = await resolveTenDigitPhoneForUser(currentUser);
     if (!mounted) return;
     if (phone == null || phone.length != 10) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
+      await AppMessagePopup.show(
+        context,
+        message:
             'Add or verify your phone number on your account, then try again.',
-          ),
-          backgroundColor: Color(0xFFD9534F),
-        ),
+        isError: true,
       );
       return;
     }
@@ -102,16 +98,14 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
       setState(() => _isQuickSignInEnabled = true);
       await AppSuccessFeedback.show(
         context,
-        'Quick Sign-In enabled successfully!',
+        'Safe Sign-In enabled successfully!',
       );
     } else if (mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
+      await AppMessagePopup.show(
+        context,
+        message:
             'Biometric verification was cancelled or failed. Try again.',
-          ),
-          backgroundColor: Color(0xFFD9534F),
-        ),
+        isError: true,
       );
     }
   }
@@ -167,6 +161,8 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
           ),
         ),
         builder: (context, data) {
+          final now = DateTime.now();
+          final footerVersionLabel = AppFooterVersionLabel.line(now);
           return Stack(
             children: [
               Positioned(
@@ -207,38 +203,17 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
                     SizedBox(height: data.sy(24)),
                     _buildAccountCard(context, data),
                     SizedBox(height: data.sy(60)),
-                    FutureBuilder<PackageInfo>(
-                      future: _kAppPackageInfo,
-                      builder: (context, snap) {
-                        final style = TextStyle(
-                          color: Colors.white,
-                          fontSize: data.sp(14).clamp(12.0, 14.0),
-                          fontWeight: FontWeight.w400,
-                        );
-                        if (snap.hasData) {
-                          final p = snap.data!;
-                          return Text(
-                            'Get Estimates Beta ${p.version}+${p.buildNumber}',
-                            textAlign: TextAlign.center,
-                            style: style,
-                          );
-                        }
-                        if (snap.hasError) {
-                          return Text(
-                            'Get Estimates Beta',
-                            textAlign: TextAlign.center,
-                            style: style,
-                          );
-                        }
-                        return Text(
-                          'Get Estimates Beta',
-                          textAlign: TextAlign.center,
-                          style: style,
-                        );
-                      },
+                    Text(
+                      footerVersionLabel,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
                     Text(
-                      '© 2026 Get Estimates',
+                      '© ${now.year} Get Estimates',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: Colors.white,
@@ -470,13 +445,13 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _cardTitle(data, 'Quick Sign In'),
+          _cardTitle(data, 'Safe Sign In'),
           SizedBox(height: data.sy(16)),
           _rowItem(
             data: data,
             icon: Icons.fingerprint,
             title: 'Setup Biometric / FaceID',
-            subtitle: 'Enable quick sign in',
+            subtitle: 'Enable safe sign in',
             onTap: _toggleQuickSignIn,
             trailingWidget: Switch(
               value: _isQuickSignInEnabled,
@@ -683,7 +658,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
   }
 }
 
-/// Quick Sign-In password confirmation — verified via Firebase re-authentication.
+/// Safe Sign-In password confirmation — verified via Firebase re-authentication.
 class _EnableQuickSignInDialog extends StatefulWidget {
   const _EnableQuickSignInDialog();
 
@@ -932,7 +907,7 @@ class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
                     ),
                     const SizedBox(height: 16),
                     const Text(
-                      'Enable Quick Sign-In',
+                      'Enable Safe Sign-In',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         fontWeight: FontWeight.w700,
@@ -943,7 +918,7 @@ class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
                     const SizedBox(height: 8),
                     Text(
                       _userNeedsPasswordLink
-                          ? 'You signed in with Google or Apple (or phone without a password). Choose a password (at least 6 characters) for your phone number — it is used with Quick Sign-In and does not change your Google or Apple sign-in.'
+                          ? 'You signed in with Google or Apple (or phone without a password). Choose a password (at least 6 characters) for your phone number — it is used with Safe Sign-In and does not change your Google or Apple sign-in.'
                           : 'Enter the password you use to sign in with your phone number. It must match your account before you can use fingerprint or face to sign in.',
                       textAlign: TextAlign.center,
                       style: TextStyle(

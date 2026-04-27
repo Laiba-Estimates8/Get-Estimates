@@ -210,7 +210,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
         physics: const ClampingScrollPhysics(),
         child: Row(
           mainAxisSize: MainAxisSize.min,
-          children: [
+      children: [
             for (int i = 0; i < _panelCount; i++) ...[
               if (i > 0) SizedBox(width: data.sx(12)),
               InkWell(
@@ -501,7 +501,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           SizedBox(height: data.sy(16)),
           Row(
             crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
+              children: [
               Expanded(
                 child: labelValue(
                   label: 'Dimensions',
@@ -897,10 +897,10 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           'panelCount': _panelCount,
           'folderIconId': _folderIconId,
         },
-      );
-      SavedProjectsStore.instance.saveProject(
-        designId: widget.designId,
-        title: widget.title,
+    );
+    SavedProjectsStore.instance.saveProject(
+      designId: widget.designId,
+      title: widget.title,
         windowsText: '$_panelCount panels',
       );
       final user = FirebaseAuth.instance.currentUser;

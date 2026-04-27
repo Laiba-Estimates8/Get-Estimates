@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/presentation/widgets/home_owner_abstract_mint_option_card.dart';
@@ -21,11 +22,14 @@ class HomeOwnerSafetyGrillsPage extends StatefulWidget {
       _HomeOwnerSafetyGrillsPageState();
 }
 
-class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage>
-    with SingleTickerProviderStateMixin {
+class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
   int _selectedIndex = -1;
 
-  late final AnimationController _bgMotion;
+  /// Static mint tile background: [home_owner_safety_grills_icon.svg] is very
+  /// large (~800+ paths). A repeating [AnimationController] plus two SVG
+  /// parses on the same route caused main-thread ANRs on mid-tier devices.
+  static final Animation<double> _staticMintBackground =
+      AlwaysStoppedAnimation<double>(0);
 
   /// Same tile proportions as [HomeOwnerLetsCalculateDoorsGatePage].
   static const double _buttonDesignWidth = 1200;
@@ -51,17 +55,23 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage>
   @override
   void initState() {
     super.initState();
-    _bgMotion = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 14),
-    )..repeat();
+    final svg = HomeOwnerCategoryMap.safetyGrillsMain.svgAsset!;
+    // Start base64 decode in a worker isolate before first paint to shorten
+    // the window where two [EmbeddedSvgPicture]s contend on the UI thread.
+    embeddedSvgXmlForAsset(svg);
+    // Reveal one heavy [SvgPicture] per frame after initial layout so we never
+    // parse the same multi-hundred-path SVG twice on one UI-thread slice.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      setState(() => _svgRevealStage = 1);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) setState(() => _svgRevealStage = 2);
+      });
+    });
   }
 
-  @override
-  void dispose() {
-    _bgMotion.dispose();
-    super.dispose();
-  }
+  /// 0 = both tiles use lightweight icons; 1 = first tile SVG; 2 = both SVGs.
+  int _svgRevealStage = 0;
 
   @override
   Widget build(BuildContext context) {
@@ -101,30 +111,43 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage>
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         for (int i = 0; i < _items.length; i++) ...[
-                          HomeOwnerAbstractMintOptionCard(
-                            data: data,
-                            designWidth: _buttonDesignWidth,
-                            designHeight: _buttonDesignHeight,
-                            backgroundAnimation: _bgMotion,
-                            tileIndex: i,
-                            selected: i == _selectedIndex,
-                            onTap: () => _onChoiceTap(i, args),
-                            label: _items[i].label,
-                            iconBuilder:
-                                (context, {
-                                  required side,
-                                  required selected,
-                                  required maxSide,
-                                }) {
-                              final item = _items[i];
-                              return homeOwnerMintTileEmbeddedSvg(
-                                asset: item.svgAsset,
-                                side: side,
-                                selected: selected,
-                                preserveSvgColors: item.preserveSvgColors,
-                                fallbackIcon: item.fallbackIcon,
-                              );
-                            },
+                          RepaintBoundary(
+                            child: HomeOwnerAbstractMintOptionCard(
+                              data: data,
+                              designWidth: _buttonDesignWidth,
+                              designHeight: _buttonDesignHeight,
+                              backgroundAnimation: _staticMintBackground,
+                              tileIndex: i,
+                              selected: i == _selectedIndex,
+                              onTap: () => _onChoiceTap(i, args),
+                              label: _items[i].label,
+                              iconBuilder:
+                                  (context, {
+                                    required side,
+                                    required selected,
+                                    required maxSide,
+                                  }) {
+                                final item = _items[i];
+                                if (_svgRevealStage <= i) {
+                                  return Center(
+                                    child: Icon(
+                                      item.fallbackIcon,
+                                      color: Colors.white.withValues(
+                                        alpha: 0.85,
+                                      ),
+                                      size: side * 0.45,
+                                    ),
+                                  );
+                                }
+                                return homeOwnerMintTileEmbeddedSvg(
+                                  asset: item.svgAsset,
+                                  side: side,
+                                  selected: selected,
+                                  preserveSvgColors: item.preserveSvgColors,
+                                  fallbackIcon: item.fallbackIcon,
+                                );
+                              },
+                            ),
                           ),
                           if (i != _items.length - 1)
                             SizedBox(height: data.sy(14)),

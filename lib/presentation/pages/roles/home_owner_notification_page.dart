@@ -74,15 +74,18 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
     String type,
     String title,
     String message,
+    String? action,
   ) {
     final t = title.toLowerCase();
     final m = message.toLowerCase();
 
-    if (t.contains('new bid') || m.contains('submitted a bid')) {
+    if (action == 'bid_received' ||
+        t.contains('new bid') ||
+        m.contains('submitted a bid')) {
       return (
         bubble: const Color(0xFFFFF8E1),
         icon: AppColors.primaryGrStart,
-        iconData: Icons.handyman_outlined,
+        iconData: Icons.gavel_outlined,
         svgAsset: _newBidIconSvg,
         flipSvg: true,
       );
@@ -381,8 +384,9 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
         final timestamp = docData['createdAt'] as Timestamp?;
         final isRead = (docData['isRead'] ?? false) as bool;
         final type = (docData['type'] ?? 'info').toString();
+        final action = docData['action']?.toString();
 
-        final style = _resolveStyle(type, title, message);
+        final style = _resolveStyle(type, title, message, action);
 
         return _NotificationCard(
           data: data,
@@ -596,13 +600,22 @@ class _NotificationCard extends StatelessWidget {
                             iconColor,
                             BlendMode.srcIn,
                           ),
+                          errorBuilder: (context, error, stackTrace) => Icon(
+                            icon,
+                            color: iconColor,
+                            size: data.sr(34).clamp(26.0, 34.0),
+                          ),
                         ),
                       ),
                     )
-                  : Icon(
-                      icon,
-                      color: iconColor,
-                      size: data.sr(34).clamp(26.0, 34.0),
+                  : Transform.flip(
+                      flipX: flipSvgAsset,
+                      flipY: false,
+                      child: Icon(
+                        icon,
+                        color: iconColor,
+                        size: data.sr(34).clamp(26.0, 34.0),
+                      ),
                     ),
             ),
             SizedBox(width: data.sx(18)),

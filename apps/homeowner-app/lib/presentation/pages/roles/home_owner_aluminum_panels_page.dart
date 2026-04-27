@@ -29,17 +29,13 @@ class _HomeOwnerAluminumPanelsPageState
   final FocusNode _lengthFocusNode = FocusNode();
   final FocusNode _heightFocusNode = FocusNode();
 
-  int _selectedPanelIndex = 0;
   int _panelCount = 1;
   String _selectedFolderIconId = EstimateFolderIcons.defaultId;
   final GlobalKey _folderIconButtonKey = GlobalKey();
 
-  void _increasePanelCount({bool selectNewPanel = false}) {
+  void _increasePanelCount() {
     setState(() {
       _panelCount += 1;
-      if (selectNewPanel) {
-        _selectedPanelIndex = _panelCount - 1;
-      }
     });
   }
 
@@ -47,9 +43,6 @@ class _HomeOwnerAluminumPanelsPageState
     if (_panelCount <= 1) return;
     setState(() {
       _panelCount -= 1;
-      if (_selectedPanelIndex >= _panelCount) {
-        _selectedPanelIndex = _panelCount - 1;
-      }
     });
   }
 
@@ -129,7 +122,7 @@ class _HomeOwnerAluminumPanelsPageState
         final contentStartAtOverlay = heroHeight * 0.62;
         final topBarTop = data.sy(59);
         final topBarH = data.sy(32).clamp(30.0, 36.0);
-        final panelTabsTopSpacer = (contentStartAtOverlay - topBarTop - topBarH)
+        final dimensionsTopSpacer = (contentStartAtOverlay - topBarTop - topBarH)
             .clamp(0.0, 9999.0);
         final responsiveNavSpacer = (data.height * 0.24).clamp(130.0, 210.0);
         return Stack(
@@ -160,7 +153,7 @@ class _HomeOwnerAluminumPanelsPageState
                     ),
                     child: _buildTopBar(data),
                   ),
-                  SizedBox(height: panelTabsTopSpacer),
+                  SizedBox(height: dimensionsTopSpacer),
                   Padding(
                     padding: EdgeInsets.fromLTRB(
                       data.sx(21),
@@ -172,17 +165,11 @@ class _HomeOwnerAluminumPanelsPageState
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
                         Transform.translate(
-                          offset: Offset(0, -data.sy(18)),
-                          child: _buildPanelTabs(data),
-                        ),
-                        Transform.translate(
                           offset: Offset(0, -data.sy(10)),
                           child: _buildDimensionsCard(data),
                         ),
-                        if (_selectedPanelIndex == 0) ...[
-                          SizedBox(height: data.sy(8)),
-                          _buildEstimateNameSection(data),
-                        ],
+                        SizedBox(height: data.sy(8)),
+                        _buildEstimateNameSection(data),
                       ],
                     ),
                   ),
@@ -278,132 +265,6 @@ class _HomeOwnerAluminumPanelsPageState
     );
   }
 
-  Widget _buildPanelTabs(ResponsivePageData data) {
-    final tabs = <Widget>[
-      for (int i = 0; i < _panelCount; i++) ...[
-        if (i > 0) SizedBox(width: data.sx(12)),
-        _buildPanelTab(
-          data: data,
-          label: 'Panel ${i + 1}',
-          selected: _selectedPanelIndex == i,
-          onTap: () => setState(() => _selectedPanelIndex = i),
-        ),
-      ],
-      SizedBox(width: data.sx(12)),
-      _buildAddPanelTab(
-        data: data,
-        onTap: () => _increasePanelCount(selectNewPanel: true),
-      ),
-    ];
-
-    return Center(
-      child: SingleChildScrollView(
-        scrollDirection: Axis.horizontal,
-        physics: const ClampingScrollPhysics(),
-        child: Row(mainAxisSize: MainAxisSize.min, children: tabs),
-      ),
-    );
-  }
-
-  Widget _buildPanelTab({
-    required ResponsivePageData data,
-    required String label,
-    required bool selected,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(data.sr(14)),
-      child: Container(
-        width: data.sx(95.3).clamp(90.0, 100.0),
-        height: data.sy(90).clamp(84.0, 94.0),
-        decoration: BoxDecoration(
-          gradient: selected ? AppColors.primaryGrGradient : null,
-          color: selected ? null : Colors.white.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(data.sr(14)),
-          border: Border.all(
-            color: selected
-                ? Colors.transparent
-                : Colors.white.withValues(alpha: 0.6),
-          ),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x10000000),
-              blurRadius: 4,
-              offset: Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Text(
-              label,
-              style: TextStyle(
-                color: selected ? Colors.white : const Color(0xFF4A5565),
-                fontWeight: FontWeight.w500,
-                fontSize: data.sp(12).clamp(11.0, 12.0),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildAddPanelTab({
-    required ResponsivePageData data,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(data.sr(14)),
-      child: Container(
-        width: data.sx(95.3).clamp(90.0, 100.0),
-        height: data.sy(90).clamp(84.0, 94.0),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.72),
-          borderRadius: BorderRadius.circular(data.sr(14)),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x10000000),
-              blurRadius: 4,
-              offset: Offset(0, 2),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: data.sr(20),
-              height: data.sr(20),
-              decoration: const BoxDecoration(
-                color: Color(0xFFE5E7EB),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                Icons.add,
-                size: data.sr(14),
-                color: const Color(0xFF9CA3AF),
-              ),
-            ),
-            SizedBox(height: data.sy(6)),
-            Text(
-              'Panel ${_panelCount + 1}',
-              style: TextStyle(
-                color: const Color(0xFF4A5565),
-                fontWeight: FontWeight.w500,
-                fontSize: data.sp(12).clamp(11.0, 12.0),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
   Widget _buildDimensionsCard(ResponsivePageData data) {
     return Container(
       width: double.infinity,
@@ -421,7 +282,7 @@ class _HomeOwnerAluminumPanelsPageState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Text(
-            'Number of Panels',
+            'Number of Opening Panels',
             style: TextStyle(
               color: const Color(0xFF4A5565),
               fontSize: data.sp(16).clamp(14.0, 16.0),
@@ -430,7 +291,7 @@ class _HomeOwnerAluminumPanelsPageState
           ),
           SizedBox(height: data.sy(16)),
           Text(
-            'Number of Panels',
+            'Number of Opening Panels',
             style: TextStyle(
               color: const Color(0xFF1F1F39),
               fontSize: data.sp(12).clamp(11.0, 12.0),
@@ -465,7 +326,7 @@ class _HomeOwnerAluminumPanelsPageState
           ),
           SizedBox(height: data.sy(18)),
           Text(
-            'Panels Dimensions',
+            'Wardrobe Dimensions',
             style: TextStyle(
               color: const Color(0xFF4A5565),
               fontSize: data.sp(16).clamp(14.0, 16.0),
@@ -592,10 +453,12 @@ class _HomeOwnerAluminumPanelsPageState
           color: const Color(0xFFF0F5F3),
           borderRadius: BorderRadius.circular(data.sr(10)),
         ),
-        child: Icon(
-          EstimateFolderIcons.iconForId(_selectedFolderIconId),
-          color: const Color(0xFF4C8F70),
-          size: data.sr(24),
+        child: Center(
+          child: EstimateFolderIcons.iconWidgetForId(
+            _selectedFolderIconId,
+            size: data.sr(24),
+            color: AppColors.primaryGrStart,
+          ),
         ),
       ),
     );
@@ -682,7 +545,7 @@ class _HomeOwnerAluminumPanelsPageState
               AppRouter.homeOwnerAluminumPanelsDetails,
               arguments: <String, dynamic>{
                 'panelCount': _panelCount,
-                'selectedPanelIndex': _selectedPanelIndex,
+                'selectedPanelIndex': 0,
                 'length': _lengthController.text.trim(),
                 'height': _heightController.text.trim(),
                 'estimateName': _estimateNameController.text.trim(),

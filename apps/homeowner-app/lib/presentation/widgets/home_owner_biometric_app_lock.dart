@@ -4,7 +4,7 @@ import 'package:app/core/auth/biometric_auth_service.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:flutter/material.dart';
 
-/// When Quick Sign-In is enabled, covers the [child] with a blurred scrim
+/// When Safe Sign-In is enabled, covers the [child] with a blurred scrim
 /// until the user passes device biometrics. Re-locks when the app goes to
 /// the background; unlock again on resume.
 class HomeOwnerBiometricAppLock extends StatefulWidget {
@@ -70,7 +70,7 @@ class HomeOwnerBiometricAppLockState extends State<HomeOwnerBiometricAppLock>
     }
   }
 
-  /// After user disables Quick Sign-In in Profile (no biometric gate anymore).
+  /// After user disables Safe Sign-In in Profile (no biometric gate anymore).
   void onQuickSignInDisabledFromSettings() {
     if (!mounted) return;
     setState(() {

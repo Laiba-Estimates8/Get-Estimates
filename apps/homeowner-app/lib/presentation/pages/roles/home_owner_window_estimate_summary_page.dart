@@ -7,6 +7,7 @@ import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_cta_button.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -1494,12 +1495,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
       final budgetPkr = await _windowsMarketplaceBudgetPkr();
       if (budgetPkr <= 0) {
         if (!mounted) return;
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
+        await AppMessagePopup.show(
+          context,
+          message:
               'Could not compute a budget for this estimate. Check dimensions and try again.',
-            ),
-          ),
         );
         return;
       }
@@ -1548,8 +1547,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to post: $e')),
+      await AppMessagePopup.show(
+        context,
+        message: 'Failed to post: $e',
+        isError: true,
       );
     }
   }
@@ -1575,10 +1576,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
     if (deleted) {
       await AppSuccessFeedback.show(context, 'Estimate deleted.');
     } else {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Estimate not found in saved list.'),
-        ),
+      await AppMessagePopup.show(
+        context,
+        message: 'Estimate not found in saved list.',
       );
     }
     if (!mounted) return;

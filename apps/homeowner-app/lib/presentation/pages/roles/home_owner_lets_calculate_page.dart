@@ -172,10 +172,14 @@ class _NeedEstimateCard extends StatelessWidget {
                       child: item.preserveSvgColors
                           ? EmbeddedSvgPicture.asset(
                               item.svgAsset,
+                              width: data.sr(48).clamp(42.0, 48.0),
+                              height: data.sr(48).clamp(42.0, 48.0),
                               fit: BoxFit.contain,
                             )
                           : EmbeddedSvgPicture.asset(
                               item.svgAsset,
+                              width: data.sr(48).clamp(42.0, 48.0),
+                              height: data.sr(48).clamp(42.0, 48.0),
                               fit: BoxFit.contain,
                               colorFilter: ColorFilter.mode(
                                 selected ? Colors.white : Colors.black,

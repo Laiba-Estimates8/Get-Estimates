@@ -15,9 +15,10 @@ class _SplashPageState extends State<SplashPage> {
   /// Full brand lockup; matches native splash + launcher (see [pubspec] flutter_native_splash).
   static const _logoPng = 'assets/images/artboard_1.png';
 
-  /// One layout constant for t = 0 and the native `launch_background` handoff
-  /// (centered bitmap; ~45% of width matches the generated splash on typical handsets).
-  static const _logoWidthFraction = 0.45;
+  /// One layout constant for t = 0 and the native `launch_background` handoff.
+  /// Applied to **both** width and height so wide/tall lockups never overflow
+  /// a single axis (which caused clipping on iOS and some aspect ratios).
+  static const _logoBoxFraction = 0.45;
 
   static const _introDuration = Duration(milliseconds: 800);
   /// Zoom-in: start smaller, ease to 1.0, then [pushReplacement].
@@ -146,13 +147,15 @@ class _SplashPageState extends State<SplashPage> {
     final scale = _scaleStart + (_scaleEnd - _scaleStart) * t;
     return LayoutBuilder(
       builder: (context, constraints) {
-        final maxW = constraints.maxWidth * _logoWidthFraction;
+        final maxW = constraints.maxWidth * _logoBoxFraction;
+        final maxH = constraints.maxHeight * _logoBoxFraction;
         return Center(
-          child: ConstrainedBox(
-            constraints: BoxConstraints(maxWidth: maxW),
-            child: Transform.scale(
-              scale: scale,
-              alignment: Alignment.center,
+          child: Transform.scale(
+            scale: scale,
+            alignment: Alignment.center,
+            child: SizedBox(
+              width: maxW,
+              height: maxH,
               child: logo,
             ),
           ),

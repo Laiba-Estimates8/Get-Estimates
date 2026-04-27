@@ -447,9 +447,9 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                             designId: e.designId,
                                             title: e.title,
                                             dateText: e.dateText,
-                                            icon: EstimateFolderIcons.iconForId(
-                                              e.folderIconId,
-                                            ),
+                                            folderIconId:
+                                                e.folderIconId ??
+                                                EstimateFolderIcons.defaultId,
                                           ),
                                           onView: () => Navigator.of(
                                             context,
@@ -640,10 +640,8 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                           title: d['title']?.toString() ??
                                               'Estimate',
                                           dateText: date,
-                                          icon: EstimateFolderIcons.iconForId(
-                                            EstimateFolderIcons
-                                                .resolvedIdFromFirestoreMap(d),
-                                          ),
+                                          folderIconId: EstimateFolderIcons
+                                              .resolvedIdFromFirestoreMap(d),
                                         ),
                                         onView: () => Navigator.of(
                                           context,
@@ -1059,10 +1057,12 @@ class _EstimateCardState extends State<_EstimateCard>
               color: const Color(0xFFF0F5F3),
               borderRadius: BorderRadius.circular(data.sr(10)),
             ),
-            child: Icon(
-              item.icon,
-              color: const Color(0xFF4C8F70),
-              size: data.sr(22),
+            child: Center(
+              child: EstimateFolderIcons.iconWidgetForId(
+                item.folderIconId,
+                size: data.sr(22),
+                color: AppColors.primaryGrStart,
+              ),
             ),
           ),
           SizedBox(width: data.sx(12)),
@@ -1162,13 +1162,13 @@ class _EstimateData {
     required this.designId,
     required this.title,
     required this.dateText,
-    required this.icon,
+    required this.folderIconId,
   });
 
   final String designId;
   final String title;
   final String dateText;
-  final IconData icon;
+  final String folderIconId;
 }
 
 class _DesignData {

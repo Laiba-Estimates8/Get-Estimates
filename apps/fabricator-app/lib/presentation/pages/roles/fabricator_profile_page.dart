@@ -1,12 +1,9 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/app_footer_version_label.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
-import 'package:package_info_plus/package_info_plus.dart';
-
-final Future<PackageInfo> _kFabricatorAppPackageInfo =
-    PackageInfo.fromPlatform();
 
 class FabricatorProfilePage extends StatelessWidget {
   const FabricatorProfilePage({super.key});
@@ -28,6 +25,7 @@ class FabricatorProfilePage extends StatelessWidget {
         ),
       ),
       builder: (context, data) {
+        final now = DateTime.now();
         final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
           children: [
@@ -69,31 +67,17 @@ class FabricatorProfilePage extends StatelessWidget {
                   SizedBox(height: data.sy(24)),
                   _buildAccountCard(context, data),
                   SizedBox(height: data.sy(60)),
-                  FutureBuilder<PackageInfo>(
-                    future: _kFabricatorAppPackageInfo,
-                    builder: (context, snap) {
-                      final style = TextStyle(
-                        color: Colors.white,
-                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                        fontWeight: FontWeight.w400,
-                      );
-                      if (snap.hasData) {
-                        final p = snap.data!;
-                        return Text(
-                          'Get Estimates Beta ${p.version}+${p.buildNumber}',
-                          textAlign: TextAlign.center,
-                          style: style,
-                        );
-                      }
-                      return Text(
-                        'Get Estimates Beta',
-                        textAlign: TextAlign.center,
-                        style: style,
-                      );
-                    },
+                  Text(
+                    AppFooterVersionLabel.line(now),
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                      fontWeight: FontWeight.w400,
+                    ),
                   ),
                   Text(
-                    '© 2026 Get Estimates',
+                    '© ${now.year} Get Estimates',
                     textAlign: TextAlign.center,
                     style: TextStyle(
                       color: Colors.white,
