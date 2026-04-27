@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/aluminum_glass_color_options.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
+import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/home_owner/aluminum_company_options.dart';
 import 'package:app/core/home_owner/upvc_material_origin_options.dart';
@@ -463,6 +464,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
         snap != null && i < snap.length ? snap[i] : <String, dynamic>{},
       );
       _mergeDraftJsonOntoEstimateRow(base, _windowDrafts[i].toJson());
+      normalizeWindowEstimateGeorgianFields(base);
       out.add(base);
     }
     return out;
@@ -1535,6 +1537,10 @@ class _HomeOwnerWindowEstimateDetailsPageState
     return InkWell(
       onTap: () => _updateActiveDraft(() {
         _selectedGlazingIndex = index;
+        if (index == 0) {
+          _isGeorgianBarEnabled = false;
+          _selectedGeorgianBarDesignIndex = null;
+        }
         _syncSelectedGaugeForGlazing();
       }),
       borderRadius: BorderRadius.circular(data.sr(12)),
@@ -1611,7 +1617,7 @@ class _WindowEstimateDraft {
       width: '',
       height: '',
       glazingIndex: null,
-      isGeorgianBarEnabled: true,
+      isGeorgianBarEnabled: false,
       georgianBarDesignIndex: null,
       materialOrigin: '',
       company: '',
@@ -1632,17 +1638,23 @@ class _WindowEstimateDraft {
         ? rawGlazing
         : null;
     final rawGlass = (json['glass_type'] ?? '').toString().trim();
+    var isGeorgianBar = (json['is_georgian_bar_enabled'] is bool)
+        ? json['is_georgian_bar_enabled'] as bool
+        : defaults.isGeorgianBarEnabled;
+    var georgianDesign = (json['georgian_bar_design_index'] is int)
+        ? json['georgian_bar_design_index'] as int
+        : null;
+    if (glazingIndex != 1) {
+      isGeorgianBar = false;
+      georgianDesign = null;
+    }
     return _WindowEstimateDraft(
       windowName: (json['window_name'] ?? defaults.windowName).toString(),
       width: (json['width'] ?? defaults.width).toString(),
       height: (json['height'] ?? defaults.height).toString(),
       glazingIndex: glazingIndex,
-      isGeorgianBarEnabled: (json['is_georgian_bar_enabled'] is bool)
-          ? json['is_georgian_bar_enabled'] as bool
-          : defaults.isGeorgianBarEnabled,
-      georgianBarDesignIndex: (json['georgian_bar_design_index'] is int)
-          ? json['georgian_bar_design_index'] as int
-          : null,
+      isGeorgianBarEnabled: isGeorgianBar,
+      georgianBarDesignIndex: georgianDesign,
       company: (json['company'] ?? defaults.company).toString(),
       frameWidth: (json['frame_width'] ?? defaults.frameWidth).toString(),
       materialOrigin: normalizeUpvcMaterialOrigin(
@@ -1677,13 +1689,15 @@ class _WindowEstimateDraft {
   String gauge;
 
   Map<String, dynamic> toJson() {
+    final isDouble = glazingIndex == 1;
     return {
       'window_name': windowName,
       'width': width,
       'height': height,
       'glazing_index': glazingIndex ?? -1,
-      'is_georgian_bar_enabled': isGeorgianBarEnabled,
-      'georgian_bar_design_index': georgianBarDesignIndex,
+      'is_georgian_bar_enabled': isDouble ? isGeorgianBarEnabled : false,
+      'georgian_bar_design_index':
+          (isDouble && isGeorgianBarEnabled) ? georgianBarDesignIndex : null,
       'company': company,
       'material_origin': materialOrigin,
       'frame_width': frameWidth,

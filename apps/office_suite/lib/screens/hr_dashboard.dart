@@ -306,7 +306,7 @@ class _InsightCardShell extends StatelessWidget {
                       style:
                           AppText.body.copyWith(fontWeight: FontWeight.w700)),
                 ),
-                if (trailing != null) trailing!,
+                ?trailing,
               ],
             ),
             const SizedBox(height: 12),

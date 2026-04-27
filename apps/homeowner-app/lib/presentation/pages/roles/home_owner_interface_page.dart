@@ -543,9 +543,12 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     final sep = data.sy(10).clamp(8.0, 14.0);
 
     final estH = _homeEstimatorSectionHeight(data, widget.isTablet);
+    // Nudge the white block up 1px (device) so a gap doesn’t show the shell color under the hero.
+    final heroToBodyHairline = 1.0 / MediaQuery.devicePixelRatioOf(context);
     return CustomScrollView(
       controller: _mainScrollController,
       physics: const ClampingScrollPhysics(),
+      cacheExtent: 500,
       slivers: [
         SliverPersistentHeader(
           pinned: true,
@@ -559,63 +562,70 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
           ),
         ),
         SliverToBoxAdapter(
-          child: RepaintBoundary(
-            child: ClipRRect(
-              borderRadius: BorderRadius.only(
-                bottomLeft: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
-                bottomRight: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
-              ),
-              child: ColoredBox(
-                color: Colors.white,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        data.sx(10).clamp(8.0, 14.0),
-                        data.sy(8),
-                        data.sx(10).clamp(8.0, 14.0),
-                        0,
+          child: Transform.translate(
+            offset: Offset(0, -heroToBodyHairline),
+            child: RepaintBoundary(
+              child: ClipRRect(
+                borderRadius: BorderRadius.only(
+                  bottomLeft: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
+                  bottomRight: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
+                ),
+                child: ColoredBox(
+                  color: Colors.white,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          data.sx(10).clamp(8.0, 14.0),
+                          data.sy(8),
+                          data.sx(10).clamp(8.0, 14.0),
+                          0,
+                        ),
+                        child: RepaintBoundary(
+                          child: _QuickTabs(
+                            data: data,
+                            onChanged: (index) async {
+                              if (index != null) {
+                                await _navigateHomeQuickTab(context, index);
+                              }
+                            },
+                          ),
+                        ),
                       ),
-                      child: _QuickTabs(
-                        data: data,
-                        onChanged: (index) async {
-                          if (index != null) {
-                            await _navigateHomeQuickTab(context, index);
-                          }
-                        },
+                      Padding(
+                        padding: EdgeInsets.only(top: data.sy(26)),
+                        child: RepaintBoundary(
+                          child: AnimatedSwitcher(
+                            duration: _heavyFadeDuration,
+                            switchInCurve: Curves.easeOut,
+                            switchOutCurve: Curves.easeIn,
+                            child: _heavyBodyMounted
+                                ? KeyedSubtree(
+                                    key: const ValueKey<Object>(
+                                      'estimator_loaded',
+                                    ),
+                                    child: _EstimatorCard(
+                                      data: data,
+                                      isTablet: widget.isTablet,
+                                      galleryButtonHorizontalPadding: hPad,
+                                      homeListIsScrolling: _homeListIsScrolling,
+                                    ),
+                                  )
+                                : SizedBox(
+                                    key: const ValueKey<Object>(
+                                      'estimator_placeholder',
+                                    ),
+                                    height: estH,
+                                    child: const ColoredBox(
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                          ),
+                        ),
                       ),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.only(top: data.sy(26)),
-                      child: AnimatedSwitcher(
-                        duration: _heavyFadeDuration,
-                        switchInCurve: Curves.easeOut,
-                        switchOutCurve: Curves.easeIn,
-                        child: _heavyBodyMounted
-                            ? KeyedSubtree(
-                                key: const ValueKey<Object>(
-                                  'estimator_loaded',
-                                ),
-                                child: _EstimatorCard(
-                                  data: data,
-                                  isTablet: widget.isTablet,
-                                  galleryButtonHorizontalPadding: hPad,
-                                  homeListIsScrolling: _homeListIsScrolling,
-                                ),
-                              )
-                            : SizedBox(
-                                key: const ValueKey<Object>(
-                                  'estimator_placeholder',
-                                ),
-                                height: estH,
-                                child: const ColoredBox(
-                                  color: Colors.white,
-                                ),
-                              ),
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1296,8 +1306,7 @@ class _HeaderArrowLayer extends StatelessWidget {
       left: 0,
       right: 0,
       child: RepaintBoundary(
-        // Scroll-driven alpha: [AnimatedOpacity] is for time-based tweens; a plain [Opacity]
-        // with an explicit value avoids scheduling extra implicit animations each frame.
+        // Plain [Opacity] for scroll position; avoids implicit animation work each frame.
         child: Opacity(
           opacity: arrowOpacity,
           child: const Center(child: _AnimatedUpArrow(color: Colors.white)),
@@ -1586,8 +1595,7 @@ class _HeroWelcomeWithScroll extends StatelessWidget {
   }
 }
 
-/// Category grid: [StatelessWidget] on purpose — a local “selected” state with
-/// [setState] was rebuilding all six [EmbeddedSvgPicture] tiles per tap (jank on scroll).
+/// Category grid is stateless so tapping one tile doesn’t rebuild all six SVGs.
 class _QuickTabs extends StatelessWidget {
   const _QuickTabs({required this.data, required this.onChanged});
 
@@ -2094,16 +2102,14 @@ class _EstimatorCardState extends State<_EstimatorCard>
                   children: [
                   PageView.builder(
                     controller: _pageController,
-                    // Match parent [CustomScrollView] physics: bouncing here fights
-                    // vertical drags and causes jank.
+                    // Same physics as the main list so vertical scroll isn’t fighting this page view.
                     physics: const ClampingScrollPhysics(),
                     onPageChanged: (index) {
                       _currentIndex = index;
                       _configureAutoSlide();
                     },
                     itemCount: _virtualItemCount,
-                    // Avoid [AnimatedBuilder] on every page: it listened to the controller
-                    // and rebuilt neighbors each frame (expensive during scroll / timer ticks).
+                    // One card per page; keep builder light for scroll and timer updates.
                     itemBuilder: (context, index) {
                       return RepaintBoundary(
                         child: _buildCarouselCard(
@@ -2159,7 +2165,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
         decoration: BoxDecoration(
           gradient: AppColors.primaryGrGradient,
           borderRadius: BorderRadius.circular(data.sr(10)),
-          // Tight shadow (low blur) — large blurs are costly on mid-range GPUs at mount.
+          // Small shadow on the main CTA; heavy blurs stutter a bit on some devices.
           boxShadow: [
             BoxShadow(
               color: AppColors.primaryGrStart.withValues(alpha: 0.28),
@@ -2222,17 +2228,21 @@ class _CarouselCardItem extends StatelessWidget {
     final wPx = (cardWidth * dpr).round().clamp(400, 2048);
     final hPx = (cardHeight * dpr).round().clamp(300, 2048);
 
+    // Hairline border (DPR-based) to avoid a harsh line when scrolling past the tiles.
     return Container(
       margin: EdgeInsets.zero,
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(data.sr(20)),
-        border: Border.all(color: const Color(0x220F172A), width: 1),
-        // Border carries most of the edge definition; keep shadow minimal for scroll performance.
+        border: Border.all(
+          color: const Color(0x1A0F172A),
+          width: (1.0 / dpr).clamp(0.5, 1.0),
+        ),
+        // Light shadow for depth; keep blur small for smoother scrolling.
         boxShadow: const [
           BoxShadow(
-            color: Color(0x18000000),
-            blurRadius: 6,
-            offset: Offset(0, 3),
+            color: Color(0x12000000),
+            blurRadius: 5,
+            offset: Offset(0, 2),
           ),
         ],
       ),
@@ -2253,7 +2263,7 @@ class _CarouselCardItem extends StatelessWidget {
                 imageAsset,
                 fit: BoxFit.cover,
                 filterQuality: FilterQuality.low,
-                isAntiAlias: true,
+                isAntiAlias: false,
                 cacheWidth: wPx,
                 cacheHeight: hPx,
                 gaplessPlayback: true,

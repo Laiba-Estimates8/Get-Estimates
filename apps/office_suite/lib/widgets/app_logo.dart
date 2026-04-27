@@ -25,7 +25,7 @@ class AppLogo extends StatelessWidget {
             'assets/images/app_logo.png',
             fit: BoxFit.contain,
             filterQuality: FilterQuality.high,
-            errorBuilder: (_, __, ___) => const Icon(
+            errorBuilder: (context, error, stackTrace) => const Icon(
               Icons.business_center,
               color: AppColors.primary,
             ),

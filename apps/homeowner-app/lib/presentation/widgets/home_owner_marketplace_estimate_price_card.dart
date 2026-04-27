@@ -467,7 +467,7 @@ class _HomeOwnerMarketplaceWindowsBidCardState    extends State<HomeOwnerMarketp
     final glazingLabel = WindowEstimateMaterialPricing.glazingLabel(est);
     final panels = '${WindowEstimateMaterialPricing.panelCount(est)}';
     final meshYes = WindowEstimateMaterialPricing.hasMesh(est);
-    final georgian = (est['is_georgian_bar_enabled'] == true) ? 'Yes' : 'No';
+    final georgian = WindowEstimateMaterialPricing.georgianBarLabel(est);
     final frameW = (est['frame_width'] ?? '—').toString().trim();
     final glassTypeRaw = (est['glass_type'] ?? '—').toString().trim();
     final glassThick = (est['glass_thickness'] ?? '—').toString().trim();

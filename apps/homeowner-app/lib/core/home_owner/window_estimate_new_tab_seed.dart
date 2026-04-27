@@ -6,12 +6,12 @@
 
 /// Empty row used before / outside of saved Firestore payloads.
 Map<String, dynamic> defaultEmptyWindowEstimateRow() {
-  return {
+  final m = <String, dynamic>{
     'window_name': '',
     'width': '0ft',
     'height': '0ft',
     'glazing_index': 0,
-    'is_georgian_bar_enabled': true,
+    'is_georgian_bar_enabled': false,
     'georgian_bar_design_index': null,
     'frame_width': '60mm',
     'frame_color_index': 0,
@@ -20,6 +20,8 @@ Map<String, dynamic> defaultEmptyWindowEstimateRow() {
     'glass_thickness': '60mm',
     'gauge': '',
   };
+  normalizeWindowEstimateGeorgianFields(m);
+  return m;
 }
 
 /// Row fields taken from [reference] to pre-fill the Dims (details) step only.
@@ -55,5 +57,18 @@ Map<String, dynamic> seedNewWindowRowFromReference(
     out[k] = v;
   }
   out['window_name'] = '';
+  normalizeWindowEstimateGeorgianFields(out);
   return out;
+}
+
+/// Single glaze cannot have Georgian bar; clears flags when glazing is not double.
+void normalizeWindowEstimateGeorgianFields(Map<String, dynamic> m) {
+  final raw = m['glazing_index'];
+  final gi = raw is int
+      ? raw
+      : (raw is num ? raw.toInt() : int.tryParse('$raw') ?? -1);
+  if (gi != 1) {
+    m['is_georgian_bar_enabled'] = false;
+    m['georgian_bar_design_index'] = null;
+  }
 }

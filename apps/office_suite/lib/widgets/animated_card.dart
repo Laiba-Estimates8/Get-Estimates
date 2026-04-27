@@ -364,7 +364,7 @@ class _CounterTextState extends State<_CounterText>
 
     return AnimatedBuilder(
       animation: _anim,
-      builder: (_, __) => Text(
+      builder: (BuildContext context, _) => Text(
         '${(_anim.value * _parsedInt!).round()}',
         style: style,
         maxLines: 2,
@@ -768,7 +768,7 @@ class AppSectionHeader extends StatelessWidget {
             ],
           ),
         ),
-        if (action != null) action!,
+        ?action,
       ],
     );
   }
@@ -959,7 +959,7 @@ class SectionCard extends StatelessWidget {
                     child: Text(title,
                         style:
                             AppText.h3.copyWith(fontWeight: FontWeight.w700))),
-                if (action != null) action!,
+                ?action,
               ],
             ),
           ),

@@ -382,6 +382,12 @@ class WindowEstimateMaterialPricing {
     return g == 1 ? 'Double' : 'Single';
   }
 
+  /// Georgian bar only applies to double glazing when the user enabled the toggle.
+  static String georgianBarLabel(Map<String, dynamic> w) {
+    if (glazingIndex(w) != 1) return 'No';
+    return (w['is_georgian_bar_enabled'] == true) ? 'Yes' : 'No';
+  }
+
   static String gaugeOrPlaceholder(Map<String, dynamic> w, String materialType) {
     if (materialType != 'Aluminum') return '—';
     final g = (w['gauge'] ?? '').toString().trim();

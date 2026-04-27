@@ -56,8 +56,7 @@ class HomeOwnerWindowEstimateSummaryPage extends StatefulWidget {
 }
 
 class _HomeOwnerWindowEstimateSummaryPageState
-    extends State<HomeOwnerWindowEstimateSummaryPage>
-    with SingleTickerProviderStateMixin {
+    extends State<HomeOwnerWindowEstimateSummaryPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
@@ -73,15 +72,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
   bool _marketplacePosted = false;
   List<String> _windowNames = const ['Window 1', 'Window 2', 'Window 3'];
   List<Map<String, dynamic>> _windowEstimatesData = const [];
-  late final AnimationController _estimatedBadgeController;
 
   @override
   void initState() {
     super.initState();
-    _estimatedBadgeController = AnimationController(
-      vsync: this,
-      duration: const Duration(seconds: 2),
-    )..repeat(reverse: true);
     WidgetsBinding.instance
         .addPostFrameCallback((_) => _refreshMarketplacePosted());
   }
@@ -104,7 +98,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
         for (int i = 0; i < estimates.length; i++) {
           final entry = estimates[i];
           if (entry is Map<String, dynamic>) {
-            storedEstimates.add(Map<String, dynamic>.from(entry));
+            final m = Map<String, dynamic>.from(entry);
+            normalizeWindowEstimateGeorgianFields(m);
+            storedEstimates.add(m);
             final raw = (entry['window_name'] ?? '').toString().trim();
             labels.add(raw.isEmpty ? 'Window ${i + 1}' : raw);
           }
@@ -141,12 +137,6 @@ class _HomeOwnerWindowEstimateSummaryPageState
   }
 
   @override
-  void dispose() {
-    _estimatedBadgeController.dispose();
-    super.dispose();
-  }
-
-  @override
   Widget build(BuildContext context) {
     return ResponsivePage(
       designWidth: _designWidth,
@@ -156,25 +146,31 @@ class _HomeOwnerWindowEstimateSummaryPageState
       builder: (context, data) {
         return Stack(
           children: [
-            SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(16),
-                data.sy(59),
-                data.sx(16),
-                data.homeOwnerShellNavOverlayHeight(context),
-              ),
-              child: Column(
-                children: [
-                  _buildTopBar(data),
-                  SizedBox(height: data.sy(24)),
-                  _buildWindowTabs(data),
-                  SizedBox(height: data.sy(16)),
-                  _buildPreviewCard(data),
-                  SizedBox(height: data.sy(16)),
-                  _buildEstimatedPriceCard(data),
-                  SizedBox(height: data.sy(16)),
-                  _buildBottomActions(data),
-                ],
+            // Tight box so the scrollable always gets a bounded viewport; and so
+            // `Column` children (especially preview `Stack` + `AspectRatio`) get correct
+            // constraints — `StackFit.expand` under an unbounded-height `Column` can
+            // collapse to 0px on some devices.
+            Positioned.fill(
+              child: SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  data.sx(16),
+                  data.sy(59),
+                  data.sx(16),
+                  data.homeOwnerShellNavOverlayHeight(context),
+                ),
+                child: Column(
+                  children: [
+                    _buildTopBar(data),
+                    SizedBox(height: data.sy(24)),
+                    _buildWindowTabs(data),
+                    SizedBox(height: data.sy(16)),
+                    _buildPreviewCard(data),
+                    SizedBox(height: data.sy(16)),
+                    _buildEstimatedPriceCard(data),
+                    SizedBox(height: data.sy(16)),
+                    _buildBottomActions(data),
+                  ],
+                ),
               ),
             ),
             Positioned(
@@ -281,46 +277,95 @@ class _HomeOwnerWindowEstimateSummaryPageState
     final label = _windowNames[index].trim().isEmpty
         ? 'Window ${index + 1}'
         : _windowNames[index].trim();
+    final canRemove = _windowNames.length > 1;
+    final r = data.sr(14);
     return SizedBox(
       width: data.sx(95.33).clamp(92.0, 102.0),
-      child: InkWell(
-        onTap: () => _onWindowTabTap(index),
-        borderRadius: BorderRadius.circular(data.sr(14)),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: selected ? AppColors.primaryGrGradient : null,
-            color: selected ? null : Colors.white.withValues(alpha: 0.72),
-            borderRadius: BorderRadius.circular(data.sr(14)),
-            border: Border.all(
-              color: selected
-                  ? Colors.transparent
-                  : Colors.white.withValues(alpha: 0.6),
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x12000000),
-                blurRadius: 4,
-                offset: Offset(0, 2),
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          InkWell(
+            onTap: () => _onWindowTabTap(index),
+            borderRadius: BorderRadius.circular(r),
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: selected ? AppColors.primaryGrGradient : null,
+                color: selected ? null : Colors.white.withValues(alpha: 0.72),
+                borderRadius: BorderRadius.circular(r),
+                border: Border.all(
+                  color: selected
+                      ? Colors.transparent
+                      : Colors.white.withValues(alpha: 0.6),
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x12000000),
+                    blurRadius: 4,
+                    offset: Offset(0, 2),
+                  ),
+                ],
               ),
-            ],
-          ),
-          child: Center(
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: data.sx(6)),
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: selected ? Colors.white : const Color(0xFF4A5565),
-                  fontSize: data.sp(12).clamp(11.0, 12.0),
-                  fontWeight: FontWeight.w500,
+              child: Center(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    data.sx(6),
+                    canRemove ? data.sy(8) : data.sy(6),
+                    data.sx(6),
+                    data.sy(6),
+                  ),
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: selected ? Colors.white : const Color(0xFF4A5565),
+                      fontSize: data.sp(12).clamp(11.0, 12.0),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
-        ),
+          if (canRemove)
+            Positioned(
+              top: 2,
+              right: 2,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  onTap: () => _removeWindowFolder(index),
+                  customBorder: const CircleBorder(),
+                  child: Container(
+                    width: data.sr(18).clamp(16.0, 20.0),
+                    height: data.sr(18).clamp(16.0, 20.0),
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? Colors.white.withValues(alpha: 0.95)
+                          : const Color(0xFFE5E7EB),
+                      shape: BoxShape.circle,
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x33000000),
+                          blurRadius: 2,
+                          offset: Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                    child: Icon(
+                      Icons.remove,
+                      size: data.sr(12).clamp(10.0, 12.0),
+                      color: selected
+                          ? const Color(0xFF2D6A4A)
+                          : const Color(0xFF4A5565),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
       ),
     );
   }
@@ -382,6 +427,30 @@ class _HomeOwnerWindowEstimateSummaryPageState
     setState(() {
       _selectedWindowIndex = index.clamp(0, _windowNames.length - 1);
       _showAllCompanyPrices = false;
+    });
+  }
+
+  void _removeWindowFolder(int index) {
+    if (index < 0 || index >= _windowNames.length) return;
+    if (_windowNames.length <= 1) return;
+    setState(() {
+      _windowNames = List<String>.from(_windowNames)..removeAt(index);
+      _windowEstimatesData = List<Map<String, dynamic>>.from(_windowEstimatesData);
+      if (index < _windowEstimatesData.length) {
+        _windowEstimatesData.removeAt(index);
+      }
+      while (_windowEstimatesData.length < _windowNames.length) {
+        _windowEstimatesData.add(_emptyWindowEstimate());
+      }
+      while (_windowEstimatesData.length > _windowNames.length) {
+        _windowEstimatesData.removeLast();
+      }
+      _showAllCompanyPrices = false;
+      if (_selectedWindowIndex > index) {
+        _selectedWindowIndex -= 1;
+      } else if (index == _selectedWindowIndex) {
+        _selectedWindowIndex = index.clamp(0, _windowNames.length - 1);
+      }
     });
   }
 
@@ -495,6 +564,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
         }
         final old = Map<String, dynamic>.from(newData[i]);
         old.addAll(patch);
+        normalizeWindowEstimateGeorgianFields(old);
         newData[i] = old;
         final wn = (old['window_name'] ?? '').toString().trim();
         if (wn.isNotEmpty) newNames[i] = wn;
@@ -595,49 +665,61 @@ class _HomeOwnerWindowEstimateSummaryPageState
     final selectedWindowName = n == 0
         ? 'Window 1'
         : (_windowNames[i].trim().isEmpty ? 'Window ${i + 1}' : _windowNames[i].trim());
-    return Container(
-      width: double.infinity,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(data.sr(25)),
-        border: Border.all(color: const Color(0xFF4C8F70)),
-        boxShadow: AppColors.summaryPreviewCardShadow,
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: Stack(
-        fit: StackFit.expand,
-        children: [
-          HomeOwnerSummaryProductImagePreview(
-            data: data,
-            imageUris: _summaryCardPreviewUris(),
-            fallbackAsset: _fallbackPreviewAsset,
-            title: widget.title,
-            showOuterFrame: false,
+    // [LayoutBuilder] + fixed square height: under a [SingleChildScrollView] the column
+    // has an unbounded max height; a bare [Stack]/[AspectRatio] can resolve to 0
+    // height on some devices, hiding the image and everything below the fold in the scroll.
+    return LayoutBuilder(
+      builder: (context, c) {
+        final w = c.maxWidth;
+        if (!w.isFinite || w <= 0) {
+          return const SizedBox.shrink();
+        }
+        return Container(
+          width: double.infinity,
+          height: w,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(data.sr(25)),
+            border: Border.all(color: const Color(0xFF4C8F70)),
+            boxShadow: AppColors.summaryPreviewCardShadow,
           ),
-          Positioned(
-            left: data.sx(16),
-            top: data.sy(14),
-            right: data.sx(16),
-            child: Text(
-              selectedWindowName,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: data.sp(16).clamp(14.0, 18.0),
-                fontWeight: FontWeight.w600,
-                height: 1.2,
-                shadows: const [
-                  Shadow(
-                    offset: Offset(0, 1),
-                    blurRadius: 8,
-                    color: Color(0xB0000000),
-                  ),
-                ],
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              HomeOwnerSummaryProductImagePreview(
+                data: data,
+                imageUris: _summaryCardPreviewUris(),
+                fallbackAsset: _fallbackPreviewAsset,
+                title: widget.title,
+                showOuterFrame: false,
               ),
-            ),
+              Positioned(
+                left: data.sx(16),
+                top: data.sy(14),
+                right: data.sx(16),
+                child: Text(
+                  selectedWindowName,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: data.sp(16).clamp(14.0, 18.0),
+                    fontWeight: FontWeight.w600,
+                    height: 1.2,
+                    shadows: const [
+                      Shadow(
+                        offset: Offset(0, 1),
+                        blurRadius: 8,
+                        color: Color(0xB0000000),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
-      ),
+        );
+      },
     );
   }
 
@@ -668,44 +750,25 @@ class _HomeOwnerWindowEstimateSummaryPageState
                 ),
               ),
               const Spacer(),
-              AnimatedBuilder(
-                animation: _estimatedBadgeController,
-                builder: (context, _) {
-                  final t = _estimatedBadgeController.value;
-                  final start = Color.lerp(
-                    AppColors.primaryGrStart,
-                    AppColors.primaryGrEnd,
-                    t,
-                  )!;
-                  final end = Color.lerp(
-                    AppColors.primaryGrEnd,
-                    AppColors.primaryGrStart,
-                    t,
-                  )!;
-                  return Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: data.sx(12),
-                      vertical: data.sy(4),
-                    ),
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        colors: [start, end],
-                      ),
-                      border: Border.all(color: Colors.white),
-                      borderRadius: BorderRadius.circular(data.sr(8)),
-                    ),
-                    child: Text(
-                      'Estimated',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: data.sp(10).clamp(9.0, 10.0),
-                        fontWeight: FontWeight.w500,
-                      ),
-                    ),
-                  );
-                },
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: data.sx(24),
+                  vertical: data.sy(8),
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.windowEstimateEstimatedPill,
+                  borderRadius: BorderRadius.circular(999),
+                ),
+                child: Text(
+                  'Estimated',
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: data.sp(12).clamp(10.0, 12.0),
+                    fontWeight: FontWeight.w500,
+                    height: 1.0,
+                  ),
+                ),
               ),
             ],
           ),
@@ -915,7 +978,8 @@ class _HomeOwnerWindowEstimateSummaryPageState
       final glazingLabel = WindowEstimateMaterialPricing.glazingLabel(est);
       final panels = '${WindowEstimateMaterialPricing.panelCount(est)}';
       final meshYes = WindowEstimateMaterialPricing.hasMesh(est);
-      final georgian = (est['is_georgian_bar_enabled'] == true) ? 'Yes' : 'No';
+      final georgian =
+          WindowEstimateMaterialPricing.georgianBarLabel(est);
       final frameW = (est['frame_width'] ?? '—').toString().trim();
       final glassTypeRaw = (est['glass_type'] ?? '—').toString().trim();
       final glassThick = (est['glass_thickness'] ?? '—').toString().trim();

@@ -914,7 +914,7 @@ class _SectionCard extends StatelessWidget {
                 const SizedBox(width: 10),
                 Text(title, style: AppText.h3),
                 const Spacer(),
-                if (trailing != null) trailing!,
+                ?trailing,
               ],
             ),
             const Divider(height: 18),
