@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -63,7 +64,13 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
 
   static const _newBidIconSvg = 'assets/images/notification_new_bid.svg';
 
-  ({Color bubble, Color icon, IconData iconData, String? svgAsset}) _resolveStyle(
+  ({
+    Color bubble,
+    Color icon,
+    IconData iconData,
+    String? svgAsset,
+    bool flipSvg,
+  }) _resolveStyle(
     String type,
     String title,
     String message,
@@ -73,10 +80,11 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
 
     if (t.contains('new bid') || m.contains('submitted a bid')) {
       return (
-        bubble: const Color(0xFFF0F5F3),
-        icon: const Color(0xFF4B8E6F),
+        bubble: const Color(0xFFFFF8E1),
+        icon: AppColors.primaryGrStart,
         iconData: Icons.handyman_outlined,
         svgAsset: _newBidIconSvg,
+        flipSvg: true,
       );
     }
 
@@ -87,6 +95,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
         icon: const Color(0xFF166534),
         iconData: Icons.folder_rounded,
         svgAsset: null,
+        flipSvg: false,
       );
     }
 
@@ -98,6 +107,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
         icon: const Color(0xFF0369A1),
         iconData: Icons.storefront_outlined,
         svgAsset: null,
+        flipSvg: false,
       );
     }
 
@@ -107,6 +117,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
         icon: const Color(0xFF2E7D32),
         iconData: Icons.fingerprint_rounded,
         svgAsset: null,
+        flipSvg: false,
       );
     }
 
@@ -116,6 +127,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
         icon: const Color(0xFF166534),
         iconData: Icons.task_alt_rounded,
         svgAsset: null,
+        flipSvg: false,
       );
     }
     if (type == 'warning' || t.contains('different') || t.contains('cost')) {
@@ -124,6 +136,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
         icon: const Color(0xFFCC7A00),
         iconData: Icons.warning_amber_rounded,
         svgAsset: null,
+        flipSvg: false,
       );
     }
     return (
@@ -131,6 +144,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
       icon: const Color(0xFF0369A1),
       iconData: Icons.info_outline_rounded,
       svgAsset: null,
+      flipSvg: false,
     );
   }
 
@@ -379,6 +393,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
           iconColor: style.icon,
           icon: style.iconData,
           svgAsset: style.svgAsset,
+          flipSvgAsset: style.flipSvg,
           isRead: isRead,
           onTap: () async {
             if (!isRead) {
@@ -517,6 +532,7 @@ class _NotificationCard extends StatelessWidget {
     required this.iconColor,
     required this.icon,
     this.svgAsset,
+    this.flipSvgAsset = false,
     required this.isRead,
     required this.onTap,
   });
@@ -530,6 +546,7 @@ class _NotificationCard extends StatelessWidget {
   final IconData icon;
   /// When set, shown instead of [icon] (e.g. new-bid mark).
   final String? svgAsset;
+  final bool flipSvgAsset;
   final bool isRead;
   final VoidCallback onTap;
 
@@ -568,11 +585,18 @@ class _NotificationCard extends StatelessWidget {
               child: svgAsset != null
                   ? Padding(
                       padding: EdgeInsets.all(data.sr(16).clamp(12.0, 18.0)),
-                      child: SvgPicture.asset(
-                        svgAsset!,
-                        fit: BoxFit.contain,
-                        allowDrawingOutsideViewBox: true,
-                        colorFilter: null,
+                      child: Transform.flip(
+                        flipX: flipSvgAsset,
+                        flipY: false,
+                        child: SvgPicture.asset(
+                          svgAsset!,
+                          fit: BoxFit.contain,
+                          allowDrawingOutsideViewBox: true,
+                          colorFilter: ColorFilter.mode(
+                            iconColor,
+                            BlendMode.srcIn,
+                          ),
+                        ),
                       ),
                     )
                   : Icon(
