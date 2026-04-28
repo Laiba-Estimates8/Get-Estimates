@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'dart:math';
-import 'dart:ui';
+import 'dart:ui' as ui;
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
@@ -18,8 +18,14 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart'
-    show compute, defaultTargetPlatform, kIsWeb, TargetPlatform;
+    show
+        ValueListenable,
+        compute,
+        defaultTargetPlatform,
+        kIsWeb,
+        TargetPlatform;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
 
 /// Background-isolate sort: document ids, newest [updatedAt] first (nulls last).
 List<String> _sortSavedEstimateDocIdsByUpdatedAt(
@@ -557,7 +563,8 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
 
     final estH = _homeEstimatorSectionHeight(data, widget.isTablet);
     // Nudge the white block up 1px (device) so a gap doesn’t show the shell color under the hero.
-    final heroToBodyHairline = 1.0 / MediaQuery.devicePixelRatioOf(context);
+    final heroToBodyHairline =
+        (2.0 / MediaQuery.devicePixelRatioOf(context)).ceilToDouble();
     return CustomScrollView(
       controller: _mainScrollController,
       physics: const ClampingScrollPhysics(),
@@ -578,67 +585,69 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
           child: Transform.translate(
             offset: Offset(0, -heroToBodyHairline),
             child: RepaintBoundary(
-              child: ClipRRect(
-                borderRadius: BorderRadius.only(
-                  bottomLeft: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
-                  bottomRight: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
-                ),
-                child: ColoredBox(
+              child: Container(
+                decoration: BoxDecoration(
                   color: Colors.white,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Padding(
-                        padding: EdgeInsets.fromLTRB(
-                          data.sx(10).clamp(8.0, 14.0),
-                          data.sy(8),
-                          data.sx(10).clamp(8.0, 14.0),
-                          0,
-                        ),
-                        child: RepaintBoundary(
-                          child: _QuickTabs(
-                            data: data,
-                            onChanged: (index) async {
-                              if (index != null) {
-                                await _navigateHomeQuickTab(context, index);
-                              }
-                            },
-                          ),
-                        ),
-                      ),
-                      Padding(
-                        padding: EdgeInsets.only(top: data.sy(26)),
-                        child: RepaintBoundary(
-                          child: AnimatedSwitcher(
-                            duration: _heavyFadeDuration,
-                            switchInCurve: Curves.easeOut,
-                            switchOutCurve: Curves.easeIn,
-                            child: _heavyBodyMounted
-                                ? KeyedSubtree(
-                                    key: const ValueKey<Object>(
-                                      'estimator_loaded',
-                                    ),
-                                    child: _EstimatorCard(
-                                      data: data,
-                                      isTablet: widget.isTablet,
-                                      galleryButtonHorizontalPadding: hPad,
-                                      homeListIsScrolling: _homeListIsScrolling,
-                                    ),
-                                  )
-                                : SizedBox(
-                                    key: const ValueKey<Object>(
-                                      'estimator_placeholder',
-                                    ),
-                                    height: estH,
-                                    child: const ColoredBox(
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                          ),
-                        ),
-                      ),
-                    ],
+                  borderRadius: BorderRadius.only(
+                    bottomLeft: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
+                    bottomRight: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
                   ),
+                ),
+                clipBehavior: Clip.hardEdge,
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        data.sx(10).clamp(8.0, 14.0),
+                        data.sy(8),
+                        data.sx(10).clamp(8.0, 14.0),
+                        0,
+                      ),
+                      child: ScrollBitmapCache(
+                        isScrolling: _homeListIsScrolling,
+                        child: _QuickTabs(
+                          data: data,
+                          onChanged: (index) async {
+                            if (index != null) {
+                              await _navigateHomeQuickTab(context, index);
+                            }
+                          },
+                        ),
+                      ),
+                    ),
+                    Padding(
+                      padding: EdgeInsets.only(top: data.sy(26)),
+                      child: RepaintBoundary(
+                        child: AnimatedSwitcher(
+                          duration: _heavyFadeDuration,
+                          switchInCurve: Curves.easeOut,
+                          switchOutCurve: Curves.easeIn,
+                          child: _heavyBodyMounted
+                              ? KeyedSubtree(
+                                  key: const ValueKey<Object>(
+                                    'estimator_loaded',
+                                  ),
+                                  child: _EstimatorCard(
+                                    data: data,
+                                    isTablet: widget.isTablet,
+                                    galleryButtonHorizontalPadding: hPad,
+                                    homeListIsScrolling: _homeListIsScrolling,
+                                  ),
+                                )
+                              : SizedBox(
+                                  key: const ValueKey<Object>(
+                                    'estimator_placeholder',
+                                  ),
+                                  height: estH,
+                                  child: const ColoredBox(
+                                    color: Colors.white,
+                                  ),
+                                ),
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             ),
@@ -813,7 +822,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
               return _EstimateListTile(data: data, document: sorted[docIndex]);
             },
             childCount: sorted.length * 2 - 1,
-            addAutomaticKeepAlives: true,
+            addAutomaticKeepAlives: false,
             addRepaintBoundaries: true,
           ),
         ),
@@ -869,7 +878,7 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                     behavior: HitTestBehavior.opaque,
                     onTap: () => Navigator.of(context).pop(),
                     child: BackdropFilter(
-                      filter: ImageFilter.blur(sigmaX: 2, sigmaY: 2),
+                      filter: ui.ImageFilter.blur(sigmaX: 2, sigmaY: 2),
                       child: Container(color: const Color(0x8C404040)),
                     ),
                   ),
@@ -1198,6 +1207,11 @@ double _resolveHeroTopSafeInset(BuildContext context) {
   return t;
 }
 
+Color _applyScrollAlpha(Color color, double alpha) {
+  final normalized = alpha.clamp(0.0, 1.0);
+  return color.withValues(alpha: color.a * normalized);
+}
+
 class _HeaderDelegate extends SliverPersistentHeaderDelegate {
   _HeaderDelegate({
     required this.maxHeight,
@@ -1228,7 +1242,10 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
     return maxHeight != oldDelegate.maxHeight ||
         minHeight != oldDelegate.minHeight ||
         radius != oldDelegate.radius ||
-        data != oldDelegate.data ||
+        data.width != oldDelegate.data.width ||
+        data.height != oldDelegate.data.height ||
+        data.topOffset != oldDelegate.data.topOffset ||
+        data.bottomOffset != oldDelegate.data.bottomOffset ||
         profileDisplayName != oldDelegate.profileDisplayName ||
         hasUnreadNotifications != oldDelegate.hasUnreadNotifications;
   }
@@ -1290,10 +1307,8 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
             left: 0,
             right: 0,
             bottom: 0,
-            height: radius + 2,
-            child: RepaintBoundary(
-              child: _HeaderWhiteCurtain(radius: radius),
-            ),
+            height: radius + 6,
+            child: _HeaderWhiteCurtain(radius: radius),
           ),
         ],
       ),
@@ -1310,8 +1325,8 @@ class _HeaderArrowLayer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final arrowOpacity = (1.0 - (shrinkOffset / 30)).clamp(0.0, 1.0);
-    if (arrowOpacity <= 0) {
+    final alpha = (1.0 - (shrinkOffset / 30)).clamp(0.0, 1.0);
+    if (alpha <= 0) {
       return const SizedBox.shrink();
     }
     return Positioned(
@@ -1319,10 +1334,10 @@ class _HeaderArrowLayer extends StatelessWidget {
       left: 0,
       right: 0,
       child: RepaintBoundary(
-        // Plain [Opacity] for scroll position; avoids implicit animation work each frame.
-        child: Opacity(
-          opacity: arrowOpacity,
-          child: const Center(child: _AnimatedUpArrow(color: Colors.white)),
+        child: Center(
+          child: _AnimatedUpArrow(
+            color: _applyScrollAlpha(Colors.white, alpha),
+          ),
         ),
       ),
     );
@@ -1477,38 +1492,39 @@ class _HeroTopIconsWithScroll extends StatelessWidget {
     final topLeadGap = isIOS ? 10.0 : 8.0;
     final top = topInset + topLeadGap;
 
-    final double iconScrollProgress = (shrinkOffset / 40.0).clamp(0.0, 1.0);
+    final iconScrollProgress = (shrinkOffset / 40.0).clamp(0.0, 1.0);
+    final alpha = 1.0 - iconScrollProgress;
+    if (alpha <= 0) {
+      return const SizedBox.shrink();
+    }
 
     return Positioned(
       left: data.sx(21).clamp(14.0, 24.0),
       right: data.sx(12),
       top: top,
-      // Scroll-driven; see note on [_HeaderArrowLayer] re: Opacity vs AnimatedOpacity.
-      child: Opacity(
-        // At rest (top of list): full opacity. Fades as the header compresses.
-        opacity: 1.0 - iconScrollProgress,
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            _ProfileInitialChip(
-              data: data,
-              displayName: profileDisplayName,
-              onOpenProfile: () {
-                final shell = tryReadHomeOwnerDashboardShellHost(context);
-                if (shell != null) {
-                  shell.selectHomeOwnerMainTab(3);
-                } else {
-                  Navigator.of(context).pushNamed(AppRouter.homeOwnerProfile);
-                }
-              },
-            ),
-            const Spacer(),
-            _HeaderIcons(
-              data: data,
-              hasUnreadNotifications: hasUnreadNotifications,
-            ),
-          ],
-        ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          _ProfileInitialChip(
+            data: data,
+            displayName: profileDisplayName,
+            alpha: alpha,
+            onOpenProfile: () {
+              final shell = tryReadHomeOwnerDashboardShellHost(context);
+              if (shell != null) {
+                shell.selectHomeOwnerMainTab(3);
+              } else {
+                Navigator.of(context).pushNamed(AppRouter.homeOwnerProfile);
+              }
+            },
+          ),
+          const Spacer(),
+          _HeaderIcons(
+            data: data,
+            hasUnreadNotifications: hasUnreadNotifications,
+            alpha: alpha,
+          ),
+        ],
       ),
     );
   }
@@ -1519,39 +1535,38 @@ class _ProfileInitialChip extends StatelessWidget {
     required this.data,
     required this.displayName,
     required this.onOpenProfile,
+    required this.alpha,
   });
 
   final ResponsivePageData data;
   final String displayName;
   final VoidCallback onOpenProfile;
+  final double alpha;
 
   @override
   Widget build(BuildContext context) {
-    final initials = _initialsForProfileName(displayName);
-    return InkWell(
-      onTap: onOpenProfile,
-      borderRadius: BorderRadius.circular(data.sr(20)),
-      child: Container(
-        width: data.sr(40).clamp(36.0, 44.0),
-        height: data.sr(40).clamp(36.0, 44.0),
-        decoration: const BoxDecoration(
-          color: Color(0xFF4B8F6F),
-          shape: BoxShape.circle,
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x1A000000),
-              blurRadius: 8,
-              offset: Offset(0, 4),
+    final chipColor = _applyScrollAlpha(AppColors.primaryGrStart, alpha);
+    final textColor = _applyScrollAlpha(Colors.white, alpha);
+    final chipSide = data.sr(40).clamp(36.0, 44.0);
+    return RepaintBoundary(
+      child: InkWell(
+        borderRadius: BorderRadius.circular(chipSide / 2),
+        onTap: onOpenProfile,
+        child: Container(
+          width: chipSide,
+          height: chipSide,
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: chipColor,
+            shape: BoxShape.circle,
+          ),
+          child: Text(
+            _initialsForProfileName(displayName),
+            style: TextStyle(
+              color: textColor,
+              fontWeight: FontWeight.w700,
+              fontSize: data.sp(12).clamp(11.0, 13.0),
             ),
-          ],
-        ),
-        alignment: Alignment.center,
-        child: Text(
-          initials,
-          style: TextStyle(
-            color: Colors.white,
-            fontWeight: FontWeight.w500,
-            fontSize: data.sp(16).clamp(14.0, 18.0),
           ),
         ),
       ),
@@ -1792,6 +1807,7 @@ class _QuickTabs extends StatelessWidget {
           final item = tabsData[index];
           return Expanded(
             child: RepaintBoundary(
+              key: ValueKey<String>('quick_tab_${item.id}'),
               child: AspectRatio(
                 aspectRatio: 1,
                 child: _TabChip(
@@ -1843,27 +1859,134 @@ class _QuickTabs extends StatelessWidget {
   }
 }
 
+/// Freezes a static snapshot of [child] while scrolling to reduce raster load.
+///
+/// Behavior:
+/// - Idle: paints the live [child] widget tree.
+/// - Scrolling: captures one [ui.Image] from a [RepaintBoundary] and displays
+///   it via [RawImage], so the GPU composites a single texture instead of
+///   repainting complex vector content every frame.
+class ScrollBitmapCache extends StatefulWidget {
+  const ScrollBitmapCache({
+    super.key,
+    required this.isScrolling,
+    required this.child,
+  });
+
+  final ValueListenable<bool> isScrolling;
+  final Widget child;
+
+  @override
+  State<ScrollBitmapCache> createState() => _ScrollBitmapCacheState();
+}
+
+class _ScrollBitmapCacheState extends State<ScrollBitmapCache> {
+  final GlobalKey _boundaryKey = GlobalKey();
+  ui.Image? _snapshot;
+  bool _captureInProgress = false;
+  bool _captureQueued = false;
+
+  @override
+  void initState() {
+    super.initState();
+    widget.isScrolling.addListener(_onScrollChanged);
+  }
+
+  @override
+  void didUpdateWidget(covariant ScrollBitmapCache oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isScrolling != widget.isScrolling) {
+      oldWidget.isScrolling.removeListener(_onScrollChanged);
+      widget.isScrolling.addListener(_onScrollChanged);
+    }
+    if (oldWidget.child != widget.child) {
+      _disposeSnapshot();
+    }
+  }
+
+  void _onScrollChanged() {
+    if (!mounted) return;
+    if (widget.isScrolling.value) {
+      _queueCapture();
+      return;
+    }
+    if (_snapshot != null) {
+      setState(() {});
+    }
+  }
+
+  void _queueCapture() {
+    if (_snapshot != null || _captureInProgress || _captureQueued) return;
+    _captureQueued = true;
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      _captureQueued = false;
+      await _captureSnapshot();
+    });
+  }
+
+  Future<void> _captureSnapshot() async {
+    if (!mounted || _snapshot != null || _captureInProgress) return;
+    _captureInProgress = true;
+    try {
+      final current = _boundaryKey.currentContext;
+      if (current == null) return;
+      final boundary = current.findRenderObject() as RenderRepaintBoundary?;
+      if (boundary == null || boundary.debugNeedsPaint) return;
+      final dpr = MediaQuery.devicePixelRatioOf(context).clamp(1.0, 3.0);
+      final image = await boundary.toImage(pixelRatio: dpr);
+      if (!mounted) {
+        image.dispose();
+        return;
+      }
+      _disposeSnapshot();
+      setState(() => _snapshot = image);
+    } catch (_) {
+      // Keep the live child if snapshot capture fails.
+    } finally {
+      _captureInProgress = false;
+    }
+  }
+
+  void _disposeSnapshot() {
+    _snapshot?.dispose();
+    _snapshot = null;
+  }
+
+  @override
+  void dispose() {
+    widget.isScrolling.removeListener(_onScrollChanged);
+    _disposeSnapshot();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final useSnapshot = widget.isScrolling.value && _snapshot != null;
+    return RepaintBoundary(
+      key: _boundaryKey,
+      child: useSnapshot
+          ? RawImage(
+              image: _snapshot,
+              fit: BoxFit.fill,
+              filterQuality: FilterQuality.medium,
+              isAntiAlias: false,
+            )
+          : widget.child,
+    );
+  }
+}
+
 Widget _tabChipSvg({
   required String svgAsset,
   required bool preserveSvgColors,
   required double side,
 }) {
-  if (preserveSvgColors) {
-    return EmbeddedSvgPicture.asset(
+  return RepaintBoundary(
+    child: EmbeddedSvgPicture.asset(
       svgAsset,
       width: side,
       height: side,
       fit: BoxFit.contain,
-    );
-  }
-  return EmbeddedSvgPicture.asset(
-    svgAsset,
-    width: side,
-    height: side,
-    fit: BoxFit.contain,
-    colorFilter: const ColorFilter.mode(
-      Color(0xFF4B8F6F),
-      BlendMode.srcIn,
     ),
   );
 }
@@ -1929,7 +2052,6 @@ class _TabChip extends StatelessWidget {
     final dpr = MediaQuery.of(context).devicePixelRatio;
     final iconPx = (iconInnerSize * dpr).round().clamp(64, 768);
     Widget tabIconGraphic() {
-      const iconTint = Color(0xFF4B8F6F);
       final raw = pngAsset != null
           ? Image.asset(
               pngAsset!,
@@ -1938,12 +2060,12 @@ class _TabChip extends StatelessWidget {
               isAntiAlias: true,
               cacheWidth: iconPx,
               cacheHeight: iconPx,
-              color: preserveSvgColors ? null : iconTint,
-              colorBlendMode: BlendMode.srcIn,
+              color: null,
+              colorBlendMode: null,
               errorBuilder: (context, error, stackTrace) {
                 return _tabChipSvg(
                   svgAsset: svgAsset,
-                  preserveSvgColors: preserveSvgColors,
+                  preserveSvgColors: true,
                   side: iconInnerSize,
                 );
               },
@@ -2123,6 +2245,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
   int _currentIndex = 0;
   List<String> _slides = const [];
   bool _loadedFromGallery = false;
+  bool _galleryLoading = true;
 
   void _onHomeListScrollActivity() {
     if (!mounted) return;
@@ -2138,9 +2261,6 @@ class _EstimatorCardState extends State<_EstimatorCard>
     super.initState();
     WidgetsBinding.instance.addObserver(this);
     widget.homeListIsScrolling.addListener(_onHomeListScrollActivity);
-    _slides = List<String>.from(_fallbackSlides)..shuffle(_random);
-    final midpoint = _virtualItemCount ~/ 2;
-    _currentIndex = midpoint - (midpoint % _slides.length);
     _pageController = PageController(
       initialPage: _currentIndex,
       viewportFraction: 1.0,
@@ -2197,6 +2317,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
         _slides = urls;
         _loadedFromGallery = true;
         _currentIndex = newInitial;
+        _galleryLoading = false;
       });
 
       _pageController.jumpToPage(newInitial);
@@ -2282,32 +2403,41 @@ class _EstimatorCardState extends State<_EstimatorCard>
             child: RepaintBoundary(
               child: SizedBox(
                 height: carouselH,
-                child: Stack(
-                  alignment: Alignment.center,
-                  children: [
-                  PageView.builder(
-                    controller: _pageController,
-                    // Same physics as the main list so vertical scroll isn’t fighting this page view.
-                    physics: const ClampingScrollPhysics(),
-                    onPageChanged: (index) {
-                      _currentIndex = index;
-                      _configureAutoSlide();
-                    },
-                    itemCount: _virtualItemCount,
-                    // One card per page; keep builder light for scroll and timer updates.
-                    itemBuilder: (context, index) {
-                      return RepaintBoundary(
-                        child: _buildCarouselCard(
-                          data,
-                          _slides[index % _slides.length],
-                          cardWidth: cardW,
-                          cardHeight: carouselH,
+                child: _galleryLoading
+                    ? Container(
+                        width: double.infinity,
+                        height: carouselH,
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF2F4F3),
+                          borderRadius: BorderRadius.circular(data.sr(20)),
                         ),
-                      );
-                    },
-                  ),
-                ],
-                ),
+                      )
+                    : Stack(
+                        alignment: Alignment.center,
+                        children: [
+                          PageView.builder(
+                            controller: _pageController,
+                            // Same physics as the main list so vertical scroll isn’t fighting this page view.
+                            physics: const ClampingScrollPhysics(),
+                            onPageChanged: (index) {
+                              _currentIndex = index;
+                              _configureAutoSlide();
+                            },
+                            itemCount: _virtualItemCount,
+                            // One card per page; keep builder light for scroll and timer updates.
+                            itemBuilder: (context, index) {
+                              return RepaintBoundary(
+                                child: _buildCarouselCard(
+                                  data,
+                                  _slides[index % _slides.length],
+                                  cardWidth: cardW,
+                                  cardHeight: carouselH,
+                                ),
+                              );
+                            },
+                          ),
+                        ],
+                      ),
               ),
             ),
           ),
@@ -2431,9 +2561,11 @@ class _CarouselCardItem extends StatelessWidget {
           ),
         ],
       ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(data.sr(20)),
+      child: Container(
         clipBehavior: Clip.hardEdge,
+        decoration: BoxDecoration(
+          borderRadius: BorderRadius.circular(data.sr(20)),
+        ),
         child: isNetwork
             ? FirestoreImage(
                 uri: imageAsset,
@@ -2565,9 +2697,11 @@ class _HeaderIcons extends StatelessWidget {
   const _HeaderIcons({
     required this.data,
     required this.hasUnreadNotifications,
+    required this.alpha,
   });
 
   final ResponsivePageData data;
+  final double alpha;
 
   /// Injected from the scroll parent (Firestore subscription), not a [StreamBuilder].
   final bool hasUnreadNotifications;
@@ -2593,11 +2727,14 @@ class _HeaderIcons extends StatelessWidget {
                 padding: EdgeInsets.all(data.sr(6)),
                 decoration: BoxDecoration(
                   gradient: hasUnread ? AppColors.primaryGrGradient : null,
-                  color: hasUnread ? null : Colors.white,
+                  color: hasUnread ? null : _applyScrollAlpha(Colors.white, alpha),
                   shape: BoxShape.circle,
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
-                      color: Color.fromRGBO(0, 0, 0, 0.4),
+                      color: _applyScrollAlpha(
+                        const Color.fromRGBO(0, 0, 0, 0.4),
+                        alpha,
+                      ),
                       blurRadius: 10,
                       offset: Offset(0, 5),
                     ),
@@ -2608,13 +2745,18 @@ class _HeaderIcons extends StatelessWidget {
                   children: [
                     Icon(
                       Icons.chat_bubble_rounded,
-                      color: hasUnread ? Colors.white : const Color(0xFF2E2D2D),
+                      color: hasUnread
+                          ? _applyScrollAlpha(Colors.white, alpha)
+                          : _applyScrollAlpha(const Color(0xFF2E2D2D), alpha),
                       size: data.sr(20).clamp(18.0, 22.0),
                       shadows: hasUnread
                           ? null
-                          : const [
+                          : [
                               Shadow(
-                                color: Color.fromRGBO(0, 0, 0, 0.4),
+                                color: _applyScrollAlpha(
+                                  const Color.fromRGBO(0, 0, 0, 0.4),
+                                  alpha,
+                                ),
                                 blurRadius: 4,
                                 offset: Offset(0, 2),
                               ),
@@ -2628,9 +2770,12 @@ class _HeaderIcons extends StatelessWidget {
                           width: data.sr(7).clamp(5.0, 9.0),
                           height: data.sr(7).clamp(5.0, 9.0),
                           decoration: BoxDecoration(
-                            color: Colors.red,
+                            color: _applyScrollAlpha(Colors.red, alpha),
                             shape: BoxShape.circle,
-                            border: Border.all(color: Colors.white, width: 1.5),
+                            border: Border.all(
+                              color: _applyScrollAlpha(Colors.white, alpha),
+                              width: 1.5,
+                            ),
                           ),
                         ),
                       ),
@@ -2647,12 +2792,15 @@ class _HeaderIcons extends StatelessWidget {
           borderRadius: BorderRadius.circular(data.sr(24)),
           child: Container(
             padding: EdgeInsets.all(data.sr(6)),
-            decoration: const BoxDecoration(
-              color: Colors.white,
+            decoration: BoxDecoration(
+              color: _applyScrollAlpha(Colors.white, alpha),
               shape: BoxShape.circle,
               boxShadow: [
                 BoxShadow(
-                  color: Color.fromRGBO(0, 0, 0, 0.4),
+                  color: _applyScrollAlpha(
+                    const Color.fromRGBO(0, 0, 0, 0.4),
+                    alpha,
+                  ),
                   blurRadius: 10,
                   offset: Offset(0, 5),
                 ),
@@ -2664,12 +2812,15 @@ class _HeaderIcons extends StatelessWidget {
                 Icon(
                   Icons.notifications,
                   color: hasUnreadNotifications
-                      ? const Color(0xFF4B8F6F)
-                      : const Color(0xFF2E2D2D),
+                      ? _applyScrollAlpha(const Color(0xFF4B8F6F), alpha)
+                      : _applyScrollAlpha(const Color(0xFF2E2D2D), alpha),
                   size: data.sr(20).clamp(18.0, 22.0),
-                  shadows: const [
+                  shadows: [
                     Shadow(
-                      color: Color.fromRGBO(0, 0, 0, 0.4),
+                      color: _applyScrollAlpha(
+                        const Color.fromRGBO(0, 0, 0, 0.4),
+                        alpha,
+                      ),
                       blurRadius: 4,
                       offset: Offset(0, 2),
                     ),
@@ -2683,9 +2834,12 @@ class _HeaderIcons extends StatelessWidget {
                       width: data.sr(7).clamp(5.0, 9.0),
                       height: data.sr(7).clamp(5.0, 9.0),
                       decoration: BoxDecoration(
-                        color: Colors.red,
+                        color: _applyScrollAlpha(Colors.red, alpha),
                         shape: BoxShape.circle,
-                        border: Border.all(color: Colors.white, width: 1.5),
+                        border: Border.all(
+                          color: _applyScrollAlpha(Colors.white, alpha),
+                          width: 1.5,
+                        ),
                       ),
                     ),
                   ),

@@ -17,38 +17,79 @@ Widget homeOwnerMintTileEmbeddedSvg({
   required bool preserveSvgColors,
   required IconData fallbackIcon,
 }) {
-  if (preserveSvgColors) {
-    return EmbeddedSvgPicture.asset(
-      asset,
-      width: side,
-      height: side,
-      fit: BoxFit.contain,
-      // Do not set [color] or [colorFilter] — illustrator fills must pass through.
-      placeholderBuilder: (context) => Center(
-        child: Icon(
-          fallbackIcon,
-          color: Colors.white.withValues(alpha: 0.85),
-          size: side * 0.45,
-        ),
-      ),
-    );
+  String? bucketAPngForSvg(String svgAsset) {
+    const names = <String>{
+      'home_owner_doors_gate_category_icon.svg',
+      'home_owner_windows_icon.svg',
+      'home_owner_safety_grills_icon.svg',
+      'home_owner_wardrobes_panels_icon.svg',
+      'home_owner_space_designer_icon.svg',
+      'home_owner_ceilings_icon.svg',
+    };
+    final slash = svgAsset.lastIndexOf('/');
+    final file = slash >= 0 ? svgAsset.substring(slash + 1) : svgAsset;
+    if (!names.contains(file)) return null;
+    if (preserveSvgColors) {
+      return svgAsset.replaceFirst('.svg', '@3x.png');
+    }
+    return selected
+        ? svgAsset.replaceFirst('.svg', '_tinted_white@3x.png')
+        : svgAsset.replaceFirst('.svg', '_tinted_black@3x.png');
   }
-  return EmbeddedSvgPicture.asset(
-    asset,
-    width: side,
-    height: side,
-    fit: BoxFit.contain,
-    colorFilter: ColorFilter.mode(
-      selected ? Colors.white : Colors.black,
-      BlendMode.srcIn,
-    ),
-    placeholderBuilder: (context) => Center(
-      child: Icon(
-        fallbackIcon,
-        color: selected ? Colors.white : Colors.black,
-        size: side * 0.72,
-      ),
-    ),
+
+  return Builder(
+    builder: (context) {
+      final pngAsset = bucketAPngForSvg(asset);
+      final iconPx = (side * MediaQuery.devicePixelRatioOf(context))
+          .round()
+          .clamp(64, 768);
+      if (pngAsset != null) {
+        return RepaintBoundary(
+          child: Image.asset(
+            pngAsset,
+            width: side,
+            height: side,
+            fit: BoxFit.contain,
+            filterQuality: FilterQuality.low,
+            cacheWidth: iconPx,
+            cacheHeight: iconPx,
+            color: null,
+            colorBlendMode: null,
+            errorBuilder: (context, error, stackTrace) {
+              return EmbeddedSvgPicture.asset(
+                asset,
+                width: side,
+                height: side,
+                fit: BoxFit.contain,
+                colorFilter: preserveSvgColors
+                    ? null
+                    : ColorFilter.mode(
+                        selected ? Colors.white : Colors.black,
+                        BlendMode.srcIn,
+                      ),
+                placeholderBuilder: (context) =>
+                    SizedBox(width: side, height: side),
+              );
+            },
+          ),
+        );
+      }
+      return RepaintBoundary(
+        child: EmbeddedSvgPicture.asset(
+          asset,
+          width: side,
+          height: side,
+          fit: BoxFit.contain,
+          colorFilter: preserveSvgColors
+              ? null
+              : ColorFilter.mode(
+                  selected ? Colors.white : Colors.black,
+                  BlendMode.srcIn,
+                ),
+          placeholderBuilder: (context) => SizedBox(width: side, height: side),
+        ),
+      );
+    },
   );
 }
 

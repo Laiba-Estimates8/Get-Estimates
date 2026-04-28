@@ -816,10 +816,9 @@ class _HomeOwnerWindowEstimateTypePageState
                   Color(0xFF4A5565),
                   BlendMode.srcIn,
                 ),
-                placeholderBuilder: (_) => Icon(
-                  icon,
-                  color: const Color(0xFF4A5565),
-                  size: data.sr(30),
+                placeholderBuilder: (_) => SizedBox(
+                  width: data.sr(30),
+                  height: data.sr(24),
                 ),
               )
             else

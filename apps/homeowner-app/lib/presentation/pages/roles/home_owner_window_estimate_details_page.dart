@@ -1565,10 +1565,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
                   Color(0xFF4A5565),
                   BlendMode.srcIn,
                 ),
-                placeholderBuilder: (_) => Icon(
-                  fallbackIcon,
-                  color: const Color(0xFF4A5565),
-                  size: data.sr(32),
+                placeholderBuilder: (_) => SizedBox(
+                  width: data.sr(28),
+                  height: data.sr(28),
                 ),
               )
             else

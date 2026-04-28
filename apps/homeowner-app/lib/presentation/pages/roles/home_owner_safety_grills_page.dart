@@ -46,7 +46,7 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
     _GrillsOptionItem(
       railingsGrillsLine: 'safety_grills',
       label: 'Safety Grills',
-      svgAsset: HomeOwnerCategoryMap.safetyGrillsMain.svgAsset!,
+      svgAsset: 'assets/images/home_owner_safety_grills_tile_icon.svg',
       fallbackIcon: Icons.grid_on_rounded,
       preserveSvgColors: HomeOwnerCategoryMap.safetyGrillsMain.preserveSvgColors,
     ),
@@ -55,10 +55,12 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
   @override
   void initState() {
     super.initState();
-    final svg = HomeOwnerCategoryMap.safetyGrillsMain.svgAsset!;
+    final railingsSvg = HomeOwnerCategoryMap.safetyGrillsMain.svgAsset!;
+    const safetyGrillsSvg = 'assets/images/home_owner_safety_grills_tile_icon.svg';
     // Start base64 decode in a worker isolate before first paint to shorten
-    // the window where two [EmbeddedSvgPicture]s contend on the UI thread.
-    embeddedSvgXmlForAsset(svg);
+    // the window where heavy [EmbeddedSvgPicture]s contend on the UI thread.
+    embeddedSvgXmlForAsset(railingsSvg);
+    embeddedSvgXmlForAsset(safetyGrillsSvg);
     // Reveal one heavy [SvgPicture] per frame after initial layout so we never
     // parse the same multi-hundred-path SVG twice on one UI-thread slice.
     WidgetsBinding.instance.addPostFrameCallback((_) {

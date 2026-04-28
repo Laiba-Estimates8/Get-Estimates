@@ -35,7 +35,7 @@ class HomeOwnerCategoryMap {
     id: 'doors_gate',
     label: 'Doors & Gate',
     svgAsset: 'assets/images/home_owner_doors_gate_category_icon.svg',
-    pngAsset: null,
+    pngAsset: 'assets/images/home_owner_doors_gate_category_icon@3x.png',
     preserveSvgColors: true,
     tabIconScale: 1.22,
   );
@@ -43,30 +43,35 @@ class HomeOwnerCategoryMap {
     id: 'windows',
     label: 'Windows',
     svgAsset: 'assets/images/home_owner_windows_icon.svg',
+    pngAsset: 'assets/images/home_owner_windows_icon@3x.png',
     preserveSvgColors: true,
   );
   static const safetyGrillsMain = HomeOwnerCategoryItem(
     id: 'safety_grills',
     label: 'Railings & Grills',
     svgAsset: 'assets/images/home_owner_safety_grills_icon.svg',
+    pngAsset: 'assets/images/home_owner_safety_grills_icon@3x.png',
     preserveSvgColors: true,
   );
   static const wardrobePanelsMain = HomeOwnerCategoryItem(
     id: 'wardrobe_panels',
     label: 'Wardrobe & Panels',
     svgAsset: 'assets/images/home_owner_wardrobes_panels_icon.svg',
+    pngAsset: 'assets/images/home_owner_wardrobes_panels_icon@3x.png',
     preserveSvgColors: true,
   );
   static const spaceDesignerMain = HomeOwnerCategoryItem(
     id: 'space_designer',
     label: 'Space Designer',
     svgAsset: 'assets/images/home_owner_space_designer_icon.svg',
+    pngAsset: 'assets/images/home_owner_space_designer_icon@3x.png',
     preserveSvgColors: true,
   );
   static const ceilingsMain = HomeOwnerCategoryItem(
     id: 'ceilings',
     label: 'Ceilings',
     svgAsset: 'assets/images/home_owner_ceilings_icon.svg',
+    pngAsset: 'assets/images/home_owner_ceilings_icon@3x.png',
     preserveSvgColors: true,
     // New asset fills the viewBox more than Space Designer; scale down to match visual weight.
     tabIconScale: 0.92,
@@ -209,7 +214,7 @@ class HomeOwnerCategoryMap {
   static const aluminumPanel = HomeOwnerCategoryItem(
     id: 'aluminum_panel',
     label: 'Aluminum Panel',
-    svgAsset: 'assets/images/home_owner_wardrobes_panels_icon.svg',
+    svgAsset: 'assets/images/home_owner_aluminium_panel_icon.svg',
     flowKind: 'aluminumPanel',
     flowLabel: 'Aluminum Panel',
     preserveSvgColors: true,

@@ -31,6 +31,7 @@ const _kEmbedAssetKeys = <String>{
   'assets/images/home_owner_doors_gate_category_icon.svg',
   'assets/images/home_owner_windows_icon.svg',
   'assets/images/home_owner_safety_grills_icon.svg',
+  'assets/images/home_owner_safety_grills_tile_icon.svg',
   'assets/images/home_owner_wardrobes_panels_icon.svg',
   'assets/images/home_owner_space_designer_icon.svg',
   'assets/images/home_owner_ceilings_icon.svg',

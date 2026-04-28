@@ -97,8 +97,29 @@ class _FabricatorCategoryCard extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
 
+  String? _bucketATintedPngAsset(String svgAsset) {
+    const names = <String>{
+      'home_owner_doors_gate_category_icon.svg',
+      'home_owner_windows_icon.svg',
+      'home_owner_safety_grills_icon.svg',
+      'home_owner_wardrobes_panels_icon.svg',
+      'home_owner_space_designer_icon.svg',
+      'home_owner_ceilings_icon.svg',
+    };
+    final slash = svgAsset.lastIndexOf('/');
+    final file = slash >= 0 ? svgAsset.substring(slash + 1) : svgAsset;
+    if (!names.contains(file)) return null;
+    final suffix = selected ? '_tinted_white@3x.png' : '_tinted_161a1d@3x.png';
+    return svgAsset.replaceFirst('.svg', suffix);
+  }
+
   @override
   Widget build(BuildContext context) {
+    final iconSide = data.sr(40).clamp(34.0, 42.0);
+    final iconPx = (iconSide * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(64, 768);
+    final tintedPngAsset = _bucketATintedPngAsset(item.svgAsset);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(data.sr(8)),
@@ -117,38 +138,41 @@ class _FabricatorCategoryCard extends StatelessWidget {
             SizedBox(
               height: data.sy(44).clamp(40.0, 48.0),
               child: Center(
-                child: SizedBox(
-                  width: data.sr(40).clamp(34.0, 42.0),
-                  height: data.sr(40).clamp(34.0, 42.0),
-                  child: item.pngAsset != null
-                      ? Image.asset(
-                          item.pngAsset!,
-                          fit: BoxFit.contain,
-                          color: selected
-                              ? Colors.white
-                              : const Color(0xFF161A1D),
-                          colorBlendMode: BlendMode.srcIn,
-                          errorBuilder: (context, error, stackTrace) {
-                            return EmbeddedSvgPicture.asset(
-                              item.svgAsset,
-                              fit: BoxFit.contain,
-                              colorFilter: ColorFilter.mode(
-                                selected
-                                    ? Colors.white
-                                    : const Color(0xFF161A1D),
-                                BlendMode.srcIn,
-                              ),
-                            );
-                          },
-                        )
-                      : EmbeddedSvgPicture.asset(
-                          item.svgAsset,
-                          fit: BoxFit.contain,
-                          colorFilter: ColorFilter.mode(
-                            selected ? Colors.white : const Color(0xFF161A1D),
-                            BlendMode.srcIn,
+                child: RepaintBoundary(
+                  child: SizedBox(
+                    width: iconSide,
+                    height: iconSide,
+                    child: tintedPngAsset != null
+                        ? Image.asset(
+                            tintedPngAsset,
+                            fit: BoxFit.contain,
+                            filterQuality: FilterQuality.low,
+                            cacheWidth: iconPx,
+                            cacheHeight: iconPx,
+                            color: null,
+                            colorBlendMode: null,
+                            errorBuilder: (context, error, stackTrace) {
+                              return EmbeddedSvgPicture.asset(
+                                item.svgAsset,
+                                fit: BoxFit.contain,
+                                colorFilter: ColorFilter.mode(
+                                  selected
+                                      ? Colors.white
+                                      : const Color(0xFF161A1D),
+                                  BlendMode.srcIn,
+                                ),
+                              );
+                            },
+                          )
+                        : EmbeddedSvgPicture.asset(
+                            item.svgAsset,
+                            fit: BoxFit.contain,
+                            colorFilter: ColorFilter.mode(
+                              selected ? Colors.white : const Color(0xFF161A1D),
+                              BlendMode.srcIn,
+                            ),
                           ),
-                        ),
+                  ),
                 ),
               ),
             ),

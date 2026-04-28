@@ -23,31 +23,61 @@ class _HomeOwnerLetsCalculatePageState
     _NeedEstimateItem(
       label: 'Doors & Gate',
       svgAsset: 'assets/images/home_owner_doors_gate_category_icon.svg',
+      pngAsset: 'assets/images/home_owner_doors_gate_category_icon@3x.png',
+      pngAssetTintedWhite:
+          'assets/images/home_owner_doors_gate_category_icon_tinted_white@3x.png',
+      pngAssetTintedBlack:
+          'assets/images/home_owner_doors_gate_category_icon_tinted_black@3x.png',
       preserveSvgColors: true,
     ),
     _NeedEstimateItem(
       label: 'Windows',
       svgAsset: 'assets/images/home_owner_windows_icon.svg',
+      pngAsset: 'assets/images/home_owner_windows_icon@3x.png',
+      pngAssetTintedWhite:
+          'assets/images/home_owner_windows_icon_tinted_white@3x.png',
+      pngAssetTintedBlack:
+          'assets/images/home_owner_windows_icon_tinted_black@3x.png',
       preserveSvgColors: true,
     ),
     _NeedEstimateItem(
       label: 'Railings & Grills',
       svgAsset: 'assets/images/home_owner_safety_grills_icon.svg',
+      pngAsset: 'assets/images/home_owner_safety_grills_icon@3x.png',
+      pngAssetTintedWhite:
+          'assets/images/home_owner_safety_grills_icon_tinted_white@3x.png',
+      pngAssetTintedBlack:
+          'assets/images/home_owner_safety_grills_icon_tinted_black@3x.png',
       preserveSvgColors: true,
     ),
     _NeedEstimateItem(
       label: 'Wardrobes & Panels',
       svgAsset: 'assets/images/home_owner_wardrobes_panels_icon.svg',
+      pngAsset: 'assets/images/home_owner_wardrobes_panels_icon@3x.png',
+      pngAssetTintedWhite:
+          'assets/images/home_owner_wardrobes_panels_icon_tinted_white@3x.png',
+      pngAssetTintedBlack:
+          'assets/images/home_owner_wardrobes_panels_icon_tinted_black@3x.png',
       preserveSvgColors: true,
     ),
     _NeedEstimateItem(
       label: 'Space Designer',
       svgAsset: 'assets/images/home_owner_space_designer_icon.svg',
+      pngAsset: 'assets/images/home_owner_space_designer_icon@3x.png',
+      pngAssetTintedWhite:
+          'assets/images/home_owner_space_designer_icon_tinted_white@3x.png',
+      pngAssetTintedBlack:
+          'assets/images/home_owner_space_designer_icon_tinted_black@3x.png',
       preserveSvgColors: true,
     ),
     _NeedEstimateItem(
       label: 'Ceilings',
       svgAsset: 'assets/images/home_owner_ceilings_icon.svg',
+      pngAsset: 'assets/images/home_owner_ceilings_icon@3x.png',
+      pngAssetTintedWhite:
+          'assets/images/home_owner_ceilings_icon_tinted_white@3x.png',
+      pngAssetTintedBlack:
+          'assets/images/home_owner_ceilings_icon_tinted_black@3x.png',
       preserveSvgColors: true,
     ),
   ];
@@ -139,6 +169,13 @@ class _NeedEstimateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final iconSide = data.sr(48).clamp(42.0, 48.0);
+    final iconPx = (iconSide * MediaQuery.devicePixelRatioOf(context))
+        .round()
+        .clamp(64, 768);
+    final pngAsset = item.preserveSvgColors
+        ? item.pngAsset
+        : (selected ? item.pngAssetTintedWhite : item.pngAssetTintedBlack);
     return Align(
       child: SizedBox(
         width: data.sx(269).clamp(240.0, 269.0),
@@ -167,25 +204,48 @@ class _NeedEstimateCard extends StatelessWidget {
                   height: data.sy(56).clamp(52.0, 56.0),
                   child: Center(
                     child: SizedBox(
-                      width: data.sr(48).clamp(42.0, 48.0),
-                      height: data.sr(48).clamp(42.0, 48.0),
-                      child: item.preserveSvgColors
-                          ? EmbeddedSvgPicture.asset(
-                              item.svgAsset,
-                              width: data.sr(48).clamp(42.0, 48.0),
-                              height: data.sr(48).clamp(42.0, 48.0),
-                              fit: BoxFit.contain,
-                            )
-                          : EmbeddedSvgPicture.asset(
-                              item.svgAsset,
-                              width: data.sr(48).clamp(42.0, 48.0),
-                              height: data.sr(48).clamp(42.0, 48.0),
-                              fit: BoxFit.contain,
-                              colorFilter: ColorFilter.mode(
-                                selected ? Colors.white : Colors.black,
-                                BlendMode.srcIn,
+                      width: iconSide,
+                      height: iconSide,
+                      child: RepaintBoundary(
+                        child: pngAsset != null
+                            ? Image.asset(
+                                pngAsset,
+                                fit: BoxFit.contain,
+                                filterQuality: FilterQuality.low,
+                                cacheWidth: iconPx,
+                                cacheHeight: iconPx,
+                                color: null,
+                                colorBlendMode: null,
+                                errorBuilder: (context, error, stackTrace) {
+                                  return EmbeddedSvgPicture.asset(
+                                    item.svgAsset,
+                                    width: iconSide,
+                                    height: iconSide,
+                                    fit: BoxFit.contain,
+                                    colorFilter: item.preserveSvgColors
+                                        ? null
+                                        : ColorFilter.mode(
+                                            selected
+                                                ? Colors.white
+                                                : Colors.black,
+                                            BlendMode.srcIn,
+                                          ),
+                                  );
+                                },
+                              )
+                            : EmbeddedSvgPicture.asset(
+                                item.svgAsset,
+                                width: iconSide,
+                                height: iconSide,
+                                fit: BoxFit.contain,
+                                colorFilter: item.preserveSvgColors
+                                    ? null
+                                    : ColorFilter.mode(
+                                        selected ? Colors.white : Colors.black,
+                                        BlendMode.srcIn,
+                                      ),
                               ),
-                            ),
+                      ),
                     ),
                   ),
                 ),
@@ -214,10 +274,16 @@ class _NeedEstimateItem {
   const _NeedEstimateItem({
     required this.label,
     required this.svgAsset,
+    this.pngAsset,
+    this.pngAssetTintedWhite,
+    this.pngAssetTintedBlack,
     this.preserveSvgColors = false,
   });
 
   final String label;
   final String svgAsset;
+  final String? pngAsset;
+  final String? pngAssetTintedWhite;
+  final String? pngAssetTintedBlack;
   final bool preserveSvgColors;
 }

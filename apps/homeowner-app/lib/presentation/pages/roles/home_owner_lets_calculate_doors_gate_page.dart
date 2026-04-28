@@ -29,7 +29,7 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
 
   /// Main Gate / Room Door artwork sits in a smaller region of the 1080×1080 viewBox than Entrance Door; scale up for visual balance.
   static const double _mainGateIconScale = 1.3;
-  static const double _roomDoorIconScale = 1.24;
+  static const double _roomDoorIconScale = 0.92;
 
   @override
   void initState() {
@@ -109,9 +109,7 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
                           backgroundAnimation: _bgMotion,
                           tileIndex: i,
                           selected: i == _selectedIndex,
-                          // Entrance Door artwork reads slightly off-center; nudge 10px left.
-                          iconOffset:
-                              i == 1 ? const Offset(-10, 0) : Offset.zero,
+                          iconOffset: Offset.zero,
                           iconScale: i == 0
                               ? _mainGateIconScale
                               : (i == 2 ? _roomDoorIconScale : 1.0),
