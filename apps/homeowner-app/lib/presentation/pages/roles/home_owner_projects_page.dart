@@ -47,98 +47,98 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
           child: Stack(
             fit: StackFit.expand,
             clipBehavior: Clip.none,
-            children: [
+          children: [
               Positioned.fill(
                 child: Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    data.sx(16),
-                    data.sy(59),
-                    data.sx(16),
+              padding: EdgeInsets.fromLTRB(
+                data.sx(16),
+                data.sy(59),
+                data.sx(16),
                     0,
-                  ),
-                  child: Column(
-                    children: [
-                      _buildTopBar(context, data),
-                      SizedBox(height: data.sy(18)),
-                      Container(
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFE8E8E8),
-                          borderRadius: BorderRadius.circular(data.sr(14)),
-                        ),
-                        padding: EdgeInsets.all(data.sr(3)),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: Container(
-                                height: data.sy(42).clamp(38.0, 44.0),
-                                decoration: BoxDecoration(
-                                  gradient: _showClosedProjects
-                                      ? null
-                                      : AppColors.primaryGrGradient,
+              ),
+              child: Column(
+                children: [
+                  _buildTopBar(context, data),
+                  SizedBox(height: data.sy(18)),
+                  Container(
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFE8E8E8),
+                      borderRadius: BorderRadius.circular(data.sr(14)),
+                    ),
+                    padding: EdgeInsets.all(data.sr(3)),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Container(
+                            height: data.sy(42).clamp(38.0, 44.0),
+                            decoration: BoxDecoration(
+                              gradient: _showClosedProjects
+                                  ? null
+                                  : AppColors.primaryGrGradient,
                                   borderRadius: BorderRadius.circular(
                                     data.sr(12),
                                   ),
-                                ),
-                                child: InkWell(
+                            ),
+                            child: InkWell(
                                   borderRadius: BorderRadius.circular(
                                     data.sr(12),
                                   ),
                                   onTap: () => setState(
                                     () => _showClosedProjects = false,
                                   ),
-                                  child: Center(
-                                    child: Text(
-                                      'Open Projects',
-                                      style: TextStyle(
-                                        color: _showClosedProjects
-                                            ? const Color(0xFF0A0A0A)
-                                            : Colors.white,
-                                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
+                              child: Center(
+                                child: Text(
+                                  'Open Projects',
+                                  style: TextStyle(
+                                    color: _showClosedProjects
+                                        ? const Color(0xFF0A0A0A)
+                                        : Colors.white,
+                                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ),
                             ),
-                            Expanded(
-                              child: Container(
-                                height: data.sy(42).clamp(38.0, 44.0),
-                                decoration: BoxDecoration(
-                                  gradient: _showClosedProjects
-                                      ? AppColors.primaryGrGradient
-                                      : null,
+                          ),
+                        ),
+                        Expanded(
+                          child: Container(
+                            height: data.sy(42).clamp(38.0, 44.0),
+                            decoration: BoxDecoration(
+                              gradient: _showClosedProjects
+                                  ? AppColors.primaryGrGradient
+                                  : null,
                                   borderRadius: BorderRadius.circular(
                                     data.sr(12),
                                   ),
-                                ),
-                                child: InkWell(
+                            ),
+                            child: InkWell(
                                   borderRadius: BorderRadius.circular(
                                     data.sr(12),
                                   ),
                                   onTap: () => setState(
                                     () => _showClosedProjects = true,
                                   ),
-                                  child: Center(
-                                    child: Text(
-                                      'Close Projects',
-                                      style: TextStyle(
-                                        color: _showClosedProjects
-                                            ? Colors.white
-                                            : const Color(0xFF0A0A0A),
-                                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                                        fontWeight: FontWeight.w500,
-                                      ),
-                                    ),
+                              child: Center(
+                                child: Text(
+                                  'Close Projects',
+                                  style: TextStyle(
+                                    color: _showClosedProjects
+                                        ? Colors.white
+                                        : const Color(0xFF0A0A0A),
+                                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                                    fontWeight: FontWeight.w500,
                                   ),
                                 ),
                               ),
                             ),
-                          ],
+                          ),
                         ),
-                      ),
-                      SizedBox(height: data.sy(12)),
-                      Expanded(
+                      ],
+                    ),
+                  ),
+                  SizedBox(height: data.sy(12)),
+                  Expanded(
                         child: StreamBuilder<User?>(
                           stream: FirebaseAuth.instance.authStateChanges(),
                           builder: (context, authSnap) {
@@ -356,7 +356,7 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                                 }
                                 return ListView.separated(
                                   clipBehavior: Clip.hardEdge,
-                                  physics: const ClampingScrollPhysics(),
+                      physics: const ClampingScrollPhysics(),
                                   padding: EdgeInsets.only(
                                     bottom:
                                         data.homeOwnerShellNavOverlayHeight(
@@ -367,9 +367,9 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                                   itemCount: visible.length,
                                   separatorBuilder: (_, _) =>
                                       SizedBox(height: data.sy(14)),
-                                  itemBuilder: (context, index) {
+                      itemBuilder: (context, index) {
                                     return HomeOwnerBidProjectSummaryCard(
-                                      data: data,
+                          data: data,
                                       doc: visible[index],
                                       showClosedTab: _showClosedProjects,
                                       budgetFormatter: _pkrFmt,
@@ -377,13 +377,13 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                                   },
                                 );
                               },
-                            );
-                          },
-                        ),
-                      ),
-                    ],
+                        );
+                      },
+                    ),
                   ),
-                ),
+                ],
+              ),
+            ),
               ),
             ],
           ),

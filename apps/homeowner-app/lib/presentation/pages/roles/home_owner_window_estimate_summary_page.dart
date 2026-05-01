@@ -133,8 +133,8 @@ class _HomeOwnerWindowEstimateSummaryPageState
     }
     final previewAsset = widget.previewImageAsset ?? _fallbackPreviewAsset;
     if (!previewAsset.startsWith('http')) {
-      precacheImage(AssetImage(previewAsset), context);
-    }
+    precacheImage(AssetImage(previewAsset), context);
+  }
   }
 
   @override
@@ -153,24 +153,24 @@ class _HomeOwnerWindowEstimateSummaryPageState
             // collapse to 0px on some devices.
             Positioned.fill(
               child: SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  data.sx(16),
-                  data.sy(59),
-                  data.sx(16),
+              padding: EdgeInsets.fromLTRB(
+                data.sx(16),
+                data.sy(59),
+                data.sx(16),
                   data.homeOwnerShellNavOverlayHeight(context),
-                ),
-                child: Column(
-                  children: [
-                    _buildTopBar(data),
+              ),
+              child: Column(
+                children: [
+                  _buildTopBar(data),
                     SizedBox(height: data.sy(24)),
-                    _buildWindowTabs(data),
-                    SizedBox(height: data.sy(16)),
-                    _buildPreviewCard(data),
-                    SizedBox(height: data.sy(16)),
-                    _buildEstimatedPriceCard(data),
-                    SizedBox(height: data.sy(16)),
-                    _buildBottomActions(data),
-                  ],
+                  _buildWindowTabs(data),
+                  SizedBox(height: data.sy(16)),
+                  _buildPreviewCard(data),
+                  SizedBox(height: data.sy(16)),
+                  _buildEstimatedPriceCard(data),
+                  SizedBox(height: data.sy(16)),
+                  _buildBottomActions(data),
+                ],
                 ),
               ),
             ),
@@ -286,48 +286,48 @@ class _HomeOwnerWindowEstimateSummaryPageState
         clipBehavior: Clip.none,
         children: [
           InkWell(
-            onTap: () => _onWindowTabTap(index),
+        onTap: () => _onWindowTabTap(index),
             borderRadius: BorderRadius.circular(r),
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: selected ? AppColors.primaryGrGradient : null,
-                color: selected ? null : Colors.white.withValues(alpha: 0.72),
+        child: Container(
+          decoration: BoxDecoration(
+            gradient: selected ? AppColors.primaryGrGradient : null,
+            color: selected ? null : Colors.white.withValues(alpha: 0.72),
                 borderRadius: BorderRadius.circular(r),
-                border: Border.all(
-                  color: selected
-                      ? Colors.transparent
-                      : Colors.white.withValues(alpha: 0.6),
-                ),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x12000000),
-                    blurRadius: 4,
-                    offset: Offset(0, 2),
-                  ),
-                ],
+            border: Border.all(
+              color: selected
+                  ? Colors.transparent
+                  : Colors.white.withValues(alpha: 0.6),
+            ),
+            boxShadow: const [
+              BoxShadow(
+                color: Color(0x12000000),
+                blurRadius: 4,
+                offset: Offset(0, 2),
               ),
-              child: Center(
-                child: Padding(
+            ],
+          ),
+          child: Center(
+            child: Padding(
                   padding: EdgeInsets.fromLTRB(
                     data.sx(6),
                     canRemove ? data.sy(8) : data.sy(6),
                     data.sx(6),
                     data.sy(6),
                   ),
-                  child: Text(
-                    label,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: selected ? Colors.white : const Color(0xFF4A5565),
-                      fontSize: data.sp(12).clamp(11.0, 12.0),
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
+              child: Text(
+                label,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: selected ? Colors.white : const Color(0xFF4A5565),
+                  fontSize: data.sp(12).clamp(11.0, 12.0),
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
+          ),
+        ),
           ),
           if (canRemove)
             Positioned(
@@ -675,18 +675,18 @@ class _HomeOwnerWindowEstimateSummaryPageState
         if (!w.isFinite || w <= 0) {
           return const SizedBox.shrink();
         }
-        return Container(
-          width: double.infinity,
+    return Container(
+      width: double.infinity,
           height: w,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(data.sr(25)),
-            border: Border.all(color: const Color(0xFF4C8F70)),
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(data.sr(25)),
+        border: Border.all(color: const Color(0xFF4C8F70)),
             boxShadow: AppColors.summaryPreviewCardShadow,
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
             fit: StackFit.expand,
-            children: [
+        children: [
               HomeOwnerSummaryProductImagePreview(
                 data: data,
                 imageUris: _summaryCardPreviewUris(),
@@ -699,10 +699,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
                 top: data.sy(14),
                 right: data.sx(16),
                 child: Text(
-                  selectedWindowName,
+            selectedWindowName,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
+            style: TextStyle(
                     color: Colors.white,
                     fontSize: data.sp(16).clamp(14.0, 18.0),
                     fontWeight: FontWeight.w600,
@@ -714,11 +714,11 @@ class _HomeOwnerWindowEstimateSummaryPageState
                         color: Color(0xB0000000),
                       ),
                     ],
-                  ),
-                ),
               ),
-            ],
+            ),
           ),
+        ],
+      ),
         );
       },
     );
@@ -752,24 +752,24 @@ class _HomeOwnerWindowEstimateSummaryPageState
               ),
               const Spacer(),
               Container(
-                padding: EdgeInsets.symmetric(
+                    padding: EdgeInsets.symmetric(
                   horizontal: data.sx(24),
                   vertical: data.sy(8),
-                ),
-                decoration: BoxDecoration(
+                    ),
+                    decoration: BoxDecoration(
                   color: AppColors.windowEstimateEstimatedPill,
                   borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  'Estimated',
+                    ),
+                    child: Text(
+                      'Estimated',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: Colors.white,
+                      style: TextStyle(
+                        color: Colors.white,
                     fontSize: data.sp(12).clamp(10.0, 12.0),
-                    fontWeight: FontWeight.w500,
+                        fontWeight: FontWeight.w500,
                     height: 1.0,
-                  ),
-                ),
+                      ),
+                    ),
               ),
             ],
           ),
@@ -807,7 +807,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
                     ],
                   ),
                   if (extraRows.isNotEmpty) ...[
-                    SizedBox(height: data.sy(10)),
+          SizedBox(height: data.sy(10)),
                     AnimatedSize(
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeInOut,
@@ -827,7 +827,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
                                 ),
                               ),
                             ],
-                            SizedBox(height: data.sy(10)),
+          SizedBox(height: data.sy(10)),
                           ],
                           Center(
                             child: InkWell(
@@ -1025,8 +1025,8 @@ class _HomeOwnerWindowEstimateSummaryPageState
         ),
         SizedBox(height: data.sy(10)),
         Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
             Expanded(
               child: _specItem(
                 data,
@@ -1041,26 +1041,26 @@ class _HomeOwnerWindowEstimateSummaryPageState
 
     final n = _windowNames.length;
     final children = <Widget>[
-      Text(
-        'Final Specifications',
-        style: TextStyle(
-          color: Colors.white,
-          fontSize: data.sp(16).clamp(14.0, 16.0),
-          fontWeight: FontWeight.w600,
-        ),
-      ),
-      SizedBox(height: data.sy(12)),
+          Text(
+            'Final Specifications',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: data.sp(16).clamp(14.0, 16.0),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          SizedBox(height: data.sy(12)),
       Container(height: 1, color: Colors.white.withValues(alpha: 0.45)),
       SizedBox(height: data.sy(10)),
-      infoRow(
-        'Dimensions',
+          infoRow(
+            'Dimensions',
         _totalDimensionsLabelForAllWindows(),
-        'Material',
-        widget.materialType,
-      ),
-      SizedBox(height: data.sy(10)),
-      Container(height: 1, color: Colors.white.withValues(alpha: 0.45)),
-      SizedBox(height: data.sy(10)),
+            'Material',
+            widget.materialType,
+          ),
+          SizedBox(height: data.sy(10)),
+          Container(height: 1, color: Colors.white.withValues(alpha: 0.45)),
+          SizedBox(height: data.sy(10)),
     ];
 
     for (var i = 0; i < n; i++) {

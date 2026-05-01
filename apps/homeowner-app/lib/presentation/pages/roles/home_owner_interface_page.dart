@@ -12,6 +12,7 @@ import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/home_owner/saved_estimate_navigation.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
+import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
@@ -46,7 +47,13 @@ List<String> _sortSavedEstimateDocIdsByUpdatedAt(
   return [for (final i in order) ids[i]];
 }
 
-/// Same total height as [_EstimatorCard] (carousel + gap + gallery button + padding below).
+/// When `false`, the hero promo pill + badge ([_HeroNavSizedBox]) are not built.
+const bool _kShowHeroPromoBanner = false;
+
+/// Space below the Inspiration Gallery button before the white tray’s bottom edge.
+const double _kEstimatorCardBottomGapPx = 10.0;
+
+/// Same total height as [_EstimatorCard] (carousel + gap + gallery button + bottom gap).
 /// Used to reserve space while the heavy body is deferred to after the route transition.
 double _homeEstimatorSectionHeight(ResponsivePageData data, bool isTablet) {
   final carouselH = isTablet
@@ -54,8 +61,7 @@ double _homeEstimatorSectionHeight(ResponsivePageData data, bool isTablet) {
       : (data.width * 0.62).clamp(232.0, 300.0);
   final gapBelowCarousel = data.sy(12);
   final buttonH = data.sy(40).clamp(36.0, 44.0);
-  final paddingBelowGalleryButton = data.sy(16).clamp(12.0, 22.0);
-  return carouselH + gapBelowCarousel + buttonH + paddingBelowGalleryButton;
+  return carouselH + gapBelowCarousel + buttonH + _kEstimatorCardBottomGapPx;
 }
 
 /// Display title for the saved-estimate list (computed once per document, not in the tile [build]).
@@ -160,7 +166,8 @@ class HomeOwnerInterfacePage extends StatelessWidget {
               ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
               : data.sx(32).clamp(20.0, 32.0).toDouble();
           final expandedHeight = data.sy(286).clamp(252.0, 298.0);
-          final collapsedHeight = data.sy(180).clamp(160.0, 200.0);
+          // Shorter collapsed hero so scrolling can bring the white tray closer to hero copy.
+          final collapsedHeight = data.sy(148).clamp(128.0, 168.0);
 
           return Stack(
             children: [
@@ -563,11 +570,16 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
 
     final estH = _homeEstimatorSectionHeight(data, widget.isTablet);
     // Nudge the white block up 1px (device) so a gap doesn’t show the shell color under the hero.
-    final heroToBodyHairline =
-        (2.0 / MediaQuery.devicePixelRatioOf(context)).ceilToDouble();
+    final heroToBodyHairline = (2.0 / MediaQuery.devicePixelRatioOf(context))
+        .ceilToDouble();
+    // Small overlap only — larger values pull the grid under the pinned hero and
+    // crop the first row of category icons.
+    final trayOverlapUp = data.sy(16).clamp(10.0, 26.0);
+    final trayBottomRadius = data.sr(20).clamp(14.0, 24.0);
     return CustomScrollView(
       controller: _mainScrollController,
       physics: const ClampingScrollPhysics(),
+      clipBehavior: Clip.none,
       cacheExtent: 500,
       slivers: [
         SliverPersistentHeader(
@@ -583,71 +595,78 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
         ),
         SliverToBoxAdapter(
           child: Transform.translate(
-            offset: Offset(0, -heroToBodyHairline),
+            offset: Offset(0, -(heroToBodyHairline + trayOverlapUp)),
             child: RepaintBoundary(
               child: Container(
                 decoration: BoxDecoration(
                   color: Colors.white,
                   borderRadius: BorderRadius.only(
-                    bottomLeft: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
-                    bottomRight: Radius.circular(data.sr(20).clamp(14.0, 24.0)),
+                    bottomLeft: Radius.circular(trayBottomRadius),
+                    bottomRight: Radius.circular(trayBottomRadius),
                   ),
                 ),
-                clipBehavior: Clip.hardEdge,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        data.sx(10).clamp(8.0, 14.0),
-                        data.sy(8),
-                        data.sx(10).clamp(8.0, 14.0),
-                        0,
-                      ),
-                      child: ScrollBitmapCache(
-                        isScrolling: _homeListIsScrolling,
-                        child: _QuickTabs(
-                          data: data,
-                          onChanged: (index) async {
-                            if (index != null) {
-                              await _navigateHomeQuickTab(context, index);
-                            }
-                          },
+                clipBehavior: Clip.none,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.only(
+                    bottomLeft: Radius.circular(trayBottomRadius),
+                    bottomRight: Radius.circular(trayBottomRadius),
+                  ),
+                  clipBehavior: Clip.hardEdge,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          data.sx(10).clamp(8.0, 14.0),
+                          data.sy(22).clamp(16.0, 30.0),
+                          data.sx(10).clamp(8.0, 14.0),
+                          0,
+                        ),
+                        child: ScrollBitmapCache(
+                          isScrolling: _homeListIsScrolling,
+                          child: _QuickTabs(
+                            data: data,
+                            onChanged: (index) async {
+                              if (index != null) {
+                                await _navigateHomeQuickTab(context, index);
+                              }
+                            },
+                          ),
                         ),
                       ),
-                    ),
-                    Padding(
-                      padding: EdgeInsets.only(top: data.sy(26)),
-                      child: RepaintBoundary(
-                        child: AnimatedSwitcher(
-                          duration: _heavyFadeDuration,
-                          switchInCurve: Curves.easeOut,
-                          switchOutCurve: Curves.easeIn,
-                          child: _heavyBodyMounted
-                              ? KeyedSubtree(
-                                  key: const ValueKey<Object>(
-                                    'estimator_loaded',
+                      Padding(
+                        padding: EdgeInsets.only(top: data.sy(26)),
+                        child: RepaintBoundary(
+                          child: AnimatedSwitcher(
+                            duration: _heavyFadeDuration,
+                            switchInCurve: Curves.easeOut,
+                            switchOutCurve: Curves.easeIn,
+                            child: _heavyBodyMounted
+                                ? KeyedSubtree(
+                                    key: const ValueKey<Object>(
+                                      'estimator_loaded',
+                                    ),
+                                    child: _EstimatorCard(
+                                      data: data,
+                                      isTablet: widget.isTablet,
+                                      galleryButtonHorizontalPadding: hPad,
+                                      homeListIsScrolling: _homeListIsScrolling,
+                                    ),
+                                  )
+                                : SizedBox(
+                                    key: const ValueKey<Object>(
+                                      'estimator_placeholder',
+                                    ),
+                                    height: estH,
+                                    child: const ColoredBox(
+                                      color: Colors.white,
+                                    ),
                                   ),
-                                  child: _EstimatorCard(
-                                    data: data,
-                                    isTablet: widget.isTablet,
-                                    galleryButtonHorizontalPadding: hPad,
-                                    homeListIsScrolling: _homeListIsScrolling,
-                                  ),
-                                )
-                              : SizedBox(
-                                  key: const ValueKey<Object>(
-                                    'estimator_placeholder',
-                                  ),
-                                  height: estH,
-                                  child: const ColoredBox(
-                                    color: Colors.white,
-                                  ),
-                                ),
+                          ),
                         ),
                       ),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
               ),
             ),
@@ -1296,6 +1315,8 @@ class _HeaderDelegate extends SliverPersistentHeaderDelegate {
                         topInset: topInset,
                         shrinkOffset: shrinkOffset,
                       ),
+                      if (_kShowHeroPromoBanner)
+                        _HeroNavSizedBox(data: data, topInset: topInset),
                     ],
                   ),
                 ),
@@ -1492,11 +1513,7 @@ class _HeroTopIconsWithScroll extends StatelessWidget {
     final topLeadGap = isIOS ? 10.0 : 8.0;
     final top = topInset + topLeadGap;
 
-    final iconScrollProgress = (shrinkOffset / 40.0).clamp(0.0, 1.0);
-    final alpha = 1.0 - iconScrollProgress;
-    if (alpha <= 0) {
-      return const SizedBox.shrink();
-    }
+    const alpha = 1.0;
 
     return Positioned(
       left: data.sx(21).clamp(14.0, 24.0),
@@ -1518,13 +1535,98 @@ class _HeroTopIconsWithScroll extends StatelessWidget {
               }
             },
           ),
-          const Spacer(),
+          SizedBox(width: data.sx(8).clamp(6.0, 12.0)),
+          Expanded(
+            child: _HeroHeaderSearchStrip(data: data, alpha: alpha),
+          ),
+          SizedBox(width: data.sx(8).clamp(6.0, 12.0)),
           _HeaderIcons(
             data: data,
             hasUnreadNotifications: hasUnreadNotifications,
             alpha: alpha,
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _HeroHeaderSearchStrip extends StatelessWidget {
+  const _HeroHeaderSearchStrip({
+    required this.data,
+    required this.alpha,
+  });
+
+  final ResponsivePageData data;
+  final double alpha;
+
+  @override
+  Widget build(BuildContext context) {
+    final h = data.sr(38).clamp(34.0, 42.0);
+    final r = data.sr(19).clamp(14.0, 22.0);
+    final shadowAlpha = _applyScrollAlpha(
+      const Color.fromRGBO(0, 0, 0, 0.35),
+      alpha,
+    );
+    final iconColor = _applyScrollAlpha(
+      const Color(0xFF5C5C5C),
+      alpha,
+    );
+    final hintStyle = TextStyle(
+      color: _applyScrollAlpha(const Color(0xFF7A7A7A), alpha),
+      fontSize: data.sp(13).clamp(12.0, 14.0),
+      fontWeight: FontWeight.w500,
+    );
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(r),
+        onTap: () {
+          Navigator.of(context).pushNamed(AppRouter.homeOwnerInspirationGallery);
+        },
+        child: Ink(
+          height: h,
+          decoration: BoxDecoration(
+            color: _applyScrollAlpha(
+              const Color.fromRGBO(255, 255, 255, 0.94),
+              alpha,
+            ),
+            borderRadius: BorderRadius.circular(r),
+            border: Border.all(
+              color: _applyScrollAlpha(
+                Colors.white.withValues(alpha: 0.65),
+                alpha,
+              ),
+              width: 1,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: shadowAlpha,
+                blurRadius: 8,
+                offset: const Offset(0, 3),
+              ),
+            ],
+          ),
+          padding: EdgeInsets.symmetric(horizontal: data.sx(10).clamp(8.0, 14.0)),
+          child: Row(
+            children: [
+              Icon(
+                Icons.search_rounded,
+                size: data.sr(20).clamp(18.0, 22.0),
+                color: iconColor,
+              ),
+              SizedBox(width: data.sx(6).clamp(4.0, 10.0)),
+              Expanded(
+                child: Text(
+                  'Search inspiration…',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: hintStyle,
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1556,10 +1658,7 @@ class _ProfileInitialChip extends StatelessWidget {
           width: chipSide,
           height: chipSide,
           alignment: Alignment.center,
-          decoration: BoxDecoration(
-            color: chipColor,
-            shape: BoxShape.circle,
-          ),
+          decoration: BoxDecoration(color: chipColor, shape: BoxShape.circle),
           child: Text(
             _initialsForProfileName(displayName),
             style: TextStyle(
@@ -1607,7 +1706,7 @@ class _HeroWelcomeWithScroll extends StatelessWidget {
     return Positioned(
       left: data.sx(21).clamp(14.0, 24.0),
       right: data.sx(32).clamp(20.0, 36.0),
-      top: topInset + data.sy(85).clamp(70.0, 95.0),
+      top: topInset + data.sy(74).clamp(60.0, 84.0) - 4.0,
       child: RepaintBoundary(
         child: FittedBox(
           fit: BoxFit.scaleDown,
@@ -1615,6 +1714,167 @@ class _HeroWelcomeWithScroll extends StatelessWidget {
           child: _HeroTypoSequence(
             style: textStyle,
             animateActive: textScrollProgress < 0.35,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HeroNavSizedBox extends StatelessWidget {
+  const _HeroNavSizedBox({required this.data, required this.topInset});
+
+  final ResponsivePageData data;
+  final double topInset;
+
+  static const _promoLine = 'Get starting Discount upto 25%';
+  static const _specialOfferAsset = 'assets/images/hero_magnific_special_offer.png';
+
+  /// Horizontal pill: blur reads through; tint stays subtle for transparency.
+  static BoxDecoration _heroPillGlassDecoration(BorderRadius borderRadius) {
+    return BoxDecoration(
+      borderRadius: borderRadius,
+      border: Border.all(color: Colors.white.withValues(alpha: 0.26), width: 1),
+      gradient: LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          Colors.white.withValues(alpha: 0.07),
+          Colors.white.withValues(alpha: 0.02),
+        ],
+      ),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.06),
+          blurRadius: 12,
+          offset: const Offset(0, 5),
+        ),
+      ],
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final navHeight = homeOwnerNavBarContentHeight(data.sy);
+    final horizontal = data.sx(20).clamp(16.0, 32.0);
+    final barRadius = data.sr(28).clamp(22.0, 34.0);
+    // Linked width/height square; 4px smaller than the computed glass tile.
+    final squareSideBase = (navHeight + data.sy(30).clamp(22.0, 42.0)).clamp(
+      navHeight + 20.0,
+      130.0,
+    );
+    final squareSide = (squareSideBase - 4).clamp(navHeight + 16.0, 126.0);
+    final squareGap = data.sx(8).clamp(4.0, 10.0);
+    final frostBorderRadius = BorderRadius.all(Radius.circular(barRadius));
+    final textPadLeft = data.sx(12).clamp(8.0, 16.0);
+    final textPadRight = squareSide + squareGap;
+    final promoFontSize = data.sp(21).clamp(17.0, 26.0);
+    final promoLineHeight = 1.15;
+    final pillVerticalPad = data.sy(4).clamp(2.0, 6.0);
+    final badgePastRight = data.sx(38).clamp(26.0, 58.0);
+    final badgePastBottom = data.sy(38).clamp(28.0, 58.0);
+
+    return Positioned(
+      left: horizontal,
+      right: horizontal,
+      top:
+          topInset +
+          data.sy(74).clamp(60.0, 84.0) +
+          data.sy(84).clamp(68.0, 104.0) -
+          data.sy(38).clamp(28.0, 52.0) -
+          (squareSide - navHeight),
+      child: RepaintBoundary(
+        child: SizedBox(
+          height: squareSide,
+          width: double.infinity,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: navHeight,
+                child: ClipRRect(
+                  borderRadius: frostBorderRadius,
+                  child: BackdropFilter(
+                    filter: ui.ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                    child: DecoratedBox(
+                      decoration: _heroPillGlassDecoration(frostBorderRadius),
+                      child: Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          textPadLeft,
+                          pillVerticalPad,
+                          textPadRight,
+                          pillVerticalPad,
+                        ),
+                        child: LayoutBuilder(
+                          builder: (context, constraints) {
+                            final textHeight = max(
+                              0.0,
+                              navHeight - pillVerticalPad * 2,
+                            );
+                            return SizedBox(
+                              height: textHeight,
+                              width: constraints.maxWidth,
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: FittedBox(
+                                  fit: BoxFit.scaleDown,
+                                  alignment: Alignment.centerLeft,
+                                  child: ConstrainedBox(
+                                    constraints: BoxConstraints(
+                                      maxWidth: constraints.maxWidth,
+                                    ),
+                                    child: Text(
+                                      _promoLine,
+                                      maxLines: 2,
+                                      softWrap: true,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w800,
+                                        fontSize: promoFontSize,
+                                        height: promoLineHeight,
+                                        shadows: const [
+                                          Shadow(
+                                            color: Color.fromRGBO(0, 0, 0, 0.55),
+                                            blurRadius: 10,
+                                            offset: Offset(0, 2),
+                                          ),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+              Positioned(
+                right: -badgePastRight,
+                bottom: -badgePastBottom,
+                width: squareSide,
+                height: squareSide,
+                child: Transform.scale(
+                  scale: 1.48,
+                  alignment: Alignment.bottomRight,
+                  filterQuality: FilterQuality.high,
+                  child: Image.asset(
+                    _specialOfferAsset,
+                    fit: BoxFit.contain,
+                    alignment: Alignment.bottomRight,
+                    gaplessPlayback: true,
+                    filterQuality: FilterQuality.high,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1631,10 +1891,7 @@ class _HeroWelcomeWithScroll extends StatelessWidget {
 ///
 /// Kept intentionally cheap: one controller + small text subtree rebuild.
 class _HeroTypoSequence extends StatefulWidget {
-  const _HeroTypoSequence({
-    required this.style,
-    required this.animateActive,
-  });
+  const _HeroTypoSequence({required this.style, required this.animateActive});
 
   final TextStyle style;
   final bool animateActive;
@@ -1709,12 +1966,7 @@ class _HeroTypoSequenceState extends State<_HeroTypoSequence>
   @override
   Widget build(BuildContext context) {
     if (!widget.animateActive) {
-      return Text(
-        _line3,
-        maxLines: 2,
-        softWrap: true,
-        style: widget.style,
-      );
+      return Text(_line3, maxLines: 2, softWrap: true, style: widget.style);
     }
     return AnimatedBuilder(
       animation: _controller,
@@ -1726,13 +1978,18 @@ class _HeroTypoSequenceState extends State<_HeroTypoSequence>
         final line2TypingEnd = welcomePauseEnd + (_line2Chars * _charStepMs);
         final line2PauseEnd = line2TypingEnd + _pauseMs;
         if (elapsedMs <= welcomePauseEnd) {
-          final visibleWelcome =
-              (elapsedMs / _charStepMs).ceil().clamp(0, _welcomeChars);
+          final visibleWelcome = (elapsedMs / _charStepMs).ceil().clamp(
+            0,
+            _welcomeChars,
+          );
           final typedWelcome = _takePrefix('Welcome ', visibleWelcome);
           final emojiVisible = visibleWelcome >= _welcomeChars;
           final waveProgress = elapsedMs <= welcomeTypingEnd
               ? 0.0
-              : ((elapsedMs - welcomeTypingEnd) / _welcomeWaveMs).clamp(0.0, 1.0);
+              : ((elapsedMs - welcomeTypingEnd) / _welcomeWaveMs).clamp(
+                  0.0,
+                  1.0,
+                );
           final waveTurns = 2.0;
           final waveAngle = emojiVisible
               ? (0.36 *
@@ -1763,8 +2020,10 @@ class _HeroTypoSequenceState extends State<_HeroTypoSequence>
             0,
             _line2Chars * _charStepMs,
           );
-          final visibleLine2 =
-              (line2Elapsed / _charStepMs).ceil().clamp(0, _line2Chars);
+          final visibleLine2 = (line2Elapsed / _charStepMs).ceil().clamp(
+            0,
+            _line2Chars,
+          );
           return Text(_takePrefix(_line2, visibleLine2), style: widget.style);
         }
 
@@ -1772,8 +2031,10 @@ class _HeroTypoSequenceState extends State<_HeroTypoSequence>
           0,
           _line3Chars * _charStepMs,
         );
-        final visibleLine3 =
-            (line3Elapsed / _charStepMs).ceil().clamp(0, _line3Chars);
+        final visibleLine3 = (line3Elapsed / _charStepMs).ceil().clamp(
+          0,
+          _line3Chars,
+        );
         return Text(
           _takePrefix(_line3, visibleLine3),
           maxLines: 2,
@@ -1794,20 +2055,28 @@ class _QuickTabs extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final tabGap = data.sx(8).clamp(6.0, 12.0);
-    final rowGap = data.sy(12).clamp(10.0, 16.0);
+    final tabGap = data.sx(6).clamp(4.0, 8.0);
+    final rowGap = data.sy(8).clamp(6.0, 10.0);
     final tabsData = HomeOwnerCategoryMap.mainCategories;
+    final extraRowTabs = <({HomeOwnerCategoryItem item, int index})>[
+      (item: tabsData[0], index: 0),
+      (item: tabsData[1], index: 1),
+      (item: tabsData[2], index: 2),
+    ];
 
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxW = constraints.maxWidth;
         final cellSide = (maxW - 2 * tabGap) / 3;
 
-        Widget chip(int index) {
-          final item = tabsData[index];
+        Widget chip(
+          HomeOwnerCategoryItem item, {
+          required int index,
+          String keySuffix = '',
+        }) {
           return Expanded(
             child: RepaintBoundary(
-              key: ValueKey<String>('quick_tab_${item.id}'),
+              key: ValueKey<String>('quick_tab_${item.id}$keySuffix'),
               child: AspectRatio(
                 aspectRatio: 1,
                 child: _TabChip(
@@ -1834,22 +2103,45 @@ class _QuickTabs extends StatelessWidget {
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                chip(0),
+                chip(tabsData[0], index: 0),
                 SizedBox(width: tabGap),
-                chip(1),
+                chip(tabsData[1], index: 1),
                 SizedBox(width: tabGap),
-                chip(2),
+                chip(tabsData[2], index: 2),
               ],
             ),
             SizedBox(height: rowGap),
             Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                chip(3),
+                chip(tabsData[3], index: 3),
                 SizedBox(width: tabGap),
-                chip(4),
+                chip(tabsData[4], index: 4),
                 SizedBox(width: tabGap),
-                chip(5),
+                chip(tabsData[5], index: 5),
+              ],
+            ),
+            SizedBox(height: rowGap),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                chip(
+                  extraRowTabs[0].item,
+                  index: extraRowTabs[0].index,
+                  keySuffix: '_extra_0',
+                ),
+                SizedBox(width: tabGap),
+                chip(
+                  extraRowTabs[1].item,
+                  index: extraRowTabs[1].index,
+                  keySuffix: '_extra_1',
+                ),
+                SizedBox(width: tabGap),
+                chip(
+                  extraRowTabs[2].item,
+                  index: extraRowTabs[2].index,
+                  keySuffix: '_extra_2',
+                ),
               ],
             ),
           ],
@@ -2024,12 +2316,12 @@ class _TabChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final dim = cellSide;
+    final dim = cellSide * 0.97;
     // Vertical budget slightly smaller than the tile so icon+gap+label never
     // exceed the inner box (border / rounding / subpixel layout ≈ 2px).
     final v = dim - 2;
     final radius = (dim * 0.14).clamp(12.0, 22.0);
-    final baseIconSide = (dim * 0.64).clamp(48.0, 96.0);
+    final baseIconSide = (dim * 0.56).clamp(42.0, 88.0);
     // Same icon slot for every tile so rows line up; must be >= largest tabIconScale.
     const maxTabIconScale = 1.22;
     final labelGap = (dim * 0.028).clamp(2.0, 5.0);
@@ -2042,7 +2334,7 @@ class _TabChip extends StatelessWidget {
     final labelSlotHeight = v - iconSlotSize - labelGap;
     final iconDrawSize = (baseIconSide * tabIconScale).clamp(48.0, 118.0);
     final iconInnerSize = min(iconDrawSize, iconSlotSize);
-    final fontSize = (dim * 0.118).clamp(10.0, 16.0);
+    final fontSize = (dim * 0.102).clamp(9.0, 14.0);
     final ceilingsPaintBoost = categoryId == 'ceilings'
         ? _kCeilingsTabIconPaintBoost
         : 1.0;
@@ -2119,73 +2411,75 @@ class _TabChip extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         borderRadius: BorderRadius.circular(radius),
-        child: Container(
-          width: dim,
-          height: dim,
-          decoration: BoxDecoration(
-            color: const Color(0xFFF0F5F3),
-            borderRadius: BorderRadius.circular(radius),
-            border: Border.all(color: const Color(0xFFE0E3E1)),
-            // Small blur: large shadows repaint expensively with the sliver.
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x12000000),
-                blurRadius: 3,
-                offset: Offset(0, 2),
-              ),
-            ],
-          ),
-          child: Align(
-            alignment: Alignment.topCenter,
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                SizedBox(
-                  width: dim,
-                  height: iconSlotSize,
-                  child: ClipRect(
-                    child: Center(
-                      child: ceilingsPaintBoost != 1.0
-                          ? Transform.scale(
-                              scale: ceilingsPaintBoost,
-                              alignment: Alignment.center,
-                              child: iconStack,
-                            )
-                          : iconStack,
+        child: Center(
+          child: Container(
+            width: dim,
+            height: dim,
+            decoration: BoxDecoration(
+              color: const Color(0xFFF0F5F3),
+              borderRadius: BorderRadius.circular(radius),
+              border: Border.all(color: const Color(0xFFE0E3E1)),
+              // Small blur: large shadows repaint expensively with the sliver.
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x12000000),
+                  blurRadius: 3,
+                  offset: Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Align(
+              alignment: Alignment.topCenter,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  SizedBox(
+                    width: dim,
+                    height: iconSlotSize,
+                    child: ClipRect(
+                      child: Center(
+                        child: ceilingsPaintBoost != 1.0
+                            ? Transform.scale(
+                                scale: ceilingsPaintBoost,
+                                alignment: Alignment.center,
+                                child: iconStack,
+                              )
+                            : iconStack,
+                      ),
                     ),
                   ),
-                ),
-                SizedBox(height: labelGap),
-                SizedBox(
-                  height: labelSlotHeight,
-                  width: dim,
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: dim * 0.03),
-                    child: ClipRect(
-                      child: Align(
-                        alignment: Alignment.center,
-                        child: Text(
-                          label,
-                          maxLines: 3,
-                          softWrap: true,
-                          textAlign: TextAlign.center,
-                          overflow: TextOverflow.ellipsis,
-                          textHeightBehavior: const TextHeightBehavior(
-                            applyHeightToLastDescent: false,
-                          ),
-                          style: TextStyle(
-                            color: const Color(0xFF202020),
-                            fontSize: fontSize,
-                            fontWeight: FontWeight.w400,
-                            height: 1.06,
+                  SizedBox(height: labelGap),
+                  SizedBox(
+                    height: labelSlotHeight,
+                    width: dim,
+                    child: Padding(
+                      padding: EdgeInsets.symmetric(horizontal: dim * 0.03),
+                      child: ClipRect(
+                        child: Align(
+                          alignment: Alignment.center,
+                          child: Text(
+                            label,
+                            maxLines: 3,
+                            softWrap: true,
+                            textAlign: TextAlign.center,
+                            overflow: TextOverflow.ellipsis,
+                            textHeightBehavior: const TextHeightBehavior(
+                              applyHeightToLastDescent: false,
+                            ),
+                            style: TextStyle(
+                              color: const Color(0xFF202020),
+                              fontSize: fontSize,
+                              fontWeight: FontWeight.w400,
+                              height: 1.06,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
@@ -2386,9 +2680,8 @@ class _EstimatorCardState extends State<_EstimatorCard>
         : (data.width * 0.62).clamp(232.0, 300.0);
     final gapBelowCarousel = data.sy(12);
     final buttonH = data.sy(40).clamp(36.0, 44.0);
-    final paddingBelowGalleryButton = data.sy(16).clamp(12.0, 22.0);
     final totalH =
-        carouselH + gapBelowCarousel + buttonH + paddingBelowGalleryButton;
+        carouselH + gapBelowCarousel + buttonH + _kEstimatorCardBottomGapPx;
     final cardW = (data.width - 2 * widget.galleryButtonHorizontalPadding)
         .clamp(1.0, double.infinity);
     return Container(
@@ -2448,7 +2741,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
             ),
             child: _buildCalculateButton(context, data),
           ),
-          SizedBox(height: paddingBelowGalleryButton),
+          const SizedBox(height: _kEstimatorCardBottomGapPx),
         ],
       ),
     );
@@ -2533,9 +2826,7 @@ class _CarouselCardItem extends StatelessWidget {
   final double cardWidth;
   final double cardHeight;
 
-  static const _loadPlaceholder = ColoredBox(
-    color: Color(0xFFF2F4F3),
-  );
+  static const _loadPlaceholder = ColoredBox(color: Color(0xFFF2F4F3));
 
   @override
   Widget build(BuildContext context) {
@@ -2727,7 +3018,9 @@ class _HeaderIcons extends StatelessWidget {
                 padding: EdgeInsets.all(data.sr(6)),
                 decoration: BoxDecoration(
                   gradient: hasUnread ? AppColors.primaryGrGradient : null,
-                  color: hasUnread ? null : _applyScrollAlpha(Colors.white, alpha),
+                  color: hasUnread
+                      ? null
+                      : _applyScrollAlpha(Colors.white, alpha),
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(

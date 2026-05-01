@@ -239,7 +239,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                           0,
                         ),
                         child: Column(
-                          children: [
+          children: [
                             _buildTopBar(context, data, []),
                             SizedBox(height: data.sy(20)),
                             Expanded(
@@ -352,41 +352,41 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                             .toList();
 
                         return Padding(
-                          padding: EdgeInsets.fromLTRB(
-                            data.sx(16),
-                            data.sy(59),
-                            data.sx(16),
+              padding: EdgeInsets.fromLTRB(
+                data.sx(16),
+                data.sy(59),
+                data.sx(16),
                             0,
-                          ),
-                          child: Column(
-                            children: [
+              ),
+              child: Column(
+                children: [
                               _buildTopBar(context, data, unreadDocs),
                               SizedBox(height: data.sy(20)),
-                              Expanded(
+                  Expanded(
                                 child: _buildBody(
                                   context,
                                   data,
                                   snapshot,
                                   docs,
                                   userId,
-                                ),
-                              ),
-                            ],
+                    ),
+                  ),
+                ],
                           ),
                         );
                       },
                     );
                   },
-                ),
               ),
-              Positioned(
-                left: 0,
-                right: 0,
-                bottom: 0,
+            ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
                 child: Material(
                   type: MaterialType.transparency,
-                  child: HomeOwnerBottomNav(
-                    data: data,
+              child: HomeOwnerBottomNav(
+                data: data,
                     activeTab: HomeOwnerNavTab.home,
                     disableActiveState: true,
                     useViewPaddingBottomInset: true,
@@ -479,9 +479,9 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                   fontSize: data.sp(16).clamp(14.0, 16.0),
                   color: const Color(0xFF6B7280),
                   fontWeight: FontWeight.w500,
-                ),
               ),
-            ],
+            ),
+          ],
           ),
         ),
       );
@@ -542,34 +542,34 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
   ) {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InkWell(
-          onTap: () {
-            if (Navigator.of(context).canPop()) {
-              Navigator.of(context).pop();
-              return;
-            }
-            Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.homeOwnerInterface);
-          },
-          borderRadius: BorderRadius.circular(data.sr(10)),
-          child: Container(
-            width: data.sr(27).clamp(24.0, 27.0),
-            height: data.sr(27).clamp(24.0, 27.0),
-            decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFF1F1F39)),
-              borderRadius: BorderRadius.circular(data.sr(10)),
-            ),
-            child: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              size: data.sr(13).clamp(11.0, 13.0),
-              color: const Color(0xFF1F1F39),
+        children: [
+          InkWell(
+            onTap: () {
+              if (Navigator.of(context).canPop()) {
+                Navigator.of(context).pop();
+                return;
+              }
+              Navigator.of(
+                context,
+              ).pushReplacementNamed(AppRouter.homeOwnerInterface);
+            },
+            borderRadius: BorderRadius.circular(data.sr(10)),
+            child: Container(
+              width: data.sr(27).clamp(24.0, 27.0),
+              height: data.sr(27).clamp(24.0, 27.0),
+              decoration: BoxDecoration(
+                border: Border.all(color: const Color(0xFF1F1F39)),
+                borderRadius: BorderRadius.circular(data.sr(10)),
+              ),
+              child: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: data.sr(13).clamp(11.0, 13.0),
+                color: const Color(0xFF1F1F39),
+              ),
             ),
           ),
-        ),
-        SizedBox(width: data.sx(12)),
-        Expanded(
+          SizedBox(width: data.sx(12)),
+          Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.end,
             mainAxisSize: MainAxisSize.min,
@@ -631,11 +631,11 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                                 ),
                               ),
                             ],
-                          ),
-                  ),
-                ),
-            ],
+              ),
+            ),
           ),
+        ],
+      ),
         ),
       ],
     );
@@ -679,13 +679,13 @@ class _NotificationCard extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(data.sr(20)),
       child: Container(
-        height: data.sy(100).clamp(92.0, 108.0),
-        padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
-        decoration: BoxDecoration(
+      height: data.sy(100).clamp(92.0, 108.0),
+      padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
+      decoration: BoxDecoration(
           color: isRead
               ? const Color.fromRGBO(255, 255, 255, 0.7)
               : Colors.white,
-          borderRadius: BorderRadius.circular(data.sr(20)),
+        borderRadius: BorderRadius.circular(data.sr(20)),
           boxShadow: isRead
               ? []
               : const [
@@ -695,16 +695,16 @@ class _NotificationCard extends StatelessWidget {
                     offset: Offset(0, 4),
                   ),
                 ],
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: data.sr(72).clamp(62.0, 72.0),
-              height: data.sr(72).clamp(62.0, 72.0),
-              decoration: BoxDecoration(
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: data.sr(72).clamp(62.0, 72.0),
+            height: data.sr(72).clamp(62.0, 72.0),
+            decoration: BoxDecoration(
                 color: bubbleColor,
-                shape: BoxShape.circle,
-              ),
+              shape: BoxShape.circle,
+            ),
               child: svgAsset != null
                   ? Padding(
                       padding: EdgeInsets.all(data.sr(16).clamp(12.0, 18.0)),
@@ -730,30 +730,30 @@ class _NotificationCard extends StatelessWidget {
                   : Transform.flip(
                       flipX: flipSvgAsset,
                       flipY: false,
-                      child: Icon(
+            child: Icon(
                         icon,
                         color: iconColor,
-                        size: data.sr(34).clamp(26.0, 34.0),
+              size: data.sr(34).clamp(26.0, 34.0),
                       ),
-                    ),
             ),
-            SizedBox(width: data.sx(18)),
-            Expanded(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
+          ),
+          SizedBox(width: data.sx(18)),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
                     title,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
+                  style: TextStyle(
                       fontWeight: isRead ? FontWeight.w500 : FontWeight.w700,
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                      color: const Color(0xFF1F1F39),
-                      height: 1.2,
-                    ),
+                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                    color: const Color(0xFF1F1F39),
+                    height: 1.2,
                   ),
+                ),
                   if (message.isNotEmpty) ...[
                     SizedBox(height: data.sy(4)),
                     Text(
@@ -767,16 +767,16 @@ class _NotificationCard extends StatelessWidget {
                       ),
                     ),
                   ],
-                  SizedBox(height: data.sy(8)),
-                  Text(
+                SizedBox(height: data.sy(8)),
+                Text(
                     time,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w400,
-                      fontSize: data.sp(12).clamp(10.0, 12.0),
-                      color: const Color(0xFFA9A9A9),
-                    ),
+                  style: TextStyle(
+                    fontWeight: FontWeight.w400,
+                    fontSize: data.sp(12).clamp(10.0, 12.0),
+                    color: const Color(0xFFA9A9A9),
                   ),
-                ],
+                ),
+              ],
               ),
             ),
             if (!isRead)
@@ -786,9 +786,9 @@ class _NotificationCard extends StatelessWidget {
                 decoration: const BoxDecoration(
                   color: Color(0xFF4C8F70),
                   shape: BoxShape.circle,
-                ),
-              ),
-          ],
+            ),
+          ),
+        ],
         ),
       ),
     );

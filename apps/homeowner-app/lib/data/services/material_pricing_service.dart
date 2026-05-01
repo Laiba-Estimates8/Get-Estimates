@@ -215,7 +215,7 @@ class MaterialPricingDoc {
         'sliding': rows[2][0],
         'hinged': rows[2][1],
         'fixed': rows[2][2],
-      },
+        },
     };
   }
 

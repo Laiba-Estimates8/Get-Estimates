@@ -424,23 +424,23 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                     }
                                     return ListView.separated(
                                       controller: _estimatesScrollController,
-                                      physics: const ClampingScrollPhysics(),
+                                  physics: const ClampingScrollPhysics(),
                                       clipBehavior: Clip.none,
-                                      padding: EdgeInsets.fromLTRB(
-                                        data.sx(16),
-                                        data.sy(2),
-                                        data.sx(16),
+                                  padding: EdgeInsets.fromLTRB(
+                                    data.sx(16),
+                                    data.sy(2),
+                                    data.sx(16),
                                         data.sy(10) + data.sr(28),
-                                      ),
+                                  ),
                                       itemCount: filtered.length,
-                                      separatorBuilder: (_, _) =>
-                                          SizedBox(height: data.sy(12)),
+                                  separatorBuilder: (_, _) =>
+                                      SizedBox(height: data.sy(12)),
                                       itemBuilder: (context, index) {
                                         final e = filtered[index];
                                         final doc =
                                             _savedEstimateEntryToDetailDoc(e);
                                         return _EstimateCard(
-                                          data: data,
+                                        data: data,
                                           shouldPulseHighlight:
                                               _pulseRowIndex == index,
                                           item: _EstimateData(
@@ -455,7 +455,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                             context,
                                           ).pushNamed(
                                             savedEstimateDetailRoute(doc),
-                                            arguments: {
+                                              arguments: {
                                               ...savedEstimateDetailArguments(
                                                 doc,
                                               ),
@@ -574,7 +574,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
 
                                   if (filtered.isEmpty) {
                                     return _EmptyState(
-                                      data: data,
+                data: data,
                                       message: normalizedQuery.isEmpty
                                           ? 'No saved estimates yet'
                                           : 'No matching results',
@@ -859,17 +859,17 @@ class _DesignCard extends StatelessWidget {
         },
         borderRadius: BorderRadius.circular(data.sr(12)),
         child: Ink(
-          height: height,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(data.sr(12)),
+      height: height,
+      width: double.infinity,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(data.sr(12)),
             color: const Color(0xFFE5E7EB),
-          ),
+        ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(data.sr(12)),
-            child: Stack(
+      child: Stack(
               fit: StackFit.expand,
-              children: [
+        children: [
                 if (url.isNotEmpty)
                   FirestoreImage(
                     uri: url,
@@ -897,9 +897,9 @@ class _DesignCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                Positioned(
-                  top: data.sy(6),
-                  right: data.sx(6),
+          Positioned(
+            top: data.sy(6),
+            right: data.sx(6),
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
@@ -915,15 +915,15 @@ class _DesignCard extends StatelessWidget {
                       child: Padding(
                         padding: EdgeInsets.all(data.sr(4)),
                         child: Icon(
-                          Icons.favorite,
+                    Icons.favorite,
                           color: const Color(0xFFE74C5B),
                           size: data.sr(22).clamp(20.0, 24.0),
-                        ),
-                      ),
-                    ),
                   ),
-                ),
-              ],
+                      ),
+              ),
+            ),
+          ),
+        ],
             ),
           ),
         ),
@@ -1060,7 +1060,7 @@ class _EstimateCardState extends State<_EstimateCard>
             child: Center(
               child: EstimateFolderIcons.iconWidgetForId(
                 item.folderIconId,
-                size: data.sr(22),
+              size: data.sr(22),
                 color: AppColors.primaryGrStart,
               ),
             ),
