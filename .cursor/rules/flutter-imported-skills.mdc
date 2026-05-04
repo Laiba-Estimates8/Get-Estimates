@@ -1,0 +1,23 @@
+---
+description: Use imported Agent Skills at .cursor/skills for Dart, Flutter, and FlutterFire work
+alwaysApply: true
+---
+
+# Flutter & Firebase imported skills (flutter-ai-rules)
+
+This repo has portable skills under **`.cursor/skills/<id>/SKILL.md`**. They follow the [Agent Skills](https://agentskills.io) layout.
+
+**When the task involves Dart, Flutter, FlutterFire, or Flutter app tooling** (e.g. `pubspec.yaml`, `analysis_options.yaml`, iOS/Android builds for the Flutter apps), you **must** open and follow the **matching** `SKILL.md` file(s) before implementing, reviewing, or planning—do not ignore them in favor of generic advice.
+
+| Topic | Skill id (path) |
+|------|-----------------|
+| Style & language | `effective-dart`, `dart-3-updates` |
+| App structure & UI state | `flutter-app-architecture`, `architecture-feature-first`, `bloc`, `provider`, `riverpod`, `flutter-change-notifier` |
+| Resilience & errors | `flutter-errors` |
+| Firebase / FlutterFire | `flutterfire-configure`, `firebase-auth`, `firebase-app-check`, `firebase-cloud-firestore`, `firebase-database`, `firebase-storage`, `firebase-messaging`, `firebase-analytics`, `firebase-crashlytics`, `firebase-remote-config`, `firebase-in-app-messaging`, `firebase-ai`, `firebase-data-connect`, `firebase-cloud-functions` |
+| Tests | `testing`, `mockito`, `mocktail`, `patrol-e2e-testing` |
+| Reviews | `code-review` |
+
+- If **multiple** rows apply, read every relevant skill in order (language/style first, then architecture, then product-specific Firebase/testing).
+- **Reference materials**: If a `SKILL.md` points to `scripts/`, `references/`, or `assets/`, use those when they help the task.
+- This rule does **not** override tasks that are only web/admin-panel or other non-Flutter work—**skip** loading these skills for those.

@@ -1,0 +1,34 @@
+---
+description: When exporting homeowner Flutter Android APK/AAB or iOS IPA, use the versioned releases folder layout under repo root.
+globs:
+  - "apps/homeowner-app/**"
+  - "scripts/export_homeowner_release.ps1"
+alwaysApply: false
+---
+
+# Release export layout (homeowner app)
+
+Whenever you produce **installable** Android or iOS artifacts for `apps/homeowner-app` (APK, AAB, or IPA), **do not leave outputs only under** `build/`.
+
+## Required folder layout (repo root)
+
+Use **`releases/<appVersion>/android/`** and **`releases/<appVersion>/ios/`**, where **`<appVersion>`** is the full `version` line from `apps/homeowner-app/pubspec.yaml` (e.g. `1.0.0+3`).
+
+- **Android:** copy or build directly into `releases/<version>/android/`  
+  - Typical file: `app-release.apk` (or `app-release.aab` if building an AAA bundle).
+- **iOS:** copy or build into `releases/<version>/ios/`  
+  - Typical file: `*.ipa` from `build/ios/ipa/` after `flutter build ipa`.
+
+Create the directories if they do not exist.
+
+## Preferred automation
+
+From repo root, prefer:
+
+`powershell -ExecutionPolicy Bypass -File scripts/export_homeowner_release.ps1 -Android`  
+(or `-Ios` on macOS with signing set up, or `-All` where applicable).
+
+## Notes
+
+- **IPA** builds require **macOS** + Xcode signing; on Windows, export Android only or run the iOS step on a Mac and then copy the `.ipa` into `releases/<version>/ios/`.
+- Keep **`releases/`** out of git (ignored) unless the team explicitly wants binaries tracked.
