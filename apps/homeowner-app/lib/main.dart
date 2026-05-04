@@ -12,16 +12,11 @@ import 'dart:async' show unawaited;
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  assert(() {
-    debugRepaintRainbowEnabled = true;
-    return true;
-  }());
   // Let Flutter draw from the first pixel under the notch / status bar. Without this,
   // iOS can keep a system-colored band above content even when the hero is full-bleed.
   if (!kIsWeb) {
