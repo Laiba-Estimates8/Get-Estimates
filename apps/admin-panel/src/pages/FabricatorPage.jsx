@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { createFabricator, listFabricators, seedFabricators } from "../firebase/services";
-import { formatDate } from "../utils/format";
+import { formatDate, toFriendlyError } from "../utils/format";
 
 function FabricatorPage() {
   const [rows, setRows] = useState([]);
@@ -27,7 +27,7 @@ function FabricatorPage() {
       const list = await listFabricators(500);
       setRows(list);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load fabricators.");
+      setError(toFriendlyError(err, "Failed to load fabricators."));
     } finally {
       setLoading(false);
     }
@@ -66,7 +66,7 @@ function FabricatorPage() {
       setMessage(`Seeded ${created} fabricators.`);
       await loadRows();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to seed fabricators.");
+      setError(toFriendlyError(err, "Failed to seed fabricators."));
     } finally {
       setSeeding(false);
     }
@@ -91,7 +91,7 @@ function FabricatorPage() {
       setLicenseFile(null);
       await loadRows();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create fabricator.");
+      setError(toFriendlyError(err, "Failed to create fabricator."));
     } finally {
       setSaving(false);
     }
@@ -101,8 +101,8 @@ function FabricatorPage() {
     <>
       <header className="section section-row">
         <div>
-          <h2>Fabricator</h2>
-          <p className="muted">Create and manage fabricators (KYC directory).</p>
+          <h2>Fabricators</h2>
+          <p className="muted">Create and manage fabricators in the KYC directory.</p>
         </div>
         <div className="row-inline">
           <button className="btn btn-outline" type="button" onClick={loadRows}>
@@ -215,7 +215,12 @@ function FabricatorPage() {
           </p>
         </div>
 
-        {loading ? <p className="muted">Loading fabricators...</p> : null}
+        {loading ? (
+          <p className="admin-loading">
+            <span className="admin-spinner" aria-hidden="true" />
+            Loading fabricators…
+          </p>
+        ) : null}
         {!loading && filtered.length === 0 ? <p className="muted">No fabricators found.</p> : null}
 
         {!loading && filtered.length > 0 ? (
@@ -243,7 +248,7 @@ function FabricatorPage() {
                       <div>{r.contactPersonName || "—"}</div>
                       <div className="muted small">{r.contactPersonMobileNumber || "—"}</div>
                     </td>
-                    <td className="mono">{r.ntnNumber || "—"}</td>
+                    <td className="admin-tabular-nums">{r.ntnNumber || "—"}</td>
                     <td>{r.businessLocation || "—"}</td>
                     <td>{r.kycStatus || "Pending"}</td>
                     <td>{formatDate(r.createdAt)}</td>

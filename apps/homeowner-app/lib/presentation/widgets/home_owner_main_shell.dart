@@ -8,6 +8,7 @@ import 'package:app/presentation/pages/roles/home_owner_profile_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_projects_page.dart';
 import 'package:app/presentation/widgets/home_owner_biometric_app_lock.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
+import 'package:app/presentation/widgets/home_owner_floating_cart_button.dart';
 import 'package:app/presentation/widgets/home_owner_shell_lock_actions.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -140,6 +141,12 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
                 clipBehavior: Clip.none,
                 children: [
                   Positioned.fill(child: _buildActiveTab()),
+                  Positioned(
+                    right: data.sx(20).clamp(16.0, 28.0),
+                    bottom: data.homeOwnerShellNavOverlayHeight(context) +
+                        data.sy(14),
+                    child: HomeOwnerFloatingCartButton(data: data),
+                  ),
                   Positioned(
                     left: 0,
                     right: 0,

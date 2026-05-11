@@ -18,6 +18,7 @@ import {
   uploadSocialReporterWeeklyPdf,
 } from "../firebase/services";
 import SuperAdminReporterMonitoring from "../components/SuperAdminReporterMonitoring";
+import { prettyDateFromKey, prettyMonthFromKey, toFriendlyError } from "../utils/format";
 
 const SOCIAL_DAILY_PLATFORM_LINKS_COLLECTION = "social_daily_platform_links";
 
@@ -307,7 +308,7 @@ function CalendarDesignModal({ periodStart, periodEnd, onClose, onSaved }) {
       setAssignments(buildAssignmentsFromDefaults(periodStart, periodEnd, res.assignments));
       setFeasibilityPdfUrl(res.feasibilityPdfUrl ?? null);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load design.");
+      setError(toFriendlyError(e, "Failed to load design."));
       setAssignments(buildAssignmentsFromDefaults(periodStart, periodEnd, null));
       setFeasibilityPdfUrl(null);
     } finally {
@@ -355,7 +356,7 @@ function CalendarDesignModal({ periodStart, periodEnd, onClose, onSaved }) {
       setSaveOk(true);
       onSaved?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Save failed.");
+      setError(toFriendlyError(e, "Save failed."));
     } finally {
       setSaving(false);
     }
@@ -458,12 +459,15 @@ function CalendarDesignModal({ periodStart, periodEnd, onClose, onSaved }) {
             </p>
           ) : null}
           {error ? <p className="error mb-3">{error}</p> : null}
-          {loading ? <p className="muted">Loading saved design…</p> : null}
+          {loading ? (
+            <p className="admin-loading">
+              <span className="admin-spinner" aria-hidden="true" />
+              Loading saved design…
+            </p>
+          ) : null}
 
           <p className="muted small mb-3">
-            Save stays disabled until a feasibility PDF is attached (or already saved for this period). For each weekday,
-            use the dropdown with Ctrl / Cmd (or long-press on touch) to select Post, Reel, and Video Shoot together when
-            needed. Weekends stay holidays.
+            Attach the feasibility PDF (or keep the one already on file) to save the calendar. Weekends are holidays.
           </p>
 
           <ul className="m-0 list-none space-y-2 p-0">
@@ -579,7 +583,7 @@ function DailyPlatformChecklist({ selectedDate, onSaved, isSocialReporter, repor
         setPlatforms(res.platforms);
       } catch (e) {
         if (!cancelled) {
-          setError(e instanceof Error ? e.message : "Failed to load checklist.");
+          setError(toFriendlyError(e, "Failed to load checklist."));
         }
       } finally {
         if (!cancelled) setLoading(false);
@@ -601,7 +605,7 @@ function DailyPlatformChecklist({ selectedDate, onSaved, isSocialReporter, repor
       setSavedOk(true);
       onSaved?.();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Save failed.");
+      setError(toFriendlyError(e, "Save failed."));
     } finally {
       setSaving(false);
     }
@@ -710,7 +714,10 @@ function DailyPlatformChecklist({ selectedDate, onSaved, isSocialReporter, repor
         </p>
       ) : null}
       {loading ? (
-        <p className="muted">Loading…</p>
+        <p className="admin-loading">
+          <span className="admin-spinner" aria-hidden="true" />
+          Loading…
+        </p>
       ) : (
         <ul className="m-0 list-none space-y-2 p-0">
           {SOCIAL_PLATFORMS.map(({ key, label }) => {
@@ -788,10 +795,8 @@ function ContentCalendar({ onOpenDesign, selectedDate, onSelectDate, submittedDa
           <p className="mt-1 text-sm text-[var(--admin-text-muted)]">{formatPeriodTitle(start, end)}</p>
           {interactive ? (
             <p className="muted small mt-2 mb-0">
-              Tap <strong>today or a past day</strong> to fill or edit the daily checklist. Future dates are read-only
-              until that day arrives. Days with a green dot already have a saved checklist. Past or today{" "}
-              <strong>working days</strong> without a saved checklist are highlighted in{" "}
-              <span className="font-semibold text-red-700">red</span>.
+              Tap a day to fill its checklist. Days with a green dot are saved; days highlighted in{" "}
+              <span className="font-semibold text-red-700">red</span> still need one.
             </p>
           ) : null}
         </div>
@@ -842,7 +847,7 @@ function ContentCalendar({ onOpenDesign, selectedDate, onSelectDate, submittedDa
             "relative flex min-h-[72px] w-full flex-col items-center justify-start gap-1 border-t border-transparent px-1 py-2 text-center md:min-h-[88px] md:px-2 md:py-2.5";
 
           const todayRing = isToday
-            ? "z-[1] shadow-[inset_0_0_0_2px_var(--admin-accent),0_0_0_1px_rgba(30,111,159,0.35)] bg-[rgba(30,111,159,0.08)]"
+            ? "z-[1] shadow-[inset_0_0_0_2px_var(--admin-accent),0_0_0_1px_rgba(63,127,98,0.35)] bg-[rgba(63,127,98,0.08)]"
             : "";
 
           const selectedRing =
@@ -1091,11 +1096,19 @@ function ReporterComplianceGate({ uid, children }) {
     };
   }, [uid, refresh]);
 
-  const needsMonthly = !monthlyDone;
+  // Monthly PDF is only required from the 15th of each local calendar month onward.
+  // Before the 15th, the gate stays inactive so reporters can keep using daily checklists.
+  const today = new Date();
+  const isMonthlyDue = today.getDate() >= 15;
+  const needsMonthly = isMonthlyDue && !monthlyDone;
   const needsWeekly = monthlyDone && !weeklyDone;
-  const isMonday = new Date().getDay() === 1;
-  const monthLabel = currentMonthKeyLocal(new Date());
-  const weekLabel = nextWeekMondayKeyLocal(new Date());
+  const isMonday = today.getDay() === 1;
+  const monthLabel = prettyMonthFromKey(currentMonthKeyLocal(today));
+  const weekLabel = prettyDateFromKey(nextWeekMondayKeyLocal(today), {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  });
 
   async function submitMonthly() {
     if (!monthlyFile) {
@@ -1109,7 +1122,7 @@ function ReporterComplianceGate({ uid, children }) {
       setMonthlyFile(null);
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Upload failed.");
+      setError(toFriendlyError(e, "Upload failed."));
     } finally {
       setSaving(false);
     }
@@ -1117,7 +1130,7 @@ function ReporterComplianceGate({ uid, children }) {
 
   async function submitWeekly() {
     if (!weeklyFile) {
-      setError("Choose one PDF file (all platforms combined).");
+      setError("Choose one PDF file with all platforms combined.");
       return;
     }
     setSaving(true);
@@ -1127,7 +1140,7 @@ function ReporterComplianceGate({ uid, children }) {
       setWeeklyFile(null);
       await refresh();
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Upload failed.");
+      setError(toFriendlyError(e, "Upload failed."));
     } finally {
       setSaving(false);
     }
@@ -1146,7 +1159,10 @@ function ReporterComplianceGate({ uid, children }) {
           aria-busy="true"
           aria-label="Loading"
         />
-        <p className="muted m-0 text-sm">Loading requirements…</p>
+        <p className="admin-loading m-0 text-sm">
+          <span className="admin-spinner" aria-hidden="true" />
+          Loading requirements…
+        </p>
       </div>
     );
   }
@@ -1172,8 +1188,9 @@ function ReporterComplianceGate({ uid, children }) {
             <strong>{monthLabel}</strong> with <strong>all platform reports combined</strong>. This is mandatory.
           </p>
           <p className="muted small mt-2">
-            Normally due before the 15th of the month. If that date falls on a holiday or you were away, submit
-            as soon as possible in the following days — daily reports stay locked until this file is received.
+            Required from the <strong>15th of each month</strong> onward. If the 15th falls on a holiday or you were
+            away, submit as soon as possible in the following days — daily reports stay locked until this file is
+            received.
           </p>
           <label className="ig-field mt-4 block">
             <span className="ig-field-label">Monthly report (PDF)</span>
@@ -1366,10 +1383,10 @@ function SocialMediaTrackingPage() {
         <h2>{isSocialReporter ? "Daily reports" : "Social Media Tracking"}</h2>
         <p className="muted">
           {isSocialReporter
-            ? "Complete the required monthly and weekly PDFs when prompted. Then use the calendar to pick a day (including past days in this period), and submit or update the checklist. Days with a green dot already have a saved checklist."
+            ? "Submit the monthly and weekly PDFs when prompted, then pick a day on the calendar to fill its checklist."
             : user?.uid === PROJECT_OWNER_UID
-              ? "Content cadence from the 15th through the 15th. Use the calendar for reference, and the reporter monitoring sections below to review submissions. Design the following 16th–15th cycle in advance when applicable."
-              : "Content cadence from the 15th through the 15th. Tap a day to edit that date’s checklist. Design the following 16th–15th cycle in advance."}
+              ? "Content cadence from the 15th through the 15th. Review reporter submissions below."
+              : "Content cadence from the 15th through the 15th. Tap a day to edit its checklist."}
         </p>
       </header>
 

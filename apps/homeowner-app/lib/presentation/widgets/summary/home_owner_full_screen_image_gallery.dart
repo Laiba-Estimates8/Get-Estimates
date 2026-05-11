@@ -2,6 +2,35 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_tile.dart';
 import 'package:flutter/material.dart';
 
+/// Reads the **hardware** safe-area inset for the Flutter view backing [context].
+///
+/// Global [MaterialApp.builder] on iOS calls [MediaQuery.removePadding](removeTop: true).
+/// In current Flutter ([MediaQueryData.removePadding]), that also adjusts
+/// `viewPadding.top` to roughly `top - padding.top`, which becomes **0** when those
+/// were equal — so neither [SafeArea] nor [MediaQuery.viewPaddingOf] can tell us where
+/// the Dynamic Island/status bar sits. Those values live on [FlutterView] instead
+/// (`ViewPadding` is in physical pixels; divide by [FlutterView.devicePixelRatio]).
+double _hardwareViewTopInset(BuildContext context) {
+  final v = View.maybeOf(context);
+  if (v != null) {
+    final logical = v.viewPadding.top / v.devicePixelRatio;
+    if (logical > 0) {
+      return logical;
+    }
+  }
+  return MediaQuery.viewPaddingOf(context).top;
+}
+
+double _hardwareViewBottomInset(BuildContext context) {
+  final v = View.maybeOf(context);
+  if (v != null) {
+    final logical = v.viewPadding.bottom / v.devicePixelRatio;
+    if (logical > 0) {
+      return logical;
+    }
+  }
+  return MediaQuery.viewPaddingOf(context).bottom;
+}
 /// Black full-screen [PageView] with pinch-to-zoom; swipe when [images] has
 /// more than one entry. Same asset/URL rules as [HomeOwnerSummaryImageTile].
 class HomeOwnerFullScreenImageGallery extends StatefulWidget {
@@ -68,52 +97,61 @@ class _HomeOwnerFullScreenImageGalleryState
 
   @override
   Widget build(BuildContext context) {
+    final topObstacle = _hardwareViewTopInset(context);
+    final bottomObstacle = _hardwareViewBottomInset(context);
     return Scaffold(
       backgroundColor: Colors.black,
-      body: SafeArea(
-        child: Stack(
-          children: [
-            PageView.builder(
-              controller: _controller,
-              itemCount: widget.images.isNotEmpty ? widget.images.length : 1,
-              onPageChanged: (index) {
-                setState(() {
-                  _currentIndex = index;
-                });
-              },
-              itemBuilder: (context, index) {
-                if (widget.images.isEmpty) {
-                  return const Center(
-                    child: ColoredBox(color: Color(0xFFE5E7EB)),
-                  );
-                }
-                final uri = widget.images[index].trim();
-                final u = uri.isEmpty ? widget.fallbackAsset : uri;
-                return Center(
-                  child: InteractiveViewer(
-                    minScale: 1,
-                    maxScale: 4,
-                    child: HomeOwnerSummaryImageTile(
-                      uri: u,
-                      fit: BoxFit.contain,
-                      width: double.infinity,
-                      height: double.infinity,
-                      fallbackAsset: widget.fallbackAsset,
-                      showNetworkProgress: true,
-                    ),
-                  ),
+      // Image stays full-bleed; header/dot offsets use [_hardwareView*Inset],
+      // not [MediaQuery.viewPaddingOf], because iOS strips both via
+      // [MaterialApp.builder] removeTop (see function doc above).
+      body: Stack(
+        children: [
+          PageView.builder(
+            controller: _controller,
+            itemCount: widget.images.isNotEmpty ? widget.images.length : 1,
+            onPageChanged: (index) {
+              setState(() {
+                _currentIndex = index;
+              });
+            },
+            itemBuilder: (context, index) {
+              if (widget.images.isEmpty) {
+                return const Center(
+                  child: ColoredBox(color: Color(0xFFE5E7EB)),
                 );
-              },
-            ),
-            Positioned(
-              top: 8,
-              left: 8,
-              right: 8,
+              }
+              final uri = widget.images[index].trim();
+              final u = uri.isEmpty ? widget.fallbackAsset : uri;
+              return Center(
+                child: InteractiveViewer(
+                  minScale: 1,
+                  maxScale: 4,
+                  child: HomeOwnerSummaryImageTile(
+                    uri: u,
+                    fit: BoxFit.contain,
+                    width: double.infinity,
+                    height: double.infinity,
+                    fallbackAsset: widget.fallbackAsset,
+                    showNetworkProgress: true,
+                  ),
+                ),
+              );
+            },
+          ),
+          Positioned(
+            top: 0,
+            left: 0,
+            right: 0,
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(8, topObstacle + 8, 8, 0),
               child: Row(
                 children: [
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close_rounded, color: Colors.white),
+                    icon: const Icon(
+                      Icons.close_rounded,
+                      color: Colors.white,
+                    ),
                   ),
                   Expanded(
                     child: Text(
@@ -132,11 +170,14 @@ class _HomeOwnerFullScreenImageGalleryState
                 ],
               ),
             ),
-            if (widget.images.length > 1)
-              Positioned(
-                bottom: 20,
-                left: 0,
-                right: 0,
+          ),
+          if (widget.images.length > 1)
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: Padding(
+                padding: EdgeInsets.only(bottom: bottomObstacle + 20),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: List.generate(widget.images.length, (index) {
@@ -156,8 +197,8 @@ class _HomeOwnerFullScreenImageGalleryState
                   }),
                 ),
               ),
-          ],
-        ),
+            ),
+        ],
       ),
     );
   }

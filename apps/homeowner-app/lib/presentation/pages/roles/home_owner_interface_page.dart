@@ -7,6 +7,7 @@ import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/home_tab_reselect_scroll.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/home_owner/inspiration_gallery_active_query.dart';
+import 'package:app/core/home_owner/inspiration_repository.dart';
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/home_owner/saved_estimate_navigation.dart';
@@ -15,6 +16,7 @@ import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/presentation/widgets/app_message_popup.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -52,6 +54,9 @@ const bool _kShowHeroPromoBanner = false;
 
 /// Space below the Inspiration Gallery button before the white tray’s bottom edge.
 const double _kEstimatorCardBottomGapPx = 10.0;
+
+/// Horizontal inset for the home search overlay panel (space outside the white card).
+const double _kHomeSearchDropdownHMargin = 12.0;
 
 /// Same total height as [_EstimatorCard] (carousel + gap + gallery button + bottom gap).
 /// Used to reserve space while the heavy body is deferred to after the route transition.
@@ -138,6 +143,20 @@ Future<void> _navigateHomeQuickTab(BuildContext context, int index) async {
     await Navigator.of(context).pushNamed(AppRouter.homeOwnerSpaceDesigner);
   } else if (index == 5) {
     await Navigator.of(context).pushNamed(AppRouter.homeOwnerCeilings);
+  } else if (index == 6) {
+    await Navigator.of(context).pushNamed(AppRouter.homeOwnerExteriorPlotSizes);
+  } else if (index == 7) {
+    await AppMessagePopup.showFromBottom(
+      context,
+      title: HomeOwnerCategoryMap.homeThirdRowFurnishing.label,
+      message: 'Coming soon.',
+    );
+  } else if (index == 8) {
+    await AppMessagePopup.showFromBottom(
+      context,
+      title: HomeOwnerCategoryMap.homeThirdRowMarbleTiles.label,
+      message: 'Coming soon.',
+    );
   }
 }
 
@@ -1491,7 +1510,7 @@ class _HeroStaticBackground extends StatelessWidget {
 }
 
 /// Only the icon row that depends on [shrinkOffset] (offset + opacity).
-class _HeroTopIconsWithScroll extends StatelessWidget {
+class _HeroTopIconsWithScroll extends StatefulWidget {
   const _HeroTopIconsWithScroll({
     required this.data,
     required this.topInset,
@@ -1507,13 +1526,29 @@ class _HeroTopIconsWithScroll extends StatelessWidget {
   final bool hasUnreadNotifications;
 
   @override
+  State<_HeroTopIconsWithScroll> createState() =>
+      _HeroTopIconsWithScrollState();
+}
+
+class _HeroTopIconsWithScrollState extends State<_HeroTopIconsWithScroll> {
+  bool _searchFocused = false;
+
+  static const _expandAnimDuration = Duration(milliseconds: 260);
+
+  @override
   Widget build(BuildContext context) {
+    final data = widget.data;
+    final topInset = widget.topInset;
+    final profileDisplayName = widget.profileDisplayName;
+    final hasUnreadNotifications = widget.hasUnreadNotifications;
+
     final isIOS = !kIsWeb && defaultTargetPlatform == TargetPlatform.iOS;
-    // Android: sit just under the status bar. iOS: clear status bar + island area.
     final topLeadGap = isIOS ? 10.0 : 8.0;
     final top = topInset + topLeadGap;
 
     const alpha = 1.0;
+    final gap = data.sx(8).clamp(6.0, 12.0);
+    final expanded = _searchFocused;
 
     return Positioned(
       left: data.sx(21).clamp(14.0, 24.0),
@@ -1522,28 +1557,77 @@ class _HeroTopIconsWithScroll extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          _ProfileInitialChip(
-            data: data,
-            displayName: profileDisplayName,
-            alpha: alpha,
-            onOpenProfile: () {
-              final shell = tryReadHomeOwnerDashboardShellHost(context);
-              if (shell != null) {
-                shell.selectHomeOwnerMainTab(3);
-              } else {
-                Navigator.of(context).pushNamed(AppRouter.homeOwnerProfile);
-              }
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: expanded ? 0.0 : 1.0),
+            duration: _expandAnimDuration,
+            curve: Curves.easeOutCubic,
+            builder: (context, widthFactor, child) {
+              return ClipRect(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: widthFactor,
+                  child: child,
+                ),
+              );
             },
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                _ProfileInitialChip(
+                  data: data,
+                  displayName: profileDisplayName,
+                  alpha: alpha,
+                  onOpenProfile: () {
+                    final shell = tryReadHomeOwnerDashboardShellHost(context);
+                    if (shell != null) {
+                      shell.selectHomeOwnerMainTab(3);
+                    } else {
+                      Navigator.of(
+                        context,
+                      ).pushNamed(AppRouter.homeOwnerProfile);
+                    }
+                  },
+                ),
+                SizedBox(width: gap),
+              ],
+            ),
           ),
-          SizedBox(width: data.sx(8).clamp(6.0, 12.0)),
           Expanded(
-            child: _HeroHeaderSearchStrip(data: data, alpha: alpha),
+            child: _HeroHeaderSearchStrip(
+              data: data,
+              alpha: alpha,
+              onSearchFocusChanged: (hasFocus) {
+                if (_searchFocused == hasFocus) {
+                  return;
+                }
+                setState(() => _searchFocused = hasFocus);
+              },
+            ),
           ),
-          SizedBox(width: data.sx(8).clamp(6.0, 12.0)),
-          _HeaderIcons(
-            data: data,
-            hasUnreadNotifications: hasUnreadNotifications,
-            alpha: alpha,
+          TweenAnimationBuilder<double>(
+            tween: Tween<double>(end: expanded ? 0.0 : 1.0),
+            duration: _expandAnimDuration,
+            curve: Curves.easeOutCubic,
+            builder: (context, widthFactor, child) {
+              return ClipRect(
+                child: Align(
+                  alignment: Alignment.centerRight,
+                  widthFactor: widthFactor,
+                  child: child,
+                ),
+              );
+            },
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                SizedBox(width: gap),
+                _HeaderIcons(
+                  data: data,
+                  hasUnreadNotifications: hasUnreadNotifications,
+                  alpha: alpha,
+                ),
+              ],
+            ),
           ),
         ],
       ),
@@ -1551,81 +1635,543 @@ class _HeroTopIconsWithScroll extends StatelessWidget {
   }
 }
 
-class _HeroHeaderSearchStrip extends StatelessWidget {
+class _HeroHeaderSearchStrip extends StatefulWidget {
   const _HeroHeaderSearchStrip({
     required this.data,
     required this.alpha,
+    this.onSearchFocusChanged,
   });
 
   final ResponsivePageData data;
   final double alpha;
+  final ValueChanged<bool>? onSearchFocusChanged;
+
+  @override
+  State<_HeroHeaderSearchStrip> createState() => _HeroHeaderSearchStripState();
+}
+
+class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
+  final TextEditingController _controller = TextEditingController();
+  final FocusNode _focusNode = FocusNode();
+  final LayerLink _layerLink = LayerLink();
+  final GlobalKey _pillKey = GlobalKey();
+
+  /// Merges the pill and results panel so taps on the panel are not "outside".
+  final Object _searchTapRegionGroup = Object();
+  OverlayEntry? _overlayEntry;
+  bool _isOpen = false;
+
+  ResponsivePageData get data => widget.data;
+  double get alpha => widget.alpha;
+
+  void _onSearchTextChanged() {
+    final hasQuery = _controller.text.trim().isNotEmpty;
+    if (hasQuery) {
+      if (!_isOpen) {
+        _openDropdown();
+      } else {
+        _refreshOverlay();
+      }
+    } else {
+      _overlayEntry?.remove();
+      _overlayEntry = null;
+      if (_isOpen) {
+        setState(() {
+          _isOpen = false;
+        });
+      }
+    }
+  }
+
+  void _openDropdown() {
+    if (_isOpen) {
+      return;
+    }
+    setState(() => _isOpen = true);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted || !_isOpen || _overlayEntry != null) {
+        return;
+      }
+      final box = _pillKey.currentContext?.findRenderObject() as RenderBox?;
+      final dx = box?.localToGlobal(Offset.zero).dx ?? 0.0;
+      _overlayEntry = OverlayEntry(
+        builder: (context) => _HomeSearchDropdown(
+          layerLink: _layerLink,
+          panelTranslateX: dx,
+          query: _controller.text,
+          searchTapRegionGroup: _searchTapRegionGroup,
+          onDismiss: _closeDropdown,
+          onSeeMore: () {
+            final q = _controller.text.trim();
+            final mainIds = _homeSearchOrderedMatchedMainIds(q.toLowerCase());
+            final categoryId = mainIds.length == 1 ? mainIds.first : null;
+            _dismissOverlayKeepQuery();
+            final nav = Navigator.of(context);
+            final args = <String, dynamic>{if (q.isNotEmpty) 'searchQuery': q};
+            if (categoryId != null) {
+              args['categoryId'] = categoryId;
+            }
+            unawaited(
+              nav.pushNamed(
+                AppRouter.homeOwnerInspirationGallery,
+                arguments: args.isEmpty ? null : args,
+              ),
+            );
+          },
+        ),
+      );
+      Overlay.of(context).insert(_overlayEntry!);
+    });
+  }
+
+  void _refreshOverlay() {
+    _overlayEntry?.markNeedsBuild();
+  }
+
+  void _dismissOverlayKeepQuery() {
+    _overlayEntry?.remove();
+    _overlayEntry = null;
+    _isOpen = false;
+    _focusNode.unfocus();
+    if (mounted) {
+      setState(() {});
+    }
+  }
+
+  void _closeDropdown() {
+    _overlayEntry?.remove();
+    _overlayEntry = null;
+    _isOpen = false;
+    _focusNode.unfocus();
+    setState(() {
+      _controller.clear();
+    });
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _controller.addListener(_onSearchTextChanged);
+    _focusNode.addListener(_onFocusChanged);
+    unawaited(InspirationRepository.refreshFromFirestore());
+  }
+
+  void _onFocusChanged() {
+    widget.onSearchFocusChanged?.call(_focusNode.hasFocus);
+  }
+
+  @override
+  void dispose() {
+    _controller.removeListener(_onSearchTextChanged);
+    _focusNode.removeListener(_onFocusChanged);
+    _overlayEntry?.remove();
+    _overlayEntry = null;
+    _controller.dispose();
+    _focusNode.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     final h = data.sr(38).clamp(34.0, 42.0);
     final r = data.sr(19).clamp(14.0, 22.0);
-    final shadowAlpha = _applyScrollAlpha(
+    final shadowColor = _applyScrollAlpha(
       const Color.fromRGBO(0, 0, 0, 0.35),
       alpha,
     );
-    final iconColor = _applyScrollAlpha(
-      const Color(0xFF5C5C5C),
-      alpha,
-    );
+    final iconColor = _applyScrollAlpha(const Color(0xFF5C5C5C), alpha);
     final hintStyle = TextStyle(
       color: _applyScrollAlpha(const Color(0xFF7A7A7A), alpha),
       fontSize: data.sp(13).clamp(12.0, 14.0),
       fontWeight: FontWeight.w500,
     );
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        borderRadius: BorderRadius.circular(r),
-        onTap: () {
-          Navigator.of(context).pushNamed(AppRouter.homeOwnerInspirationGallery);
-        },
-        child: Ink(
-          height: h,
-          decoration: BoxDecoration(
-            color: _applyScrollAlpha(
-              const Color.fromRGBO(255, 255, 255, 0.94),
-              alpha,
-            ),
+    final hPad = data.sx(10).clamp(8.0, 14.0);
+    final iconSz = data.sr(20).clamp(18.0, 22.0);
+    final fillColor = _applyScrollAlpha(
+      const Color.fromRGBO(255, 255, 255, 0.94),
+      alpha,
+    );
+    final strokeColor = _applyScrollAlpha(
+      Colors.white.withValues(alpha: 0.65),
+      alpha,
+    );
+    return TapRegion(
+      groupId: _searchTapRegionGroup,
+      onTapOutside: (_) {
+        if (_focusNode.hasFocus) {
+          _focusNode.unfocus();
+        }
+      },
+      child: CompositedTransformTarget(
+        key: _pillKey,
+        link: _layerLink,
+        child: Material(
+          color: fillColor,
+          elevation: 4,
+          shadowColor: shadowColor,
+          surfaceTintColor: Colors.transparent,
+          shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(r),
-            border: Border.all(
-              color: _applyScrollAlpha(
-                Colors.white.withValues(alpha: 0.65),
-                alpha,
-              ),
-              width: 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: shadowAlpha,
-                blurRadius: 8,
-                offset: const Offset(0, 3),
-              ),
-            ],
+            side: BorderSide(color: strokeColor, width: 1),
           ),
-          padding: EdgeInsets.symmetric(horizontal: data.sx(10).clamp(8.0, 14.0)),
-          child: Row(
-            children: [
-              Icon(
-                Icons.search_rounded,
-                size: data.sr(20).clamp(18.0, 22.0),
-                color: iconColor,
+          clipBehavior: Clip.antiAlias,
+          child: Padding(
+            padding: EdgeInsets.symmetric(horizontal: hPad),
+            child: SizedBox(
+              height: h,
+              child: Row(
+                children: [
+                  Icon(Icons.search_rounded, size: iconSz, color: iconColor),
+                  SizedBox(width: data.sx(6).clamp(4.0, 10.0)),
+                  Expanded(
+                    child: TextField(
+                      controller: _controller,
+                      focusNode: _focusNode,
+                      textInputAction: TextInputAction.search,
+                      style: TextStyle(
+                        color: _applyScrollAlpha(
+                          const Color(0xFF2E2D2D),
+                          alpha,
+                        ),
+                        fontSize: data.sp(13).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w500,
+                      ),
+                      decoration: InputDecoration(
+                        border: InputBorder.none,
+                        isDense: true,
+                        contentPadding: EdgeInsets.zero,
+                        hintText: 'Search',
+                        hintStyle: hintStyle,
+                      ),
+                    ),
+                  ),
+                  if (_isOpen)
+                    GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: _closeDropdown,
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: iconSz,
+                        color: iconColor,
+                      ),
+                    )
+                  else
+                    SizedBox(width: iconSz),
+                ],
               ),
-              SizedBox(width: data.sx(6).clamp(4.0, 10.0)),
-              Expanded(
-                child: Text(
-                  'Search inspiration…',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: hintStyle,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+bool _homeSearchItemMatchesCategoryRelevance(
+  InspirationProduct item,
+  String ql,
+) {
+  if (item.title.toLowerCase().contains(ql)) {
+    return true;
+  }
+  if (item.category.toLowerCase().contains(ql)) {
+    return true;
+  }
+  if (item.subcategory.toLowerCase().contains(ql)) {
+    return true;
+  }
+  for (final t in item.allTags) {
+    if (t.toLowerCase().contains(ql)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+Set<String> _homeSearchMainCategoryIdSet(String ql) {
+  final ids = <String>{};
+  if (ql.isEmpty) {
+    return ids;
+  }
+  for (final item in InspirationRepository.all) {
+    if (!_homeSearchItemMatchesCategoryRelevance(item, ql)) {
+      continue;
+    }
+    if (item.categoryId.isNotEmpty) {
+      ids.add(item.categoryId);
+    }
+  }
+  for (final c in HomeOwnerCategoryMap.mainCategories) {
+    final label = c.label.toLowerCase();
+    if (label.contains(ql) || c.id.toLowerCase().contains(ql)) {
+      ids.add(c.id);
+    }
+  }
+  return ids;
+}
+
+List<String> _homeSearchOrderedMatchedMainIds(String ql) {
+  final idSet = _homeSearchMainCategoryIdSet(ql);
+  if (idSet.isEmpty) {
+    return [];
+  }
+  return HomeOwnerCategoryMap.mainCategories
+      .where((c) => idSet.contains(c.id))
+      .map((c) => c.id)
+      .toList(growable: false);
+}
+
+class _HomeSearchDropdown extends StatelessWidget {
+  const _HomeSearchDropdown({
+    required this.layerLink,
+    required this.panelTranslateX,
+    required this.query,
+    required this.searchTapRegionGroup,
+    required this.onDismiss,
+    required this.onSeeMore,
+  });
+
+  final LayerLink layerLink;
+  final double panelTranslateX;
+  final String query;
+  final Object searchTapRegionGroup;
+  final VoidCallback onDismiss;
+  final VoidCallback onSeeMore;
+
+  bool _categoryMatchesAnyMain(InspirationProduct item, List<String> mainIds) {
+    if (mainIds.isEmpty) {
+      return true;
+    }
+    if (item.categoryId.isNotEmpty) {
+      return mainIds.contains(item.categoryId);
+    }
+    final catLower = item.category.toLowerCase();
+    for (final mid in mainIds) {
+      for (final c in HomeOwnerCategoryMap.mainCategories) {
+        if (c.id == mid && catLower == c.label.toLowerCase()) {
+          return true;
+        }
+      }
+    }
+    return mainIds.any(
+      (mid) => item.category.toLowerCase() == mid.toLowerCase(),
+    );
+  }
+
+  bool _itemMatchesProductSearch(InspirationProduct item, String ql) {
+    if (ql.isEmpty) {
+      return true;
+    }
+    if (item.title.toLowerCase().contains(ql)) {
+      return true;
+    }
+    if (item.category.toLowerCase().contains(ql)) {
+      return true;
+    }
+    if (item.subcategory.toLowerCase().contains(ql)) {
+      return true;
+    }
+    return item.allTags.any((t) => t.toLowerCase().contains(ql));
+  }
+
+  List<InspirationProduct> _filteredProducts({
+    required String ql,
+    required List<String> matchedMainIds,
+  }) {
+    final showProducts = ql.isNotEmpty || matchedMainIds.isNotEmpty;
+    if (!showProducts) {
+      return [];
+    }
+    return InspirationRepository.all
+        .where((item) {
+          if (!_itemMatchesProductSearch(item, ql)) {
+            return false;
+          }
+          if (matchedMainIds.isNotEmpty &&
+              !_categoryMatchesAnyMain(item, matchedMainIds)) {
+            return false;
+          }
+          return true;
+        })
+        .take(20)
+        .toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final mq = MediaQuery.of(context);
+    final screenW = mq.size.width;
+    final panelW = screenW - 2 * _kHomeSearchDropdownHMargin;
+    final maxH = mq.size.height * 0.65;
+    final ql = query.trim().toLowerCase();
+    final matchedMainIds = _homeSearchOrderedMatchedMainIds(ql);
+    final products = _filteredProducts(ql: ql, matchedMainIds: matchedMainIds);
+    final showProductsSection = ql.isNotEmpty || matchedMainIds.isNotEmpty;
+    final canSeeMore = query.trim().isNotEmpty;
+
+    return Stack(
+      children: [
+        Positioned.fill(
+          child: GestureDetector(
+            behavior: HitTestBehavior.translucent,
+            onTap: onDismiss,
+          ),
+        ),
+        CompositedTransformFollower(
+          link: layerLink,
+          showWhenUnlinked: false,
+          offset: const Offset(0, 54),
+          child: Transform.translate(
+            offset: Offset(_kHomeSearchDropdownHMargin - panelTranslateX, 0),
+            child: TapRegion(
+              groupId: searchTapRegionGroup,
+              child: Material(
+                color: Colors.white,
+                elevation: 16,
+                borderRadius: BorderRadius.circular(20),
+                clipBehavior: Clip.antiAlias,
+                child: SizedBox(
+                  width: panelW,
+                  height: maxH,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (showProductsSection) ...[
+                        Expanded(
+                          child: products.isEmpty
+                              ? Center(
+                                  child: Text(
+                                    'No results found',
+                                    style: TextStyle(
+                                      color: Colors.grey.shade600,
+                                      fontSize: 15,
+                                    ),
+                                  ),
+                                )
+                              : GridView.builder(
+                                  padding: const EdgeInsets.all(12),
+                                  physics: const ClampingScrollPhysics(),
+                                  gridDelegate:
+                                      const SliverGridDelegateWithFixedCrossAxisCount(
+                                        crossAxisCount: 2,
+                                        crossAxisSpacing: 10,
+                                        mainAxisSpacing: 10,
+                                        childAspectRatio: 0.78,
+                                      ),
+                                  itemCount: products.length,
+                                  itemBuilder: (context, i) {
+                                    return _HomeInspirationCard(
+                                      item: products[i],
+                                      onBeforeNavigate: onDismiss,
+                                    );
+                                  },
+                                ),
+                        ),
+                        if (canSeeMore) ...[
+                          Padding(
+                            padding: const EdgeInsets.fromLTRB(12, 4, 12, 8),
+                            child: SizedBox(
+                              width: double.infinity,
+                              child: FilledButton(
+                                style: FilledButton.styleFrom(
+                                  backgroundColor: AppColors.primaryGrStart,
+                                  foregroundColor: Colors.white,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 14,
+                                  ),
+                                  shape: RoundedRectangleBorder(
+                                    borderRadius: BorderRadius.circular(12),
+                                  ),
+                                ),
+                                onPressed: onSeeMore,
+                                child: const Text(
+                                  'See more',
+                                  style: TextStyle(
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: 15,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ],
+                  ),
                 ),
               ),
-            ],
+            ),
           ),
+        ),
+      ],
+    );
+  }
+}
+
+class _HomeInspirationCard extends StatelessWidget {
+  const _HomeInspirationCard({
+    required this.item,
+    required this.onBeforeNavigate,
+  });
+
+  final InspirationProduct item;
+  final VoidCallback onBeforeNavigate;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () {
+        onBeforeNavigate();
+        Navigator.of(context).pushNamed(
+          AppRouter.homeOwnerInspirationGallery,
+          arguments: <String, dynamic>{
+            'categoryId': item.categoryId,
+            'productId': item.id,
+          },
+        );
+      },
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(12),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            Image.network(
+              item.imageUrl,
+              fit: BoxFit.cover,
+              errorBuilder: (context, error, stackTrace) => ColoredBox(
+                color: Colors.grey.shade300,
+                child: Icon(
+                  Icons.image_not_supported_outlined,
+                  color: Colors.grey.shade600,
+                ),
+              ),
+            ),
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.bottomCenter,
+                    end: Alignment.topCenter,
+                    colors: [Colors.black54, Colors.transparent],
+                  ),
+                ),
+                child: Text(
+                  item.title,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1728,7 +2274,8 @@ class _HeroNavSizedBox extends StatelessWidget {
   final double topInset;
 
   static const _promoLine = 'Get starting Discount upto 25%';
-  static const _specialOfferAsset = 'assets/images/hero_magnific_special_offer.png';
+  static const _specialOfferAsset =
+      'assets/images/hero_magnific_special_offer.png';
 
   /// Horizontal pill: blur reads through; tint stays subtle for transparency.
   static BoxDecoration _heroPillGlassDecoration(BorderRadius borderRadius) {
@@ -1838,7 +2385,12 @@ class _HeroNavSizedBox extends StatelessWidget {
                                         height: promoLineHeight,
                                         shadows: const [
                                           Shadow(
-                                            color: Color.fromRGBO(0, 0, 0, 0.55),
+                                            color: Color.fromRGBO(
+                                              0,
+                                              0,
+                                              0,
+                                              0.55,
+                                            ),
                                             blurRadius: 10,
                                             offset: Offset(0, 2),
                                           ),
@@ -2059,9 +2611,9 @@ class _QuickTabs extends StatelessWidget {
     final rowGap = data.sy(8).clamp(6.0, 10.0);
     final tabsData = HomeOwnerCategoryMap.mainCategories;
     final extraRowTabs = <({HomeOwnerCategoryItem item, int index})>[
-      (item: tabsData[0], index: 0),
-      (item: tabsData[1], index: 1),
-      (item: tabsData[2], index: 2),
+      (item: HomeOwnerCategoryMap.homeThirdRowArchitecture, index: 6),
+      (item: HomeOwnerCategoryMap.homeThirdRowFurnishing, index: 7),
+      (item: HomeOwnerCategoryMap.homeThirdRowMarbleTiles, index: 8),
     ];
 
     return LayoutBuilder(
@@ -2074,6 +2626,9 @@ class _QuickTabs extends StatelessWidget {
           required int index,
           String keySuffix = '',
         }) {
+          final showIcon =
+              (item.svgAsset != null && item.svgAsset!.isNotEmpty) ||
+              item.pngAsset != null;
           return Expanded(
             child: RepaintBoundary(
               key: ValueKey<String>('quick_tab_${item.id}$keySuffix'),
@@ -2088,6 +2643,7 @@ class _QuickTabs extends StatelessWidget {
                   pngAsset: item.pngAsset,
                   preserveSvgColors: item.preserveSvgColors,
                   tabIconScale: item.tabIconScale,
+                  showIcon: showIcon,
                   onTap: () async {
                     await onChanged(index);
                   },
@@ -2299,6 +2855,7 @@ class _TabChip extends StatelessWidget {
     this.pngAsset,
     this.preserveSvgColors = false,
     this.tabIconScale = 1.0,
+    this.showIcon = true,
     required this.onTap,
   });
 
@@ -2312,6 +2869,9 @@ class _TabChip extends StatelessWidget {
   final String? pngAsset;
   final bool preserveSvgColors;
   final double tabIconScale;
+
+  /// When false, the icon stack is omitted and the label uses the full tile height.
+  final bool showIcon;
   final VoidCallback onTap;
 
   @override
@@ -2324,16 +2884,20 @@ class _TabChip extends StatelessWidget {
     final baseIconSide = (dim * 0.56).clamp(42.0, 88.0);
     // Same icon slot for every tile so rows line up; must be >= largest tabIconScale.
     const maxTabIconScale = 1.22;
-    final labelGap = (dim * 0.028).clamp(2.0, 5.0);
+    final labelGap = showIcon ? (dim * 0.028).clamp(2.0, 5.0) : 0.0;
     final minLabelSlot = (dim * 0.28).clamp(36.0, 56.0);
-    var iconSlotSize = (baseIconSide * maxTabIconScale).clamp(52.0, 118.0);
+    var iconSlotSize = showIcon
+        ? (baseIconSide * maxTabIconScale).clamp(52.0, 118.0)
+        : 0.0;
     final maxIconSlot = v - labelGap - minLabelSlot;
-    if (iconSlotSize > maxIconSlot) {
+    if (showIcon && iconSlotSize > maxIconSlot) {
       iconSlotSize = maxIconSlot.clamp(48.0, 118.0);
     }
-    final labelSlotHeight = v - iconSlotSize - labelGap;
-    final iconDrawSize = (baseIconSide * tabIconScale).clamp(48.0, 118.0);
-    final iconInnerSize = min(iconDrawSize, iconSlotSize);
+    final labelSlotHeight = showIcon ? v - iconSlotSize - labelGap : v;
+    final iconDrawSize = showIcon
+        ? (baseIconSide * tabIconScale).clamp(48.0, 118.0)
+        : 0.0;
+    final iconInnerSize = showIcon ? min(iconDrawSize, iconSlotSize) : 0.0;
     final fontSize = (dim * 0.102).clamp(9.0, 14.0);
     final ceilingsPaintBoost = categoryId == 'ceilings'
         ? _kCeilingsTabIconPaintBoost
@@ -2344,6 +2908,7 @@ class _TabChip extends StatelessWidget {
     final dpr = MediaQuery.of(context).devicePixelRatio;
     final iconPx = (iconInnerSize * dpr).round().clamp(64, 768);
     Widget tabIconGraphic() {
+      if (!showIcon) return const SizedBox.shrink();
       final raw = pngAsset != null
           ? Image.asset(
               pngAsset!,
@@ -2375,7 +2940,7 @@ class _TabChip extends StatelessWidget {
       );
     }
 
-    final iconStack = SizedBox(
+    final iconGraphicStack = SizedBox(
       width: iconInnerSize,
       height: iconInnerSize,
       child: Stack(
@@ -2406,6 +2971,54 @@ class _TabChip extends StatelessWidget {
         ],
       ),
     );
+
+    final iconArea = showIcon
+        ? SizedBox(
+            width: dim,
+            height: iconSlotSize,
+            child: ClipRect(
+              child: Center(
+                child: ceilingsPaintBoost != 1.0
+                    ? Transform.scale(
+                        scale: ceilingsPaintBoost,
+                        alignment: Alignment.center,
+                        child: iconGraphicStack,
+                      )
+                    : iconGraphicStack,
+              ),
+            ),
+          )
+        : const SizedBox.shrink();
+
+    final labelBlock = SizedBox(
+      height: labelSlotHeight,
+      width: dim,
+      child: Padding(
+        padding: EdgeInsets.symmetric(horizontal: dim * 0.03),
+        child: ClipRect(
+          child: Align(
+            alignment: Alignment.center,
+            child: Text(
+              label,
+              maxLines: 3,
+              softWrap: true,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              textHeightBehavior: const TextHeightBehavior(
+                applyHeightToLastDescent: false,
+              ),
+              style: TextStyle(
+                color: const Color(0xFF202020),
+                fontSize: fontSize,
+                fontWeight: FontWeight.w400,
+                height: 1.06,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -2434,50 +3047,9 @@ class _TabChip extends StatelessWidget {
                 mainAxisAlignment: MainAxisAlignment.start,
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  SizedBox(
-                    width: dim,
-                    height: iconSlotSize,
-                    child: ClipRect(
-                      child: Center(
-                        child: ceilingsPaintBoost != 1.0
-                            ? Transform.scale(
-                                scale: ceilingsPaintBoost,
-                                alignment: Alignment.center,
-                                child: iconStack,
-                              )
-                            : iconStack,
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: labelGap),
-                  SizedBox(
-                    height: labelSlotHeight,
-                    width: dim,
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(horizontal: dim * 0.03),
-                      child: ClipRect(
-                        child: Align(
-                          alignment: Alignment.center,
-                          child: Text(
-                            label,
-                            maxLines: 3,
-                            softWrap: true,
-                            textAlign: TextAlign.center,
-                            overflow: TextOverflow.ellipsis,
-                            textHeightBehavior: const TextHeightBehavior(
-                              applyHeightToLastDescent: false,
-                            ),
-                            style: TextStyle(
-                              color: const Color(0xFF202020),
-                              fontSize: fontSize,
-                              fontWeight: FontWeight.w400,
-                              height: 1.06,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
+                  iconArea,
+                  if (showIcon) SizedBox(height: labelGap),
+                  labelBlock,
                 ],
               ),
             ),
@@ -2614,7 +3186,12 @@ class _EstimatorCardState extends State<_EstimatorCard>
         _galleryLoading = false;
       });
 
-      _pageController.jumpToPage(newInitial);
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_pageController.hasClients) {
+          return;
+        }
+        _pageController.jumpToPage(newInitial);
+      });
       _configureAutoSlide();
     } catch (e, st) {
       debugPrint('Home carousel: could not load inspiration_gallery ($e)\n$st');

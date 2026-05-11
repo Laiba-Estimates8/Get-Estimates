@@ -22,7 +22,7 @@ import { deleteObject, getDownloadURL, ref, uploadBytes, uploadBytesResumable } 
 import { deleteApp, initializeApp } from "firebase/app";
 import { createUserWithEmailAndPassword, getAuth, signOut } from "firebase/auth";
 import { auth, db, storage, resolvedFirebaseConfig } from "./config";
-import { fileToBase64DataUrl } from "../utils/categoryImageUpload.js";
+import { compressProductImageForStorage } from "../utils/categoryImageUpload.js";
 import { computeWindowsBudgetPkrFromBidData } from "./windowBidBudget.js";
 
 const APP_CONFIG_COLLECTION = "app_config";
@@ -32,22 +32,18 @@ const TAXONOMY_DOCS = {
 };
 
 const TAG_SCOPE_BY_MAIN_CATEGORY = {
-  doors_gate: ["mainGate", "entranceDoor", "roomDoor"],
+  doors_gate: [],
   windows: ["windowEstimate"],
-  safety_grills: ["safetyGrills"],
+  railings_grills: [],
   wardrobe_panels: ["wardrobePanels"],
   space_designer: [],
 };
 
+// Front-elevation and Style tag groups were removed to reduce upload click depth.
+// Doors & Gates and Railings & Grills now upload directly without those steps.
 const HOMEOWNER_TAG_SCOPES = [
   { scopePath: ["windowEstimate", "upvc"], label: "Windows (UPVC)" },
   { scopePath: ["windowEstimate", "aluminum"], label: "Windows (Aluminum)" },
-  { scopePath: ["safetyGrills", "frontElevation"], label: "Railings & Grills · Front elevation" },
-  { scopePath: ["safetyGrills", "style"], label: "Railings & Grills · Style" },
-  { scopePath: ["mainGate", "frontElevation"], label: "Main Gate · Front elevation" },
-  { scopePath: ["mainGate", "style"], label: "Main Gate · Style" },
-  { scopePath: ["entranceDoor", "style"], label: "Entrance Door · Style" },
-  { scopePath: ["roomDoor", "style"], label: "Room Door · Style" },
   { scopePath: ["wardrobePanels", "subCategories"], label: "Wardrobe & Panels · Sub categories" },
   { scopePath: ["wardrobePanels", "styles"], label: "Wardrobe & Panels · Styles" },
 ];
@@ -464,21 +460,17 @@ function mapCategoryConfig(config) {
     }));
   });
 
-  // Gallery picker: one list under main category `safety_grills` (front elevations + styles).
-  const feBucket = subCategoriesByMain.safety_grills_front_elevation ?? [];
-  const stBucket = subCategoriesByMain.safety_grills_styles ?? [];
-  if (feBucket.length || stBucket.length) {
-    subCategoriesByMain.safety_grills = [
-      ...feBucket.map((item) => ({
-        ...item,
-        safetyGrillsBucket: "frontElevation",
-      })),
-      ...stBucket.map((item) => ({
-        ...item,
-        safetyGrillsBucket: "style",
-      })),
-    ];
+  if (
+    (!subCategoriesByMain.railings_grills ||
+      subCategoriesByMain.railings_grills.length === 0) &&
+    Array.isArray(subCategoriesByMain.safety_grills) &&
+    subCategoriesByMain.safety_grills.length > 0
+  ) {
+    subCategoriesByMain.railings_grills = subCategoriesByMain.safety_grills;
   }
+
+  // Railings & Grills no longer carries DB-backed sub-categories; the in-app
+  // chooser propagates `railings_line:*` tags only.
 
   const inspirationTags = config?.inspiration_gallery_tags ?? {};
   const tagsByMainCategory = {};
@@ -531,6 +523,18 @@ function slugifyId(input) {
     .slice(0, 42);
 }
 
+/** File extension for product/gallery Storage paths from name or compressed blob MIME. */
+function storageExtensionForImage(file, blob) {
+  const name = String(file?.name ?? "").toLowerCase();
+  const fromName = name.match(/\.(jpe?g|png|webp|gif)$/);
+  if (fromName) return fromName[0];
+  const t = String(blob?.type ?? "").toLowerCase();
+  if (t.includes("png")) return ".png";
+  if (t.includes("webp")) return ".webp";
+  if (t.includes("gif")) return ".gif";
+  return ".jpg";
+}
+
 function withTimeout(promise, timeoutMs, message) {
   const ms = Number(timeoutMs);
   if (!Number.isFinite(ms) || ms <= 0) return promise;
@@ -545,16 +549,20 @@ function withTimeout(promise, timeoutMs, message) {
   ]);
 }
 
-async function uploadFileToStorage({ file, path, timeoutMs = 120000 }) {
+async function uploadFileToStorage({ file, path, timeoutMs = 120000, contentType }) {
   // If auth session is missing/expired, Storage SDK may hang on some browsers.
   if (!auth?.currentUser) {
     throw new Error("You are signed out. Please sign in again and retry upload.");
   }
   const storageRef = ref(storage, path);
+  const mime =
+    contentType ||
+    (file && typeof file === "object" && "type" in file && file.type) ||
+    "application/octet-stream";
   // Basic upload only (more reliable on restricted networks/proxies).
   // Note: this intentionally avoids resumable upload which can hang on some setups.
   const snapshot = await withTimeout(
-    uploadBytes(storageRef, file),
+    uploadBytes(storageRef, file, { contentType: mime }),
     timeoutMs,
     "Upload timed out. Please try again (or upload smaller images).",
   );
@@ -939,17 +947,19 @@ export async function getInspirationGalleryTaxonomy() {
   };
 }
 
-async function externalHttpUrlToBase64DataUrl(url) {
-  const res = await fetch(url, { mode: "cors", credentials: "omit" });
-  if (!res.ok) throw new Error(`Could not fetch image (HTTP ${res.status}).`);
-  const blob = await res.blob();
-  const file = new File([blob], "linked-image.jpg", { type: blob.type?.startsWith("image/") ? blob.type : "image/jpeg" });
-  return fileToBase64DataUrl(file);
-}
-
 export async function uploadGalleryImage(file, metadata = {}) {
   if (!(file instanceof File)) throw new Error("Please choose an image file.");
-  const imageCode = await fileToBase64DataUrl(file);
+  const galleryRef = doc(collection(db, "inspiration_gallery"));
+  const newId = galleryRef.id;
+  const compressed = await compressProductImageForStorage(file);
+  const ext = storageExtensionForImage(file, compressed);
+  const path = `inspiration_gallery/${newId}/0_hero${ext}`;
+  const { url, storagePath } = await uploadFileToStorage({
+    file: compressed,
+    path,
+    timeoutMs: 120000,
+    contentType: compressed.type || file.type || "image/jpeg",
+  });
 
   const payload = {
     title: metadata.title ?? file.name,
@@ -962,19 +972,15 @@ export async function uploadGalleryImage(file, metadata = {}) {
     tags: Array.isArray(metadata.tags) ? metadata.tags : [],
     targetApps: Array.isArray(metadata.targetApps) ? metadata.targetApps : ["homeowner"],
     source: "admin_panel",
-    imageCode,
-    imageUrl: imageCode,
-    storagePath: "",
+    imageCode: "",
+    imageUrl: url,
+    storagePath,
     status: "active",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
 
-  return withTimeout(
-    addDoc(collection(db, "inspiration_gallery"), payload),
-    30000,
-    "Saving gallery item timed out.",
-  );
+  return withTimeout(setDoc(galleryRef, payload), 30000, "Saving gallery item timed out.");
 }
 
 const INSPIRATION_GALLERY_COLLECTION = "inspiration_gallery";
@@ -1288,15 +1294,23 @@ export async function replaceInspirationGalleryImage(itemId, file, previousStora
     throw new Error("Replace image is only available for inspiration_gallery items.");
   }
   const sourceDocId = options.sourceDocId || itemId;
-  const imageCode = await fileToBase64DataUrl(file);
+  const compressed = await compressProductImageForStorage(file);
+  const ext = storageExtensionForImage(file, compressed);
+  const path = `inspiration_gallery/${sourceDocId}/${Date.now()}${ext}`;
+  const { url, storagePath } = await uploadFileToStorage({
+    file: compressed,
+    path,
+    timeoutMs: 120000,
+    contentType: compressed.type || file.type || "image/jpeg",
+  });
   await updateDoc(doc(db, INSPIRATION_GALLERY_COLLECTION, sourceDocId), {
-    imageCode,
-    imageUrl: imageCode,
-    storagePath: "",
+    imageCode: "",
+    imageUrl: url,
+    storagePath,
     updatedAt: serverTimestamp(),
   });
   const prev = String(previousStoragePath ?? "").trim();
-  if (prev.startsWith("inspiration_gallery/")) {
+  if (prev.startsWith("inspiration_gallery/") || prev.startsWith("products/")) {
     try {
       await deleteObject(ref(storage, prev));
     } catch {
@@ -1380,45 +1394,45 @@ export async function uploadProduct(files, metadata = {}) {
     throw new Error("Please choose at least one image file.");
   }
 
+  const productRef = doc(collection(db, "products"));
+  const productId = productRef.id;
+
   const uploaded = [];
+  let fileIndex = 0;
   for (const file of list) {
-    const imageCode = await fileToBase64DataUrl(file);
+    const compressed = await compressProductImageForStorage(file);
+    const ext = storageExtensionForImage(file, compressed);
+    const safeStem = slugifyId(file.name.replace(/\.[^.]+$/, "")) || `image_${fileIndex}`;
+    const path = `products/${productId}/gallery/${fileIndex}_${safeStem}${ext}`;
+    const { url, storagePath } = await uploadFileToStorage({
+      file: compressed,
+      path,
+      timeoutMs: 120000,
+      contentType: compressed.type || file.type || "image/jpeg",
+    });
     uploaded.push({
-      imageCode,
-      url: imageCode,
-      storagePath: "",
+      imageCode: "",
+      url,
+      storagePath,
       name: file.name,
       type: file.type,
       size: file.size,
     });
+    fileIndex += 1;
   }
 
   const externalAsImages = [];
   for (const url of external) {
-    try {
-      const imageCode = await externalHttpUrlToBase64DataUrl(url);
-      externalAsImages.push({
-        imageCode,
-        url: imageCode,
-        storagePath: "",
-        name: "",
-        type: "image/jpeg",
-        size: 0,
-        external: true,
-        originalUrl: url,
-      });
-    } catch {
-      externalAsImages.push({
-        imageCode: "",
-        url,
-        storagePath: "",
-        name: "",
-        type: "external",
-        size: 0,
-        external: true,
-        originalUrl: url,
-      });
-    }
+    externalAsImages.push({
+      imageCode: "",
+      url,
+      storagePath: "",
+      name: "",
+      type: "external",
+      size: 0,
+      external: true,
+      originalUrl: url,
+    });
   }
 
   const allSlides = [...uploaded, ...externalAsImages];
@@ -1428,10 +1442,10 @@ export async function uploadProduct(files, metadata = {}) {
       ? Math.max(0, Math.floor(rawPrimaryIdx))
       : 0;
   const primary = allSlides[primaryIdx] ?? allSlides[0];
-  const primaryCode = primary?.imageCode || primary?.url || "";
+  const primaryUrl = primary?.url || "";
 
-  const imageCodes = allSlides.map((s) => s.imageCode || s.url).filter(Boolean);
-  const imageUrls = allSlides.map((s) => s.imageCode || s.url);
+  const imageCodes = allSlides.map((s) => s.url || s.imageCode).filter(Boolean);
+  const imageUrls = allSlides.map((s) => s.url || s.imageCode).filter(Boolean);
 
   const rawMat = metadata.materialPricePerSqft;
   const materialPricePerSqft =
@@ -1449,40 +1463,33 @@ export async function uploadProduct(files, metadata = {}) {
     categoryLabel: metadata.categoryLabel ?? "",
     subCategoryId: metadata.subCategoryId ?? "",
     subCategoryLabel: metadata.subCategoryLabel ?? "",
-    frontElevationId: metadata.frontElevationId ?? "",
-    frontElevationLabel: metadata.frontElevationLabel ?? "",
-    styleId: metadata.styleId ?? "",
-    styleLabel: metadata.styleLabel ?? "",
     materialId: metadata.materialId ?? "",
     imageCodes,
     imageUrls,
     images: allSlides.map((s) => ({
-      imageCode: s.imageCode || s.url,
-      url: s.imageCode || s.url,
-      storagePath: "",
+      imageCode: s.imageCode || "",
+      url: s.url || s.imageCode || "",
+      storagePath: s.storagePath ?? "",
       name: s.name ?? "",
       type: s.type ?? "",
       size: s.size ?? 0,
       external: Boolean(s.external),
       originalUrl: s.originalUrl ?? "",
     })),
-    primaryImageCode: primaryCode,
-    primaryImageUrl: primaryCode,
+    primaryImageCode: "",
+    primaryImageUrl: primaryUrl,
     status: "active",
     source: "admin_panel",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
 
-  const productRef = await withTimeout(
-    addDoc(collection(db, "products"), payload),
-    30000,
-    "Saving product timed out.",
-  );
+  await withTimeout(setDoc(productRef, payload), 30000, "Saving product timed out.");
 
   const _galleryTags = Array.isArray(payload.tags) ? payload.tags : [];
   const _categoryFallbackLabel = payload.categoryLabel || payload.categoryId || "General";
   const _subCategoryFallbackLabel = payload.subCategoryLabel || payload.subCategoryId || "";
+  const primarySlide = allSlides[primaryIdx] ?? allSlides[0];
   const galleryMirrorBase = {
     title: payload.title,
     description: String(payload.descriptionText ?? "").slice(0, 800),
@@ -1494,11 +1501,12 @@ export async function uploadProduct(files, metadata = {}) {
     tags: _galleryTags,
     targetApps: ["homeowner"],
     source: "admin_panel",
-    productId: productRef.id,
+    productId,
     materialId: payload.materialId ?? "",
-    imageCode: primaryCode,
-    imageUrl: primaryCode,
-    storagePath: "",
+    imageCode: "",
+    imageUrl: primaryUrl,
+    imageUrls: payload.imageUrls,
+    storagePath: primarySlide?.storagePath ? String(primarySlide.storagePath) : "",
     status: "active",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
@@ -1508,7 +1516,7 @@ export async function uploadProduct(files, metadata = {}) {
   // gallery shows all admin-uploaded products regardless of category.
   if (payload.categoryId) {
     await withTimeout(
-      addDoc(collection(db, "inspiration_gallery"), galleryMirrorBase),
+      addDoc(collection(db, INSPIRATION_GALLERY_COLLECTION), galleryMirrorBase),
       30000,
       "Saving to inspiration gallery timed out.",
     );
@@ -1558,6 +1566,12 @@ export async function syncProductsToGallery() {
       data.primaryImageUrl ??
       (Array.isArray(data.images) ? data.images[0]?.imageCode ?? data.images[0]?.url ?? "" : "");
 
+    const mirrorImageUrls = Array.isArray(data.imageUrls) && data.imageUrls.length
+      ? data.imageUrls
+      : codes.length
+        ? codes
+        : [];
+
     const categoryLabel = data.categoryLabel || categoryId;
     const subCategoryLabel = data.subCategoryLabel || data.subCategoryId || "";
 
@@ -1576,6 +1590,7 @@ export async function syncProductsToGallery() {
       materialId: String(data.materialId ?? "").trim(),
       imageCode: primaryCode,
       imageUrl: primaryCode,
+      ...(mirrorImageUrls.length ? { imageUrls: mirrorImageUrls } : {}),
       storagePath: "",
       status: data.status ?? "active",
       createdAt: data.createdAt ?? serverTimestamp(),
@@ -2371,7 +2386,7 @@ function _defaultMaterialPricingPayload() {
     lines: [
       { id: "windows.upvc.single", label: "Windows · UPVC · Single glazing (legacy fallback)", pricePerSqft: 2800 },
       { id: "windows.upvc.double", label: "Windows · UPVC · Double glazing (legacy fallback)", pricePerSqft: 3200 },
-      { id: "safety_grills.default", label: "Railings & Grills", pricePerSqft: 2160 },
+      { id: "railings_grills.default", label: "Railings & Grills", pricePerSqft: 2160 },
       { id: "main_gates.default", label: "Main gates", pricePerSqft: 2160 },
       { id: "wardrobe_panels.aluminum", label: "Wardrobe & aluminum panels", pricePerSqft: 2160 },
     ],

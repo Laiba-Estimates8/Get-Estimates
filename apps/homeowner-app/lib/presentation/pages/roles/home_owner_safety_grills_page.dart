@@ -35,28 +35,35 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
   static const double _buttonDesignWidth = 1200;
   static const double _buttonDesignHeight = 665;
 
-  static final _items = [
-    _GrillsOptionItem(
-      railingsGrillsLine: 'railings',
-      label: 'Railings',
-      svgAsset: HomeOwnerCategoryMap.safetyGrillsMain.svgAsset!,
-      fallbackIcon: Icons.view_week_outlined,
-      preserveSvgColors: HomeOwnerCategoryMap.safetyGrillsMain.preserveSvgColors,
-    ),
-    _GrillsOptionItem(
-      railingsGrillsLine: 'safety_grills',
-      label: 'Safety Grills',
-      svgAsset: 'assets/images/home_owner_safety_grills_tile_icon.svg',
-      fallbackIcon: Icons.grid_on_rounded,
-      preserveSvgColors: HomeOwnerCategoryMap.safetyGrillsMain.preserveSvgColors,
-    ),
-  ];
+  /// Source of truth: [HomeOwnerCategoryMap.railingsGrillsSubCategories]. Adding
+  /// or renaming a Railings & Grills line here is a one-place change.
+  static final _items = HomeOwnerCategoryMap.railingsGrillsSubCategories
+      .map(
+        (sub) => _GrillsOptionItem(
+          railingsGrillsLine: sub.id,
+          label: sub.label,
+          svgAsset: sub.svgAsset!,
+          fallbackIcon: _fallbackIconForLine(sub.id),
+          preserveSvgColors: sub.preserveSvgColors,
+        ),
+      )
+      .toList(growable: false);
+
+  static IconData _fallbackIconForLine(String line) {
+    switch (line) {
+      case 'safety_grills':
+        return Icons.grid_on_rounded;
+      case 'railings':
+      default:
+        return Icons.view_week_outlined;
+    }
+  }
 
   @override
   void initState() {
     super.initState();
-    final railingsSvg = HomeOwnerCategoryMap.safetyGrillsMain.svgAsset!;
-    const safetyGrillsSvg = 'assets/images/home_owner_safety_grills_tile_icon.svg';
+    final railingsSvg = HomeOwnerCategoryMap.railingsSub.svgAsset!;
+    final safetyGrillsSvg = HomeOwnerCategoryMap.safetyGrillsSub.svgAsset!;
     // Start base64 decode in a worker isolate before first paint to shorten
     // the window where heavy [EmbeddedSvgPicture]s contend on the UI thread.
     embeddedSvgXmlForAsset(railingsSvg);

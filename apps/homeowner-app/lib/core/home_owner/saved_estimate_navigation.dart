@@ -8,6 +8,9 @@ String savedEstimateDetailRoute(Map<String, dynamic> doc) {
   if (type.contains('main gate') || type.contains('main-gate')) {
     return AppRouter.homeOwnerMainGateEstimate;
   }
+  if (type.contains('ceiling')) {
+    return AppRouter.homeOwnerCeilingsEstimate;
+  }
   if (type.contains('safety') || type.contains('grills')) {
     return AppRouter.homeOwnerSafetyGrillsEstimate;
   }
@@ -36,10 +39,33 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
         Map<String, dynamic>.from(doc),
       ),
       if (preview.isNotEmpty) 'previewImageAsset': preview,
-      if (doc['previewImageAssets'] is List) 'previewImageAssets': doc['previewImageAssets'],
+      if (doc['previewImageAssets'] is List)
+        'previewImageAssets': doc['previewImageAssets'],
       if (pid.isNotEmpty) 'productId': pid,
       if (doc['materialPricePerSqft'] != null)
         'materialPricePerSqft': doc['materialPricePerSqft'],
+    };
+  }
+  if (type.contains('ceiling')) {
+    final preview = (doc['previewImageAsset'] ?? '').toString().trim();
+    final pid = (doc['productId'] ?? '').toString().trim();
+    return {
+      'estimateName': doc['title'] ?? 'Ceilings',
+      'length': doc['lengthText'] ?? '0',
+      'height': doc['heightText'] ?? '0',
+      'flowLabel': doc['type'],
+      if (doc['designId'] != null) 'estimateDesignId': doc['designId'],
+      'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
+        Map<String, dynamic>.from(doc),
+      ),
+      if (preview.isNotEmpty) 'previewImageAsset': preview,
+      if (doc['previewImageAssets'] is List)
+        'previewImageAssets': doc['previewImageAssets'],
+      if (pid.isNotEmpty) 'productId': pid,
+      if (doc['materialPricePerSqft'] != null)
+        'materialPricePerSqft': doc['materialPricePerSqft'],
+      if ((doc['ceilingRoomId'] ?? '').toString().trim().isNotEmpty)
+        'ceilingRoomId': doc['ceilingRoomId'].toString().trim(),
     };
   }
   if (type.contains('safety') || type.contains('grills')) {
@@ -55,7 +81,8 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
         Map<String, dynamic>.from(doc),
       ),
       if (preview.isNotEmpty) 'previewImageAsset': preview,
-      if (doc['previewImageAssets'] is List) 'previewImageAssets': doc['previewImageAssets'],
+      if (doc['previewImageAssets'] is List)
+        'previewImageAssets': doc['previewImageAssets'],
       if (pid.isNotEmpty) 'productId': pid,
       if (doc['materialPricePerSqft'] != null)
         'materialPricePerSqft': doc['materialPricePerSqft'],
@@ -79,7 +106,8 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
         'previewImageUrl': doc['previewImageUrl'].toString().trim(),
       if ((doc['previewImageAsset'] ?? '').toString().trim().isNotEmpty)
         'previewImageAsset': doc['previewImageAsset'].toString().trim(),
-      if (doc['previewImageAssets'] is List) 'previewImageAssets': doc['previewImageAssets'],
+      if (doc['previewImageAssets'] is List)
+        'previewImageAssets': doc['previewImageAssets'],
     };
   }
   return {
@@ -98,8 +126,18 @@ String formatSavedEstimateListDate(Timestamp? updatedAt) {
   if (updatedAt == null) return '';
   final date = updatedAt.toDate();
   const months = <String>[
-    'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
-    'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'May',
+    'Jun',
+    'Jul',
+    'Aug',
+    'Sep',
+    'Oct',
+    'Nov',
+    'Dec',
   ];
   return '${months[date.month - 1]} ${date.day.toString().padLeft(2, '0')}, ${date.year}';
 }

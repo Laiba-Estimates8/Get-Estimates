@@ -188,9 +188,15 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
               Positioned.fill(
                 child: StreamBuilder<User?>(
                   stream: FirebaseAuth.instance.authStateChanges(),
+                  initialData: FirebaseAuth.instance.currentUser,
                   builder: (context, authSnap) {
-                    // Still resolving auth — show a centered loader.
-                    if (authSnap.connectionState == ConnectionState.waiting) {
+                    final syncedUser =
+                        authSnap.data ?? FirebaseAuth.instance.currentUser;
+                    // Only block on auth when we truly don't have a user yet.
+                    // [initialData] + [currentUser] avoids a one-frame spinner for
+                    // the common signed-in path.
+                    if (authSnap.connectionState == ConnectionState.waiting &&
+                        syncedUser == null) {
                       return Padding(
                         padding: EdgeInsets.fromLTRB(
                           data.sx(16),
@@ -203,17 +209,9 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                             _buildTopBar(context, data, []),
                             SizedBox(height: data.sy(20)),
                             Expanded(
-                              child: Padding(
-                                padding:
-                                    HomeOwnerStackedNavLayout.scrollBottomOnly(
-                                      context,
-                                      data,
-                                    ),
-                                child: const Center(
-                                  child: CircularProgressIndicator(
-                                    color: Color(0xFF4C8F70),
-                                  ),
-                                ),
+                              child: _notificationListLoadingPlaceholder(
+                                context,
+                                data,
                               ),
                             ),
                           ],
@@ -221,7 +219,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                       );
                     }
 
-                    final userId = authSnap.data?.uid;
+                    final userId = syncedUser?.uid;
 
                     // Not signed in — show a prompt instead of a broken query.
                     if (userId == null) {
@@ -417,12 +415,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
     if (snapshot.connectionState == ConnectionState.waiting &&
         docs.isEmpty &&
         !_notifOneShotComplete) {
-      return Padding(
-        padding: scrollNavPad,
-        child: const Center(
-          child: CircularProgressIndicator(color: Color(0xFF4C8F70)),
-        ),
-      );
+      return _notificationListLoadingPlaceholder(context, data);
     }
 
     if (docs.isEmpty && (snapshot.hasError || _notifOneShotError != null)) {
@@ -535,6 +528,22 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
     );
   }
 
+  /// Matches list layout height so swap to real notifications does not jump.
+  static Widget _notificationListLoadingPlaceholder(
+    BuildContext context,
+    ResponsivePageData data,
+  ) {
+    final scrollNavPad =
+        HomeOwnerStackedNavLayout.scrollBottomOnly(context, data);
+    return ListView.separated(
+      physics: const ClampingScrollPhysics(),
+      padding: scrollNavPad,
+      itemCount: 6,
+      separatorBuilder: (_, _) => SizedBox(height: data.sy(12)),
+      itemBuilder: (context, _) => _NotificationSkeletonTile(data: data),
+    );
+  }
+
   Widget _buildTopBar(
     BuildContext context,
     ResponsivePageData data,
@@ -638,6 +647,64 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
       ),
         ),
       ],
+    );
+  }
+}
+
+class _NotificationSkeletonTile extends StatelessWidget {
+  const _NotificationSkeletonTile({required this.data});
+
+  final ResponsivePageData data;
+
+  @override
+  Widget build(BuildContext context) {
+    final r = BorderRadius.circular(data.sr(20));
+    return Container(
+      height: data.sy(100).clamp(92.0, 108.0),
+      padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.75),
+        borderRadius: r,
+      ),
+      child: Row(
+        children: [
+          Container(
+            width: data.sr(72).clamp(62.0, 72.0),
+            height: data.sr(72).clamp(62.0, 72.0),
+            decoration: const BoxDecoration(
+              color: Color(0xFFE2E8E4),
+              shape: BoxShape.circle,
+            ),
+          ),
+          SizedBox(width: data.sx(18)),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Container(
+                  height: data.sy(13).clamp(10.0, 14.0),
+                  width: data.sx(180).clamp(120.0, 220.0),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFDCE3DF),
+                    borderRadius: BorderRadius.circular(data.sr(4)),
+                  ),
+                ),
+                SizedBox(height: data.sy(10)),
+                Container(
+                  height: data.sy(10).clamp(8.0, 12.0),
+                  width: double.infinity,
+                  margin: EdgeInsets.only(right: data.sx(36)),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE8EEEB),
+                    borderRadius: BorderRadius.circular(data.sr(4)),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }

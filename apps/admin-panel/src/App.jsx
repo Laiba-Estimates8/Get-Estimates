@@ -218,6 +218,10 @@ function App() {
           }
         />
         <Route
+          path="homeowner/safety_grills"
+          element={<Navigate to="/homeowner/railings_grills" replace />}
+        />
+        <Route
           path="homeowner/:categoryId"
           element={
             <FullAdminRoute userProfile={userProfile}>

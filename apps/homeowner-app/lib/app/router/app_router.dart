@@ -17,18 +17,25 @@ import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_details_
 import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_design_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_aluminum_panels_summary_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_space_designer_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_exterior_plot_sizes_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_ceilings_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_ceilings_dimensions_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_safety_grills_dimensions_page.dart';
-import 'package:app/presentation/pages/roles/home_owner_inspiration_gallery_redirect.dart';
 import 'package:app/presentation/pages/roles/home_owner_safety_grills_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_safety_grills_estimate_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_main_gate_estimate_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_ceilings_estimate_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_home_browse_placeholder_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_inspiration_gallery_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_inspiration_product_details_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_visualize_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_window_estimate_details_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_window_estimate_type_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_window_estimate_summary_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_window_mesh_measure_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_ar_window_measure_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_ar_window_place_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_window_glb_viewer_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_estimate_preview_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_notification_page.dart';
 import 'package:app/presentation/widgets/home_owner_main_shell.dart';
@@ -36,6 +43,8 @@ import 'package:app/presentation/pages/roles/home_owner_edit_profile_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_help_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_live_chat_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_chat_threads_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_checkout_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_checkout_payment_proof_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_project_bids_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_bid_vendor_chat_page.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
@@ -72,20 +81,26 @@ class AppRouter {
       '/role/home-owner/page-2-aluminum-panels-summary';
   static const homeOwnerSpaceDesigner =
       '/role/home-owner/page-2-space-designer';
+  static const homeOwnerExteriorPlotSizes =
+      '/role/home-owner/page-2-exterior-plot-sizes';
   static const homeOwnerCeilings = '/role/home-owner/page-2-ceilings';
+  static const homeOwnerCeilingsDimensions =
+      '/role/home-owner/page-2-ceilings-dimensions';
   static const homeOwnerSafetyGrills = '/role/home-owner/page-2-safety-grills';
-  static const homeOwnerSafetyGrillsStyle =
-      '/role/home-owner/page-2-safety-grills-style';
   static const homeOwnerSafetyGrillsDimensions =
       '/role/home-owner/page-2-safety-grills-dimensions';
   static const homeOwnerSafetyGrillsEstimate =
       '/role/home-owner/page-2-safety-grills-estimate';
   static const homeOwnerMainGateEstimate =
       '/role/home-owner/page-2-main-gate-estimate';
+  static const homeOwnerCeilingsEstimate =
+      '/role/home-owner/page-2-ceilings-estimate';
   static const homeOwnerInspirationGallery =
       '/role/home-owner/page-2-inspiration-gallery';
   static const homeOwnerInspirationProductDetails =
       '/role/home-owner/page-2-inspiration-product-details';
+  static const homeOwnerHomeBrowsePlaceholder =
+      '/role/home-owner/browse-placeholder';
   static const homeOwnerWindowEstimate =
       '/role/home-owner/page-2-window-estimate';
   static const homeOwnerWindowEstimateDetails =
@@ -94,6 +109,12 @@ class AppRouter {
       '/role/home-owner/page-2-window-estimate-type';
   static const homeOwnerWindowEstimateSummary =
       '/role/home-owner/page-2-window-estimate-summary';
+  static const homeOwnerWindowMeshMeasure =
+      '/role/home-owner/window-mesh-measure';
+  static const homeOwnerArWindowMeasure =
+      '/role/home-owner/window-mesh-measure-ar';
+  static const homeOwnerWindowGlbViewer = '/role/home-owner/window-glb-viewer';
+  static const homeOwnerArWindowPlace = '/role/home-owner/window-ar-place';
   static const homeOwnerEstimatePreview = '/role/home-owner/estimates/preview';
   static const homeOwnerNotification = '/role/home-owner/notification';
   static const homeOwnerEstimates = '/role/home-owner/estimates';
@@ -110,6 +131,9 @@ class AppRouter {
   static const homeOwnerProjectBids = '/role/home-owner/projects/bids';
   static const homeOwnerBidVendorChat =
       '/role/home-owner/projects/bids/vendor-chat';
+  static const homeOwnerCheckout = '/role/home-owner/checkout';
+  static const homeOwnerCheckoutPaymentProof =
+      '/role/home-owner/checkout/payment-proof';
   static const fabricatorInterface = '/role/fabricator';
   static const fabricatorMainGate = '/role/fabricator/main-gate';
   static const fabricatorWindowsEstimate = '/role/fabricator/windows-estimate';
@@ -125,6 +149,7 @@ class AppRouter {
   }) {
     return PageRouteBuilder<T>(
       settings: settings,
+      opaque: true,
       transitionDuration: _transitionDuration,
       reverseTransitionDuration: _transitionDuration,
       pageBuilder: (context, animation, secondaryAnimation) => child,
@@ -237,7 +262,10 @@ class AppRouter {
             title: RouteArgs.string(args, 'title') ?? 'Aluminum Panel Design',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
             previewImageUrl: RouteArgs.string(args, 'previewImageUrl'),
-            previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
+            previewImageAssets: RouteArgs.stringList(
+              args,
+              'previewImageAssets',
+            ),
             flowLabel: RouteArgs.string(args, 'flowLabel') ?? 'Aluminum Panels',
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',
@@ -247,6 +275,11 @@ class AppRouter {
       case homeOwnerSpaceDesigner:
         return _buildRoute(
           child: const HomeOwnerSpaceDesignerPage(),
+          settings: settings,
+        );
+      case homeOwnerExteriorPlotSizes:
+        return _buildRoute(
+          child: const HomeOwnerExteriorPlotSizesPage(),
           settings: settings,
         );
       case homeOwnerCeilings:
@@ -259,18 +292,14 @@ class AppRouter {
           child: const HomeOwnerSafetyGrillsPage(),
           settings: settings,
         );
-      case homeOwnerSafetyGrillsStyle:
-        return _buildRoute(
-          child: HomeOwnerInspirationGalleryRedirect(
-            fallbackArguments: Map<String, dynamic>.from(
-              RouteArgs.fromObject(settings.arguments),
-            ),
-          ),
-          settings: settings,
-        );
       case homeOwnerSafetyGrillsDimensions:
         return _buildRoute(
           child: const HomeOwnerSafetyGrillsDimensionsPage(),
+          settings: settings,
+        );
+      case homeOwnerCeilingsDimensions:
+        return _buildRoute(
+          child: const HomeOwnerCeilingsDimensionsPage(),
           settings: settings,
         );
       case homeOwnerSafetyGrillsEstimate:
@@ -282,7 +311,10 @@ class AppRouter {
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-            previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
+            previewImageAssets: RouteArgs.stringList(
+              args,
+              'previewImageAssets',
+            ),
             flowLabel: RouteArgs.string(args, 'flowLabel'),
             materialPricePerSqft: RouteArgs.doubleValue(
               args,
@@ -305,8 +337,42 @@ class AppRouter {
             pillarOption:
                 RouteArgs.string(args, 'pillarOption') ?? 'Without MS Pillar',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-            previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
+            previewImageAssets: RouteArgs.stringList(
+              args,
+              'previewImageAssets',
+            ),
             flowLabel: RouteArgs.string(args, 'flowLabel'),
+            materialPricePerSqft: RouteArgs.doubleValue(
+              args,
+              'materialPricePerSqft',
+            ),
+            productId: RouteArgs.string(args, 'productId'),
+            estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
+            estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
+            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
+            viewingSavedEstimate:
+                RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
+            savedEstimateFirestoreDocId: RouteArgs.string(
+              args,
+              'savedEstimateFirestoreDocId',
+            ),
+          ),
+          settings: settings,
+        );
+      case homeOwnerCeilingsEstimate:
+        final args = RouteArgs.fromObject(settings.arguments);
+        return _buildRoute(
+          child: HomeOwnerCeilingsEstimatePage(
+            estimateName: RouteArgs.string(args, 'estimateName') ?? 'Ceilings',
+            lengthText: RouteArgs.string(args, 'length') ?? '0',
+            heightText: RouteArgs.string(args, 'height') ?? '0',
+            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            previewImageAssets: RouteArgs.stringList(
+              args,
+              'previewImageAssets',
+            ),
+            flowLabel: RouteArgs.string(args, 'flowLabel'),
+            ceilingRoomId: RouteArgs.string(args, 'ceilingRoomId'),
             materialPricePerSqft: RouteArgs.doubleValue(
               args,
               'materialPricePerSqft',
@@ -336,6 +402,14 @@ class AppRouter {
           ),
           settings: settings,
         );
+      case homeOwnerHomeBrowsePlaceholder:
+        final args = RouteArgs.fromObject(settings.arguments);
+        return _buildRoute(
+          child: HomeOwnerHomeBrowsePlaceholderPage(
+            title: RouteArgs.string(args, 'title') ?? 'Browse',
+          ),
+          settings: settings,
+        );
       case homeOwnerWindowEstimate:
         return _buildRoute(
           child: const HomeOwnerWindowEstimatePage(),
@@ -359,7 +433,10 @@ class AppRouter {
             title: RouteArgs.string(args, 'title') ?? 'Window Design',
             windowEstimates: RouteArgs.list(args, 'windowEstimates'),
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-            previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
+            previewImageAssets: RouteArgs.stringList(
+              args,
+              'previewImageAssets',
+            ),
             materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
             folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
             initialSelectedWindowIndex: RouteArgs.intValue(
@@ -369,6 +446,26 @@ class AppRouter {
           ),
           settings: settings,
         );
+      case homeOwnerWindowMeshMeasure:
+        return _buildRoute(
+          child: const HomeOwnerWindowMeshMeasurePage(),
+          settings: settings,
+        );
+      case homeOwnerArWindowMeasure:
+        return _buildRoute(
+          child: const HomeOwnerArWindowMeasurePage(),
+          settings: settings,
+        );
+      case homeOwnerWindowGlbViewer:
+        return _buildRoute(
+          child: const HomeOwnerWindowGlbViewerPage(),
+          settings: settings,
+        );
+      case homeOwnerArWindowPlace:
+        return _buildRoute(
+          child: const HomeOwnerArWindowPlacePage(),
+          settings: settings,
+        );
       case homeOwnerEstimatePreview:
         final args = RouteArgs.fromObject(settings.arguments);
         return _buildRoute(
@@ -376,7 +473,10 @@ class AppRouter {
             designId: RouteArgs.string(args, 'designId') ?? 'window-design',
             title: RouteArgs.string(args, 'title') ?? 'Window Estimate',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-            previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
+            previewImageAssets: RouteArgs.stringList(
+              args,
+              'previewImageAssets',
+            ),
             dateText: RouteArgs.string(args, 'dateText'),
           ),
           settings: settings,
@@ -438,6 +538,17 @@ class AppRouter {
           child: const HomeOwnerBidVendorChatPage(),
           settings: settings,
         );
+      case homeOwnerCheckout:
+        return _buildRoute(
+          child: const HomeOwnerCheckoutPage(),
+          settings: settings,
+        );
+      case homeOwnerCheckoutPaymentProof:
+        final proofArgs = RouteArgs.fromObject(settings.arguments);
+        return _buildRoute(
+          child: HomeOwnerCheckoutPaymentProofPage.fromRouteArgs(proofArgs),
+          settings: settings,
+        );
       case fabricatorInterface:
         return _buildRoute(
           child: const FabricatorInterfacePage(),
@@ -445,16 +556,14 @@ class AppRouter {
         );
       case fabricatorMainGate:
         return _buildRoute(
-          child: const HomeOwnerInspirationGalleryRedirect(
-            fallbackArguments: <String, dynamic>{
+          child: const HomeOwnerInspirationGalleryPage(),
+          settings: RouteSettings(
+            name: settings.name,
+            arguments: const <String, dynamic>{
               'flowKind': 'mainGate',
               'flowLabel': 'Main Gate',
               'materialType': 'UPVC',
             },
-          ),
-          settings: RouteSettings(
-            name: settings.name,
-            arguments: const {'flowKind': 'mainGate', 'flowLabel': 'Main Gate'},
           ),
         );
       case fabricatorWindowsEstimate:

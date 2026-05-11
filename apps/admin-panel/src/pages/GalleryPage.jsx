@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { getHomeownerAppPictures, uploadHomeownerAppPicture } from "../firebase/services";
+import { toFriendlyError } from "../utils/format";
 import defaultHomeownerHeroHeader from "../../../../assets/images/home_owner_header_bg.png";
 import defaultBanner0 from "../../../../apps/homeowner-app/assets/images/onboarding_page_2_hero.png";
 import defaultBanner1 from "../../../../assets/images/young_logo_bg.png";
@@ -43,7 +44,7 @@ function GalleryPage() {
       });
       setMessage("Image uploaded.");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Upload failed.");
+      setError(toFriendlyError(e, "Upload failed."));
     } finally {
       setUploadingSlot("");
     }
@@ -107,6 +108,7 @@ function GalleryPage() {
     <>
       <header className="section">
         <h2>App Pictures</h2>
+        <p className="muted">Update hero, banner, and section header images for the homeowner app.</p>
       </header>
       <div className="card">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -211,8 +213,8 @@ function GalleryPage() {
                                   />
                                 </div>
                                 <div className="muted small">
-                                  {dims ? `Image pixels: ${dims.w}×${dims.h}` : "Image pixels: —"}{" "}
-                                  <span className="muted small ml-2">Recommended: 933×495 (~1.89:1)</span>
+                                  {dims ? `Size: ${dims.w}×${dims.h}` : "Size: —"}{" "}
+                                  <span className="muted small ml-2">Recommended: 933 × 495</span>
                                 </div>
                               </div>
                             </div>
@@ -262,13 +264,11 @@ function GalleryPage() {
                             />
                           </div>
                           <div className="muted small">
-                            {windowDims ? `Image pixels: ${windowDims.w}×${windowDims.h}` : "Image pixels: —"}{" "}
-                            <span className="muted small ml-2">Recommended: 1125×858 (~1.31:1)</span>
+                            {windowDims ? `Size: ${windowDims.w}×${windowDims.h}` : "Size: —"}{" "}
+                            <span className="muted small ml-2">Recommended: 1125 × 858</span>
                           </div>
                           {!currentUrl ? (
-                            <div className="muted small">
-                              Showing current Window Estimate default header (not uploaded yet).
-                            </div>
+                            <div className="muted small">Default image shown — upload to replace.</div>
                           ) : null}
                         </div>
                       </div>
@@ -326,13 +326,13 @@ function GalleryPage() {
                             }}
                           />
                           <div className="muted small">
-                            {aluminumDims ? `Image pixels: ${aluminumDims.w}×${aluminumDims.h}` : "Image pixels: —"}{" "}
+                            {aluminumDims ? `Size: ${aluminumDims.w}×${aluminumDims.h}` : "Size: —"}{" "}
                             <span className="muted small" style={{ marginLeft: 8 }}>
-                              Recommended: 1125×858 (~1.31:1)
+                              Recommended: 1125 × 858
                             </span>
                           </div>
                           {!currentUrl ? (
-                            <div className="muted small">Showing current Aluminum Panel default header (not uploaded yet).</div>
+                            <div className="muted small">Default image shown — upload to replace.</div>
                           ) : null}
                         </div>
                       </div>
@@ -383,13 +383,13 @@ function GalleryPage() {
                               }}
                             />
                             <div className="muted small">
-                              {dims ? `Image pixels: ${dims.w}×${dims.h}` : "Image pixels: —"}{" "}
+                              {dims ? `Size: ${dims.w}×${dims.h}` : "Size: —"}{" "}
                               <span className="muted small" style={{ marginLeft: 8 }}>
-                                Recommended: 1080×820 (or larger, same aspect)
+                                Recommended: 1080 × 820 or larger
                               </span>
                             </div>
                             {!currentUrl ? (
-                              <div className="muted small">Showing current Home Owner app default image (not uploaded yet).</div>
+                              <div className="muted small">Default image shown — upload to replace.</div>
                             ) : null}
                           </div>
                         ) : (
@@ -443,7 +443,7 @@ function GalleryPage() {
                               style={{ width: "100%", maxHeight: 220, objectFit: "cover", borderRadius: 12 }}
                             />
                             <div className="muted small">
-                              {dims ? `Current image size: ${dims.w}×${dims.h}` : "Current image size: —"}
+                              {dims ? `Size: ${dims.w}×${dims.h}` : "Size: —"}
                             </div>
                           </div>
                         ) : (

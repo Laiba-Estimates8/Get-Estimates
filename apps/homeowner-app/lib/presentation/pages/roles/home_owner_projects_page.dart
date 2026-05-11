@@ -141,6 +141,7 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                   Expanded(
                         child: StreamBuilder<User?>(
                           stream: FirebaseAuth.instance.authStateChanges(),
+                          initialData: FirebaseAuth.instance.currentUser,
                           builder: (context, authSnap) {
                             if (authSnap.hasError) {
                               return Padding(

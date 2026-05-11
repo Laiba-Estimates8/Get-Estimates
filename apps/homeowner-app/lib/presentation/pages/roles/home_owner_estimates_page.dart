@@ -12,6 +12,9 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
+/// Primary tab on [HomeOwnerEstimatesPage] (saved estimates, wishlist, assets).
+enum _EstimatesPrimaryTab { estimates, designs, assets }
+
 class HomeOwnerEstimatesPage extends StatefulWidget {
   const HomeOwnerEstimatesPage({super.key, this.highlightEstimateId});
 
@@ -35,8 +38,23 @@ Map<String, dynamic> _savedEstimateEntryToDetailDoc(SavedEstimateEntry e) {
       'heightText': e.heightText ?? '0',
       'pillarOption': e.pillarOption ?? 'Without MS Pillar',
       'designId': e.designId,
-      'folderIconId':
-          e.folderIconId ?? EstimateFolderIcons.defaultId,
+      'folderIconId': e.folderIconId ?? EstimateFolderIcons.defaultId,
+      if (e.previewImageAsset != null && e.previewImageAsset!.trim().isNotEmpty)
+        'previewImageAsset': e.previewImageAsset,
+      if (e.productId != null && e.productId!.trim().isNotEmpty)
+        'productId': e.productId,
+      if (e.materialPricePerSqft != null)
+        'materialPricePerSqft': e.materialPricePerSqft,
+    };
+  }
+  if (id.contains('ceilings-estimate') || flow.contains('ceiling')) {
+    return {
+      'title': e.title,
+      'type': e.flowLabel ?? 'Ceilings',
+      'lengthText': e.lengthText ?? '0',
+      'heightText': e.heightText ?? '0',
+      'designId': e.designId,
+      'folderIconId': e.folderIconId ?? EstimateFolderIcons.defaultId,
       if (e.previewImageAsset != null && e.previewImageAsset!.trim().isNotEmpty)
         'previewImageAsset': e.previewImageAsset,
       if (e.productId != null && e.productId!.trim().isNotEmpty)
@@ -62,7 +80,7 @@ Map<String, dynamic> _savedEstimateEntryToDetailDoc(SavedEstimateEntry e) {
 }
 
 class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
-  bool _showDesigns = false;
+  _EstimatesPrimaryTab _tab = _EstimatesPrimaryTab.estimates;
   final TextEditingController _searchController = TextEditingController();
   String _searchQuery = '';
 
@@ -165,17 +183,82 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
     super.dispose();
   }
 
+  void _selectTab(_EstimatesPrimaryTab tab) {
+    setState(() {
+      _tab = tab;
+      if (tab != _EstimatesPrimaryTab.estimates) {
+        _pulseRowIndex = null;
+        _scheduledHighlightScrollFor = null;
+      }
+    });
+  }
+
+  String get _topBarTitle => switch (_tab) {
+    _EstimatesPrimaryTab.estimates => 'My Estimates',
+    _EstimatesPrimaryTab.designs => 'My Designs',
+    _EstimatesPrimaryTab.assets => 'My Assets',
+  };
+
+  String get _searchFieldHint => switch (_tab) {
+    _EstimatesPrimaryTab.estimates => 'Search estimates...',
+    _EstimatesPrimaryTab.designs => 'Search designs...',
+    _EstimatesPrimaryTab.assets => 'Search assets...',
+  };
+
+  Widget _segmentTab(
+    ResponsivePageData data,
+    String label,
+    _EstimatesPrimaryTab value,
+  ) {
+    final selected = _tab == value;
+    return Expanded(
+      child: Container(
+        height: data.sy(42).clamp(38.0, 44.0),
+        decoration: BoxDecoration(
+          gradient: selected ? AppColors.primaryGrGradient : null,
+          borderRadius: BorderRadius.circular(data.sr(12)),
+        ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(data.sr(12)),
+          onTap: () => _selectTab(value),
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: data.sx(4)),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    color: selected ? Colors.white : const Color(0xFF0A0A0A),
+                    fontSize: data.sp(13).clamp(11.0, 13.0),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
+      backgroundColor: AppColors.background,
       statusBarForegroundColor: Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
         final normalizedQuery = _searchQuery.trim().toLowerCase();
-        final wishlistDesigns = DesignWishlist.instance.savedDesignsListenable.value.entries
+        final wishlistDesigns = DesignWishlist
+            .instance
+            .savedDesignsListenable
+            .value
+            .entries
             .map(
               (e) => _DesignData(
                 designId: e.key,
@@ -214,69 +297,20 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                       padding: EdgeInsets.all(data.sr(3)),
                       child: Row(
                         children: [
-                          Expanded(
-                            child: Container(
-                              height: data.sy(42).clamp(38.0, 44.0),
-                              decoration: BoxDecoration(
-                                gradient: _showDesigns
-                                    ? null
-                                    : AppColors.primaryGrGradient,
-                                borderRadius: BorderRadius.circular(
-                                  data.sr(12),
-                                ),
-                              ),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(
-                                  data.sr(12),
-                                ),
-                                onTap: () =>
-                                    setState(() => _showDesigns = false),
-                                child: Center(
-                                  child: Text(
-                                    'My Estimates',
-                                    style: TextStyle(
-                                      color: _showDesigns
-                                          ? const Color(0xFF0A0A0A)
-                                          : Colors.white,
-                                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
+                          _segmentTab(
+                            data,
+                            'My Estimates',
+                            _EstimatesPrimaryTab.estimates,
                           ),
-                          Expanded(
-                            child: Container(
-                              height: data.sy(42).clamp(38.0, 44.0),
-                              decoration: BoxDecoration(
-                                gradient: _showDesigns
-                                    ? AppColors.primaryGrGradient
-                                    : null,
-                                borderRadius: BorderRadius.circular(
-                                  data.sr(12),
-                                ),
-                              ),
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(
-                                  data.sr(12),
-                                ),
-                                onTap: () =>
-                                    setState(() => _showDesigns = true),
-                                child: Center(
-                                  child: Text(
-                                    'My Designs',
-                                    style: TextStyle(
-                                      color: _showDesigns
-                                          ? Colors.white
-                                          : const Color(0xFF0A0A0A),
-                                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                                      fontWeight: FontWeight.w500,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
+                          _segmentTab(
+                            data,
+                            'My Designs',
+                            _EstimatesPrimaryTab.designs,
+                          ),
+                          _segmentTab(
+                            data,
+                            'My Assets',
+                            _EstimatesPrimaryTab.assets,
                           ),
                         ],
                       ),
@@ -307,7 +341,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                               onChanged: (value) =>
                                   setState(() => _searchQuery = value),
                               decoration: InputDecoration(
-                                hintText: 'Search Estimates...',
+                                hintText: _searchFieldHint,
                                 hintStyle: TextStyle(
                                   color: const Color(0xFF9CA3AF),
                                   fontSize: data.sp(14).clamp(12.0, 14.0),
@@ -334,150 +368,155 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                   ),
                   SizedBox(height: data.sy(14)),
                   Expanded(
-                    child: _showDesigns
-                        ? (filteredDesigns.isEmpty
-                              ? _EmptyState(data: data)
-                              : _DesignsGrid(
-                                  data: data,
-                                  items: filteredDesigns,
-                                ))
-                        : StreamBuilder<User?>(
-                            stream: FirebaseAuth.instance.authStateChanges(),
-                            builder: (context, authSnap) {
-                              if (authSnap.hasError) {
-                                return Center(
-                                  child: Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: data.sx(24),
-                                    ),
-                                    child: Text(
-                                      'Could not verify sign-in.\n'
-                                      '${kDebugMode ? authSnap.error : ''}',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: const Color(0xFF8C95A3),
-                                        fontSize: data.sp(14)
-                                            .clamp(12.0, 14.0),
-                                        fontWeight: FontWeight.w500,
+                    child: switch (_tab) {
+                      _EstimatesPrimaryTab.assets => _EmptyState(
+                        data: data,
+                        message: normalizedQuery.isEmpty
+                            ? 'No saved assets yet'
+                            : 'No matching results',
+                      ),
+                      _EstimatesPrimaryTab.designs =>
+                        filteredDesigns.isEmpty
+                            ? _EmptyState(data: data)
+                            : _DesignsGrid(data: data, items: filteredDesigns),
+                      _EstimatesPrimaryTab.estimates => StreamBuilder<User?>(
+                        stream: FirebaseAuth.instance.authStateChanges(),
+                        initialData: FirebaseAuth.instance.currentUser,
+                        builder: (context, authSnap) {
+                          if (authSnap.hasError) {
+                            return Center(
+                              child: Padding(
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: data.sx(24),
+                                ),
+                                child: Text(
+                                  'Could not verify sign-in.\n'
+                                  '${kDebugMode ? authSnap.error : ''}',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: const Color(0xFF8C95A3),
+                                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                          if (authSnap.connectionState ==
+                              ConnectionState.waiting) {
+                            return const Center(
+                              child: CircularProgressIndicator(
+                                color: Color(0xFF4C8F70),
+                              ),
+                            );
+                          }
+                          final uid = authSnap.data?.uid;
+                          if (uid == null) {
+                            if (_savedEstOneShotUid != null) {
+                              _savedEstOneShotUid = null;
+                              _savedEstOneShot = null;
+                              _savedEstOneShotError = null;
+                              _savedEstOneShotComplete = false;
+                            }
+                            return ValueListenableBuilder<
+                              List<SavedEstimateEntry>
+                            >(
+                              valueListenable: SavedEstimatesStore
+                                  .instance
+                                  .estimatesListenable,
+                              builder: (context, entries, _) {
+                                final filtered = entries
+                                    .where(
+                                      (e) => e.title.toLowerCase().contains(
+                                        normalizedQuery,
                                       ),
-                                    ),
-                                  ),
-                                );
-                              }
-                              if (authSnap.connectionState ==
-                                  ConnectionState.waiting) {
-                                return const Center(
-                                  child: CircularProgressIndicator(
-                                    color: Color(0xFF4C8F70),
-                                  ),
-                                );
-                              }
-                              final uid = authSnap.data?.uid;
-                              if (uid == null) {
-                                if (_savedEstOneShotUid != null) {
-                                  _savedEstOneShotUid = null;
-                                  _savedEstOneShot = null;
-                                  _savedEstOneShotError = null;
-                                  _savedEstOneShotComplete = false;
+                                    )
+                                    .toList();
+                                if (filtered.isEmpty) {
+                                  return _EmptyState(
+                                    data: data,
+                                    message: normalizedQuery.isEmpty
+                                        ? 'No saved estimates on this device yet'
+                                        : 'No matching results',
+                                  );
                                 }
-                                return ValueListenableBuilder<List<SavedEstimateEntry>>(
-                                  valueListenable: SavedEstimatesStore
-                                      .instance
-                                      .estimatesListenable,
-                                  builder: (context, entries, _) {
-                                    final filtered = entries
-                                        .where(
-                                          (e) => e.title
-                                              .toLowerCase()
-                                              .contains(normalizedQuery),
-                                        )
-                                        .toList();
-                                    if (filtered.isEmpty) {
-                                      return _EmptyState(
-                                        data: data,
-                                        message: normalizedQuery.isEmpty
-                                            ? 'No saved estimates on this device yet'
-                                            : 'No matching results',
-                                      );
-                                    }
-                                    final highlightRaw =
-                                        widget.highlightEstimateId?.trim();
-                                    if (highlightRaw != null &&
-                                        highlightRaw.isNotEmpty) {
-                                      final idx = filtered.indexWhere(
-                                        (e) => _rowMatchesHighlight(
-                                          highlightRaw,
-                                          e.designId,
-                                          null,
-                                          null,
-                                        ),
-                                      );
-                                      if (idx >= 0) {
-                                        _scheduleHighlightScrollForList(
-                                          data: data,
-                                          matchingIndex: idx,
-                                          itemCount: filtered.length,
-                                          highlightKey:
-                                              '${highlightRaw}_offline',
-                                        );
-                                      }
-                                    }
-                                    return ListView.separated(
-                                      controller: _estimatesScrollController,
+                                final highlightRaw = widget.highlightEstimateId
+                                    ?.trim();
+                                if (highlightRaw != null &&
+                                    highlightRaw.isNotEmpty) {
+                                  final idx = filtered.indexWhere(
+                                    (e) => _rowMatchesHighlight(
+                                      highlightRaw,
+                                      e.designId,
+                                      null,
+                                      null,
+                                    ),
+                                  );
+                                  if (idx >= 0) {
+                                    _scheduleHighlightScrollForList(
+                                      data: data,
+                                      matchingIndex: idx,
+                                      itemCount: filtered.length,
+                                      highlightKey: '${highlightRaw}_offline',
+                                    );
+                                  }
+                                }
+                                return ListView.separated(
+                                  controller: _estimatesScrollController,
                                   physics: const ClampingScrollPhysics(),
-                                      clipBehavior: Clip.none,
+                                  clipBehavior: Clip.none,
                                   padding: EdgeInsets.fromLTRB(
                                     data.sx(16),
                                     data.sy(2),
                                     data.sx(16),
-                                        data.sy(10) + data.sr(28),
+                                    data.sy(10) + data.sr(28),
                                   ),
-                                      itemCount: filtered.length,
+                                  itemCount: filtered.length,
                                   separatorBuilder: (_, _) =>
                                       SizedBox(height: data.sy(12)),
-                                      itemBuilder: (context, index) {
-                                        final e = filtered[index];
-                                        final doc =
-                                            _savedEstimateEntryToDetailDoc(e);
-                                        return _EstimateCard(
-                                        data: data,
-                                          shouldPulseHighlight:
-                                              _pulseRowIndex == index,
-                                          item: _EstimateData(
-                                            designId: e.designId,
-                                            title: e.title,
-                                            dateText: e.dateText,
-                                            folderIconId:
-                                                e.folderIconId ??
-                                                EstimateFolderIcons.defaultId,
-                                          ),
-                                          onView: () => Navigator.of(
-                                            context,
-                                          ).pushNamed(
+                                  itemBuilder: (context, index) {
+                                    final e = filtered[index];
+                                    final doc = _savedEstimateEntryToDetailDoc(
+                                      e,
+                                    );
+                                    return _EstimateCard(
+                                      data: data,
+                                      shouldPulseHighlight:
+                                          _pulseRowIndex == index,
+                                      item: _EstimateData(
+                                        designId: e.designId,
+                                        title: e.title,
+                                        dateText: e.dateText,
+                                        folderIconId:
+                                            e.folderIconId ??
+                                            EstimateFolderIcons.defaultId,
+                                      ),
+                                      onView: () =>
+                                          Navigator.of(context).pushNamed(
                                             savedEstimateDetailRoute(doc),
-                                              arguments: {
+                                            arguments: {
                                               ...savedEstimateDetailArguments(
                                                 doc,
                                               ),
                                               'viewingSavedEstimate': true,
                                             },
                                           ),
-                                        );
-                                      },
                                     );
                                   },
                                 );
-                              }
-                              if (_savedEstOneShotUid != uid) {
-                                _savedEstOneShotUid = uid;
-                                _savedEstOneShot = null;
-                                _savedEstOneShotError = null;
-                                _savedEstOneShotComplete = false;
-                                FirebaseFirestore.instance
-                                    .collection('saved_estimates')
-                                    .where('userId', isEqualTo: uid)
-                                    .get()
-                                    .then((s) {
+                              },
+                            );
+                          }
+                          if (_savedEstOneShotUid != uid) {
+                            _savedEstOneShotUid = uid;
+                            _savedEstOneShot = null;
+                            _savedEstOneShotError = null;
+                            _savedEstOneShotComplete = false;
+                            FirebaseFirestore.instance
+                                .collection('saved_estimates')
+                                .where('userId', isEqualTo: uid)
+                                .get()
+                                .then((s) {
                                   if (mounted && _savedEstOneShotUid == uid) {
                                     setState(() {
                                       _savedEstOneShot = s;
@@ -485,7 +524,8 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                       _savedEstOneShotError = null;
                                     });
                                   }
-                                }).catchError((e) {
+                                })
+                                .catchError((e) {
                                   if (mounted && _savedEstOneShotUid == uid) {
                                     setState(() {
                                       _savedEstOneShotError = e;
@@ -493,159 +533,161 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                     });
                                   }
                                 });
-                              }
-                              return StreamBuilder<QuerySnapshot>(
-                                stream: FirebaseFirestore.instance
-                                    .collection('saved_estimates')
-                                    .where('userId', isEqualTo: uid)
-                                    .snapshots(),
-                                builder: (context, snap) {
-                                  Widget buildErr(Object? err) {
-                                    final extra = (kDebugMode && err != null)
-                                        ? (err is FirebaseException
-                                            ? '\n$err\n(${err.code})'
-                                            : '\n$err')
-                                        : '';
-                                    return Center(
-                                      child: Padding(
-                                        padding: EdgeInsets.symmetric(
-                                          horizontal: data.sx(24),
-                                        ),
-                                        child: Text(
-                                          'Could not load saved estimates. '
-                                          'Check your connection and try again.$extra',
-                                          textAlign: TextAlign.center,
-                                          style: TextStyle(
-                                            color: const Color(0xFF8C95A3),
-                                            fontSize: data.sp(14)
-                                                .clamp(12.0, 14.0),
-                                            fontWeight: FontWeight.w500,
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  }
-
-                                  final oneShot = _savedEstOneShot;
-                                  final List<QueryDocumentSnapshot<Object?>>
-                                  rawDocs;
-                                  if (snap.hasData) {
-                                    rawDocs = snap.data!.docs;
-                                  } else if (oneShot != null) {
-                                    rawDocs = oneShot.docs;
-                                  } else {
-                                    if (snap.hasError) {
-                                      return buildErr(snap.error);
-                                    }
-                                    if (snap.connectionState ==
-                                            ConnectionState.waiting &&
-                                        !_savedEstOneShotComplete) {
-                                      return const Center(
-                                        child: CircularProgressIndicator(
-                                          color: Color(0xFF4C8F70),
-                                        ),
-                                      );
-                                    }
-                                    if (_savedEstOneShotError != null) {
-                                      return buildErr(_savedEstOneShotError);
-                                    }
-                                    rawDocs = <QueryDocumentSnapshot<Object?>>[];
-                                  }
-                                  final sorted = [...rawDocs]..sort((a, b) {
-                                    final aTs = (a.data()
-                                            as Map<String, dynamic>)['updatedAt']
-                                        as Timestamp?;
-                                    final bTs = (b.data()
-                                            as Map<String, dynamic>)['updatedAt']
-                                        as Timestamp?;
-                                    if (aTs == null && bTs == null) return 0;
-                                    if (aTs == null) return 1;
-                                    if (bTs == null) return -1;
-                                    return bTs.compareTo(aTs);
-                                  });
-                                  final filtered = sorted.where((doc) {
-                                    final d = doc.data()
-                                        as Map<String, dynamic>;
-                                    final t = (d['title'] ?? '')
-                                        .toString()
-                                        .toLowerCase();
-                                    return t.contains(normalizedQuery);
-                                  }).toList();
-
-                                  if (filtered.isEmpty) {
-                                    return _EmptyState(
-                data: data,
-                                      message: normalizedQuery.isEmpty
-                                          ? 'No saved estimates yet'
-                                          : 'No matching results',
-                                    );
-                                  }
-
-                                  final highlightRaw =
-                                      widget.highlightEstimateId?.trim();
-                                  if (highlightRaw != null &&
-                                      highlightRaw.isNotEmpty) {
-                                    final idx = filtered.indexWhere((doc) {
-                                      final d = doc.data()
-                                          as Map<String, dynamic>;
-                                      final designId =
-                                          (d['designId'] ?? doc.id)
-                                              .toString();
-                                      return _rowMatchesHighlight(
-                                        highlightRaw,
-                                        designId,
-                                        doc.id,
-                                        uid,
-                                      );
-                                    });
-                                    if (idx >= 0) {
-                                      _scheduleHighlightScrollForList(
-                                        data: data,
-                                        matchingIndex: idx,
-                                        itemCount: filtered.length,
-                                        highlightKey:
-                                            '${highlightRaw}_$uid',
-                                      );
-                                    }
-                                  }
-
-                                  return ListView.separated(
-                                    controller: _estimatesScrollController,
-                                    physics: const ClampingScrollPhysics(),
-                                    clipBehavior: Clip.none,
-                                    padding: EdgeInsets.fromLTRB(
-                                      data.sx(16),
-                                      data.sy(2),
-                                      data.sx(16),
-                                      data.sy(10) + data.sr(28),
+                          }
+                          return StreamBuilder<QuerySnapshot>(
+                            stream: FirebaseFirestore.instance
+                                .collection('saved_estimates')
+                                .where('userId', isEqualTo: uid)
+                                .snapshots(),
+                            builder: (context, snap) {
+                              Widget buildErr(Object? err) {
+                                final extra = (kDebugMode && err != null)
+                                    ? (err is FirebaseException
+                                          ? '\n$err\n(${err.code})'
+                                          : '\n$err')
+                                    : '';
+                                return Center(
+                                  child: Padding(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: data.sx(24),
                                     ),
+                                    child: Text(
+                                      'Could not load saved estimates. '
+                                      'Check your connection and try again.$extra',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: const Color(0xFF8C95A3),
+                                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                                        fontWeight: FontWeight.w500,
+                                      ),
+                                    ),
+                                  ),
+                                );
+                              }
+
+                              final oneShot = _savedEstOneShot;
+                              final List<QueryDocumentSnapshot<Object?>>
+                              rawDocs;
+                              if (snap.hasData) {
+                                rawDocs = snap.data!.docs;
+                              } else if (oneShot != null) {
+                                rawDocs = oneShot.docs;
+                              } else {
+                                if (snap.hasError) {
+                                  return buildErr(snap.error);
+                                }
+                                if (snap.connectionState ==
+                                        ConnectionState.waiting &&
+                                    !_savedEstOneShotComplete) {
+                                  return const Center(
+                                    child: CircularProgressIndicator(
+                                      color: Color(0xFF4C8F70),
+                                    ),
+                                  );
+                                }
+                                if (_savedEstOneShotError != null) {
+                                  return buildErr(_savedEstOneShotError);
+                                }
+                                rawDocs = <QueryDocumentSnapshot<Object?>>[];
+                              }
+                              final sorted = [...rawDocs]
+                                ..sort((a, b) {
+                                  final aTs =
+                                      (a.data()
+                                              as Map<
+                                                String,
+                                                dynamic
+                                              >)['updatedAt']
+                                          as Timestamp?;
+                                  final bTs =
+                                      (b.data()
+                                              as Map<
+                                                String,
+                                                dynamic
+                                              >)['updatedAt']
+                                          as Timestamp?;
+                                  if (aTs == null && bTs == null) return 0;
+                                  if (aTs == null) return 1;
+                                  if (bTs == null) return -1;
+                                  return bTs.compareTo(aTs);
+                                });
+                              final filtered = sorted.where((doc) {
+                                final d = doc.data() as Map<String, dynamic>;
+                                final t = (d['title'] ?? '')
+                                    .toString()
+                                    .toLowerCase();
+                                return t.contains(normalizedQuery);
+                              }).toList();
+
+                              if (filtered.isEmpty) {
+                                return _EmptyState(
+                                  data: data,
+                                  message: normalizedQuery.isEmpty
+                                      ? 'No saved estimates yet'
+                                      : 'No matching results',
+                                );
+                              }
+
+                              final highlightRaw = widget.highlightEstimateId
+                                  ?.trim();
+                              if (highlightRaw != null &&
+                                  highlightRaw.isNotEmpty) {
+                                final idx = filtered.indexWhere((doc) {
+                                  final d = doc.data() as Map<String, dynamic>;
+                                  final designId = (d['designId'] ?? doc.id)
+                                      .toString();
+                                  return _rowMatchesHighlight(
+                                    highlightRaw,
+                                    designId,
+                                    doc.id,
+                                    uid,
+                                  );
+                                });
+                                if (idx >= 0) {
+                                  _scheduleHighlightScrollForList(
+                                    data: data,
+                                    matchingIndex: idx,
                                     itemCount: filtered.length,
-                                    separatorBuilder: (_, _) =>
-                                        SizedBox(height: data.sy(12)),
-                                    itemBuilder: (context, index) {
-                                      final doc = filtered[index];
-                                      final d = doc.data()
-                                          as Map<String, dynamic>;
-                                      final ts =
-                                          d['updatedAt'] as Timestamp?;
-                                      final date =
-                                          formatSavedEstimateListDate(ts);
-                                      return _EstimateCard(
-                                        data: data,
-                                        shouldPulseHighlight:
-                                            _pulseRowIndex == index,
-                                        item: _EstimateData(
-                                          designId: d['designId']?.toString() ??
-                                              doc.id,
-                                          title: d['title']?.toString() ??
-                                              'Estimate',
-                                          dateText: date,
-                                          folderIconId: EstimateFolderIcons
-                                              .resolvedIdFromFirestoreMap(d),
-                                        ),
-                                        onView: () => Navigator.of(
-                                          context,
-                                        ).pushNamed(
+                                    highlightKey: '${highlightRaw}_$uid',
+                                  );
+                                }
+                              }
+
+                              return ListView.separated(
+                                controller: _estimatesScrollController,
+                                physics: const ClampingScrollPhysics(),
+                                clipBehavior: Clip.none,
+                                padding: EdgeInsets.fromLTRB(
+                                  data.sx(16),
+                                  data.sy(2),
+                                  data.sx(16),
+                                  data.sy(10) + data.sr(28),
+                                ),
+                                itemCount: filtered.length,
+                                separatorBuilder: (_, _) =>
+                                    SizedBox(height: data.sy(12)),
+                                itemBuilder: (context, index) {
+                                  final doc = filtered[index];
+                                  final d = doc.data() as Map<String, dynamic>;
+                                  final ts = d['updatedAt'] as Timestamp?;
+                                  final date = formatSavedEstimateListDate(ts);
+                                  return _EstimateCard(
+                                    data: data,
+                                    shouldPulseHighlight:
+                                        _pulseRowIndex == index,
+                                    item: _EstimateData(
+                                      designId:
+                                          d['designId']?.toString() ?? doc.id,
+                                      title:
+                                          d['title']?.toString() ?? 'Estimate',
+                                      dateText: date,
+                                      folderIconId:
+                                          EstimateFolderIcons.resolvedIdFromFirestoreMap(
+                                            d,
+                                          ),
+                                    ),
+                                    onView: () =>
+                                        Navigator.of(context).pushNamed(
                                           savedEstimateDetailRoute(d),
                                           arguments: {
                                             ...savedEstimateDetailArguments(d),
@@ -654,13 +696,14 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                                 doc.id,
                                           },
                                         ),
-                                      );
-                                    },
                                   );
                                 },
                               );
                             },
-                          ),
+                          );
+                        },
+                      ),
+                    },
                   ),
                 ],
               ),
@@ -714,7 +757,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerRight,
                 child: Text(
-                  _showDesigns ? 'My Designs' : 'My Estimates',
+                  _topBarTitle,
                   maxLines: 1,
                   softWrap: false,
                   textAlign: TextAlign.right,
@@ -859,17 +902,17 @@ class _DesignCard extends StatelessWidget {
         },
         borderRadius: BorderRadius.circular(data.sr(12)),
         child: Ink(
-      height: height,
-      width: double.infinity,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(data.sr(12)),
+          height: height,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(data.sr(12)),
             color: const Color(0xFFE5E7EB),
-        ),
+          ),
           child: ClipRRect(
             borderRadius: BorderRadius.circular(data.sr(12)),
-      child: Stack(
+            child: Stack(
               fit: StackFit.expand,
-        children: [
+              children: [
                 if (url.isNotEmpty)
                   FirestoreImage(
                     uri: url,
@@ -897,9 +940,9 @@ class _DesignCard extends StatelessWidget {
                     ),
                   ),
                 ),
-          Positioned(
-            top: data.sy(6),
-            right: data.sx(6),
+                Positioned(
+                  top: data.sy(6),
+                  right: data.sx(6),
                   child: Material(
                     color: Colors.transparent,
                     child: InkWell(
@@ -915,15 +958,15 @@ class _DesignCard extends StatelessWidget {
                       child: Padding(
                         padding: EdgeInsets.all(data.sr(4)),
                         child: Icon(
-                    Icons.favorite,
+                          Icons.favorite,
                           color: const Color(0xFFE74C5B),
                           size: data.sr(22).clamp(20.0, 24.0),
-                  ),
+                        ),
                       ),
-              ),
-            ),
-          ),
-        ],
+                    ),
+                  ),
+                ),
+              ],
             ),
           ),
         ),
@@ -965,23 +1008,31 @@ class _EstimateCardState extends State<_EstimateCard>
     );
     _pulse = TweenSequence<double>([
       TweenSequenceItem(
-        tween: Tween<double>(begin: 0, end: 1)
-            .chain(CurveTween(curve: Curves.easeInOut)),
+        tween: Tween<double>(
+          begin: 0,
+          end: 1,
+        ).chain(CurveTween(curve: Curves.easeInOut)),
         weight: 25,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1, end: 0)
-            .chain(CurveTween(curve: Curves.easeInOut)),
+        tween: Tween<double>(
+          begin: 1,
+          end: 0,
+        ).chain(CurveTween(curve: Curves.easeInOut)),
         weight: 25,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 0, end: 1)
-            .chain(CurveTween(curve: Curves.easeInOut)),
+        tween: Tween<double>(
+          begin: 0,
+          end: 1,
+        ).chain(CurveTween(curve: Curves.easeInOut)),
         weight: 25,
       ),
       TweenSequenceItem(
-        tween: Tween<double>(begin: 1, end: 0)
-            .chain(CurveTween(curve: Curves.easeInOut)),
+        tween: Tween<double>(
+          begin: 1,
+          end: 0,
+        ).chain(CurveTween(curve: Curves.easeInOut)),
         weight: 25,
       ),
     ]).animate(_pulseController!);
@@ -1054,13 +1105,13 @@ class _EstimateCardState extends State<_EstimateCard>
             width: data.sr(48),
             height: data.sr(48),
             decoration: BoxDecoration(
-              color: const Color(0xFFF0F5F3),
+              color: AppColors.background,
               borderRadius: BorderRadius.circular(data.sr(10)),
             ),
             child: Center(
               child: EstimateFolderIcons.iconWidgetForId(
                 item.folderIconId,
-              size: data.sr(22),
+                size: data.sr(22),
                 color: AppColors.primaryGrStart,
               ),
             ),

@@ -710,7 +710,7 @@ class _FabricatorSafetyGrillsEstimatePageState
 
     try {
       await MarketplaceBidService().postBidProject(
-        scope: 'safety_grills',
+        scope: 'railings_grills',
         projectTitle: title,
         designId: '$normalizedFlow-estimate',
         estimatedAmountByApp: total.round(),

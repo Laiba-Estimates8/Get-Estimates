@@ -1,3 +1,5 @@
+import 'dart:ui' show PlatformDispatcher;
+
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -20,7 +22,48 @@ import 'package:office_suite/widgets/app_logo.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    debugPrint(details.exceptionAsString());
+    debugPrint(details.stack?.toString() ?? '');
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('Uncaught: $error\n$stack');
+    return true;
+  };
+
+  Object? firebaseError;
+  StackTrace? firebaseStack;
+  try {
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    );
+  } catch (e, st) {
+    firebaseError = e;
+    firebaseStack = st;
+    debugPrint('Firebase.initializeApp failed: $e\n$firebaseStack');
+  }
+
+  if (firebaseError != null) {
+    runApp(
+      MaterialApp(
+        home: Scaffold(
+          body: Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: SelectableText(
+                'Firebase could not initialize.\n\n$firebaseError',
+                style: const TextStyle(fontSize: 14),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    return;
+  }
+
   runApp(const MyApp());
 }
 
@@ -294,12 +337,17 @@ class _AuthWrapperState extends State<AuthWrapper> {
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
       stream: FirebaseAuth.instance.authStateChanges(),
+      initialData: FirebaseAuth.instance.currentUser,
       builder: (context, authSnap) {
-        if (authSnap.connectionState == ConnectionState.waiting) {
+        final synced = authSnap.data ?? FirebaseAuth.instance.currentUser;
+
+        // Only wait when auth is unresolved and no cached user hint.
+        if (authSnap.connectionState == ConnectionState.waiting &&
+            synced == null) {
           return const _LoadingScreen();
         }
 
-        final user = authSnap.data;
+        final user = synced;
         if (user == null) {
           _checkedIn.clear();
           return const LoginScreen();

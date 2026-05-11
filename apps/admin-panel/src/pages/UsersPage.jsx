@@ -5,7 +5,8 @@ import {
   listAdminAccounts,
   revokeAdminAccount,
 } from "../firebase/services";
-import { formatDate } from "../utils/format";
+import { formatDate, toFriendlyError } from "../utils/format";
+import CopyIdButton from "../components/CopyIdButton";
 
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
 
@@ -33,7 +34,7 @@ function UsersPage() {
       const list = await listAdminAccounts(500);
       setRows(list);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load admin users.");
+      setError(toFriendlyError(err, "Failed to load admin users."));
     } finally {
       setLoading(false);
     }
@@ -63,7 +64,7 @@ function UsersPage() {
       setForm({ fullName: "", email: "", password: "", role: "admin" });
       await loadAdmins();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to create admin account.");
+      setError(toFriendlyError(err, "Failed to create admin account."));
     } finally {
       setSaving(false);
     }
@@ -80,7 +81,7 @@ function UsersPage() {
       setMessage("Admin access removed.");
       await loadAdmins();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to remove admin access.");
+      setError(toFriendlyError(err, "Failed to remove admin access."));
     } finally {
       setRemovingUid("");
     }
@@ -102,9 +103,7 @@ function UsersPage() {
         <div className="admin-meta-lines">
           <p className="muted small">Total admin accounts: {adminsCount}</p>
           {!isProjectOwner ? (
-            <p className="muted small">
-              Only UID <code>{PROJECT_OWNER_UID}</code> can create/remove admin accounts.
-            </p>
+            <p className="muted small">Only the project owner can create or remove admin accounts.</p>
           ) : null}
         </div>
         {message ? <p className="admin-flash-success">{message}</p> : null}
@@ -166,7 +165,12 @@ function UsersPage() {
           </div>
         </form>
 
-        {loading ? <p className="muted">Loading admin accounts...</p> : null}
+        {loading ? (
+          <p className="admin-loading">
+            <span className="admin-spinner" aria-hidden="true" />
+            Loading admin accounts…
+          </p>
+        ) : null}
         {!loading && rows.length === 0 ? <p className="muted">No admin accounts found.</p> : null}
 
         {!loading && rows.length > 0 ? (
@@ -176,7 +180,6 @@ function UsersPage() {
                 <tr>
                   <th>Full Name</th>
                   <th>Email</th>
-                  <th>UID</th>
                   <th>Role</th>
                   <th>Created At</th>
                   <th>Action</th>
@@ -187,9 +190,6 @@ function UsersPage() {
                   <tr key={row.uid}>
                     <td>{row.fullName || "—"}</td>
                     <td>{row.email || "—"}</td>
-                    <td className="mono admin-table-cell-uid" title={row.uid}>
-                      {row.uid}
-                    </td>
                     <td>{row.role || "admin"}</td>
                     <td className="admin-table-nowrap">{formatDate(row.createdAt)}</td>
                     <td className="admin-table-actions">
@@ -201,6 +201,7 @@ function UsersPage() {
                       >
                         {removingUid === row.uid ? "Removing..." : "Remove Admin"}
                       </button>
+                      <CopyIdButton value={row.uid} label="Copy account ID" />
                     </td>
                   </tr>
                 ))}

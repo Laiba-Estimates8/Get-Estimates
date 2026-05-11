@@ -42,6 +42,40 @@ service cloud.firestore {
       return isProjectAdminUid() || isAdmin();
     }
 
+    function isOfficeSuperAdmin() {
+      return userRole() == 'superadmin';
+    }
+
+    // Office Suite dashboard roles (`users/{uid}.role`).
+    function isOfficeStaff() {
+      return userRole() in [
+        'superadmin',
+        'operationsmanager',
+        'admin',
+        'mag',
+        'magmanager',
+        'salesmanager',
+        'fse',
+        'qc',
+        'vettingofficer',
+        'cx',
+        'hr',
+        'financeaccounts'
+      ];
+    }
+
+    function isHrReachRequesterRole() {
+      return userRole() in [
+        'mag',
+        'magmanager',
+        'salesmanager',
+        'fse',
+        'qc',
+        'vettingofficer',
+        'cx'
+      ];
+    }
+
     // User profiles
     match /users/{uid} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
@@ -145,7 +179,7 @@ service cloud.firestore {
     // Vetting requests are reviewed in admin panel.
     // Homeowner/office flows can still write if authenticated; admin/support can read all.
     match /vetting_requests/{requestId} {
-      allow read: if isSignedIn() && isAdminOrSupport();
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
       allow create: if isSignedIn();
       allow update, delete: if isSignedIn() && (
         isAdminOrSupport() ||
@@ -156,7 +190,8 @@ service cloud.firestore {
 
     // Fabricators (KYC + vendor directory).
     match /fabricators/{fabricatorId} {
-      allow read, create, update, delete: if isSignedIn() && isAdminOrSupport();
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() && isAdminOrSupport();
     }
 
     // Support chat threads and messages.
@@ -280,6 +315,79 @@ service cloud.firestore {
       allow read: if isSignedIn();
       allow create, update: if isSignedIn() && isAdminOrSupport();
       allow delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    // Office Suite optional external API placeholders (secrets — restricted).
+    match /api_integrations/{docId} {
+      allow read, write: if isSignedIn() &&
+        (isProjectAdminUid() || isOfficeSuperAdmin());
+    }
+
+    match /chat_threads/{threadId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (isOfficeStaff() && request.auth.uid in resource.data.participants)
+      );
+      allow create: if isSignedIn() && isOfficeStaff() &&
+        request.auth.uid in request.resource.data.participants;
+      allow update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (isOfficeStaff() && request.auth.uid in resource.data.participants)
+      );
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && (
+          isAdminOrSupport() ||
+          (isOfficeStaff() &&
+            request.auth.uid in get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants)
+        );
+        allow create: if isSignedIn() && isOfficeStaff() &&
+          request.resource.data.senderId == request.auth.uid &&
+          request.auth.uid in get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants;
+        allow update: if isSignedIn() &&
+          (
+            isAdminOrSupport() ||
+            request.auth.uid in get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants
+          );
+      }
+    }
+
+    match /hr_threads/{threadId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        userRole() == 'hr' ||
+        resource.data.requesterId == request.auth.uid
+      );
+      allow create: if isSignedIn() && isHrReachRequesterRole() &&
+        request.resource.data.requesterId == request.auth.uid;
+      allow update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        resource.data.requesterId == request.auth.uid ||
+        (
+          userRole() == 'hr' &&
+          (
+            resource.data.assignedHrId == null ||
+            resource.data.assignedHrId == request.auth.uid
+          )
+        )
+      );
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && (
+          isAdminOrSupport() ||
+          userRole() == 'hr' ||
+          get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid
+        );
+        allow create: if isSignedIn() &&
+          request.resource.data.senderId == request.auth.uid && (
+          get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid ||
+          userRole() == 'hr'
+        );
+        allow update: if isSignedIn() && (
+          userRole() == 'hr' ||
+          get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid
+        );
+      }
     }
 
     // Default deny for any future collection until rules are defined.

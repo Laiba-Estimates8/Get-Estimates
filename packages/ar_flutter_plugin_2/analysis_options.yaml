@@ -1,0 +1,23 @@
+# Vendored AR plugin fork: suppress non-shipping demos/tests and downgrade upstream lint noise.
+analyzer:
+  exclude:
+    - examples/**
+    - test/**
+  errors:
+    avoid_print: ignore
+    body_might_complete_normally_nullable: ignore
+    deprecated_member_use: ignore
+    library_private_types_in_public_api: ignore
+    no_logic_in_create_state: ignore
+    prefer_const_constructors_in_immutables: ignore
+    prefer_interpolation_to_compose_strings: ignore
+    strict_top_level_inference: ignore
+    unnecessary_const: ignore
+    unnecessary_import: ignore
+    unnecessary_null_comparison: ignore
+    unnecessary_null_in_if_null_operators: ignore
+    unnecessary_this: ignore
+    unused_catch_clause: ignore
+    unused_element: ignore
+    unused_import: ignore
+    use_super_parameters: ignore

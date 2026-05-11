@@ -3,8 +3,10 @@ import 'dart:typed_data';
 
 import 'package:audioplayers/audioplayers.dart';
 
-final AudioPlayer _player = AudioPlayer();
+/// Lazily constructed: a top-level [AudioPlayer] broke Flutter web startup
+/// (library load happened before engine init finished on some browsers).
 Uint8List? _cachedWav;
+AudioPlayer? _player;
 
 Future<void> playMessageBeep() async {
   try {
@@ -13,7 +15,8 @@ Future<void> playMessageBeep() async {
       durationMs: 120,
       sampleRate: 44100,
     );
-    await _player.play(BytesSource(_cachedWav!), volume: 1.0);
+    _player ??= AudioPlayer();
+    await _player!.play(BytesSource(_cachedWav!), volume: 1.0);
   } catch (_) {
     // Silent fallback if platform blocks autoplay/audio.
   }

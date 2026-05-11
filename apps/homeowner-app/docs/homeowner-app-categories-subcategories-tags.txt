@@ -21,18 +21,16 @@ Optional Firestore config: app_config/home_owner_categories
 
   Tags used with this category (inspiration gallery / products)
   -------------------------------------------------------------
-    • Front elevation (labels): Italian, Spanish, Victorian, Straight
-    • Style (labels): Modern, Traditional, Classic, Luxury
-
-    These same two groups apply to Main Gate, Entrance Door, and Room Door flows
-    in the backend tag taxonomy (mainGate / entranceDoor / roomDoor).
+    Free-form admin tags on each gallery / product document. There are no
+    Front-elevation or Style tag groups for Doors & Gates anymore — those
+    intermediate steps were removed to reduce click depth, so the inspiration
+    gallery shows everything published under main_gate / entrance_door /
+    room_door directly.
 
   Structured tokens (for matching in code; often hidden from chip UI)
   --------------------------------------------------------------------
-    safety_fe:{id}       examples: safety_fe:front_italian, safety_fe:front_spanish,
-                                    safety_fe:front_victorian, safety_fe:front_straight
-    safety_style:{id}      examples: safety_style:style_modern, safety_style:style_luxury
-    (Style may also appear as plain text tags like "Modern" for matching.)
+    No category-specific tokens. Standard document fields (categoryId,
+    subCategoryId, plain `tags[]`) drive filtering.
 
 
 ================================================================================
@@ -80,29 +78,24 @@ Optional Firestore config: app_config/home_owner_categories
 ▼ MAIN CATEGORY: safety_grills  |  Label: "Railings & Grills"
 ================================================================================
 
-  Subcategories (gallery filter combines both kinds in one list)
-  --------------------------------------------------------------
-    Front elevation (ids / labels):
-      front_italian      → Italian
-      front_spanish      → Spanish
-      front_victorian    → Victorian
-      front_straight     → Straight
-
-    Style (ids / labels):
-      style_modern         → Modern
-      style_traditional    → Traditional
-      style_classic        → Classic
-      style_luxury         → Luxury
+  Subcategories (pick one line)
+  -----------------------------
+    railings        → Railings
+    safety_grills   → Safety Grills
 
   Tags used with this category
   ----------------------------
-    • frontElevation: Italian, Spanish, Victorian, Straight
-    • style: Modern, Traditional, Classic, Luxury
+    Free-form admin tags on each gallery / product document. No predefined
+    tag vocabularies for this category in inspiration_gallery_tags.
 
   Structured tokens
   -----------------
-    safety_fe:{id}         same front_* ids as above
-    safety_style:{id}      same style_* ids as above
+    railings_line:{value}    examples: railings_line:railings,
+                                       railings_line:safety_grills
+
+    The admin uploader auto-emits this token whenever a product is uploaded
+    under the [Railings] / [Safety Grills] sub-category, keeping the
+    homeowner inspiration gallery filter compatible.
 
 
 ================================================================================

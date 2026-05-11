@@ -3,7 +3,7 @@ import {
   getSupportThreads,
   updateSupportThreadStatus,
 } from "../firebase/services";
-import { formatDate } from "../utils/format";
+import { formatDate, toFriendlyError } from "../utils/format";
 
 const statusOptions = ["open", "pending", "resolved", "closed"];
 
@@ -20,7 +20,7 @@ function SupportPage() {
       const result = await getSupportThreads(50);
       setThreads(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load support threads");
+      setError(toFriendlyError(err, "Failed to load support threads."));
     } finally {
       setLoading(false);
     }
@@ -36,7 +36,7 @@ function SupportPage() {
         ),
       );
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update status");
+      setError(toFriendlyError(err, "Failed to update status."));
     } finally {
       setSavingId("");
     }
@@ -59,7 +59,12 @@ function SupportPage() {
       </header>
 
       <section className="card">
-        {loading ? <p>Loading support threads...</p> : null}
+        {loading ? (
+          <p className="admin-loading">
+            <span className="admin-spinner" aria-hidden="true" />
+            Loading support threads…
+          </p>
+        ) : null}
         {!loading && error ? <p className="error">{error}</p> : null}
         {!loading && !error && threads.length === 0 ? <p>No support threads found.</p> : null}
 
@@ -68,14 +73,13 @@ function SupportPage() {
             {threads.map((thread) => (
               <article key={thread.id} className="item">
                 <div className="item-head">
-                  <p className="mono">{thread.id}</p>
+                  <p>
+                    <strong>{thread.subject ?? "Support Request"}</strong>
+                  </p>
                   <p className="muted small">
                     Updated: {formatDate(thread.updatedAt ?? thread.createdAt)}
                   </p>
                 </div>
-                <p>
-                  <strong>{thread.subject ?? "Support Request"}</strong>
-                </p>
                 <p className="muted">{thread.preview ?? thread.lastMessage ?? "No preview"}</p>
                 <label className="inline-control">
                   Status
@@ -86,7 +90,7 @@ function SupportPage() {
                   >
                     {statusOptions.map((status) => (
                       <option key={status} value={status}>
-                        {status}
+                        {status[0].toUpperCase() + status.slice(1)}
                       </option>
                     ))}
                   </select>

@@ -6,6 +6,7 @@ import {
   sendBidVendorChatMessageAsFabricator,
   subscribeBidVendorChatMessages,
 } from "../firebase/services";
+import { toFriendlyError } from "../utils/format";
 
 function firstString(obj, keys, fallback = "—") {
   for (const key of keys) {
@@ -109,7 +110,7 @@ function MessagesPage() {
       const list = await getBidMarketplaceMessageThreads(200);
       setThreads(list);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load message threads.");
+      setError(toFriendlyError(err, "Failed to load message threads."));
     } finally {
       if (!silent) {
         setLoading(false);
@@ -213,7 +214,7 @@ function MessagesPage() {
         }
       },
       (err) => {
-        setMessageError(err instanceof Error ? err.message : "Failed to subscribe to messages.");
+        setMessageError(toFriendlyError(err, "Failed to load messages."));
         setLoadingMessages(false);
       },
     );
@@ -244,7 +245,7 @@ function MessagesPage() {
         await sendBidVendorChatMessageAsFabricator(activeThread.bidProjectId, activeThread.vendorId, body);
         setComposeText("");
       } catch (err) {
-        setSendError(err instanceof Error ? err.message : "Failed to send message.");
+        setSendError(toFriendlyError(err, "Failed to send message."));
       } finally {
         setSending(false);
       }
@@ -329,8 +330,7 @@ function MessagesPage() {
         <div>
           <h2>Messages</h2>
           <p className="muted">
-            Homeowner ↔ fabricator chats on bid marketplace projects (same threads as Proposals &amp; Bids in the
-            homeowner app).
+            Conversations between homeowners and fabricators on marketplace projects.
           </p>
         </div>
         <button className="btn btn-outline" type="button" onClick={() => loadThreads({ silent: true })}>
@@ -355,7 +355,12 @@ function MessagesPage() {
           </p>
         </div>
 
-        {loading ? <p className="muted messages-module-pad">Loading threads…</p> : null}
+        {loading ? (
+          <p className="admin-loading messages-module-pad">
+            <span className="admin-spinner" aria-hidden="true" />
+            Loading threads…
+          </p>
+        ) : null}
         {!loading && error ? <p className="error messages-module-pad">{error}</p> : null}
         {!loading && !error && filtered.length === 0 ? (
           <p className="muted messages-module-pad">
@@ -465,7 +470,7 @@ function MessagesPage() {
 
                   <form className="messages-module-composer" onSubmit={handleSendMessage}>
                     <p className="messages-module-composer-label muted small">
-                      Reply as fabricator — messages appear to the homeowner like the fabricator app.
+                      Reply on behalf of the fabricator — the homeowner will see it as a fabricator message.
                     </p>
                     {sendError ? <p className="error messages-module-send-error">{sendError}</p> : null}
                     <div className="messages-module-composer-row">
@@ -500,7 +505,7 @@ function MessagesPage() {
         ) : null}
 
         <p className="muted small messages-module-footer">
-          Related: <Link to="/bid-eye">Bid Eye</Link> for project listings and bids.
+          See related bids in <Link to="/bid-eye">Bid Eye</Link>.
         </p>
       </section>
     </>

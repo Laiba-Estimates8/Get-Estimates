@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/feature_flags/home_owner_ar_features.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/aluminum_glass_color_options.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
@@ -12,9 +13,11 @@ import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/presentation/widgets/feet_text_input.dart';
+import 'package:app/presentation/widgets/home_owner_ar_window_measure_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/foundation.dart';
+
 /// Window estimate glass type dropdown (matches pricing: tampered vs non-tampered).
 const _kWindowGlassTypes = ['Non Tampered', 'Tampered'];
 
@@ -106,9 +109,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
     if (_selectedMaterial == 'Aluminum') {
       final g = _selectedGlazingIndex;
       if (g == null) return const <String>[];
-      return g == 0
-          ? _aluminumFrameWidthsSingle
-          : _aluminumFrameWidthsDouble;
+      return g == 0 ? _aluminumFrameWidthsSingle : _aluminumFrameWidthsDouble;
     }
     // UPVC and others all use standard widths for this page.
     return _frameWidths;
@@ -202,7 +203,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
   List<String> _missingForDraft(_WindowEstimateDraft d) {
     final missing = <String>[];
 
-    if (d.windowName.trim().isEmpty) missing.add('Window Name');
     if (_parsePositiveNumber(d.width) == null) missing.add('Width');
     if (_parsePositiveNumber(d.height) == null) missing.add('Height');
 
@@ -247,7 +247,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
   /// stay on the merged row from the snapshot).
   List<String> _missingForDraftPartialPop(_WindowEstimateDraft d) {
     final missing = <String>[];
-    if (d.windowName.trim().isEmpty) missing.add('Window Name');
     if (_parsePositiveNumber(d.width) == null) missing.add('Width');
     if (_parsePositiveNumber(d.height) == null) missing.add('Height');
     final g = d.glazingIndex;
@@ -271,7 +270,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
 
   List<String> _missingRequiredFields() {
     _persistActiveDraftFromInputs();
-    return _missingFieldsForActiveDetailsFlow(_windowDrafts[_selectedWindowIndex]);
+    return _missingFieldsForActiveDetailsFlow(
+      _windowDrafts[_selectedWindowIndex],
+    );
   }
 
   bool _allWindowsComplete() {
@@ -357,8 +358,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
       if (en != null && en.trim().isNotEmpty) {
         _flowEstimateName = en.trim();
       }
-      _flowFolderIconId =
-          EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
+      _flowFolderIconId = EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
     }
     _incomingEstimatesSnapshot = incomingEstimates
         ?.map((row) => Map<String, dynamic>.from(row))
@@ -402,8 +402,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
       }
     }
     if (incomingEstimates == null && _selectedMaterial == 'UPVC') {
-      final anyOrigin =
-          _windowDrafts.any((d) => d.materialOrigin.trim().isNotEmpty);
+      final anyOrigin = _windowDrafts.any(
+        (d) => d.materialOrigin.trim().isNotEmpty,
+      );
       if (!anyOrigin) {
         final fallback = kUpvcMaterialOriginOptions.first;
         _selectedMaterialOrigin = fallback;
@@ -413,8 +414,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
       }
     }
     if (incomingEstimates == null && _selectedMaterial == 'Aluminum') {
-      final anyCompany =
-          _windowDrafts.any((d) => d.company.trim().isNotEmpty);
+      final anyCompany = _windowDrafts.any((d) => d.company.trim().isNotEmpty);
       if (!anyCompany) {
         final fallback = kAluminumCompanyOptions.first;
         _selectedCompany = fallback;
@@ -471,9 +471,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
   }
 
   void _popToCallerWithEstimates() {
-    Navigator.of(context).pop(<String, dynamic>{
-      'windowEstimates': _mergedEstimatesForPop(),
-    });
+    Navigator.of(
+      context,
+    ).pop(<String, dynamic>{'windowEstimates': _mergedEstimatesForPop()});
   }
 
   void _loadDraftToInputs(_WindowEstimateDraft draft) {
@@ -536,8 +536,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
       _selectedGauge = '2.5mm';
       if (_selectedMaterialOrigin.isNotEmpty &&
           !kUpvcMaterialOriginOptions.contains(_selectedMaterialOrigin)) {
-        _selectedMaterialOrigin =
-            normalizeUpvcMaterialOrigin(_selectedMaterialOrigin);
+        _selectedMaterialOrigin = normalizeUpvcMaterialOrigin(
+          _selectedMaterialOrigin,
+        );
       }
     }
 
@@ -633,9 +634,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
           return;
         }
         if (_dimsBridgeToType) {
-          Navigator.of(context).pop(<String, dynamic>{
-            'windowEstimates': _mergedEstimatesForPop(),
-          });
+          Navigator.of(
+            context,
+          ).pop(<String, dynamic>{'windowEstimates': _mergedEstimatesForPop()});
         }
       },
       child: ResponsivePage(
@@ -668,7 +669,12 @@ class _HomeOwnerWindowEstimateDetailsPageState
                   ],
                 ),
               ),
-              Positioned(left: 0, right: 0, bottom: 0, child: _buildFooter(data)),
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: _buildFooter(data),
+              ),
             ],
           );
         },
@@ -868,22 +874,20 @@ class _HomeOwnerWindowEstimateDetailsPageState
         children: [
           _heading(data, 'Window Name'),
           SizedBox(height: data.sy(16)),
-          _outlinedField(
-            data,
-            _windowNameController,
-            'e.g., Bedroom 2',
-            fieldKey: 'Window Name',
-          ),
-          if (_isMissing('Window Name')) ...[
-            SizedBox(height: data.sy(6)),
-            _inlineError(data, 'Window Name is required'),
-          ],
+          _outlinedField(data, _windowNameController, 'e.g., Bedroom 2'),
           SizedBox(height: data.sy(16)),
           _heading(data, 'Enter Window Dimensions'),
           SizedBox(height: data.sy(16)),
           _label(data, 'Width'),
           SizedBox(height: data.sy(8)),
-          _outlinedField(data, _widthController, '0ft', fieldKey: 'Width'),
+          _outlinedField(
+            data,
+            _widthController,
+            '0ft',
+            fieldKey: 'Width',
+            showArCameraSuffix: kShowArWindowMeasureFeature,
+            onArCameraTap: _openArWindowMeasureAndFill,
+          ),
           if (_isMissing('Width')) ...[
             SizedBox(height: data.sy(6)),
             _inlineError(data, 'Width is required'),
@@ -891,7 +895,14 @@ class _HomeOwnerWindowEstimateDetailsPageState
           SizedBox(height: data.sy(16)),
           _label(data, 'Height'),
           SizedBox(height: data.sy(8)),
-          _outlinedField(data, _heightController, '0ft', fieldKey: 'Height'),
+          _outlinedField(
+            data,
+            _heightController,
+            '0ft',
+            fieldKey: 'Height',
+            showArCameraSuffix: kShowArWindowMeasureFeature,
+            onArCameraTap: _openArWindowMeasureAndFill,
+          ),
           if (_isMissing('Height')) ...[
             SizedBox(height: data.sy(6)),
             _inlineError(data, 'Height is required'),
@@ -899,6 +910,33 @@ class _HomeOwnerWindowEstimateDetailsPageState
         ],
       ),
     );
+  }
+
+  /// AR returns metres; estimate fields use feet + [FeetTextInputFormatter] suffix.
+  String _feetDisplayFromMetres(double metres) {
+    final feet = metres / 0.3048;
+    const formatter = FeetTextInputFormatter();
+    return formatter
+        .formatEditUpdate(
+          const TextEditingValue(),
+          TextEditingValue(text: feet.toString()),
+        )
+        .text;
+  }
+
+  Future<void> _openArWindowMeasureAndFill() async {
+    if (!kShowArWindowMeasureFeature) return;
+    final result = await showHomeOwnerArWindowMeasureOverlay(context);
+    if (!mounted || result == null) return;
+    final w = result['widthM'];
+    final h = result['heightM'];
+    if (w == null || h == null) return;
+    setState(() {
+      _widthController.text = _feetDisplayFromMetres(w);
+      _heightController.text = _feetDisplayFromMetres(h);
+    });
+    _persistActiveDraftFromInputs();
+    if (_highlightMissing.isNotEmpty) _recomputeMissingHighlights();
   }
 
   Widget _buildGlazingCard(ResponsivePageData data) {
@@ -1096,14 +1134,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
             SizedBox(height: data.sy(16)),
             _label(data, 'Frame Color'),
             SizedBox(height: data.sy(8)),
-            _colorSwatches(
-              data,
-              _selectedFrameColorIndex,
-              (index) {
-                _updateActiveDraft(() => _selectedFrameColorIndex = index);
-              },
-              labels: _effectiveFrameColorOptions,
-            ),
+            _colorSwatches(data, _selectedFrameColorIndex, (index) {
+              _updateActiveDraft(() => _selectedFrameColorIndex = index);
+            }, labels: _effectiveFrameColorOptions),
             if (_isMissing('Frame Color')) ...[
               SizedBox(height: data.sy(6)),
               _inlineError(data, 'Frame color is required'),
@@ -1111,16 +1144,10 @@ class _HomeOwnerWindowEstimateDetailsPageState
             SizedBox(height: data.sy(16)),
             _label(data, 'Glass Type'),
             SizedBox(height: data.sy(8)),
-            _selectField(
-              data,
-              _selectedGlassType,
-              _glassTypes,
-              (value) {
-                if (value == null) return;
-                _updateActiveDraft(() => _selectedGlassType = value);
-              },
-              hint: 'Select glass type',
-            ),
+            _selectField(data, _selectedGlassType, _glassTypes, (value) {
+              if (value == null) return;
+              _updateActiveDraft(() => _selectedGlassType = value);
+            }, hint: 'Select glass type'),
             if (_isMissing('Glass Type')) ...[
               SizedBox(height: data.sy(6)),
               _inlineError(data, 'Glass type is required'),
@@ -1152,14 +1179,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
             SizedBox(height: data.sy(16)),
             _label(data, 'Glass Color'),
             SizedBox(height: data.sy(8)),
-            _colorSwatches(
-              data,
-              _selectedGlassColorIndex,
-              (index) {
-                _updateActiveDraft(() => _selectedGlassColorIndex = index);
-              },
-              labels: _effectiveGlassColorOptions,
-            ),
+            _colorSwatches(data, _selectedGlassColorIndex, (index) {
+              _updateActiveDraft(() => _selectedGlassColorIndex = index);
+            }, labels: _effectiveGlassColorOptions),
             if (_isMissing('Glass Color')) ...[
               SizedBox(height: data.sy(6)),
               _inlineError(data, 'Glass color is required'),
@@ -1234,25 +1256,27 @@ class _HomeOwnerWindowEstimateDetailsPageState
                             fit: BoxFit.cover,
                             width: double.infinity,
                             height: double.infinity,
-                            cacheWidth: (data.sx(72).clamp(68.0, 78.0) *
-                                    MediaQuery.devicePixelRatioOf(context))
-                                .round()
-                                .clamp(1, 4096),
-                            cacheHeight: (data.sy(40).clamp(36.0, 42.0) *
-                                    MediaQuery.devicePixelRatioOf(context))
-                                .round()
-                                .clamp(1, 4096),
+                            cacheWidth:
+                                (data.sx(72).clamp(68.0, 78.0) *
+                                        MediaQuery.devicePixelRatioOf(context))
+                                    .round()
+                                    .clamp(1, 4096),
+                            cacheHeight:
+                                (data.sy(40).clamp(36.0, 42.0) *
+                                        MediaQuery.devicePixelRatioOf(context))
+                                    .round()
+                                    .clamp(1, 4096),
                             errorBuilder: (context, error, stackTrace) =>
                                 const ColoredBox(
-                              color: Color(0xFF8B6914),
-                              child: Center(
-                                child: Icon(
-                                  Icons.texture,
-                                  size: 18,
-                                  color: Colors.white54,
+                                  color: Color(0xFF8B6914),
+                                  child: Center(
+                                    child: Icon(
+                                      Icons.texture,
+                                      size: 18,
+                                      color: Colors.white54,
+                                    ),
+                                  ),
                                 ),
-                              ),
-                            ),
                           )
                         : null,
                   ),
@@ -1276,8 +1300,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
   Widget _buildFooter(ResponsivePageData data) {
     _persistActiveDraftFromInputs();
     final canProceed = (_popToTypeWithEstimates || _dimsBridgeToType)
-        ? _missingForDraftPartialPop(_windowDrafts[_selectedWindowIndex])
-            .isEmpty
+        ? _missingForDraftPartialPop(
+            _windowDrafts[_selectedWindowIndex],
+          ).isEmpty
         : _allWindowsComplete();
     return HomeOwnerProgressChromeFooter(
       data: data,
@@ -1325,8 +1350,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
                   setState(() {
                     _selectedWindowIndex = firstBad;
                     _loadDraftToInputs(_windowDrafts[firstBad]);
-                    _highlightMissing =
-                        _missingForDraft(_windowDrafts[firstBad]).toSet();
+                    _highlightMissing = _missingForDraft(
+                      _windowDrafts[firstBad],
+                    ).toSet();
                   });
                 }
                 return;
@@ -1377,8 +1403,14 @@ class _HomeOwnerWindowEstimateDetailsPageState
     TextEditingController controller,
     String hint, {
     String? fieldKey,
+    bool showArCameraSuffix = false,
+    VoidCallback? onArCameraTap,
   }) {
     final showError = fieldKey != null && _isMissing(fieldKey);
+    final hasAr =
+        showArCameraSuffix &&
+        onArCameraTap != null &&
+        kShowArWindowMeasureFeature;
     return SizedBox(
       height: data.sy(49).clamp(46.0, 50.0),
       child: TextField(
@@ -1411,7 +1443,25 @@ class _HomeOwnerWindowEstimateDetailsPageState
             color: const Color(0xFF646464),
             fontSize: data.sp(14).clamp(13.0, 14.0),
           ),
-          contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
+          contentPadding: hasAr
+              ? EdgeInsetsDirectional.only(start: data.sx(23), end: data.sx(6))
+              : EdgeInsets.symmetric(horizontal: data.sx(23)),
+          isDense: hasAr,
+          suffixIcon: hasAr
+              ? IconButton(
+                  tooltip: 'Measure with camera (AR)',
+                  splashRadius: data.sr(22),
+                  icon: Icon(
+                    Icons.photo_camera_outlined,
+                    size: data.sr(22),
+                    color: const Color(0xFF4E8F70),
+                  ),
+                  onPressed: onArCameraTap,
+                )
+              : null,
+          suffixIconConstraints: hasAr
+              ? BoxConstraints(minWidth: data.sx(40), minHeight: data.sy(40))
+              : null,
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(data.sr(14)),
             borderSide: BorderSide(
@@ -1466,8 +1516,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
       hoverColor: const Color(0xFFF5F7F6),
       focusColor: const Color(0xFFEFF4F1),
     );
-    final effectiveValue =
-        value.isEmpty || !options.contains(value) ? null : value;
+    final effectiveValue = value.isEmpty || !options.contains(value)
+        ? null
+        : value;
     return Theme(
       data: dropdownTheme,
       child: SizedBox(
@@ -1565,10 +1616,8 @@ class _HomeOwnerWindowEstimateDetailsPageState
                   Color(0xFF4A5565),
                   BlendMode.srcIn,
                 ),
-                placeholderBuilder: (_) => SizedBox(
-                  width: data.sr(28),
-                  height: data.sr(28),
-                ),
+                placeholderBuilder: (_) =>
+                    SizedBox(width: data.sr(28), height: data.sr(28)),
               )
             else
               Icon(
@@ -1632,8 +1681,8 @@ class _WindowEstimateDraft {
   factory _WindowEstimateDraft.fromJson(Map<String, dynamic> json, int index) {
     final defaults = _WindowEstimateDraft.defaults(index);
     final rawGlazing = json['glazing_index'];
-    final int? glazingIndex = (rawGlazing is int &&
-            (rawGlazing == 0 || rawGlazing == 1))
+    final int? glazingIndex =
+        (rawGlazing is int && (rawGlazing == 0 || rawGlazing == 1))
         ? rawGlazing
         : null;
     final rawGlass = (json['glass_type'] ?? '').toString().trim();
@@ -1695,8 +1744,9 @@ class _WindowEstimateDraft {
       'height': height,
       'glazing_index': glazingIndex ?? -1,
       'is_georgian_bar_enabled': isDouble ? isGeorgianBarEnabled : false,
-      'georgian_bar_design_index':
-          (isDouble && isGeorgianBarEnabled) ? georgianBarDesignIndex : null,
+      'georgian_bar_design_index': (isDouble && isGeorgianBarEnabled)
+          ? georgianBarDesignIndex
+          : null,
       'company': company,
       'material_origin': materialOrigin,
       'frame_width': frameWidth,

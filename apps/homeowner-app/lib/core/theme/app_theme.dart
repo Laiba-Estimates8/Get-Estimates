@@ -17,8 +17,8 @@ class AppTheme {
     final appTextTheme = base.textTheme;
 
     return base.copyWith(
-      // Fade (no platform slide) for theme-driven routes. Named routes use
-      // [AppRouter] with instant [PageRouteBuilder] transitions.
+      // No route transition animation (instant). Named routes use
+      // [AppRouter] [PageRouteBuilder] with zero duration as well.
       pageTransitionsTheme: kSnappyPageTransitionsTheme,
       scaffoldBackgroundColor: AppColors.background,
       appBarTheme: AppBarTheme(

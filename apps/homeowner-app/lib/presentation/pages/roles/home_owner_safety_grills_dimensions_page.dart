@@ -22,6 +22,10 @@ String _dimensionsFlowDisplayLabel(Map<String, dynamic> args) {
   if (flowKind == 'mainGate') {
     return RouteArgs.string(args, 'flowLabel') ?? 'Main Gate';
   }
+  if (flowKind == 'ceilings') {
+    final room = RouteArgs.string(args, 'flowLabel')?.trim() ?? '';
+    return room.isNotEmpty ? '$room · Ceilings' : 'Ceilings';
+  }
   final line = RouteArgs.string(args, 'railingsGrillsLine')?.trim() ?? '';
   if (line == 'railings') return 'Railings';
   if (line == 'safety_grills') return 'Safety Grills';
@@ -30,6 +34,10 @@ String _dimensionsFlowDisplayLabel(Map<String, dynamic> args) {
   return 'Railings & Grills';
 }
 
+/// Linear dimensions (length × height / width) for railings, main gate, and ceilings.
+///
+/// Ceilings uses `AppRouter.homeOwnerCeilingsDimensions` and passes `flowKind: 'ceilings'`
+/// (see `home_owner_ceilings_dimensions_page.dart`).
 class HomeOwnerSafetyGrillsDimensionsPage extends StatefulWidget {
   const HomeOwnerSafetyGrillsDimensionsPage({super.key});
 
@@ -146,11 +154,14 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     }
     final iconArgs = <String, dynamic>{
       'prefillFolderIconId': RouteArgs.string(args, 'prefillFolderIconId'),
-      'prefillFolderIconCodePoint':
-          RouteArgs.intValue(args, 'prefillFolderIconCodePoint'),
+      'prefillFolderIconCodePoint': RouteArgs.intValue(
+        args,
+        'prefillFolderIconCodePoint',
+      ),
     };
-    final resolvedIcon =
-        EstimateFolderIcons.resolvedIdFromArgumentsMap(iconArgs);
+    final resolvedIcon = EstimateFolderIcons.resolvedIdFromArgumentsMap(
+      iconArgs,
+    );
     if (resolvedIcon != EstimateFolderIcons.defaultId ||
         RouteArgs.string(args, 'prefillFolderIconId') != null ||
         RouteArgs.intValue(args, 'prefillFolderIconCodePoint') != null) {
@@ -172,7 +183,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   }
 
   /// Width/length and height must be greater than 0; main gate needs pillar.
-  bool _canProceedNext(bool isMainGateFlow) {
+  bool _canProceedNext({required bool isMainGateFlow}) {
     if (_parseFeetNumeric(_lengthController.text) <= 0) return false;
     if (_parseFeetNumeric(_heightController.text) <= 0) return false;
     if (isMainGateFlow && _selectedPillarOption == null) return false;
@@ -184,6 +195,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     final args = RouteArgs.fromContext(context);
     final flowKind = RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
     final isMainGateFlow = flowKind == 'mainGate';
+    final isCeilingsFlow = flowKind == 'ceilings';
     final displayLabel = _dimensionsFlowDisplayLabel(args);
     final dimensionsTitle = 'Enter $displayLabel Dimensions';
 
@@ -202,7 +214,8 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         return HomeOwnerStackedRouteWithBottomChrome(
           backdrop: HomeOwnerMintSheetColors.mintBackground,
           main: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
+            padding:
+                EdgeInsets.fromLTRB(
                   data.sx(16),
                   data.sy(59),
                   data.sx(16),
@@ -251,13 +264,14 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                   data,
                   dimensionsTitle,
                   isMainGateFlow: isMainGateFlow,
+                  isCeilingsFlow: isCeilingsFlow,
                 ),
                 SizedBox(height: data.sy(14)),
                 _buildEstimateNameSection(data),
               ],
             ),
           ),
-          bottom: _buildFooter(data, args, isMainGateFlow),
+          bottom: _buildFooter(data, args, isMainGateFlow: isMainGateFlow),
         );
       },
     );
@@ -295,6 +309,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     ResponsivePageData data,
     String dimensionsTitle, {
     required bool isMainGateFlow,
+    required bool isCeilingsFlow,
   }) {
     return Container(
       width: double.infinity,
@@ -323,13 +338,15 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
           SizedBox(height: data.sy(16)),
           _buildLabeledField(
             data: data,
-            label: isMainGateFlow ? 'Width' : 'Length',
+            label: isCeilingsFlow
+                ? 'Length'
+                : (isMainGateFlow ? 'Width' : 'Length'),
             controller: _lengthController,
           ),
           SizedBox(height: data.sy(12)),
           _buildLabeledField(
             data: data,
-            label: 'Height',
+            label: isCeilingsFlow ? 'Width' : 'Height',
             controller: _heightController,
           ),
           if (isMainGateFlow) ...[
@@ -412,9 +429,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
             width: double.infinity,
             padding: EdgeInsets.only(bottom: data.sy(6)),
             decoration: const BoxDecoration(
-              border: Border(
-                bottom: BorderSide(color: Color(0xFFD7D7D7)),
-              ),
+              border: Border(bottom: BorderSide(color: Color(0xFFD7D7D7))),
             ),
             child: Theme(
               data: dropdownTheme,
@@ -424,9 +439,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                   value: _selectedPillarOption,
                   hint: Text(
                     'Select pillar option',
-                    style: fieldStyle.copyWith(
-                      color: const Color(0xFF9CA3AF),
-                    ),
+                    style: fieldStyle.copyWith(color: const Color(0xFF9CA3AF)),
                   ),
                   borderRadius: BorderRadius.circular(data.sr(12)),
                   icon: Icon(
@@ -833,10 +846,10 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
 
   Widget _buildFooter(
     ResponsivePageData data,
-    Map<String, dynamic> args,
-    bool isMainGateFlow,
-  ) {
-    final canProceed = _canProceedNext(isMainGateFlow);
+    Map<String, dynamic> args, {
+    required bool isMainGateFlow,
+  }) {
+    final canProceed = _canProceedNext(isMainGateFlow: isMainGateFlow);
     return HomeOwnerProgressChromeFooter(
       data: data,
       child: Row(
@@ -850,6 +863,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               final flowKind =
                   RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
               final isMainGate = flowKind == 'mainGate';
+              final isCeilings = flowKind == 'ceilings';
               final productId = RouteArgs.string(args, 'productId');
               final existingDesignId = RouteArgs.string(
                 args,
@@ -866,13 +880,26 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                   'previewImageAsset',
                 ),
                 if (RouteArgs.stringList(args, 'previewImageAssets') != null)
-                  'previewImageAssets':
-                      RouteArgs.stringList(args, 'previewImageAssets')!,
+                  'previewImageAssets': RouteArgs.stringList(
+                    args,
+                    'previewImageAssets',
+                  )!,
                 'flowLabel': _dimensionsFlowDisplayLabel(args),
                 if (RouteArgs.string(args, 'railingsGrillsLine') != null &&
-                    RouteArgs.string(args, 'railingsGrillsLine')!.trim().isNotEmpty)
-                  'railingsGrillsLine':
-                      RouteArgs.string(args, 'railingsGrillsLine')!.trim(),
+                    RouteArgs.string(
+                      args,
+                      'railingsGrillsLine',
+                    )!.trim().isNotEmpty)
+                  'railingsGrillsLine': RouteArgs.string(
+                    args,
+                    'railingsGrillsLine',
+                  )!.trim(),
+                if (RouteArgs.string(args, 'ceilingRoomId') != null &&
+                    RouteArgs.string(args, 'ceilingRoomId')!.trim().isNotEmpty)
+                  'ceilingRoomId': RouteArgs.string(
+                    args,
+                    'ceilingRoomId',
+                  )!.trim(),
                 'folderIconId': _selectedFolderIconId,
                 if (productId != null && productId.isNotEmpty)
                   'productId': productId,
@@ -888,6 +915,8 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               Navigator.of(context).pushNamed(
                 isMainGate
                     ? AppRouter.homeOwnerMainGateEstimate
+                    : isCeilings
+                    ? AppRouter.homeOwnerCeilingsEstimate
                     : AppRouter.homeOwnerSafetyGrillsEstimate,
                 arguments: nextArgs,
               );

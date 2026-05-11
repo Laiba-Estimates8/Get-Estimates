@@ -6,7 +6,7 @@ import {
   listFabricators,
   submitBidProjectResponse,
 } from "../firebase/services";
-import { formatDate } from "../utils/format";
+import { formatDate, toFriendlyError } from "../utils/format";
 
 function formatPkr(value) {
   if (value == null || Number.isNaN(Number(value))) return "—";
@@ -161,7 +161,7 @@ function estimatePayloadToReadableText(scope, ep) {
 function EstimateScopeSummary({ scope, raw }) {
   const ep = raw?.estimatePayload;
   if (!ep || typeof ep !== "object") {
-    return <p className="muted small">No estimate payload on file.</p>;
+    return <p className="muted small">No estimate details on file.</p>;
   }
   const s = String(scope || "").trim();
   if (s === "windows") {
@@ -291,7 +291,10 @@ function BidWindowProductPreviews({ rows, loading }) {
     <div className="bid-window-previews">
       <p className="muted small bid-window-previews-heading">Selected product (per window)</p>
       {loading ? (
-        <p className="muted small">Loading product images…</p>
+        <p className="admin-loading small">
+          <span className="admin-spinner" aria-hidden="true" />
+          Loading product images…
+        </p>
       ) : (
         <div className="bid-window-previews-grid">
           {rows.map((r) => (
@@ -346,7 +349,7 @@ function BidsPage() {
       const result = await getBidProjects(200);
       setProjects(result);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load bid projects");
+      setError(toFriendlyError(err, "Failed to load bid projects."));
     } finally {
       setLoading(false);
     }
@@ -388,7 +391,7 @@ function BidsPage() {
       if (embedded.length) {
         setResponses(embedded.map((r, idx) => ({ id: r?.id ?? `embedded_${idx}`, ...(r ?? {}) })));
       } else {
-        setDetailMessage(err instanceof Error ? err.message : "Failed to load responses.");
+        setDetailMessage(toFriendlyError(err, "Failed to load responses."));
       }
     } finally {
       setLoadingResponses(false);
@@ -463,7 +466,7 @@ function BidsPage() {
       setMessage("Bid submitted.");
       setTimeout(() => setMessage(""), 4000);
     } catch (err) {
-      setBidError(err instanceof Error ? err.message : "Failed to submit bid.");
+      setBidError(toFriendlyError(err, "Failed to submit bid."));
     } finally {
       setBidSubmitting(false);
     }
@@ -474,7 +477,6 @@ function BidsPage() {
 
   const rawBidModal = bidProject?.raw ?? {};
   const scopeBidModal = bidProject ? String(rawBidModal.scope ?? "").trim() || "—" : "—";
-  const homeownerUidBid = String(bidProject?.homeownerId ?? rawBidModal.homeownerId ?? "").trim();
 
   return (
     <>
@@ -506,7 +508,12 @@ function BidsPage() {
         </div>
 
         {message ? <p className="admin-flash-success">{message}</p> : null}
-        {loading ? <p className="muted">Loading bid projects...</p> : null}
+        {loading ? (
+          <p className="admin-loading">
+            <span className="admin-spinner" aria-hidden="true" />
+            Loading bid projects…
+          </p>
+        ) : null}
         {!loading && error ? <p className="error">{error}</p> : null}
 
         {!loading && !error && filtered.length === 0 ? <p className="muted">No bid projects found.</p> : null}
@@ -530,9 +537,6 @@ function BidsPage() {
                   <tr key={p.id}>
                     <td>
                       <strong>{p.projectTitle || "—"}</strong>
-                      <div className="muted small mono admin-table-cell-uid admin-subline-id" title={p.id}>
-                        {p.id}
-                      </div>
                     </td>
                     <td>
                       <div>{p.homeownerName || "—"}</div>
@@ -586,12 +590,6 @@ function BidsPage() {
                   <p className="muted small" style={{ margin: "6px 0 0" }}>
                     {detailProject.homeownerPhone || "—"}
                   </p>
-                  <p className="muted small" style={{ margin: "8px 0 0" }}>
-                    UID:{" "}
-                    <span className="mono" title={rawDetail.homeownerId}>
-                      {rawDetail.homeownerId || "—"}
-                    </span>
-                  </p>
                 </div>
                 <div className="dark-card" style={{ padding: 12 }}>
                   <p className="muted small" style={{ marginTop: 0 }}>
@@ -599,15 +597,6 @@ function BidsPage() {
                   </p>
                   <p style={{ margin: 0 }}>
                     <strong>Scope:</strong> {scopeLabel}
-                  </p>
-                  <p style={{ margin: "6px 0 0" }} className="muted small">
-                    Design ID: <span className="mono">{String(rawDetail.designId ?? "—")}</span>
-                  </p>
-                  <p style={{ margin: "6px 0 0" }} className="muted small">
-                    Listing ID: <span className="mono">{detailProject.id}</span>
-                  </p>
-                  <p style={{ margin: "6px 0 0" }} className="muted small">
-                    Source: {String(rawDetail.source ?? "—")}
                   </p>
                   <p style={{ margin: "6px 0 0" }} className="muted small">
                     Expires: {formatDate(rawDetail.expiresAt)}
@@ -657,7 +646,12 @@ function BidsPage() {
               <div style={{ marginTop: 14 }}>
                 <h4 style={{ margin: "0 0 8px" }}>Fabricator responses</h4>
                 {detailMessage ? <p className="error">{detailMessage}</p> : null}
-                {loadingResponses ? <p className="muted">Loading responses...</p> : null}
+                {loadingResponses ? (
+                  <p className="admin-loading">
+                    <span className="admin-spinner" aria-hidden="true" />
+                    Loading responses…
+                  </p>
+                ) : null}
 
                 {!loadingResponses && !responses.length ? (
                   <p className="muted">No fabricator bids yet.</p>
@@ -667,7 +661,6 @@ function BidsPage() {
                   <div className="stack">
                     {responses.map((r) => {
                       const vendorName = firstString(r, ["vendorName", "fabricatorName", "name"], "—");
-                      const vendorId = firstString(r, ["vendorId", "fabricatorId"], "");
                       const amount = r.quotationAmount ?? r.amount ?? r.quotation ?? null;
                       const status = firstString(r, ["status"], "—");
                       const text = firstString(r, ["proposalText", "proposal", "message", "notes"], "");
@@ -675,10 +668,7 @@ function BidsPage() {
                       return (
                         <div key={r.id} className="item">
                           <div className="item-head">
-                            <p style={{ margin: 0, fontWeight: 700 }}>
-                              {vendorName}{" "}
-                              {vendorId ? <span className="muted small mono">({vendorId})</span> : null}
-                            </p>
+                            <p style={{ margin: 0, fontWeight: 700 }}>{vendorName}</p>
                             <span className="muted small">{status}</span>
                           </div>
                           <p className="muted small" style={{ marginTop: 6 }}>
@@ -755,24 +745,6 @@ function BidsPage() {
                     <div>
                       <span className="muted">Scope</span>
                       {scopeBidModal}
-                    </div>
-                    <div>
-                      <span className="muted">Design ID</span>
-                      <span className="mono small">{String(rawBidModal.designId ?? "—")}</span>
-                    </div>
-                    <div>
-                      <span className="muted">Listing ID</span>
-                      <span className="mono small">{bidProject.id}</span>
-                    </div>
-                    <div>
-                      <span className="muted">Source</span>
-                      {String(rawBidModal.source ?? "—")}
-                    </div>
-                    <div>
-                      <span className="muted">Homeowner UID</span>
-                      <span className="mono small" title={homeownerUidBid}>
-                        {homeownerUidBid || "—"}
-                      </span>
                     </div>
                     <div>
                       <span className="muted">Expires</span>

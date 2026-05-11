@@ -9,6 +9,7 @@ import {
   SOCIAL_PLATFORM_KEYS,
   SOCIAL_PLATFORM_LABELS,
 } from "../firebase/services";
+import { prettyDateFromKey, prettyMonthFromKey, toFriendlyError } from "../utils/format";
 
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
 
@@ -50,11 +51,11 @@ function DailySubmissionRow({ row }) {
     <li className="overflow-hidden rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] text-sm">
       <button
         type="button"
-        className="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-left transition hover:bg-[rgba(30,111,159,0.06)]"
+        className="flex w-full flex-wrap items-center justify-between gap-2 px-3 py-2.5 text-left transition hover:bg-[rgba(63,127,98,0.06)]"
         onClick={() => setOpen((v) => !v)}
         aria-expanded={open}
       >
-        <span className="font-medium text-[var(--admin-text)]">{row.dateKey}</span>
+        <span className="font-medium text-[var(--admin-text)]">{prettyDateFromKey(row.dateKey)}</span>
         <span className="flex flex-wrap items-center gap-2">
           {row.contentHint ? (
             <span className="rounded-full border border-[var(--admin-border)] bg-white/80 px-2 py-0.5 text-xs font-semibold uppercase text-[var(--admin-text-muted)]">
@@ -174,7 +175,7 @@ export default function SuperAdminReporterMonitoring({ viewerUid }) {
       setMonthlyRows(m);
       setFeasibilityRows(f);
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to load.");
+      setError(toFriendlyError(e, "Failed to load."));
     } finally {
       setLoading(false);
     }
@@ -198,7 +199,7 @@ export default function SuperAdminReporterMonitoring({ viewerUid }) {
         `Approved. This reporter can submit daily checklists starting ${dailySubmissionsAllowedFrom} (first day of the next calendar month).`,
       );
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Approve failed.");
+      setError(toFriendlyError(e, "Approve failed."));
     } finally {
       setApprovingId(null);
     }
@@ -244,9 +245,9 @@ export default function SuperAdminReporterMonitoring({ viewerUid }) {
     <div className="mt-8 space-y-2">
       <div className="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
         <div>
-          <h3 className="m-0 text-base font-semibold text-[var(--admin-text)]">Reporter monitoring (super admin)</h3>
+          <h3 className="m-0 text-base font-semibold text-[var(--admin-text)]">Reporter monitoring</h3>
           <p className="muted small mt-1 mb-0">
-            Select a Daily reports user to review submissions and approve feasibility unlock schedules.
+            Select a reporter to review submissions and approve feasibility unlock schedules.
           </p>
         </div>
         <label className="ig-field max-w-md">
@@ -257,7 +258,7 @@ export default function SuperAdminReporterMonitoring({ viewerUid }) {
             ) : (
               reporters.map((r) => (
                 <option key={r.uid} value={r.uid}>
-                  {(r.email || r.fullName || r.uid).slice(0, 48)}
+                  {(r.fullName || r.email || "Reporter").slice(0, 48)}
                 </option>
               ))
             )}
@@ -271,7 +272,12 @@ export default function SuperAdminReporterMonitoring({ viewerUid }) {
           {okMsg}
         </p>
       ) : null}
-      {loading ? <p className="muted small m-0">Loading…</p> : null}
+      {loading ? (
+        <p className="admin-loading small m-0">
+          <span className="admin-spinner" aria-hidden="true" />
+          Loading…
+        </p>
+      ) : null}
 
       <CollapsibleSection title="Daily submissions (this reporter)" defaultOpen>
         <div className="mb-3 flex flex-col gap-2 sm:flex-row sm:flex-wrap sm:items-end">
@@ -291,13 +297,11 @@ export default function SuperAdminReporterMonitoring({ viewerUid }) {
             </button>
           ) : null}
         </div>
-        <p className="muted small mb-3 mt-0">Pick a date to show daily rows in that calendar month (past or today only).</p>
+        <p className="muted small mb-3 mt-0">Pick a date to show entries from that month.</p>
         {dailyRows.length === 0 ? (
-          <p className="muted small m-0">
-            No saved daily checklists tagged for this user yet. New saves store the reporter UID automatically.
-          </p>
+          <p className="muted small m-0">No daily checklists yet for this reporter.</p>
         ) : filteredDaily.length === 0 ? (
-          <p className="muted small m-0">No entries for the selected month. Try another date or clear the filter.</p>
+          <p className="muted small m-0">No entries for the selected month.</p>
         ) : (
           <ul className="m-0 max-h-[min(70vh,36rem)] list-none space-y-2 overflow-y-auto p-0">
             {filteredDaily.map((row) => (
@@ -325,14 +329,11 @@ export default function SuperAdminReporterMonitoring({ viewerUid }) {
             </button>
           ) : null}
         </div>
-        <p className="muted small mb-3 mt-0">
-          Pick a date; the list filters to the report for the week whose Monday matches that calendar week (Monday
-          start).
-        </p>
+        <p className="muted small mb-3 mt-0">Pick any date in a week to show that week’s report.</p>
         {weeklyRows.length === 0 ? (
-          <p className="muted small m-0">No weekly PDFs.</p>
+          <p className="muted small m-0">No weekly reports yet.</p>
         ) : filteredWeekly.length === 0 ? (
-          <p className="muted small m-0">No report for the week containing that date. Try another date or clear the filter.</p>
+          <p className="muted small m-0">No report for that week.</p>
         ) : (
           <ul className="m-0 max-h-64 list-none space-y-2 overflow-y-auto p-0">
             {filteredWeekly.map((row) => (
@@ -340,7 +341,9 @@ export default function SuperAdminReporterMonitoring({ viewerUid }) {
                 key={row.weekKey}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] px-3 py-2 text-sm"
               >
-                <span className="font-mono text-xs">{row.weekKey}</span>
+                <span className="text-sm">
+                  Week of {prettyDateFromKey(row.weekKey, { weekday: "short", month: "short", day: "numeric" })}
+                </span>
                 {row.pdfUrl ? (
                   <a
                     className="btn btn-outline shrink-0 py-1 text-sm"
@@ -376,9 +379,9 @@ export default function SuperAdminReporterMonitoring({ viewerUid }) {
           ) : null}
         </div>
         {monthlyRows.length === 0 ? (
-          <p className="muted small m-0">No monthly PDFs.</p>
+          <p className="muted small m-0">No monthly reports yet.</p>
         ) : filteredMonthly.length === 0 ? (
-          <p className="muted small m-0">No report for that month. Try another month or clear the filter.</p>
+          <p className="muted small m-0">No report for that month.</p>
         ) : (
           <ul className="m-0 max-h-64 list-none space-y-2 overflow-y-auto p-0">
             {filteredMonthly.map((row) => (
@@ -386,7 +389,7 @@ export default function SuperAdminReporterMonitoring({ viewerUid }) {
                 key={row.monthKey}
                 className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] px-3 py-2 text-sm"
               >
-                <span className="font-mono text-xs">{row.monthKey}</span>
+                <span className="text-sm">{prettyMonthFromKey(row.monthKey)}</span>
                 {row.pdfUrl ? (
                   <a
                     className="btn btn-outline shrink-0 py-1 text-sm"
@@ -429,7 +432,7 @@ export default function SuperAdminReporterMonitoring({ viewerUid }) {
             </button>
           ) : null}
         </div>
-        <p className="muted small mb-3 mt-0">Shows feasibility rows whose 16th–15th range includes the day you pick.</p>
+        <p className="muted small mb-3 mt-0">Shows the period (16th–15th) that includes the date you pick.</p>
         {feasibilityRows.length === 0 ? (
           <p className="muted small m-0">No feasibility PDFs on file.</p>
         ) : filteredFeasibility.length === 0 ? (
@@ -443,10 +446,19 @@ export default function SuperAdminReporterMonitoring({ viewerUid }) {
               >
                 <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
-                    <p className="m-0 font-mono text-xs break-all">
-                      {row.periodStartLocal} → {row.periodEndLocal}
+                    <p className="m-0 text-sm">
+                      <strong>
+                        {prettyDateFromKey(row.periodStartLocal, { month: "short", day: "numeric" })}
+                      </strong>
+                      {" → "}
+                      <strong>
+                        {prettyDateFromKey(row.periodEndLocal, {
+                          month: "short",
+                          day: "numeric",
+                          year: "numeric",
+                        })}
+                      </strong>
                     </p>
-                    <p className="muted mt-0.5 mb-0 text-xs">Doc: {row.id}</p>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
                     {row.feasibilityPdfUrl ? (

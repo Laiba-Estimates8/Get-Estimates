@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { getVettingRequests } from "../firebase/services";
-import { formatDate } from "../utils/format";
+import { formatDate, toFriendlyError } from "../utils/format";
 
 function toReadableValue(value) {
   if (value == null) return "—";
@@ -14,9 +14,27 @@ function toReadableValue(value) {
     return formatDate(value);
   }
   if (typeof value === "object") {
-    return JSON.stringify(value);
+    return Object.entries(value)
+      .map(([k, v]) => `${humanizeKey(k)}: ${toReadableValue(v)}`)
+      .join(" · ");
   }
   return String(value);
+}
+
+function humanizeKey(key) {
+  const s = String(key ?? "").trim();
+  if (!s) return "—";
+  return s
+    .replace(/[_\-]+/g, " ")
+    .replace(/([a-z0-9])([A-Z])/g, "$1 $2")
+    .replace(/\s+/g, " ")
+    .replace(/\b\w/g, (m) => m.toUpperCase());
+}
+
+function humanizeStatus(status) {
+  const s = String(status ?? "").trim();
+  if (!s) return "—";
+  return humanizeKey(s);
 }
 
 function VettingRequestPage() {
@@ -32,7 +50,7 @@ function VettingRequestPage() {
       const list = await getVettingRequests(500);
       setRows(list);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load vetting requests.");
+      setError(toFriendlyError(err, "Failed to load vetting requests."));
     } finally {
       setLoading(false);
     }
@@ -64,8 +82,8 @@ function VettingRequestPage() {
     <>
       <header className="section section-row">
         <div>
-          <h2>Vetting request</h2>
-          <p className="muted">Homeowner submitted vetting requests synced from Firebase.</p>
+          <h2>Vetting requests</h2>
+          <p className="muted">Review homeowner-submitted vetting forms.</p>
         </div>
         <button className="btn btn-outline" type="button" onClick={loadRows}>
           Refresh
@@ -80,7 +98,7 @@ function VettingRequestPage() {
             type="search"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            placeholder="Search by name, phone, status, or selected data"
+            placeholder="Search by name, phone, or status"
           />
         </label>
         <p className="muted small" style={{ marginTop: 8, marginBottom: 10 }}>
@@ -88,7 +106,12 @@ function VettingRequestPage() {
         </p>
 
         {error ? <p className="error">{error}</p> : null}
-        {loading ? <p className="muted">Loading vetting requests...</p> : null}
+        {loading ? (
+          <p className="admin-loading">
+            <span className="admin-spinner" aria-hidden="true" />
+            Loading vetting requests…
+          </p>
+        ) : null}
         {!loading && filteredRows.length === 0 ? (
           <p className="muted">No vetting requests found.</p>
         ) : null}
@@ -115,11 +138,15 @@ function VettingRequestPage() {
                       <td style={{ minWidth: 280 }}>
                         {detailEntries.length ? (
                           <details>
-                            <summary>{detailEntries.length} fields</summary>
+                            <summary>
+                              {detailEntries.length === 1
+                                ? "1 detail"
+                                : `${detailEntries.length} details`}
+                            </summary>
                             <div style={{ marginTop: 8 }}>
                               {detailEntries.map(([key, value]) => (
                                 <p key={key} className="muted small" style={{ margin: "4px 0" }}>
-                                  <strong>{key}:</strong> {toReadableValue(value)}
+                                  <strong>{humanizeKey(key)}:</strong> {toReadableValue(value)}
                                 </p>
                               ))}
                             </div>
@@ -128,7 +155,7 @@ function VettingRequestPage() {
                           <span className="muted">—</span>
                         )}
                       </td>
-                      <td>{row.status || "—"}</td>
+                      <td>{humanizeStatus(row.status)}</td>
                       <td>{formatDate(row.createdAt)}</td>
                     </tr>
                   );

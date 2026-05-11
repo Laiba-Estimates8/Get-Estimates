@@ -1,16 +1,20 @@
 {
   "name": "get-estimates-functions",
+  "version": "0.0.0",
   "private": true,
-  "engines": {
-    "node": "20"
-  },
+  "description": "Firebase Cloud Functions and Firestore maintenance scripts.",
   "main": "lib/index.js",
   "scripts": {
     "build": "tsc",
     "serve": "npm run build && firebase emulators:start --only functions",
     "deploy": "firebase deploy --only functions",
-    "migrate:railings-grills": "node tools/migrate-railings-grills-firestore.js",
-    "migrate:railings-grills:dry-run": "node tools/migrate-railings-grills-firestore.js --dry-run"
+    "migrate-railings-grills": "node tools/migrate-railings-grills-firestore.js",
+    "migrate-railings-grills-dry-run": "node tools/migrate-railings-grills-firestore.js --dry-run",
+    "office-delete-users-dry-run": "node tools/delete-office-suite-users.js --dry-run",
+    "office-delete-users-execute": "node tools/delete-office-suite-users.js --execute"
+  },
+  "engines": {
+    "node": "20"
   },
   "dependencies": {
     "firebase-admin": "^13.0.2",

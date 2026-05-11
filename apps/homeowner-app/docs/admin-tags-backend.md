@@ -13,11 +13,15 @@ This project is prepared so a future React Admin Panel can manage tags without c
 - `mainCategories`
 - `subCategories`
 - `window_estimate`
-- `safety_grills`
-- `main_gate`
+- `main_gate` (entryUnder reference only; no tag groups)
 - `wardrobe_panels`
 - `inspiration_gallery_tags`
 - `admin_tag_management`
+
+> Front-elevation and Style steps were removed to reduce click depth, so the
+> backend no longer carries `safety_grills`/`main_gate`/`entranceDoor`/`roomDoor`
+> tag groups. Those flows route straight to the inspiration gallery and rely on
+> free-form per-document tags.
 
 ## Admin editable block
 
@@ -27,12 +31,7 @@ Scopes:
 
 - `windowEstimate.upvc`
 - `windowEstimate.aluminum`
-- `safetyGrills.frontElevation`
-- `safetyGrills.style`
-- `mainGate.frontElevation`
-- `mainGate.style`
 - `wardrobePanels.subCategories`
-- `wardrobePanels.styles`
 
 ## Suggested admin behavior
 

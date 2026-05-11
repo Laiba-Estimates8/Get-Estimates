@@ -40,10 +40,7 @@ bool bidProjectExpiredWithoutAcceptance(Map<String, dynamic> d) {
   return !exp.toDate().isAfter(DateTime.now());
 }
 
-Widget _folderIconWidgetForBid(
-  Map<String, dynamic> d, {
-  required double size,
-}) {
+Widget _folderIconWidgetForBid(Map<String, dynamic> d, {required double size}) {
   final raw = d['estimatePayload'];
   final id = raw is Map
       ? EstimateFolderIcons.resolvedIdFromFirestoreMap(
@@ -76,6 +73,9 @@ String _detailLineFromBidProject(Map<String, dynamic> d) {
       return 'Aluminum panels';
     case 'main_gate':
       return 'Main gate';
+    case 'ceilings':
+      return 'Ceilings';
+    case 'railings_grills':
     case 'safety_grills':
       return 'Railings & Grills';
     default:
@@ -121,18 +121,19 @@ Future<void> showAcceptedBidProposalDialog({
   required Map<String, dynamic> projectData,
 }) async {
   final pkrFmt = NumberFormat('#,##0', 'en_PK');
-  final name =
-      (projectData['acceptedVendorName'] ?? 'Fabricator').toString().trim();
-  final company =
-      (projectData['acceptedCompanyName'] ?? '').toString().trim();
+  final name = (projectData['acceptedVendorName'] ?? 'Fabricator')
+      .toString()
+      .trim();
+  final company = (projectData['acceptedCompanyName'] ?? '').toString().trim();
   final quoteRaw = projectData['acceptedQuotationAmount'];
   final quote = quoteRaw is int
       ? quoteRaw
       : quoteRaw is num
-          ? quoteRaw.round()
-          : int.tryParse('$quoteRaw') ?? 0;
-  final proposal =
-      (projectData['acceptedProposalText'] ?? '').toString().trim();
+      ? quoteRaw.round()
+      : int.tryParse('$quoteRaw') ?? 0;
+  final proposal = (projectData['acceptedProposalText'] ?? '')
+      .toString()
+      .trim();
   final body = proposal.isNotEmpty
       ? proposal
       : 'No proposal text was stored for this acceptance.';
@@ -275,8 +276,8 @@ Future<void> _relistExpiredProjectToMarketplace({
   final estimatedAmountByApp = amtRaw is int
       ? amtRaw
       : amtRaw is num
-          ? amtRaw.round()
-          : int.tryParse('$amtRaw') ?? 0;
+      ? amtRaw.round()
+      : int.tryParse('$amtRaw') ?? 0;
 
   if (scope.isEmpty || designId.isEmpty) {
     await AppMessagePopup.show(
@@ -286,8 +287,9 @@ Future<void> _relistExpiredProjectToMarketplace({
     return;
   }
 
-  final hasActive =
-      await MarketplaceBidService().hasActiveListingForDesign(designId);
+  final hasActive = await MarketplaceBidService().hasActiveListingForDesign(
+    designId,
+  );
   if (!context.mounted) return;
   if (hasActive) {
     await AppMessagePopup.show(
@@ -410,15 +412,12 @@ class _BidProjectBudgetLabel extends StatelessWidget {
       final text = fallback > 0
           ? 'Budget: Rs ${budgetFormatter.format(fallback)}'
           : 'Budget: —';
-      return Text(
-        text,
-        textAlign: TextAlign.center,
-        style: textStyle,
-      );
+      return Text(text, textAlign: TextAlign.center, style: textStyle);
     }
 
-    final materialType =
-        (payload['materialType'] ?? 'Aluminum').toString().trim();
+    final materialType = (payload['materialType'] ?? 'Aluminum')
+        .toString()
+        .trim();
     final estimates = _windowEstimatesFromPayload(payload);
 
     return StreamBuilder<MaterialPricingDoc>(
@@ -427,9 +426,9 @@ class _BidProjectBudgetLabel extends StatelessWidget {
         final doc = snap.data ?? MaterialPricingDoc.defaults();
         final brandKey =
             WindowEstimateMaterialPricing.selectedBrandKeyForWindows(
-          materialType,
-          estimates,
-        );
+              materialType,
+              estimates,
+            );
         final selectedTotal = brandKey != null && estimates.isNotEmpty
             ? WindowEstimateMaterialPricing.totalPkrAcrossWindowsForBrandKey(
                 doc: doc,
@@ -438,16 +437,12 @@ class _BidProjectBudgetLabel extends StatelessWidget {
                 brandKey: brandKey,
               )
             : null;
-        final amount = selectedTotal ??
-            (fallback > 0 ? fallback.toDouble() : null);
+        final amount =
+            selectedTotal ?? (fallback > 0 ? fallback.toDouble() : null);
         final text = amount != null
             ? 'Budget: Rs ${budgetFormatter.format(amount.round())}'
             : 'Budget: —';
-        return Text(
-          text,
-          textAlign: TextAlign.center,
-          style: textStyle,
-        );
+        return Text(text, textAlign: TextAlign.center, style: textStyle);
       },
     );
   }
@@ -558,7 +553,8 @@ class _ProjectRemainingTimeBanner extends StatefulWidget {
       _ProjectRemainingTimeBannerState();
 }
 
-class _ProjectRemainingTimeBannerState extends State<_ProjectRemainingTimeBanner> {
+class _ProjectRemainingTimeBannerState
+    extends State<_ProjectRemainingTimeBanner> {
   Timer? _timer;
 
   @override
@@ -601,10 +597,7 @@ class _ProjectRemainingTimeBannerState extends State<_ProjectRemainingTimeBanner
     );
     return Container(
       width: double.infinity,
-      padding: EdgeInsets.symmetric(
-        horizontal: d.sx(10),
-        vertical: d.sy(8),
-      ),
+      padding: EdgeInsets.symmetric(horizontal: d.sx(10), vertical: d.sy(8)),
       decoration: BoxDecoration(
         color: const Color(0xFFE8F5EF),
         borderRadius: BorderRadius.circular(d.sr(10)),
@@ -661,8 +654,7 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
     final title = (d['projectTitle'] ?? 'Project').toString();
     final detail = _detailLineFromBidProject(d);
     final isOpen = isHomeOwnerBidProjectListingOpen(d);
-    final statusLabel =
-        showClosedTab ? 'Closed' : (isOpen ? 'Open' : 'Closed');
+    final statusLabel = showClosedTab ? 'Closed' : (isOpen ? 'Open' : 'Closed');
     final created = d['createdAt'] as Timestamp?;
     final expiresAt = d['expiresAt'] as Timestamp?;
     final hasAccepted = bidProjectHasAcceptedBid(d);
@@ -680,10 +672,7 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (isOpen && !showClosedTab && expiresAt != null) ...[
-            _ProjectRemainingTimeBanner(
-              data: data,
-              expiresAt: expiresAt,
-            ),
+            _ProjectRemainingTimeBanner(data: data, expiresAt: expiresAt),
             SizedBox(height: data.sy(10)),
           ],
           Row(
@@ -696,10 +685,7 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                   borderRadius: BorderRadius.circular(data.sr(10)),
                 ),
                 child: Center(
-                  child: _folderIconWidgetForBid(
-                    d,
-                    size: data.sr(22),
-                  ),
+                  child: _folderIconWidgetForBid(d, size: data.sr(22)),
                 ),
               ),
               SizedBox(width: data.sx(12)),
@@ -855,8 +841,8 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                             hasAccepted
                                 ? Icons.description_outlined
                                 : expiredNoAccept
-                                    ? Icons.storefront_outlined
-                                    : Icons.remove_red_eye_outlined,
+                                ? Icons.storefront_outlined
+                                : Icons.remove_red_eye_outlined,
                             color: Colors.white,
                             size: data.sr(16),
                           ),
@@ -865,8 +851,8 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                             hasAccepted
                                 ? 'View Accepted Bid'
                                 : expiredNoAccept
-                                    ? 'Post in Marketplace'
-                                    : 'View Bid',
+                                ? 'Post in Marketplace'
+                                : 'View Bid',
                             style: TextStyle(
                               color: Colors.white,
                               fontSize: data.sp(26).clamp(14.0, 16.0),

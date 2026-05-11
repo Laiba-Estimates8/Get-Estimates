@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/feature_flags/home_owner_ar_features.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
@@ -7,6 +8,7 @@ import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/presentation/widgets/summary/home_owner_full_screen_image_gallery.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_tile.dart';
+import 'package:app/presentation/widgets/firestore_image.dart';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
@@ -31,9 +33,11 @@ class _InspirationProductDetailsViewModel {
     this.materialType = 'UPVC',
     this.isSafetyGrillsFlow = false,
     this.isMainGateFlow = false,
+    this.isCeilingsFlow = false,
     this.flowKind,
     this.flowLabel,
     this.railingsGrillsLine,
+    this.ceilingRoomId,
     this.hideActionButtons = false,
     this.inspirationGalleryBackArguments = const <String, dynamic>{},
     this.homeownerEstimateName,
@@ -58,10 +62,15 @@ class _InspirationProductDetailsViewModel {
   final String materialType;
   final bool isSafetyGrillsFlow;
   final bool isMainGateFlow;
+  final bool isCeilingsFlow;
   final String? flowKind;
   final String? flowLabel;
+
   /// `railings` / `safety_grills` from the Railings & Grills hub for dynamic copy.
   final String? railingsGrillsLine;
+
+  /// e.g. `kitchen` from Ceilings hub.
+  final String? ceilingRoomId;
   final bool hideActionButtons;
   final Map<String, dynamic> inspirationGalleryBackArguments;
   final String? homeownerEstimateName;
@@ -112,9 +121,11 @@ class _InspirationProductDetailsViewModel {
       isSafetyGrillsFlow:
           RouteArgs.boolValue(args, 'isSafetyGrillsFlow') ?? false,
       isMainGateFlow: RouteArgs.boolValue(args, 'isMainGateFlow') ?? false,
+      isCeilingsFlow: RouteArgs.boolValue(args, 'isCeilingsFlow') ?? false,
       flowKind: RouteArgs.string(args, 'flowKind'),
       flowLabel: RouteArgs.string(args, 'flowLabel'),
       railingsGrillsLine: RouteArgs.string(args, 'railingsGrillsLine'),
+      ceilingRoomId: RouteArgs.string(args, 'ceilingRoomId'),
       hideActionButtons:
           RouteArgs.boolValue(args, 'hideProductActions') ?? false,
       inspirationGalleryBackArguments: galleryBackArgs,
@@ -155,6 +166,10 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   double? _materialPricePerSqft;
 
+  /// Filled from `products/{productId}` when the gallery doc only mirrors a
+  /// primary image but the product stores multiple `imageUrls` / `imageCodes`.
+  List<String> _productGalleryUrls = const [];
+
   bool _isReadMoreExpanded = false;
   final PageController _imagePageController = PageController();
   final ScrollController _pageScrollController = ScrollController();
@@ -163,6 +178,9 @@ class _HomeOwnerInspirationProductDetailsPageState
     final list = w.previewImageAssets;
     if (list != null && list.isNotEmpty) {
       return list;
+    }
+    if (_productGalleryUrls.isNotEmpty) {
+      return _productGalleryUrls;
     }
     final url = w.previewImageUrl;
     if (url != null && url.trim().isNotEmpty) {
@@ -204,14 +222,78 @@ class _HomeOwnerInspirationProductDetailsPageState
           .collection('products')
           .doc(pid)
           .get();
-      final v = snap.data()?['materialPricePerSqft'];
-      if (!mounted) return;
+      final data = snap.data();
+      if (!mounted || data == null) return;
+
+      double? price;
+      final v = data['materialPricePerSqft'];
       if (v is num && v >= 0) {
-        setState(() => _materialPricePerSqft = v.toDouble());
+        price = v.toDouble();
       }
+
+      final fromProduct = _galleryUrlsFromProductDocument(data);
+
+      setState(() {
+        if (price != null) {
+          _materialPricePerSqft = price;
+        }
+        if (fromProduct.isNotEmpty &&
+            (w.previewImageAssets == null || w.previewImageAssets!.isEmpty)) {
+          _productGalleryUrls = fromProduct;
+        }
+      });
     } catch (_) {
       /* ignore */
     }
+  }
+
+  /// Ordered, de-duplicated URIs / data-URIs from a `products` document.
+  List<String> _galleryUrlsFromProductDocument(Map<String, dynamic> data) {
+    final out = <String>[];
+    void addDistinct(String s) {
+      final t = s.trim();
+      if (t.isNotEmpty && !out.contains(t)) {
+        out.add(t);
+      }
+    }
+
+    final urls = data['imageUrls'];
+    if (urls is List) {
+      for (final e in urls) {
+        addDistinct(e.toString());
+      }
+    }
+    final codes = data['imageCodes'];
+    if (codes is List) {
+      for (final e in codes) {
+        addDistinct(e.toString());
+      }
+    }
+    final images = data['images'];
+    if (images is List) {
+      for (final item in images) {
+        if (item is Map) {
+          final m = Map<String, dynamic>.from(item);
+          addDistinct((m['imageCode'] ?? m['url'] ?? '').toString());
+        }
+      }
+    }
+
+    if (out.isEmpty) {
+      final primary = resolveFirestoreImageUri(data)?.trim();
+      if (primary != null && primary.isNotEmpty) {
+        out.add(primary);
+      }
+    } else {
+      final primary = resolveFirestoreImageUri(data)?.trim();
+      if (primary != null &&
+          primary.isNotEmpty &&
+          !out.contains(primary)) {
+        out.insert(0, primary);
+      }
+    }
+
+    return out;
   }
 
   @override
@@ -603,6 +685,7 @@ class _HomeOwnerInspirationProductDetailsPageState
   }
 
   static const _brandLogoSvgAsset = 'assets/images/Asset_1.svg';
+
   /// [Asset_1.png] in-repo is a solid white bitmap (invisible on the chip). This
   /// backup has the real green mark until a proper `Asset_1.png` export exists.
   static const _brandLogoPngAsset = 'assets/images/Asset_1_94px_backup.png';
@@ -770,160 +853,184 @@ class _HomeOwnerInspirationProductDetailsPageState
   }
 
   Widget _buildActionButtons(BuildContext context, ResponsivePageData data) {
+    final selectDesignButton = Expanded(
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: () {
+            if (w.isCeilingsFlow) {
+              Navigator.of(context).pushNamed(
+                AppRouter.homeOwnerCeilingsDimensions,
+                arguments: {
+                  'designId': w.designId,
+                  'title': w.title,
+                  'previewImageAsset': w.previewImageUrl ?? w.previewImageAsset,
+                  if (w.previewImageAssets != null &&
+                      w.previewImageAssets!.isNotEmpty)
+                    'previewImageAssets': w.previewImageAssets,
+                  'flowKind': 'ceilings',
+                  'flowLabel': w.flowLabel,
+                  if (w.ceilingRoomId != null &&
+                      w.ceilingRoomId!.trim().isNotEmpty)
+                    'ceilingRoomId': w.ceilingRoomId!.trim(),
+                  if (w.productId != null && w.productId!.trim().isNotEmpty)
+                    'productId': w.productId!.trim(),
+                  if (_materialPricePerSqft != null)
+                    'materialPricePerSqft': _materialPricePerSqft,
+                },
+              );
+              return;
+            }
+            if (w.isSafetyGrillsFlow || w.isMainGateFlow) {
+              Navigator.of(context).pushNamed(
+                AppRouter.homeOwnerSafetyGrillsDimensions,
+                arguments: {
+                  'designId': w.designId,
+                  'title': w.title,
+                  'previewImageAsset': w.previewImageUrl ?? w.previewImageAsset,
+                  if (w.previewImageAssets != null &&
+                      w.previewImageAssets!.isNotEmpty)
+                    'previewImageAssets': w.previewImageAssets,
+                  'flowKind': w.isMainGateFlow ? 'mainGate' : 'safetyGrills',
+                  'flowLabel': w.flowLabel,
+                  if (w.railingsGrillsLine != null &&
+                      w.railingsGrillsLine!.trim().isNotEmpty)
+                    'railingsGrillsLine': w.railingsGrillsLine!.trim(),
+                  if (w.productId != null && w.productId!.trim().isNotEmpty)
+                    'productId': w.productId!.trim(),
+                  if (_materialPricePerSqft != null)
+                    'materialPricePerSqft': _materialPricePerSqft,
+                },
+              );
+              return;
+            }
+            if (w.flowKind == 'aluminumPanel') {
+              Navigator.of(context).pushNamed(
+                AppRouter.homeOwnerAluminumPanelsSummary,
+                arguments: <String, dynamic>{
+                  'designId': w.designId,
+                  'title': w.title,
+                  'previewImageAsset': w.previewImageAsset,
+                  'previewImageUrl': w.previewImageUrl,
+                  if (w.previewImageAssets != null &&
+                      w.previewImageAssets!.isNotEmpty)
+                    'previewImageAssets': w.previewImageAssets,
+                  'flowLabel': w.flowLabel ?? 'Aluminum Panels',
+                  'length': w.aluminumLengthText ?? '',
+                  'height': w.aluminumHeightText ?? '',
+                  'panelCount': w.aluminumPanelCount ?? 1,
+                  'selectedPanelIndex': w.aluminumSelectedPanelIndex ?? 0,
+                  'folderIconId': w.folderIconId,
+                  'panelDrafts': [
+                    for (final m in w.aluminumPanelDrafts)
+                      Map<String, dynamic>.from(m),
+                  ],
+                },
+              );
+              return;
+            }
+            final userTitle = (w.homeownerEstimateName ?? '').trim();
+            Navigator.of(context).pushNamed(
+              AppRouter.homeOwnerWindowEstimateSummary,
+              arguments: {
+                'designId': w.designId,
+                'title': userTitle.isNotEmpty ? userTitle : w.title,
+                'windowEstimates': _windowEstimatesWithInspirationSelection(),
+                'previewImageAsset':
+                    (w.previewImageUrl != null &&
+                        w.previewImageUrl!.trim().isNotEmpty)
+                    ? w.previewImageUrl!.trim()
+                    : w.previewImageAsset,
+                if (w.previewImageAssets != null &&
+                    w.previewImageAssets!.isNotEmpty)
+                  'previewImageAssets': w.previewImageAssets,
+                'materialType': w.materialType,
+                'selectedWindowIndex': w.selectedWindowIndexForGallery,
+                'folderIconId': w.folderIconId,
+              },
+            );
+          },
+          borderRadius: BorderRadius.circular(data.sr(12)),
+          child: Container(
+            height: data.sy(46).clamp(42.0, 46.0),
+            decoration: BoxDecoration(
+              gradient: AppColors.primaryGrGradient,
+              borderRadius: BorderRadius.circular(data.sr(12)),
+            ),
+            child: Center(
+              child: Text(
+                'Select Design',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: data.sp(14).clamp(12.0, 14.0),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    if (!kShowArInspirationApplyOnWallCta) {
+      return Row(children: [selectDesignButton]);
+    }
+
     return Row(
       children: [
-          Expanded(
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () {
-                  if (w.isSafetyGrillsFlow || w.isMainGateFlow) {
-                    Navigator.of(context).pushNamed(
-                      AppRouter.homeOwnerSafetyGrillsDimensions,
-                      arguments: {
-                        'designId': w.designId,
-                        'title': w.title,
-                        'previewImageAsset':
-                            w.previewImageUrl ?? w.previewImageAsset,
-                        if (w.previewImageAssets != null &&
-                            w.previewImageAssets!.isNotEmpty)
-                          'previewImageAssets': w.previewImageAssets,
-                        'flowKind': w.isMainGateFlow
-                            ? 'mainGate'
-                            : 'safetyGrills',
-                        'flowLabel': w.flowLabel,
-                        if (w.railingsGrillsLine != null &&
-                            w.railingsGrillsLine!.trim().isNotEmpty)
-                          'railingsGrillsLine': w.railingsGrillsLine!.trim(),
-                        if (w.productId != null &&
-                            w.productId!.trim().isNotEmpty)
-                          'productId': w.productId!.trim(),
-                        if (_materialPricePerSqft != null)
-                          'materialPricePerSqft': _materialPricePerSqft,
-                      },
-                    );
-                    return;
-                  }
-                  if (w.flowKind == 'aluminumPanel') {
-                    Navigator.of(context).pushNamed(
-                      AppRouter.homeOwnerAluminumPanelsSummary,
-                      arguments: <String, dynamic>{
-                        'designId': w.designId,
-                        'title': w.title,
-                        'previewImageAsset': w.previewImageAsset,
-                        'previewImageUrl': w.previewImageUrl,
-                        if (w.previewImageAssets != null &&
-                            w.previewImageAssets!.isNotEmpty)
-                          'previewImageAssets': w.previewImageAssets,
-                        'flowLabel': w.flowLabel ?? 'Aluminum Panels',
-                        'length': w.aluminumLengthText ?? '',
-                        'height': w.aluminumHeightText ?? '',
-                        'panelCount': w.aluminumPanelCount ?? 1,
-                        'selectedPanelIndex': w.aluminumSelectedPanelIndex ?? 0,
-                        'folderIconId': w.folderIconId,
-                        'panelDrafts': [
-                          for (final m in w.aluminumPanelDrafts)
-                            Map<String, dynamic>.from(m),
-                        ],
-                      },
-                    );
-                    return;
-                  }
-                  final userTitle = (w.homeownerEstimateName ?? '').trim();
-                  Navigator.of(context).pushNamed(
-                    AppRouter.homeOwnerWindowEstimateSummary,
-                    arguments: {
-                      'designId': w.designId,
-                      'title': userTitle.isNotEmpty ? userTitle : w.title,
-                      'windowEstimates':
-                          _windowEstimatesWithInspirationSelection(),
-                      'previewImageAsset':
-                          (w.previewImageUrl != null &&
-                              w.previewImageUrl!.trim().isNotEmpty)
-                          ? w.previewImageUrl!.trim()
-                          : w.previewImageAsset,
-                      if (w.previewImageAssets != null &&
-                          w.previewImageAssets!.isNotEmpty)
-                        'previewImageAssets': w.previewImageAssets,
-                      'materialType': w.materialType,
-                      'selectedWindowIndex': w.selectedWindowIndexForGallery,
-                      'folderIconId': w.folderIconId,
-                    },
-                  );
-                },
-                borderRadius: BorderRadius.circular(data.sr(12)),
-                child: Container(
-                  height: data.sy(46).clamp(42.0, 46.0),
-                  decoration: BoxDecoration(
-                    gradient: AppColors.primaryGrGradient,
-                    borderRadius: BorderRadius.circular(data.sr(12)),
-                  ),
-                  child: Center(
-                    child: Text(
-                      'Select Design',
+        selectDesignButton,
+        SizedBox(width: data.sx(16)),
+        Expanded(
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => _showComingSoon(context, data),
+              borderRadius: BorderRadius.circular(data.sr(12)),
+              child: Container(
+                height: data.sy(46).clamp(42.0, 46.0),
+                decoration: BoxDecoration(
+                  gradient: AppColors.primaryGrGradient,
+                  borderRadius: BorderRadius.circular(data.sr(12)),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Text(
+                      'Apply On Wall',
                       style: TextStyle(
                         color: Colors.white,
                         fontSize: data.sp(14).clamp(12.0, 14.0),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                  ),
-                ),
-              ),
-            ),
-          ),
-          SizedBox(width: data.sx(16)),
-          Expanded(
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => _showComingSoon(context, data),
-                borderRadius: BorderRadius.circular(data.sr(12)),
-                child: Container(
-                  height: data.sy(46).clamp(42.0, 46.0),
-                  decoration: BoxDecoration(
-                    gradient: AppColors.primaryGrGradient,
-                    borderRadius: BorderRadius.circular(data.sr(12)),
-                  ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        'Apply On Wall',
+                    SizedBox(width: data.sx(4)),
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: data.sx(4),
+                        vertical: data.sy(1),
+                      ),
+                      decoration: BoxDecoration(
+                        border: Border.all(
+                          color: Color.fromRGBO(255, 255, 255, 0.7),
+                        ),
+                        borderRadius: BorderRadius.circular(data.sr(8)),
+                      ),
+                      child: Text(
+                        'AR',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: data.sp(14).clamp(12.0, 14.0),
+                          fontSize: data.sp(9).clamp(8.0, 9.0),
                           fontWeight: FontWeight.w600,
                         ),
                       ),
-                      SizedBox(width: data.sx(4)),
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: data.sx(4),
-                          vertical: data.sy(1),
-                        ),
-                        decoration: BoxDecoration(
-                          border: Border.all(
-                            color: Color.fromRGBO(255, 255, 255, 0.7),
-                          ),
-                          borderRadius: BorderRadius.circular(data.sr(8)),
-                        ),
-                        child: Text(
-                          'AR',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: data.sp(9).clamp(8.0, 9.0),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-        ],
+        ),
+      ],
     );
   }
 }

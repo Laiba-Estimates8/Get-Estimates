@@ -63,9 +63,17 @@ dependencies:
   flutter_cache_manager: ^3.4.1
   audioplayers: ^6.1.0
   package_info_plus: ^9.0.1
+  http: ^1.6.0
+  model_viewer_plus: ^1.10.0
+  vector_math: ^2.2.0
+  # Patched fork: faster plane mesh & hits on slower / smaller phones (see packages/ar_flutter_plugin_2).
+  ar_flutter_plugin_2:
+    path: ../../packages/ar_flutter_plugin_2
 
 dependency_overrides:
   intl: ^0.20.2
+  # ar_flutter_plugin_2 declares permission_handler ^11; app uses ^12 — API is compatible.
+  permission_handler: ^12.0.1
 
 dev_dependencies:
   flutter_test:

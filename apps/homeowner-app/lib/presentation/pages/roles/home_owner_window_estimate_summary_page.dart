@@ -68,6 +68,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
 
   int _selectedWindowIndex = 0;
   bool _didInit = false;
+
   /// Expands estimated-price list to every company / uPVC origin from admin pricing.
   bool _showAllCompanyPrices = false;
   bool _marketplacePosted = false;
@@ -77,13 +78,15 @@ class _HomeOwnerWindowEstimateSummaryPageState
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _refreshMarketplacePosted());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _refreshMarketplacePosted(),
+    );
   }
 
   Future<void> _refreshMarketplacePosted() async {
-    final posted = await MarketplaceBidService()
-        .hasActiveListingForDesign(widget.designId);
+    final posted = await MarketplaceBidService().hasActiveListingForDesign(
+      widget.designId,
+    );
     if (mounted) setState(() => _marketplacePosted = posted);
   }
 
@@ -133,8 +136,8 @@ class _HomeOwnerWindowEstimateSummaryPageState
     }
     final previewAsset = widget.previewImageAsset ?? _fallbackPreviewAsset;
     if (!previewAsset.startsWith('http')) {
-    precacheImage(AssetImage(previewAsset), context);
-  }
+      precacheImage(AssetImage(previewAsset), context);
+    }
   }
 
   @override
@@ -153,24 +156,24 @@ class _HomeOwnerWindowEstimateSummaryPageState
             // collapse to 0px on some devices.
             Positioned.fill(
               child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(16),
-                data.sy(59),
-                data.sx(16),
+                padding: EdgeInsets.fromLTRB(
+                  data.sx(16),
+                  data.sy(59),
+                  data.sx(16),
                   data.homeOwnerShellNavOverlayHeight(context),
-              ),
-              child: Column(
-                children: [
-                  _buildTopBar(data),
+                ),
+                child: Column(
+                  children: [
+                    _buildTopBar(data),
                     SizedBox(height: data.sy(24)),
-                  _buildWindowTabs(data),
-                  SizedBox(height: data.sy(16)),
-                  _buildPreviewCard(data),
-                  SizedBox(height: data.sy(16)),
-                  _buildEstimatedPriceCard(data),
-                  SizedBox(height: data.sy(16)),
-                  _buildBottomActions(data),
-                ],
+                    _buildWindowTabs(data),
+                    SizedBox(height: data.sy(16)),
+                    _buildPreviewCard(data),
+                    SizedBox(height: data.sy(16)),
+                    _buildEstimatedPriceCard(data),
+                    SizedBox(height: data.sy(16)),
+                    _buildBottomActions(data),
+                  ],
                 ),
               ),
             ),
@@ -286,48 +289,48 @@ class _HomeOwnerWindowEstimateSummaryPageState
         clipBehavior: Clip.none,
         children: [
           InkWell(
-        onTap: () => _onWindowTabTap(index),
+            onTap: () => _onWindowTabTap(index),
             borderRadius: BorderRadius.circular(r),
-        child: Container(
-          decoration: BoxDecoration(
-            gradient: selected ? AppColors.primaryGrGradient : null,
-            color: selected ? null : Colors.white.withValues(alpha: 0.72),
+            child: Container(
+              decoration: BoxDecoration(
+                gradient: selected ? AppColors.primaryGrGradient : null,
+                color: selected ? null : Colors.white.withValues(alpha: 0.72),
                 borderRadius: BorderRadius.circular(r),
-            border: Border.all(
-              color: selected
-                  ? Colors.transparent
-                  : Colors.white.withValues(alpha: 0.6),
-            ),
-            boxShadow: const [
-              BoxShadow(
-                color: Color(0x12000000),
-                blurRadius: 4,
-                offset: Offset(0, 2),
+                border: Border.all(
+                  color: selected
+                      ? Colors.transparent
+                      : Colors.white.withValues(alpha: 0.6),
+                ),
+                boxShadow: const [
+                  BoxShadow(
+                    color: Color(0x12000000),
+                    blurRadius: 4,
+                    offset: Offset(0, 2),
+                  ),
+                ],
               ),
-            ],
-          ),
-          child: Center(
-            child: Padding(
+              child: Center(
+                child: Padding(
                   padding: EdgeInsets.fromLTRB(
                     data.sx(6),
                     canRemove ? data.sy(8) : data.sy(6),
                     data.sx(6),
                     data.sy(6),
                   ),
-              child: Text(
-                label,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                textAlign: TextAlign.center,
-                style: TextStyle(
-                  color: selected ? Colors.white : const Color(0xFF4A5565),
-                  fontSize: data.sp(12).clamp(11.0, 12.0),
-                  fontWeight: FontWeight.w500,
+                  child: Text(
+                    label,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: selected ? Colors.white : const Color(0xFF4A5565),
+                      fontSize: data.sp(12).clamp(11.0, 12.0),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
                 ),
               ),
             ),
-          ),
-        ),
           ),
           if (canRemove)
             Positioned(
@@ -436,7 +439,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
     if (_windowNames.length <= 1) return;
     setState(() {
       _windowNames = List<String>.from(_windowNames)..removeAt(index);
-      _windowEstimatesData = List<Map<String, dynamic>>.from(_windowEstimatesData);
+      _windowEstimatesData = List<Map<String, dynamic>>.from(
+        _windowEstimatesData,
+      );
       if (index < _windowEstimatesData.length) {
         _windowEstimatesData.removeAt(index);
       }
@@ -496,10 +501,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
       final fmo = (estimates.first['material_origin'] ?? '').toString().trim();
       if (fmo.isNotEmpty) args['materialOrigin'] = fmo;
     }
-    final result = await Navigator.of(context).pushNamed(
-      AppRouter.homeOwnerWindowEstimateDetails,
-      arguments: args,
-    );
+    final result = await Navigator.of(
+      context,
+    ).pushNamed(AppRouter.homeOwnerWindowEstimateDetails, arguments: args);
     if (!mounted) return;
     if (result is Map) {
       final raw = result['windowEstimates'];
@@ -545,10 +549,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
       final fmo = (estimates.first['material_origin'] ?? '').toString().trim();
       if (fmo.isNotEmpty) args['materialOrigin'] = fmo;
     }
-    await Navigator.of(context).pushNamed(
-      AppRouter.homeOwnerWindowEstimateType,
-      arguments: args,
-    );
+    await Navigator.of(
+      context,
+    ).pushNamed(AppRouter.homeOwnerWindowEstimateType, arguments: args);
   }
 
   void _mergeWindowEstimatesFromDetails(List<dynamic> list) {
@@ -599,7 +602,8 @@ class _HomeOwnerWindowEstimateSummaryPageState
     final t = raw.trim();
     if (t.isEmpty) return '—';
     final lower = t.toLowerCase();
-    if (lower.contains('non') && lower.contains('tamper')) return 'Non-tempered';
+    if (lower.contains('non') && lower.contains('tamper'))
+      return 'Non-tempered';
     if (lower.contains('tamper') || lower == 'tempered') return 'Tempered';
     return t;
   }
@@ -665,7 +669,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
     final i = n == 0 ? 0 : _selectedWindowIndex.clamp(0, n - 1);
     final selectedWindowName = n == 0
         ? 'Window 1'
-        : (_windowNames[i].trim().isEmpty ? 'Window ${i + 1}' : _windowNames[i].trim());
+        : (_windowNames[i].trim().isEmpty
+              ? 'Window ${i + 1}'
+              : _windowNames[i].trim());
     // [LayoutBuilder] + fixed square height: under a [SingleChildScrollView] the column
     // has an unbounded max height; a bare [Stack]/[AspectRatio] can resolve to 0
     // height on some devices, hiding the image and everything below the fold in the scroll.
@@ -675,18 +681,18 @@ class _HomeOwnerWindowEstimateSummaryPageState
         if (!w.isFinite || w <= 0) {
           return const SizedBox.shrink();
         }
-    return Container(
-      width: double.infinity,
+        return Container(
+          width: double.infinity,
           height: w,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(data.sr(25)),
-        border: Border.all(color: const Color(0xFF4C8F70)),
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(data.sr(25)),
+            border: Border.all(color: const Color(0xFF4C8F70)),
             boxShadow: AppColors.summaryPreviewCardShadow,
           ),
           clipBehavior: Clip.antiAlias,
           child: Stack(
             fit: StackFit.expand,
-        children: [
+            children: [
               HomeOwnerSummaryProductImagePreview(
                 data: data,
                 imageUris: _summaryCardPreviewUris(),
@@ -699,10 +705,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
                 top: data.sy(14),
                 right: data.sx(16),
                 child: Text(
-            selectedWindowName,
+                  selectedWindowName,
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
-            style: TextStyle(
+                  style: TextStyle(
                     color: Colors.white,
                     fontSize: data.sp(16).clamp(14.0, 18.0),
                     fontWeight: FontWeight.w600,
@@ -714,11 +720,11 @@ class _HomeOwnerWindowEstimateSummaryPageState
                         color: Color(0xB0000000),
                       ),
                     ],
+                  ),
+                ),
               ),
-            ),
+            ],
           ),
-        ],
-      ),
         );
       },
     );
@@ -752,24 +758,24 @@ class _HomeOwnerWindowEstimateSummaryPageState
               ),
               const Spacer(),
               Container(
-                    padding: EdgeInsets.symmetric(
+                padding: EdgeInsets.symmetric(
                   horizontal: data.sx(24),
                   vertical: data.sy(8),
-                    ),
-                    decoration: BoxDecoration(
+                ),
+                decoration: BoxDecoration(
                   color: AppColors.windowEstimateEstimatedPill,
                   borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Text(
-                      'Estimated',
+                ),
+                child: Text(
+                  'Estimated',
                   textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: Colors.white,
+                  style: TextStyle(
+                    color: Colors.white,
                     fontSize: data.sp(12).clamp(10.0, 12.0),
-                        fontWeight: FontWeight.w500,
+                    fontWeight: FontWeight.w500,
                     height: 1.0,
-                      ),
-                    ),
+                  ),
+                ),
               ),
             ],
           ),
@@ -780,10 +786,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
               final doc = snap.data ?? MaterialPricingDoc.defaults();
               final allRows =
                   WindowEstimateMaterialPricing.allBrandTotalsAcrossWindows(
-                doc: doc,
-                materialType: widget.materialType,
-                windowEstimates: _windowEstimatesData,
-              );
+                    doc: doc,
+                    materialType: widget.materialType,
+                    windowEstimates: _windowEstimatesData,
+                  );
               final previewRows = allRows.take(3).toList();
               final extraRows = allRows.length > 3
                   ? allRows.sublist(3)
@@ -807,7 +813,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
                     ],
                   ),
                   if (extraRows.isNotEmpty) ...[
-          SizedBox(height: data.sy(10)),
+                    SizedBox(height: data.sy(10)),
                     AnimatedSize(
                       duration: const Duration(milliseconds: 220),
                       curve: Curves.easeInOut,
@@ -822,12 +828,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
                               _priceTile(
                                 data,
                                 name: extraRows[j].label,
-                                amount: _formatEstimatePkr(
-                                  extraRows[j].total,
-                                ),
+                                amount: _formatEstimatePkr(extraRows[j].total),
                               ),
                             ],
-          SizedBox(height: data.sy(10)),
+                            SizedBox(height: data.sy(10)),
                           ],
                           Center(
                             child: InkWell(
@@ -974,32 +978,22 @@ class _HomeOwnerWindowEstimateSummaryPageState
         est,
         widget.materialType,
       );
-      final glassColorLabel =
-          WindowEstimateMaterialPricing.glassColorLabel(est);
+      final glassColorLabel = WindowEstimateMaterialPricing.glassColorLabel(
+        est,
+      );
       final glazingLabel = WindowEstimateMaterialPricing.glazingLabel(est);
       final panels = '${WindowEstimateMaterialPricing.panelCount(est)}';
       final meshYes = WindowEstimateMaterialPricing.hasMesh(est);
-      final georgian =
-          WindowEstimateMaterialPricing.georgianBarLabel(est);
+      final georgian = WindowEstimateMaterialPricing.georgianBarLabel(est);
       final frameW = (est['frame_width'] ?? '—').toString().trim();
       final glassTypeRaw = (est['glass_type'] ?? '—').toString().trim();
       final glassThick = (est['glass_thickness'] ?? '—').toString().trim();
       final windowTypeLabel = _openingTypeLabel(est);
 
       return [
-        infoRow(
-          'Gauge',
-          gaugeLabel,
-          'Window Color',
-          frameColor,
-        ),
+        infoRow('Gauge', gaugeLabel, 'Window Color', frameColor),
         SizedBox(height: data.sy(10)),
-        infoRow(
-          'Glazing Type',
-          glazingLabel,
-          'Glass Color',
-          glassColorLabel,
-        ),
+        infoRow('Glazing Type', glazingLabel, 'Glass Color', glassColorLabel),
         SizedBox(height: data.sy(10)),
         infoRow(
           'Frame Width',
@@ -1010,29 +1004,18 @@ class _HomeOwnerWindowEstimateSummaryPageState
         SizedBox(height: data.sy(10)),
         infoRow(
           'Glass Type',
-          glassTypeRaw.isEmpty
-              ? '—'
-              : _glassTypeSummaryDisplay(glassTypeRaw),
+          glassTypeRaw.isEmpty ? '—' : _glassTypeSummaryDisplay(glassTypeRaw),
           'Glass Thickness',
           glassThick.isEmpty ? '—' : glassThick,
         ),
         SizedBox(height: data.sy(10)),
-        infoRow(
-          'Mesh',
-          meshYes ? 'Yes' : 'No',
-          'Panels',
-          panels,
-        ),
+        infoRow('Mesh', meshYes ? 'Yes' : 'No', 'Panels', panels),
         SizedBox(height: data.sy(10)),
         Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
             Expanded(
-              child: _specItem(
-                data,
-                title: 'Georgian Bar',
-                value: georgian,
-              ),
+              child: _specItem(data, title: 'Georgian Bar', value: georgian),
             ),
           ],
         ),
@@ -1041,34 +1024,35 @@ class _HomeOwnerWindowEstimateSummaryPageState
 
     final n = _windowNames.length;
     final children = <Widget>[
-          Text(
-            'Final Specifications',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: data.sp(16).clamp(14.0, 16.0),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          SizedBox(height: data.sy(12)),
+      Text(
+        'Final Specifications',
+        style: TextStyle(
+          color: Colors.white,
+          fontSize: data.sp(16).clamp(14.0, 16.0),
+          fontWeight: FontWeight.w600,
+        ),
+      ),
+      SizedBox(height: data.sy(12)),
       Container(height: 1, color: Colors.white.withValues(alpha: 0.45)),
       SizedBox(height: data.sy(10)),
-          infoRow(
-            'Dimensions',
+      infoRow(
+        'Dimensions',
         _totalDimensionsLabelForAllWindows(),
-            'Material',
-            widget.materialType,
-          ),
-          SizedBox(height: data.sy(10)),
-          Container(height: 1, color: Colors.white.withValues(alpha: 0.45)),
-          SizedBox(height: data.sy(10)),
+        'Material',
+        widget.materialType,
+      ),
+      SizedBox(height: data.sy(10)),
+      Container(height: 1, color: Colors.white.withValues(alpha: 0.45)),
+      SizedBox(height: data.sy(10)),
     ];
 
     for (var i = 0; i < n; i++) {
       final est = i < _windowEstimatesData.length
           ? _windowEstimatesData[i]
           : <String, dynamic>{};
-      final label =
-          i < _windowNames.length ? _windowNames[i].trim() : 'Window ${i + 1}';
+      final label = i < _windowNames.length
+          ? _windowNames[i].trim()
+          : 'Window ${i + 1}';
       final windowTitle = label.isEmpty ? 'Window ${i + 1}' : label;
       if (i > 0) {
         children.addAll([
@@ -1361,16 +1345,16 @@ class _HomeOwnerWindowEstimateSummaryPageState
             .collection('saved_estimates')
             .doc(docId)
             .set({
-          'userId': user.uid,
-          'designId': widget.designId,
-          'title': widget.title,
-          'type': 'Windows',
-          'materialType': widget.materialType,
-          'windowEstimates': _windowEstimatesData,
-          'folderIconId': widget.folderIconId,
-          'updatedAt': FieldValue.serverTimestamp(),
-          'createdAt': FieldValue.serverTimestamp(),
-        }, SetOptions(merge: true));
+              'userId': user.uid,
+              'designId': widget.designId,
+              'title': widget.title,
+              'type': 'Windows',
+              'materialType': widget.materialType,
+              'windowEstimates': _windowEstimatesData,
+              'folderIconId': widget.folderIconId,
+              'updatedAt': FieldValue.serverTimestamp(),
+              'createdAt': FieldValue.serverTimestamp(),
+            }, SetOptions(merge: true));
         await FirebaseFirestore.instance.collection('notifications').add({
           'targetUserId': user.uid,
           'title': 'Estimate Saved',
@@ -1392,10 +1376,18 @@ class _HomeOwnerWindowEstimateSummaryPageState
   Future<void> _saveEstimate() async {
     await _saveToFirebaseAndLocal();
     if (!mounted) return;
-    await AppSuccessFeedback.show(
-      context,
-      'Estimate saved successfully.',
-    );
+    await AppSuccessFeedback.show(context, 'Estimate saved successfully.');
+  }
+
+  // Window rows use width/height from Dims; PDF previously read widthText/heightText only.
+  String _pdfWindowDimension(Map<String, dynamic> e, List<String> keysInOrder) {
+    for (final key in keysInOrder) {
+      final s = e[key]?.toString().trim();
+      if (s != null && s.isNotEmpty) {
+        return s;
+      }
+    }
+    return '-';
   }
 
   Future<void> _downloadAndShare() async {
@@ -1438,7 +1430,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
                 ),
                 if (i < _windowEstimatesData.length) ...[
                   pw.Text(
-                    'Size: ${_windowEstimatesData[i]['widthText'] ?? '-'} x ${_windowEstimatesData[i]['heightText'] ?? '-'}',
+                    'Size: ${_pdfWindowDimension(_windowEstimatesData[i], ['width', 'widthText'])} x ${_pdfWindowDimension(_windowEstimatesData[i], ['height', 'heightText'])}',
                   ),
                   if (_windowEstimatesData[i]['total'] != null)
                     pw.Text(
@@ -1471,12 +1463,13 @@ class _HomeOwnerWindowEstimateSummaryPageState
       _windowEstimatesData,
     );
     if (brandKey != null && _windowEstimatesData.isNotEmpty) {
-      final total = WindowEstimateMaterialPricing.totalPkrAcrossWindowsForBrandKey(
-        doc: doc,
-        materialType: widget.materialType,
-        windowEstimates: _windowEstimatesData,
-        brandKey: brandKey,
-      );
+      final total =
+          WindowEstimateMaterialPricing.totalPkrAcrossWindowsForBrandKey(
+            doc: doc,
+            materialType: widget.materialType,
+            windowEstimates: _windowEstimatesData,
+            brandKey: brandKey,
+          );
       if (total > 0) return total.round();
     }
     var sum = 0.0;
@@ -1541,10 +1534,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
       }
       if (!mounted) return;
       setState(() => _marketplacePosted = true);
-      await AppSuccessFeedback.show(
-        context,
-        'Posted in marketplace.',
-      );
+      await AppSuccessFeedback.show(context, 'Posted in marketplace.');
     } catch (e) {
       if (!mounted) return;
       await AppMessagePopup.show(

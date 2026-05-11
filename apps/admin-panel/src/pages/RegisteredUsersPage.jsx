@@ -4,7 +4,8 @@ import {
   queueResetPasswordSmsRequest,
   updateRegisteredUser,
 } from "../firebase/services";
-import { formatDate } from "../utils/format";
+import { formatDate, toFriendlyError } from "../utils/format";
+import CopyIdButton from "../components/CopyIdButton";
 
 function toInputDateTime(value) {
   if (!value) return "";
@@ -34,7 +35,7 @@ function RegisteredUsersPage() {
       const list = await getRegisteredUsers(500);
       setUsers(list);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load users.");
+      setError(toFriendlyError(err, "Failed to load users."));
     } finally {
       setLoading(false);
     }
@@ -72,7 +73,7 @@ function RegisteredUsersPage() {
       });
       setMessage("Reset password SMS request queued.");
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to queue SMS request.");
+      setError(toFriendlyError(err, "Failed to queue SMS request."));
     } finally {
       setSendingUid("");
     }
@@ -111,7 +112,7 @@ function RegisteredUsersPage() {
       closeEdit();
       await loadUsers();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to update user.");
+      setError(toFriendlyError(err, "Failed to update user."));
     } finally {
       setSavingUid("");
     }
@@ -147,14 +148,19 @@ function RegisteredUsersPage() {
               type="search"
               value={search}
               onChange={(e) => setSearch(e.target.value)}
-              placeholder="Search by name, phone, or UID"
+              placeholder="Search by name or phone"
             />
           </label>
         </div>
 
         {message ? <p className="admin-flash-success">{message}</p> : null}
         {error ? <p className="error">{error}</p> : null}
-        {loading ? <p className="muted">Loading users...</p> : null}
+        {loading ? (
+          <p className="admin-loading">
+            <span className="admin-spinner" aria-hidden="true" />
+            Loading users…
+          </p>
+        ) : null}
 
         {!loading && filteredUsers.length === 0 ? <p className="muted">No users found.</p> : null}
 
@@ -165,7 +171,6 @@ function RegisteredUsersPage() {
                 <tr>
                   <th>Full Name</th>
                   <th>Phone Number</th>
-                  <th>UID</th>
                   <th>Signup Date</th>
                   <th>Action</th>
                 </tr>
@@ -178,9 +183,6 @@ function RegisteredUsersPage() {
                     <tr key={uid}>
                       <td>{row.fullName || "—"}</td>
                       <td className="admin-tabular-nums">{row.phoneNumber || "—"}</td>
-                      <td className="mono admin-table-cell-uid" title={uid}>
-                        {uid}
-                      </td>
                       <td className="admin-table-nowrap">{formatDate(row.createdAt)}</td>
                       <td className="admin-table-actions">
                         <button
@@ -202,6 +204,7 @@ function RegisteredUsersPage() {
                         >
                           {isSending ? "Sending..." : "Send Reset SMS"}
                         </button>
+                        <CopyIdButton value={uid} label="Copy account ID" />
                       </td>
                     </tr>
                   );
@@ -228,10 +231,6 @@ function RegisteredUsersPage() {
               </button>
             </div>
             <form className="ig-modal-form" onSubmit={onSaveEdit}>
-              <label className="uploader-label">
-                UID (read-only)
-                <input className="ig-input" value={editUser.uid || editUser.id} readOnly />
-              </label>
               <label className="uploader-label">
                 Full Name
                 <input

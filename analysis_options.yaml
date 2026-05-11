@@ -28,6 +28,9 @@ linter:
 analyzer:
   exclude:
     - "node_modules/**"
+    # Vendored plugin demos/tests live under packages/ar_flutter_plugin_2/analysis_options.yaml too.
+    - "packages/ar_flutter_plugin_2/examples/**"
+    - "packages/ar_flutter_plugin_2/test/**"
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options

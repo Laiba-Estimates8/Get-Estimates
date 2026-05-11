@@ -12,7 +12,7 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-/// Ceilings → room type → Inspiration Gallery (products).
+/// Ceilings → room type → Inspiration Gallery → product → dimensions → estimate.
 class HomeOwnerCeilingsPage extends StatefulWidget {
   const HomeOwnerCeilingsPage({super.key});
 

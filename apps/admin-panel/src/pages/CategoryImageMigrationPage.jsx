@@ -44,9 +44,9 @@ export default function CategoryImageMigrationPage() {
     setLastSummary(null);
     setLines([]);
     try {
-      append("—— Step 1: `products` collection ——");
+      append("—— Step 1: Products ——");
       const p = await runProductImageMigration({ onLog: append });
-      append("—— Step 2: `inspiration_gallery` (mirrors & standalone items) ——");
+      append("—— Step 2: Inspiration gallery ——");
       const g = await runInspirationGalleryImageMigration({ onLog: append });
       setLastSummary({
         label: "Products + inspiration gallery",
@@ -82,6 +82,13 @@ export default function CategoryImageMigrationPage() {
     }
   };
 
+  const renderRunStats = (label, r) => (
+    <span>
+      <strong>{label}:</strong> {r.migrated} migrated · {r.cleaned} cleaned · {r.skipped} skipped
+      {r.failed ? ` · ${r.failed} failed` : ""}
+    </span>
+  );
+
   const summaryLine =
     lastSummary &&
     (lastSummary.result.categories !== undefined &&
@@ -90,91 +97,56 @@ export default function CategoryImageMigrationPage() {
       <p className="muted small">
         Last run — <strong>{lastSummary.label}</strong>
         <br />
-        Categories: migrated {lastSummary.result.categories.migrated}, cleaned{" "}
-        {lastSummary.result.categories.cleaned}, skipped {lastSummary.result.categories.skipped}, failed{" "}
-        {lastSummary.result.categories.failed}, storage deleted{" "}
-        {lastSummary.result.categories.storageDeleted}
+        {renderRunStats("Categories", lastSummary.result.categories)}
         <br />
-        Products: migrated {lastSummary.result.products.migrated}, cleaned {lastSummary.result.products.cleaned},
-        skipped {lastSummary.result.products.skipped}, failed {lastSummary.result.products.failed}, storage
-        deleted {lastSummary.result.products.storageDeleted}
+        {renderRunStats("Products", lastSummary.result.products)}
         <br />
-        Inspiration gallery: migrated {lastSummary.result.gallery.migrated}, cleaned{" "}
-        {lastSummary.result.gallery.cleaned}, skipped {lastSummary.result.gallery.skipped}, failed{" "}
-        {lastSummary.result.gallery.failed}, storage deleted {lastSummary.result.gallery.storageDeleted}
+        {renderRunStats("Inspiration gallery", lastSummary.result.gallery)}
       </p>
     ) : lastSummary.result.products !== undefined && lastSummary.result.gallery !== undefined ? (
       <p className="muted small">
         Last run — <strong>{lastSummary.label}</strong>
         <br />
-        Products: migrated {lastSummary.result.products.migrated}, cleaned {lastSummary.result.products.cleaned},
-        skipped {lastSummary.result.products.skipped}, failed {lastSummary.result.products.failed}, storage
-        deleted {lastSummary.result.products.storageDeleted}
+        {renderRunStats("Products", lastSummary.result.products)}
         <br />
-        Inspiration gallery: migrated {lastSummary.result.gallery.migrated}, cleaned{" "}
-        {lastSummary.result.gallery.cleaned}, skipped {lastSummary.result.gallery.skipped}, failed{" "}
-        {lastSummary.result.gallery.failed}, storage deleted {lastSummary.result.gallery.storageDeleted}
+        {renderRunStats("Inspiration gallery", lastSummary.result.gallery)}
       </p>
     ) : (
       <p className="muted small">
-        Last run — <strong>{lastSummary.label}</strong>: migrated {lastSummary.result.migrated}, cleaned{" "}
-        {lastSummary.result.cleaned}, skipped {lastSummary.result.skipped}, failed {lastSummary.result.failed},
-        storage deleted {lastSummary.result.storageDeleted}
+        Last run — <strong>{lastSummary.label}</strong>:{" "}
+        {lastSummary.result.migrated} migrated · {lastSummary.result.cleaned} cleaned ·{" "}
+        {lastSummary.result.skipped} skipped
+        {lastSummary.result.failed ? ` · ${lastSummary.result.failed} failed` : ""}
       </p>
     ));
 
   return (
     <div className="stack max-w-3xl">
       <header className="section">
-        <h2>Image migration (Storage → Firestore)</h2>
+        <h2>Image migration</h2>
         <p className="muted">
-          Moves images from Firebase Storage (or remote <code className="mono text-sm">imageUrl</code>) into
-          Firestore <code className="mono text-sm">imageCode</code> (compressed base64), removes legacy fields,
-          then deletes Storage objects when possible. Safe to re-run: documents that already only use base64 are
-          skipped.
+          Optimizes legacy images so the homeowner app loads them instantly. Safe to re-run; already-optimized
+          items are skipped automatically.
         </p>
         <p className="muted small">
-          <strong>Note:</strong> Admin uploads create a <code className="mono text-sm">products</code> document
-          and a separate <code className="mono text-sm">inspiration_gallery</code> row (with{" "}
-          <code className="mono text-sm">productId</code>). <strong>Run products</strong> migrates both
-          collections. If you only ran <code className="mono text-sm">products</code> before, gallery rows could
-          still show Storage URLs until you run <strong>Run inspiration gallery</strong> or{" "}
-          <strong>Run products</strong> again (now includes both steps).
+          <strong>Tip:</strong> Run <strong>Products</strong> first — it covers both product photos and the
+          inspiration gallery. Use <strong>Inspiration gallery</strong> only if you need to re-process gallery
+          rows on their own.
         </p>
       </header>
 
       <section className="card flex flex-col gap-4">
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="btn btn-accent"
-            onClick={onRunCategories}
-            disabled={running}
-          >
-            {running ? "Running…" : "Run categories"}
+          <button type="button" className="btn btn-outline" onClick={onRunCategories} disabled={running}>
+            {running ? "Running…" : "Categories"}
           </button>
-          <button
-            type="button"
-            className="btn btn-accent"
-            onClick={onRunGallery}
-            disabled={running}
-          >
-            {running ? "Running…" : "Run inspiration gallery"}
+          <button type="button" className="btn btn-outline" onClick={onRunGallery} disabled={running}>
+            {running ? "Running…" : "Inspiration gallery"}
           </button>
-          <button
-            type="button"
-            className="btn btn-accent"
-            onClick={onRunProducts}
-            disabled={running}
-          >
-            {running ? "Running…" : "Run products + gallery"}
+          <button type="button" className="btn btn-accent" onClick={onRunProducts} disabled={running}>
+            {running ? "Running…" : "Products"}
           </button>
-          <button
-            type="button"
-            className="btn border border-[var(--admin-border)] bg-[var(--admin-bg-deep)]"
-            onClick={onRunAll}
-            disabled={running}
-          >
+          <button type="button" className="btn btn-outline" onClick={onRunAll} disabled={running}>
             {running ? "Running…" : "Run all"}
           </button>
         </div>

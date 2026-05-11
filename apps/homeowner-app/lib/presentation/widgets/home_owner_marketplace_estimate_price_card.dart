@@ -159,10 +159,13 @@ class HomeOwnerMarketplaceEstimatePriceCard extends StatelessWidget {
 
   Widget _buildDetailSection() {
     switch (scope) {
+      case 'railings_grills':
       case 'safety_grills':
         return _grillsOrGateInner(isMainGate: false);
       case 'main_gate':
         return _grillsOrGateInner(isMainGate: true);
+      case 'ceilings':
+        return _grillsOrGateInner(isMainGate: false);
       case 'wardrobe_panels_aluminum':
         return _aluminumInner();
       case 'windows':
@@ -220,13 +223,9 @@ class HomeOwnerMarketplaceEstimatePriceCard extends StatelessWidget {
   Widget _fallbackInner() {
     final flow = estimatePayload['flowLabel']?.toString().trim() ?? '';
     if (flow.isEmpty) {
-      return _innerBox(data, [
-        _priceRow(data, 'Details', 'See total below'),
-      ]);
+      return _innerBox(data, [_priceRow(data, 'Details', 'See total below')]);
     }
-    return _innerBox(data, [
-      _priceRow(data, 'Type', flow),
-    ]);
+    return _innerBox(data, [_priceRow(data, 'Type', flow)]);
   }
 }
 
@@ -248,7 +247,8 @@ class HomeOwnerMarketplaceWindowsBidCard extends StatefulWidget {
       _HomeOwnerMarketplaceWindowsBidCardState();
 }
 
-class _HomeOwnerMarketplaceWindowsBidCardState    extends State<HomeOwnerMarketplaceWindowsBidCard> {
+class _HomeOwnerMarketplaceWindowsBidCardState
+    extends State<HomeOwnerMarketplaceWindowsBidCard> {
   static final _pkr = NumberFormat('#,##0.00');
 
   bool _expanded = false;
@@ -273,8 +273,9 @@ class _HomeOwnerMarketplaceWindowsBidCardState    extends State<HomeOwnerMarketp
   @override
   Widget build(BuildContext context) {
     final data = widget.data;
-    final materialType =
-        (widget.estimatePayload['materialType'] ?? 'Aluminum').toString().trim();
+    final materialType = (widget.estimatePayload['materialType'] ?? 'Aluminum')
+        .toString()
+        .trim();
     final isUpvc = materialType.toLowerCase() == 'upvc';
     final estimates = _parseEstimates();
     final windowNames = _parseWindowNames();
@@ -285,10 +286,17 @@ class _HomeOwnerMarketplaceWindowsBidCardState    extends State<HomeOwnerMarketp
       final names = widget.estimatePayload['windowNames'];
       final c = names is List ? names.length : 0;
       innerChildren.addAll([
-        _priceRow(data, 'Dimensions',
-            c > 0 ? '$c ${c == 1 ? 'window' : 'windows'}' : '—'),
+        _priceRow(
+          data,
+          'Dimensions',
+          c > 0 ? '$c ${c == 1 ? 'window' : 'windows'}' : '—',
+        ),
         SizedBox(height: data.sy(8)),
-        _priceRow(data, 'Material', materialType.isNotEmpty ? materialType : '—'),
+        _priceRow(
+          data,
+          'Material',
+          materialType.isNotEmpty ? materialType : '—',
+        ),
         SizedBox(height: data.sy(8)),
         _priceRow(data, isUpvc ? 'Material origin' : 'Selected company', '—'),
       ]);
@@ -300,7 +308,11 @@ class _HomeOwnerMarketplaceWindowsBidCardState    extends State<HomeOwnerMarketp
       innerChildren.addAll([
         _priceRow(data, 'Dimensions', dimsSummary),
         SizedBox(height: data.sy(8)),
-        _priceRow(data, 'Material', materialType.isNotEmpty ? materialType : '—'),
+        _priceRow(
+          data,
+          'Material',
+          materialType.isNotEmpty ? materialType : '—',
+        ),
         SizedBox(height: data.sy(8)),
         _priceRow(
           data,
@@ -365,20 +377,20 @@ class _HomeOwnerMarketplaceWindowsBidCardState    extends State<HomeOwnerMarketp
             final doc = snap.data ?? MaterialPricingDoc.defaults();
             final brandKey =
                 WindowEstimateMaterialPricing.selectedBrandKeyForWindows(
-              materialType,
-              estimates,
-            );
+                  materialType,
+                  estimates,
+                );
             final selectedProfileTotal =
                 brandKey != null && estimates.isNotEmpty
-                    ? WindowEstimateMaterialPricing
-                        .totalPkrAcrossWindowsForBrandKey(
-                        doc: doc,
-                        materialType: materialType,
-                        windowEstimates: estimates,
-                        brandKey: brandKey,
-                      )
-                    : null;
-            final budgetAmount = selectedProfileTotal ??
+                ? WindowEstimateMaterialPricing.totalPkrAcrossWindowsForBrandKey(
+                    doc: doc,
+                    materialType: materialType,
+                    windowEstimates: estimates,
+                    brandKey: brandKey,
+                  )
+                : null;
+            final budgetAmount =
+                selectedProfileTotal ??
                 (widget.budgetPkr > 0 ? widget.budgetPkr.toDouble() : null);
             return _footerMoneyRow(
               data,
@@ -409,10 +421,7 @@ class _HomeOwnerMarketplaceWindowsBidCardState    extends State<HomeOwnerMarketp
       if (i > 0) {
         out.addAll([
           SizedBox(height: data.sy(12)),
-          Container(
-            height: 1,
-            color: Colors.white.withValues(alpha: 0.35),
-          ),
+          Container(height: 1, color: Colors.white.withValues(alpha: 0.35)),
           SizedBox(height: data.sy(12)),
         ]);
       }
@@ -458,12 +467,15 @@ class _HomeOwnerMarketplaceWindowsBidCardState    extends State<HomeOwnerMarketp
       );
     }
 
-    final gaugeLabel =
-        WindowEstimateMaterialPricing.gaugeOrPlaceholder(est, materialType);
-    final frameColor =
-        WindowEstimateMaterialPricing.frameColorLabel(est, materialType);
-    final glassColorLabel =
-        WindowEstimateMaterialPricing.glassColorLabel(est);
+    final gaugeLabel = WindowEstimateMaterialPricing.gaugeOrPlaceholder(
+      est,
+      materialType,
+    );
+    final frameColor = WindowEstimateMaterialPricing.frameColorLabel(
+      est,
+      materialType,
+    );
+    final glassColorLabel = WindowEstimateMaterialPricing.glassColorLabel(est);
     final glazingLabel = WindowEstimateMaterialPricing.glazingLabel(est);
     final panels = '${WindowEstimateMaterialPricing.panelCount(est)}';
     final meshYes = WindowEstimateMaterialPricing.hasMesh(est);
@@ -474,19 +486,9 @@ class _HomeOwnerMarketplaceWindowsBidCardState    extends State<HomeOwnerMarketp
     final windowTypeLabel = _marketplaceOpeningTypeLabel(est);
 
     return [
-      infoRow(
-        'Gauge',
-        gaugeLabel,
-        'Window Color',
-        frameColor,
-      ),
+      infoRow('Gauge', gaugeLabel, 'Window Color', frameColor),
       SizedBox(height: data.sy(8)),
-      infoRow(
-        'Glazing Type',
-        glazingLabel,
-        'Glass Color',
-        glassColorLabel,
-      ),
+      infoRow('Glazing Type', glazingLabel, 'Glass Color', glassColorLabel),
       SizedBox(height: data.sy(8)),
       infoRow(
         'Frame Width',
@@ -504,22 +506,13 @@ class _HomeOwnerMarketplaceWindowsBidCardState    extends State<HomeOwnerMarketp
         glassThick.isEmpty ? '—' : glassThick,
       ),
       SizedBox(height: data.sy(8)),
-      infoRow(
-        'Mesh',
-        meshYes ? 'Yes' : 'No',
-        'Panels',
-        panels,
-      ),
+      infoRow('Mesh', meshYes ? 'Yes' : 'No', 'Panels', panels),
       SizedBox(height: data.sy(8)),
       Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Expanded(
-            child: _specItem(
-              data,
-              title: 'Georgian Bar',
-              value: georgian,
-            ),
+            child: _specItem(data, title: 'Georgian Bar', value: georgian),
           ),
         ],
       ),
@@ -565,8 +558,9 @@ class _HomeOwnerMarketplaceWindowsBidCardState    extends State<HomeOwnerMarketp
     final valueText = amountDouble == null
         ? '—'
         : 'PKR. ${_pkr.format(amountDouble)}';
-    final valueSize =
-        largeValue ? data.sp(24).clamp(20.0, 24.0) : data.sp(18).clamp(16.0, 18.0);
+    final valueSize = largeValue
+        ? data.sp(24).clamp(20.0, 24.0)
+        : data.sp(18).clamp(16.0, 18.0);
     final valueWeight = largeValue ? FontWeight.w700 : FontWeight.w600;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -628,10 +622,7 @@ String _marketplaceGlassTypeSummaryDisplay(String raw) {
 String _windowRowDimsDisplay(Map<String, dynamic> w) {
   final wt = w['widthText']?.toString().trim();
   final ht = w['heightText']?.toString().trim();
-  if (wt != null &&
-      wt.isNotEmpty &&
-      ht != null &&
-      ht.isNotEmpty) {
+  if (wt != null && wt.isNotEmpty && ht != null && ht.isNotEmpty) {
     return '$wt × $ht';
   }
   final wv = (w['width'] ?? '').toString().trim();
@@ -661,8 +652,9 @@ String _firstNonEmptyCompany(List<Map<String, dynamic>> estimates) {
 }
 
 String _upvcOriginDisplay(List<Map<String, dynamic>> estimates) {
-  final raw =
-      WindowEstimateMaterialPricing.firstNonEmptyMaterialOrigin(estimates);
+  final raw = WindowEstimateMaterialPricing.firstNonEmptyMaterialOrigin(
+    estimates,
+  );
   if (raw == null || raw.isEmpty) return '—';
   return normalizeUpvcMaterialOrigin(raw);
 }

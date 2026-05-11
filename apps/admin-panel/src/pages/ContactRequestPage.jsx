@@ -7,7 +7,7 @@ function ContactRequestPage() {
       </header>
 
       <section className="dark-card">
-        <p className="muted">Contact Request module is ready for workflow integration.</p>
+        <p className="muted">No contact requests yet.</p>
       </section>
     </>
   );

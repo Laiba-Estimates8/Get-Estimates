@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from "react";
 import { getMaterialPricing, saveMaterialPricing } from "../firebase/services";
+import { toFriendlyError } from "../utils/format";
 
 function clampNonNegNumber(v) {
   const n = Number(v);
@@ -45,7 +46,7 @@ function PricingsPage() {
         setPricing(data);
       } catch (e) {
         if (!alive) return;
-        setError(e instanceof Error ? e.message : "Failed to load pricing");
+        setError(toFriendlyError(e, "Failed to load pricing."));
       } finally {
         if (!alive) return;
         setLoading(false);
@@ -124,7 +125,9 @@ function PricingsPage() {
       if (!prev) return prev;
       return mapDeepNumericValues(prev, adj);
     });
-    setMessage(`Applied ${bulkDirection}${raw}${isPct ? "%" : ""} to all numeric rates.`);
+    setMessage(
+      `Applied ${bulkDirection === "+" ? "increase" : "decrease"} of ${raw}${isPct ? "%" : ""} to all rates.`,
+    );
   }
 
   async function onSave() {
@@ -138,7 +141,7 @@ function PricingsPage() {
       setPricing(reloaded);
       setMessage("Saved and synced.");
     } catch (e) {
-      setError(e instanceof Error ? e.message : "Failed to save");
+      setError(toFriendlyError(e, "Failed to save."));
     } finally {
       setSaving(false);
     }
@@ -148,7 +151,7 @@ function PricingsPage() {
     <>
       <header className="section">
         <h2>Pricings</h2>
-        <p className="muted">Manage pricing plans and service rates.</p>
+        <p className="muted">Manage material rates and bulk price adjustments.</p>
       </header>
 
       <section className="dark-card">
@@ -173,7 +176,12 @@ function PricingsPage() {
           </div>
         ) : null}
 
-        {loading ? <p className="muted" style={{ marginTop: 12 }}>Loading...</p> : null}
+        {loading ? (
+          <p className="admin-loading" style={{ marginTop: 12 }}>
+            <span className="admin-spinner" aria-hidden="true" />
+            Loading…
+          </p>
+        ) : null}
 
         {pricing ? (
           <div style={{ marginTop: 16, paddingTop: 12, borderTop: "1px solid var(--admin-border)" }}>
@@ -331,7 +339,7 @@ function PricingsPage() {
                       <div style={{ fontWeight: 700, marginBottom: 6 }}>{brandId.replaceAll("_", " ")}</div>
                       {["single", "double"].map((gk) => (
                         <div key={gk} style={{ marginBottom: 10 }}>
-                          <div className="muted small" style={{ fontWeight: 700, marginBottom: 6 }}>{gk}</div>
+                          <div className="muted small" style={{ fontWeight: 700, marginBottom: 6 }}>{glazingLabel(gk)}</div>
                           <div style={{ overflowX: "auto" }}>
                             <table className="table">
                               <thead>

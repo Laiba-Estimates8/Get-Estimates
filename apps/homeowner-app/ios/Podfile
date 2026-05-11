@@ -62,6 +62,11 @@ end
 post_install do |installer|
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
+    # Align all pods with `platform :ios` (15.0). Some defaults (e.g. 11.0) break SwiftJWT/BlueRSA
+    # (CryptorRSA requires iOS 14.5+) and mixed targets confuse the Swift compiler.
+    target.build_configurations.each do |config|
+      config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+    end
   end
   # Xcode 15+: DT_TOOLCHAIN_DIR is invalid in LIBRARY_SEARCH_PATHS and related tooling; use TOOLCHAIN_DIR.
   support_root = File.join(installer.sandbox.root, 'Target Support Files')

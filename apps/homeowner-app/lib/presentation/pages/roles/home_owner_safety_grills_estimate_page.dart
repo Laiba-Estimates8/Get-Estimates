@@ -1,5 +1,6 @@
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
+import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
@@ -66,7 +67,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
     extends State<HomeOwnerSafetyGrillsEstimatePage> {
   static const _fallbackPreviewImageAsset = 'assets/images/frame_12.png';
   static const _defaultPricePerSqft = 15.0;
-  static const _adminPricingLineId = 'safety_grills.default';
+  static const _adminPricingLineId = 'railings_grills.default';
 
   double _ratePerSqft = 0;
   bool _rateReady = false;
@@ -736,7 +737,7 @@ class _HomeOwnerSafetyGrillsEstimatePageState
 
     try {
       await MarketplaceBidService().postBidProject(
-        scope: 'safety_grills',
+        scope: HomeOwnerCategoryMap.railingsGrillsMarketplaceScope,
         projectTitle: title,
         designId: _designId,
         estimatedAmountByApp: total.round(),

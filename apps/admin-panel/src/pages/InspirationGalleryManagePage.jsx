@@ -9,6 +9,7 @@ import {
   syncProductsToGallery,
   updateInspirationGalleryItem,
 } from "../firebase/services";
+import { toFriendlyError } from "../utils/format";
 
 function parseTagsInput(value) {
   return String(value ?? "")
@@ -87,46 +88,15 @@ function resolveGalleryFilterTagOptions({
     return [...set].sort((a, b) => a.localeCompare(b));
   }
 
-  const opt =
-    subCategoryFilter && subCategoryFilter !== "__empty_sub__"
-      ? filterSubCategoryOptions.find((o) => o.id === subCategoryFilter)
-      : null;
-
   let scopes = [];
 
   switch (categoryFilter) {
-    case "doors_gate": {
-      if (!subCategoryFilter || subCategoryFilter === "__empty_sub__") {
-        scopes = scopeList.filter((s) => s.scopePath?.[0] === "mainGate");
-      } else if (opt?.id === "main_gate") {
-        scopes = scopeList.filter((s) => s.scopePath?.[0] === "mainGate");
-      } else {
-        scopes = [];
-      }
-      break;
-    }
     case "windows": {
       scopes = scopeList.filter(
         (s) =>
           s.scopePath?.[0] === "windowEstimate" &&
           (s.scopePath?.[1] === "upvc" || s.scopePath?.[1] === "aluminum"),
       );
-      break;
-    }
-    case "safety_grills": {
-      if (!subCategoryFilter || subCategoryFilter === "__empty_sub__") {
-        scopes = scopeList.filter((s) => s.scopePath?.[0] === "safetyGrills");
-      } else if (opt?.safetyGrillsBucket === "frontElevation") {
-        scopes = scopeList.filter(
-          (s) => s.scopePath?.[0] === "safetyGrills" && s.scopePath?.[1] === "frontElevation",
-        );
-      } else if (opt?.safetyGrillsBucket === "style") {
-        scopes = scopeList.filter(
-          (s) => s.scopePath?.[0] === "safetyGrills" && s.scopePath?.[1] === "style",
-        );
-      } else {
-        scopes = scopeList.filter((s) => s.scopePath?.[0] === "safetyGrills");
-      }
       break;
     }
     case "wardrobe_panels": {
@@ -138,10 +108,8 @@ function resolveGalleryFilterTagOptions({
       itemTagsForCategorySub().forEach((t) => set.add(t));
       return [...set].sort((a, b) => a.localeCompare(b));
     }
-    case "ceilings": {
-      scopes = [];
-      break;
-    }
+    // doors_gate, railings_grills / legacy safety_grills hub id, ceilings
+    // available tags fall through to whatever the existing items already use.
     default: {
       scopes = [];
     }
@@ -162,7 +130,7 @@ function resolveGalleryFilterTagOptions({
 const INSPIRATION_GALLERY_CATEGORY_FILTERS = [
   { id: "doors_gate", label: "Doors & Gate" },
   { id: "windows", label: "Windows" },
-  { id: "safety_grills", label: "Railings & Grills" },
+  { id: "railings_grills", label: "Railings & Grills" },
   { id: "wardrobe_panels", label: "Wardrobe & Panels" },
   { id: "space_designer", label: "Space Designer" },
   { id: "ceilings", label: "Ceilings" },
@@ -172,7 +140,8 @@ const INSPIRATION_GALLERY_CATEGORY_FILTERS = [
 function categorySupportsMaterialPrice(mainCategoryId, subCategoryId) {
   const m = String(mainCategoryId ?? "").trim();
   const s = String(subCategoryId ?? "").trim();
-  if (m === "safety_grills" || m === "ceilings") return true;
+  if (m === "railings_grills" || m === "safety_grills" || m === "ceilings")
+    return true;
   if (m === "doors_gate" && s === "main_gate") return true;
   return false;
 }
@@ -189,7 +158,7 @@ function canEditMaterialPriceOnRow(editItem, mainCategoryId, subCategoryId) {
 
 /** Shared inputs/selects/textarea in the edit modal (aligned single-column layout). */
 const igEditFieldClass =
-  "w-full min-w-0 rounded-[10px] border border-[var(--admin-border)] bg-white px-3 py-2.5 text-sm text-[var(--admin-text)] shadow-[inset_0_1px_1px_rgba(22,34,42,0.04)] outline-none transition focus:border-[rgba(30,111,159,0.65)] focus:shadow-[0_0_0_3px_rgba(30,111,159,0.18)] disabled:cursor-not-allowed disabled:opacity-60";
+  "w-full min-w-0 rounded-[10px] border border-[var(--admin-border)] bg-white px-3 py-2.5 text-sm text-[var(--admin-text)] shadow-[inset_0_1px_1px_rgba(22,34,42,0.04)] outline-none transition focus:border-[rgba(63,127,98,0.65)] focus:shadow-[0_0_0_3px_rgba(63,127,98,0.18)] disabled:cursor-not-allowed disabled:opacity-60";
 
 const igEditLabelClass = "text-sm font-medium text-[var(--admin-text)]";
 
@@ -257,7 +226,7 @@ function InspirationGalleryManagePage() {
       const list = await listInspirationGalleryItems(500);
       setItems(list);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to load gallery.");
+      setError(toFriendlyError(err, "Failed to load gallery."));
     } finally {
       setLoading(false);
     }
@@ -526,7 +495,7 @@ function InspirationGalleryManagePage() {
       closeEdit();
       await loadItems();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Update failed.");
+      setError(toFriendlyError(err, "Update failed."));
     } finally {
       setSaving(false);
     }
@@ -543,7 +512,7 @@ function InspirationGalleryManagePage() {
       setDeleteItem(null);
       await loadItems();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Delete failed.");
+      setError(toFriendlyError(err, "Delete failed."));
     } finally {
       setSaving(false);
     }
@@ -555,7 +524,7 @@ function InspirationGalleryManagePage() {
         <div className="min-w-0">
           <h2 className="m-0 text-2xl font-bold tracking-tight text-[var(--admin-text)]">Inspiration Gallery</h2>
           <p className="muted mt-1.5 max-w-2xl text-[15px] leading-relaxed">
-            Browse, search, and curate items in Inspiration Gallery (homeowner app feed).
+            Browse, search, and curate items shown in the homeowner app feed.
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
@@ -564,26 +533,26 @@ function InspirationGalleryManagePage() {
             type="button"
             disabled={syncing || loading}
             onClick={async () => {
-              if (!window.confirm("This will copy all products not yet in the gallery into Inspiration Gallery. Continue?")) return;
+              if (!window.confirm("Add any products that are not yet in the gallery. Continue?")) return;
               setSyncing(true);
               setError("");
               setMessage("");
               try {
                 const result = await syncProductsToGallery();
-                const errNote = result.errors.length ? ` (${result.errors.length} error(s): ${result.errors[0]})` : "";
+                const errNote = result.errors.length ? ` (${result.errors.length} item${result.errors.length === 1 ? "" : "s"} could not be synced)` : "";
                 setMessage(`Sync complete — ${result.synced} added, ${result.skipped} already present.${errNote}`);
                 await loadItems();
-              } catch (err) {
-                setError(`Sync failed: ${err?.message ?? err}`);
+              } catch {
+                setError("Sync failed. Please try again.");
               } finally {
                 setSyncing(false);
               }
             }}
           >
-            {syncing ? "Syncing…" : "Sync Products → Gallery"}
+            {syncing ? "Syncing…" : "Sync from Products"}
           </button>
           <button
-            className="btn btn-outline shrink-0 transition-colors duration-150 hover:border-[var(--admin-accent)]/45 hover:bg-[rgba(30,111,159,0.07)] active:scale-[0.98] disabled:opacity-50 disabled:hover:bg-transparent"
+            className="btn btn-outline shrink-0 transition-colors duration-150 hover:border-[var(--admin-accent)]/45 hover:bg-[rgba(63,127,98,0.07)] active:scale-[0.98] disabled:opacity-50 disabled:hover:bg-transparent"
             type="button"
             onClick={() => loadItems()}
             disabled={loading}
@@ -685,7 +654,10 @@ function InspirationGalleryManagePage() {
       </div>
 
       {loading && !items.length ? (
-        <p className="muted">Loading gallery…</p>
+        <p className="admin-loading">
+          <span className="admin-spinner" aria-hidden="true" />
+          Loading gallery…
+        </p>
       ) : filteredItems.length === 0 ? (
         <p className="muted card">No items match your filters.</p>
       ) : (
@@ -742,7 +714,7 @@ function InspirationGalleryManagePage() {
                 <div className="flex flex-wrap gap-1.5">
                   {(row.tags.length ? row.tags : [row.tag]).filter(Boolean).slice(0, 6).map((t) => (
                     <span
-                      className="max-w-full truncate rounded-full bg-[rgba(30,111,159,0.10)] px-2 py-1 text-[11px] text-[var(--admin-text)]"
+                      className="max-w-full truncate rounded-full bg-[rgba(63,127,98,0.10)] px-2 py-1 text-[11px] text-[var(--admin-text)]"
                       key={`${row.id}-${t}`}
                     >
                       {t}
@@ -752,7 +724,7 @@ function InspirationGalleryManagePage() {
                 <div className="mt-1 flex gap-2">
                   <button
                     type="button"
-                    className="btn btn-outline flex-1 transition-colors duration-150 hover:border-[var(--admin-accent)]/50 hover:bg-[rgba(30,111,159,0.08)] active:scale-[0.99]"
+                    className="btn btn-outline flex-1 transition-colors duration-150 hover:border-[var(--admin-accent)]/50 hover:bg-[rgba(63,127,98,0.08)] active:scale-[0.99]"
                     onClick={() => openEdit(row)}
                   >
                     <span className="admin-edit-glyph admin-edit-glyph--with-label" aria-hidden>
@@ -860,25 +832,15 @@ function InspirationGalleryManagePage() {
                   className={igEditFieldClass}
                   value={editForm.tagsText}
                   onChange={(e) => setEditForm((f) => ({ ...f, tagsText: e.target.value }))}
-                  placeholder="e.g. Sliding, aluminum, wardrobe_subcat:aluminum_panel"
+                  placeholder="e.g. Sliding, Aluminum"
                 />
               </label>
               {editItem && canEditMaterialPriceOnRow(editItem, editForm.mainCategoryId, editForm.subCategoryId) ? (
                 <div className="grid w-full gap-1.5">
                   <span className={igEditLabelClass}>Material Price</span>
                   <p className="m-0 text-[13px] leading-relaxed text-[var(--admin-text-muted)]">
-                    PKR per sqft — used on estimate summary only (not shown in the homeowner inspiration gallery or
-                    product page).
+                    PKR per sqft — used on the estimate summary only.
                   </p>
-                  {editItem.sourceCollection === "inspiration_gallery" &&
-                  String(editItem.productId ?? "").trim() ? (
-                    <p className="m-0 text-[12px] text-[var(--admin-text-muted)]">
-                      Stored on linked product{" "}
-                      <code className="rounded bg-[var(--admin-bg-deep)] px-1 py-0.5 text-[11px]">
-                        products/{String(editItem.productId).trim()}
-                      </code>
-                    </p>
-                  ) : null}
                   <input
                     className={igEditFieldClass}
                     type="text"
@@ -932,7 +894,7 @@ function InspirationGalleryManagePage() {
                     <div className="flex flex-wrap items-start gap-4">
                       <label
                         htmlFor="ig-replace-image"
-                        className="inline-flex min-h-[100px] min-w-[120px] cursor-pointer flex-col items-center justify-center rounded-[10px] border border-[var(--admin-border)] bg-white px-4 py-5 text-center text-sm text-[var(--admin-text-muted)] shadow-[inset_0_1px_1px_rgba(22,34,42,0.04)] transition hover:border-[rgba(30,111,159,0.45)] hover:bg-[rgba(30,111,159,0.06)] hover:text-[var(--admin-text)]"
+                        className="inline-flex min-h-[100px] min-w-[120px] cursor-pointer flex-col items-center justify-center rounded-[10px] border border-[var(--admin-border)] bg-white px-4 py-5 text-center text-sm text-[var(--admin-text-muted)] shadow-[inset_0_1px_1px_rgba(22,34,42,0.04)] transition hover:border-[rgba(63,127,98,0.45)] hover:bg-[rgba(63,127,98,0.06)] hover:text-[var(--admin-text)]"
                       >
                         <span className="text-2xl leading-none text-[var(--admin-accent)]">＋</span>
                         <span className="mt-1.5 font-medium">Add photo</span>

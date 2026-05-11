@@ -438,7 +438,19 @@ class MaterialPricingDoc {
     );
   }
 
-  double rateFor(String id) => linesById[id]?.pricePerSqft ?? 0;
+  double rateFor(String id) {
+    final direct = linesById[id]?.pricePerSqft ?? 0;
+    if (direct > 0) return direct;
+    const legacyHub = 'safety_grills.default';
+    const nextHub = 'railings_grills.default';
+    if (id == nextHub) {
+      return linesById[legacyHub]?.pricePerSqft ?? 0;
+    }
+    if (id == legacyHub) {
+      return linesById[nextHub]?.pricePerSqft ?? 0;
+    }
+    return 0;
+  }
 
   static bool _isGlassTempered(dynamic glassTypeRaw) {
     final s = (glassTypeRaw ?? '').toString().toLowerCase();

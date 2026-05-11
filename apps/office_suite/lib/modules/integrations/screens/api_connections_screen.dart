@@ -82,6 +82,10 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
   String? _lastTestResult;
   String? _lastSavedAtText;
 
+  /// Latest probe per department key (`vetting`, `bids`, …).
+  final Map<String, _DeptConnectivity> _connectivity = {};
+  bool _connectivityLoading = false;
+
   @override
   void initState() {
     super.initState();
@@ -153,6 +157,7 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
       if (mounted) {
         setState(() => _loading = false);
       }
+      unawaited(_runAllConnectivityChecks());
     }
   }
 
@@ -194,6 +199,329 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
     return '$cleanBase$fixedPath';
   }
 
+  static String _firestoreCollectionForDept(String dept) {
+    switch (dept) {
+      case 'vetting':
+        return 'vetting_requests';
+      case 'bids':
+        return 'bid_projects';
+      case 'vendors':
+        return 'fabricators';
+      case 'support':
+        return 'support_threads';
+      default:
+        return 'vetting_requests';
+    }
+  }
+
+  Map<String, String> _headersFromConfigMap(Map<String, dynamic> data) {
+    final headers = <String, String>{'Accept': 'application/json'};
+    final custom =
+        (data['customHeaders'] as Map?)?.cast<String, dynamic>() ?? {};
+    for (final e in custom.entries) {
+      final v = e.value;
+      if (v == null) continue;
+      final s = v.toString().trim();
+      if (s.isEmpty) continue;
+      headers[e.key.toString().trim()] = s;
+    }
+    final ws = (data['workspaceId'] as String?)?.trim() ?? '';
+    if (ws.isNotEmpty) {
+      headers['X-Workspace-Id'] = ws;
+    }
+    final authType = (data['authType'] as String?) ?? 'bearer';
+    final token = (data['authValue'] as String?)?.trim() ?? '';
+    if (authType == 'bearer' && token.isNotEmpty) {
+      headers['Authorization'] = 'Bearer $token';
+    } else if (authType == 'apiKey' && token.isNotEmpty) {
+      headers['x-api-key'] = token;
+    }
+    return headers;
+  }
+
+  Future<_DeptConnectivity> _probeFirestorePath(String dept) async {
+    final collection = _firestoreCollectionForDept(dept);
+    try {
+      await _db
+          .collection(collection)
+          .limit(1)
+          .get(const GetOptions(source: Source.server));
+      return _DeptConnectivity(
+        ok: true,
+        mode: 'firestore',
+        message: 'Live data OK — reached Firestore collection $collection.',
+      );
+    } on FirebaseException catch (e) {
+      return _DeptConnectivity(
+        ok: false,
+        mode: 'firestore',
+        message: '${e.code}: ${e.message ?? 'permission or network error'}',
+      );
+    } catch (e) {
+      return _DeptConnectivity(
+        ok: false,
+        mode: 'firestore',
+        message: '$e',
+      );
+    }
+  }
+
+  Future<_DeptConnectivity> _probeHttpFromMap(
+      String dept, Map<String, dynamic> data) async {
+    final baseUrl = (data['baseUrl'] as String?)?.trim() ?? '';
+    final healthPath = (data['healthPath'] as String?)?.trim() ?? '/health';
+    if (baseUrl.isEmpty) {
+      return _DeptConnectivity(
+        ok: false,
+        mode: 'http',
+        message: 'External API is enabled but Base URL is empty.',
+      );
+    }
+    try {
+      final url = _joinUrl(baseUrl, healthPath);
+      final uri = Uri.parse(url);
+      final res = await http
+          .get(uri, headers: _headersFromConfigMap(data))
+          .timeout(const Duration(seconds: 12));
+      final ok = res.statusCode >= 200 && res.statusCode < 300;
+      return _DeptConnectivity(
+        ok: ok,
+        mode: 'http',
+        message: ok
+            ? 'HTTP health OK ($url → ${res.statusCode})'
+            : 'HTTP health failed (${res.statusCode}) at $url',
+      );
+    } catch (e) {
+      return _DeptConnectivity(
+        ok: false,
+        mode: 'http',
+        message: 'HTTP error: $e',
+      );
+    }
+  }
+
+  Future<_DeptConnectivity> _probeDepartmentDoc(String dept) async {
+    Map<String, dynamic> data = {};
+    try {
+      final snap = await _db
+          .collection('api_integrations')
+          .doc(dept)
+          .get(const GetOptions(source: Source.server));
+      data = snap.data() ?? {};
+    } catch (e) {
+      return _DeptConnectivity(
+        ok: false,
+        mode: 'config',
+        message: 'Could not read api_integrations/$dept: $e',
+      );
+    }
+
+    final enabled = data['enabled'] == true;
+    final baseUrl = (data['baseUrl'] as String?)?.trim() ?? '';
+    if (enabled && baseUrl.isNotEmpty) {
+      return _probeHttpFromMap(dept, data);
+    }
+    return _probeFirestorePath(dept);
+  }
+
+  Future<void> _runAllConnectivityChecks() async {
+    if (!mounted) return;
+    setState(() {
+      _connectivityLoading = true;
+      _connectivity.clear();
+    });
+    final next = <String, _DeptConnectivity>{};
+    for (final dept in _templates.keys) {
+      next[dept] = await _probeDepartmentDoc(dept);
+    }
+    if (!mounted) return;
+    setState(() {
+      _connectivity
+        ..clear()
+        ..addAll(next);
+      _connectivityLoading = false;
+    });
+  }
+
+  Widget _statusDot(String dept) {
+    if (_connectivityLoading && !_connectivity.containsKey(dept)) {
+      return SizedBox(
+        width: 18,
+        height: 18,
+        child: CircularProgressIndicator(
+          strokeWidth: 2,
+          color: Theme.of(context).colorScheme.outline,
+        ),
+      );
+    }
+    final s = _connectivity[dept];
+    if (s == null) {
+      return Icon(Icons.help_outline, size: 18, color: AppColors.border);
+    }
+    return Icon(
+      s.ok ? Icons.check_circle : Icons.error_outline,
+      size: 20,
+      color: s.ok ? AppColors.success : AppColors.error,
+    );
+  }
+
+  Widget _buildConnectivityOverview() {
+    return Material(
+      color: AppColors.surface,
+      borderRadius: BorderRadius.circular(12),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(Icons.hub_outlined,
+                    size: 22, color: Theme.of(context).colorScheme.primary),
+                const SizedBox(width: 8),
+                Text('Connectivity status',
+                    style:
+                        AppText.h3.copyWith(fontWeight: FontWeight.w600)),
+                const Spacer(),
+                TextButton.icon(
+                  onPressed: _connectivityLoading ? null : _runAllConnectivityChecks,
+                  icon: _connectivityLoading
+                      ? SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: Theme.of(context).colorScheme.primary,
+                          ),
+                        )
+                      : const Icon(Icons.refresh, size: 18),
+                  label:
+                      Text(_connectivityLoading ? 'Checking…' : 'Refresh all'),
+                ),
+              ],
+            ),
+            Text(
+              'Each row matches a department tab. Green = data path reachable; red shows the error. '
+              'External API toggle + Base URL switched departments to HTTP health; otherwise Firebase is probed.',
+              style: AppText.bodySmall,
+            ),
+            const SizedBox(height: 12),
+            ..._templates.entries.map((entry) {
+              final dept = entry.key;
+              final label = entry.value.label;
+              final s = _connectivity[dept];
+              final busy = _connectivityLoading && s == null;
+              return Padding(
+                padding: const EdgeInsets.only(bottom: 10),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.only(top: 2),
+                      child: busy
+                          ? SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2,
+                                color: Theme.of(context).colorScheme.outline,
+                              ),
+                            )
+                          : _statusDot(dept),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(label,
+                              style: AppText.body
+                                  .copyWith(fontWeight: FontWeight.w600)),
+                          const SizedBox(height: 2),
+                          if (s != null) ...[
+                            Text(
+                              '${s.mode == 'firestore' ? 'Firebase (default)' : s.mode == 'http' ? 'External HTTP' : 'Config'} · ${s.message}',
+                              style: AppText.bodySmall.copyWith(
+                                color:
+                                    s.ok ? AppColors.textSecondary : AppColors.error,
+                              ),
+                            ),
+                          ] else if (!busy)
+                            Text(
+                              'Not checked yet.',
+                              style: AppText.bodySmall
+                                  .copyWith(color: AppColors.textSecondary),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              );
+            }),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _selectedDeptStatusBanner() {
+    final s = _connectivity[_selectedDept];
+    if (s == null && !_connectivityLoading) return const SizedBox.shrink();
+    if (_connectivityLoading && s == null) {
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 12),
+        child: Row(
+          children: [
+            const SizedBox(
+              width: 18,
+              height: 18,
+              child: CircularProgressIndicator(strokeWidth: 2),
+            ),
+            const SizedBox(width: 10),
+            Text('Checking connectivity…', style: AppText.bodySmall),
+          ],
+        ),
+      );
+    }
+    if (s == null) return const SizedBox.shrink();
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(10),
+      margin: const EdgeInsets.only(bottom: 12),
+      decoration: BoxDecoration(
+        color: s.ok
+            ? AppColors.success.withValues(alpha: 0.09)
+            : AppColors.error.withValues(alpha: 0.09),
+        borderRadius: BorderRadius.circular(8),
+        border: Border.all(
+          color:
+              s.ok ? AppColors.success.withValues(alpha: 0.45) : AppColors.error,
+        ),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(
+            s.ok ? Icons.check_circle_outline : Icons.error_outline,
+            color: s.ok ? AppColors.success : AppColors.error,
+            size: 22,
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Text(
+              s.message,
+              style: AppText.bodySmall.copyWith(
+                color: s.ok ? AppColors.textPrimary : AppColors.error,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _testConnection() async {
     final baseUrl = _baseUrlCtrl.text.trim();
     if (baseUrl.isEmpty) {
@@ -222,6 +550,7 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
       setState(() => _lastTestResult = 'Connection failed: $e');
     } finally {
       if (mounted) setState(() => _testing = false);
+      unawaited(_runAllConnectivityChecks());
     }
   }
 
@@ -280,18 +609,60 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
             'Super Admin can configure API connectivity per department for Admin Panel integration.',
             style: AppText.bodySmall,
           ),
+          const SizedBox(height: 12),
+          Material(
+            color: AppColors.background,
+            borderRadius: BorderRadius.circular(10),
+            child: Padding(
+              padding: const EdgeInsets.all(12),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.cloud_sync_outlined,
+                          size: 20, color: Theme.of(context).colorScheme.primary),
+                      const SizedBox(width: 8),
+                      Text('Real-time data in this portal',
+                          style: AppText.body.copyWith(
+                              fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Vetting, bids, vendors, and messaging screens already listen live to '
+                    'your Firebase Firestore collections (same project as homeowner and '
+                    'fabricator apps). You do not need Base URL or bearer tokens here unless '
+                    'you are integrating a separate backend.',
+                    style: AppText.bodySmall,
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Optional fields below are for external HTTP APIs or '
+                    'WebSocket/webhooks. Leave them blank and toggle Off if '
+                    'you only use Firebase.',
+                    style: AppText.bodySmall,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 16),
+          _buildConnectivityOverview(),
           const SizedBox(height: 16),
           Wrap(
             spacing: 8,
             runSpacing: 8,
             children: _templates.entries.map((entry) {
               final selected = entry.key == _selectedDept;
+              final deptKey = entry.key;
               return ChoiceChip(
+                avatar: _statusDot(deptKey),
                 label: Text(entry.value.label),
                 selected: selected,
                 onSelected: (_) {
                   if (selected) return;
-                  setState(() => _selectedDept = entry.key);
+                  setState(() => _selectedDept = deptKey);
                   _loadConfig();
                 },
               );
@@ -326,7 +697,8 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
                         ],
                       ),
                       Text(template.description, style: AppText.bodySmall),
-                      const SizedBox(height: 12),
+                      const SizedBox(height: 10),
+                      _selectedDeptStatusBanner(),
                       _textField(_baseUrlCtrl, 'Base URL',
                           hint: 'https://api.example.com'),
                       const SizedBox(height: 10),
@@ -521,6 +893,19 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
       ),
     );
   }
+}
+
+class _DeptConnectivity {
+  const _DeptConnectivity({
+    required this.ok,
+    required this.mode,
+    required this.message,
+  });
+
+  final bool ok;
+  /// `firestore` — default data path; `http` — external health; `config` — read settings failed.
+  final String mode;
+  final String message;
 }
 
 class _DeptTemplate {

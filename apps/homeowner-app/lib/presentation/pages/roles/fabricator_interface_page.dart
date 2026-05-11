@@ -30,8 +30,8 @@ class _FabricatorInterfacePageState extends State<FabricatorInterfacePage> {
       routeName: AppRouter.fabricatorWindowsEstimate,
     ),
     _FabricatorCategoryItem(
-      label: HomeOwnerCategoryMap.safetyGrillsMain.label,
-      svgAsset: HomeOwnerCategoryMap.safetyGrillsMain.svgAsset!,
+      label: HomeOwnerCategoryMap.railingsGrillsMain.label,
+      svgAsset: HomeOwnerCategoryMap.railingsGrillsMain.svgAsset!,
       routeName: AppRouter.fabricatorSafetyGrills,
     ),
     _FabricatorCategoryItem(

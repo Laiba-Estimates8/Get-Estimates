@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import { getLatestBids, getSupportThreads } from "../firebase/services";
+import { toFriendlyError } from "../utils/format";
 
 const statCards = [
   { title: "Pageviews", value: "50.8K", delta: "28.4%", deltaType: "up" },
@@ -33,7 +34,7 @@ function DashboardPage() {
         ]);
         setMetrics({ bids: bids.length, threads: threads.length });
       } catch (err) {
-        setError(err instanceof Error ? err.message : "Failed to load dashboard");
+        setError(toFriendlyError(err, "Failed to load dashboard."));
       } finally {
         setLoading(false);
       }
@@ -47,10 +48,7 @@ function DashboardPage() {
       <header className="hero">
         <div>
           <h2>Welcome back, {firstNameFromEmail(user?.email)}</h2>
-          <p className="muted">
-            Overview of estimates activity, bids, and customer support — alongside traffic-style
-            benchmarks for growth.
-          </p>
+          <p className="muted">An overview of estimates activity, bids, and support.</p>
         </div>
         <div className="hero-actions">
           <button className="btn btn-ghost" type="button">

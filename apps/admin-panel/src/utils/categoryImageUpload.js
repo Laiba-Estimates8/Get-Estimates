@@ -19,6 +19,31 @@ export async function compressCategoryImageFile(file) {
 }
 
 /**
+ * Gentler compression targets for product photos uploaded to Firebase Storage
+ * (Firestore stores only the download URL, not base64).
+ */
+export const PRODUCT_IMAGE_STORAGE_COMPRESSION_OPTIONS = {
+  maxSizeMB: 2,
+  maxWidthOrHeight: 2200,
+  initialQuality: 0.9,
+  useWebWorker: true,
+};
+
+/**
+ * @param {File} file
+ * @returns {Promise<Blob|File>}
+ */
+export async function compressProductImageForStorage(file) {
+  if (!(file instanceof File)) {
+    throw new TypeError("Expected a File.");
+  }
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Please choose an image file.");
+  }
+  return imageCompression(file, PRODUCT_IMAGE_STORAGE_COMPRESSION_OPTIONS);
+}
+
+/**
  * Returns a full data URL (`data:image/jpeg;base64,...`) for Firestore `imageCode` or `<img src>`.
  * The payload after `base64,` is the raw Base64 string.
  */

@@ -34,8 +34,10 @@ class FabricatorCategoryMap {
     label: 'Windows',
     svgAsset: 'assets/images/fabricator_windows_icon.svg',
   );
-  static const safetyGrillsMain = FabricatorCategoryItem(
-    id: 'safety_grills',
+  static const railingsGrillsHubCategoryId = 'railings_grills';
+
+  static const railingsGrillsMain = FabricatorCategoryItem(
+    id: railingsGrillsHubCategoryId,
     label: 'Railings & Grills',
     svgAsset: 'assets/images/fabricator_safety_grills_icon.svg',
   );
@@ -53,7 +55,7 @@ class FabricatorCategoryMap {
   static const mainCategories = <FabricatorCategoryItem>[
     doorsAndGateMain,
     windowsMain,
-    safetyGrillsMain,
+    railingsGrillsMain,
     wardrobePanelsMain,
     spaceDesignerMain,
   ];

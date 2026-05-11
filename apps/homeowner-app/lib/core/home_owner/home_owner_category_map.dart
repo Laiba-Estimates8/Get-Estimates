@@ -46,8 +46,23 @@ class HomeOwnerCategoryMap {
     pngAsset: 'assets/images/home_owner_windows_icon@3x.png',
     preserveSvgColors: true,
   );
-  static const safetyGrillsMain = HomeOwnerCategoryItem(
-    id: 'safety_grills',
+  /// Main taxonomy id for Railings & Grills (Firestore `categoryId`, admin routes).
+  static const railingsGrillsHubCategoryId = 'railings_grills';
+
+  /// Stored on older inspiration rows / payloads before hub id renamed.
+  static const legacyRailingsGrillsHubCategoryId = 'safety_grills';
+
+  static bool isRailingsGrillsHubCategoryId(String? raw) {
+    final c = raw?.trim().toLowerCase() ?? '';
+    return c == railingsGrillsHubCategoryId ||
+        c == legacyRailingsGrillsHubCategoryId;
+  }
+
+  /// [bid_projects] `scope` for marketplace listings from this flow.
+  static const railingsGrillsMarketplaceScope = 'railings_grills';
+
+  static const railingsGrillsMain = HomeOwnerCategoryItem(
+    id: railingsGrillsHubCategoryId,
     label: 'Railings & Grills',
     svgAsset: 'assets/images/home_owner_safety_grills_icon.svg',
     pngAsset: 'assets/images/home_owner_safety_grills_icon@3x.png',
@@ -80,11 +95,27 @@ class HomeOwnerCategoryMap {
   static const mainCategories = <HomeOwnerCategoryItem>[
     doorsAndGateMain,
     windowsMain,
-    safetyGrillsMain,
+    railingsGrillsMain,
     wardrobePanelsMain,
     spaceDesignerMain,
     ceilingsMain,
   ];
+
+  /// Third row on [HomeOwnerInterfacePage]: distinct labels; icons are optional —
+  /// add [svgAsset] / [pngAsset] here when dedicated artwork is ready
+  /// ([_navigateHomeQuickTab] indices 6–8).
+  static const homeThirdRowArchitecture = HomeOwnerCategoryItem(
+    id: 'home_third_architecture',
+    label: 'Architecture',
+  );
+  static const homeThirdRowFurnishing = HomeOwnerCategoryItem(
+    id: 'home_third_furnishing',
+    label: 'Furnishing',
+  );
+  static const homeThirdRowMarbleTiles = HomeOwnerCategoryItem(
+    id: 'home_third_marble_tiles',
+    label: 'Marble & Tiles',
+  );
 
   // Doors & Gate sub-categories
   static const mainGate = HomeOwnerCategoryItem(
@@ -141,57 +172,30 @@ class HomeOwnerCategoryMap {
     fixedWindow,
   ];
 
-  // Railings & Grills sub-categories
-  static const frontElevationItalian = HomeOwnerCategoryItem(
-    id: 'front_italian',
-    label: 'Italian',
-    imageAsset: 'assets/images/front_elevation_italian.png',
+  // Railings & Grills sub-categories. The two lines under the [Railings &
+  // Grills] hub are now first-class sub-categories (admin uploads land directly
+  // under one of them); the in-app chooser also propagates a legacy
+  // `railings_line:{railings|safety_grills}` tag for backward compatibility.
+  static const railingsSub = HomeOwnerCategoryItem(
+    id: 'railings',
+    label: 'Railings',
+    svgAsset: 'assets/images/home_owner_safety_grills_icon.svg',
+    flowKind: 'safetyGrills',
+    flowLabel: 'Railings',
+    preserveSvgColors: true,
   );
-  static const frontElevationSpanish = HomeOwnerCategoryItem(
-    id: 'front_spanish',
-    label: 'Spanish',
-    imageAsset: 'assets/images/front_elevation_spanish.png',
-  );
-  static const frontElevationVictorian = HomeOwnerCategoryItem(
-    id: 'front_victorian',
-    label: 'Victorian',
-    imageAsset: 'assets/images/front_elevation_victorian.png',
-  );
-  static const frontElevationStraight = HomeOwnerCategoryItem(
-    id: 'front_straight',
-    label: 'Straight',
-    imageAsset: 'assets/images/front_elevation_straight.png',
-  );
-
-  static const safetyGrillsFrontElevation = <HomeOwnerCategoryItem>[
-    frontElevationItalian,
-    frontElevationSpanish,
-    frontElevationVictorian,
-    frontElevationStraight,
-  ];
-
-  static const safetyStyleModern = HomeOwnerCategoryItem(
-    id: 'style_modern',
-    label: 'Modern',
-  );
-  static const safetyStyleTraditional = HomeOwnerCategoryItem(
-    id: 'style_traditional',
-    label: 'Traditional',
-  );
-  static const safetyStyleClassic = HomeOwnerCategoryItem(
-    id: 'style_classic',
-    label: 'Classic',
-  );
-  static const safetyStyleLuxury = HomeOwnerCategoryItem(
-    id: 'style_luxury',
-    label: 'Luxury',
+  static const safetyGrillsSub = HomeOwnerCategoryItem(
+    id: 'safety_grills',
+    label: 'Safety Grills',
+    svgAsset: 'assets/images/home_owner_safety_grills_tile_icon.svg',
+    flowKind: 'safetyGrills',
+    flowLabel: 'Safety Grills',
+    preserveSvgColors: true,
   );
 
-  static const safetyGrillsStyles = <HomeOwnerCategoryItem>[
-    safetyStyleModern,
-    safetyStyleTraditional,
-    safetyStyleClassic,
-    safetyStyleLuxury,
+  static const railingsGrillsSubCategories = <HomeOwnerCategoryItem>[
+    railingsSub,
+    safetyGrillsSub,
   ];
 
   // Wardrobe & Panels sub-categories
@@ -316,13 +320,13 @@ class HomeOwnerCategoryMap {
     };
 
     return {
-      'version': 3,
+      'version': 6,
       'mainCategories': mainCategories.map(mapItem).toList(),
       'subCategories': {
         'doors_gate': doorsAndGateSubCategories.map(mapItem).toList(),
         'windows': windowsSubCategories.map(mapItem).toList(),
-        'safety_grills_front_elevation': <Map<String, dynamic>>[],
-        'safety_grills_styles': <Map<String, dynamic>>[],
+        railingsGrillsHubCategoryId:
+            railingsGrillsSubCategories.map(mapItem).toList(),
         'wardrobe_panels': wardrobePanelsSubCategories.map(mapItem).toList(),
         'space_designer': spaceDesignerSubCategories.map(mapItem).toList(),
         'ceilings': ceilingsSubCategories.map(mapItem).toList(),
@@ -379,15 +383,7 @@ class HomeOwnerCategoryMap {
           },
         },
       },
-      'safety_grills': {
-        'frontElevation': <String>[],
-        'style': <String>[],
-      },
-      'main_gate': {
-        'entryUnder': 'Doors & Gate',
-        'frontElevation': <String>[],
-        'style': <String>[],
-      },
+      'main_gate': {'entryUnder': 'Doors & Gate'},
       'wardrobe_panels': {
         'subCategories': wardrobePanelsSubCategories
             .map((e) => e.label)
@@ -429,22 +425,6 @@ class HomeOwnerCategoryMap {
             'gauge': ['0.9mm', '1.2mm', '1.6mm', '2.0mm'],
           },
         },
-        'safetyGrills': {
-          'frontElevation': <String>[],
-          'style': <String>[],
-        },
-        'mainGate': {
-          'frontElevation': <String>[],
-          'style': <String>[],
-        },
-        'entranceDoor': {
-          'frontElevation': <String>[],
-          'style': <String>[],
-        },
-        'roomDoor': {
-          'frontElevation': <String>[],
-          'style': <String>[],
-        },
         'wardrobePanels': {
           'subCategories': wardrobePanelsSubCategories
               .map((e) => e.label)
@@ -456,21 +436,13 @@ class HomeOwnerCategoryMap {
       // Admin can append custom tags without changing default taxonomy.
       'admin_tag_management': {
         'enabled': true,
-        'version': 1,
+        'version': 2,
         'editableScopes': {
           'windowEstimate': ['upvc', 'aluminum'],
-          'safetyGrills': <String>[],
-          'mainGate': <String>[],
-          'entranceDoor': <String>[],
-          'roomDoor': <String>[],
           'wardrobePanels': ['subCategories'],
         },
         'customTags': {
           'windowEstimate': {'upvc': <String>[], 'aluminum': <String>[]},
-          'safetyGrills': <String, dynamic>{},
-          'mainGate': <String, dynamic>{},
-          'entranceDoor': <String, dynamic>{},
-          'roomDoor': <String, dynamic>{},
           'wardrobePanels': <String, dynamic>{'subCategories': <String>[]},
         },
       },

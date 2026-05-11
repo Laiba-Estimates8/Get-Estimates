@@ -1,12 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// Snappy, GPU-friendly full-screen route transitions: opacity only (no slide).
-/// Used in [PageTransitionsTheme] for Android and iOS.
+/// Instant full-screen route handoff (no fade, no slide) so pushes do not flash.
 ///
-/// `MaterialApp` `onGenerateRoute` [PageRouteBuilder] uses `Duration.zero` in
-/// `app_router.dart` (no fade); this theme still applies to other page routes.
-class SnappyFadePageTransitionsBuilder extends PageTransitionsBuilder {
-  const SnappyFadePageTransitionsBuilder();
+/// [AppRouter] named routes use [PageRouteBuilder] with zero duration; this theme
+/// covers any remaining [MaterialPageRoute]-style pushes so they match.
+class SnappyInstantPageTransitionsBuilder extends PageTransitionsBuilder {
+  const SnappyInstantPageTransitionsBuilder();
 
   @override
   Widget buildTransitions<T>(
@@ -16,14 +15,14 @@ class SnappyFadePageTransitionsBuilder extends PageTransitionsBuilder {
     Animation<double> secondaryAnimation,
     Widget child,
   ) {
-    return FadeTransition(opacity: animation, child: child);
+    return child;
   }
 }
 
-/// Default [PageTransitionsTheme] for Android and iOS: fast fade, no slide.
+/// Default [PageTransitionsTheme]: no animation on Android / iOS.
 const PageTransitionsTheme kSnappyPageTransitionsTheme = PageTransitionsTheme(
   builders: {
-    TargetPlatform.android: SnappyFadePageTransitionsBuilder(),
-    TargetPlatform.iOS: SnappyFadePageTransitionsBuilder(),
+    TargetPlatform.android: SnappyInstantPageTransitionsBuilder(),
+    TargetPlatform.iOS: SnappyInstantPageTransitionsBuilder(),
   },
 );

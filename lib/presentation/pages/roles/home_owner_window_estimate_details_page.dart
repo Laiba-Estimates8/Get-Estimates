@@ -201,7 +201,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
   List<String> _missingForDraft(_WindowEstimateDraft d) {
     final missing = <String>[];
 
-    if (d.windowName.trim().isEmpty) missing.add('Window Name');
     if (_parsePositiveNumber(d.width) == null) missing.add('Width');
     if (_parsePositiveNumber(d.height) == null) missing.add('Height');
 
@@ -246,7 +245,6 @@ class _HomeOwnerWindowEstimateDetailsPageState
   /// stay on the merged row from the snapshot).
   List<String> _missingForDraftPartialPop(_WindowEstimateDraft d) {
     final missing = <String>[];
-    if (d.windowName.trim().isEmpty) missing.add('Window Name');
     if (_parsePositiveNumber(d.width) == null) missing.add('Width');
     if (_parsePositiveNumber(d.height) == null) missing.add('Height');
     final g = d.glazingIndex;
@@ -866,16 +864,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
         children: [
           _heading(data, 'Window Name'),
           SizedBox(height: data.sy(16)),
-          _outlinedField(
-            data,
-            _windowNameController,
-            'e.g., Bedroom 2',
-            fieldKey: 'Window Name',
-          ),
-          if (_isMissing('Window Name')) ...[
-            SizedBox(height: data.sy(6)),
-            _inlineError(data, 'Window Name is required'),
-          ],
+          _outlinedField(data, _windowNameController, 'e.g., Bedroom 2'),
           SizedBox(height: data.sy(16)),
           _heading(data, 'Enter Window Dimensions'),
           SizedBox(height: data.sy(16)),
