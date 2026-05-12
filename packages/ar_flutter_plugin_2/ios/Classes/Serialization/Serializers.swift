@@ -1,25 +1,16 @@
 import Foundation
 import ARKit
 import ARCoreCloudAnchors
+import simd
 
-func serializeHitResult(_ result: ARHitTestResult) -> Dictionary<String, Any> {
+/// Plane ray cast hits for Flutter (`type` 1 = plane). Feature-point taps are not produced via raycast.
+func serializeRaycastResult(_ result: ARRaycastResult, cameraTransform: simd_float4x4) -> Dictionary<String, Any> {
+    let cam = simd_make_float3(cameraTransform.columns.3.x, cameraTransform.columns.3.y, cameraTransform.columns.3.z)
+    let hit = simd_make_float3(result.worldTransform.columns.3.x, result.worldTransform.columns.3.y, result.worldTransform.columns.3.z)
 
     var hitResult = Dictionary<String, Any>(minimumCapacity: 3)
-    let t = result.type
-
-    let isPlaneLike: Bool =
-        t == .existingPlaneUsingExtent ||
-        t == .existingPlaneUsingGeometry ||
-        t == .existingPlane
-
-    if isPlaneLike {
-        hitResult["type"] = 1 // Type plane
-    } else if t == .featurePoint {
-        hitResult["type"] = 2 // Type point
-    } else {
-        hitResult["type"] = 0 // Type undefined
-    }
-    hitResult["distance"] = result.distance
+    hitResult["type"] = 1
+    hitResult["distance"] = simd_distance(cam, hit)
     hitResult["worldTransform"] = serializeMatrix(result.worldTransform)
     return hitResult
 }

@@ -60,12 +60,32 @@ target 'Runner' do
 end
 
 post_install do |installer|
+  # Metal toolchain assets may inject ephemeral cryptex paths into search paths; they often are not
+  # present on disk and trigger ld/clang "search path ... not found" warnings.
+  cryptex_marker = 'com.apple.security.cryptexd'
+  strip_cryptex_search_paths = lambda do |value|
+    case value
+    when Array
+      value.reject { |entry| entry.to_s.include?(cryptex_marker) }
+    when String
+      value.gsub(/"[^"]*#{Regexp.escape(cryptex_marker)}[^"]*"/, '').gsub(/\S*#{Regexp.escape(cryptex_marker)}\S*/, '').squeeze(' ').strip
+    else
+      value
+    end
+  end
+
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
     # Align all pods with `platform :ios` (15.0). Some defaults (e.g. 11.0) break SwiftJWT/BlueRSA
     # (CryptorRSA requires iOS 14.5+) and mixed targets confuse the Swift compiler.
     target.build_configurations.each do |config|
       config.build_settings['IPHONEOS_DEPLOYMENT_TARGET'] = '15.0'
+      %w[LIBRARY_SEARCH_PATHS SWIFT_LIBRARY_SEARCH_PATHS].each do |key|
+        next if config.build_settings[key].nil?
+
+        scrubbed = strip_cryptex_search_paths.call(config.build_settings[key])
+        config.build_settings[key] = scrubbed
+      end
     end
   end
 
@@ -75,6 +95,21 @@ post_install do |installer|
     contents = File.read(path)
     next unless contents.include?('DT_TOOLCHAIN_DIR')
     File.write(path, contents.gsub('DT_TOOLCHAIN_DIR', 'TOOLCHAIN_DIR'))
+  end
+
+  Dir.glob(File.join(support_root, '**', '*.xcconfig')).each do |path|
+    contents = File.read(path)
+    next unless contents.include?(cryptex_marker)
+
+    patched = contents.lines.map do |line|
+      unless line.include?(cryptex_marker)
+        line
+      else
+        line.gsub(/"[^"]*#{Regexp.escape(cryptex_marker)}[^"]*"/, '').gsub(/\S*#{Regexp.escape(cryptex_marker)}\S*/, '').squeeze(' ')
+      end
+    end.join
+
+    File.write(path, patched) unless patched == contents
   end
 
   # Legacy: older Firebase 11.x Swift interop; safe no-op on newer trees if the file path changes.

@@ -546,19 +546,27 @@ class IosARView: NSObject, FlutterPlatformView, ARSCNViewDelegate, UIGestureReco
     }
 
     private func serializedPlaneAndPointHits(at touchLocation: CGPoint) -> [[String: Any]] {
-        // Plane hit semantics changed in newer ARKit SDKs: `existingPlaneInfinite` and
-        // `estimatedPlane` are no longer distinct `ResultType` members; use `existingPlane`.
-        let planeTypes: ARHitTestResult.ResultType = [
-            .existingPlaneUsingGeometry,
-            .existingPlane,
-            .featurePoint,
-        ]
-
-        let planeAndPointHitResults = sceneView.hitTest(touchLocation, types: planeTypes)
-        if planeAndPointHitResults.count > 0, let hitAnchor = planeAndPointHitResults.first?.anchor as? ARPlaneAnchor {
-            self.tappedPlaneAnchorAlignment = hitAnchor.alignment
+        guard let frame = sceneView.session.currentFrame else {
+            return []
         }
-        return planeAndPointHitResults.map { serializeHitResult($0) }
+        let cameraTransform = frame.camera.transform
+
+        func raycastHits(allowing target: ARRaycastQuery.Target) -> [ARRaycastResult] {
+            guard let query = sceneView.raycastQuery(from: touchLocation, allowing: target, alignment: .any) else {
+                return []
+            }
+            return sceneView.session.raycast(query)
+        }
+
+        // Prefer mesh-aligned planes; fall back to estimated planes (replaces deprecated ARSCNView.hitTest types API).
+        let hits = raycastHits(allowing: .existingPlaneGeometry)
+        let results = hits.isEmpty ? raycastHits(allowing: .estimatedPlane) : hits
+
+        if let planeAnchor = results.first?.anchor as? ARPlaneAnchor {
+            self.tappedPlaneAnchorAlignment = planeAnchor.alignment
+        }
+
+        return results.map { serializeRaycastResult($0, cameraTransform: cameraTransform) }
     }
     
     @objc func handleTap(_ recognizer: UITapGestureRecognizer) {
