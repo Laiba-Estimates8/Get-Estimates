@@ -3,9 +3,14 @@ import {
   getSupportThreads,
   updateSupportThreadStatus,
 } from "../firebase/services";
-import { formatDate, toFriendlyError } from "../utils/format";
+import { formatDate, formatSupportTicketRef, toFriendlyError } from "../utils/format";
 
-const statusOptions = ["open", "pending", "resolved", "closed"];
+const statusOptions = [
+  { value: "open", label: "Open" },
+  { value: "pending", label: "In progress" },
+  { value: "resolved", label: "Resolved" },
+  { value: "closed", label: "Closed" },
+];
 
 function SupportPage() {
   const [threads, setThreads] = useState([]);
@@ -76,6 +81,7 @@ function SupportPage() {
                   <p>
                     <strong>{thread.subject ?? "Support Request"}</strong>
                   </p>
+                  <p className="muted small">{formatSupportTicketRef(thread.id)}</p>
                   <p className="muted small">
                     Updated: {formatDate(thread.updatedAt ?? thread.createdAt)}
                   </p>
@@ -88,9 +94,9 @@ function SupportPage() {
                     disabled={savingId === thread.id}
                     onChange={(event) => onChangeStatus(thread.id, event.target.value)}
                   >
-                    {statusOptions.map((status) => (
-                      <option key={status} value={status}>
-                        {status[0].toUpperCase() + status.slice(1)}
+                    {statusOptions.map(({ value, label }) => (
+                      <option key={value} value={value}>
+                        {label}
                       </option>
                     ))}
                   </select>

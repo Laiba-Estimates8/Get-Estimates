@@ -8,6 +8,7 @@ import 'package:office_suite/services/tasks_service.dart';
 import 'package:office_suite/services/vetting_requests_service.dart';
 import 'package:office_suite/services/vendors_service.dart';
 import 'package:office_suite/services/tickets_service.dart';
+import 'package:office_suite/models/ticket_model.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/services/attendance_service.dart';
 import 'package:office_suite/services/seed_service.dart';
@@ -907,15 +908,16 @@ class _CXKpi extends StatelessWidget {
       builder: (context, snap) {
         final docs = snap.data?.docs ?? [];
         final total = docs.length;
-        final open =
-            docs.where((d) => (d.data() as Map)['status'] == 'Open').length;
-        final inProg = docs
-            .where((d) => (d.data() as Map)['status'] == 'In Progress')
+        String docStatus(dynamic doc) => TicketModel.normalizeStatusKey(
+            (doc.data() as Map?)?.cast<String, dynamic>()['status']);
+        final open = docs.where((d) => docStatus(d) == 'open').length;
+        final inProg = docs.where((d) => docStatus(d) == 'pending').length;
+        final resolved = docs
+            .where((d) {
+              final k = docStatus(d);
+              return k == 'resolved' || k == 'closed';
+            })
             .length;
-        final resolved = docs.where((d) {
-          final s = (d.data() as Map)['status'];
-          return s == 'Resolved' || s == 'Closed';
-        }).length;
         final resRate =
             total > 0 ? (resolved / total * 100).toStringAsFixed(0) : '0';
 

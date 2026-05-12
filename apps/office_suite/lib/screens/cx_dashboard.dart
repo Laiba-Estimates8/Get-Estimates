@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:office_suite/widgets/role_dashboard_with_modules.dart';
 import 'package:office_suite/constants/module_nav.dart';
 import 'package:office_suite/services/tickets_service.dart';
-import 'package:office_suite/services/auth_service.dart';
 import 'package:office_suite/models/ticket_model.dart';
 
 class CXDashboard extends StatelessWidget {
@@ -51,17 +51,18 @@ class _CXHomeView extends StatelessWidget {
   Widget build(BuildContext context) {
     final service = TicketsService();
 
-    return StreamBuilder<QuerySnapshot>(
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
       stream: service.getTicketsStream(),
       builder: (context, snap) {
         final tickets = snap.hasData
             ? snap.data!.docs.map((d) => TicketModel.fromFirestore(d)).toList()
             : <TicketModel>[];
 
-        final open = tickets.where((t) => t.status == 'Open').length;
-        final inProg = tickets.where((t) => t.status == 'In Progress').length;
+        final open = tickets.where((t) => t.statusKey == 'open').length;
+        final inProg = tickets.where((t) => t.statusKey == 'pending').length;
         final resolved = tickets
-            .where((t) => t.status == 'Resolved' || t.status == 'Closed')
+            .where((t) =>
+                t.statusKey == 'resolved' || t.statusKey == 'closed')
             .length;
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
           stream: FirebaseFirestore.instance
@@ -171,14 +172,7 @@ class _CXHomeView extends StatelessWidget {
                 backgroundColor: Theme.of(context).colorScheme.primary),
             onPressed: () async {
               if (ctrl.text.trim().isEmpty) return;
-              await service.createTicket(TicketModel(
-                id: '',
-                subject: ctrl.text.trim(),
-                status: 'Open',
-                createdAt: DateTime.now(),
-                updatedAt: DateTime.now(),
-                assignedTo: AuthService().currentUser?.email,
-              ));
+              await service.createDeskTicket(subject: ctrl.text.trim());
               if (context.mounted) Navigator.pop(ctx);
             },
             child: const Text('Create'),
@@ -203,38 +197,43 @@ class _TicketCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final lastMsg = ticket.messages.isNotEmpty
-        ? ticket.messages.last['text'] ?? ''
-        : 'No messages';
     return Card(
       margin: const EdgeInsets.only(bottom: 10),
       child: ListTile(
         leading: CircleAvatar(
-          backgroundColor: _color(ticket.status),
+          backgroundColor: _color(ticket.statusLabel),
           child: const Icon(Icons.support_agent, color: Colors.white, size: 18),
         ),
-        title: Text(ticket.subject,
-            style: const TextStyle(fontWeight: FontWeight.bold)),
-        subtitle: Text(lastMsg, maxLines: 1, overflow: TextOverflow.ellipsis),
-        trailing: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.end,
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: _color(ticket.status).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Text(ticket.status,
-                  style: TextStyle(
-                      color: _color(ticket.status),
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold)),
-            ),
-            Text('${ticket.messages.length} msgs',
-                style: const TextStyle(fontSize: 11, color: Colors.grey)),
+            Text(ticket.ticketDisplayCode,
+                style:
+                    TextStyle(fontSize: 11, fontWeight: FontWeight.w600, color: Colors.grey[800])),
+            const SizedBox(height: 2),
+            Text(ticket.subject,
+                style: const TextStyle(fontWeight: FontWeight.bold)),
           ],
+        ),
+        subtitle: Padding(
+          padding: const EdgeInsets.only(top: 4),
+          child: Text(
+            ticket.preview,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+        ),
+        trailing: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+          decoration: BoxDecoration(
+            color: _color(ticket.statusLabel).withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Text(ticket.statusLabel,
+              style: TextStyle(
+                  color: _color(ticket.statusLabel),
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold)),
         ),
         onTap: () => Navigator.of(context).push(MaterialPageRoute(
             builder: (_) => _ChatScreen(ticket: ticket, service: service))),
@@ -263,27 +262,33 @@ class _ChatScreenState extends State<_ChatScreen> {
     setState(() => _sending = true);
     _ctrl.clear();
     try {
-      await widget.service.addMessage(widget.ticket.id, {
-        'sender': 'cx',
-        'text': text,
-        'time': Timestamp.now(),
-        'email': AuthService().currentUser?.email ?? 'cx',
-      });
+      await widget.service.sendSupportMessage(
+        threadId: widget.ticket.id,
+        text: text,
+      );
     } finally {
       if (mounted) setState(() => _sending = false);
     }
   }
 
-  Future<void> _updateStatus(String status) async {
-    await widget.service.updateTicket(widget.ticket.id, {'status': status});
+  Future<void> _updateStatus(String statusKey) async {
+    await widget.service.setThreadStatus(widget.ticket.id, statusKey);
     if (mounted) {
-      ScaffoldMessenger.of(context)
-          .showSnackBar(SnackBar(content: Text('Status → $status')));
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content:
+              Text('Status → ${TicketModel.statusLabelFromKey(statusKey)}'),
+        ),
+      );
     }
   }
 
   @override
   Widget build(BuildContext context) {
+    final threadRef = FirebaseFirestore.instance
+        .collection('support_threads')
+        .doc(widget.ticket.id);
+
     return Scaffold(
       appBar: AppBar(
         title:
@@ -293,41 +298,62 @@ class _ChatScreenState extends State<_ChatScreen> {
         actions: [
           PopupMenuButton<String>(
             icon: const Icon(Icons.more_vert),
-            itemBuilder: (_) => ['Open', 'In Progress', 'Resolved', 'Closed']
-                .map((s) => PopupMenuItem(value: s, child: Text(s)))
-                .toList(),
+            itemBuilder: (_) => [
+              const PopupMenuItem(value: 'open', child: Text('Open')),
+              const PopupMenuItem(
+                  value: 'pending', child: Text('In progress')),
+              const PopupMenuItem(value: 'resolved', child: Text('Resolved')),
+              const PopupMenuItem(value: 'closed', child: Text('Closed')),
+            ],
             onSelected: _updateStatus,
           ),
         ],
       ),
-      body: StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('tickets')
-            .doc(widget.ticket.id)
-            .snapshots(),
-        builder: (context, snap) {
-          final data = snap.hasData && snap.data!.exists
-              ? snap.data!.data() as Map<String, dynamic>
-              : {};
-          final messages = List<Map<String, dynamic>>.from(
-              data['messages'] ?? widget.ticket.messages);
-
-          return Column(
-            children: [
-              // Status bar
-              Container(
+      body: Column(
+        children: [
+          StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+            stream: threadRef.snapshots(),
+            builder: (context, tSnap) {
+              final raw = tSnap.data?.data();
+              final sk = raw != null
+                  ? TicketModel.normalizeStatusKey(raw['status'])
+                  : widget.ticket.statusKey;
+              final label = TicketModel.statusLabelFromKey(sk);
+              return Container(
                 color: Colors.grey.shade100,
                 padding:
                     const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                 child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Status:',
-                        style: TextStyle(fontSize: 12, color: Colors.grey)),
-                    const SizedBox(width: 6),
-                    Text(data['status'] ?? widget.ticket.status,
-                        style: const TextStyle(
-                            fontWeight: FontWeight.bold, fontSize: 12)),
-                    const Spacer(),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            widget.ticket.ticketDisplayCode,
+                            style: const TextStyle(
+                                fontWeight: FontWeight.bold, fontSize: 13),
+                          ),
+                          const SizedBox(height: 4),
+                          Row(
+                            children: [
+                              const Text(
+                                'Status:',
+                                style: TextStyle(
+                                    fontSize: 12, color: Colors.grey),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                label,
+                                style: const TextStyle(
+                                    fontWeight: FontWeight.bold, fontSize: 12),
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
                     if (widget.ticket.bidId != null)
                       Chip(
                         label: Text('Bid: ${widget.ticket.bidId}',
@@ -338,96 +364,127 @@ class _ChatScreenState extends State<_ChatScreen> {
                       ),
                   ],
                 ),
-              ),
-              // Messages
-              Expanded(
-                child: messages.isEmpty
-                    ? const Center(
-                        child: Text('No messages yet. Start the conversation.'))
-                    : ListView.builder(
-                        padding: const EdgeInsets.all(12),
-                        itemCount: messages.length,
-                        itemBuilder: (context, i) =>
-                            _MessageBubble(msg: messages[i]),
-                      ),
-              ),
-              // Input
-              Container(
-                padding: const EdgeInsets.fromLTRB(12, 8, 8, 12),
-                decoration: BoxDecoration(color: Colors.white, boxShadow: [
-                  BoxShadow(blurRadius: 4, color: Colors.black12)
-                ]),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _ctrl,
-                        decoration: InputDecoration(
-                          hintText: 'Type a message…',
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(24)),
-                          contentPadding: const EdgeInsets.symmetric(
-                              horizontal: 16, vertical: 10),
-                        ),
-                        onSubmitted: (_) => _send(),
-                      ),
+              );
+            },
+          ),
+          Expanded(
+            child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+              stream: threadRef
+                  .collection('messages')
+                  .orderBy('createdAt', descending: false)
+                  .snapshots(),
+              builder: (context, mSnap) {
+                if (!mSnap.hasData) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                final docs = mSnap.data!.docs;
+                if (docs.isEmpty) {
+                  return const Center(
+                    child: Text('No messages yet. Start the conversation.'),
+                  );
+                }
+                return ListView.builder(
+                  padding: const EdgeInsets.all(12),
+                  itemCount: docs.length,
+                  itemBuilder: (context, i) => _MessageBubble(doc: docs[i]),
+                );
+              },
+            ),
+          ),
+          Container(
+            padding: const EdgeInsets.fromLTRB(12, 8, 8, 12),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              boxShadow: const [
+                BoxShadow(blurRadius: 4, color: Colors.black12),
+              ],
+            ),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _ctrl,
+                    decoration: InputDecoration(
+                      hintText: 'Type a message…',
+                      border: OutlineInputBorder(
+                          borderRadius: BorderRadius.circular(24)),
+                      contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 16, vertical: 10),
                     ),
-                    const SizedBox(width: 8),
-                    FloatingActionButton.small(
-                      onPressed: _sending ? null : _send,
-                      backgroundColor: const Color(0xFF3C2A11),
-                      child: _sending
-                          ? const SizedBox(
-                              height: 16,
-                              width: 16,
-                              child: CircularProgressIndicator(
-                                  strokeWidth: 2, color: Colors.white))
-                          : const Icon(Icons.send, color: Colors.white),
-                    ),
-                  ],
+                    onSubmitted: (_) => _send(),
+                  ),
                 ),
-              ),
-            ],
-          );
-        },
+                const SizedBox(width: 8),
+                FloatingActionButton.small(
+                  onPressed: _sending ? null : _send,
+                  backgroundColor: const Color(0xFF3C2A11),
+                  child: _sending
+                      ? const SizedBox(
+                          height: 16,
+                          width: 16,
+                          child: CircularProgressIndicator(
+                              strokeWidth: 2, color: Colors.white))
+                      : const Icon(Icons.send, color: Colors.white),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
 class _MessageBubble extends StatelessWidget {
-  const _MessageBubble({required this.msg});
-  final Map<String, dynamic> msg;
+  const _MessageBubble({required this.doc});
+  final QueryDocumentSnapshot<Map<String, dynamic>> doc;
 
   @override
   Widget build(BuildContext context) {
-    final isCX = msg['sender'] == 'cx';
+    final data = doc.data();
+    final text = data['text']?.toString() ?? '';
+    final senderId = data['senderId']?.toString() ?? '';
+
+    Timestamp? ts;
+    final created = data['createdAt'];
+    if (created is Timestamp) ts = created;
+    String timeSuffix = '';
+    if (ts != null) {
+      final d = ts.toDate();
+      timeSuffix =
+          ' • ${d.hour.toString().padLeft(2, '0')}:${d.minute.toString().padLeft(2, '0')}';
+    }
+
+    final myUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final isCx = senderId.isNotEmpty && senderId == myUid;
+
     return Align(
-      alignment: isCX ? Alignment.centerRight : Alignment.centerLeft,
+      alignment: isCx ? Alignment.centerRight : Alignment.centerLeft,
       child: Container(
         margin: const EdgeInsets.symmetric(vertical: 4),
         padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
         constraints:
             BoxConstraints(maxWidth: MediaQuery.of(context).size.width * 0.7),
         decoration: BoxDecoration(
-          color: isCX ? const Color(0xFF3C2A11) : Colors.grey.shade200,
+          color: isCx ? const Color(0xFF3C2A11) : Colors.grey.shade200,
           borderRadius: BorderRadius.only(
             topLeft: const Radius.circular(16),
             topRight: const Radius.circular(16),
-            bottomLeft: Radius.circular(isCX ? 16 : 4),
-            bottomRight: Radius.circular(isCX ? 4 : 16),
+            bottomLeft: Radius.circular(isCx ? 16 : 4),
+            bottomRight: Radius.circular(isCx ? 4 : 16),
           ),
         ),
         child: Column(
           crossAxisAlignment:
-              isCX ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+              isCx ? CrossAxisAlignment.end : CrossAxisAlignment.start,
           children: [
-            Text(msg['text'] ?? '',
-                style: TextStyle(color: isCX ? Colors.white : Colors.black87)),
+            Text(text,
+                style: TextStyle(color: isCx ? Colors.white : Colors.black87)),
             const SizedBox(height: 4),
-            Text(isCX ? 'CX Agent' : 'Customer',
+            Text('${isCx ? 'CX Agent' : 'Customer'}$timeSuffix',
                 style: TextStyle(
-                    fontSize: 10, color: isCX ? Colors.white60 : Colors.grey)),
+                    fontSize: 10,
+                    color: isCx ? Colors.white60 : Colors.grey.shade600)),
           ],
         ),
       ),

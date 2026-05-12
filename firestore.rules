@@ -76,6 +76,12 @@ service cloud.firestore {
       ];
     }
 
+    /// Office/admin users who handle homeowner support queues (Firestore + Customer Tickets).
+    function isSupportDeskStaff() {
+      return isAdminOrSupport() ||
+        userRole() in ['superadmin', 'operationsmanager', 'admin', 'cx'];
+    }
+
     // User profiles
     match /users/{uid} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
@@ -204,7 +210,7 @@ service cloud.firestore {
         )
       );
       allow read, update: if isSignedIn() && (
-        isAdminOrSupport() ||
+        isSupportDeskStaff() ||
         (resource.data.participants is list &&
           request.auth.uid in resource.data.participants)
       );
@@ -213,11 +219,11 @@ service cloud.firestore {
 
     match /support_threads/{threadId}/messages/{messageId} {
       allow read: if isSignedIn() && (
-        isAdminOrSupport() ||
+        isSupportDeskStaff() ||
         request.auth.uid in get(/databases/$(database)/documents/support_threads/$(threadId)).data.participants
       );
       allow create: if isSignedIn() && (
-        isAdminOrSupport() ||
+        isSupportDeskStaff() ||
         request.auth.uid in get(/databases/$(database)/documents/support_threads/$(threadId)).data.participants
       );
       allow update, delete: if isAdminOrSupport();

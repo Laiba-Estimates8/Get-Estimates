@@ -1,3 +1,16 @@
+/** Matches Office Suite `TicketModel.ticketCodeFromDocId` for support thread doc IDs. */
+export function formatSupportTicketRef(docId) {
+  const id = String(docId ?? "");
+  const pref = "homeowner_support_";
+  if (id.startsWith(pref)) {
+    const u = id.slice(pref.length);
+    if (u.length <= 12) return `SUP-${u.toUpperCase()}`;
+    return `SUP-${u.slice(0, 8).toUpperCase()}…`;
+  }
+  if (id.length <= 14) return `SUP-${id.toUpperCase()}`;
+  return `SUP-${id.slice(0, 10).toUpperCase()}…`;
+}
+
 export function formatDate(value) {
   if (!value) {
     return "N/A";

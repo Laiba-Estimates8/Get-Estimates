@@ -1,18 +1,24 @@
-import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/material.dart';
 import 'package:office_suite/models/ticket_model.dart';
 import 'package:office_suite/services/tickets_service.dart';
-import 'package:office_suite/services/auth_service.dart';
 
 class TicketsScreen extends StatelessWidget {
   const TicketsScreen({super.key});
+
+  static const List<String> _statusKeys = [
+    'open',
+    'pending',
+    'resolved',
+    'closed',
+  ];
 
   @override
   Widget build(BuildContext context) {
     final TicketsService service = TicketsService();
 
     return Scaffold(
-      body: StreamBuilder<QuerySnapshot>(
+      body: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
         stream: service.getTicketsStream(),
         builder: (context, snapshot) {
           if (snapshot.hasError) {
@@ -22,8 +28,7 @@ class TicketsScreen extends StatelessWidget {
             return const Center(child: CircularProgressIndicator());
           }
           final docs = snapshot.data!.docs;
-          final tickets =
-              docs.map((d) => TicketModel.fromFirestore(d)).toList();
+          final tickets = docs.map(TicketModel.fromFirestore).toList();
 
           if (tickets.isEmpty) {
             return Center(
@@ -32,8 +37,16 @@ class TicketsScreen extends StatelessWidget {
                 children: [
                   Icon(Icons.support_agent, size: 64, color: Colors.grey[400]),
                   const SizedBox(height: 16),
-                  Text('No tickets yet',
-                      style: TextStyle(fontSize: 18, color: Colors.grey[600])),
+                  Text(
+                    'No tickets yet',
+                    style: TextStyle(fontSize: 18, color: Colors.grey[600]),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'When homeowners open Support Chat, threads appear here automatically.',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(fontSize: 13, color: Colors.grey[500]),
+                  ),
                 ],
               ),
             );
@@ -48,14 +61,55 @@ class TicketsScreen extends StatelessWidget {
                 margin: const EdgeInsets.only(bottom: 12),
                 child: ListTile(
                   leading: CircleAvatar(
-                    backgroundColor: _statusColor(ticket.status),
+                    backgroundColor: _statusColor(ticket.statusLabel),
                     child: Icon(Icons.support_agent,
                         color: Colors.white, size: 20),
                   ),
-                  title: Text(ticket.subject),
-                  subtitle: Text(
-                      '${ticket.status} • ${ticket.messages.length} messages'),
-                  trailing: const Icon(Icons.chevron_right),
+                  title: Text(ticket.subject,
+                      style: const TextStyle(fontWeight: FontWeight.w600)),
+                  subtitle: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(ticket.ticketDisplayCode,
+                          style:
+                              TextStyle(fontSize: 11, color: Colors.grey[700])),
+                      const SizedBox(height: 4),
+                      Text(
+                        ticket.preview,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ],
+                  ),
+                  trailing: SizedBox(
+                    width: 120,
+                    child: DropdownButtonFormField<String>(
+                      value: _statusKeys.contains(ticket.statusKey)
+                          ? ticket.statusKey
+                          : 'open',
+                      decoration:
+                          const InputDecoration(isDense: true, labelText: 'Status'),
+                      items: _statusKeys
+                          .map(
+                            (k) => DropdownMenuItem(
+                              value: k,
+                              child: Text(
+                                TicketModel.statusLabelFromKey(k),
+                                overflow: TextOverflow.ellipsis,
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) async {
+                        if (v == null) return;
+                        try {
+                          await service.setThreadStatus(ticket.id, v);
+                        } catch (_) {
+                          /* snackbar handled by caller if needed */
+                        }
+                      },
+                    ),
+                  ),
                   onTap: () => _showDetails(context, ticket),
                 ),
               );
@@ -63,15 +117,11 @@ class TicketsScreen extends StatelessWidget {
           );
         },
       ),
-      floatingActionButton: FloatingActionButton(
-        onPressed: () => _showCreate(context),
-        child: const Icon(Icons.add),
-      ),
     );
   }
 
-  Color _statusColor(String status) {
-    switch (status) {
+  Color _statusColor(String statusLabel) {
+    switch (statusLabel) {
       case 'Open':
         return Colors.orange;
       case 'In Progress':
@@ -86,66 +136,81 @@ class TicketsScreen extends StatelessWidget {
   }
 
   void _showDetails(BuildContext context, TicketModel ticket) {
+    final service = TicketsService();
+    final threadRef = FirebaseFirestore.instance
+        .collection('support_threads')
+        .doc(ticket.id);
+
     showDialog<void>(
       context: context,
       builder: (ctx) => Dialog(
         insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 24),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 700),
+          constraints: const BoxConstraints(maxWidth: 640, maxHeight: 560),
           child: Padding(
-            padding: const EdgeInsets.all(24),
+            padding: const EdgeInsets.all(20),
             child: Column(
-              mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(ticket.subject,
                     style: Theme.of(context).textTheme.titleLarge),
                 const SizedBox(height: 8),
-                Text('Status: ${ticket.status}'),
-                Text('Messages: ${ticket.messages.length}'),
+                Text(
+                  '${ticket.ticketDisplayCode}  •  ${ticket.statusLabel}',
+                  style:
+                      Theme.of(context).textTheme.bodySmall?.copyWith(color: Colors.grey[700]),
+                ),
+                const SizedBox(height: 12),
+                Text('Recent messages',
+                    style: Theme.of(context).textTheme.titleSmall),
+                const SizedBox(height: 8),
+                Expanded(
+                  child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+                    stream: threadRef
+                        .collection('messages')
+                        .orderBy('createdAt', descending: true)
+                        .limit(80)
+                        .snapshots(),
+                    builder: (_, snap) {
+                      if (!snap.hasData) {
+                        return const Center(child: CircularProgressIndicator());
+                      }
+                      final msgs = snap.data!.docs;
+                      if (msgs.isEmpty) {
+                        return const Center(child: Text('No messages yet.'));
+                      }
+                      return ListView.builder(
+                        reverse: true,
+                        itemCount: msgs.length,
+                        itemBuilder: (_, idx) {
+                          final m = msgs[idx].data();
+                          final txt = (m['text'] ?? '').toString();
+                          final ts = m['createdAt'];
+                          final time = ts is Timestamp
+                              ? TimeOfDay.fromDateTime(ts.toDate().toLocal())
+                                  .format(context)
+                              : '';
+                          return ListTile(
+                            dense: true,
+                            title: Text(txt),
+                            subtitle: Text(time),
+                          );
+                        },
+                      );
+                    },
+                  ),
+                ),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => Navigator.pop(ctx),
+                    child: const Text('Close'),
+                  ),
+                ),
               ],
             ),
           ),
         ),
-      ),
-    );
-  }
-
-  void _showCreate(BuildContext context) {
-    final subjectController = TextEditingController();
-    showDialog(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Create Ticket'),
-        content: TextField(
-          controller: subjectController,
-          decoration: const InputDecoration(
-              labelText: 'Subject', hintText: 'Enter ticket subject'),
-        ),
-        actions: [
-          TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
-          FilledButton(
-            onPressed: () async {
-              if (subjectController.text.trim().isEmpty) return;
-              final ticket = TicketModel(
-                id: '',
-                subject: subjectController.text.trim(),
-                status: 'Open',
-                createdAt: DateTime.now(),
-                updatedAt: DateTime.now(),
-                assignedTo: AuthService().currentUser?.uid,
-              );
-              await TicketsService().createTicket(ticket);
-              if (context.mounted) {
-                Navigator.pop(ctx);
-                ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('Ticket created')));
-              }
-            },
-            child: const Text('Create'),
-          ),
-        ],
       ),
     );
   }

@@ -8,6 +8,7 @@ import 'package:office_suite/services/tasks_service.dart';
 import 'package:office_suite/services/vendors_service.dart';
 import 'package:office_suite/services/vetting_requests_service.dart';
 import 'package:office_suite/services/tickets_service.dart';
+import 'package:office_suite/models/ticket_model.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/services/attendance_service.dart';
 import 'package:office_suite/screens/create_user_screen.dart';
@@ -281,27 +282,37 @@ class _OpsHomeView extends StatelessWidget {
               color: const Color(0xFFBE185D),
               stream: TicketsService().getTicketsStream(),
               buildDetail: (docs) {
+                String sk(dynamic d) => TicketModel.normalizeStatusKey(
+                    (d.data() as Map)['status']);
                 final total = docs.length;
-                final open = docs
-                    .where((d) => (d.data() as Map)['status'] == 'Open')
-                    .length;
+                final open =
+                    docs.where((d) => sk(d) == 'open').length;
+                final inProg =
+                    docs.where((d) => sk(d) == 'pending').length;
                 final resolved = docs.where((d) {
-                  final s = (d.data() as Map)['status'];
-                  return s == 'Resolved' || s == 'Closed';
+                  final key = sk(d);
+                  return key == 'resolved' || key == 'closed';
                 }).length;
-                return '$total tickets  •  $open open  •  $resolved resolved';
+                return '$total tickets  •  $open open  •  $inProg in progress  •  '
+                    '$resolved resolved/closed';
               },
               buildStatus: (docs) {
-                final open = docs
-                    .where((d) => (d.data() as Map)['status'] == 'Open')
+                String sk(dynamic d) => TicketModel.normalizeStatusKey(
+                    (d.data() as Map)['status']);
+                final attn = docs
+                    .where((d) =>
+                        sk(d) == 'open' || sk(d) == 'pending')
                     .length;
-                return open > 0 ? '$open open tickets' : 'All resolved';
+                return attn > 0 ? '$attn needing attention' : 'All resolved';
               },
               buildStatusColor: (docs) {
-                final open = docs
-                    .where((d) => (d.data() as Map)['status'] == 'Open')
+                String sk(dynamic d) => TicketModel.normalizeStatusKey(
+                    (d.data() as Map)['status']);
+                final attn = docs
+                    .where((d) =>
+                        sk(d) == 'open' || sk(d) == 'pending')
                     .length;
-                return open > 0 ? Colors.purple : AppColors.success;
+                return attn > 0 ? Colors.purple : AppColors.success;
               },
             ),
           ),
