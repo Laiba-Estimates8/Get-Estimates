@@ -57,8 +57,11 @@ android {
 
     packaging {
         jniLibs {
-            // Uncompressed native libs — avoids "invalid package" on some devices when sideloading.
-            useLegacyPackaging = true
+            // Aligns with Android 15+ 16 KB page-size guidance (see android:extractNativeLibs="false").
+            // Legacy packaging can prevent proper JNI layout in the APK; disable unless a device fails install.
+            useLegacyPackaging = false
+            // Vulkan validation layer from transitive 3D stacks is unused at runtime for this app.
+            excludes += "**/libVkLayer_khronos_validation.so"
         }
     }
 }
@@ -71,6 +74,10 @@ dependencies {
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.4")
     // [WindowCompat] in MainActivity (edge-to-edge with Flutter).
     implementation("androidx.core:core-ktx:1.15.0")
+    // Floor Firebase Auth Android SDK at BoM ≥ 33.5.1 (bundles firebase-auth 23.1.0+) for recent
+    // phone / reCAPTCHA mitigations; aligns transitive FlutterFire artifacts on this module.
+    implementation(platform("com.google.firebase:firebase-bom:33.6.0"))
+    implementation("com.google.firebase:firebase-auth")
 }
 
 // Flutter writes release APKs under <project>/build/app/outputs/flutter-apk/ (not android/app/build).

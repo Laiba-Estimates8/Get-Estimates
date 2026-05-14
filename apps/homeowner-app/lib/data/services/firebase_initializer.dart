@@ -68,15 +68,28 @@ class FirebaseInitializer {
       debugPrint('FirebaseFirestore.enableNetwork: $e');
     }
 
-    // Phone auth on Android needs Play Integrity / SHA linkage in release.
-    // Debug builds can skip app verification on emulators when explicitly allowed.
+    // Android phone auth: never set [appVerificationDisabledForTesting] to true for real numbers—
+    // that mode is for Firebase *test* phone numbers only. Using it with real SMS + reCAPTCHA
+    // commonly yields "reCAPTCHA token is missing" because verification is short-circuited.
+    // Keep [forceRecaptchaFlow] on so the browser / reCAPTCHA step runs and returns a token.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       try {
         await FirebaseAuth.instance.setSettings(
-          appVerificationDisabledForTesting: kDebugMode,
+          appVerificationDisabledForTesting: false,
+          forceRecaptchaFlow: true,
         );
       } catch (e, st) {
         debugPrint('FirebaseAuth.setSettings failed: $e');
+        debugPrintStack(stackTrace: st);
+      }
+    }
+
+    // iOS Phone Auth + reCAPTCHA Enterprise: preload native SDK (requires RecaptchaEnterprise pod).
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
+      try {
+        await FirebaseAuth.instance.initializeRecaptchaConfig();
+      } catch (e, st) {
+        debugPrint('FirebaseAuth.initializeRecaptchaConfig failed: $e');
         debugPrintStack(stackTrace: st);
       }
     }

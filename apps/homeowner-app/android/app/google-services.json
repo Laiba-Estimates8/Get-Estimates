@@ -12,7 +12,12 @@
           "package_name": "app.getestimates.fb"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "420021739984-5cofivn9g9u3pi03n9nf6jj963sh2vs8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBaxQyAxrcZSpvvB0m9o8Kt-EpeZa1rdgw"
@@ -20,7 +25,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "420021739984-5cofivn9g9u3pi03n9nf6jj963sh2vs8.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "420021739984-6s76s4shjog8o3c7qh9385vf2chfnevv.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "app.getestimates.hw"
+              }
+            }
+          ]
         }
       }
     },
@@ -31,7 +48,20 @@
           "package_name": "app.getestimates.hw"
         }
       },
-      "oauth_client": [],
+      "oauth_client": [
+        {
+          "client_id": "420021739984-nke1d1d310r2kacpc0gch7g4snqemfd1.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.getestimates.hw",
+            "certificate_hash": "e51b8640cc04cde8b70a2ad8646f1790d4ffe8e3"
+          }
+        },
+        {
+          "client_id": "420021739984-5cofivn9g9u3pi03n9nf6jj963sh2vs8.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
       "api_key": [
         {
           "current_key": "AIzaSyBaxQyAxrcZSpvvB0m9o8Kt-EpeZa1rdgw"
@@ -39,7 +69,19 @@
       ],
       "services": {
         "appinvite_service": {
-          "other_platform_oauth_client": []
+          "other_platform_oauth_client": [
+            {
+              "client_id": "420021739984-5cofivn9g9u3pi03n9nf6jj963sh2vs8.apps.googleusercontent.com",
+              "client_type": 3
+            },
+            {
+              "client_id": "420021739984-6s76s4shjog8o3c7qh9385vf2chfnevv.apps.googleusercontent.com",
+              "client_type": 2,
+              "ios_info": {
+                "bundle_id": "app.getestimates.hw"
+              }
+            }
+          ]
         }
       }
     }

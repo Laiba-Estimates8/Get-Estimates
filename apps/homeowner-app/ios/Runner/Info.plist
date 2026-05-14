@@ -36,9 +36,9 @@
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Photo library access is needed to upload room images for visualization.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>Your location helps tailor estimates and services while you use the app.</string>
+	<string>Get Estimates uses your location while you use the app—for example to power AR window measurement and to show nearby services relevant to your project.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
-	<string>Including libraries that reference location APIs can require this disclosure. We use location only when relevant to your request; any background use would be explained when that feature is enabled.</string>
+	<string>Some app features use Apple location services only while you are using Get Estimates. We do not track your location in the background.</string>
 	<key>NSUserNotificationsUsageDescription</key>
 	<string>Notifications help you stay updated on estimates and project activity.</string>
 	<key>UIApplicationSceneManifest</key>
@@ -83,5 +83,16 @@
 	<true/>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>CFBundleURLTypes</key>
+	<array>
+		<dict>
+			<key>CFBundleTypeRole</key>
+			<string>Editor</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>com.googleusercontent.apps.420021739984-6s76s4shjog8o3c7qh9385vf2chfnevv</string>
+			</array>
+		</dict>
+	</array>
 </dict>
 </plist>

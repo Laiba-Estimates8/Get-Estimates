@@ -53,6 +53,11 @@ target 'Runner' do
   # Static linkage aligns with FlutterFire + avoids duplicate Firebase Swift symbols.
   use_frameworks! :linkage => :static
 
+  # Phone Auth: Firebase Auth depends on RecaptchaInterop; linking RecaptchaEnterprise is required
+  # when SMS defence / reCAPTCHA Enterprise is enabled (otherwise iOS fails with SDK not linked).
+  # Matches RecaptchaInterop (~> 101.x) bundled with Firebase 12.x via firebase_core ios SDK version.
+  pod 'RecaptchaEnterprise', '18.9.0'
+
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
   target 'RunnerTests' do
     inherit! :search_paths
@@ -76,6 +81,18 @@ post_install do |installer|
 
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
+    # Geolocator: avoid linking "always" location permission APIs when background location is unused
+    # (reduces ITMS/SDK surface; see https://pub.dev/packages/geolocator — iOS BYPASS_PERMISSION_LOCATION_ALWAYS).
+    if target.name == 'geolocator_apple'
+      target.build_configurations.each do |config|
+        config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)']
+        defs = config.build_settings['GCC_PREPROCESSOR_DEFINITIONS']
+        defs = [defs] if defs.is_a?(String)
+        unless defs.any? { |d| d.to_s.include?('BYPASS_PERMISSION_LOCATION_ALWAYS') }
+          config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = defs + ['BYPASS_PERMISSION_LOCATION_ALWAYS=1']
+        end
+      end
+    end
     # Align all pods with `platform :ios` (15.0). Some defaults (e.g. 11.0) break SwiftJWT/BlueRSA
     # (CryptorRSA requires iOS 14.5+) and mixed targets confuse the Swift compiler.
     target.build_configurations.each do |config|
