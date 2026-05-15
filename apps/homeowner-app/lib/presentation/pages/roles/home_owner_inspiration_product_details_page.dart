@@ -10,6 +10,8 @@ import 'package:app/presentation/widgets/summary/home_owner_full_screen_image_ga
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_tile.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 
+import 'dart:math' as math;
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -394,14 +396,59 @@ class _HomeOwnerInspirationProductDetailsPageState
           );
         }
         final showActionSection = !w.hideActionButtons;
-        final stickySectionBottomOffset = showActionSection
-            ? data.homeOwnerShellNavOverlayHeight(context) + data.sy(8)
+
+        /// Clearance stacked above system home indicator — always reserve even when the
+        /// product action card is hidden, or the layout thinks the viewport is huge.
+        final stackedBottomInset =
+            data.homeOwnerShellNavOverlayHeight(context) + data.sy(8);
+
+        final stickyActionFloaterReserve = showActionSection
+            ? (kShowArInspirationApplyOnWallCta
+                  ? data.sy(170).clamp(150.0, 190.0)
+                  : data.sy(92).clamp(76.0, 108.0))
             : 0.0;
-        final stickySectionReservedHeight = showActionSection
-            ? data.sy(170).clamp(150.0, 190.0)
-            : 0.0;
+
         final gapBetweenContainers = data.sy(24);
-        final responsiveNavSpacer = data.height * 0.2;
+
+        /// When expanded, omit the tall placeholder spacer under the card so the
+        /// description fills toward the overlays instead of hollow gray space.
+        final responsiveNavSpacer = _isReadMoreExpanded
+            ? data.sy(8)
+            : data.height * 0.2;
+        final heroHeightForLayout = data.sy(380).clamp(320.0, 390.0);
+        final viewportBottomFence =
+            stackedBottomInset +
+            stickyActionFloaterReserve +
+            gapBetweenContainers +
+            (_isReadMoreExpanded ? data.sy(4) : 0.0);
+        final chromeAboveDesc = _chromeAboveDescription(
+          data,
+          showTagsBeforeDescription: w.displayTags.isNotEmpty,
+        );
+        final chromeBelowDesc =
+            data.sy(4) +
+            data.sy(22) +
+            data.sy(16); // gap, read-more line, card bottom inset
+        final descViewportTopOffset =
+            heroHeightForLayout + data.sy(16) + chromeAboveDesc;
+
+        /// Raw slack under tags before read-more footer inside the white card.
+        final rawExpandedDescViewport =
+            data.height -
+            descViewportTopOffset -
+            viewportBottomFence -
+            chromeBelowDesc;
+
+        /// Clamp by layout and by a design cap so prose scrolls inside a compact box,
+        /// not "open" into a near full-screen slab that looks like the card inflated.
+        const expandedDescHardCapDp = 200.0;
+        final expandedHardCapPx = data
+            .sy(expandedDescHardCapDp)
+            .clamp(136.0, 248.0);
+        final expandedDescViewportHeight = math.min(
+          math.max(120.0, rawExpandedDescViewport),
+          expandedHardCapPx,
+        );
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -410,15 +457,21 @@ class _HomeOwnerInspirationProductDetailsPageState
               physics: const NeverScrollableScrollPhysics(),
               padding: EdgeInsets.only(
                 bottom:
-                    stickySectionBottomOffset +
-                    stickySectionReservedHeight +
+                    stackedBottomInset +
+                    stickyActionFloaterReserve +
                     gapBetweenContainers +
                     responsiveNavSpacer,
               ),
               child: Column(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   _buildHero(context, data),
-                  _buildDetailsCard(context, data),
+                  _buildDetailsCard(
+                    context,
+                    data,
+                    expandedDescriptionViewportHeight:
+                        expandedDescViewportHeight,
+                  ),
                   SizedBox(height: responsiveNavSpacer),
                 ],
               ),
@@ -427,27 +480,20 @@ class _HomeOwnerInspirationProductDetailsPageState
               Positioned(
                 left: data.sx(8),
                 right: data.sx(8),
-                bottom: stickySectionBottomOffset,
+                bottom: stackedBottomInset,
                 child: Material(
                   color: Colors.transparent,
                   child: Container(
                     padding: EdgeInsets.symmetric(
                       horizontal: data.sx(12),
-                      vertical: data.sy(14),
+                      vertical: data.sy(10),
                     ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(data.sr(16)),
                       boxShadow: AppColors.summaryPrimaryCardShadow,
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _buildStoreSection(data),
-                        SizedBox(height: data.sy(12)),
-                        _buildActionButtons(context, data),
-                      ],
-                    ),
+                    child: _buildStickyActionStrip(context, data),
                   ),
                 ),
               ),
@@ -599,7 +645,27 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
-  Widget _buildDetailsCard(BuildContext context, ResponsivePageData data) {
+  double _chromeAboveDescription(
+    ResponsivePageData data, {
+    required bool showTagsBeforeDescription,
+  }) {
+    double chrome = data.sy(20); // Card top padding before title row.
+    chrome += math.max(
+      data.sp(20).clamp(16.0, 20.0) * 1.42,
+      data.sr(24),
+    ); // Title line vs favorite affordance height.
+    if (showTagsBeforeDescription) {
+      chrome += data.sy(8 + 26 + 6); // Spacing → single-row chip lane → slack.
+    }
+    chrome += data.sy(12); // Gap before description.
+    return chrome;
+  }
+
+  Widget _buildDetailsCard(
+    BuildContext context,
+    ResponsivePageData data, {
+    required double expandedDescriptionViewportHeight,
+  }) {
     return Container(
       width: double.infinity,
       margin: EdgeInsets.only(top: data.sy(16)),
@@ -615,6 +681,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
         children: [
           Row(
             children: [
@@ -663,7 +730,7 @@ class _HomeOwnerInspirationProductDetailsPageState
           ],
           SizedBox(height: data.sy(12)),
           Builder(
-            builder: (ctx) {
+            builder: (_) {
               final desc = w.description.trim();
               final hasDesc = desc.isNotEmpty;
               final textStyle = TextStyle(
@@ -674,10 +741,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                 height: 1.4,
                 fontWeight: FontWeight.w500,
               );
-              final expandedHeight = (MediaQuery.sizeOf(ctx).height * 0.34)
-                  .clamp(160.0, 320.0);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   if (!_isReadMoreExpanded)
                     Text(
@@ -688,13 +754,16 @@ class _HomeOwnerInspirationProductDetailsPageState
                     )
                   else
                     SizedBox(
-                      height: expandedHeight,
+                      height: expandedDescriptionViewportHeight,
                       width: double.infinity,
                       child: ScrollConfiguration(
                         behavior: const _HiddenScrollbarScrollBehavior(),
                         child: SingleChildScrollView(
                           physics: const BouncingScrollPhysics(),
-                          child: Text(hasDesc ? desc : 'No details', style: textStyle),
+                          child: Text(
+                            hasDesc ? desc : 'No details',
+                            style: textStyle,
+                          ),
                         ),
                       ),
                     ),
@@ -731,36 +800,6 @@ class _HomeOwnerInspirationProductDetailsPageState
   /// backup has the real green mark until a proper `Asset_1.png` export exists.
   static const _brandLogoPngAsset = 'assets/images/Asset_1_94px_backup.png';
 
-  Widget _buildStoreSection(ResponsivePageData data) {
-    return Row(
-      children: [
-        _buildBrandLogoInCircle(data),
-        SizedBox(width: data.sx(12)),
-        Expanded(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              Text(
-                'Get Estimates',
-                style: TextStyle(
-                  color: const Color(0xFF22141E),
-                  fontSize: data.sp(14).clamp(12.0, 14.0),
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              SizedBox(width: data.sx(6)),
-              Icon(
-                Icons.verified,
-                size: data.sr(20).clamp(18.0, 22.0),
-                color: AppColors.primaryGrStart,
-              ),
-            ],
-          ),
-        ),
-      ],
-    );
-  }
-
   /// Uses a PNG with real artwork; [Asset_1.svg] is a white rect only—SVG fallback
   /// is tinted green so something shows if the raster is missing.
   Widget _buildBrandLogoInCircle(ResponsivePageData data) {
@@ -793,6 +832,200 @@ class _HomeOwnerInspirationProductDetailsPageState
           ),
         ),
       ),
+    );
+  }
+
+  /// Launches the correct estimate / dimensions flow after "Select Design".
+  void _handleSelectDesignTap(BuildContext context) {
+    if (w.isCeilingsFlow) {
+      Navigator.of(context).pushNamed(
+        AppRouter.homeOwnerCeilingsDimensions,
+        arguments: {
+          'designId': w.designId,
+          'title': w.title,
+          'previewImageAsset': w.previewImageUrl ?? w.previewImageAsset,
+          if (w.previewImageAssets != null && w.previewImageAssets!.isNotEmpty)
+            'previewImageAssets': w.previewImageAssets,
+          'flowKind': 'ceilings',
+          'flowLabel': w.flowLabel,
+          if (w.ceilingRoomId != null && w.ceilingRoomId!.trim().isNotEmpty)
+            'ceilingRoomId': w.ceilingRoomId!.trim(),
+          if (w.productId != null && w.productId!.trim().isNotEmpty)
+            'productId': w.productId!.trim(),
+          if (_materialPricePerSqft != null)
+            'materialPricePerSqft': _materialPricePerSqft,
+        },
+      );
+      return;
+    }
+    if (w.isSafetyGrillsFlow || w.isMainGateFlow) {
+      Navigator.of(context).pushNamed(
+        AppRouter.homeOwnerSafetyGrillsDimensions,
+        arguments: {
+          'designId': w.designId,
+          'title': w.title,
+          'previewImageAsset': w.previewImageUrl ?? w.previewImageAsset,
+          if (w.previewImageAssets != null && w.previewImageAssets!.isNotEmpty)
+            'previewImageAssets': w.previewImageAssets,
+          'flowKind': w.isMainGateFlow ? 'mainGate' : 'safetyGrills',
+          'flowLabel': w.flowLabel,
+          if (w.railingsGrillsLine != null &&
+              w.railingsGrillsLine!.trim().isNotEmpty)
+            'railingsGrillsLine': w.railingsGrillsLine!.trim(),
+          if (w.productId != null && w.productId!.trim().isNotEmpty)
+            'productId': w.productId!.trim(),
+          if (_materialPricePerSqft != null)
+            'materialPricePerSqft': _materialPricePerSqft,
+          if (w.isMainGateFlow && _pillarUiLabelFromProduct != null)
+            'prefillPillarOption': _pillarUiLabelFromProduct,
+        },
+      );
+      return;
+    }
+    if (w.flowKind == 'aluminumPanel') {
+      Navigator.of(context).pushNamed(
+        AppRouter.homeOwnerAluminumPanelsSummary,
+        arguments: <String, dynamic>{
+          'designId': w.designId,
+          'title': w.title,
+          'previewImageAsset': w.previewImageAsset,
+          'previewImageUrl': w.previewImageUrl,
+          if (w.previewImageAssets != null && w.previewImageAssets!.isNotEmpty)
+            'previewImageAssets': w.previewImageAssets,
+          'flowLabel': w.flowLabel ?? 'Aluminum Panels',
+          'length': w.aluminumLengthText ?? '',
+          'height': w.aluminumHeightText ?? '',
+          'panelCount': w.aluminumPanelCount ?? 1,
+          'selectedPanelIndex': w.aluminumSelectedPanelIndex ?? 0,
+          'folderIconId': w.folderIconId,
+          'panelDrafts': [
+            for (final m in w.aluminumPanelDrafts) Map<String, dynamic>.from(m),
+          ],
+        },
+      );
+      return;
+    }
+    final userTitle = (w.homeownerEstimateName ?? '').trim();
+    Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerWindowEstimateSummary,
+      arguments: {
+        'designId': w.designId,
+        'title': userTitle.isNotEmpty ? userTitle : w.title,
+        'windowEstimates': _windowEstimatesWithInspirationSelection(),
+        'previewImageAsset':
+            (w.previewImageUrl != null && w.previewImageUrl!.trim().isNotEmpty)
+            ? w.previewImageUrl!.trim()
+            : w.previewImageAsset,
+        if (w.previewImageAssets != null && w.previewImageAssets!.isNotEmpty)
+          'previewImageAssets': w.previewImageAssets,
+        'materialType': w.materialType,
+        'selectedWindowIndex': w.selectedWindowIndexForGallery,
+        'folderIconId': w.folderIconId,
+      },
+    );
+  }
+
+  Widget _buildCompactSelectDesignButton(
+    BuildContext context,
+    ResponsivePageData data,
+  ) {
+    final radius = data.sr(10);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        borderRadius: BorderRadius.circular(radius),
+        onTap: () => _handleSelectDesignTap(context),
+        child: Ink(
+          padding: EdgeInsets.symmetric(
+            horizontal: data.sx(10),
+            vertical: data.sy(6),
+          ),
+          decoration: BoxDecoration(
+            gradient: AppColors.primaryGrGradient,
+            borderRadius: BorderRadius.circular(radius),
+          ),
+          child: Text(
+            'Select Design',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: data.sp(13).clamp(11.0, 13.0),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _estimatesHeadlineText(ResponsivePageData data) {
+    return Text(
+      'Get Estimates',
+      overflow: TextOverflow.ellipsis,
+      maxLines: 1,
+      style: TextStyle(
+        color: const Color(0xFF22141E),
+        fontSize: data.sp(14).clamp(12.0, 14.0),
+        fontWeight: FontWeight.w700,
+      ),
+    );
+  }
+
+  Widget _buildStickyActionStrip(
+    BuildContext context,
+    ResponsivePageData data,
+  ) {
+    Widget estimatesWithVerifiedBadge() => Row(
+      children: [
+        Flexible(child: _estimatesHeadlineText(data)),
+        SizedBox(width: data.sx(6)),
+        Icon(
+          Icons.verified,
+          size: data.sr(20).clamp(18.0, 22.0),
+          color: AppColors.primaryGrStart,
+        ),
+      ],
+    );
+
+    if (kShowArInspirationApplyOnWallCta) {
+      return Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
+            children: [
+              _buildBrandLogoInCircle(data),
+              SizedBox(width: data.sx(12)),
+              Expanded(child: estimatesWithVerifiedBadge()),
+            ],
+          ),
+          SizedBox(height: data.sy(10)),
+          _buildArDualActionRow(context, data),
+        ],
+      );
+    }
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        _buildBrandLogoInCircle(data),
+        SizedBox(width: data.sx(12)),
+        Expanded(
+          child: Row(
+            children: [
+              Flexible(child: _estimatesHeadlineText(data)),
+              SizedBox(width: data.sx(6)),
+              Icon(
+                Icons.verified,
+                size: data.sr(20).clamp(18.0, 22.0),
+                color: AppColors.primaryGrStart,
+              ),
+              const Spacer(),
+              _buildCompactSelectDesignButton(context, data),
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -893,147 +1126,50 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
-  Widget _buildActionButtons(BuildContext context, ResponsivePageData data) {
-    final selectDesignButton = Expanded(
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            if (w.isCeilingsFlow) {
-              Navigator.of(context).pushNamed(
-                AppRouter.homeOwnerCeilingsDimensions,
-                arguments: {
-                  'designId': w.designId,
-                  'title': w.title,
-                  'previewImageAsset': w.previewImageUrl ?? w.previewImageAsset,
-                  if (w.previewImageAssets != null &&
-                      w.previewImageAssets!.isNotEmpty)
-                    'previewImageAssets': w.previewImageAssets,
-                  'flowKind': 'ceilings',
-                  'flowLabel': w.flowLabel,
-                  if (w.ceilingRoomId != null &&
-                      w.ceilingRoomId!.trim().isNotEmpty)
-                    'ceilingRoomId': w.ceilingRoomId!.trim(),
-                  if (w.productId != null && w.productId!.trim().isNotEmpty)
-                    'productId': w.productId!.trim(),
-                  if (_materialPricePerSqft != null)
-                    'materialPricePerSqft': _materialPricePerSqft,
-                },
-              );
-              return;
-            }
-            if (w.isSafetyGrillsFlow || w.isMainGateFlow) {
-              Navigator.of(context).pushNamed(
-                AppRouter.homeOwnerSafetyGrillsDimensions,
-                arguments: {
-                  'designId': w.designId,
-                  'title': w.title,
-                  'previewImageAsset': w.previewImageUrl ?? w.previewImageAsset,
-                  if (w.previewImageAssets != null &&
-                      w.previewImageAssets!.isNotEmpty)
-                    'previewImageAssets': w.previewImageAssets,
-                  'flowKind': w.isMainGateFlow ? 'mainGate' : 'safetyGrills',
-                  'flowLabel': w.flowLabel,
-                  if (w.railingsGrillsLine != null &&
-                      w.railingsGrillsLine!.trim().isNotEmpty)
-                    'railingsGrillsLine': w.railingsGrillsLine!.trim(),
-                  if (w.productId != null && w.productId!.trim().isNotEmpty)
-                    'productId': w.productId!.trim(),
-                  if (_materialPricePerSqft != null)
-                    'materialPricePerSqft': _materialPricePerSqft,
-                  if (w.isMainGateFlow && _pillarUiLabelFromProduct != null)
-                    'prefillPillarOption': _pillarUiLabelFromProduct,
-                },
-              );
-              return;
-            }
-            if (w.flowKind == 'aluminumPanel') {
-              Navigator.of(context).pushNamed(
-                AppRouter.homeOwnerAluminumPanelsSummary,
-                arguments: <String, dynamic>{
-                  'designId': w.designId,
-                  'title': w.title,
-                  'previewImageAsset': w.previewImageAsset,
-                  'previewImageUrl': w.previewImageUrl,
-                  if (w.previewImageAssets != null &&
-                      w.previewImageAssets!.isNotEmpty)
-                    'previewImageAssets': w.previewImageAssets,
-                  'flowLabel': w.flowLabel ?? 'Aluminum Panels',
-                  'length': w.aluminumLengthText ?? '',
-                  'height': w.aluminumHeightText ?? '',
-                  'panelCount': w.aluminumPanelCount ?? 1,
-                  'selectedPanelIndex': w.aluminumSelectedPanelIndex ?? 0,
-                  'folderIconId': w.folderIconId,
-                  'panelDrafts': [
-                    for (final m in w.aluminumPanelDrafts)
-                      Map<String, dynamic>.from(m),
-                  ],
-                },
-              );
-              return;
-            }
-            final userTitle = (w.homeownerEstimateName ?? '').trim();
-            Navigator.of(context).pushNamed(
-              AppRouter.homeOwnerWindowEstimateSummary,
-              arguments: {
-                'designId': w.designId,
-                'title': userTitle.isNotEmpty ? userTitle : w.title,
-                'windowEstimates': _windowEstimatesWithInspirationSelection(),
-                'previewImageAsset':
-                    (w.previewImageUrl != null &&
-                        w.previewImageUrl!.trim().isNotEmpty)
-                    ? w.previewImageUrl!.trim()
-                    : w.previewImageAsset,
-                if (w.previewImageAssets != null &&
-                    w.previewImageAssets!.isNotEmpty)
-                  'previewImageAssets': w.previewImageAssets,
-                'materialType': w.materialType,
-                'selectedWindowIndex': w.selectedWindowIndexForGallery,
-                'folderIconId': w.folderIconId,
-              },
-            );
-          },
-          borderRadius: BorderRadius.circular(data.sr(12)),
-          child: Container(
-            height: data.sy(46).clamp(42.0, 46.0),
-            decoration: BoxDecoration(
-              gradient: AppColors.primaryGrGradient,
-              borderRadius: BorderRadius.circular(data.sr(12)),
-            ),
-            child: Center(
-              child: Text(
-                'Select Design',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: data.sp(14).clamp(12.0, 14.0),
-                  fontWeight: FontWeight.w600,
+  /// Full-width paired CTAs used only when AR "Apply On Wall" is enabled.
+  Widget _buildArDualActionRow(BuildContext context, ResponsivePageData data) {
+    final radius = data.sr(12);
+    final buttonHeight = data.sy(46).clamp(42.0, 46.0);
+    return Row(
+      children: [
+        Expanded(
+          child: Material(
+            color: Colors.transparent,
+            child: InkWell(
+              onTap: () => _handleSelectDesignTap(context),
+              borderRadius: BorderRadius.circular(radius),
+              child: Container(
+                height: buttonHeight,
+                decoration: BoxDecoration(
+                  gradient: AppColors.primaryGrGradient,
+                  borderRadius: BorderRadius.circular(radius),
+                ),
+                child: Center(
+                  child: Text(
+                    'Select Design',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ),
               ),
             ),
           ),
         ),
-      ),
-    );
-
-    if (!kShowArInspirationApplyOnWallCta) {
-      return Row(children: [selectDesignButton]);
-    }
-
-    return Row(
-      children: [
-        selectDesignButton,
         SizedBox(width: data.sx(16)),
         Expanded(
           child: Material(
             color: Colors.transparent,
             child: InkWell(
               onTap: () => _showComingSoon(context, data),
-              borderRadius: BorderRadius.circular(data.sr(12)),
+              borderRadius: BorderRadius.circular(radius),
               child: Container(
-                height: data.sy(46).clamp(42.0, 46.0),
+                height: buttonHeight,
                 decoration: BoxDecoration(
                   gradient: AppColors.primaryGrGradient,
-                  borderRadius: BorderRadius.circular(data.sr(12)),
+                  borderRadius: BorderRadius.circular(radius),
                 ),
                 child: Row(
                   mainAxisAlignment: MainAxisAlignment.center,
