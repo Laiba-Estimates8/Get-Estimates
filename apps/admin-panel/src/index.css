@@ -641,6 +641,31 @@
     @apply text-sm font-medium text-[var(--admin-text)];
   }
 
+  /* Main Gate: stacked pillar labels + PKR/sq ft inputs */
+  .main-gate-pillar-group {
+    @apply flex flex-col gap-2;
+  }
+
+  .main-gate-pillar-row {
+    @apply flex w-full min-w-0 flex-wrap items-center gap-2 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-deep)] px-3 py-2.5 sm:flex-nowrap sm:gap-3;
+  }
+
+  .main-gate-pillar-heading {
+    @apply min-w-[8.5rem] shrink-0 text-sm font-semibold text-[var(--admin-text)] sm:min-w-[9.5rem];
+  }
+
+  .main-gate-pillar-dash {
+    @apply hidden text-[var(--admin-text-muted)] sm:inline;
+  }
+
+  .main-gate-pillar-price {
+    @apply min-w-0 flex-1 sm:max-w-[9rem];
+  }
+
+  .main-gate-pillar-suffix {
+    @apply shrink-0 whitespace-nowrap;
+  }
+
   .chip-row {
     @apply flex flex-wrap items-center gap-2;
   }
@@ -728,6 +753,166 @@
 
   .photo-thumbs .thumb.active {
     @apply ring-2 ring-[var(--admin-accent)] ring-offset-2;
+  }
+
+  .photo-drop-zone {
+    @apply outline-none;
+  }
+
+  .photo-drop-zone--drag {
+    @apply border-[rgba(63,127,98,0.55)] bg-[rgba(63,127,98,0.1)] ring-2 ring-[rgba(63,127,98,0.35)] ring-offset-1;
+  }
+
+  .photo-drop-zone .photo-plus-inner {
+    @apply flex flex-col items-center justify-center text-center;
+  }
+
+  .photo-thumbs--product {
+    @apply items-stretch;
+  }
+
+  .photo-thumb-slot {
+    @apply relative flex w-20 flex-col gap-1;
+  }
+
+  .photo-thumb-slot .thumb {
+    @apply relative h-20 w-full;
+  }
+
+  .photo-thumb-remove {
+    @apply absolute -right-1 -top-1 z-[2] flex h-6 min-h-6 w-6 min-w-6 cursor-pointer items-center justify-center rounded-full border border-[var(--admin-border)] bg-white text-base font-bold leading-none text-[var(--admin-text)] shadow-sm transition hover:border-red-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .photo-thumb-pos-label {
+    @apply absolute left-0 top-0 z-[2] min-w-0;
+  }
+
+  .photo-thumb-pos-select {
+    @apply max-w-[3.25rem] cursor-pointer rounded border border-[var(--admin-border)] bg-white/95 px-0.5 py-0 text-[10px] font-medium text-[var(--admin-text)] shadow-sm outline-none ring-0 focus:border-[rgba(63,127,98,0.5)] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
+  .photo-thumb-cover-badge {
+    @apply pointer-events-none absolute bottom-1 left-1 z-[1] rounded bg-[rgba(0,0,0,0.55)] px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white;
+  }
+
+  .photo-drop-zone--uploading {
+    pointer-events: none;
+    opacity: 0.6;
+  }
+
+  /* Per-image upload progress (inside .thumb) */
+  .upload-progress-bar-wrap {
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    right: 0;
+    background: rgba(0, 0, 0, 0.45);
+    border-radius: 0 0 8px 8px;
+    padding: 4px 6px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    z-index: 3;
+  }
+
+  .upload-progress-bar-fill {
+    height: 4px;
+    background: #4ade80;
+    border-radius: 999px;
+    transition: width 0.2s ease;
+    flex: 1;
+    min-width: 0;
+  }
+
+  .upload-progress-label {
+    font-size: 10px;
+    color: #fff;
+    min-width: 28px;
+    text-align: right;
+  }
+
+  .upload-progress-done {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background: rgba(0, 0, 0, 0.35);
+    color: #4ade80;
+    font-size: 1.5rem;
+    font-weight: bold;
+    z-index: 3;
+    border-radius: inherit;
+    pointer-events: none;
+  }
+
+  .upload-error-overlay {
+    position: absolute;
+    inset: 0;
+    background: rgba(220, 38, 38, 0.75);
+    border-radius: 8px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    z-index: 4;
+    pointer-events: none;
+    text-align: center;
+    padding: 4px;
+  }
+
+  .upload-error-icon {
+    font-size: 20px;
+    color: #fff;
+    line-height: 1;
+  }
+
+  .upload-error-text {
+    font-size: 11px;
+    color: #fff;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+  }
+
+  /* Overall upload progress — span full row when wrapping */
+  .overall-progress-span {
+    flex-basis: 100%;
+    width: 100%;
+    min-width: 100%;
+  }
+
+  .overall-progress-wrap {
+    margin-bottom: 12px;
+  }
+
+  .overall-progress-header {
+    display: flex;
+    justify-content: space-between;
+    font-size: 13px;
+    color: #555;
+    margin-bottom: 4px;
+  }
+
+  .overall-progress-track {
+    width: 100%;
+    height: 6px;
+    background: #e5e7eb;
+    border-radius: 999px;
+    overflow: hidden;
+  }
+
+  .overall-progress-fill {
+    height: 100%;
+    background: #4ade80;
+    border-radius: 999px;
+    transition: width 0.25s ease;
+  }
+
+  /* Product submit (optional utility with btn-accent) */
+  .btn-upload--disabled {
+    opacity: 0.7;
+    pointer-events: none;
   }
 
   .price-input-wrap {

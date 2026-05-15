@@ -1,8 +1,94 @@
+import 'dart:developer' as developer;
+
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
+
+/// Logs the exact string passed into [FirebaseAuth.verifyPhoneNumber] (diagnostics).
+/// Valid E.164: `+[country][subscriber]` with digits only after `+` (e.g. +923001234567).
+void logVerifyPhoneNumberRequest(String phase, String phoneNumber) {
+  final trimmed = phoneNumber.trim();
+  final plausibleE164 = RegExp(r'^\+\d{8,15}$').hasMatch(trimmed);
+  // App UI collects PK mobiles as ten national digits without leading 0 → +923XXXXXXXXX.
+  final pakistanUiPattern = RegExp(r'^\+923\d{9}$').hasMatch(trimmed);
+  debugPrint(
+    '[PhoneAuth] verifyPhoneNumber request [$phase]: '
+    'phoneNumber="$trimmed" charLen=${trimmed.length} '
+    'e164ShapeOk=$plausibleE164 pkUiTenDigitPattern=$pakistanUiPattern',
+  );
+}
+
+/// Writes full [FirebaseAuthException] details for Xcode / adb / DevTools consoles.
+/// Call from every Phone Auth failure path ([verifyPhoneNumber] or credential/sign-in).
+void logPhoneAuthException(
+  String phase,
+  FirebaseAuthException e, {
+  StackTrace? stackTrace,
+}) {
+  final buf = StringBuffer()
+    ..writeln('[PhoneAuth][$phase] FirebaseAuthException')
+    ..writeln('  plugin: ${e.plugin}')
+    ..writeln('  code: ${e.code}')
+    ..writeln('  message: ${e.message}')
+    ..writeln('  email: ${e.email}')
+    ..writeln('  phoneNumber: ${e.phoneNumber}')
+    ..writeln('  tenantId: ${e.tenantId}')
+    ..writeln('  toString: $e');
+
+  debugPrint(buf.toString());
+
+  developer.log(
+    buf.toString().trimRight(),
+    name: 'PhoneAuth',
+    error: e,
+    stackTrace: stackTrace ?? StackTrace.current,
+  );
+
+  debugPrintStack(
+    label: '[PhoneAuth][$phase]',
+    stackTrace: stackTrace ?? StackTrace.current,
+    maxFrames: 25,
+  );
+}
 
 /// User-facing copy for Firebase phone verification failures.
 String friendlyPhoneAuthVerificationMessage(FirebaseAuthException e) {
   return friendlyPhoneAuthMessage(e.code, e.message);
+}
+
+bool _looksLikeFirebaseGenericInternalFailure(String m) {
+  final x = m.toLowerCase();
+  return x.contains('an internal error has occurred') ||
+      x.contains('print and inspect') ||
+      x.contains('inspect the error details');
+}
+
+bool _messageImpliesBlockingFunction(String m) {
+  final x = m.toLowerCase();
+  return x.contains('blocking_function') ||
+      x.contains('blocking function') ||
+      x.contains('cloud function returned an error');
+}
+
+/// After entering the OTP: keep tight codes mapped; funnel the rest through [friendlyPhoneAuthMessage].
+String friendlyPhoneOtpSubmitMessage(FirebaseAuthException e) {
+  switch (e.code) {
+    case 'invalid-verification-code':
+      return 'Incorrect code. Please check and try again.';
+    case 'session-expired':
+      return 'The OTP has expired. Please resend.';
+    case 'invalid-verification-id':
+      return 'Session expired. Please go back and resend.';
+    case 'too-many-requests':
+      return 'Too many attempts. Please try again later.';
+    case 'no-current-user':
+      return 'Session expired. Go back and sign in with Google or Apple again.';
+    case 'credential-already-in-use':
+      return 'This number is already on another account. Sign in with that account or use a different number.';
+    case 'provider-already-linked':
+      return 'This phone is already linked. Continue to the app or sign in again.';
+    default:
+      return friendlyPhoneAuthMessage(e.code, e.message);
+  }
 }
 
 String friendlyPhoneAuthMessage(String code, String? message) {
@@ -14,9 +100,30 @@ String friendlyPhoneAuthMessage(String code, String? message) {
     return 'Phone verification could not confirm this app with Google. '
         'Your developer must add the SHA-256 fingerprint for this build '
         '(Firebase Console → Project settings → Your Android app), use the '
-        'Play App Signing certificate for release builds, then refresh '
-        'google-services.json. If you are testing, use a debug build or a '
-        'device with Google Play services.';
+        'Play App Signing certificate for Play installs, then refresh '
+        'google-services.json. If you are testing: use flutter run '
+        '(debug), or an emulator with the Google Play system image—not a '
+        'plain "Google APIs" AVD.';
+  }
+
+  if (m.contains('recaptcha sdk is not linked') ||
+      code == 'recaptcha-sdk-not-linked') {
+    return 'Phone sign-in needs the reCAPTCHA configuration for this device. '
+        'Try updating the app, or reinstall from the latest build. If the problem continues, contact support.';
+  }
+
+  if (_messageImpliesBlockingFunction(message ?? '')) {
+    return 'This sign-in was blocked by server security rules '
+        '(for example Firebase Auth Blocking Functions). '
+        'Contact support if you believe this is a mistake.';
+  }
+
+  if (code == 'internal-error' || _looksLikeFirebaseGenericInternalFailure(message ?? '')) {
+    return 'Phone verification failed due to a sign-in server error '
+        '(sometimes reCAPTCHA, network, or a temporary Firebase outage). '
+        'Try again in a minute, switch Wi‑Fi/mobile data, update the app, '
+        'and ensure SMS sign-in stays enabled for this app in Firebase. '
+        '${kDebugMode ? 'Developer: see console logs tagged PhoneAuth.' : ''}'.trim();
   }
 
   switch (code) {
@@ -42,7 +149,14 @@ String friendlyPhoneAuthMessage(String code, String? message) {
     case 'user-disabled':
       return 'This account has been disabled.';
     default:
+      if ((message ?? '').isNotEmpty &&
+          !_looksLikeFirebaseGenericInternalFailure(message!)) {
+        final detail = message;
+        final short = detail.length > 280 ? '${detail.substring(0, 277)}…' : detail;
+        return 'Something went wrong: $short';
+      }
       final detail = message != null && message.isNotEmpty ? message : code;
-      return 'Error: $detail';
+      return 'Something went wrong with phone sign-in (${code}). '
+          'Try again shortly or contact support.${kDebugMode ? ' Detail: $detail' : ''}';
   }
 }

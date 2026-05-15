@@ -749,6 +749,18 @@ class _HomeOwnerInspirationGalleryPageState
     return (categoryId: categoryId, subCategoryId: subCategoryId, tags: tags);
   }
 
+  List<String> _productDocumentGalleryUris(Map<String, dynamic> data) {
+    final urls = _readStringList(data['imageUrls']);
+    final codes = _readStringList(data['imageCodes']);
+    final nested = _readImageUrisFromImagesField(data['images']);
+    final primary = resolveFirestoreImageUri(data)?.trim() ?? '';
+    return _mergeGalleryImageUrls(primary, <String>[
+      ...urls,
+      ...codes,
+      ...nested,
+    ]);
+  }
+
   Future<void> _loadGalleryItems() async {
     try {
       setState(() {
@@ -758,7 +770,7 @@ class _HomeOwnerInspirationGalleryPageState
 
       final galleryDocs = await fetchActiveInspirationGalleryDocuments();
 
-      final mapped = galleryDocs
+      final rawMapped = galleryDocs
           .map((doc) {
             final data = doc.data();
             final targetApps = _readStringList(data['targetApps']);
@@ -772,15 +784,14 @@ class _HomeOwnerInspirationGalleryPageState
             final imageUrl = resolveFirestoreImageUri(data) ?? '';
             final extraImageUrls = _readStringList(data['imageUrls']);
             final extraImageCodes = _readStringList(data['imageCodes']);
-            final extraFromNested = _readImageUrisFromImagesField(data['images']);
-            final galleryImageUrls = _mergeGalleryImageUrls(
-              imageUrl,
-              <String>[
-                ...extraImageUrls,
-                ...extraImageCodes,
-                ...extraFromNested,
-              ],
+            final extraFromNested = _readImageUrisFromImagesField(
+              data['images'],
             );
+            final galleryImageUrls = _mergeGalleryImageUrls(imageUrl, <String>[
+              ...extraImageUrls,
+              ...extraImageCodes,
+              ...extraFromNested,
+            ]);
             final allTags = _collectAllTags(data);
             final description = (data['description'] ?? '').toString().trim();
             final rawTags = _readStringList(data['tags']);
@@ -805,6 +816,57 @@ class _HomeOwnerInspirationGalleryPageState
           })
           .whereType<_GalleryItemData>()
           .toList();
+
+      final linkedProductIds = rawMapped
+          .map((e) => e.productId.trim())
+          .where((s) => s.isNotEmpty)
+          .toSet();
+      final productGalleryById = <String, List<String>>{};
+      if (linkedProductIds.isNotEmpty) {
+        await Future.wait(
+          linkedProductIds.map((pid) async {
+            try {
+              final snap = await FirebaseFirestore.instance
+                  .collection('products')
+                  .doc(pid)
+                  .get();
+              final d = snap.data();
+              if (d == null) return;
+              productGalleryById[pid] = _productDocumentGalleryUris(d);
+            } catch (_) {
+              /* ignore */
+            }
+          }),
+        );
+      }
+
+      final mapped = rawMapped.map((item) {
+        final pid = item.productId.trim();
+        final fromProduct = pid.isEmpty ? null : productGalleryById[pid];
+        if (fromProduct == null || fromProduct.isEmpty) {
+          return item;
+        }
+        final merged = _mergeGalleryImageUrls(item.imageUrl ?? '', <String>[
+          ...item.galleryImageUrls,
+          ...fromProduct,
+        ]);
+        return _GalleryItemData(
+          id: item.id,
+          title: item.title,
+          height: item.height,
+          tag: item.tag,
+          allTags: item.allTags,
+          displayTags: item.displayTags,
+          description: item.description,
+          category: item.category,
+          categoryId: item.categoryId,
+          subCategory: item.subCategory,
+          subCategoryId: item.subCategoryId,
+          imageUrl: item.imageUrl,
+          galleryImageUrls: merged,
+          productId: item.productId,
+        );
+      }).toList();
 
       final isSpaceDesigner = _routeFlowKind == 'spaceDesigner';
       final isExteriorPlot = _routeFlowKind == 'exteriorPlot';

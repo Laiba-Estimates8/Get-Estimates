@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:app/core/services/notification_service.dart';
 import 'package:app/firebase_options.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
@@ -84,13 +86,33 @@ class FirebaseInitializer {
       }
     }
 
-    // iOS Phone Auth + reCAPTCHA Enterprise: preload native SDK (requires RecaptchaEnterprise pod).
+    // iOS Phone Auth: STEP 1 diagnostics — if this fails, Phone Auth often returns "internal error".
+    // See Xcode console for success vs FAILED before the user reaches the phone screen.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       try {
         await FirebaseAuth.instance.initializeRecaptchaConfig();
+        debugPrint(
+          '[FirebaseInitializer] iOS initializeRecaptchaConfig completed successfully.',
+        );
       } catch (e, st) {
-        debugPrint('FirebaseAuth.initializeRecaptchaConfig failed: $e');
+        debugPrint(
+          '[FirebaseInitializer] iOS initializeRecaptchaConfig FAILED: $e',
+        );
+        developer.log(
+          'initializeRecaptchaConfig failed',
+          name: 'FirebaseInitializer',
+          error: e,
+          stackTrace: st,
+        );
         debugPrintStack(stackTrace: st);
+        if (!kDebugMode) {
+          await FirebaseCrashlytics.instance.recordError(
+            e,
+            st,
+            fatal: false,
+            reason: 'FirebaseAuth.initializeRecaptchaConfig failed (iOS)',
+          );
+        }
       }
     }
 

@@ -22,8 +22,20 @@ import { deleteObject, getDownloadURL, ref, uploadBytes, uploadBytesResumable } 
 import { deleteApp, initializeApp } from "firebase/app";
 import { createUserWithEmailAndPassword, getAuth, signOut } from "firebase/auth";
 import { auth, db, storage, resolvedFirebaseConfig } from "./config";
-import { compressProductImageForStorage } from "../utils/categoryImageUpload.js";
+import { prepareProductImageFileForUpload } from "../utils/categoryImageUpload.js";
 import { computeWindowsBudgetPkrFromBidData } from "./windowBidBudget.js";
+
+/** Enable with `VITE_DEBUG_UPLOAD=true` or in development builds (`import.meta.env.DEV`). */
+const UPLOAD_DEBUG_ENABLED =
+  (typeof import.meta !== "undefined" && Boolean(import.meta.env?.DEV)) ||
+  (typeof import.meta !== "undefined" &&
+    String(import.meta.env?.VITE_DEBUG_UPLOAD ?? "").toLowerCase() === "true");
+
+function uploadDebug(...args) {
+  if (!UPLOAD_DEBUG_ENABLED) return;
+  // eslint-disable-next-line no-console
+  console.warn("[UPLOAD_DEBUG]", ...args);
+}
 
 const APP_CONFIG_COLLECTION = "app_config";
 const TAXONOMY_DOCS = {
@@ -206,6 +218,7 @@ function normalizePakPhone(raw) {
   if (digits.length === 10) return `+92${digits}`;
   return raw;
 }
+
 
 async function uploadFabricatorLicense({ file, fabricatorId }) {
   if (!file) throw new Error("Missing license file.");
@@ -523,6 +536,18 @@ function slugifyId(input) {
     .slice(0, 42);
 }
 
+/**
+ * Loads a File/Blob into memory so Storage resumable tasks see a stable size (some browsers leave
+ * `snapshot.totalBytes` at 0 for raw File handles, which keeps UI progress at 0%).
+ */
+async function blobToUint8ArrayForStorage(blob) {
+  if (blob instanceof Uint8Array) return blob;
+  if (blob instanceof ArrayBuffer) return new Uint8Array(blob);
+  if (!(blob instanceof Blob)) return blob;
+  const ab = await blob.arrayBuffer();
+  return new Uint8Array(ab);
+}
+
 /** File extension for product/gallery Storage paths from name or compressed blob MIME. */
 function storageExtensionForImage(file, blob) {
   const name = String(file?.name ?? "").toLowerCase();
@@ -533,6 +558,26 @@ function storageExtensionForImage(file, blob) {
   if (t.includes("webp")) return ".webp";
   if (t.includes("gif")) return ".gif";
   return ".jpg";
+}
+
+/** True when Storage upload was cancelled/aborted (suppress user-facing toasts). */
+export function isStorageOrAbortCancelledError(err) {
+  if (typeof err === "string") {
+    const msg = err;
+    return (
+      msg === "AbortError" || /canceled|cancelled|aborted|upload aborted/i.test(String(msg ?? ""))
+    );
+  }
+  if (err == null || typeof err !== "object") return false;
+  const name = String(err.name ?? "");
+  const code = String(err.code ?? "");
+  const msg = String(err.message ?? "");
+  return (
+    name === "AbortError" ||
+    msg === "AbortError" ||
+    code === "storage/canceled" ||
+    /canceled|cancelled|aborted|upload aborted/i.test(msg)
+  );
 }
 
 function withTimeout(promise, timeoutMs, message) {
@@ -549,30 +594,248 @@ function withTimeout(promise, timeoutMs, message) {
   ]);
 }
 
-async function uploadFileToStorage({ file, path, timeoutMs = 120000, contentType }) {
-  // If auth session is missing/expired, Storage SDK may hang on some browsers.
+/**
+ * Blob metadata aligned with Firebase Storage web uploads: MIME type + CDN cache headers on the object.
+ *
+ * @see https://firebase.google.com/docs/storage/web/upload-files
+ * @param {string | undefined | null} contentType
+ */
+function buildStorageObjectMetadata(contentType) {
+  const mime = String(contentType ?? "").trim() || "application/octet-stream";
+  return {
+    contentType: mime,
+    /** Long cache is safe for versioned paths (new object per upload). */
+    cacheControl: "public, max-age=31536000, immutable",
+  };
+}
+
+/** Admin caps product photos at 2 MiB; single-request uploads are faster than resumable for this size range. */
+const PRODUCT_IMAGE_SIMPLE_UPLOAD_MAX_BYTES = Math.ceil(2.35 * 1024 * 1024);
+
+/**
+ * Firebase Storage resumable upload with 0–100 progress and a wall-clock timeout (cancel on expiry).
+ *
+ * Uses `uploadBytesResumable` (chunked) so timeouts call `uploadTask.cancel()` and progress updates are reliable.
+ */
+function uploadBytesResumableWithProgress(
+  storageRef,
+  data,
+  { contentType, timeoutMs, onProgress, signal, debugStoragePath = "" },
+) {
+  const byteLengthHint =
+    data && typeof data === "object" && typeof data.byteLength === "number" ? data.byteLength : 0;
+  const pathLabel = String(debugStoragePath || (storageRef.fullPath ?? ""));
+  uploadDebug("resumable start", { path: pathLabel, bytes: byteLengthHint });
+
+  const uploadTask = uploadBytesResumable(storageRef, data, buildStorageObjectMetadata(contentType));
+
+  /** Avoid logging every snapshot (can be noisy during dev uploads). */
+  let lastPctLogged = -1;
+
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finalizeReject = (err) => {
+      if (settled) return;
+      settled = true;
+      reject(err);
+    };
+    const finalizeResolve = (val) => {
+      if (settled) return;
+      settled = true;
+      resolve(val);
+    };
+
+    const ms = Number(timeoutMs);
+    const useTimer = Number.isFinite(ms) && ms > 0;
+    const timer = useTimer
+      ? setTimeout(() => {
+          uploadDebug("timeout fired — canceling resumable task", { path: pathLabel, timeoutMs: ms });
+          try {
+            uploadTask.cancel();
+          } catch {
+            // ignore
+          }
+          const err = new Error(
+            "STORAGE_UPLOAD_TIMEOUT: File transfer took too long and was canceled. Try again on a stable connection.",
+          );
+          err.code = "STORAGE_UPLOAD_TIMEOUT";
+          finalizeReject(err);
+        }, ms)
+      : null;
+
+    const clearTimerSafe = () => {
+      if (timer) clearTimeout(timer);
+    };
+
+    const onAbortSignal = () => {
+      uploadDebug("AbortSignal — canceling resumable task", { path: pathLabel });
+      try {
+        uploadTask.cancel();
+      } catch {
+        // ignore
+      }
+      clearTimerSafe();
+      finalizeReject(new DOMException("Upload aborted.", "AbortError"));
+    };
+
+    if (signal) {
+      if (signal.aborted) {
+        queueMicrotask(() => {
+          clearTimerSafe();
+          finalizeReject(new DOMException("Upload aborted.", "AbortError"));
+        });
+        return;
+      }
+      signal.addEventListener("abort", onAbortSignal, { once: true });
+    }
+
+    uploadTask.on(
+      "state_changed",
+      (snapshot) => {
+        const done = snapshot.bytesTransferred || 0;
+        const snapTotal = snapshot.totalBytes || 0;
+        const denom = Math.max(snapTotal, byteLengthHint, 1);
+        const pct = Math.min(100, Math.round((done / denom) * 100));
+        if (lastPctLogged < 0 || pct >= 98 || pct - lastPctLogged >= 22) {
+          uploadDebug("state_changed", {
+            path: pathLabel,
+            state: snapshot.state,
+            bytesTransferred: done,
+            totalBytesSnap: snapTotal,
+            pct,
+          });
+          lastPctLogged = pct;
+        }
+        onProgress?.(pct);
+      },
+      (error) => {
+        if (signal) signal.removeEventListener("abort", onAbortSignal);
+        clearTimerSafe();
+        uploadDebug("resumable error", { path: pathLabel, error });
+        if (isStorageOrAbortCancelledError(error)) {
+          finalizeReject(new DOMException("Upload aborted.", "AbortError"));
+          return;
+        }
+        finalizeReject(error);
+      },
+      async () => {
+        if (signal) signal.removeEventListener("abort", onAbortSignal);
+        clearTimerSafe();
+        try {
+          uploadDebug("bytes upload complete — getDownloadURL", { path: pathLabel });
+          const url = await withTimeout(
+            getDownloadURL(uploadTask.snapshot.ref),
+            90000,
+            "DOWNLOAD_URL_TIMEOUT: Could not retrieve the public URL for this file (timed out).",
+          );
+          uploadDebug("getDownloadURL ok", { path: pathLabel, urlTail: url?.slice?.(-48) });
+          finalizeResolve(url);
+        } catch (err) {
+          uploadDebug("getDownloadURL failed", { path: pathLabel, err });
+          finalizeReject(err);
+        }
+      },
+    );
+  });
+}
+
+async function uploadFileToStorage({
+  file,
+  path,
+  timeoutMs = 300000,
+  contentType,
+  onProgress,
+  signal,
+  preferSimpleUploadIfSmall = false,
+}) {
   if (!auth?.currentUser) {
-    throw new Error("You are signed out. Please sign in again and retry upload.");
+    uploadDebug("blocked: no auth.currentUser");
+    const err = new Error("SIGN_IN_REQUIRED: You are signed out. Please sign in again and retry upload.");
+    err.code = "SIGN_IN_REQUIRED";
+    throw err;
   }
+
   const storageRef = ref(storage, path);
   const mime =
     contentType ||
     (file && typeof file === "object" && "type" in file && file.type) ||
     "application/octet-stream";
-  // Basic upload only (more reliable on restricted networks/proxies).
-  // Note: this intentionally avoids resumable upload which can hang on some setups.
-  const snapshot = await withTimeout(
-    uploadBytes(storageRef, file, { contentType: mime }),
+
+  uploadDebug("uploadFileToStorage start", {
+    path,
     timeoutMs,
-    "Upload timed out. Please try again (or upload smaller images).",
-  );
+    mime,
+    hasSignal: Boolean(signal),
+    hasOnProgress: typeof onProgress === "function",
+    preferSimpleUploadIfSmall,
+    uidTail: auth.currentUser.uid?.slice?.(-8),
+  });
 
-  const url = await withTimeout(
-    getDownloadURL(snapshot.ref),
-    30000,
-    "Failed to fetch uploaded image URL (timed out).",
-  );
+  let emitted = -1;
+  function emitSynth(pct) {
+    const p = Math.min(100, Math.max(0, Math.round(Number(pct) || 0)));
+    emitted = Math.max(emitted, p);
+    onProgress?.(emitted);
+  }
 
+  emitSynth(2);
+
+  /** Uint8Array avoids unreliable `totalBytes` / progress reporting for raw File handles. */
+  const body =
+    file instanceof Blob
+      ? await blobToUint8ArrayForStorage(file)
+      : file;
+
+  const byteLen =
+    body && typeof body === "object" && typeof body.byteLength === "number" ? body.byteLength : 0;
+  uploadDebug("preprocess done (blob → bytes)", { path, bytes: byteLen });
+  emitSynth(5);
+
+  const metadata = buildStorageObjectMetadata(mime);
+  const useSimple =
+    preferSimpleUploadIfSmall &&
+    byteLen > 0 &&
+    byteLen <= PRODUCT_IMAGE_SIMPLE_UPLOAD_MAX_BYTES;
+
+  if (useSimple) {
+    if (signal?.aborted) {
+      throw new DOMException("Upload aborted.", "AbortError");
+    }
+    uploadDebug("simple upload (single request)", { path, bytes: byteLen });
+    emitSynth(12);
+    const snapshot = await withTimeout(
+      uploadBytes(storageRef, body, metadata),
+      timeoutMs,
+      "STORAGE_UPLOAD_TIMEOUT: File transfer took too long and was canceled. Try again on a stable connection.",
+    );
+    emitSynth(90);
+    const url = await withTimeout(
+      getDownloadURL(snapshot.ref),
+      90000,
+      "DOWNLOAD_URL_TIMEOUT: Could not retrieve the public URL for this file (timed out).",
+    );
+    emitSynth(100);
+    uploadDebug("uploadFileToStorage finished", { path, mode: "simple" });
+    return { url, storagePath: path };
+  }
+
+  const url = await uploadBytesResumableWithProgress(storageRef, body, {
+    contentType: mime,
+    timeoutMs,
+    signal,
+    debugStoragePath: path,
+    onProgress: (firebasePctRaw) => {
+      const firebasePct = Math.min(100, Math.max(0, Math.round(Number(firebasePctRaw) || 0)));
+      /** Map Firebase 0–100 into 6–100 so bar never freezes at 5% after preprocess. */
+      const merged =
+        firebasePct <= 0 ? emitted : Math.min(100, 6 + Math.round((firebasePct / 100) * 94));
+      emitted = Math.max(emitted, merged);
+      onProgress?.(emitted);
+    },
+  });
+
+  emitSynth(100);
+  uploadDebug("uploadFileToStorage finished", { path, mode: "resumable" });
   return { url, storagePath: path };
 }
 
@@ -951,14 +1214,14 @@ export async function uploadGalleryImage(file, metadata = {}) {
   if (!(file instanceof File)) throw new Error("Please choose an image file.");
   const galleryRef = doc(collection(db, "inspiration_gallery"));
   const newId = galleryRef.id;
-  const compressed = await compressProductImageForStorage(file);
-  const ext = storageExtensionForImage(file, compressed);
+  const imageFile = prepareProductImageFileForUpload(file);
+  const ext = storageExtensionForImage(file, imageFile);
   const path = `inspiration_gallery/${newId}/0_hero${ext}`;
   const { url, storagePath } = await uploadFileToStorage({
-    file: compressed,
+    file: imageFile,
     path,
     timeoutMs: 120000,
-    contentType: compressed.type || file.type || "image/jpeg",
+    contentType: imageFile.type || file.type || "image/jpeg",
   });
 
   const payload = {
@@ -986,6 +1249,28 @@ export async function uploadGalleryImage(file, metadata = {}) {
 const INSPIRATION_GALLERY_COLLECTION = "inspiration_gallery";
 
 /**
+ * Stable primary image URL for inspiration_gallery docs.
+ * Mirrors from `uploadProduct` set `imageCode: ""`; `'' ?? imageUrl` would incorrectly discard `imageUrl`.
+ * Legacy rows may use `imageCode` alone (often a data URL or URL string).
+ *
+ * @param {Record<string, unknown>} data
+ * @returns {string}
+ */
+function inspirationGalleryPrimaryImageUrlFromDoc(data) {
+  if (!data || typeof data !== "object") return "";
+  const directUrl = String(data.imageUrl ?? "").trim();
+  if (directUrl) return directUrl;
+  const urls = Array.isArray(data.imageUrls)
+    ? data.imageUrls.map((u) => String(u ?? "").trim()).filter(Boolean)
+    : [];
+  if (urls[0]) return urls[0];
+  const code = String(data.imageCode ?? "").trim();
+  if (!code) return "";
+  if (/^https?:\/\//i.test(code) || code.startsWith("data:")) return code;
+  return code;
+}
+
+/**
  * `materialPricePerSqft` may be stored as number, string, or other numeric-like values.
  * @returns {number | null} finite value ≥ 0, or null
  */
@@ -1005,6 +1290,108 @@ export function normalizeMaterialPricePerSqft(raw) {
     if (typeof v === "number" && !Number.isNaN(v) && v >= 0) return v;
   }
   return null;
+}
+
+/** Firestore keys under `products.materialPricesByPillar` (Main Gate). */
+const MAIN_GATE_MATERIAL_PRICE_KEYS = ["with_ms_pillar", "without_ms_pillar", "automatic"];
+
+/**
+ * @param {unknown} raw
+ * @returns {Record<string, number>}
+ */
+export function normalizeMaterialPricesByPillar(raw) {
+  if (!raw || typeof raw !== "object") return {};
+  const out = {};
+  for (const key of MAIN_GATE_MATERIAL_PRICE_KEYS) {
+    const n = normalizeMaterialPricePerSqft(/** @type {Record<string, unknown>} */ (raw)[key]);
+    if (n != null) {
+      out[key] = n;
+    }
+  }
+  return out;
+}
+
+/**
+ * Match homeowner upload: Automatic when set, else first of With / Without.
+ * @param {Record<string, number>} map
+ */
+function resolveMainGateLegacyMaterialPricePerSqftFromMap(map) {
+  if (!map || typeof map !== "object") return null;
+  const automatic = normalizeMaterialPricePerSqft(map.automatic);
+  if (automatic != null) {
+    return automatic;
+  }
+  for (const key of MAIN_GATE_MATERIAL_PRICE_KEYS) {
+    if (key === "automatic") continue;
+    const n = normalizeMaterialPricePerSqft(map[key]);
+    if (n != null) {
+      return n;
+    }
+  }
+  return null;
+}
+
+/** Unique image refs in order — first wins (primary + duplicates dropped). */
+function mergeImageReferenceLists(primary, extras) {
+  const seen = new Set();
+  const out = [];
+  for (const raw of [...primary, ...extras]) {
+    const t = String(raw ?? "").trim();
+    if (!t || seen.has(t)) continue;
+    seen.add(t);
+    out.push(t);
+  }
+  return out;
+}
+
+/**
+ * Ordered URLs / imageCodes from a `products/{id}` document (multi-slot uploads).
+ * @param {Record<string, unknown> | null | undefined} data
+ */
+function productGalleryRefsFromDoc(data) {
+  if (!data || typeof data !== "object") return [];
+  /** @type {string[]} */
+  const ordered = [];
+  const seen = new Set();
+  const add = (v) => {
+    const s = String(v ?? "").trim();
+    if (!s || seen.has(s)) return;
+    seen.add(s);
+    ordered.push(s);
+  };
+  const urls = Array.isArray(data.imageUrls) ? data.imageUrls : [];
+  for (const u of urls) {
+    add(u);
+  }
+  const codes = Array.isArray(data.imageCodes) ? data.imageCodes : [];
+  for (const c of codes) {
+    add(c);
+  }
+  const imgs = Array.isArray(data.images) ? data.images : [];
+  for (const im of imgs) {
+    if (im && typeof im === "object") {
+      add(im.imageCode ?? im.url ?? "");
+    }
+  }
+  const primary = pickProductPrimaryImageUrl(data);
+  if (primary) {
+    if (!seen.has(primary)) {
+      ordered.unshift(primary);
+    }
+  }
+  return ordered;
+}
+
+/**
+ * @param {Record<string, unknown> | null | undefined} data inspiration_gallery row
+ */
+function inspirationGalleryDocImageRefs(data) {
+  if (!data || typeof data !== "object") return [];
+  const hero = inspirationGalleryPrimaryImageUrlFromDoc(data);
+  const urls = Array.isArray(data.imageUrls)
+    ? data.imageUrls.map((u) => String(u ?? "").trim()).filter(Boolean)
+    : [];
+  return mergeImageReferenceLists(hero ? [hero] : [], urls);
 }
 
 /**
@@ -1039,6 +1426,8 @@ export async function listInspirationGalleryItems(maxItems = 500) {
   const galleryItems = gallerySnap.docs.map((d) => {
     const data = d.data();
     const updatedAtMs = typeof data.updatedAt?.toMillis === "function" ? data.updatedAt.toMillis() : 0;
+    const galleryImageUrls = inspirationGalleryDocImageRefs(data);
+    const primaryImg = galleryImageUrls[0] ?? inspirationGalleryPrimaryImageUrlFromDoc(data);
     return {
       id: `inspiration_gallery:${d.id}`,
       sourceCollection: "inspiration_gallery",
@@ -1052,13 +1441,16 @@ export async function listInspirationGalleryItems(maxItems = 500) {
       tag: data.tag ?? "",
       tags: Array.isArray(data.tags) ? data.tags : [],
       targetApps: Array.isArray(data.targetApps) ? data.targetApps : [],
-      imageUrl: data.imageCode ?? data.imageUrl ?? "",
+      imageUrl: primaryImg,
+      galleryImageUrls,
       storagePath: data.storagePath ?? "",
       status: data.status ?? "active",
       source: data.source ?? "",
       productId: data.productId ?? "",
       materialId: data.materialId ?? "",
       materialPricePerSqft: normalizeMaterialPricePerSqft(data.materialPricePerSqft),
+      /** Mirrored gallery rows usually omit pillar map; hydrate from linked product in post-pass. */
+      materialPricesByPillar: normalizeMaterialPricesByPillar(data.materialPricesByPillar),
       updatedAtMs,
     };
   });
@@ -1068,15 +1460,8 @@ export async function listInspirationGalleryItems(maxItems = 500) {
     const data = d.data();
     const updatedAtMs = typeof data.updatedAt?.toMillis === "function" ? data.updatedAt.toMillis() : 0;
     const tags = Array.isArray(data.tags) ? data.tags : [];
-    const codes = Array.isArray(data.imageCodes) ? data.imageCodes : [];
-    const firstImage =
-      data.primaryImageCode ??
-      codes[0] ??
-      data.primaryImageUrl ??
-      data.imageUrls?.[0] ??
-      (Array.isArray(data.images)
-        ? data.images[0]?.imageCode ?? data.images[0]?.url ?? ""
-        : "");
+    const galleryImageUrls = productGalleryRefsFromDoc(data);
+    const firstImage = galleryImageUrls[0] ?? "";
     const firstStoragePath = Array.isArray(data.images) ? data.images[0]?.storagePath ?? "" : "";
     return {
       id: `products:${d.id}`,
@@ -1092,12 +1477,14 @@ export async function listInspirationGalleryItems(maxItems = 500) {
       tags,
       targetApps: ["homeowner"],
       imageUrl: firstImage ?? "",
+      galleryImageUrls,
       storagePath: firstStoragePath ?? "",
       status: data.status ?? "active",
       source: data.source ?? "",
       productId: d.id,
       materialId: data.materialId ?? "",
       materialPricePerSqft: normalizeMaterialPricePerSqft(data.materialPricePerSqft),
+      materialPricesByPillar: normalizeMaterialPricesByPillar(data.materialPricesByPillar),
       updatedAtMs,
     };
   })
@@ -1112,22 +1499,22 @@ export async function listInspirationGalleryItems(maxItems = 500) {
 
   const merged = [...galleryItems, ...dedupedProducts].sort((a, b) => b.updatedAtMs - a.updatedAtMs);
 
-  /** Mirrored gallery rows do not store material price; read from `products/{productId}`. */
-  const productIdsForMaterial = new Set();
+  /** Linked `products/{productId}` for mirrored gallery docs — images + pricing. */
+  const productIdsToHydrate = new Set();
   for (const row of merged) {
     if (row.sourceCollection !== "inspiration_gallery") continue;
     const pid = String(row.productId ?? "").trim();
-    if (!pid) continue;
-    if (normalizeMaterialPricePerSqft(row.materialPricePerSqft) != null) continue;
-    productIdsForMaterial.add(pid);
+    if (pid) productIdsToHydrate.add(pid);
   }
-  const materialByProductId = new Map();
+  /** @type {Map<string, Record<string, unknown>>} */
+  const productSnapById = new Map();
   await Promise.all(
-    [...productIdsForMaterial].map(async (pid) => {
+    [...productIdsToHydrate].map(async (pid) => {
       try {
         const snap = await getDoc(doc(db, "products", pid));
-        const n = normalizeMaterialPricePerSqft(snap.data()?.materialPricePerSqft);
-        if (n != null) materialByProductId.set(pid, n);
+        if (snap.exists()) {
+          productSnapById.set(pid, snap.data() ?? {});
+        }
       } catch {
         /* ignore */
       }
@@ -1135,16 +1522,40 @@ export async function listInspirationGalleryItems(maxItems = 500) {
   );
 
   return merged.map((row) => {
-    let next = row;
-    if (normalizeMaterialPricePerSqft(row.materialPricePerSqft) == null && row.sourceCollection === "inspiration_gallery") {
+    let galleryImageUrls = Array.isArray(row.galleryImageUrls) ? [...row.galleryImageUrls] : [];
+    let materialPricePerSqft = normalizeMaterialPricePerSqft(row.materialPricePerSqft);
+    let materialPricesByPillar =
+      row.materialPricesByPillar && typeof row.materialPricesByPillar === "object"
+        ? { ...normalizeMaterialPricesByPillar(row.materialPricesByPillar) }
+        : {};
+
+    if (row.sourceCollection === "inspiration_gallery") {
       const pid = String(row.productId ?? "").trim();
-      if (pid && materialByProductId.has(pid)) {
-        next = { ...row, materialPricePerSqft: materialByProductId.get(pid) };
+      const productData = pid ? productSnapById.get(pid) : undefined;
+      if (productData) {
+        const fromProduct = productGalleryRefsFromDoc(productData);
+        galleryImageUrls = mergeImageReferenceLists(galleryImageUrls, fromProduct);
+        const by = normalizeMaterialPricesByPillar(productData.materialPricesByPillar);
+        if (Object.keys(by).length > 0) {
+          materialPricesByPillar = by;
+        }
+        if (materialPricePerSqft == null) {
+          materialPricePerSqft =
+            resolveMainGateLegacyMaterialPricePerSqftFromMap(by) ??
+            normalizeMaterialPricePerSqft(productData.materialPricePerSqft);
+        }
       }
     }
+
+    const imageUrl =
+      galleryImageUrls[0] ?? (typeof row.imageUrl === "string" ? row.imageUrl : "") ?? "";
+
     return {
-      ...next,
-      materialPricePerSqft: normalizeMaterialPricePerSqft(next.materialPricePerSqft),
+      ...row,
+      imageUrl,
+      galleryImageUrls,
+      materialPricePerSqft,
+      materialPricesByPillar,
     };
   });
 }
@@ -1187,12 +1598,76 @@ export async function getInspirationProductPreviewUrl(productId) {
     const s = await getDocs(q);
     if (!s.empty) {
       const data = s.docs[0].data() ?? {};
-      return String(data.imageCode ?? data.imageUrl ?? "").trim();
+      return inspirationGalleryPrimaryImageUrlFromDoc(data);
     }
   } catch {
     /* ignore */
   }
   return "";
+}
+
+/**
+ * Persist `materialPricePerSqft` / `materialPricesByPillar` on `products/{productId}`
+ * from Inspiration Gallery editor.
+ *
+ * @param {string} productId
+ * @param {{
+ *   mode: "clearAll" | "mainGate" | "legacy";
+ *   pillars?: Partial<Record<(typeof MAIN_GATE_MATERIAL_PRICE_KEYS)[number], string>>;
+ *   legacyValue?: number | null;
+ * }} payload
+ */
+export async function patchProductMaterialPricing(productId, payload) {
+  const id = String(productId ?? "").trim();
+  if (!id) throw new Error("Missing product id.");
+  const patch = { updatedAt: serverTimestamp() };
+  if (!payload || payload.mode === "clearAll") {
+    patch.materialPricePerSqft = deleteField();
+    patch.materialPricesByPillar = deleteField();
+    await updateDoc(doc(db, "products", id), patch);
+    return;
+  }
+  if (payload.mode === "mainGate") {
+    const src = payload.pillars ?? {};
+    const by = {};
+    for (const key of MAIN_GATE_MATERIAL_PRICE_KEYS) {
+      const s = String(src[key] ?? "").trim();
+      if (!s) continue;
+      const n = Number(s);
+      if (!Number.isNaN(n) && n >= 0) {
+        by[key] = n;
+      }
+    }
+    if (Object.keys(by).length) {
+      patch.materialPricesByPillar = by;
+    } else {
+      patch.materialPricesByPillar = deleteField();
+    }
+    const leg = resolveMainGateLegacyMaterialPricePerSqftFromMap(by);
+    if (leg != null) {
+      patch.materialPricePerSqft = leg;
+    } else {
+      patch.materialPricePerSqft = deleteField();
+    }
+    await updateDoc(doc(db, "products", id), patch);
+    return;
+  }
+  if (payload.mode === "legacy") {
+    patch.materialPricesByPillar = deleteField();
+    const v = payload.legacyValue;
+    if (v === null || v === undefined) {
+      patch.materialPricePerSqft = deleteField();
+    } else {
+      const n = typeof v === "number" ? v : Number(v);
+      if (Number.isNaN(n) || n < 0) {
+        throw new Error("Invalid material price (PKR / sqft).");
+      }
+      patch.materialPricePerSqft = n;
+    }
+    await updateDoc(doc(db, "products", id), patch);
+    return;
+  }
+  throw new Error("Invalid material pricing patch.");
 }
 
 /**
@@ -1294,14 +1769,14 @@ export async function replaceInspirationGalleryImage(itemId, file, previousStora
     throw new Error("Replace image is only available for inspiration_gallery items.");
   }
   const sourceDocId = options.sourceDocId || itemId;
-  const compressed = await compressProductImageForStorage(file);
-  const ext = storageExtensionForImage(file, compressed);
+  const imageFile = prepareProductImageFileForUpload(file);
+  const ext = storageExtensionForImage(file, imageFile);
   const path = `inspiration_gallery/${sourceDocId}/${Date.now()}${ext}`;
   const { url, storagePath } = await uploadFileToStorage({
-    file: compressed,
+    file: imageFile,
     path,
     timeoutMs: 120000,
-    contentType: compressed.type || file.type || "image/jpeg",
+    contentType: imageFile.type || file.type || "image/jpeg",
   });
   await updateDoc(doc(db, INSPIRATION_GALLERY_COLLECTION, sourceDocId), {
     imageCode: "",
@@ -1394,32 +1869,103 @@ export async function uploadProduct(files, metadata = {}) {
     throw new Error("Please choose at least one image file.");
   }
 
+  const signal = metadata.signal;
+  const onUploadProgress =
+    typeof metadata.onProgress === "function" ? metadata.onProgress : undefined;
+  const onUploadFailure =
+    typeof metadata.onUploadFailure === "function" ? metadata.onUploadFailure : undefined;
+  const uploadTimeoutMs =
+    typeof metadata.timeoutMs === "number" && Number.isFinite(metadata.timeoutMs) && metadata.timeoutMs > 0
+      ? metadata.timeoutMs
+      : 480000;
+  const uploadProgressKeys = Array.isArray(metadata.uploadProgressKeys) ? metadata.uploadProgressKeys : null;
+
   const productRef = doc(collection(db, "products"));
   const productId = productRef.id;
 
-  const uploaded = [];
-  let fileIndex = 0;
-  for (const file of list) {
-    const compressed = await compressProductImageForStorage(file);
-    const ext = storageExtensionForImage(file, compressed);
-    const safeStem = slugifyId(file.name.replace(/\.[^.]+$/, "")) || `image_${fileIndex}`;
-    const path = `products/${productId}/gallery/${fileIndex}_${safeStem}${ext}`;
-    const { url, storagePath } = await uploadFileToStorage({
-      file: compressed,
-      path,
-      timeoutMs: 120000,
-      contentType: compressed.type || file.type || "image/jpeg",
-    });
-    uploaded.push({
-      imageCode: "",
-      url,
-      storagePath,
-      name: file.name,
-      type: file.type,
-      size: file.size,
-    });
-    fileIndex += 1;
-  }
+  const titleForSegment =
+    typeof metadata.title === "string" && metadata.title.trim().length > 0
+      ? metadata.title.trim()
+      : list[0]?.name || "untitled";
+  const titleSegment = slugifyId(titleForSegment.slice(0, 140)) || "untitled";
+
+  uploadDebug("uploadProduct begin", {
+    productId,
+    fileCount: list.length,
+    titleSegment,
+    timeoutMs: uploadTimeoutMs,
+  });
+
+  const totalFiles = list.length;
+  /** Same gallery index order `0 .. n` as before (paths use `fileIndex`). Parallel uploads shorten total wall time vs sequential. */
+  const rows = await Promise.all(
+    list.map((file, fileIndex) =>
+      (async () => {
+        if (signal?.aborted) {
+          throw new DOMException("Upload aborted.", "AbortError");
+        }
+        const fileKey =
+          uploadProgressKeys &&
+          fileIndex < uploadProgressKeys.length &&
+          uploadProgressKeys[fileIndex] != null &&
+          String(uploadProgressKeys[fileIndex]).trim() !== ""
+            ? String(uploadProgressKeys[fileIndex])
+            : `${file.name}-${file.size}-${file.lastModified}`;
+        try {
+          const uploadFileBlob = prepareProductImageFileForUpload(file);
+          const ext = storageExtensionForImage(file, uploadFileBlob);
+          const safeStem = slugifyId(file.name.replace(/\.[^.]+$/, "")) || `image_${fileIndex}`;
+          const path = `products/${titleSegment}/${productId}/gallery/${fileIndex}_${safeStem}${ext}`;
+          uploadDebug("file slice", {
+            productId,
+            fileIndex,
+            name: file.name,
+            bytes: file.size,
+            storagePath: path,
+          });
+          const { url, storagePath } = await uploadFileToStorage({
+            file: uploadFileBlob,
+            path,
+            timeoutMs: uploadTimeoutMs,
+            contentType:
+              uploadFileBlob && typeof uploadFileBlob === "object" && "type" in uploadFileBlob && uploadFileBlob.type
+                ? uploadFileBlob.type
+                : file.type || "image/jpeg",
+            signal,
+            preferSimpleUploadIfSmall: true,
+            onProgress:
+              onUploadProgress != null
+                ? (rawPct) => {
+                    const pct = Math.min(100, Math.max(0, Math.round(Number(rawPct) || 0)));
+                    const safeIdx = Math.min(Math.max(fileIndex, 0), Math.max(totalFiles - 1, 0));
+                    onUploadProgress({ fileKey, fileIndex: safeIdx, totalFiles, percent: pct });
+                  }
+                : undefined,
+          });
+          uploadDebug("Storage slice ok", { productId, fileIndex, storagePath });
+          return {
+            idx: fileIndex,
+            row: {
+              imageCode: "",
+              url,
+              storagePath,
+              name: file.name,
+              type: file.type,
+              size: file.size,
+            },
+          };
+        } catch (err) {
+          if (!isStorageOrAbortCancelledError(err)) {
+            const message = String(err?.message ?? err ?? "Upload failed.");
+            onUploadFailure?.({ fileKey, fileIndex, message });
+          }
+          throw err;
+        }
+      })(),
+    ),
+  );
+  rows.sort((a, b) => a.idx - b.idx);
+  const uploaded = rows.map((r) => r.row);
 
   const externalAsImages = [];
   for (const url of external) {
@@ -1451,12 +1997,29 @@ export async function uploadProduct(files, metadata = {}) {
   const materialPricePerSqft =
     typeof rawMat === "number" && !Number.isNaN(rawMat) && rawMat >= 0 ? rawMat : null;
 
+  /** Main Gate multi-path rates: keyed by pillar id (`with_ms_pillar`, …). Optional. */
+  let materialPricesByPillar = undefined;
+  const rawBy = metadata.materialPricesByPillar;
+  if (rawBy != null && typeof rawBy === "object" && !Array.isArray(rawBy)) {
+    /** @type {Record<string, number>} */
+    const cleaned = {};
+    for (const [k, val] of Object.entries(rawBy)) {
+      const key = String(k ?? "").trim();
+      if (!key) continue;
+      const n =
+        typeof val === "number" ? val : Number(typeof val === "string" ? val.trim() : val);
+      if (!Number.isNaN(n) && n >= 0) cleaned[key] = n;
+    }
+    if (Object.keys(cleaned).length > 0) materialPricesByPillar = cleaned;
+  }
+
   const payload = {
     title: metadata.title ?? list[0]?.name ?? "Untitled",
     descriptionHtml: metadata.descriptionHtml ?? "",
     descriptionText: metadata.descriptionText ?? "",
     price: typeof metadata.price === "number" ? metadata.price : null,
     materialPricePerSqft,
+    ...(materialPricesByPillar !== undefined ? { materialPricesByPillar } : {}),
     currency: metadata.currency ?? "PKR",
     tags: Array.isArray(metadata.tags) ? metadata.tags : [],
     categoryId: metadata.categoryId ?? "",
@@ -1484,7 +2047,28 @@ export async function uploadProduct(files, metadata = {}) {
     updatedAt: serverTimestamp(),
   };
 
-  await withTimeout(setDoc(productRef, payload), 30000, "Saving product timed out.");
+  try {
+    uploadDebug("Firestore setDoc start", { productId });
+    await withTimeout(setDoc(productRef, payload), 30000, "FIRESTORE_SETDOC_TIMEOUT: Saving product timed out.");
+    uploadDebug("Firestore setDoc ok", { productId });
+  } catch (e) {
+    const paths = uploaded.map((u) => String(u.storagePath ?? "").trim()).filter(Boolean);
+    uploadDebug("Firestore setDoc FAILED after Storage success", {
+      productId,
+      paths,
+      error: e,
+    });
+    const err = new Error(
+      `Images were uploaded to Storage, but saving the Firestore product document failed (${String(e?.message ?? e)}). ` +
+        `You may need to delete orphan files manually. Draft product id (unused): ${productId}. Paths: ${paths.join(", ") || "(none)"}.`,
+    );
+    err.code = "FIRESTORE_AFTER_STORAGE";
+    err.productId = productId;
+    err.storagePaths = paths;
+    err.firestorePhase = "setDoc";
+    err.cause = e;
+    throw err;
+  }
 
   const _galleryTags = Array.isArray(payload.tags) ? payload.tags : [];
   const _categoryFallbackLabel = payload.categoryLabel || payload.categoryId || "General";
@@ -1515,13 +2099,32 @@ export async function uploadProduct(files, metadata = {}) {
   // Mirror every product upload into inspiration_gallery so the homeowner app
   // gallery shows all admin-uploaded products regardless of category.
   if (payload.categoryId) {
-    await withTimeout(
-      addDoc(collection(db, INSPIRATION_GALLERY_COLLECTION), galleryMirrorBase),
-      30000,
-      "Saving to inspiration gallery timed out.",
-    );
+    try {
+      uploadDebug("Firestore inspiration_gallery addDoc start", { productId });
+      await withTimeout(
+        addDoc(collection(db, INSPIRATION_GALLERY_COLLECTION), galleryMirrorBase),
+        30000,
+        "FIRESTORE_INSPIRATION_TIMEOUT: Saving to inspiration gallery timed out.",
+      );
+      uploadDebug("Firestore inspiration_gallery addDoc ok", { productId });
+    } catch (e) {
+      uploadDebug("Firestore inspiration_gallery FAILED after product saved", {
+        productId,
+        error: e,
+      });
+      const err = new Error(
+        `The product was saved, but syncing to Inspiration Gallery failed (${String(e?.message ?? e)}). ` +
+          `Your product appears in Catalog; gallery list may not update until resolved. Product id: ${productId}.`,
+      );
+      err.code = "FIRESTORE_INSPIRATION_MIRROR";
+      err.productId = productId;
+      err.firestorePhase = "addDoc:inspiration_gallery";
+      err.cause = e;
+      throw err;
+    }
   }
 
+  uploadDebug("uploadProduct complete", { productId });
   return productRef;
 }
 

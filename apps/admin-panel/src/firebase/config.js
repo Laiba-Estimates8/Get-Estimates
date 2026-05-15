@@ -12,7 +12,7 @@ const firebaseConfig = {
   projectId: import.meta.env.VITE_FIREBASE_PROJECT_ID ?? "get-estimates-pk",
   storageBucket:
     // Firebase Storage bucket name (not the public domain).
-    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ?? "get-estimates-pk.appspot.com",
+    import.meta.env.VITE_FIREBASE_STORAGE_BUCKET ?? "get-estimates-pk.firebasestorage.app",
   messagingSenderId:
     import.meta.env.VITE_FIREBASE_MESSAGING_SENDER_ID ?? "420021739984",
   appId:

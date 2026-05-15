@@ -19,6 +19,7 @@ class LoginSignupPageThreeSignUpForm extends StatefulWidget {
 class _LoginSignupPageThreeSignUpFormState
     extends State<LoginSignupPageThreeSignUpForm> {
   bool _hasAcceptedTerms = true;
+  bool _attemptedSubmit = false;
   String? _selectedCity;
   final TextEditingController _fullNameController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
@@ -65,6 +66,42 @@ class _LoginSignupPageThreeSignUpFormState
 
   bool get _passwordsMatch =>
       _passwordController.text == _confirmPasswordController.text;
+
+  String? get _nameError {
+    if (!_attemptedSubmit) return null;
+    if (_fullNameController.text.trim().isEmpty) {
+      return 'Please enter your full name.';
+    }
+    return null;
+  }
+
+  String? get _cityError {
+    if (!_attemptedSubmit) return null;
+    final city = _selectedCity?.trim();
+    if (city == null || city.isEmpty) {
+      return 'Please select your city.';
+    }
+    return null;
+  }
+
+  String? get _passwordError {
+    if (!_attemptedSubmit) return null;
+    if (_passwordController.text.isEmpty) {
+      return 'Please enter a password.';
+    }
+    return null;
+  }
+
+  String? get _confirmPasswordError {
+    if (!_attemptedSubmit) return null;
+    if (_confirmPasswordController.text.isEmpty) {
+      return 'Please confirm your password.';
+    }
+    if (!_passwordsMatch) {
+      return 'Passwords do not match.';
+    }
+    return null;
+  }
 
   void _onSignInTap() {
     Navigator.of(context).pushReplacementNamed(AppRouter.loginSignupSixSignIn);
@@ -293,6 +330,8 @@ class _LoginSignupPageThreeSignUpFormState
                                   _NameInputField(
                                     data: data,
                                     controller: _fullNameController,
+                                    errorText: _nameError,
+                                    onChanged: (_) => setState(() {}),
                                   ),
                                   SizedBox(
                                     height: data.sy(25).clamp(20.0, 28.0),
@@ -301,6 +340,7 @@ class _LoginSignupPageThreeSignUpFormState
                                     data: data,
                                     selectedCity: _selectedCity,
                                     cities: _pakistanCities,
+                                    errorText: _cityError,
                                     onChanged: (value) {
                                       setState(() {
                                         _selectedCity = value;
@@ -316,6 +356,7 @@ class _LoginSignupPageThreeSignUpFormState
                                     hintText: '***********',
                                     controller: _passwordController,
                                     obscureText: _obscurePassword,
+                                    errorText: _passwordError,
                                     onToggleVisibility: () {
                                       setState(() {
                                         _obscurePassword = !_obscurePassword;
@@ -334,6 +375,7 @@ class _LoginSignupPageThreeSignUpFormState
                                     hintText: '***********',
                                     controller: _confirmPasswordController,
                                     obscureText: _obscureConfirmPassword,
+                                    errorText: _confirmPasswordError,
                                     onToggleVisibility: () {
                                       setState(() {
                                         _obscureConfirmPassword =
@@ -344,22 +386,6 @@ class _LoginSignupPageThreeSignUpFormState
                                       setState(() {});
                                     },
                                   ),
-                                  if (_confirmPasswordController
-                                          .text
-                                          .isNotEmpty &&
-                                      !_passwordsMatch) ...[
-                                    SizedBox(
-                                      height: data.sy(6).clamp(4.0, 7.0),
-                                    ),
-                                    Text(
-                                      'Passwords do not match.',
-                                      style: TextStyle(
-                                        color: const Color(0xFFD13E3E),
-                                        fontWeight: FontWeight.w500,
-                                        fontSize: data.sy(11).clamp(9.0, 11.0),
-                                      ),
-                                    ),
-                                  ],
                                   SizedBox(
                                     height: data.sy(25).clamp(20.0, 28.0),
                                   ),
@@ -458,8 +484,31 @@ class _LoginSignupPageThreeSignUpFormState
                                   ),
                                   onTap: canProceed
                                       ? () {
+                                          final trimmedName =
+                                              _fullNameController.text.trim();
+                                          final pass =
+                                              _passwordController.text;
+                                          final confirm =
+                                              _confirmPasswordController.text;
+                                          final city =
+                                              _selectedCity?.trim();
+
+                                          final fieldsOk =
+                                              trimmedName.isNotEmpty &&
+                                              city != null &&
+                                              city.isNotEmpty &&
+                                              pass.isNotEmpty &&
+                                              confirm.isNotEmpty &&
+                                              pass == confirm;
+
+                                          setState(() {
+                                            _attemptedSubmit = true;
+                                          });
+
+                                          if (!fieldsOk) return;
+
                                           SignUpFlow.instance.setFullName(
-                                            _fullNameController.text,
+                                            trimmedName,
                                           );
                                           Navigator.of(
                                             context,
@@ -508,6 +557,7 @@ class _PasswordInputField extends StatelessWidget {
     required this.obscureText,
     required this.onToggleVisibility,
     required this.onChanged,
+    this.errorText,
   });
 
   final ResponsivePageData data;
@@ -517,6 +567,7 @@ class _PasswordInputField extends StatelessWidget {
   final bool obscureText;
   final VoidCallback onToggleVisibility;
   final ValueChanged<String> onChanged;
+  final String? errorText;
   static const String _passwordSvg =
       '''<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 24 24"><path fill="#979797" d="m10.758 11.828l7.849-7.849l1.414 1.414l-1.414 1.414l2.474 2.475l-1.414 1.415l-2.475-2.475l-1.414 1.414l2.121 2.121l-1.414 1.414l-2.121-2.12l-2.192 2.191a5.002 5.002 0 0 1-7.708 6.293a5 5 0 0 1 6.294-7.707Zm-.637 6.293A3 3 0 1 0 5.88 13.88a3 3 0 0 0 4.242 4.242Z"/></svg>''';
 
@@ -586,16 +637,34 @@ class _PasswordInputField extends StatelessWidget {
             ],
           ),
         ),
+        if (errorText != null) ...[
+          SizedBox(height: data.sy(6).clamp(4.0, 7.0)),
+          Text(
+            errorText!,
+            style: TextStyle(
+              color: const Color(0xFFD13E3E),
+              fontWeight: FontWeight.w500,
+              fontSize: data.sy(11).clamp(9.0, 11.0),
+            ),
+          ),
+        ],
       ],
     );
   }
 }
 
 class _NameInputField extends StatelessWidget {
-  const _NameInputField({required this.data, required this.controller});
+  const _NameInputField({
+    required this.data,
+    required this.controller,
+    this.errorText,
+    this.onChanged,
+  });
 
   final ResponsivePageData data;
   final TextEditingController controller;
+  final String? errorText;
+  final ValueChanged<String>? onChanged;
 
   @override
   Widget build(BuildContext context) {
@@ -629,6 +698,7 @@ class _NameInputField extends StatelessWidget {
                   controller: controller,
                   textCapitalization: TextCapitalization.words,
                   keyboardType: TextInputType.name,
+                  onChanged: onChanged,
                   style: TextStyle(
                     color: const Color(0xFF6B6B6B),
                     fontWeight: FontWeight.w400,
@@ -652,6 +722,17 @@ class _NameInputField extends StatelessWidget {
             ],
           ),
         ),
+        if (errorText != null) ...[
+          SizedBox(height: data.sy(6).clamp(4.0, 7.0)),
+          Text(
+            errorText!,
+            style: TextStyle(
+              color: const Color(0xFFD13E3E),
+              fontWeight: FontWeight.w500,
+              fontSize: data.sy(11).clamp(9.0, 11.0),
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -713,12 +794,14 @@ class _CityDropdownField extends StatelessWidget {
     required this.selectedCity,
     required this.cities,
     required this.onChanged,
+    this.errorText,
   });
 
   final ResponsivePageData data;
   final String? selectedCity;
   final List<String> cities;
   final ValueChanged<String?> onChanged;
+  final String? errorText;
 
   @override
   Widget build(BuildContext context) {
@@ -735,7 +818,7 @@ class _CityDropdownField extends StatelessWidget {
         ),
         SizedBox(height: data.sy(4)),
         DropdownButtonFormField<String>(
-          initialValue: selectedCity,
+          value: selectedCity,
           isExpanded: true,
           isDense: true,
           menuMaxHeight: data.sy(240).clamp(180.0, 280.0),
@@ -797,6 +880,17 @@ class _CityDropdownField extends StatelessWidget {
               .toList(),
           onChanged: onChanged,
         ),
+        if (errorText != null) ...[
+          SizedBox(height: data.sy(6).clamp(4.0, 7.0)),
+          Text(
+            errorText!,
+            style: TextStyle(
+              color: const Color(0xFFD13E3E),
+              fontWeight: FontWeight.w500,
+              fontSize: data.sy(11).clamp(9.0, 11.0),
+            ),
+          ),
+        ],
       ],
     );
   }

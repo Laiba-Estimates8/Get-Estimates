@@ -116,10 +116,15 @@ class _HomeOwnerMainGateEstimatePageState
   void initState() {
     super.initState();
     _designId = _computePersistedDesignId();
-    WidgetsBinding.instance
-        .addPostFrameCallback((_) => _refreshMarketplacePosted());
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _refreshMarketplacePosted(),
+    );
     final ex = widget.materialPricePerSqft;
-    if (ex != null && ex > 0) {
+    final pid = widget.productId?.trim() ?? '';
+    // Inspiration / dimensions forward a single gallery preview rate (`materialPricePerSqft`).
+    // When a `products/{id}` doc exists, pillar choice must resolve `materialPricesByPillar`;
+    // using the route arg locks all pillars to one number (typically legacy/automatic PKR rate).
+    if (ex != null && ex > 0 && pid.isEmpty) {
       _ratePerSqft = ex;
       _rateReady = true;
       _rateSource = MaterialEstimateRateSource.explicitRouteArg;
@@ -127,6 +132,7 @@ class _HomeOwnerMainGateEstimatePageState
     }
     _pricingSub = MaterialEstimatePricingSubscription(
       productId: widget.productId,
+      productPillarLabelForMaterialMap: widget.pillarOption,
       adminPricingLineId: _adminPricingLineId,
       codeFallbackPerSqft: _defaultPricePerSqft,
       onChanged: (rate, source) {
@@ -141,8 +147,9 @@ class _HomeOwnerMainGateEstimatePageState
   }
 
   Future<void> _refreshMarketplacePosted() async {
-    final posted =
-        await MarketplaceBidService().hasActiveListingForDesign(_designId);
+    final posted = await MarketplaceBidService().hasActiveListingForDesign(
+      _designId,
+    );
     if (mounted) setState(() => _marketplacePosted = posted);
   }
 
@@ -161,8 +168,7 @@ class _HomeOwnerMainGateEstimatePageState
     if (_rateReady) return true;
     AppMessagePopup.show(
       context,
-      message:
-          'Resolving material price… please try again in a moment.',
+      message: 'Resolving material price… please try again in a moment.',
     );
     return false;
   }
@@ -605,8 +611,7 @@ class _HomeOwnerMainGateEstimatePageState
         if (preview != null && preview.isNotEmpty) 'previewImageAsset': preview,
         if (widget.productId != null && widget.productId!.trim().isNotEmpty)
           'productId': widget.productId,
-        'materialPricePerSqft':
-            widget.materialPricePerSqft ?? _ratePerSqft,
+        'materialPricePerSqft': widget.materialPricePerSqft ?? _ratePerSqft,
         'prefillEstimateName': widget.estimateName,
         'prefillLength': widget.lengthText,
         'prefillHeight': widget.heightText,
@@ -784,8 +789,9 @@ class _HomeOwnerMainGateEstimatePageState
       lengthText: widget.lengthText,
       heightText: widget.heightText,
       pillarOption: widget.pillarOption,
-      previewImageAsset:
-          (preview != null && preview.isNotEmpty) ? preview : null,
+      previewImageAsset: (preview != null && preview.isNotEmpty)
+          ? preview
+          : null,
       productId: widget.productId?.trim().isNotEmpty == true
           ? widget.productId!.trim()
           : null,
@@ -864,10 +870,7 @@ class _HomeOwnerMainGateEstimatePageState
             'Estimate saved on this device. Sign in to sync to My Estimates in the cloud.',
       );
     } else if (cloudOk) {
-      await AppSuccessFeedback.show(
-        context,
-        'Estimate saved successfully.',
-      );
+      await AppSuccessFeedback.show(context, 'Estimate saved successfully.');
     } else {
       await AppMessagePopup.show(
         context,
@@ -898,22 +901,32 @@ class _HomeOwnerMainGateEstimatePageState
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text('Estimate: $title',
-                  style: pw.TextStyle(
-                      fontSize: 24, fontWeight: pw.FontWeight.bold)),
+              pw.Text(
+                'Estimate: $title',
+                style: pw.TextStyle(
+                  fontSize: 24,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
               pw.SizedBox(height: 20),
-              pw.Text('Type: $flowLabel',
-                  style: const pw.TextStyle(fontSize: 18)),
+              pw.Text(
+                'Type: $flowLabel',
+                style: const pw.TextStyle(fontSize: 18),
+              ),
               pw.SizedBox(height: 10),
               pw.Text(
-                  'Dimensions: ${widget.lengthText} x ${widget.heightText}'),
+                'Dimensions: ${widget.lengthText} x ${widget.heightText}',
+              ),
               pw.Text('Area: ${areaSqft.toStringAsFixed(2)} sq. inches'),
               pw.Text('Pillar Option: ${widget.pillarOption}'),
               pw.SizedBox(height: 20),
               pw.Text(
-                  'Total Price: PKR. ${NumberFormat('#,##0.00').format(total)}',
-                  style: pw.TextStyle(
-                      fontSize: 20, fontWeight: pw.FontWeight.bold)),
+                'Total Price: PKR. ${NumberFormat('#,##0.00').format(total)}',
+                style: pw.TextStyle(
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
             ],
           );
         },
@@ -921,7 +934,9 @@ class _HomeOwnerMainGateEstimatePageState
     );
 
     await Printing.sharePdf(
-        bytes: await doc.save(), filename: '${title.replaceAll(' ', '_')}_estimate.pdf');
+      bytes: await doc.save(),
+      filename: '${title.replaceAll(' ', '_')}_estimate.pdf',
+    );
   }
 
   Future<void> _postInMarketplace() async {
@@ -981,10 +996,7 @@ class _HomeOwnerMainGateEstimatePageState
       }
       if (!mounted) return;
       setState(() => _marketplacePosted = true);
-      await AppSuccessFeedback.show(
-        context,
-        'Posted in marketplace.',
-      );
+      await AppSuccessFeedback.show(context, 'Posted in marketplace.');
     } catch (e) {
       if (!mounted) return;
       await AppMessagePopup.show(
@@ -995,4 +1007,3 @@ class _HomeOwnerMainGateEstimatePageState
     }
   }
 }
-

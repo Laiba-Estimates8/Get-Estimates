@@ -4,7 +4,7 @@ import {
   getHomeownerCategoriesAdminView,
   listInspirationGalleryItems,
   normalizeMaterialPricePerSqft,
-  patchProductMaterialPricePerSqft,
+  patchProductMaterialPricing,
   replaceInspirationGalleryImage,
   syncProductsToGallery,
   updateInspirationGalleryItem,
@@ -156,6 +156,45 @@ function canEditMaterialPriceOnRow(editItem, mainCategoryId, subCategoryId) {
   return false;
 }
 
+/** Mirrors homeowner Main Gate pillar keys (`products.materialPricesByPillar`). */
+const MAIN_GATE_EDIT_PILLAR_FIELDS = [
+  { id: "with_ms_pillar", label: "With MS Pillar" },
+  { id: "without_ms_pillar", label: "Without MS Pillar" },
+  { id: "automatic", label: "Automatic" },
+];
+
+function isMainGateMaterialRow(mainCategoryId, subCategoryId) {
+  return (
+    String(mainCategoryId ?? "").trim() === "doors_gate" &&
+    String(subCategoryId ?? "").trim() === "main_gate"
+  );
+}
+
+function emptyMainGateMaterialPillarInputs() {
+  return Object.fromEntries(MAIN_GATE_EDIT_PILLAR_FIELDS.map((o) => [o.id, ""]));
+}
+
+function formatMaterialPriceBadge(row) {
+  const pillars = row.materialPricesByPillar;
+  const isMainGate =
+    row.categoryId === "doors_gate" && row.subCategoryId === "main_gate";
+  if (isMainGate && pillars && typeof pillars === "object") {
+    const vals = Object.values(pillars).filter(
+      (v) => typeof v === "number" && !Number.isNaN(v) && v >= 0,
+    );
+    if (vals.length) {
+      const min = Math.min(...vals);
+      const max = Math.max(...vals);
+      const text =
+        min === max ? min.toLocaleString() : `${min.toLocaleString()}–${max.toLocaleString()}`;
+      return `Material · PKR ${text}`;
+    }
+  }
+  const mp = normalizeMaterialPricePerSqft(row.materialPricePerSqft);
+  if (mp == null) return null;
+  return `Material · PKR ${mp.toLocaleString()}`;
+}
+
 /** Shared inputs/selects/textarea in the edit modal (aligned single-column layout). */
 const igEditFieldClass =
   "w-full min-w-0 rounded-[10px] border border-[var(--admin-border)] bg-white px-3 py-2.5 text-sm text-[var(--admin-text)] shadow-[inset_0_1px_1px_rgba(22,34,42,0.04)] outline-none transition focus:border-[rgba(63,127,98,0.65)] focus:shadow-[0_0_0_3px_rgba(63,127,98,0.18)] disabled:cursor-not-allowed disabled:opacity-60";
@@ -201,8 +240,8 @@ function InspirationGalleryManagePage() {
   const [tagsByScope, setTagsByScope] = useState([]);
   const [editItem, setEditItem] = useState(null);
   const [deleteItem, setDeleteItem] = useState(null);
-  /** Full-screen image preview (blurred backdrop + centered icon). */
-  const [lightboxItem, setLightboxItem] = useState(null);
+  /** Full-screen image preview (supports multiple images when linked product has slots). */
+  const [lightbox, setLightbox] = useState(null);
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [replacePreviewUrl, setReplacePreviewUrl] = useState("");
@@ -217,6 +256,7 @@ function InspirationGalleryManagePage() {
     targetFabricator: false,
     replaceFile: null,
     materialPricePerSqft: "",
+    materialPricesByPillar: emptyMainGateMaterialPillarInputs(),
   });
 
   const loadItems = useCallback(async () => {
@@ -269,13 +309,25 @@ function InspirationGalleryManagePage() {
   }, [replacePreviewUrl]);
 
   useEffect(() => {
-    if (!lightboxItem) return undefined;
+    if (!lightbox) return undefined;
     function onKeyDown(e) {
-      if (e.key === "Escape") setLightboxItem(null);
+      if (e.key === "Escape") setLightbox(null);
+      if (e.key === "ArrowLeft" && lightbox.urls.length > 1) {
+        e.preventDefault();
+        setLightbox((lb) =>
+          lb ? { ...lb, index: (lb.index + lb.urls.length - 1) % lb.urls.length } : lb,
+        );
+      }
+      if (e.key === "ArrowRight" && lightbox.urls.length > 1) {
+        e.preventDefault();
+        setLightbox((lb) =>
+          lb ? { ...lb, index: (lb.index + 1) % lb.urls.length } : lb,
+        );
+      }
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [lightboxItem]);
+  }, [lightbox]);
 
   const mainCategories = taxonomy?.mainCategories ?? [];
   const subCategories = useMemo(() => {
@@ -376,9 +428,23 @@ function InspirationGalleryManagePage() {
         const n = normalizeMaterialPricePerSqft(row.materialPricePerSqft);
         return n != null ? String(n) : "";
       })(),
+      materialPricesByPillar: (() => {
+        const form = emptyMainGateMaterialPillarInputs();
+        const p = row.materialPricesByPillar;
+        if (!p || typeof p !== "object") return form;
+        for (const { id } of MAIN_GATE_EDIT_PILLAR_FIELDS) {
+          const v = p[id];
+          if (typeof v === "number" && !Number.isNaN(v) && v >= 0) {
+            form[id] = String(v);
+          }
+        }
+        return form;
+      })(),
     });
     setEditItem(row);
-    setReplacePreviewUrl(row.imageUrl || "");
+    setReplacePreviewUrl(
+      (Array.isArray(row.galleryImageUrls) && row.galleryImageUrls[0]) || row.imageUrl || "",
+    );
     setMessage("");
     setError("");
   }
@@ -400,6 +466,7 @@ function InspirationGalleryManagePage() {
       targetFabricator: false,
       replaceFile: null,
       materialPricePerSqft: "",
+      materialPricesByPillar: emptyMainGateMaterialPillarInputs(),
     });
   }
 
@@ -420,31 +487,38 @@ function InspirationGalleryManagePage() {
 
       const prevMat = categorySupportsMaterialPrice(editItem.categoryId, editItem.subCategoryId);
       const nextMat = categorySupportsMaterialPrice(editForm.mainCategoryId, editForm.subCategoryId);
+      const nextMainGate = isMainGateMaterialRow(editForm.mainCategoryId, editForm.subCategoryId);
 
       const linkedProductId =
         editItem.sourceCollection === "products"
           ? String(editItem.sourceDocId ?? "").trim()
           : String(editItem.productId ?? "").trim();
 
-      /** `undefined` = leave product field unchanged; `null` = clear; `number` = set */
-      let materialProductUpdate = undefined;
+      let materialPricingPatch = undefined;
       if (
         linkedProductId &&
         (editItem.sourceCollection === "products" || editItem.sourceCollection === "inspiration_gallery")
       ) {
-        if (nextMat) {
+        if (!nextMat && prevMat) {
+          materialPricingPatch = { mode: "clearAll" };
+        } else if (nextMat && nextMainGate) {
+          materialPricingPatch = {
+            mode: "mainGate",
+            pillars: { ...editForm.materialPricesByPillar },
+          };
+        } else if (nextMat) {
           const rawMp = String(editForm.materialPricePerSqft ?? "").trim();
+          let legacyValue = null;
           if (!rawMp) {
-            materialProductUpdate = null;
+            legacyValue = null;
           } else {
             const mp = Number(rawMp);
             if (Number.isNaN(mp) || mp < 0) {
               throw new Error("Enter a valid material price (PKR / sqft), or leave it empty.");
             }
-            materialProductUpdate = mp;
+            legacyValue = mp;
           }
-        } else if (prevMat) {
-          materialProductUpdate = null;
+          materialPricingPatch = { mode: "legacy", legacyValue };
         }
       }
 
@@ -461,22 +535,13 @@ function InspirationGalleryManagePage() {
         targetApps,
       };
 
-      if (editItem.sourceCollection === "products" && materialProductUpdate !== undefined) {
-        patch.materialPricePerSqft =
-          materialProductUpdate === null ? null : materialProductUpdate;
-      }
-
       await updateInspirationGalleryItem(editItem.id, patch, {
         sourceCollection: editItem.sourceCollection,
         sourceDocId: editItem.sourceDocId,
       });
 
-      if (
-        materialProductUpdate !== undefined &&
-        editItem.sourceCollection === "inspiration_gallery" &&
-        linkedProductId
-      ) {
-        await patchProductMaterialPricePerSqft(linkedProductId, materialProductUpdate);
+      if (materialPricingPatch !== undefined) {
+        await patchProductMaterialPricing(linkedProductId, materialPricingPatch);
       }
 
       if (editForm.replaceFile && editItem.sourceCollection !== "products") {
@@ -670,13 +735,23 @@ function InspirationGalleryManagePage() {
               <button
                 type="button"
                 className="relative flex aspect-[1/1] w-full shrink-0 items-center justify-center overflow-hidden bg-gradient-to-b from-black/[0.03] to-black/[0.06] text-left outline-none ring-inset ring-transparent transition hover:ring-2 hover:ring-[var(--admin-accent)]/25 focus-visible:ring-2 focus-visible:ring-[var(--admin-accent)]/40 disabled:cursor-not-allowed disabled:opacity-90 enabled:cursor-zoom-in"
-                onClick={() => row.imageUrl && setLightboxItem(row)}
-                disabled={!row.imageUrl}
-                aria-label={row.imageUrl ? "View image larger" : "No image"}
+                onClick={() => {
+                  const urls =
+                    Array.isArray(row.galleryImageUrls) && row.galleryImageUrls.length > 0
+                      ? row.galleryImageUrls.filter(Boolean)
+                      : row.imageUrl
+                        ? [row.imageUrl]
+                        : [];
+                  if (urls.length) {
+                    setLightbox({ urls, index: 0, title: row.title ?? "" });
+                  }
+                }}
+                disabled={!(row.galleryImageUrls?.length > 0) && !row.imageUrl}
+                aria-label={row.imageUrl || row.galleryImageUrls?.length ? "View images larger" : "No image"}
               >
-                {row.imageUrl ? (
+                {(row.galleryImageUrls?.length > 0 || row.imageUrl) ? (
                   <img
-                    src={row.imageUrl}
+                    src={row.galleryImageUrls?.[0] || row.imageUrl}
                     alt=""
                     className="block max-h-full max-w-full object-contain object-center"
                     loading="lazy"
@@ -685,14 +760,14 @@ function InspirationGalleryManagePage() {
                   <span className="text-sm text-[var(--admin-text-muted)]">No image</span>
                 )}
                 {(() => {
-                  const mp = normalizeMaterialPricePerSqft(row.materialPricePerSqft);
-                  if (mp == null) return null;
+                  const label = formatMaterialPriceBadge(row);
+                  if (!label) return null;
                   return (
                     <span
                       className="pointer-events-none absolute left-2 top-2 z-20 max-w-[calc(100%-5.5rem)] truncate rounded-full bg-teal-600/90 px-2 py-1 text-[11px] font-semibold text-white shadow-sm"
-                      title={`Material price · PKR ${mp.toLocaleString()} / sqft`}
+                      title={label}
                     >
-                      Material · PKR {mp.toLocaleString()}
+                      {label}
                     </span>
                   );
                 })()}
@@ -836,22 +911,57 @@ function InspirationGalleryManagePage() {
                 />
               </label>
               {editItem && canEditMaterialPriceOnRow(editItem, editForm.mainCategoryId, editForm.subCategoryId) ? (
-                <div className="grid w-full gap-1.5">
-                  <span className={igEditLabelClass}>Material Price</span>
-                  <p className="m-0 text-[13px] leading-relaxed text-[var(--admin-text-muted)]">
-                    PKR per sqft — used on the estimate summary only.
-                  </p>
-                  <input
-                    className={igEditFieldClass}
-                    type="text"
-                    inputMode="decimal"
-                    value={editForm.materialPricePerSqft}
-                    onChange={(e) => setEditForm((f) => ({ ...f, materialPricePerSqft: e.target.value }))}
-                    placeholder="Material Price"
-                    autoComplete="off"
-                  />
-                  <p className="muted m-0 text-xs">Optional · per sqft</p>
-                </div>
+                isMainGateMaterialRow(editForm.mainCategoryId, editForm.subCategoryId) ? (
+                  <div className="grid w-full gap-3">
+                    <span className={igEditLabelClass}>Material price (PKR / sqft)</span>
+                    <p className="m-0 text-[13px] leading-relaxed text-[var(--admin-text-muted)]">
+                      Set each pillar path saved as{" "}
+                      <span className="font-mono text-[11px]">materialPricesByPillar</span> on the linked product. Legacy{" "}
+                      <span className="font-mono text-[11px]">materialPricePerSqft</span> is derived for older clients.
+                    </p>
+                    <div className="grid gap-3 sm:grid-cols-3">
+                      {MAIN_GATE_EDIT_PILLAR_FIELDS.map((f) => (
+                        <label key={f.id} className="grid w-full min-w-0 gap-1">
+                          <span className="text-xs font-medium text-[var(--admin-text-muted)]">{f.label}</span>
+                          <input
+                            className={igEditFieldClass}
+                            type="text"
+                            inputMode="decimal"
+                            value={editForm.materialPricesByPillar[f.id] ?? ""}
+                            onChange={(e) =>
+                              setEditForm((prev) => ({
+                                ...prev,
+                                materialPricesByPillar: {
+                                  ...prev.materialPricesByPillar,
+                                  [f.id]: e.target.value,
+                                },
+                              }))
+                            }
+                            placeholder="Optional"
+                            autoComplete="off"
+                          />
+                        </label>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <div className="grid w-full gap-1.5">
+                    <span className={igEditLabelClass}>Material Price</span>
+                    <p className="m-0 text-[13px] leading-relaxed text-[var(--admin-text-muted)]">
+                      PKR per sqft — used on the estimate summary only.
+                    </p>
+                    <input
+                      className={igEditFieldClass}
+                      type="text"
+                      inputMode="decimal"
+                      value={editForm.materialPricePerSqft}
+                      onChange={(e) => setEditForm((f) => ({ ...f, materialPricePerSqft: e.target.value }))}
+                      placeholder="Material Price"
+                      autoComplete="off"
+                    />
+                    <p className="muted m-0 text-xs">Optional · per sqft</p>
+                  </div>
+                )
               ) : null}
               <label className="grid w-full gap-1.5">
                 <span className={igEditLabelClass}>Status</span>
@@ -891,6 +1001,24 @@ function InspirationGalleryManagePage() {
                   </fieldset>
                   <section className="rounded-xl border border-dashed border-[var(--admin-border)] bg-white/95 p-4">
                     <p className={`${igEditLabelClass} mb-3`}>Replace image (optional)</p>
+                    {editItem.galleryImageUrls?.length > 1 ? (
+                      <p className="muted m-0 mb-3 text-xs leading-relaxed">
+                        {editItem.galleryImageUrls.length} images linked from this item (hero updates here; full multi-upload is in
+                        Homeowner Modules).
+                      </p>
+                    ) : null}
+                    {editItem.galleryImageUrls?.length ? (
+                      <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
+                        {editItem.galleryImageUrls.map((u, i) => (
+                          <img
+                            key={`${u}-${i}`}
+                            src={u}
+                            alt=""
+                            className="h-24 w-24 shrink-0 rounded-[10px] border border-[var(--admin-border)] object-cover shadow-sm"
+                          />
+                        ))}
+                      </div>
+                    ) : null}
                     <div className="flex flex-wrap items-start gap-4">
                       <label
                         htmlFor="ig-replace-image"
@@ -931,10 +1059,26 @@ function InspirationGalleryManagePage() {
                 </>
               ) : (
                 <div className="rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-deep)]/70 px-3 py-3 text-sm leading-relaxed text-[var(--admin-text-muted)]">
+                  <p className="m-0 mb-3">
                   Editing source:{" "}
                   <code className="rounded bg-white/80 px-1.5 py-0.5 text-[13px] text-[var(--admin-text)] ring-1 ring-[var(--admin-border)]">
                     products/{editItem.sourceDocId}
                   </code>
+                  </p>
+                  {editItem.galleryImageUrls?.length ? (
+                    <div className="flex gap-2 overflow-x-auto pb-1">
+                      {editItem.galleryImageUrls.map((u, i) => (
+                        <img
+                          key={`${u}-${i}`}
+                          src={u}
+                          alt=""
+                          className="h-24 w-24 shrink-0 rounded-[10px] border border-[var(--admin-border)] object-cover shadow-sm"
+                        />
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="m-0 mt-2 text-xs">No images detected on product document.</p>
+                  )}
                 </div>
               )}
               <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--admin-border)] pt-5">
@@ -994,20 +1138,20 @@ function InspirationGalleryManagePage() {
         </div>
       ) : null}
 
-      {lightboxItem ? (
+      {lightbox ? (
         <div
           className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-slate-950/65 p-4 backdrop-blur-md"
           role="dialog"
           aria-modal="true"
           aria-label="Image preview"
           onMouseDown={(e) => {
-            if (e.target === e.currentTarget) setLightboxItem(null);
+            if (e.target === e.currentTarget) setLightbox(null);
           }}
         >
           <button
             type="button"
             className="absolute right-4 top-4 z-10 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-sm font-medium text-white shadow-lg backdrop-blur-md transition hover:bg-white/20 active:scale-95"
-            onClick={() => setLightboxItem(null)}
+            onClick={() => setLightbox(null)}
           >
             Close
           </button>
@@ -1015,15 +1159,51 @@ function InspirationGalleryManagePage() {
             <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-white/12 shadow-xl ring-2 ring-white/25 backdrop-blur-xl">
               <PreviewLensIcon />
             </div>
-            {lightboxItem.imageUrl ? (
+            {lightbox.urls[lightbox.index] ? (
               <img
-                src={lightboxItem.imageUrl}
-                alt={lightboxItem.title || ""}
+                src={lightbox.urls[lightbox.index]}
+                alt={lightbox.title || ""}
                 className="max-h-[min(72vh,820px)] w-auto max-w-full rounded-2xl object-contain shadow-2xl ring-1 ring-white/10"
               />
             ) : null}
-            {lightboxItem.title ? (
-              <p className="max-w-2xl text-center text-sm font-medium text-white/90 drop-shadow-md">{lightboxItem.title}</p>
+            {lightbox.urls.length > 1 ? (
+              <>
+                <p className="tabular-nums text-xs font-semibold uppercase tracking-wide text-white/85">
+                  {lightbox.index + 1} / {lightbox.urls.length}
+                </p>
+                <div className="flex flex-wrap items-center justify-center gap-4">
+                  <button
+                    type="button"
+                    className="rounded-full border border-white/25 bg-white/10 px-6 py-2 text-sm font-medium text-white transition hover:bg-white/20 disabled:opacity-35"
+                    onClick={() =>
+                      setLightbox((lb) =>
+                        lb
+                          ? {
+                              ...lb,
+                              index: (lb.index + lb.urls.length - 1) % lb.urls.length,
+                            }
+                          : lb,
+                      )
+                    }
+                  >
+                    Prev
+                  </button>
+                  <button
+                    type="button"
+                    className="rounded-full border border-white/25 bg-white/10 px-6 py-2 text-sm font-medium text-white transition hover:bg-white/20 disabled:opacity-35"
+                    onClick={() =>
+                      setLightbox((lb) =>
+                        lb ? { ...lb, index: (lb.index + 1) % lb.urls.length } : lb,
+                      )
+                    }
+                  >
+                    Next
+                  </button>
+                </div>
+              </>
+            ) : null}
+            {lightbox.title ? (
+              <p className="max-w-2xl text-center text-sm font-medium text-white/90 drop-shadow-md">{lightbox.title}</p>
             ) : null}
           </div>
         </div>

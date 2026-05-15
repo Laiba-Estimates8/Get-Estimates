@@ -196,15 +196,18 @@ class _LoginSignupPageFiveOtpVerificationState
         if (!mounted) return;
         Navigator.of(context).pushReplacementNamed(AppRouter.homeOwnerInterface);
       }
-    } on FirebaseAuthException catch (e) {
+    } on FirebaseAuthException catch (e, st) {
       if (!mounted) return;
+      logPhoneAuthException('verifyOtp(submitSmsCode)', e, stackTrace: st);
       _clearOtp();
       setState(() {
         _isLoading = false;
-        _errorMessage = _otpErrorMessage(e.code);
+        _errorMessage = friendlyPhoneOtpSubmitMessage(e);
       });
-    } catch (_) {
+    } catch (e, st) {
       if (!mounted) return;
+      debugPrint('[PhoneAuth] verifyOtp(non-Firebase): $e');
+      debugPrintStack(stackTrace: st);
       setState(() {
         _isLoading = false;
         _errorMessage = 'Verification failed. Please try again.';
@@ -225,6 +228,7 @@ class _LoginSignupPageFiveOtpVerificationState
     });
 
     try {
+      logVerifyPhoneNumberRequest('login_signup_five_resend', phone);
       await FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: phone,
         timeout: const Duration(seconds: 60),
@@ -245,19 +249,31 @@ class _LoginSignupPageFiveOtpVerificationState
                 AppRouter.homeOwnerInterface,
               );
             }
-          } on FirebaseAuthException catch (e) {
+          } on FirebaseAuthException catch (e, st) {
             if (!mounted) return;
+            logPhoneAuthException(
+              'resend.verifyPhoneNumber(verificationCompleted)',
+              e,
+              stackTrace: st,
+            );
             setState(() {
               _isLoading = false;
-              _errorMessage = _phoneLinkErrorMessage(e.code);
+              _errorMessage = friendlyPhoneOtpSubmitMessage(e);
             });
-          } catch (_) {
+          } catch (e, st) {
             if (!mounted) return;
+            debugPrint('[PhoneAuth] resend verificationCompleted: $e');
+            debugPrintStack(stackTrace: st);
             setState(() => _isLoading = false);
           }
         },
         verificationFailed: (FirebaseAuthException e) {
           if (!mounted) return;
+          logPhoneAuthException(
+            'resend.verifyPhoneNumber(verificationFailed)',
+            e,
+            stackTrace: StackTrace.current,
+          );
           setState(() {
             _isLoading = false;
             _errorMessage = friendlyPhoneAuthVerificationMessage(e);
@@ -275,39 +291,16 @@ class _LoginSignupPageFiveOtpVerificationState
           if (mounted) setState(() => _isLoading = false);
         },
       );
-    } catch (_) {
+    } catch (e, st) {
       if (!mounted) return;
+      debugPrint('[PhoneAuth] resend verifyPhoneNumber outer catch: $e');
+      debugPrintStack(stackTrace: st);
       setState(() {
         _isLoading = false;
         _errorMessage = 'Could not resend OTP. Please try again.';
       });
     }
   }
-
-  // ─── Error messages ──────────────────────────────────────────────────────────
-
-  String _otpErrorMessage(String code) {
-    switch (code) {
-      case 'invalid-verification-code':
-        return 'Incorrect code. Please check and try again.';
-      case 'session-expired':
-        return 'The OTP has expired. Please resend.';
-      case 'invalid-verification-id':
-        return 'Session expired. Please go back and resend.';
-      case 'too-many-requests':
-        return 'Too many attempts. Please try again later.';
-      case 'no-current-user':
-        return 'Session expired. Go back and sign in with Google or Apple again.';
-      case 'credential-already-in-use':
-        return 'This number is already on another account. Sign in with that account or use a different number.';
-      case 'provider-already-linked':
-        return 'This phone is already linked. Continue to the app or sign in again.';
-      default:
-        return 'Verification failed. Please try again.';
-    }
-  }
-
-  String _phoneLinkErrorMessage(String code) => _otpErrorMessage(code);
 
   // ─── Build ───────────────────────────────────────────────────────────────────
 

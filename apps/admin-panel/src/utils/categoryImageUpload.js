@@ -30,6 +30,26 @@ export const PRODUCT_IMAGE_STORAGE_COMPRESSION_OPTIONS = {
 };
 
 /**
+ * Validate image file for Firebase Storage uploads without resizing/compression (faster, avoids timeouts on slow CPUs).
+ *
+ * @param {File} file
+ * @returns {File}
+ */
+export function prepareProductImageFileForUpload(file) {
+  if (!(file instanceof File)) {
+    throw new TypeError("Expected a File.");
+  }
+  if (!file.type.startsWith("image/")) {
+    throw new Error("Please choose an image file.");
+  }
+  if (!(file.size > 0)) {
+    throw new Error("Please choose a non-empty image file.");
+  }
+  return file;
+}
+
+/**
+ * Resize/compress for Storage (legacy slower path). Prefer {@link prepareProductImageFileForUpload} for homeowner product uploads.
  * @param {File} file
  * @returns {Promise<Blob|File>}
  */

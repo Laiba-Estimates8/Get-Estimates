@@ -64,6 +64,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   static const List<String> _pillarOptions = [
     'With MS Pillar',
     'Without MS Pillar',
+    'Automatic',
   ];
   String? _selectedPillarOption;
   late final TapGestureRecognizer _reachTeamRecognizer;
@@ -903,7 +904,10 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                 'folderIconId': _selectedFolderIconId,
                 if (productId != null && productId.isNotEmpty)
                   'productId': productId,
-                if (args['materialPricePerSqft'] != null)
+                if (!(isMainGate &&
+                        productId != null &&
+                        productId.isNotEmpty) &&
+                    args['materialPricePerSqft'] != null)
                   'materialPricePerSqft': args['materialPricePerSqft'],
               };
               if (existingDesignId != null && existingDesignId.isNotEmpty) {

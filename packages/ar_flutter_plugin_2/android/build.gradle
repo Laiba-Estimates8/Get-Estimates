@@ -27,7 +27,7 @@ apply plugin: 'com.android.library'
 apply plugin: 'kotlin-android'
 
 android {
-    compileSdk 34
+    compileSdk 35
     namespace 'com.uhg0.ar_flutter_plugin_2'
 
     compileOptions {
@@ -45,12 +45,12 @@ android {
 
     defaultConfig {
         minSdkVersion 28
-        targetSdkVersion 34
+        targetSdkVersion 35
     }
 }
 
 dependencies {
     implementation "org.jetbrains.kotlin:kotlin-stdlib-jdk7:$kotlin_version"
-    implementation 'io.github.sceneview:arsceneview:2.2.1'
+    implementation 'io.github.sceneview:arsceneview:2.3.3'
     implementation 'androidx.constraintlayout:constraintlayout:2.1.4'
 }

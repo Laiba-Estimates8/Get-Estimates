@@ -58,6 +58,10 @@ target 'Runner' do
   # Matches RecaptchaInterop (~> 101.x) bundled with Firebase 12.x via firebase_core ios SDK version.
   pod 'RecaptchaEnterprise', '18.9.0'
 
+  # App Check debug provider in AppDelegate (#if DEBUG); needed when App Check enforcement breaks
+  # Phone Auth in dev (DeviceCheck/App Attest unavailable in debug). See Firebase Console → App Check.
+  pod 'FirebaseAppCheck'
+
   flutter_install_all_ios_pods File.dirname(File.realpath(__FILE__))
   target 'RunnerTests' do
     inherit! :search_paths

@@ -1,3 +1,4 @@
+import FirebaseAppCheck
 import FirebaseAuth
 import Flutter
 import UIKit
@@ -35,6 +36,14 @@ import UIKit
     _ application: UIApplication,
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
+    // Before Dart [Firebase.initializeApp]: register App Check factory so enforced APIs
+    // (e.g. Firebase Auth) accept debug builds after the token is registered in Console.
+    // Never ship debug provider: keep inside #if DEBUG only.
+    #if DEBUG
+      let providerFactory = AppCheckDebugProviderFactory()
+      AppCheck.setAppCheckProviderFactory(providerFactory)
+    #endif
+
     return super.application(application, didFinishLaunchingWithOptions: launchOptions)
   }
 

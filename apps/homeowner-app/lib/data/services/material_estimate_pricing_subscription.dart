@@ -11,8 +11,23 @@ enum MaterialEstimateRateSource {
   codeFallback,
 }
 
-/// Resolves material PKR/sq ft from `products/{id}.materialPricePerSqft` or
-/// `app_config/material_pricing` (by line id), then [codeFallbackPerSqft].
+/// Maps homeowner pillar labels to Firestore keys under `materialPricesByPillar`.
+String? materialPricePillarFirestoreKey(String? pillarLabel) {
+  switch (pillarLabel?.trim()) {
+    case 'With MS Pillar':
+      return 'with_ms_pillar';
+    case 'Without MS Pillar':
+      return 'without_ms_pillar';
+    case 'Automatic':
+      return 'automatic';
+    default:
+      return null;
+  }
+}
+
+/// Resolves material PKR/sq ft from `products/{id}.materialPricesByPillar`,
+/// `products/{id}.materialPricePerSqft`, or `app_config/material_pricing`,
+/// then [codeFallbackPerSqft].
 ///
 /// Call only when there is no positive explicit rate from route arguments.
 class MaterialEstimatePricingSubscription {
@@ -21,13 +36,17 @@ class MaterialEstimatePricingSubscription {
     required this.adminPricingLineId,
     required this.codeFallbackPerSqft,
     required this.onChanged,
+    this.productPillarLabelForMaterialMap,
   });
 
   final String? productId;
+
+  /// When set (e.g. Main Gate flow), prefer [materialPricesByPillar] using this label.
+  final String? productPillarLabelForMaterialMap;
   final String adminPricingLineId;
   final double codeFallbackPerSqft;
   final void Function(double ratePerSqft, MaterialEstimateRateSource source)
-      onChanged;
+  onChanged;
 
   StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _productSub;
   StreamSubscription<MaterialPricingDoc>? _adminSub;
@@ -46,7 +65,10 @@ class MaterialEstimatePricingSubscription {
   }
 
   void _onProductSnapshot(DocumentSnapshot<Map<String, dynamic>> snap) {
-    final fromProduct = _parseMaterialPrice(snap.data());
+    final fromProduct = _parseMaterialPrice(
+      snap.data(),
+      pillarLabel: productPillarLabelForMaterialMap,
+    );
     if (fromProduct != null && fromProduct > 0) {
       _adminSub?.cancel();
       _adminSub = null;
@@ -68,9 +90,34 @@ class MaterialEstimatePricingSubscription {
     });
   }
 
-  static double? _parseMaterialPrice(Map<String, dynamic>? data) {
-    final v = data?['materialPricePerSqft'];
-    if (v is num && v >= 0) return v.toDouble();
+  static double? _numFromFirestore(dynamic raw) {
+    if (raw is num) {
+      if (raw.toDouble() >= 0) return raw.toDouble();
+      return null;
+    }
+    if (raw is String) {
+      final v = double.tryParse(raw.trim());
+      if (v != null && v >= 0) return v;
+    }
+    return null;
+  }
+
+  static double? _parseMaterialPrice(
+    Map<String, dynamic>? data, {
+    String? pillarLabel,
+  }) {
+    if (data == null) return null;
+    final fsKey = materialPricePillarFirestoreKey(pillarLabel);
+    if (fsKey != null) {
+      final rawMap = data['materialPricesByPillar'];
+      if (rawMap is Map) {
+        final row = rawMap[fsKey];
+        final fromCol = _numFromFirestore(row);
+        if (fromCol != null) return fromCol;
+      }
+    }
+    final fromLegacy = _numFromFirestore(data['materialPricePerSqft']);
+    if (fromLegacy != null) return fromLegacy;
     return null;
   }
 

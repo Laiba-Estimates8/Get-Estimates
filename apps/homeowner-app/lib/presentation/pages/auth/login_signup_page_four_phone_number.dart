@@ -59,6 +59,7 @@ class _LoginSignupPageFourPhoneNumberState
     FocusScope.of(context).unfocus();
 
     try {
+      logVerifyPhoneNumberRequest('login_signup_four_get_otp', phoneNumber);
       await FirebaseAuth.instance.verifyPhoneNumber(
         phoneNumber: phoneNumber,
         timeout: const Duration(seconds: 60),
@@ -103,16 +104,32 @@ class _LoginSignupPageFourPhoneNumberState
             if (!mounted) return;
             setState(() => _isLoading = false);
             await _navigateAfterAutoVerification();
-          } catch (_) {
+          } catch (e, st) {
             if (!mounted) return;
+            debugPrint('[PhoneAuth] verificationCompleted(signIn/link) failed: $e');
+            debugPrintStack(label: '[PhoneAuth] verificationCompleted', stackTrace: st);
             setState(() => _isLoading = false);
-            _showError(
-              'Automatic verification failed. Enter the OTP manually.',
-            );
+            if (e is FirebaseAuthException) {
+              logPhoneAuthException(
+                'verificationCompleted(auto-verify)',
+                e,
+                stackTrace: st,
+              );
+              _showError(friendlyPhoneAuthMessage(e.code, e.message));
+            } else {
+              _showError(
+                'Automatic verification failed. Enter the OTP manually.',
+              );
+            }
           }
         },
         verificationFailed: (FirebaseAuthException e) {
           if (!mounted) return;
+          logPhoneAuthException(
+            'verifyPhoneNumber(verificationFailed)',
+            e,
+            stackTrace: StackTrace.current,
+          );
           setState(() => _isLoading = false);
           _showError(friendlyPhoneAuthMessage(e.code, e.message));
         },
@@ -133,10 +150,21 @@ class _LoginSignupPageFourPhoneNumberState
           if (mounted) setState(() => _isLoading = false);
         },
       );
-    } catch (_) {
+    } catch (e, stackTrace) {
       if (!mounted) return;
       setState(() => _isLoading = false);
-      _showError('Something went wrong. Please try again.');
+      if (e is FirebaseAuthException) {
+        logPhoneAuthException(
+          'verifyPhoneNumber(outerCatch)',
+          e,
+          stackTrace: stackTrace,
+        );
+        _showError(friendlyPhoneAuthMessage(e.code, e.message));
+      } else {
+        debugPrint('[PhoneAuth] verifyPhoneNumber outer catch (non-Firebase): $e');
+        debugPrintStack(stackTrace: stackTrace);
+        _showError('Something went wrong. Please try again.');
+      }
     }
   }
 
@@ -194,31 +222,6 @@ class _LoginSignupPageFourPhoneNumberState
                   width: data.width,
                   height: data.sy(44),
                   child: const ColoredBox(color: Colors.transparent),
-                ),
-              ),
-              // Back button
-              Positioned(
-                top: MediaQuery.viewPaddingOf(context).top +
-                    data.sy(54).clamp(44.0, 60.0),
-                left: data.sx(20),
-                child: GestureDetector(
-                  onTap: () => _goBack(context),
-                  child: Container(
-                    width: data.sr(34).clamp(30.0, 36.0),
-                    height: data.sr(34).clamp(30.0, 36.0),
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.18),
-                      borderRadius: BorderRadius.circular(data.sr(10)),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.45),
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.arrow_back_ios_new_rounded,
-                      color: Colors.white,
-                      size: data.sr(15).clamp(13.0, 16.0),
-                    ),
-                  ),
                 ),
               ),
               Positioned(
@@ -477,6 +480,32 @@ class _LoginSignupPageFourPhoneNumberState
                       ),
                     ],
                   ),
+                ),
+              ),
+              // Drawn last so taps aren't swallowed by the hero image above.
+              Positioned(
+                top: MediaQuery.viewPaddingOf(context).top +
+                    data.sy(54).clamp(44.0, 60.0),
+                left: data.sx(20),
+                child: IconButton(
+                  padding: EdgeInsets.zero,
+                  constraints: BoxConstraints(
+                    minWidth: data.sr(44).clamp(40.0, 48.0),
+                    minHeight: data.sr(44).clamp(40.0, 48.0),
+                  ),
+                  style: IconButton.styleFrom(
+                    backgroundColor: Colors.transparent,
+                    shadowColor: Colors.transparent,
+                    surfaceTintColor: Colors.transparent,
+                    foregroundColor: Colors.white,
+                    overlayColor: Colors.white.withValues(alpha: 0.15),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  ),
+                  icon: Icon(
+                    Icons.arrow_back_ios_new_rounded,
+                    size: data.sr(18).clamp(16.0, 20.0),
+                  ),
+                  onPressed: () => _goBack(context),
                 ),
               ),
             ],

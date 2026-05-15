@@ -52,14 +52,54 @@ export function prettyDateFromKey(dateKey, opts) {
 export function toFriendlyError(error, fallback) {
   const fb = String(fallback ?? "Something went wrong. Please try again.");
   if (!error) return fb;
+
+  const firebaseLikeCode =
+    typeof error === "object" && error != null ? String(error.code ?? "").trim() : "";
+  /** Custom admin upload / Firestore partial success (see `firebase/services.js`). */
+  if (firebaseLikeCode === "FIRESTORE_AFTER_STORAGE" || firebaseLikeCode === "FIRESTORE_INSPIRATION_MIRROR") {
+    const raw = error instanceof Error ? error.message : String(error);
+    return raw.length > 800 ? `${raw.slice(0, 780)}…` : raw;
+  }
+  if (firebaseLikeCode === "SIGN_IN_REQUIRED") {
+    return "Please sign in again before uploading.";
+  }
+  if (firebaseLikeCode === "STORAGE_UPLOAD_TIMEOUT") {
+    return "The file upload timed out and was canceled. Try again when your connection is stable.";
+  }
+
   const raw = error instanceof Error ? error.message : String(error);
   if (!raw) return fb;
   const lower = raw.toLowerCase();
+  const fbc = firebaseLikeCode.toLowerCase();
+
+  if (fbc.startsWith("storage/")) {
+    if (fbc === "storage/unauthorized") {
+      return "Storage permission denied. Check Firebase Storage rules or your admin role.";
+    }
+    if (fbc === "storage/unauthenticated") {
+      return "Firebase Storage refused the upload — please sign out and sign in again.";
+    }
+    if (fbc === "storage/quota-exceeded" || lower.includes("quota")) {
+      return "Storage quota exceeded. Check your Firebase billing or project limits.";
+    }
+    if (fbc === "storage/retry-limit-exceeded") {
+      return "Firebase Storage temporarily could not finish the upload. Wait a minute and retry.";
+    }
+    if (fbc === "storage/canceled" || lower.includes("canceled")) {
+      return "Upload was canceled.";
+    }
+  }
 
   if (lower.includes("missing or insufficient permissions")) {
     return "You don’t have permission to do that.";
   }
-  if (lower.includes("network") || lower.includes("offline") || lower.includes("failed to fetch")) {
+  /** Avoid blaming “no internet” for Firebase-coded failures that mention connectivity. */
+  if (
+    (lower.includes("network") || lower.includes("offline") || lower.includes("failed to fetch")) &&
+    !fbc.startsWith("firebase") &&
+    !fbc.startsWith("storage/") &&
+    !fbc.startsWith("auth/")
+  ) {
     return "Network problem. Please check your connection.";
   }
   if (
@@ -79,8 +119,14 @@ export function toFriendlyError(error, fallback) {
   if (lower.includes("aborted") || lower.includes("cancelled") || lower.includes("canceled")) {
     return "Operation was cancelled.";
   }
-  if (lower.includes("deadline") || lower.includes("timeout")) {
-    return "The request timed out. Please try again.";
+  if (
+    lower.includes("deadline") ||
+    lower.includes("timeout") ||
+    raw.includes("FIRESTORE_SETDOC_TIMEOUT") ||
+    raw.includes("FIRESTORE_INSPIRATION_TIMEOUT") ||
+    raw.includes("DOWNLOAD_URL_TIMEOUT")
+  ) {
+    return "The operation timed out. Please try again.";
   }
   if (lower.includes("unauthenticated") || lower.includes("not signed in")) {
     return "Please sign in again.";

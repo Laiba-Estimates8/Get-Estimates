@@ -9,9 +9,11 @@ import {
   updateHomeownerSubCategoryOption,
   uploadAdminOptionImage,
   uploadProduct,
+  isStorageOrAbortCancelledError,
 } from "../firebase/services";
 import CategoryCardPriceField from "../components/CategoryCardPriceField.jsx";
 import CategoryStylePictureUpload from "../components/CategoryStylePictureUpload.jsx";
+import ProductImagesField from "../components/ProductImagesField.jsx";
 import { fileToBase64DataUrl } from "../utils/categoryImageUpload.js";
 import { toFriendlyError } from "../utils/format.js";
 import mainGateIconPng from "../../../../assets/images/home_owner_main_gate_icon.png";
@@ -104,11 +106,29 @@ const WINDOW_TYPE_TAG_LABELS = {
   fixed_window: "Fixed",
 };
 
-/** Main Gate product upload — matches homeowner app pillar labels. */
+/** Main Gate product upload — pillar labels match homeowner estimate UI; IDs are Firestore keys in `materialPricesByPillar`. */
 const MAIN_GATE_PILLAR_OPTIONS = [
   { id: "with_ms_pillar", label: "With MS Pillar" },
   { id: "without_ms_pillar", label: "Without MS Pillar" },
+  { id: "automatic", label: "Automatic" },
 ];
+
+function emptyMainGateMaterialPricesByPillar() {
+  return Object.fromEntries(MAIN_GATE_PILLAR_OPTIONS.map((o) => [o.id, ""]));
+}
+
+/** Populate legacy `materialPricePerSqft`: Automatic when set; else first of With / Without with a value. */
+function resolveMainGateLegacyMaterialPricePerSqft(by) {
+  if (!by || typeof by !== "object") return null;
+  const automatic = by.automatic;
+  if (typeof automatic === "number" && !Number.isNaN(automatic) && automatic >= 0) return automatic;
+  for (const o of MAIN_GATE_PILLAR_OPTIONS) {
+    if (o.id === "automatic") continue;
+    const v = by[o.id];
+    if (typeof v === "number" && !Number.isNaN(v) && v >= 0) return v;
+  }
+  return null;
+}
 
 // Aluminum Panel selections must mirror homeowner app selections used for tags.
 const ALU_HANDLE_PROFILES = [
@@ -127,7 +147,7 @@ const ALU_GLASS_TYPES = [
 
 const ALU_GLASS_COLORS = [];
 
-/** Product uploader: reject over-size / wrong type before upload; aligns with Firestore-friendly compression. */
+/** Product uploader: reject over-size / wrong type before upload (Storage stores original bytes up to cap). */
 const MAX_PRODUCT_IMAGE_BYTES = 2 * 1024 * 1024;
 
 function isAllowedProductImageFile(file) {
@@ -137,6 +157,19 @@ function isAllowedProductImageFile(file) {
   if (type === "image/png" || type === "image/jpeg" || type === "image/jpg") return true;
   if (!type && extOk) return true;
   return false;
+}
+
+function newProductImageSlotId() {
+  if (typeof crypto !== "undefined" && crypto.randomUUID) return crypto.randomUUID();
+  return `img_${Date.now()}_${Math.random().toString(36).slice(2, 11)}`;
+}
+
+/** Keep positions dense 1..n after add/remove. */
+function renumberProductImageSlots(slots) {
+  const sorted = [...slots].sort(
+    (a, b) => a.position - b.position || String(a.id).localeCompare(String(b.id)),
+  );
+  return sorted.map((s, i) => ({ ...s, position: i + 1 }));
 }
 
 function toggleKeyInList(list, key, setList) {
@@ -227,41 +260,6 @@ function hex8ToRgbString(hex) {
 function hex8ToRgbaCss(hex) {
   const { r, g, b, a } = hexAlphaToRgba(hex);
   return `rgba(${r},${g},${b},${a})`;
-}
-
-async function compressImageFile(file, options = {}) {
-  const maxBytes = Number(options.maxBytes ?? MAX_PRODUCT_IMAGE_BYTES);
-  const maxDim = Number(options.maxDim ?? 1600);
-  const quality = Number(options.quality ?? 0.82);
-  if (!(file instanceof File) || !file.type?.startsWith("image/")) return file;
-  if (file.size <= maxBytes) return file;
-
-  try {
-    const bitmap = await createImageBitmap(file);
-    const scale = Math.min(1, maxDim / Math.max(bitmap.width, bitmap.height));
-    const w = Math.max(1, Math.round(bitmap.width * scale));
-    const h = Math.max(1, Math.round(bitmap.height * scale));
-    const canvas = document.createElement("canvas");
-    canvas.width = w;
-    canvas.height = h;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return file;
-    ctx.drawImage(bitmap, 0, 0, w, h);
-    bitmap.close?.();
-
-    const blob = await new Promise((resolve) => {
-      canvas.toBlob(
-        (b) => resolve(b),
-        "image/jpeg",
-        Math.min(0.92, Math.max(0.6, quality)),
-      );
-    });
-    if (!blob) return file;
-    const nameBase = String(file.name || "image").replace(/\.[^.]+$/, "");
-    return new File([blob], `${nameBase}.jpg`, { type: "image/jpeg" });
-  } catch {
-    return file;
-  }
 }
 
 /** Room badge background: 8-digit hex → rgba for reliable browser support. */
@@ -444,19 +442,26 @@ function HomeownerCategoryModulePage() {
   const [activeSpaceRoomId, setActiveSpaceRoomId] = useState("");
   const [activeCeilingsRoomId, setActiveCeilingsRoomId] = useState("");
 
-  const [productFiles, setProductFiles] = useState([]);
-  const [primaryImageIndex, setPrimaryImageIndex] = useState(0);
+  const [productImageSlots, setProductImageSlots] = useState([]);
   const [previewIndex, setPreviewIndex] = useState(-1);
   const [previewZoom, setPreviewZoom] = useState(1);
   const [productTitle, setProductTitle] = useState("");
   const [productPrice, setProductPrice] = useState("");
   /** PKR per sqft for estimate math (products only; not shown in homeowner gallery UI). */
   const [productMaterialPrice, setProductMaterialPrice] = useState("");
-  /** Main Gate only — stored as product tags (labels + `pillar:*` id). No default; user must choose. */
-  const [mainGatePillarOptionId, setMainGatePillarOptionId] = useState("");
+  /** Main Gate only — PKR/sq ft per pillar path; saved as `products.materialPricesByPillar`. */
+  const [mainGateMaterialPricesByPillar, setMainGateMaterialPricesByPillar] = useState(
+    emptyMainGateMaterialPricesByPillar,
+  );
   const [productExtraTags, setProductExtraTags] = useState([]);
   const [productExtraTagInput, setProductExtraTagInput] = useState("");
   const [uploading, setUploading] = useState(false);
+  /** Slot id → 0–100 while that image uploads to Storage */
+  const [productImageUploadProgress, setProductImageUploadProgress] = useState(() => ({}));
+  /** Slot id → short error message when that image failed */
+  const [productImageUploadErrors, setProductImageUploadErrors] = useState(() => ({}));
+  /** Sequential overall bar: fileIndex N uploading at percent P (see productOverallUploadPercent). */
+  const [productUploadOverallMeta, setProductUploadOverallMeta] = useState(null);
   /** Firestore `categories/{id}` picture upload in progress (leaf category doc id). */
   const [categoryImageUploadingId, setCategoryImageUploadingId] = useState(null);
   /** Cached PKR amounts from `categories/{docId}.price` for sub-category cards. */
@@ -464,6 +469,12 @@ function HomeownerCategoryModulePage() {
   const editorRef = useRef(null);
   const previewStageRef = useRef(null);
   const previewViewportRef = useRef(null);
+  /** Guards upload progress updates after unmount; cleared on dependency effect. */
+  const isHomeownerUploadPageMountedRef = useRef(true);
+  /** Cancel in-flight product Storage uploads when navigating away. */
+  const productUploadAbortRef = useRef(null);
+  /** Clears transient add-image validation errors (e.g. 0-byte) after a short delay. */
+  const fileAddErrorClearTimerRef = useRef(null);
   const [optionModalOpen, setOptionModalOpen] = useState(false);
   const [optionBucketKey, setOptionBucketKey] = useState("");
   const [optionName, setOptionName] = useState("");
@@ -508,33 +519,40 @@ function HomeownerCategoryModulePage() {
     };
   }, [editFileUrl]);
 
-  const productFileUrls = useMemo(() => {
-    return productFiles.map((file) => ({
-      file,
-      url: URL.createObjectURL(file),
-    }));
-  }, [productFiles]);
+  const productImageThumbsSorted = useMemo(() => {
+    return [...productImageSlots].sort(
+      (a, b) => a.position - b.position || String(a.id).localeCompare(String(b.id)),
+    );
+  }, [productImageSlots]);
 
   const allImageThumbs = useMemo(() => {
-    return productFileUrls.map(({ file, url }) => ({ kind: "file", file, url }));
-  }, [productFileUrls]);
+    return productImageThumbsSorted.map((slot) => ({
+      kind: "file",
+      file: slot.file,
+      url: slot.previewUrl,
+      id: slot.id,
+      position: slot.position,
+    }));
+  }, [productImageThumbsSorted]);
 
-  useEffect(() => {
-    return () => {
-      productFileUrls.forEach((item) => URL.revokeObjectURL(item.url));
-    };
-  }, [productFileUrls]);
+  const productOverallUploadPercent = useMemo(() => {
+    const m = productUploadOverallMeta;
+    if (!m || m.total < 1) return 0;
+    return Math.min(100, Math.round((m.fileIndex * 100 + m.percent) / m.total));
+  }, [productUploadOverallMeta]);
 
-  function handleProductImageFilesSelected(event) {
-    const el = event.target;
-    const picked = Array.from(el?.files ?? []);
-    if (el) el.value = "";
-    if (!picked.length) return;
+  function addProductImageFiles(picked) {
+    const list = Array.from(picked ?? []);
+    if (!list.length) return;
     const accepted = [];
     const problems = [];
-    for (const f of picked) {
+    for (const f of list) {
       if (!isAllowedProductImageFile(f)) {
         problems.push(`"${f.name}" must be PNG or JPG.`);
+        continue;
+      }
+      if (f.size <= 0) {
+        problems.push(`"${f.name}" appears to be empty (0 bytes) and was not added.`);
         continue;
       }
       if (f.size > MAX_PRODUCT_IMAGE_BYTES) {
@@ -544,13 +562,76 @@ function HomeownerCategoryModulePage() {
       accepted.push(f);
     }
     if (problems.length) {
-      setError(
-        problems.slice(0, 5).join(" ") + (problems.length > 5 ? ` (+${problems.length - 5} more)` : ""),
-      );
+      window.clearTimeout(fileAddErrorClearTimerRef.current);
+      const msg =
+        problems.slice(0, 5).join(" ") + (problems.length > 5 ? ` (+${problems.length - 5} more)` : "");
+      setError(msg);
+      fileAddErrorClearTimerRef.current = window.setTimeout(() => {
+        if (!isHomeownerUploadPageMountedRef.current) return;
+        setError((prev) => (prev === msg ? "" : prev));
+      }, 5000);
     }
-    if (accepted.length) {
-      setProductFiles((current) => [...current, ...accepted]);
-    }
+    if (!accepted.length) return;
+    window.clearTimeout(fileAddErrorClearTimerRef.current);
+    setError("");
+    setProductImageSlots((current) => {
+      const base = current.length;
+      const additions = accepted.map((f, i) => ({
+        id: newProductImageSlotId(),
+        file: f,
+        position: base + i + 1,
+        previewUrl: URL.createObjectURL(f),
+      }));
+      return [...current, ...additions];
+    });
+  }
+
+  function removeProductImageSlot(id) {
+    setProductImageSlots((prev) => {
+      const victim = prev.find((s) => s.id === id);
+      if (victim?.previewUrl?.startsWith("blob:")) {
+        try {
+          URL.revokeObjectURL(victim.previewUrl);
+        } catch {
+          // ignore
+        }
+      }
+      const next = prev.filter((s) => s.id !== id);
+      return renumberProductImageSlots(next);
+    });
+    setProductImageUploadErrors((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    setProductImageUploadProgress((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  }
+
+  function changeProductSlotPosition(id, newPos) {
+    setProductImageSlots((prev) => {
+      const n = prev.length;
+      if (n < 1) return prev;
+      const p = Math.min(n, Math.max(1, Number(newPos) || 1));
+      const row = prev.find((s) => s.id === id);
+      if (!row) return prev;
+      const current = row.position;
+      if (p === current) return prev;
+      const other = prev.find((s) => s.id !== id && s.position === p);
+      if (!other) {
+        return prev.map((s) => (s.id === id ? { ...s, position: p } : s));
+      }
+      return prev.map((s) => {
+        if (s.id === id) return { ...s, position: p };
+        if (s.id === other.id) return { ...s, position: current };
+        return s;
+      });
+    });
   }
 
   async function load() {
@@ -594,6 +675,15 @@ function HomeownerCategoryModulePage() {
   }, []);
 
   useEffect(() => {
+    isHomeownerUploadPageMountedRef.current = true;
+    return () => {
+      isHomeownerUploadPageMountedRef.current = false;
+      window.clearTimeout(fileAddErrorClearTimerRef.current);
+      productUploadAbortRef.current?.abort?.();
+    };
+  }, []);
+
+  useEffect(() => {
     if (!optionSpaceColorOpen && !editSpaceColorOpen) return;
     function onPointerDown(e) {
       const t = e.target;
@@ -617,6 +707,13 @@ function HomeownerCategoryModulePage() {
   }, [editModalOpen]);
 
   useEffect(() => {
+    window.clearTimeout(fileAddErrorClearTimerRef.current);
+    productUploadAbortRef.current?.abort?.();
+    setUploading(false);
+    setProductImageUploadProgress({});
+    setProductImageUploadErrors({});
+    setProductUploadOverallMeta({ total: 0, fileIndex: 0, percent: 0 });
+
     setMessage("");
     setError("");
     setActiveSubCategoryId("");
@@ -629,8 +726,17 @@ function HomeownerCategoryModulePage() {
     setAluHandleProfiles([]);
     setAluGlassTypes([]);
     setActiveSpaceRoomId("");
-    setProductFiles([]);
-    setPrimaryImageIndex(0);
+    setProductImageSlots((prev) => {
+      for (const s of prev) {
+        if (!s.previewUrl?.startsWith("blob:")) continue;
+        try {
+          URL.revokeObjectURL(s.previewUrl);
+        } catch {
+          // ignore
+        }
+      }
+      return [];
+    });
     setPreviewIndex(-1);
     setProductTitle("");
     setProductPrice("");
@@ -645,7 +751,7 @@ function HomeownerCategoryModulePage() {
     setOptionSpaceColorOpen(false);
     setEditSpaceColorOpen(false);
     setRemoveBucketKey("");
-    setMainGatePillarOptionId("");
+    setMainGateMaterialPricesByPillar(emptyMainGateMaterialPricesByPillar());
     if (editorRef.current) {
       editorRef.current.innerHTML = "";
     }
@@ -653,19 +759,35 @@ function HomeownerCategoryModulePage() {
 
   useEffect(() => {
     if (activeSubCategoryId !== "main_gate") {
-      setMainGatePillarOptionId("");
+      setMainGateMaterialPricesByPillar(emptyMainGateMaterialPricesByPillar());
     }
   }, [activeSubCategoryId]);
 
   useEffect(() => {
-    if (!productFiles.length) {
-      setPrimaryImageIndex(0);
+    const completed = Object.entries(productImageUploadProgress).filter(([, v]) => v === 100);
+    if (completed.length === 0) return undefined;
+    const timer = window.setTimeout(() => {
+      if (!isHomeownerUploadPageMountedRef.current) return;
+      setProductImageUploadProgress((prev) => {
+        const next = { ...prev };
+        for (const [k] of completed) {
+          delete next[k];
+        }
+        return next;
+      });
+    }, 1000);
+    return () => window.clearTimeout(timer);
+  }, [productImageUploadProgress]);
+
+  useEffect(() => {
+    if (!productImageSlots.length) {
       setPreviewIndex(-1);
       return;
     }
-    setPrimaryImageIndex((current) => Math.min(current, allImageThumbs.length - 1));
-    setPreviewIndex((current) => (current === -1 ? -1 : Math.min(current, allImageThumbs.length - 1)));
-  }, [allImageThumbs]);
+    setPreviewIndex((current) =>
+      current === -1 ? -1 : Math.min(current, productImageSlots.length - 1),
+    );
+  }, [productImageSlots]);
 
   const mainCategory = useMemo(() => {
     const list = data?.mainCategories ?? [];
@@ -1051,24 +1173,12 @@ function HomeownerCategoryModulePage() {
     ) {
       tags.push(activePickerRoom.label);
     }
-    if (
-      mainCategoryId === "doors_gate" &&
-      activeSubCategoryId === "main_gate" &&
-      String(mainGatePillarOptionId ?? "").trim()
-    ) {
-      const pillar = MAIN_GATE_PILLAR_OPTIONS.find((o) => o.id === mainGatePillarOptionId);
-      if (pillar) {
-        tags.push(pillar.label);
-        tags.push(`pillar:${pillar.id}`);
-      }
-    }
     return [...new Set(tags)].filter(Boolean);
   }, [
     activeSubCategory,
     categoryMeta?.label,
     mainCategoryId,
     activeSubCategoryId,
-    mainGatePillarOptionId,
     activePickerRoom?.label,
     windowMaterials,
     windowGlazing,
@@ -1159,6 +1269,66 @@ function HomeownerCategoryModulePage() {
     );
   }
 
+  function renderMainGatePillarOptionsField() {
+    return (
+      <div className="uploader-field uploader-span-2">
+        <div className="uploader-label" id="main-gate-pillar-group-label">
+          Main Gate material price by pillar (PKR / sq ft)
+        </div>
+        <p className="muted small mt-0 mb-2 max-w-2xl leading-snug">
+          Set all paths that apply. The app uses <span className="font-mono text-[11px]">materialPricesByPillar</span> per
+          homeowner pillar choice. Each rate is optional; invalid numbers block save.
+        </p>
+        <div className="main-gate-pillar-group" role="group" aria-labelledby="main-gate-pillar-group-label">
+          {MAIN_GATE_PILLAR_OPTIONS.map((o) => {
+            const inputId = `main-gate-material-${o.id}`;
+            const val = mainGateMaterialPricesByPillar[o.id] ?? "";
+            return (
+              <div key={o.id} className="main-gate-pillar-row">
+                <label className="main-gate-pillar-heading" htmlFor={inputId}>
+                  {o.label}
+                </label>
+                <span className="main-gate-pillar-dash" aria-hidden="true">
+                  —
+                </span>
+                <div
+                  className={
+                    val.trim()
+                      ? "price-input-wrap has-prefix main-gate-pillar-price"
+                      : "price-input-wrap main-gate-pillar-price"
+                  }
+                >
+                  {val.trim() ? (
+                    <span className="price-prefix" aria-hidden="true">
+                      PKR
+                    </span>
+                  ) : null}
+                  <input
+                    id={inputId}
+                    type="text"
+                    inputMode="decimal"
+                    min="0"
+                    value={val}
+                    onChange={(e) => {
+                      const next = e.target.value.replace(/[^\d.]/g, "");
+                      setMainGateMaterialPricesByPillar((prev) => ({ ...prev, [o.id]: next }));
+                    }}
+                    placeholder="Optional"
+                    aria-label={`Material price per sq ft for ${o.label}`}
+                  />
+                </div>
+                <span className="muted small main-gate-pillar-suffix">per sqft</span>
+              </div>
+            );
+          })}
+        </div>
+        <p className="muted small mt-1 mb-0">
+          Legacy single field uses the Automatic rate when set; otherwise With MS Pillar, then Without MS Pillar.
+        </p>
+      </div>
+    );
+  }
+
   function runEditorCommand(command, value = null) {
     // eslint-disable-next-line deprecation/deprecation
     document.execCommand(command, false, value);
@@ -1174,6 +1344,8 @@ function HomeownerCategoryModulePage() {
   }
 
   async function onUploadProduct() {
+    if (uploading) return;
+
     if (
       mainCategoryId !== "space_designer" &&
       mainCategoryId !== "ceilings"
@@ -1227,13 +1399,7 @@ function HomeownerCategoryModulePage() {
         return;
       }
     }
-    if (mainCategoryId === "doors_gate" && activeSubCategoryId === "main_gate") {
-      if (!String(mainGatePillarOptionId ?? "").trim()) {
-        setError("Please select a Pillar Option.");
-        return;
-      }
-    }
-    if (!productFiles.length) {
+    if (!productImageSlots.length) {
       setError("Please choose at least one product image.");
       return;
     }
@@ -1248,39 +1414,94 @@ function HomeownerCategoryModulePage() {
       return;
     }
 
-    const useMaterialPriceField =
-      mainCategoryId === RAILINGS_GRILLS_MAIN_ID ||
-      mainCategoryId === "ceilings" ||
-      (mainCategoryId === "doors_gate" && activeSubCategoryId === "main_gate");
+    const useRailsOrCeilingsMaterialField =
+      mainCategoryId === RAILINGS_GRILLS_MAIN_ID || mainCategoryId === "ceilings";
+    const useMainGateMaterialMatrix =
+      mainCategoryId === "doors_gate" && activeSubCategoryId === "main_gate";
+
     let materialPricePerSqft = null;
-    if (useMaterialPriceField && productMaterialPrice.trim()) {
+    /** @type {Record<string, number>|undefined} */
+    let materialPricesByPillarMetadata = undefined;
+
+    if (useRailsOrCeilingsMaterialField && productMaterialPrice.trim()) {
       const mp = Number(productMaterialPrice);
       if (Number.isNaN(mp) || mp < 0) {
         setError("Enter a valid material price (PKR / sqft), or leave it empty.");
         return;
       }
       materialPricePerSqft = mp;
+    } else if (useMainGateMaterialMatrix) {
+      /** @type {Record<string, number>} */
+      const by = {};
+      for (const o of MAIN_GATE_PILLAR_OPTIONS) {
+        const t = String(mainGateMaterialPricesByPillar[o.id] ?? "").trim();
+        if (!t) continue;
+        const mpRow = Number(t);
+        if (Number.isNaN(mpRow) || mpRow < 0) {
+          setError(`Enter a valid PKR/sq ft for "${o.label}", or leave that row empty.`);
+          return;
+        }
+        by[o.id] = mpRow;
+      }
+      if (Object.keys(by).length > 0) {
+        materialPricesByPillarMetadata = by;
+      }
+      materialPricePerSqft = resolveMainGateLegacyMaterialPricePerSqft(by);
     }
 
     try {
+      productUploadAbortRef.current?.abort?.();
+      const abortController = new AbortController();
+      productUploadAbortRef.current = abortController;
+
       setUploading(true);
+      setProductImageUploadProgress({});
+      setProductImageUploadErrors({});
+      setProductUploadOverallMeta(null);
       setError("");
       setMessage("");
-      setMessage("Optimizing images...");
-      const preparedFiles = await Promise.all(
-        productFiles.map((f) =>
-          compressImageFile(f, { maxBytes: MAX_PRODUCT_IMAGE_BYTES, maxDim: 1600, quality: 0.82 }),
-        ),
-      );
-      setMessage("");
-      await uploadProduct(preparedFiles, {
+      const filesForUpload = productImageThumbsSorted.map((s) => s.file);
+      const uploadProgressKeys = productImageThumbsSorted.map((s) => s.id);
+      setProductUploadOverallMeta({
+        total: filesForUpload.length,
+        fileIndex: 0,
+        percent: 2,
+      });
+      setMessage("Uploading images…");
+      await uploadProduct(filesForUpload, {
+        signal: abortController.signal,
+        timeoutMs: 480000,
+        uploadProgressKeys,
+        onProgress: ({ fileKey, fileIndex, totalFiles, percent }) => {
+          if (!isHomeownerUploadPageMountedRef.current) return;
+          setProductImageUploadProgress((prev) => ({ ...prev, [fileKey]: percent }));
+          setProductUploadOverallMeta({ total: totalFiles, fileIndex, percent });
+        },
+        onUploadFailure: ({ fileKey, message }) => {
+          if (!isHomeownerUploadPageMountedRef.current) return;
+          if (isStorageOrAbortCancelledError(String(message ?? ""))) {
+            return;
+          }
+          setProductImageUploadErrors((prev) => ({
+            ...prev,
+            [fileKey]: String(message ?? "Upload failed.").slice(0, 160),
+          }));
+          setProductImageUploadProgress((prev) => {
+            const next = { ...prev };
+            delete next[fileKey];
+            return next;
+          });
+        },
         title: productTitle.trim(),
         price: priceNumber,
         materialPricePerSqft,
+        ...(materialPricesByPillarMetadata
+          ? { materialPricesByPillar: materialPricesByPillarMetadata }
+          : {}),
         tags: combinedTags,
         descriptionHtml: getEditorHtml(),
         descriptionText: getEditorText(),
-        primaryImageIndex,
+        primaryImageIndex: 0,
         categoryId: mainCategoryId,
         categoryLabel: categoryMeta?.label ?? "",
         subCategoryId:
@@ -1300,23 +1521,31 @@ function HomeownerCategoryModulePage() {
         externalImageUrls: [],
       });
       setMessage("Product uploaded.");
-      setProductFiles([]);
-      setPrimaryImageIndex(0);
+      setProductImageUploadProgress({});
+      setProductImageUploadErrors({});
+      setProductUploadOverallMeta(null);
+      setProductImageSlots((prev) => {
+        for (const s of prev) {
+          if (!s.previewUrl?.startsWith("blob:")) continue;
+          try {
+            URL.revokeObjectURL(s.previewUrl);
+          } catch {
+            // ignore
+          }
+        }
+        return [];
+      });
       setProductTitle("");
       setProductPrice("");
       setProductMaterialPrice("");
-      setMainGatePillarOptionId("");
+      setMainGateMaterialPricesByPillar(emptyMainGateMaterialPricesByPillar());
       setProductExtraTags([]);
       setProductExtraTagInput("");
       if (mainCategoryId === "windows") {
         setWindowMaterials([]);
         setWindowGlazing([]);
         setWindowGeorgianBar("");
-        setWindowFrameWidths([]);
-        setWindowFrameColors([]);
         setWindowGlassTypes([]);
-        setWindowGlassThicknesses([]);
-        setWindowGlassColors([]);
         setWindowPanelCount(0);
       }
       if (mainCategoryId === "wardrobe_panels" && activeSubCategoryId === "aluminum_panel") {
@@ -1328,9 +1557,15 @@ function HomeownerCategoryModulePage() {
         editorRef.current.innerHTML = "";
       }
     } catch (err) {
-      setError(toFriendlyError(err, "Failed to upload product."));
+      setMessage("");
+      setProductImageUploadProgress({});
+      setProductUploadOverallMeta({ total: 0, fileIndex: 0, percent: 0 });
+      if (!isStorageOrAbortCancelledError(err)) {
+        setError(toFriendlyError(err, "Failed to upload product."));
+      }
     } finally {
       setUploading(false);
+      productUploadAbortRef.current = null;
     }
   }
 
@@ -1358,7 +1593,7 @@ function HomeownerCategoryModulePage() {
 
   function renderProductImagePreviewModal() {
     if (previewIndex === -1 || !allImageThumbs[previewIndex]) return null;
-    const isPrimary = previewIndex === primaryImageIndex;
+    const isCover = previewIndex === 0;
     const thumb = allImageThumbs[previewIndex];
     return (
       <div
@@ -1374,9 +1609,9 @@ function HomeownerCategoryModulePage() {
           <div className="img-modal-top">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
               <span className="text-sm font-semibold text-[var(--admin-text)]">Image preview</span>
-              {isPrimary ? (
+              {isCover ? (
                 <span className="rounded-full border border-[rgba(63,127,98,0.35)] bg-[rgba(63,127,98,0.1)] px-2 py-0.5 text-xs font-medium text-[var(--admin-accent-strong)]">
-                  Primary
+                  Cover (order 1)
                 </span>
               ) : null}
             </div>
@@ -1418,17 +1653,6 @@ function HomeownerCategoryModulePage() {
                   +
                 </button>
               </div>
-              <button
-                type="button"
-                className={isPrimary ? "btn btn-outline pointer-events-none opacity-90" : "btn btn-accent"}
-                disabled={isPrimary}
-                onClick={() => {
-                  setPrimaryImageIndex(previewIndex);
-                  closePreview();
-                }}
-              >
-                {isPrimary ? "Primary image" : "Set as primary"}
-              </button>
               <button type="button" className="btn btn-outline" onClick={closePreview}>
                 Close
               </button>
@@ -1445,6 +1669,39 @@ function HomeownerCategoryModulePage() {
             </div>
           </div>
         </div>
+      </div>
+    );
+  }
+
+  function renderProductImagesUploader(inputId) {
+    return (
+      <div className="uploader-field uploader-span-2">
+        <label className="uploader-label">Product images</label>
+        <p className="muted small mt-1 mb-2 max-w-2xl leading-snug">
+          PNG or JPG, up to 2 MB each; use the Upload button when you are ready. Position 1 is the cover image. Storage
+          paths include a folder derived from the title for easier browsing.
+        </p>
+        <ProductImagesField
+          inputId={inputId}
+          slots={productImageSlots}
+          onAddFiles={addProductImageFiles}
+          onRemove={removeProductImageSlot}
+          onPositionChange={changeProductSlotPosition}
+          onPreview={(slotId) => {
+            const idx = productImageThumbsSorted.findIndex((s) => s.id === slotId);
+            if (idx >= 0) {
+              setPreviewZoom(1);
+              setPreviewIndex(idx);
+            }
+          }}
+          disabled={uploading}
+          isUploading={uploading}
+          uploadProgress={productImageUploadProgress}
+          uploadErrors={productImageUploadErrors}
+          overallUploadPercent={productOverallUploadPercent}
+          showOverallUploadProgress={Boolean(uploading && (productUploadOverallMeta?.total ?? 0) > 0)}
+          maxFileBytes={MAX_PRODUCT_IMAGE_BYTES}
+        />
       </div>
     );
   }
@@ -1579,7 +1836,7 @@ function HomeownerCategoryModulePage() {
                                 </p>
                               </div>
                               <button
-                                className="btn btn-accent"
+                                className={`btn btn-accent btn-upload${uploading ? " btn-upload--disabled" : ""}`}
                                 type="button"
                                 onClick={onUploadProduct}
                                 disabled={uploading}
@@ -1589,47 +1846,7 @@ function HomeownerCategoryModulePage() {
                             </div>
 
                             <div className="uploader-grid">
-                              <div className="uploader-field uploader-span-2">
-                                <label className="uploader-label">Product images</label>
-                                <p className="muted small mt-1 mb-2 max-w-2xl leading-snug">PNG or JPG, up to 2 MB each. Images are compressed automatically.</p>
-                                <div className="photo-upload">
-                                  <div className="photo-gallery-strip">
-                                    <div className="photo-main">
-                                      <label className="photo-plus" htmlFor="product-images-doors-gate">
-                                        <span className="photo-plus-icon">＋</span>
-                                        <span className="photo-plus-text">Add photos</span>
-                                        <span className="photo-plus-sub">PNG/JPG · max 2 MB</span>
-                                      </label>
-                                      <input
-                                        id="product-images-doors-gate"
-                                        className="photo-input"
-                                        type="file"
-                                        accept="image/png,image/jpeg"
-                                        multiple
-                                        title="PNG or JPG, max 2 MB per file"
-                                        onChange={handleProductImageFilesSelected}
-                                      />
-                                    </div>
-                                    <div className="photo-thumbs">
-                                      {allImageThumbs.map((item, idx) => (
-                                        <button
-                                          key={`${item.kind}-${item.url}-${idx}`}
-                                          type="button"
-                                          className={idx === primaryImageIndex ? "thumb active" : "thumb"}
-                                          onClick={() => {
-                                            setPreviewZoom(1);
-                                            setPreviewIndex(idx);
-                                          }}
-                                          title="Preview"
-                                        >
-                                          <img src={item.url} alt={`Preview ${idx + 1}`} />
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-                                  
-                                </div>
-                              </div>
+                              {renderProductImagesUploader("product-images-doors-gate")}
 
                               <div className="uploader-field uploader-span-2">
                                 <label className="uploader-label">Tags</label>
@@ -1683,30 +1900,9 @@ function HomeownerCategoryModulePage() {
                                 ) : null}
                               </div>
 
-                              {activeSubCategoryId === "main_gate" ? (
-                              <div className="uploader-field uploader-span-2">
-                                  <label className="uploader-label" htmlFor="main-gate-pillar">
-                                    Pillar Option
-                                    </label>
-                                  <select
-                                    id="main-gate-pillar"
-                                    value={mainGatePillarOptionId}
-                                    onChange={(e) => setMainGatePillarOptionId(e.target.value)}
-                                    required
-                                  >
-                                    <option value="">Select pillar option</option>
-                                    {MAIN_GATE_PILLAR_OPTIONS.map((o) => (
-                                      <option key={o.id} value={o.id}>
-                                        {o.label}
-                                      </option>
-                                    ))}
-                                  </select>
-                                  <p className="muted small mt-1 mb-0">
-                                    Required for upload. Added to product tags for the homeowner app (same labels as
-                                    estimate flow).
-                                  </p>
-                                  </div>
-                              ) : null}
+                              {activeSubCategoryId === "main_gate"
+                                ? renderMainGatePillarOptionsField()
+                                : null}
 
                               <div className="uploader-field uploader-span-2">
                                 <label className="uploader-label" htmlFor="product-title">
@@ -1752,10 +1948,6 @@ function HomeownerCategoryModulePage() {
                                   {productPrice.trim() ? "Charged" : "Free"}
                                 </p>
                               </div>
-
-                              {activeSubCategoryId === "main_gate"
-                                ? renderMaterialPriceField("product-material-price-dg")
-                                : null}
 
                               <div className="uploader-field uploader-span-2">
                                 <label className="uploader-label">Description</label>
@@ -1913,7 +2105,7 @@ function HomeownerCategoryModulePage() {
                               <p className="muted small">{activeSubCategory?.label ?? ""}</p>
                             </div>
                             <button
-                              className="btn btn-accent"
+                              className={`btn btn-accent btn-upload${uploading ? " btn-upload--disabled" : ""}`}
                               type="button"
                               onClick={onUploadProduct}
                               disabled={uploading}
@@ -1923,47 +2115,7 @@ function HomeownerCategoryModulePage() {
                           </div>
 
                           <div className="uploader-grid">
-                            <div className="uploader-field uploader-span-2">
-                              <label className="uploader-label">Product images</label>
-                              <p className="muted small mt-1 mb-2 max-w-2xl leading-snug">PNG or JPG, up to 2 MB each. Images are compressed automatically.</p>
-                              <div className="photo-upload">
-                                <div className="photo-gallery-strip">
-                                  <div className="photo-main">
-                                    <label className="photo-plus" htmlFor="product-images-safety-grills">
-                                      <span className="photo-plus-icon">＋</span>
-                                      <span className="photo-plus-text">Add photos</span>
-                                        <span className="photo-plus-sub">PNG/JPG · max 2 MB</span>
-                                    </label>
-                                    <input
-                                      id="product-images-safety-grills"
-                                      className="photo-input"
-                                      type="file"
-                                      accept="image/png,image/jpeg"
-                                      multiple
-                                      title="PNG or JPG, max 2 MB per file"
-                                      onChange={handleProductImageFilesSelected}
-                                    />
-                                  </div>
-                                  <div className="photo-thumbs">
-                                    {allImageThumbs.map((item, idx) => (
-                                      <button
-                                        key={`${item.kind}-${item.url}-${idx}`}
-                                        type="button"
-                                        className={idx === primaryImageIndex ? "thumb active" : "thumb"}
-                                        onClick={() => {
-                                          setPreviewZoom(1);
-                                          setPreviewIndex(idx);
-                                        }}
-                                        title="Preview"
-                                      >
-                                        <img src={item.url} alt={`Preview ${idx + 1}`} />
-                                      </button>
-                                    ))}
-                                  </div>
-                                </div>
-                                
-                              </div>
-                            </div>
+                            {renderProductImagesUploader("product-images-safety-grills")}
 
                             <div className="uploader-field uploader-span-2">
                               <label className="uploader-label">Tags</label>
@@ -2210,9 +2362,8 @@ function HomeownerCategoryModulePage() {
                 </div>
 
                 {activeSubCategory ? (
+                  <div className="elevation-section">
                   <section className="uploader-card">
-                    <div className="uploader-grid uploader-grid--source-order">
-                      <div className="uploader-field uploader-span-2">
                         <div className="row-spread">
                           <div>
                             <h3 className="uploader-title">Upload product</h3>
@@ -2229,7 +2380,7 @@ function HomeownerCategoryModulePage() {
                             </p>
                           </div>
                           <button
-                            className="btn btn-accent"
+                            className={`btn btn-accent btn-upload${uploading ? " btn-upload--disabled" : ""}`}
                             type="button"
                             onClick={onUploadProduct}
                             disabled={uploading}
@@ -2237,49 +2388,10 @@ function HomeownerCategoryModulePage() {
                             {uploading ? "Uploading..." : "Upload"}
                           </button>
                         </div>
-                      </div>
 
-                      <div className="uploader-field uploader-span-2">
-                        <label className="uploader-label">Product images</label>
-                        <p className="muted small mt-1 mb-2 max-w-2xl leading-snug">PNG or JPG, up to 2 MB each. Images are compressed automatically.</p>
-                        <div className="photo-upload">
-                          <div className="photo-gallery-strip">
-                            <div className="photo-main">
-                              <label className="photo-plus" htmlFor="product-images-windows">
-                                <span className="photo-plus-icon">＋</span>
-                                <span className="photo-plus-text">Add photos</span>
-                                        <span className="photo-plus-sub">PNG/JPG · max 2 MB</span>
-                              </label>
-                              <input
-                                id="product-images-windows"
-                                className="photo-input"
-                                type="file"
-                                accept="image/png,image/jpeg"
-                                multiple
-                                title="PNG or JPG, max 2 MB per file"
-                                onChange={handleProductImageFilesSelected}
-                              />
-                            </div>
-                            <div className="photo-thumbs">
-                              {allImageThumbs.map((item, idx) => (
-                                <button
-                                  key={`${item.kind}-${item.url}-${idx}`}
-                                  type="button"
-                                  className={idx === primaryImageIndex ? "thumb active" : "thumb"}
-                                  onClick={() => {
-                                    setPreviewZoom(1);
-                                    setPreviewIndex(idx);
-                                  }}
-                                  title="Preview"
-                                >
-                                  <img src={item.url} alt={`Preview ${idx + 1}`} />
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                          
-                        </div>
-                      </div>
+                    <div className="uploader-grid">
+
+                      {renderProductImagesUploader("product-images-windows")}
 
                       <div className="uploader-field uploader-span-2 window-config-block">
                         <h4 className="window-config-title">Window options</h4>
@@ -2606,6 +2718,7 @@ function HomeownerCategoryModulePage() {
 
                     {renderProductImagePreviewModal()}
                   </section>
+                  </div>
                 ) : null}
               </>
             ) : mainCategoryId === "wardrobe_panels" ? (
@@ -2642,9 +2755,8 @@ function HomeownerCategoryModulePage() {
                 {activeSubCategory ? (
                   <>
                     {activeSubCategoryId === "aluminum_panel" ? (
+                      <div className="elevation-section">
                       <section className="uploader-card">
-                        <div className="uploader-grid uploader-grid--source-order">
-                          <div className="uploader-field uploader-span-2">
                             <div className="row-spread">
                               <div>
                                 <h3 className="uploader-title">Upload product</h3>
@@ -2655,7 +2767,7 @@ function HomeownerCategoryModulePage() {
                                 </p>
                               </div>
                               <button
-                                className="btn btn-accent"
+                                className={`btn btn-accent btn-upload${uploading ? " btn-upload--disabled" : ""}`}
                                 type="button"
                                 onClick={onUploadProduct}
                                 disabled={uploading}
@@ -2663,49 +2775,10 @@ function HomeownerCategoryModulePage() {
                                 {uploading ? "Uploading..." : "Upload"}
                               </button>
                             </div>
-                          </div>
 
-                          <div className="uploader-field uploader-span-2">
-                            <label className="uploader-label">Product images</label>
-                            <p className="muted small mt-1 mb-2 max-w-2xl leading-snug">PNG or JPG, up to 2 MB each. Images are compressed automatically.</p>
-                            <div className="photo-upload">
-                              <div className="photo-gallery-strip">
-                                <div className="photo-main">
-                                  <label className="photo-plus" htmlFor="product-images-alu-panel">
-                                    <span className="photo-plus-icon">＋</span>
-                                    <span className="photo-plus-text">Add photos</span>
-                                        <span className="photo-plus-sub">PNG/JPG · max 2 MB</span>
-                                  </label>
-                                  <input
-                                    id="product-images-alu-panel"
-                                    className="photo-input"
-                                    type="file"
-                                    accept="image/png,image/jpeg"
-                                    multiple
-                                    title="PNG or JPG, max 2 MB per file"
-                                    onChange={handleProductImageFilesSelected}
-                                  />
-                                </div>
-                                <div className="photo-thumbs">
-                                  {allImageThumbs.map((item, idx) => (
-                                    <button
-                                      key={`${item.kind}-${item.url}-${idx}`}
-                                      type="button"
-                                      className={idx === primaryImageIndex ? "thumb active" : "thumb"}
-                                      onClick={() => {
-                                        setPreviewZoom(1);
-                                        setPreviewIndex(idx);
-                                      }}
-                                      title="Preview"
-                                    >
-                                      <img src={item.url} alt={`Preview ${idx + 1}`} />
-                                    </button>
-                                  ))}
-                                </div>
-                              </div>
-                              
-                            </div>
-                          </div>
+                        <div className="uploader-grid">
+
+                          {renderProductImagesUploader("product-images-alu-panel")}
 
                           <div className="uploader-field uploader-span-2 window-config-block">
                             <h4 className="window-config-title">Aluminum panel options</h4>
@@ -2990,7 +3063,9 @@ function HomeownerCategoryModulePage() {
 
                         {renderProductImagePreviewModal()}
                       </section>
+                      </div>
                     ) : (
+                      <div className="elevation-section">
                       <section className="uploader-card">
                         <div className="row-spread">
                           <div>
@@ -2998,7 +3073,7 @@ function HomeownerCategoryModulePage() {
                             <p className="muted small">{activeSubCategory.label}</p>
                           </div>
                           <button
-                            className="btn btn-accent"
+                            className={`btn btn-accent btn-upload${uploading ? " btn-upload--disabled" : ""}`}
                             type="button"
                             onClick={onUploadProduct}
                             disabled={uploading}
@@ -3008,47 +3083,7 @@ function HomeownerCategoryModulePage() {
                         </div>
 
                         <div className="uploader-grid">
-                      <div className="uploader-field uploader-span-2">
-                        <label className="uploader-label">Product images</label>
-                        <p className="muted small mt-1 mb-2 max-w-2xl leading-snug">PNG or JPG, up to 2 MB each. Images are compressed automatically.</p>
-                        <div className="photo-upload">
-                          <div className="photo-gallery-strip">
-                            <div className="photo-main">
-                              <label className="photo-plus" htmlFor="product-images-wardrobe">
-                                <span className="photo-plus-icon">＋</span>
-                                <span className="photo-plus-text">Add photos</span>
-                                        <span className="photo-plus-sub">PNG/JPG · max 2 MB</span>
-                              </label>
-                              <input
-                                id="product-images-wardrobe"
-                                className="photo-input"
-                                type="file"
-                                accept="image/png,image/jpeg"
-                                multiple
-                                title="PNG or JPG, max 2 MB per file"
-                                onChange={handleProductImageFilesSelected}
-                              />
-                            </div>
-                            <div className="photo-thumbs">
-                              {allImageThumbs.map((item, idx) => (
-                                <button
-                                  key={`${item.kind}-${item.url}-${idx}`}
-                                  type="button"
-                                  className={idx === primaryImageIndex ? "thumb active" : "thumb"}
-                                  onClick={() => {
-                                    setPreviewZoom(1);
-                                    setPreviewIndex(idx);
-                                  }}
-                                  title="Preview"
-                                >
-                                  <img src={item.url} alt={`Preview ${idx + 1}`} />
-                                </button>
-                              ))}
-                            </div>
-                          </div>
-                          
-                        </div>
-                      </div>
+                      {renderProductImagesUploader("product-images-wardrobe")}
 
                       <div className="uploader-field uploader-span-2">
                         <label className="uploader-label">Tags</label>
@@ -3252,10 +3287,11 @@ function HomeownerCategoryModulePage() {
                           />
                         </div>
                       </div>
-                        </div>
+                    </div>
 
                         {renderProductImagePreviewModal()}
                   </section>
+                      </div>
                     )}
                   </>
                 ) : null}
@@ -3390,6 +3426,7 @@ function HomeownerCategoryModulePage() {
                 </section>
 
                 {activePickerRoom ? (
+              <div className="elevation-section">
               <section className="uploader-card">
                 <div className="row-spread">
                   <div>
@@ -3397,7 +3434,7 @@ function HomeownerCategoryModulePage() {
                     <p className="muted small">{activePickerRoom.label}</p>
                   </div>
                   <button
-                    className="btn btn-accent"
+                    className={`btn btn-accent btn-upload${uploading ? " btn-upload--disabled" : ""}`}
                     type="button"
                     onClick={onUploadProduct}
                     disabled={uploading}
@@ -3407,47 +3444,11 @@ function HomeownerCategoryModulePage() {
                 </div>
 
                 <div className="uploader-grid">
-                  <div className="uploader-field uploader-span-2">
-                    <label className="uploader-label">Product images</label>
-                    <p className="muted small mt-1 mb-2 max-w-2xl leading-snug">PNG or JPG, up to 2 MB each. Images are compressed automatically.</p>
-                    <div className="photo-upload">
-                      <div className="photo-gallery-strip">
-                        <div className="photo-main">
-                          <label className="photo-plus" htmlFor="product-images-space-designer">
-                            <span className="photo-plus-icon">＋</span>
-                            <span className="photo-plus-text">Add photos</span>
-                                        <span className="photo-plus-sub">PNG/JPG · max 2 MB</span>
-                          </label>
-                          <input
-                            id="product-images-space-designer"
-                            className="photo-input"
-                            type="file"
-                            accept="image/png,image/jpeg"
-                            multiple
-                            title="PNG or JPG, max 2 MB per file"
-                            onChange={handleProductImageFilesSelected}
-                          />
-                        </div>
-                        <div className="photo-thumbs">
-                          {allImageThumbs.map((item, idx) => (
-                            <button
-                              key={`${item.kind}-${item.url}-${idx}`}
-                              type="button"
-                              className={idx === primaryImageIndex ? "thumb active" : "thumb"}
-                              onClick={() => {
-                                setPreviewZoom(1);
-                                setPreviewIndex(idx);
-                              }}
-                              title="Preview"
-                            >
-                              <img src={item.url} alt={`Preview ${idx + 1}`} />
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-                      
-                    </div>
-                  </div>
+                  {renderProductImagesUploader(
+                    mainCategoryId === "ceilings"
+                      ? "product-images-ceilings"
+                      : "product-images-space-designer",
+                  )}
 
                   <div className="uploader-field uploader-span-2">
                     <label className="uploader-label">Tags</label>
@@ -3657,6 +3658,7 @@ function HomeownerCategoryModulePage() {
 
                 {renderProductImagePreviewModal()}
               </section>
+              </div>
                 ) : null}
               </>
             ) : subCategories.length ? (
