@@ -166,6 +166,48 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   double? _materialPricePerSqft;
 
+  /// From `products/{id}.tags` after load (`pillar:with_ms_pillar`, etc.).
+  String? _pillarUiLabelFromProduct;
+
+  static String? _pillarIdFromProductTags(dynamic tags) {
+    if (tags is! List) return null;
+    for (final t in tags) {
+      final s = t.toString();
+      const prefix = 'pillar:';
+      if (s.startsWith(prefix)) {
+        return s.substring(prefix.length).trim();
+      }
+    }
+    return null;
+  }
+
+  /// Firestore pillar id under [materialPricesByPillar]; matches dimensions dropdown labels.
+  static String? _pillarUiLabelFromProductTags(dynamic tags) {
+    final id = _pillarIdFromProductTags(tags);
+    switch (id) {
+      case 'with_ms_pillar':
+        return 'With MS Pillar';
+      case 'without_ms_pillar':
+        return 'Without MS Pillar';
+      case 'automatic':
+        return 'Automatic';
+      default:
+        return null;
+    }
+  }
+
+  static double? _materialPriceFromProductDoc(Map<String, dynamic> data) {
+    final map = data['materialPricesByPillar'];
+    final pillarId = _pillarIdFromProductTags(data['tags']);
+    if (map is Map && pillarId != null && pillarId.isNotEmpty) {
+      final row = map[pillarId];
+      if (row is num && row >= 0) return row.toDouble();
+    }
+    final leg = data['materialPricePerSqft'];
+    if (leg is num && leg >= 0) return leg.toDouble();
+    return null;
+  }
+
   /// Filled from `products/{productId}` when the gallery doc only mirrors a
   /// primary image but the product stores multiple `imageUrls` / `imageCodes`.
   List<String> _productGalleryUrls = const [];
@@ -225,15 +267,15 @@ class _HomeOwnerInspirationProductDetailsPageState
       final data = snap.data();
       if (!mounted || data == null) return;
 
-      double? price;
-      final v = data['materialPricePerSqft'];
-      if (v is num && v >= 0) {
-        price = v.toDouble();
-      }
+      final price = _materialPriceFromProductDoc(data);
+      final pillarUi = _pillarUiLabelFromProductTags(data['tags']);
 
       final fromProduct = _galleryUrlsFromProductDocument(data);
 
       setState(() {
+        if (pillarUi != null) {
+          _pillarUiLabelFromProduct = pillarUi;
+        }
         if (price != null) {
           _materialPricePerSqft = price;
         }
@@ -286,9 +328,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       }
     } else {
       final primary = resolveFirestoreImageUri(data)?.trim();
-      if (primary != null &&
-          primary.isNotEmpty &&
-          !out.contains(primary)) {
+      if (primary != null && primary.isNotEmpty && !out.contains(primary)) {
         out.insert(0, primary);
       }
     }
@@ -626,43 +666,44 @@ class _HomeOwnerInspirationProductDetailsPageState
             builder: (ctx) {
               final desc = w.description.trim();
               final hasDesc = desc.isNotEmpty;
+              final textStyle = TextStyle(
+                color: hasDesc
+                    ? const Color(0xFF22141E)
+                    : const Color(0xFF9CA3AF),
+                fontSize: data.sp(14).clamp(12.0, 14.0),
+                height: 1.4,
+                fontWeight: FontWeight.w500,
+              );
+              final expandedHeight = (MediaQuery.sizeOf(ctx).height * 0.34)
+                  .clamp(160.0, 320.0);
               return Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(
-                    hasDesc ? desc : 'No details',
-                    style: TextStyle(
-                      color: hasDesc
-                          ? const Color(0xFF22141E)
-                          : const Color(0xFF9CA3AF),
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                      height: 1.4,
-                      fontWeight: FontWeight.w500,
+                  if (!_isReadMoreExpanded)
+                    Text(
+                      hasDesc ? desc : 'No details',
+                      style: textStyle,
+                      maxLines: 4,
+                      overflow: TextOverflow.ellipsis,
+                    )
+                  else
+                    SizedBox(
+                      height: expandedHeight,
+                      width: double.infinity,
+                      child: ScrollConfiguration(
+                        behavior: const _HiddenScrollbarScrollBehavior(),
+                        child: SingleChildScrollView(
+                          physics: const BouncingScrollPhysics(),
+                          child: Text(hasDesc ? desc : 'No details', style: textStyle),
+                        ),
+                      ),
                     ),
-                    maxLines: _isReadMoreExpanded ? null : 4,
-                    overflow: _isReadMoreExpanded
-                        ? TextOverflow.visible
-                        : TextOverflow.ellipsis,
-                  ),
                   if (hasDesc) ...[
                     SizedBox(height: data.sy(4)),
                     InkWell(
                       onTap: () {
                         setState(() {
                           _isReadMoreExpanded = !_isReadMoreExpanded;
-                        });
-                        WidgetsBinding.instance.addPostFrameCallback((_) {
-                          if (!mounted || !_pageScrollController.hasClients) {
-                            return;
-                          }
-                          final targetOffset = _isReadMoreExpanded
-                              ? _pageScrollController.position.maxScrollExtent
-                              : 0.0;
-                          _pageScrollController.animateTo(
-                            targetOffset,
-                            duration: const Duration(milliseconds: 260),
-                            curve: Curves.easeOutCubic,
-                          );
                         });
                       },
                       child: Text(
@@ -900,6 +941,8 @@ class _HomeOwnerInspirationProductDetailsPageState
                     'productId': w.productId!.trim(),
                   if (_materialPricePerSqft != null)
                     'materialPricePerSqft': _materialPricePerSqft,
+                  if (w.isMainGateFlow && _pillarUiLabelFromProduct != null)
+                    'prefillPillarOption': _pillarUiLabelFromProduct,
                 },
               );
               return;
@@ -1032,6 +1075,20 @@ class _HomeOwnerInspirationProductDetailsPageState
         ),
       ],
     );
+  }
+}
+
+/// Scrollbars are hidden for nested description scroll views (read-more body).
+class _HiddenScrollbarScrollBehavior extends MaterialScrollBehavior {
+  const _HiddenScrollbarScrollBehavior();
+
+  @override
+  Widget buildScrollbar(
+    BuildContext context,
+    Widget child,
+    ScrollableDetails details,
+  ) {
+    return child;
   }
 }
 
