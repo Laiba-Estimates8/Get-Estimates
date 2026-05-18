@@ -33,6 +33,22 @@ class _HomeOwnerInspirationGalleryPageState
     'fixed_window',
   };
 
+  /// Ceilings / Space Designer room picker (same ids as [HomeOwnerCategoryMap.ceilingsSubCategories]).
+  static const _kRoomGallerySubCategoryOptions = <_FilterOption>[
+    _FilterOption(id: 'kitchen', label: 'Kitchen'),
+    _FilterOption(id: 'living_room', label: 'Living Room'),
+    _FilterOption(id: 'bedroom', label: 'Bedroom'),
+    _FilterOption(id: 'home_office', label: 'Home Office'),
+    _FilterOption(id: 'bathroom', label: 'Bathroom'),
+    _FilterOption(id: 'dining_room', label: 'Dining Room'),
+    _FilterOption(id: 'study_room', label: 'Study Room'),
+    _FilterOption(id: 'restaurant', label: 'Restaurant'),
+    _FilterOption(id: 'gaming_room', label: 'Gaming Room'),
+    _FilterOption(id: 'office', label: 'Office'),
+    _FilterOption(id: 'attic', label: 'Attic'),
+    _FilterOption(id: 'toilet', label: 'Toilet'),
+  ];
+
   final TextEditingController _searchController = TextEditingController();
   String _activeFilter = 'All';
   bool _loading = true;
@@ -187,6 +203,10 @@ class _HomeOwnerInspirationGalleryPageState
       _filterCategoryId = 'wardrobe_panels';
       if (_routeFlowLabel.isNotEmpty) _filterSelectedTags.add(_routeFlowLabel);
     } else if (_routeFlowKind == 'spaceDesigner') {
+      _filterCategoryId = 'space_designer';
+      if (_routeSpaceRoomId.isNotEmpty) {
+        _filterSubCategoryId = _routeSpaceRoomId;
+      }
       if (_routeFlowLabel.isNotEmpty) _filterSelectedTags.add(_routeFlowLabel);
     } else if (_routeFlowKind == 'exteriorPlot') {
       if (_routeFlowLabel.isNotEmpty) _filterSelectedTags.add(_routeFlowLabel);
@@ -278,6 +298,9 @@ class _HomeOwnerInspirationGalleryPageState
     if (catId == 'ceilings' && subId.isNotEmpty) {
       merged.add('ceiling_room:$subId');
     }
+    if (catId == 'space_designer' && subId.isNotEmpty) {
+      merged.add('space_room:$subId');
+    }
     return merged.toList();
   }
 
@@ -319,6 +342,9 @@ class _HomeOwnerInspirationGalleryPageState
     String flowLabel,
     String spaceRoomId,
   ) {
+    if (item.categoryId.isNotEmpty && item.categoryId != 'space_designer') {
+      return false;
+    }
     if (flowLabel.isNotEmpty) {
       final lower = flowLabel.toLowerCase();
       if (item.allTags.any((t) => t.toLowerCase() == lower)) {
@@ -328,6 +354,9 @@ class _HomeOwnerInspirationGalleryPageState
     if (spaceRoomId.isNotEmpty) {
       final needle = 'space_room:$spaceRoomId'.toLowerCase();
       if (item.allTags.any((t) => t.toLowerCase() == needle)) {
+        return true;
+      }
+      if (item.subCategoryId == spaceRoomId) {
         return true;
       }
     }
@@ -645,24 +674,8 @@ class _HomeOwnerInspirationGalleryPageState
           _FilterOption(id: 'aluminum_panel', label: 'Aluminum Panel'),
         ];
       case 'space_designer':
-        return const [
-          _FilterOption(id: 'space_designer', label: 'Space Designer'),
-        ];
       case 'ceilings':
-        return const [
-          _FilterOption(id: 'kitchen', label: 'Kitchen'),
-          _FilterOption(id: 'living_room', label: 'Living Room'),
-          _FilterOption(id: 'bedroom', label: 'Bedroom'),
-          _FilterOption(id: 'home_office', label: 'Home Office'),
-          _FilterOption(id: 'bathroom', label: 'Bathroom'),
-          _FilterOption(id: 'dining_room', label: 'Dining Room'),
-          _FilterOption(id: 'study_room', label: 'Study Room'),
-          _FilterOption(id: 'restaurant', label: 'Restaurant'),
-          _FilterOption(id: 'gaming_room', label: 'Gaming Room'),
-          _FilterOption(id: 'office', label: 'Office'),
-          _FilterOption(id: 'attic', label: 'Attic'),
-          _FilterOption(id: 'toilet', label: 'Toilet'),
-        ];
+        return _kRoomGallerySubCategoryOptions;
       default:
         return const [];
     }
@@ -713,6 +726,9 @@ class _HomeOwnerInspirationGalleryPageState
     } else if (_routeFlowKind == 'ceilings' &&
         categoryIds.contains('ceilings')) {
       categoryId = 'ceilings';
+    } else if (_routeFlowKind == 'spaceDesigner' &&
+        categoryIds.contains('space_designer')) {
+      categoryId = 'space_designer';
     }
 
     if (subCategoryIds.length == 1) {
@@ -723,6 +739,9 @@ class _HomeOwnerInspirationGalleryPageState
     } else if (_routeCeilingRoomId.isNotEmpty &&
         subCategoryIds.contains(_routeCeilingRoomId)) {
       subCategoryId = _routeCeilingRoomId;
+    } else if (_routeSpaceRoomId.isNotEmpty &&
+        subCategoryIds.contains(_routeSpaceRoomId)) {
+      subCategoryId = _routeSpaceRoomId;
     }
 
     if (_routeFlowLabel.isNotEmpty && availableTags.contains(_routeFlowLabel)) {

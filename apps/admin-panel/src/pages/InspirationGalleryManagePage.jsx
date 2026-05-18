@@ -27,6 +27,78 @@ function collectTagsFromRows(rows) {
   return set;
 }
 
+/** Homeowner hub ids (`HomeOwnerCategoryMap.railingsGrillsHubCategoryId`). */
+function isRailingsGrillsHubCategoryId(categoryFilter) {
+  return categoryFilter === "railings_grills" || categoryFilter === "safety_grills";
+}
+
+function isCeilingsHubCategoryId(categoryFilter) {
+  return categoryFilter === "ceilings";
+}
+
+function isSpaceDesignerHubCategoryId(categoryFilter) {
+  return categoryFilter === "space_designer";
+}
+
+/** Row aligns with Inspiration Gallery sub-category filter (ids + Flutter `railings_line:*` tags). */
+function rowMatchesGallerySubCategoryFilter(row, categoryFilter, subCategoryFilter, filterSubCategoryOptions) {
+  if (!subCategoryFilter) return true;
+  if (subCategoryFilter === "__empty_sub__") {
+    const sid = Boolean(String(row.subCategoryId ?? "").trim());
+    const lab = Boolean(String(row.subCategory ?? "").trim());
+    const railTagged = [...(row.tags ?? []), row.tag]
+      .filter(Boolean)
+      .some((t) => String(t).toLowerCase().startsWith("railings_line:"));
+    const ceilingTagged = [...(row.tags ?? []), row.tag]
+      .filter(Boolean)
+      .some((t) => String(t).toLowerCase().startsWith("ceiling_room:"));
+    const spaceTagged = [...(row.tags ?? []), row.tag]
+      .filter(Boolean)
+      .some((t) => String(t).toLowerCase().startsWith("space_room:"));
+    if (isRailingsGrillsHubCategoryId(categoryFilter)) return !sid && !lab && !railTagged;
+    if (isCeilingsHubCategoryId(categoryFilter)) return !sid && !lab && !ceilingTagged;
+    if (isSpaceDesignerHubCategoryId(categoryFilter)) return !sid && !lab && !spaceTagged;
+    return !sid && !lab;
+  }
+  const id = String(row.subCategoryId ?? "").trim();
+  if (id === subCategoryFilter) return true;
+  const opt = filterSubCategoryOptions.find((o) => o.id === subCategoryFilter);
+  const rowLab = String(row.subCategory ?? "").trim();
+  if (opt && rowLab === opt.label) return true;
+  if (
+    isRailingsGrillsHubCategoryId(categoryFilter) &&
+    (subCategoryFilter === "railings" || subCategoryFilter === "safety_grills")
+  ) {
+    const needle = `railings_line:${subCategoryFilter}`.toLowerCase();
+    return [...(row.tags ?? []), row.tag]
+      .filter(Boolean)
+      .some((t) => String(t).toLowerCase() === needle);
+  }
+  if (isCeilingsHubCategoryId(categoryFilter)) {
+    const needle = `ceiling_room:${subCategoryFilter}`.toLowerCase();
+    return [...(row.tags ?? []), row.tag]
+      .filter(Boolean)
+      .some((t) => String(t).toLowerCase() === needle);
+  }
+  if (isSpaceDesignerHubCategoryId(categoryFilter)) {
+    const needle = `space_room:${subCategoryFilter}`.toLowerCase();
+    return [...(row.tags ?? []), row.tag]
+      .filter(Boolean)
+      .some((t) => String(t).toLowerCase() === needle);
+  }
+  return false;
+}
+
+function rowMatchesGalleryCategoryFilter(row, categoryFilter) {
+  if (!categoryFilter) return true;
+  if (categoryFilter === "__empty_cat__") return !String(row.categoryId ?? "").trim();
+  const cid = String(row.categoryId ?? "").trim();
+  if (categoryFilter === "railings_grills") {
+    return cid === "railings_grills" || cid === "safety_grills";
+  }
+  return cid === categoryFilter;
+}
+
 /**
  * Tag checkboxes for the filter row: vocabulary from `tagsByScope` / `tagsByMainCategory`
  * for the selected main + sub category, falling back to tags used on matching rows.
@@ -50,27 +122,8 @@ function resolveGalleryFilterTagOptions({
 
   const itemTagsForCategorySub = () => {
     const rows = items.filter((row) => {
-      if (categoryFilter === "__empty_cat__") {
-        if (row.categoryId?.trim()) return false;
-      } else if (categoryFilter && row.categoryId !== categoryFilter) {
-        return false;
-      }
-      if (subCategoryFilter === "__empty_sub__") {
-        const hasSub =
-          Boolean(String(row.subCategoryId ?? "").trim()) ||
-          Boolean(String(row.subCategory ?? "").trim());
-        if (hasSub) return false;
-      } else if (subCategoryFilter) {
-        const sid = String(row.subCategoryId ?? "").trim();
-        if (sid === subCategoryFilter) {
-          /* ok */
-        } else {
-          const opt = filterSubCategoryOptions.find((o) => o.id === subCategoryFilter);
-          const rowSub = String(row.subCategory ?? "").trim();
-          if (!opt || rowSub !== opt.label) return false;
-        }
-      }
-      return true;
+      if (!rowMatchesGalleryCategoryFilter(row, categoryFilter)) return false;
+      return rowMatchesGallerySubCategoryFilter(row, categoryFilter, subCategoryFilter, filterSubCategoryOptions);
     });
     return collectTagsFromRows(rows);
   };
@@ -372,30 +425,9 @@ function InspirationGalleryManagePage() {
   const filteredItems = useMemo(() => {
     const q = search.trim().toLowerCase();
     return items.filter((row) => {
-      if (categoryFilter) {
-        if (categoryFilter === "__empty_cat__") {
-          if (row.categoryId?.trim()) return false;
-        } else if (row.categoryId !== categoryFilter) {
-          return false;
-        }
-      }
-      if (subCategoryFilter) {
-        if (subCategoryFilter === "__empty_sub__") {
-          const hasSub =
-            Boolean(String(row.subCategoryId ?? "").trim()) ||
-            Boolean(String(row.subCategory ?? "").trim());
-          if (hasSub) return false;
-        } else {
-          const sid = String(row.subCategoryId ?? "").trim();
-          if (sid === subCategoryFilter) {
-            /* ok */
-          } else {
-            const opt = filterSubCategoryOptions.find((o) => o.id === subCategoryFilter);
-            const rowSub = String(row.subCategory ?? "").trim();
-            if (!opt || rowSub !== opt.label) return false;
-          }
-        }
-      }
+      if (!rowMatchesGalleryCategoryFilter(row, categoryFilter)) return false;
+      if (!rowMatchesGallerySubCategoryFilter(row, categoryFilter, subCategoryFilter, filterSubCategoryOptions))
+        return false;
       if (tagFilters.length) {
         const rowTags = new Set([...(row.tags ?? []), row.tag].filter(Boolean));
         const hasAny = tagFilters.some((selectedTag) => rowTags.has(selectedTag));

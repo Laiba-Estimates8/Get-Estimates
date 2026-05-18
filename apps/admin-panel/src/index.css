@@ -2138,6 +2138,16 @@
     color: #fff;
   }
 
+  /* Full-color SVGs from homeowner app (`space_designer_room_icons_base64`) — no currentColor tint. */
+  .space-room-icon-svg-wrap.space-room-icon-svg-wrap--preserve svg {
+    width: auto;
+    height: auto;
+    max-width: 94%;
+    max-height: 94%;
+    color: unset;
+    display: block;
+  }
+
   .space-room-emoji-badge .space-room-emoji {
     font-size: 1.35rem;
     line-height: 1;

@@ -24,6 +24,10 @@ import { createUserWithEmailAndPassword, getAuth, signOut } from "firebase/auth"
 import { auth, db, storage, resolvedFirebaseConfig } from "./config";
 import { prepareProductImageFileForUpload } from "../utils/categoryImageUpload.js";
 import { computeWindowsBudgetPkrFromBidData } from "./windowBidBudget.js";
+import {
+  DEFAULT_CEILING_ROOM_SUBCATEGORIES,
+  DEFAULT_SPACE_DESIGNER_ROOM_SUBCATEGORIES,
+} from "../data/defaultSpaceCeilingRoomSubs.js";
 
 /** Enable with `VITE_DEBUG_UPLOAD=true` or in development builds (`import.meta.env.DEV`). */
 const UPLOAD_DEBUG_ENABLED =
@@ -482,8 +486,103 @@ function mapCategoryConfig(config) {
     subCategoriesByMain.railings_grills = subCategoriesByMain.safety_grills;
   }
 
-  // Railings & Grills no longer carries DB-backed sub-categories; the in-app
-  // chooser propagates `railings_line:*` tags only.
+  // Align with Flutter `HomeOwnerCategoryMap.railingsGrillsSubCategories` /
+  // homeowner `railingsGrillsLine` + tag `railings_line:*`. Firestore taxonomy
+  // often omits explicit railings_hub rows — inject defaults whenever either
+  // sub line is missing so admin (e.g. inspiration gallery filters) matches the app.
+  const rgDefaultIds = ["railings", "safety_grills"];
+  const rgDefaultLabels = { railings: "Railings", safety_grills: "Safety Grills" };
+  const rgEmptyPreset = () => ({
+    flowKind: "",
+    flowLabel: "",
+    imageUrl: "",
+    storagePath: "",
+    iconSvg: "",
+    iconColor: "",
+  });
+  let rgSubs = Array.isArray(subCategoriesByMain.railings_grills)
+    ? subCategoriesByMain.railings_grills.filter((item) => String(item?.id ?? "").trim())
+    : [];
+  const rgNeedsDefaults =
+    rgSubs.length === 0 ||
+    !rgSubs.some((s) => String(s?.id ?? "") === "railings") ||
+    !rgSubs.some((s) => String(s?.id ?? "") === "safety_grills");
+  if (rgNeedsDefaults) {
+    const byId = new Map(rgSubs.map((item) => [String(item.id), item]));
+    for (const id of rgDefaultIds) {
+      if (!byId.has(id)) {
+        byId.set(id, {
+          id,
+          label: rgDefaultLabels[id],
+          ...rgEmptyPreset(),
+        });
+      } else {
+        const cur = byId.get(id);
+        byId.set(id, {
+          ...cur,
+          id,
+          label: String(cur.label ?? "").trim() || rgDefaultLabels[id],
+          flowKind: cur.flowKind ?? "",
+          flowLabel: cur.flowLabel ?? "",
+          imageUrl: cur.imageUrl ?? "",
+          storagePath: cur.storagePath ?? "",
+          iconSvg: cur.iconSvg ?? "",
+          iconColor: cur.iconColor ?? "",
+        });
+      }
+    }
+    subCategoriesByMain.railings_grills = rgDefaultIds.map((id) => byId.get(id)).filter(Boolean);
+  }
+
+  // Same 12 room types as Flutter `HomeOwnerCategoryMap.ceilingsSubCategories` /
+  // admin Space Designer "Room" grid. Inject when Firestore omits rows so
+  // inspiration gallery sub-filters match the app (`ceiling_room:*`, `space_room:*`).
+  function mergeDefaultRoomSubsByMain(mainKey, defaults) {
+    const existing = Array.isArray(subCategoriesByMain[mainKey])
+      ? subCategoriesByMain[mainKey].filter((item) => String(item?.id ?? "").trim())
+      : [];
+    const defaultIdSet = new Set(defaults.map((d) => String(d.id)));
+    const byId = new Map(existing.map((item) => [String(item.id), item]));
+    const emptyPreset = () => ({
+      imageUrl: "",
+      storagePath: "",
+      iconSvg: "",
+      iconColor: "",
+    });
+
+    for (const def of defaults) {
+      const id = String(def.id);
+      const cur = byId.get(id);
+      if (!cur) {
+        byId.set(id, {
+          id,
+          label: def.label,
+          flowKind: def.flowKind ?? "",
+          flowLabel: def.flowLabel ?? "",
+          ...emptyPreset(),
+        });
+      } else {
+        byId.set(id, {
+          ...cur,
+          id,
+          label: String(cur.label ?? "").trim() || def.label,
+          flowKind: String(cur.flowKind ?? "").trim() || (def.flowKind ?? ""),
+          flowLabel: String(cur.flowLabel ?? "").trim() || (def.flowLabel ?? ""),
+          imageUrl: cur.imageUrl ?? "",
+          storagePath: cur.storagePath ?? "",
+          iconSvg: cur.iconSvg ?? "",
+          iconColor: cur.iconColor ?? "",
+        });
+      }
+    }
+
+    const mergedDefaults = defaults.map((d) => byId.get(String(d.id))).filter(Boolean);
+    const extras = existing.filter((item) => !defaultIdSet.has(String(item.id)));
+    subCategoriesByMain[mainKey] = [...mergedDefaults, ...extras];
+  }
+
+  mergeDefaultRoomSubsByMain("ceilings", DEFAULT_CEILING_ROOM_SUBCATEGORIES);
+  mergeDefaultRoomSubsByMain("space_designer", DEFAULT_SPACE_DESIGNER_ROOM_SUBCATEGORIES);
 
   const inspirationTags = config?.inspiration_gallery_tags ?? {};
   const tagsByMainCategory = {};

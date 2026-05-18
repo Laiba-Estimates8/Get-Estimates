@@ -389,6 +389,12 @@ function SpaceDesignerColorPicker({ color, setColor, disabled }) {
   );
 }
 
+/** Space Designer / Ceilings room art: keep embedded fills (matches Flutter `preserveSvgColors` behavior). */
+function inlineSvgPreserveColors(svgText) {
+  if (typeof svgText !== "string") return "";
+  return svgText.trim();
+}
+
 function normalizeInlineSvg(svgText) {
   if (typeof svgText !== "string") return "";
   let svg = svgText;
@@ -3379,13 +3385,13 @@ function HomeownerCategoryModulePage() {
                             <img className="space-room-image" src={room.imageUrl} alt={room.label} />
                           ) : room.iconSvg ? (
                             <span
-                              className="space-room-icon-svg-wrap"
+                              className="space-room-icon-svg-wrap space-room-icon-svg-wrap--preserve"
                               aria-hidden="true"
                               style={{
                                 background:
-                                  roomIconColorToCss(room.iconColor) || "var(--admin-primary-gr-start)",
+                                  roomIconColorToCss(room.iconColor) || "transparent",
                               }}
-                              dangerouslySetInnerHTML={{ __html: normalizeInlineSvg(room.iconSvg) }}
+                              dangerouslySetInnerHTML={{ __html: inlineSvgPreserveColors(room.iconSvg) }}
                             />
                           ) : (
                             <span

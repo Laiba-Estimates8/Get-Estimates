@@ -230,9 +230,15 @@ class HomeOwnerCategoryMap {
     aluminumPanel,
   ];
 
-  // Space Designer
-  static const spaceDesignerSubCategories = <HomeOwnerCategoryItem>[
-    HomeOwnerCategoryItem(id: 'space_designer', label: 'Space Designer'),
+  /// Same room ids/labels as [ceilingsSubCategories]; Space Designer flows use `flowKind: spaceDesigner`.
+  static List<HomeOwnerCategoryItem> get spaceDesignerSubCategories => [
+    for (final c in ceilingsSubCategories)
+      HomeOwnerCategoryItem(
+        id: c.id,
+        label: c.label,
+        flowKind: 'spaceDesigner',
+        flowLabel: c.flowLabel,
+      ),
   ];
 
   /// Room types under Ceilings (Inspiration Gallery path: Ceilings → room → products).
@@ -320,7 +326,7 @@ class HomeOwnerCategoryMap {
     };
 
     return {
-      'version': 6,
+      'version': 7,
       'mainCategories': mainCategories.map(mapItem).toList(),
       'subCategories': {
         'doors_gate': doorsAndGateSubCategories.map(mapItem).toList(),
