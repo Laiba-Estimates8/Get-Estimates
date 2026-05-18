@@ -43,6 +43,19 @@ class InspirationProduct {
   final List<String> allTags;
 }
 
+/// Architecture listings are only browsable via Architecture → plot size → gallery.
+bool inspirationRowIsArchitectureCategory({
+  required String categoryId,
+  required List<String> allTags,
+}) {
+  if (categoryId.toLowerCase().trim() == 'architecture') {
+    return true;
+  }
+  return allTags.any(
+    (t) => t.toLowerCase().trim().startsWith('exterior_plot:'),
+  );
+}
+
 /// In-memory cache of inspiration gallery rows for the home search strip.
 ///
 /// [refreshFromFirestore] loads independently; [replaceAll] syncs from the
@@ -99,6 +112,13 @@ class InspirationRepository {
       final subCategory = (data['subCategory'] ?? '').toString().trim();
       final categoryId = (data['categoryId'] ?? '').toString().trim();
       final subCategoryId = (data['subCategoryId'] ?? '').toString().trim();
+      final allTags = _mergeTagsForSearch(data);
+      if (inspirationRowIsArchitectureCategory(
+        categoryId: categoryId,
+        allTags: allTags,
+      )) {
+        continue;
+      }
 
       out.add(
         InspirationProduct(
@@ -111,7 +131,7 @@ class InspirationRepository {
           subcategory: subCategory,
           categoryId: categoryId,
           subCategoryId: subCategoryId,
-          allTags: _mergeTagsForSearch(data),
+          allTags: allTags,
         ),
       );
     }

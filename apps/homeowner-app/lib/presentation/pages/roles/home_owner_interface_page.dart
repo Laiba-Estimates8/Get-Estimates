@@ -2902,9 +2902,11 @@ class _TabChip extends StatelessWidget {
     final ceilingsPaintBoost = categoryId == 'ceilings'
         ? _kCeilingsTabIconPaintBoost
         : 1.0;
-    final doorsGateStretchY = categoryId == 'doors_gate'
+    final tabIconStretchY = categoryId == 'doors_gate'
         ? _kDoorsGateTabIconVerticalStretch
-        : 1.0;
+        : categoryId == 'home_third_furnishing'
+            ? 1.12
+            : 1.0;
     final dpr = MediaQuery.of(context).devicePixelRatio;
     final iconPx = (iconInnerSize * dpr).round().clamp(64, 768);
     Widget tabIconGraphic() {
@@ -2913,7 +2915,7 @@ class _TabChip extends StatelessWidget {
           ? Image.asset(
               pngAsset!,
               fit: BoxFit.contain,
-              filterQuality: FilterQuality.low,
+              filterQuality: FilterQuality.medium,
               isAntiAlias: true,
               cacheWidth: iconPx,
               cacheHeight: iconPx,
@@ -2932,10 +2934,10 @@ class _TabChip extends StatelessWidget {
               preserveSvgColors: preserveSvgColors,
               side: iconInnerSize,
             );
-      if (doorsGateStretchY == 1.0) return raw;
+      if (tabIconStretchY == 1.0) return raw;
       return Transform(
         alignment: Alignment.center,
-        transform: Matrix4.diagonal3Values(1.0, doorsGateStretchY, 1.0),
+        transform: Matrix4.diagonal3Values(1.0, tabIconStretchY, 1.0),
         child: raw,
       );
     }
@@ -3158,17 +3160,31 @@ class _EstimatorCardState extends State<_EstimatorCard>
       final docs = await fetchActiveInspirationGalleryDocuments();
 
       final urls = docs
-          .map((doc) => doc.data())
-          .where((data) {
+          .map((doc) => MapEntry(doc, doc.data()))
+          .where((entry) {
+            final data = entry.value;
             final targetApps = data['targetApps'];
             if (targetApps is! List) return true;
             final normalized = targetApps
                 .map((e) => e.toString().trim().toLowerCase())
                 .where((e) => e.isNotEmpty)
                 .toSet();
-            return normalized.isEmpty || normalized.contains('homeowner');
+            if (normalized.isNotEmpty && !normalized.contains('homeowner')) {
+              return false;
+            }
+            final categoryId = (data['categoryId'] ?? '').toString().trim();
+            final tags = data['tags'] is List
+                ? (data['tags'] as List)
+                      .map((e) => e.toString().trim())
+                      .where((e) => e.isNotEmpty)
+                      .toList()
+                : <String>[];
+            return !inspirationRowIsArchitectureCategory(
+              categoryId: categoryId,
+              allTags: tags,
+            );
           })
-          .map((data) => resolveFirestoreImageUri(data) ?? '')
+          .map((entry) => resolveFirestoreImageUri(entry.value) ?? '')
           .where((url) => url.isNotEmpty)
           .toSet()
           .toList();

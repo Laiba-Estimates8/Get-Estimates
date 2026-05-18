@@ -9,9 +9,9 @@ import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
-enum HomeOwnerNavTab { home, estimates, projects, profile }
+enum HomeOwnerNavTab { home, saved, projects, profile }
 
-/// Bottom indices: 0 Home, 1 Estimates, 2 Projects, 3 Profile.
+/// Bottom indices: 0 Home, 1 Saved, 2 Projects, 3 Profile.
 typedef HomeOwnerBottomNavTabCallback = void Function(int index);
 
 /// Stacked (non–main-shell) routes that float this bar over a mint sheet should use
@@ -149,17 +149,17 @@ class HomeOwnerBottomNav extends StatelessWidget {
                                   .estimatesGlowListenable,
                               builder: (context, showGlow, _) {
                                 return _BottomNavItem(
-                                  label: 'Estimates',
+                                  label: 'Saved',
                                   svgAsset:
                                       'assets/images/bottom_nav_estimates_icon.svg',
                                   active:
                                       !disableActiveState &&
-                                      activeTab == HomeOwnerNavTab.estimates,
+                                      activeTab == HomeOwnerNavTab.saved,
                                   showGlow:
                                       showGlow &&
                                       (disableActiveState ||
                                           activeTab !=
-                                              HomeOwnerNavTab.estimates),
+                                              HomeOwnerNavTab.saved),
                                   onTap: () => onTabSelected(1),
                                   data: data,
                                 );

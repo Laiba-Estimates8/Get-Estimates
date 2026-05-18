@@ -1,0 +1,30 @@
+[
+  {
+    "origin": [
+      "https://admin.getestimates.pk",
+      "https://get-estimates-admin.web.app",
+      "http://localhost:5173",
+      "http://localhost:3000"
+    ],
+    "method": ["GET", "HEAD", "POST", "PUT", "DELETE", "OPTIONS"],
+    "responseHeader": [
+      "Content-Type",
+      "Authorization",
+      "Content-Length",
+      "ETag",
+      "x-goog-resumable",
+      "X-Goog-Upload-Protocol",
+      "X-Goog-Upload-Command",
+      "X-Goog-Upload-Offset",
+      "X-Goog-Upload-Header-Content-Length",
+      "X-Goog-Upload-Header-Content-Type",
+      "X-Goog-Upload-Header-Authorization",
+      "X-Firebase-Storage-XSRF",
+      "X-Firebase-AppCheck",
+      "x-goog-hash",
+      "x-goog-meta-firebaseStorageDownloadTokens",
+      "*"
+    ],
+    "maxAgeSeconds": 3600
+  }
+]

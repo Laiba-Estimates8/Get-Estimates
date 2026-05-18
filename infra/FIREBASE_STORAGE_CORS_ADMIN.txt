@@ -1,0 +1,86 @@
+Firebase Storage CORS — get-estimates-pk (admin uploads)
+========================================================
+
+1. ROOT CAUSE (short)
+---------------------
+Browser uploads hit https://firebasestorage.googleapis.com/... against bucket
+gs://get-estimates-pk.firebasestorage.app.
+
+The SPA origin is https://admin.getestimates.pk (custom domain).
+
+If this origin is MISSING from the GCS bucket CORS rule, the browser sends a
+cross-origin OPTIONS preflight before POST/PUT. GCS rejects that preflight →
+"net::ERR_FAILED" / "blocked by CORS" and uploads never really start.
+
+Resumable Firebase uploads use POST + XMLHttpRequest/Fetch plus Google resumable
+headers; they rely on bucket CORS the same way as simple PUT uploads.
+
+Firebase Hosting/custom domain does NOT add CORS to Storage—the bucket metadata
+must list each allowed web origin explicitly.
+
+2. BUCKET USED BY ADMIN PANEL
+-----------------------------
+Default bucket name (Firebase / GCS): get-estimates-pk.firebasestorage.app
+GCS URL: gs://get-estimates-pk.firebasestorage.app
+(The older *.appspot.com name is not created for this project — CORS and the admin app must use the bucket above.)
+
+Verify build env: apps/admin-panel VITE_FIREBASE_STORAGE_BUCKET must match.
+
+3. CORS FILE (gsutil format)
+----------------------------
+infra/get-estimates-pk-firebase-storage-cors.json
+
+Note: gsutil expects a TOP-LEVEL JSON ARRAY (NOT the API "cors" wrapper).
+
+
+4. DEPLOYMENT COMMANDS (run once per bucket)
+--------------------------------------------
+Prerequisites: gcloud authenticated; owner/storag…admin on the project.
+
+Apply CORS:
+
+  gsutil cors set infra/get-estimates-pk-firebase-storage-cors.json gs://get-estimates-pk.firebasestorage.app
+
+
+Equivalent (Google Cloud CLI v2+):
+
+  gcloud storage buckets update gs://get-estimates-pk.firebasestorage.app --cors-file=infra/get-estimates-pk-firebase-storage-cors.json
+
+
+Inspect current CORS (before/after):
+
+  gsutil cors get gs://get-estimates-pk.firebasestorage.app
+
+
+5. VERIFY PREFLIGHT
+-------------------
+Browser DevTools → Network:
+- Filter: firebasestorage.googleapis.com or your upload URL host
+- Trigger an upload
+- Find the OPTIONS request to the bucket/API path
+  → Status must be 200 (or 204 per implementation)
+  → Response headers should include Access-Control-Allow-Origin matching
+    https://admin.getestimates.pk (literal, not "*" when using credentials)
+
+Or from terminal (substitute OBJECT path if needed):
+
+  curl -sI -X OPTIONS \
+    -H "Origin: https://admin.getestimates.pk" \
+    -H "Access-Control-Request-Method: POST" \
+    "<paste failing upload base URL fragment if applicable>"
+
+(Check Google documentation for exact resumable preflight URLs if needed.)
+
+6. SAFETY
+---------
+- Prefer explicit origins over origin "*". Wildcard origins do NOT play well with
+  credentialed requests (cookies / some auth flows).
+- Including "*" ONLY under responseHeader (not origin) exposes all reflected
+  response headers to JS for that bucket CORS rule; smaller sets are tighter if
+  you confirm uploads work without it (remove "*" after testing).
+
+
+7. EXTRA ORIGINS
+----------------
+infra JSON also allows https://get-estimates-admin.web.app (default Firebase Hosting
+URL) so deploys/tests on .web.app still work.

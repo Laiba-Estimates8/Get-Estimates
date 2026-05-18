@@ -28,10 +28,10 @@ class HomeOwnerMainShell extends StatefulWidget {
     this.highlightEstimateId,
   });
 
-  /// 0 = Home, 1 = Estimates, 2 = Projects, 3 = Profile
+  /// 0 = Home, 1 = Saved, 2 = Projects, 3 = Profile
   final int initialTabIndex;
 
-  /// When opening the Estimates tab from a notification, scroll/pulse this row
+  /// When opening the Saved tab from a notification, scroll/pulse this row
   /// (Firestore `saved_estimates` doc id or `designId` / `{uid}_{designId}`).
   final String? highlightEstimateId;
 
@@ -63,9 +63,8 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
     logFirstFrameAfterPaint(runtimeType);
   }
 
-  /// Switch the visible main tab. Only the active tab is mounted, so the
-  /// others dispose (stopping their streams) until the user returns; scroll
-  /// position is best-effort restored via [PageStorageKey].
+  /// Switch the visible main tab. Tabs stay mounted in an [IndexedStack] so
+  /// returning to Saved/Projects does not remount and flash loading UI.
   void selectTab(int index) {
     final next = index.clamp(0, 3);
     if (_selectedIndex == next) return;
@@ -96,22 +95,20 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
     selectTab(index);
   }
 
-  Widget _buildActiveTab() {
-    switch (_selectedIndex) {
-      case 0:
-        return const HomeOwnerInterfacePage(key: _tab0Key);
-      case 1:
-        return HomeOwnerEstimatesPage(
+  Widget _buildTabStack() {
+    return IndexedStack(
+      index: _selectedIndex,
+      sizing: StackFit.expand,
+      children: [
+        const HomeOwnerInterfacePage(key: _tab0Key),
+        HomeOwnerEstimatesPage(
           key: _tab1Key,
           highlightEstimateId: widget.highlightEstimateId,
-        );
-      case 2:
-        return const HomeOwnerProjectsPage(key: _tab2Key);
-      case 3:
-        return const HomeOwnerProfilePage(key: _tab3Key);
-      default:
-        return const SizedBox.shrink();
-    }
+        ),
+        const HomeOwnerProjectsPage(key: _tab2Key),
+        const HomeOwnerProfilePage(key: _tab3Key),
+      ],
+    );
   }
 
   @override
@@ -140,7 +137,7 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
               child: Stack(
                 clipBehavior: Clip.none,
                 children: [
-                  Positioned.fill(child: _buildActiveTab()),
+                  Positioned.fill(child: _buildTabStack()),
                   Positioned(
                     right: data.sx(20).clamp(16.0, 28.0),
                     bottom: data.homeOwnerShellNavOverlayHeight(context) +

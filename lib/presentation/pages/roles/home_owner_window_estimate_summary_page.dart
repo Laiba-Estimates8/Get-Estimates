@@ -184,7 +184,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
               child: HomeOwnerBottomNav(
                 data: data,
                 activeTab: widget.managementMode
-                    ? HomeOwnerNavTab.estimates
+                    ? HomeOwnerNavTab.saved
                     : HomeOwnerNavTab.home,
                 disableActiveState: !widget.managementMode,
                 useViewPaddingBottomInset: true,

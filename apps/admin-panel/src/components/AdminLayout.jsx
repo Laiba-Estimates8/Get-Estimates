@@ -16,12 +16,13 @@ import { adminSignOut, isDemoAdminUser } from "../firebase/auth";
 import { firebaseApp } from "../firebase/config";
 import brandLogo from "../../../../assets/images/home_owner_logo.png";
 import collapsedLogo from "../../../../assets/images/ls_page_3_logo.png";
-import doorsGateIconSvg from "../../../../assets/images/home_owner_entrance_door_icon.svg?raw";
-import mainGateIconPng from "../../../../assets/images/home_owner_main_gate_icon.png";
-import windowsIconSvg from "../../../../assets/images/home_owner_windows_icon.svg?raw";
-import safetyGrillsIconSvg from "../../../../assets/images/home_owner_safety_grills_icon.svg?raw";
-import wardrobePanelsIconSvg from "../../../../assets/images/home_owner_wardrobes_panels_icon.svg?raw";
-import spaceDesignerIconSvg from "../../../../assets/images/home_owner_space_designer_icon.svg?raw";
+import doorsGateIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_doors_gate_category_icon@3x.png";
+import windowsIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_windows_icon@3x.png";
+import railingsGrillsIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_safety_grills_icon@3x.png";
+import wardrobePanelsIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_wardrobes_panels_icon@3x.png";
+import spaceDesignerIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_space_designer_icon@3x.png";
+import ceilingsIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_ceilings_icon@3x.png";
+import architectureIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_architecture_icon@3x.png";
 import homeownerVettingIconSvg from "../../../../assets/images/home_owner_floating_icon.svg?raw";
 import homeownerChatIconSvg from "../../../../assets/images/ChatIcon.svg?raw";
 
@@ -308,12 +309,48 @@ function LogOffIcon() {
 
 const mainNav = [
   { to: "/", label: "Dashboard", iconType: "home" },
-  { to: "/homeowner/doors_gate", label: "Doors & Gate", iconImg: mainGateIconPng },
-  { to: "/homeowner/windows", label: "Windows", iconSvg: windowsIconSvg },
-  { to: "/homeowner/railings_grills", label: "Railings & Grills", iconSvg: safetyGrillsIconSvg },
-  { to: "/homeowner/wardrobe_panels", label: "Wardrobe & Panels", iconSvg: wardrobePanelsIconSvg },
-  { to: "/homeowner/space_designer", label: "Space Designer", iconSvg: spaceDesignerIconSvg },
-  { to: "/homeowner/ceilings", label: "Ceilings", iconSvg: spaceDesignerIconSvg },
+  {
+    to: "/homeowner/doors_gate",
+    label: "Doors & Gate",
+    iconImg: doorsGateIconPng,
+    preserveIconColors: true,
+  },
+  {
+    to: "/homeowner/windows",
+    label: "Windows",
+    iconImg: windowsIconPng,
+    preserveIconColors: true,
+  },
+  {
+    to: "/homeowner/railings_grills",
+    label: "Railings & Grills",
+    iconImg: railingsGrillsIconPng,
+    preserveIconColors: true,
+  },
+  {
+    to: "/homeowner/wardrobe_panels",
+    label: "Wardrobe & Panels",
+    iconImg: wardrobePanelsIconPng,
+    preserveIconColors: true,
+  },
+  {
+    to: "/homeowner/space_designer",
+    label: "Space Designer",
+    iconImg: spaceDesignerIconPng,
+    preserveIconColors: true,
+  },
+  {
+    to: "/homeowner/ceilings",
+    label: "Ceilings",
+    iconImg: ceilingsIconPng,
+    preserveIconColors: true,
+  },
+  {
+    to: "/homeowner/architecture",
+    label: "Architecture",
+    iconImg: architectureIconPng,
+    preserveIconColors: true,
+  },
   { to: "/inspiration-gallery", label: "Inspiration Gallery", iconType: "inspirationGallery" },
   { to: "/pricing-of-material", label: "Pricing of Material", iconType: "currency" },
   { to: "/bid-eye", label: "Bid Eye", iconType: "gavel" },
@@ -326,6 +363,11 @@ const mainNav = [
   { to: "/registered-users", label: "Registered Users", iconType: "profile" },
   { to: "/users", label: "Users", iconType: "usersGroup" },
 ];
+
+function inlineSvgPreserveColors(svgText) {
+  if (typeof svgText !== "string") return "";
+  return svgText.trim();
+}
 
 function normalizeInlineSvg(svgText) {
   if (typeof svgText !== "string") return "";
@@ -488,6 +530,14 @@ function AdminLayout({ user, userProfile }) {
                     <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
                       <UsersGroupIcon />
                     </span>
+                  ) : item.iconImg && item.preserveIconColors ? (
+                    <img
+                      src={item.iconImg}
+                      alt=""
+                      className="admin-nav-icon-img h-5 w-5 shrink-0 object-contain"
+                      aria-hidden="true"
+                      draggable={false}
+                    />
                   ) : item.iconImg ? (
                     <span
                       className="admin-nav-icon-mask inline-flex h-5 w-5 shrink-0 items-center justify-center"
@@ -499,9 +549,17 @@ function AdminLayout({ user, userProfile }) {
                     />
                   ) : item.iconSvg ? (
                     <span
-                      className="admin-nav-icon-svg inline-flex h-5 w-5 shrink-0 items-center justify-center [&_svg]:block [&_svg]:h-5 [&_svg]:w-5 [&_svg]:max-h-full [&_svg]:max-w-full"
+                      className={
+                        item.preserveIconColors
+                          ? "admin-nav-icon-preserve inline-flex h-5 w-5 shrink-0 items-center justify-center [&_svg]:block [&_svg]:h-5 [&_svg]:w-5 [&_svg]:max-h-full [&_svg]:max-w-full"
+                          : "admin-nav-icon-svg inline-flex h-5 w-5 shrink-0 items-center justify-center [&_svg]:block [&_svg]:h-5 [&_svg]:w-5 [&_svg]:max-h-full [&_svg]:max-w-full"
+                      }
                       aria-hidden="true"
-                      dangerouslySetInnerHTML={{ __html: normalizeInlineSvg(item.iconSvg) }}
+                      dangerouslySetInnerHTML={{
+                        __html: item.preserveIconColors
+                          ? inlineSvgPreserveColors(item.iconSvg)
+                          : normalizeInlineSvg(item.iconSvg),
+                      }}
                     />
                   ) : (
                     <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center" aria-hidden="true" />

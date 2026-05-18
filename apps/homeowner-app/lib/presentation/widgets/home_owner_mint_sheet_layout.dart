@@ -1,4 +1,5 @@
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
@@ -13,7 +14,7 @@ class HomeOwnerMintSheetColors {
   static const Color innerCardBorder = Color(0xFFDEE5E1);
 }
 
-/// Messages hub pattern: back left, title right-aligned on the same row.
+/// Messages hub pattern: back left, title centred on the same row.
 class HomeOwnerMintMessagesHeaderRow extends StatelessWidget {
   const HomeOwnerMintMessagesHeaderRow({
     super.key,
@@ -28,52 +29,10 @@ class HomeOwnerMintMessagesHeaderRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        InkWell(
-          onTap: onBack,
-          borderRadius: BorderRadius.circular(data.sr(10)),
-          child: Container(
-            width: data.sr(27).clamp(24.0, 27.0),
-            height: data.sr(27).clamp(24.0, 27.0),
-            decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFF1F1F39)),
-              borderRadius: BorderRadius.circular(data.sr(10)),
-            ),
-            child: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              size: data.sr(13).clamp(11.0, 13.0),
-              color: const Color(0xFF1F1F39),
-            ),
-          ),
-        ),
-        SizedBox(width: data.sx(12)),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.end,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Text(
-                  title,
-                  maxLines: 1,
-                  softWrap: false,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: data.sp(28).clamp(22.0, 28.0),
-                    height: 24 / 28,
-                    color: const Color(0xFF0A0A0A),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ],
+    return HomeOwnerBackTitleHeaderRow(
+      data: data,
+      title: title,
+      onBack: onBack,
     );
   }
 }

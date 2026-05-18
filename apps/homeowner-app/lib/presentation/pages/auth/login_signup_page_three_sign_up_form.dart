@@ -818,7 +818,8 @@ class _CityDropdownField extends StatelessWidget {
         ),
         SizedBox(height: data.sy(4)),
         DropdownButtonFormField<String>(
-          value: selectedCity,
+          key: ValueKey<String?>(selectedCity),
+          initialValue: selectedCity,
           isExpanded: true,
           isDense: true,
           menuMaxHeight: data.sy(240).clamp(180.0, 280.0),

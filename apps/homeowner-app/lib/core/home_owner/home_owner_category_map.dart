@@ -92,6 +92,18 @@ class HomeOwnerCategoryMap {
     tabIconScale: 0.92,
   );
 
+  /// Firestore / admin homeowner uploads (`categoryId: architecture`). Home grid still uses
+  /// [homeThirdRowArchitecture] (`home_third_architecture`) to open the plot-size flow.
+  static const architecturePlotIconSvg =
+      'assets/images/home_owner_architecture_plot_icon.svg';
+
+  static const architectureMain = HomeOwnerCategoryItem(
+    id: 'architecture',
+    label: 'Architecture',
+    svgAsset: architecturePlotIconSvg,
+    preserveSvgColors: false,
+  );
+
   static const mainCategories = <HomeOwnerCategoryItem>[
     doorsAndGateMain,
     windowsMain,
@@ -101,20 +113,31 @@ class HomeOwnerCategoryMap {
     ceilingsMain,
   ];
 
-  /// Third row on [HomeOwnerInterfacePage]: distinct labels; icons are optional —
-  /// add [svgAsset] / [pngAsset] here when dedicated artwork is ready
-  /// ([_navigateHomeQuickTab] indices 6–8).
+  /// Third row on [HomeOwnerInterfacePage] ([_navigateHomeQuickTab] indices 6–8).
+  /// Architecture & Furnishing: JPEG rasters (528px, q95) decoded via [Image.asset] — avoids
+  /// parsing multi-MB Illustrator SVGs on the UI thread which caused visible jank.
   static const homeThirdRowArchitecture = HomeOwnerCategoryItem(
     id: 'home_third_architecture',
     label: 'Architecture',
+    svgAsset: 'assets/images/home_owner_architecture_icon.svg',
+    pngAsset: 'assets/images/home_owner_architecture_icon@3x.png',
+    preserveSvgColors: true,
+    tabIconScale: 1.22,
   );
   static const homeThirdRowFurnishing = HomeOwnerCategoryItem(
     id: 'home_third_furnishing',
     label: 'Furnishing',
+    svgAsset: 'assets/images/home_owner_furnishing_icon.svg',
+    pngAsset: 'assets/images/home_owner_furnishing_icon@3x.png',
+    preserveSvgColors: true,
+    tabIconScale: 1.22,
   );
   static const homeThirdRowMarbleTiles = HomeOwnerCategoryItem(
     id: 'home_third_marble_tiles',
     label: 'Marble & Tiles',
+    svgAsset: 'assets/images/home_owner_marble_tiles_icon.svg',
+    preserveSvgColors: true,
+    tabIconScale: 1.22,
   );
 
   // Doors & Gate sub-categories
@@ -241,6 +264,41 @@ class HomeOwnerCategoryMap {
       ),
   ];
 
+  /// Plot sizes for Architecture — mirrored on [HomeOwnerExteriorPlotSizesPage]
+  /// (`exterior_plot:{id}` tags, admin defaults).
+  static const architectureSubCategories = <HomeOwnerCategoryItem>[
+    HomeOwnerCategoryItem(
+      id: '5_marla',
+      label: '5 Marla',
+      flowKind: 'exteriorPlot',
+      flowLabel: '5 Marla',
+    ),
+    HomeOwnerCategoryItem(
+      id: '8_marla',
+      label: '8 Marla',
+      flowKind: 'exteriorPlot',
+      flowLabel: '8 Marla',
+    ),
+    HomeOwnerCategoryItem(
+      id: '10_marla',
+      label: '10 Marla',
+      flowKind: 'exteriorPlot',
+      flowLabel: '10 Marla',
+    ),
+    HomeOwnerCategoryItem(
+      id: '1_kanal',
+      label: '1 Kanal',
+      flowKind: 'exteriorPlot',
+      flowLabel: '1 Kanal',
+    ),
+    HomeOwnerCategoryItem(
+      id: '2_kanal',
+      label: '2 Kanal',
+      flowKind: 'exteriorPlot',
+      flowLabel: '2 Kanal',
+    ),
+  ];
+
   /// Room types under Ceilings (Inspiration Gallery path: Ceilings → room → products).
   static const ceilingsSubCategories = <HomeOwnerCategoryItem>[
     HomeOwnerCategoryItem(
@@ -325,9 +383,22 @@ class HomeOwnerCategoryMap {
       if (item.flowLabel != null) 'flowLabel': item.flowLabel,
     };
 
+    final mainCategoriesForBackend = mainCategories.map(mapItem).toList();
+    final ceilingsMainIdx = mainCategoriesForBackend.indexWhere(
+      (m) => m['id'] == ceilingsMain.id,
+    );
+    if (ceilingsMainIdx >= 0) {
+      mainCategoriesForBackend.insert(
+        ceilingsMainIdx,
+        mapItem(architectureMain),
+      );
+    } else {
+      mainCategoriesForBackend.add(mapItem(architectureMain));
+    }
+
     return {
-      'version': 7,
-      'mainCategories': mainCategories.map(mapItem).toList(),
+      'version': 9,
+      'mainCategories': mainCategoriesForBackend,
       'subCategories': {
         'doors_gate': doorsAndGateSubCategories.map(mapItem).toList(),
         'windows': windowsSubCategories.map(mapItem).toList(),
@@ -335,6 +406,7 @@ class HomeOwnerCategoryMap {
             railingsGrillsSubCategories.map(mapItem).toList(),
         'wardrobe_panels': wardrobePanelsSubCategories.map(mapItem).toList(),
         'space_designer': spaceDesignerSubCategories.map(mapItem).toList(),
+        'architecture': architectureSubCategories.map(mapItem).toList(),
         'ceilings': ceilingsSubCategories.map(mapItem).toList(),
       },
       'window_estimate': {

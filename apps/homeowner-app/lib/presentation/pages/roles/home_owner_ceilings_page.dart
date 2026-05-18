@@ -108,7 +108,8 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
       label: 'Office',
       icon: Icons.business_center_outlined,
       iconColor: Color(0xFF2563EB),
-      iconBg: Color(0xFFEFF6FF),
+      iconBg: Color(0x00FFFFFF),
+      iconSvgBase64: SpaceDesignerRoomIconsBase64.office,
     ),
     _CeilingRoomItem(
       id: 'attic',

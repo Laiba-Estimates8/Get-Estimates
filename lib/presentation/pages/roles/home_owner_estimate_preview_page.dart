@@ -95,7 +95,7 @@ class _HomeOwnerEstimatePreviewPageState
               bottom: 0,
               child: HomeOwnerBottomNav(
                 data: data,
-                activeTab: HomeOwnerNavTab.estimates,
+                activeTab: HomeOwnerNavTab.saved,
                 useViewPaddingBottomInset: true,
                 onTabSelected: (i) =>
                     HomeOwnerBottomNav.navigateToDashboardTab(context, i),

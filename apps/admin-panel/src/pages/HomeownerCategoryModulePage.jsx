@@ -28,6 +28,7 @@ import wardrobePanelsIconSvg from "../../../../assets/images/home_owner_wardrobe
 import clothingWardrobeTintedIconSvg from "../../../../assets/images/home_owner_clothing_wardrobe_icon_tinted.svg?raw";
 import railingsIconSvg from "../../../../assets/images/home_owner_safety_grills_icon.svg?raw";
 import safetyGrillsTileIconSvg from "../../../../assets/images/home_owner_safety_grills_tile_icon.svg?raw";
+import architecturePlotIconSvg from "../../../../assets/images/home_owner_architecture_plot_icon.svg?raw";
 import { DEFAULT_SPACE_DESIGNER_ROOM_ICON_SVG } from "../data/spaceDesignerRoomIconsFromApp.js";
 
 /** Aligns with homeowner app hub id (`railings_grills`). */
@@ -40,6 +41,7 @@ const CATEGORY_CONFIG = {
   wardrobe_panels: { label: "Wardrobe & Panels", scopeRoots: ["wardrobePanels"] },
   space_designer: { label: "Space Designer", scopeRoots: [] },
   ceilings: { label: "Ceilings", scopeRoots: [] },
+  architecture: { label: "Architecture", scopeRoots: [] },
 };
 
 /** Matches homeowner Ceilings / Space Designer: transparent tile behind SVG art; office uses app iconBg. */
@@ -449,6 +451,8 @@ function HomeownerCategoryModulePage() {
   const [activeCeilingsRoomId, setActiveCeilingsRoomId] = useState("");
 
   const [productImageSlots, setProductImageSlots] = useState([]);
+  const [architectureFrontImageSlots, setArchitectureFrontImageSlots] = useState([]);
+  const [architectureLayoutImageSlots, setArchitectureLayoutImageSlots] = useState([]);
   const [previewIndex, setPreviewIndex] = useState(-1);
   const [previewZoom, setPreviewZoom] = useState(1);
   const [productTitle, setProductTitle] = useState("");
@@ -531,6 +535,22 @@ function HomeownerCategoryModulePage() {
     );
   }, [productImageSlots]);
 
+  const architectureFrontSorted = useMemo(
+    () =>
+      [...architectureFrontImageSlots].sort(
+        (a, b) => a.position - b.position || String(a.id).localeCompare(String(b.id)),
+      ),
+    [architectureFrontImageSlots],
+  );
+
+  const architectureLayoutSorted = useMemo(
+    () =>
+      [...architectureLayoutImageSlots].sort(
+        (a, b) => a.position - b.position || String(a.id).localeCompare(String(b.id)),
+      ),
+    [architectureLayoutImageSlots],
+  );
+
   const allImageThumbs = useMemo(() => {
     return productImageThumbsSorted.map((slot) => ({
       kind: "file",
@@ -540,6 +560,19 @@ function HomeownerCategoryModulePage() {
       position: slot.position,
     }));
   }, [productImageThumbsSorted]);
+
+  const previewThumbList = useMemo(() => {
+    if (mainCategoryId === "architecture") {
+      return [...architectureFrontSorted, ...architectureLayoutSorted].map((slot) => ({
+        kind: "file",
+        file: slot.file,
+        url: slot.previewUrl,
+        id: slot.id,
+        position: slot.position,
+      }));
+    }
+    return allImageThumbs;
+  }, [mainCategoryId, architectureFrontSorted, architectureLayoutSorted, allImageThumbs]);
 
   const productOverallUploadPercent = useMemo(() => {
     const m = productUploadOverallMeta;
@@ -640,6 +673,192 @@ function HomeownerCategoryModulePage() {
     });
   }
 
+  function ingestArchitectureImageBatch(accepted, setSlots) {
+    setSlots((current) => {
+      const base = current.length;
+      const additions = accepted.map((f, i) => ({
+        id: newProductImageSlotId(),
+        file: f,
+        position: base + i + 1,
+        previewUrl: URL.createObjectURL(f),
+        locked: false,
+      }));
+      return [...current, ...additions];
+    });
+  }
+
+  function addArchitectureFrontImageFiles(picked) {
+    const list = Array.from(picked ?? []);
+    if (!list.length) return;
+    const accepted = [];
+    const problems = [];
+    for (const f of list) {
+      if (!isAllowedProductImageFile(f)) {
+        problems.push(`"${f.name}" must be PNG or JPG.`);
+        continue;
+      }
+      if (f.size <= 0) {
+        problems.push(`"${f.name}" appears to be empty (0 bytes) and was not added.`);
+        continue;
+      }
+      if (f.size > MAX_PRODUCT_IMAGE_BYTES) {
+        problems.push(`"${f.name}" must be 2 MB or smaller.`);
+        continue;
+      }
+      accepted.push(f);
+    }
+    if (problems.length) {
+      window.clearTimeout(fileAddErrorClearTimerRef.current);
+      const msg =
+        problems.slice(0, 5).join(" ") + (problems.length > 5 ? ` (+${problems.length - 5} more)` : "");
+      setError(msg);
+      fileAddErrorClearTimerRef.current = window.setTimeout(() => {
+        if (!isHomeownerUploadPageMountedRef.current) return;
+        setError((prev) => (prev === msg ? "" : prev));
+      }, 5000);
+    }
+    if (!accepted.length) return;
+    window.clearTimeout(fileAddErrorClearTimerRef.current);
+    setError("");
+    ingestArchitectureImageBatch(accepted, setArchitectureFrontImageSlots);
+  }
+
+  function addArchitectureLayoutImageFiles(picked) {
+    const list = Array.from(picked ?? []);
+    if (!list.length) return;
+    const accepted = [];
+    const problems = [];
+    for (const f of list) {
+      if (!isAllowedProductImageFile(f)) {
+        problems.push(`"${f.name}" must be PNG or JPG.`);
+        continue;
+      }
+      if (f.size <= 0) {
+        problems.push(`"${f.name}" appears to be empty (0 bytes) and was not added.`);
+        continue;
+      }
+      if (f.size > MAX_PRODUCT_IMAGE_BYTES) {
+        problems.push(`"${f.name}" must be 2 MB or smaller.`);
+        continue;
+      }
+      accepted.push(f);
+    }
+    if (problems.length) {
+      window.clearTimeout(fileAddErrorClearTimerRef.current);
+      const msg =
+        problems.slice(0, 5).join(" ") + (problems.length > 5 ? ` (+${problems.length - 5} more)` : "");
+      setError(msg);
+      fileAddErrorClearTimerRef.current = window.setTimeout(() => {
+        if (!isHomeownerUploadPageMountedRef.current) return;
+        setError((prev) => (prev === msg ? "" : prev));
+      }, 5000);
+    }
+    if (!accepted.length) return;
+    window.clearTimeout(fileAddErrorClearTimerRef.current);
+    setError("");
+    ingestArchitectureImageBatch(accepted, setArchitectureLayoutImageSlots);
+  }
+
+  function revokeBlobPreview(slot) {
+    if (slot?.previewUrl?.startsWith("blob:")) {
+      try {
+        URL.revokeObjectURL(slot.previewUrl);
+      } catch {
+        // ignore
+      }
+    }
+  }
+
+  function removeArchitectureFrontSlot(id) {
+    setArchitectureFrontImageSlots((prev) => {
+      const victim = prev.find((s) => s.id === id);
+      revokeBlobPreview(victim);
+      const next = prev.filter((s) => s.id !== id);
+      return renumberProductImageSlots(next);
+    });
+    setProductImageUploadErrors((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    setProductImageUploadProgress((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  }
+
+  function removeArchitectureLayoutSlot(id) {
+    setArchitectureLayoutImageSlots((prev) => {
+      const victim = prev.find((s) => s.id === id);
+      revokeBlobPreview(victim);
+      const next = prev.filter((s) => s.id !== id);
+      return renumberProductImageSlots(next);
+    });
+    setProductImageUploadErrors((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    setProductImageUploadProgress((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  }
+
+  function changeArchitectureFrontSlotPosition(id, newPos) {
+    setArchitectureFrontImageSlots((prev) => {
+      const n = prev.length;
+      if (n < 1) return prev;
+      const p = Math.min(n, Math.max(1, Number(newPos) || 1));
+      const row = prev.find((s) => s.id === id);
+      if (!row) return prev;
+      const current = row.position;
+      if (p === current) return prev;
+      const other = prev.find((s) => s.id !== id && s.position === p);
+      if (!other) {
+        return prev.map((s) => (s.id === id ? { ...s, position: p } : s));
+      }
+      return prev.map((s) => {
+        if (s.id === id) return { ...s, position: p };
+        if (s.id === other.id) return { ...s, position: current };
+        return s;
+      });
+    });
+  }
+
+  function changeArchitectureLayoutSlotPosition(id, newPos) {
+    setArchitectureLayoutImageSlots((prev) => {
+      const n = prev.length;
+      if (n < 1) return prev;
+      const p = Math.min(n, Math.max(1, Number(newPos) || 1));
+      const row = prev.find((s) => s.id === id);
+      if (!row) return prev;
+      const current = row.position;
+      if (p === current) return prev;
+      const other = prev.find((s) => s.id !== id && s.position === p);
+      if (!other) {
+        return prev.map((s) => (s.id === id ? { ...s, position: p } : s));
+      }
+      return prev.map((s) => {
+        if (s.id === id) return { ...s, position: p };
+        if (s.id === other.id) return { ...s, position: current };
+        return s;
+      });
+    });
+  }
+
+  function toggleArchitectureLayoutSlotLock(id) {
+    setArchitectureLayoutImageSlots((prev) =>
+      prev.map((s) => (s.id === id ? { ...s, locked: !Boolean(s.locked) } : s)),
+    );
+  }
+
   async function load() {
     try {
       setLoading(true);
@@ -688,6 +907,34 @@ function HomeownerCategoryModulePage() {
       productUploadAbortRef.current?.abort?.();
     };
   }, []);
+
+  useEffect(() => {
+    setArchitectureFrontImageSlots((prev) => {
+      for (const s of prev) {
+        if (s?.previewUrl?.startsWith("blob:")) {
+          try {
+            URL.revokeObjectURL(s.previewUrl);
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+      return [];
+    });
+    setArchitectureLayoutImageSlots((prev) => {
+      for (const s of prev) {
+        if (s?.previewUrl?.startsWith("blob:")) {
+          try {
+            URL.revokeObjectURL(s.previewUrl);
+          } catch {
+            /* ignore */
+          }
+        }
+      }
+      return [];
+    });
+    setPreviewIndex(-1);
+  }, [mainCategoryId]);
 
   useEffect(() => {
     if (!optionSpaceColorOpen && !editSpaceColorOpen) return;
@@ -786,14 +1033,24 @@ function HomeownerCategoryModulePage() {
   }, [productImageUploadProgress]);
 
   useEffect(() => {
-    if (!productImageSlots.length) {
+    const hasAny =
+      mainCategoryId === "architecture"
+        ? architectureFrontSorted.length > 0 || architectureLayoutSorted.length > 0
+        : productImageSlots.length > 0;
+    if (!hasAny) {
       setPreviewIndex(-1);
       return;
     }
     setPreviewIndex((current) =>
-      current === -1 ? -1 : Math.min(current, productImageSlots.length - 1),
+      current === -1 ? -1 : Math.min(current, Math.max(0, previewThumbList.length - 1)),
     );
-  }, [productImageSlots]);
+  }, [
+    mainCategoryId,
+    productImageSlots.length,
+    architectureFrontSorted.length,
+    architectureLayoutSorted.length,
+    previewThumbList.length,
+  ]);
 
   const mainCategory = useMemo(() => {
     const list = data?.mainCategories ?? [];
@@ -901,6 +1158,24 @@ function HomeownerCategoryModulePage() {
         iconSvg: safetyGrillsTileIconSvg,
       },
     ];
+  }, [mainCategoryId, subCategories]);
+
+  /** Plot sizes for Architecture — matches homeowner [HomeOwnerExteriorPlotSizesPage] + `exterior_plot:*` tags. */
+  const architectureButtons = useMemo(() => {
+    if (mainCategoryId !== "architecture") return [];
+    const byId = new Map(subCategories.map((s) => [s.id, s]));
+    const fallbackLabels = {
+      "5_marla": "5 Marla",
+      "8_marla": "8 Marla",
+      "10_marla": "10 Marla",
+      "1_kanal": "1 Kanal",
+      "2_kanal": "2 Kanal",
+    };
+    return Object.keys(fallbackLabels).map((id) => ({
+      id,
+      label: String(byId.get(id)?.label ?? "").trim() || fallbackLabels[id],
+      iconSvg: architecturePlotIconSvg,
+    }));
   }, [mainCategoryId, subCategories]);
 
   /** Firestore `categories/{id}` doc ids that need `price` loaded — sub-category cards only (not style tiles). */
@@ -1213,6 +1488,9 @@ function HomeownerCategoryModulePage() {
     if (mainCategoryId === RAILINGS_GRILLS_MAIN_ID && activeSubCategoryId) {
       all.push(`railings_line:${activeSubCategoryId}`);
     }
+    if (mainCategoryId === "architecture" && activeSubCategoryId) {
+      all.push(`exterior_plot:${activeSubCategoryId}`);
+    }
     return [...new Set(all.map((t) => String(t ?? "").trim()).filter(Boolean))];
   }, [
     derivedTags,
@@ -1405,8 +1683,12 @@ function HomeownerCategoryModulePage() {
         return;
       }
     }
-    if (!productImageSlots.length) {
+    if (mainCategoryId !== "architecture" && !productImageSlots.length) {
       setError("Please choose at least one product image.");
+      return;
+    }
+    if (mainCategoryId === "architecture" && !architectureFrontSorted.length) {
+      setError("Add at least one front elevation image (layout plans are optional).");
       return;
     }
     if (!productTitle.trim()) {
@@ -1466,8 +1748,13 @@ function HomeownerCategoryModulePage() {
       setProductUploadOverallMeta(null);
       setError("");
       setMessage("");
-      const filesForUpload = productImageThumbsSorted.map((s) => s.file);
-      const uploadProgressKeys = productImageThumbsSorted.map((s) => s.id);
+      const isArchitectureUpload = mainCategoryId === "architecture";
+      const filesForUpload = isArchitectureUpload
+        ? [...architectureFrontSorted.map((s) => s.file), ...architectureLayoutSorted.map((s) => s.file)]
+        : productImageThumbsSorted.map((s) => s.file);
+      const uploadProgressKeys = isArchitectureUpload
+        ? [...architectureFrontSorted.map((s) => s.id), ...architectureLayoutSorted.map((s) => s.id)]
+        : productImageThumbsSorted.map((s) => s.id);
       setProductUploadOverallMeta({
         total: filesForUpload.length,
         fileIndex: 0,
@@ -1525,12 +1812,46 @@ function HomeownerCategoryModulePage() {
               ? "aluminum"
               : "",
         externalImageUrls: [],
+        ...(isArchitectureUpload
+          ? {
+              architectureImageKinds: [
+                ...architectureFrontSorted.map(() => "front_elevation"),
+                ...architectureLayoutSorted.map(() => "layout_plan"),
+              ],
+              architectureLayoutLockedFlags: [
+                ...architectureFrontSorted.map(() => false),
+                ...architectureLayoutSorted.map((s) => Boolean(s.locked)),
+              ],
+            }
+          : {}),
       });
       setMessage("Product uploaded.");
       setProductImageUploadProgress({});
       setProductImageUploadErrors({});
       setProductUploadOverallMeta(null);
       setProductImageSlots((prev) => {
+        for (const s of prev) {
+          if (!s.previewUrl?.startsWith("blob:")) continue;
+          try {
+            URL.revokeObjectURL(s.previewUrl);
+          } catch {
+            // ignore
+          }
+        }
+        return [];
+      });
+      setArchitectureFrontImageSlots((prev) => {
+        for (const s of prev) {
+          if (!s.previewUrl?.startsWith("blob:")) continue;
+          try {
+            URL.revokeObjectURL(s.previewUrl);
+          } catch {
+            // ignore
+          }
+        }
+        return [];
+      });
+      setArchitectureLayoutImageSlots((prev) => {
         for (const s of prev) {
           if (!s.previewUrl?.startsWith("blob:")) continue;
           try {
@@ -1591,16 +1912,16 @@ function HomeownerCategoryModulePage() {
   function showNext() {
     setPreviewIndex((current) => {
       if (current === -1) return current;
-      if (current >= allImageThumbs.length - 1) return current;
+      if (current >= previewThumbList.length - 1) return current;
       return current + 1;
     });
     setPreviewZoom(1);
   }
 
   function renderProductImagePreviewModal() {
-    if (previewIndex === -1 || !allImageThumbs[previewIndex]) return null;
+    if (previewIndex === -1 || !previewThumbList[previewIndex]) return null;
     const isCover = previewIndex === 0;
-    const thumb = allImageThumbs[previewIndex];
+    const thumb = previewThumbList[previewIndex];
     return (
       <div
         className="img-modal"
@@ -1635,7 +1956,7 @@ function HomeownerCategoryModulePage() {
                   type="button"
                   className="btn btn-ghost"
                   onClick={showNext}
-                  disabled={previewIndex >= allImageThumbs.length - 1}
+                  disabled={previewIndex >= previewThumbList.length - 1}
                 >
                   Next
                 </button>
@@ -1694,7 +2015,7 @@ function HomeownerCategoryModulePage() {
           onRemove={removeProductImageSlot}
           onPositionChange={changeProductSlotPosition}
           onPreview={(slotId) => {
-            const idx = productImageThumbsSorted.findIndex((s) => s.id === slotId);
+            const idx = previewThumbList.findIndex((s) => s.id === slotId);
             if (idx >= 0) {
               setPreviewZoom(1);
               setPreviewIndex(idx);
@@ -1738,7 +2059,7 @@ function HomeownerCategoryModulePage() {
     }
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [previewIndex, allImageThumbs.length]);
+  }, [previewIndex, previewThumbList.length]);
 
   useEffect(() => {
     if (mainCategoryId !== "windows") return;
@@ -2336,7 +2657,273 @@ function HomeownerCategoryModulePage() {
                 </div>
                 ) : null}
               </>
-            ) : mainCategoryId === "windows" ? (
+                        ) : mainCategoryId === "architecture" ? (
+              <>
+                <div className="rounded-xl border border-[var(--admin-border)] bg-white p-2 sm:p-3">
+                  <p className="muted small mb-3 max-w-3xl leading-relaxed">
+                    Matches the homeowner Architecture plot sizes. Tags include{" "}
+                    <code className="rounded bg-black/[0.06] px-1 py-0.5 text-[12px]">exterior_plot:8_marla</code>{" "}
+                    style tags so gallery filters match the Architecture plot-size picker in the app.
+                  </p>
+                  <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+                    {architectureButtons.map((item) => {
+                      const isActive = item.id === activeSubCategoryId;
+                      return (
+                        <button
+                          className={[
+                            "flex min-h-[100px] w-full flex-col items-center justify-center gap-2 rounded-xl border px-3 py-3 text-center text-sm font-semibold transition",
+                            isActive
+                              ? "border-transparent bg-[rgba(63,127,98,0.14)] text-[var(--admin-text)]"
+                              : "border-[var(--admin-border)] bg-white text-[var(--admin-text)] hover:bg-[rgba(63,127,98,0.08)]",
+                          ].join(" ")}
+                          type="button"
+                          key={item.id}
+                          onClick={() => setActiveSubCategoryId(item.id)}
+                          aria-pressed={isActive}
+                        >
+                          <span
+                            className="h-8 w-8 shrink-0 text-[var(--admin-primary-gr-start)] [&_svg]:h-8 [&_svg]:w-8 [&_svg]:block [&_svg]:max-h-full [&_svg]:max-w-full"
+                            aria-hidden="true"
+                            dangerouslySetInnerHTML={{ __html: normalizeInlineSvg(item.iconSvg) }}
+                          />
+                          <span className="leading-tight">{item.label}</span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
+                {activeSubCategoryId ? (
+                <div className="elevation-section">
+                      <section className="uploader-card">
+                          <div className="row-spread">
+                            <div>
+                              <h3 className="uploader-title">Upload product</h3>
+                              <p className="muted small">{activeSubCategory?.label ?? ""}</p>
+                            </div>
+                            <button
+                              className={`btn btn-accent btn-upload${uploading ? " btn-upload--disabled" : ""}`}
+                              type="button"
+                              onClick={onUploadProduct}
+                              disabled={uploading}
+                            >
+                              {uploading ? "Uploading..." : "Upload"}
+                            </button>
+                          </div>
+
+                          <div className="uploader-grid">
+                            <div className="uploader-field uploader-span-2">
+                              <label className="uploader-label">Front elevation images</label>
+                              <p className="muted small mt-1 mb-2 max-w-2xl leading-snug">
+                                PNG or JPG, up to 2 MB each. Order 1 is the cover hero in the homeowner app (upload all
+                                front views here before layout drawings).
+                              </p>
+                              <ProductImagesField
+                                inputId="product-images-architecture-front"
+                                slots={architectureFrontImageSlots}
+                                onAddFiles={addArchitectureFrontImageFiles}
+                                onRemove={removeArchitectureFrontSlot}
+                                onPositionChange={changeArchitectureFrontSlotPosition}
+                                onPreview={(slotId) => {
+                                  const idx = previewThumbList.findIndex((s) => s.id === slotId);
+                                  if (idx >= 0) {
+                                    setPreviewZoom(1);
+                                    setPreviewIndex(idx);
+                                  }
+                                }}
+                                disabled={uploading}
+                                isUploading={uploading}
+                                uploadProgress={productImageUploadProgress}
+                                uploadErrors={productImageUploadErrors}
+                                overallUploadPercent={productOverallUploadPercent}
+                                showOverallUploadProgress={
+                                  Boolean(uploading && (productUploadOverallMeta?.total ?? 0) > 0)
+                                }
+                                maxFileBytes={MAX_PRODUCT_IMAGE_BYTES}
+                              />
+                            </div>
+
+                            <div className="uploader-field uploader-span-2">
+                              <label className="uploader-label">Layout plans</label>
+                              <p className="muted small mt-1 mb-2 max-w-2xl leading-snug">
+                                Blueprints / floor layouts. Toggle <strong>lock</strong> on a thumbnail — locked
+                                images appear blurred until the shopper completes checkout and submits payment proof
+                                including this product on the receipt flow.
+                              </p>
+                              <ProductImagesField
+                                inputId="product-images-architecture-layout"
+                                slots={architectureLayoutImageSlots}
+                                onAddFiles={addArchitectureLayoutImageFiles}
+                                onRemove={removeArchitectureLayoutSlot}
+                                onPositionChange={changeArchitectureLayoutSlotPosition}
+                                onPreview={(slotId) => {
+                                  const idx = previewThumbList.findIndex((s) => s.id === slotId);
+                                  if (idx >= 0) {
+                                    setPreviewZoom(1);
+                                    setPreviewIndex(idx);
+                                  }
+                                }}
+                                disabled={uploading}
+                                isUploading={uploading}
+                                uploadProgress={productImageUploadProgress}
+                                uploadErrors={productImageUploadErrors}
+                                overallUploadPercent={productOverallUploadPercent}
+                                showOverallUploadProgress={
+                                  Boolean(uploading && (productUploadOverallMeta?.total ?? 0) > 0)
+                                }
+                                maxFileBytes={MAX_PRODUCT_IMAGE_BYTES}
+                                showLayoutPlanLockToggle
+                                isLayoutLocked={(slotId) =>
+                                  Boolean(architectureLayoutImageSlots.find((x) => x.id === slotId)?.locked)
+                                }
+                                onToggleLayoutLock={toggleArchitectureLayoutSlotLock}
+                              />
+                            </div>
+
+                            <div className="uploader-field uploader-span-2">
+                              <label className="uploader-label">Tags</label>
+                              <div className="chip-row" aria-label="Pre-selected tags">
+                                {derivedTags.map((tag) => (
+                                  <span className="chip chip-preselected" key={tag}>
+                                    {tag}
+                                  </span>
+                                ))}
+                              </div>
+                            </div>
+
+                            <div className="uploader-field uploader-span-2">
+                              <label className="uploader-label" htmlFor="extra-tags-arch">
+                                Other tags
+                              </label>
+                              <div className="tag-row">
+                                <input
+                                  id="extra-tags-arch"
+                                  type="text"
+                                  value={productExtraTagInput}
+                                  onChange={(e) => setProductExtraTagInput(e.target.value)}
+                                  placeholder="Type a tag and press Add"
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter") {
+                                      e.preventDefault();
+                                      addExtraTag();
+                                    }
+                                  }}
+                                />
+                                <button type="button" className="btn btn-outline" onClick={addExtraTag}>
+                                  Add
+                                </button>
+                              </div>
+                              {productExtraTags.length ? (
+                                <div className="chip-row" aria-label="Other tags">
+                                  {productExtraTags.map((tag) => (
+                                    <span className="chip chip-custom" key={tag}>
+                                      {tag}
+                                      <button
+                                        type="button"
+                                        className="chip-remove"
+                                        aria-label={`Remove tag ${tag}`}
+                                        onClick={() => removeExtraTag(tag)}
+                                      >
+                                        ×
+                                      </button>
+                                    </span>
+                                  ))}
+                                </div>
+                              ) : null}
+                            </div>
+
+                            <div className="uploader-field uploader-span-2">
+                              <label className="uploader-label" htmlFor="product-title-arch">
+                                Title
+                              </label>
+                              <input
+                                id="product-title-arch"
+                                type="text"
+                                value={productTitle}
+                                onChange={(e) => setProductTitle(e.target.value)}
+                                placeholder="e.g. Contemporary facade — 5 Marla"
+                              />
+                            </div>
+
+                            <div className="uploader-field">
+                              <label className="uploader-label" htmlFor="product-price-arch">
+                                Price
+                              </label>
+                              <div
+                                className={
+                                  productPrice.trim() ? "price-input-wrap has-prefix" : "price-input-wrap"
+                                }
+                              >
+                                {productPrice.trim() ? (
+                                  <span className="price-prefix" aria-hidden="true">
+                                    PKR
+                                  </span>
+                                ) : null}
+                                <input
+                                  id="product-price-arch"
+                                  type="text"
+                                  min="0"
+                                  inputMode="decimal"
+                                  value={productPrice}
+                                  onChange={(e) => {
+                                    const next = e.target.value.replace(/[^\d.]/g, "");
+                                    setProductPrice(next);
+                                  }}
+                                  placeholder="Leave empty for Free"
+                                />
+                              </div>
+                              <p className="muted small">{productPrice.trim() ? "Charged" : "Free"}</p>
+                            </div>
+
+                            <div className="uploader-field uploader-span-2">
+                              <label className="uploader-label">Description</label>
+                              <div className="rte-shell">
+                                <div className="rte-toolbar" role="toolbar" aria-label="Editor">
+                                  <button
+                                    type="button"
+                                    className="rte-btn"
+                                    onClick={() => runEditorCommand("bold")}
+                                    aria-label="Bold"
+                                  >
+                                    B
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="rte-btn"
+                                    onClick={() => runEditorCommand("italic")}
+                                    aria-label="Italic"
+                                  >
+                                    I
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="rte-btn"
+                                    onClick={() => runEditorCommand("underline")}
+                                    aria-label="Underline"
+                                  >
+                                    U
+                                  </button>
+                                </div>
+                                <div
+                                  className="rte-editor"
+                                  ref={editorRef}
+                                  contentEditable
+                                  role="textbox"
+                                  aria-multiline="true"
+                                  data-placeholder="Describe layout, materials, and services…"
+                                  suppressContentEditableWarning
+                                />
+                              </div>
+                            </div>
+                          </div>
+
+                          {renderProductImagePreviewModal()}
+                        </section>
+                </div>
+                ) : null}
+              </>
+
+) : mainCategoryId === "windows" ? (
               <>
                 <div className="rounded-xl border border-[var(--admin-border)] bg-white p-2 sm:p-3">
                   <div className="flex w-full flex-col gap-3 sm:flex-row sm:items-stretch">
@@ -3387,10 +3974,6 @@ function HomeownerCategoryModulePage() {
                             <span
                               className="space-room-icon-svg-wrap space-room-icon-svg-wrap--preserve"
                               aria-hidden="true"
-                              style={{
-                                background:
-                                  roomIconColorToCss(room.iconColor) || "transparent",
-                              }}
                               dangerouslySetInnerHTML={{ __html: inlineSvgPreserveColors(room.iconSvg) }}
                             />
                           ) : (

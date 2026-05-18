@@ -1,11 +1,17 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   deleteInspirationGalleryItem,
   getHomeownerCategoriesAdminView,
   listInspirationGalleryItems,
   normalizeMaterialPricePerSqft,
+  normalizeMaterialPricesByPillar,
+  normalizeListedProductPrice,
   patchProductMaterialPricing,
+  patchProductListedPrice,
   replaceInspirationGalleryImage,
+  getArchitectureLayoutLockMap,
+  reorderProductGalleryImages,
+  syncProductArchitectureGalleryMetadata,
   syncProductsToGallery,
   updateInspirationGalleryItem,
 } from "../firebase/services";
@@ -16,6 +22,14 @@ function parseTagsInput(value) {
     .split(/[,;\n]/)
     .map((t) => t.trim())
     .filter(Boolean);
+}
+
+/** Stable compare for blur-lock maps keyed by image URL */
+function inspirationArchLocksFingerprint(map) {
+  return Object.entries(map || {})
+    .sort(([a], [b]) => a.localeCompare(b))
+    .map(([url, locked]) => `${url}:${locked ? 1 : 0}`)
+    .join("|");
 }
 
 function collectTagsFromRows(rows) {
@@ -183,6 +197,7 @@ function resolveGalleryFilterTagOptions({
 const INSPIRATION_GALLERY_CATEGORY_FILTERS = [
   { id: "doors_gate", label: "Doors & Gate" },
   { id: "windows", label: "Windows" },
+  { id: "architecture", label: "Architecture" },
   { id: "railings_grills", label: "Railings & Grills" },
   { id: "wardrobe_panels", label: "Wardrobe & Panels" },
   { id: "space_designer", label: "Space Designer" },
@@ -209,6 +224,20 @@ function canEditMaterialPriceOnRow(editItem, mainCategoryId, subCategoryId) {
   return false;
 }
 
+/** Architecture checkout price on `products/{id}.price` (not material / sqft). */
+function categorySupportsListedProductPrice(mainCategoryId) {
+  return String(mainCategoryId ?? "").trim() === "architecture";
+}
+
+function canEditListedProductPriceOnRow(editItem, mainCategoryId) {
+  if (!categorySupportsListedProductPrice(mainCategoryId)) return false;
+  if (editItem.sourceCollection === "products") return true;
+  if (editItem.sourceCollection === "inspiration_gallery") {
+    return Boolean(String(editItem.productId ?? "").trim());
+  }
+  return false;
+}
+
 /** Mirrors homeowner Main Gate pillar keys (`products.materialPricesByPillar`). */
 const MAIN_GATE_EDIT_PILLAR_FIELDS = [
   { id: "with_ms_pillar", label: "With MS Pillar" },
@@ -228,6 +257,12 @@ function emptyMainGateMaterialPillarInputs() {
 }
 
 function formatMaterialPriceBadge(row) {
+  if (String(row.categoryId ?? "").trim() === "architecture") {
+    const listed = normalizeListedProductPrice(row.price);
+    if (listed != null && listed > 0) {
+      return `PKR ${listed.toLocaleString()}`;
+    }
+  }
   const pillars = row.materialPricesByPillar;
   const isMainGate =
     row.categoryId === "doors_gate" && row.subCategoryId === "main_gate";
@@ -246,6 +281,73 @@ function formatMaterialPriceBadge(row) {
   const mp = normalizeMaterialPricePerSqft(row.materialPricePerSqft);
   if (mp == null) return null;
   return `Material · PKR ${mp.toLocaleString()}`;
+}
+
+function linkedProductIdFromRow(row) {
+  if (!row) return "";
+  if (row.sourceCollection === "products") return String(row.sourceDocId ?? "").trim();
+  return String(row.productId ?? "").trim();
+}
+
+function adjustedMaterialPrice(previous, mode, delta) {
+  const n = typeof previous === "number" && !Number.isNaN(previous) ? previous : NaN;
+  if (Number.isNaN(n) || n < 0) return null;
+  const d = typeof delta === "number" && Number.isFinite(delta) ? delta : NaN;
+  if (Number.isNaN(d)) return null;
+  const next = mode === "percent" ? n * (1 + d / 100) : n + d;
+  return Math.max(0, Math.round(next));
+}
+
+/** @returns {{ applicable: true, patch: object } | { applicable: false, reason: string }} */
+function bulkMaterialPricingPlanForRow(row, mode, delta) {
+  const main = row.categoryId ?? "";
+  const sub = row.subCategoryId ?? "";
+  const pid = linkedProductIdFromRow(row);
+  if (!categorySupportsMaterialPrice(main, sub)) {
+    return { applicable: false, reason: "Material pricing is not used for this category." };
+  }
+  if (!pid) {
+    return { applicable: false, reason: "No linked product." };
+  }
+  if (!canEditMaterialPriceOnRow(row, main, sub)) {
+    return { applicable: false, reason: "Cannot edit material pricing for this row." };
+  }
+
+  if (isMainGateMaterialRow(main, sub)) {
+    const current = normalizeMaterialPricesByPillar(row.materialPricesByPillar);
+    const pillarsPayload = Object.fromEntries(MAIN_GATE_EDIT_PILLAR_FIELDS.map(({ id }) => [id, ""]));
+    let touched = 0;
+    for (const { id: key } of MAIN_GATE_EDIT_PILLAR_FIELDS) {
+      const prev = current[key];
+      if (typeof prev !== "number" || Number.isNaN(prev) || prev < 0) continue;
+      const adj = adjustedMaterialPrice(prev, mode, delta);
+      if (adj == null) continue;
+      pillarsPayload[key] = String(adj);
+      touched += 1;
+    }
+    if (touched > 0) {
+      return { applicable: true, patch: { mode: "mainGate", pillars: pillarsPayload } };
+    }
+    const leg = normalizeMaterialPricePerSqft(row.materialPricePerSqft);
+    if (leg == null) {
+      return { applicable: false, reason: "No material price on this item." };
+    }
+    const next = adjustedMaterialPrice(leg, mode, delta);
+    if (next == null) {
+      return { applicable: false, reason: "Invalid adjustment." };
+    }
+    return { applicable: true, patch: { mode: "legacy", legacyValue: next } };
+  }
+
+  const leg = normalizeMaterialPricePerSqft(row.materialPricePerSqft);
+  if (leg == null) {
+    return { applicable: false, reason: "No material price on this item." };
+  }
+  const next = adjustedMaterialPrice(leg, mode, delta);
+  if (next == null) {
+    return { applicable: false, reason: "Invalid adjustment." };
+  }
+  return { applicable: true, patch: { mode: "legacy", legacyValue: next } };
 }
 
 /** Shared inputs/selects/textarea in the edit modal (aligned single-column layout). */
@@ -280,6 +382,108 @@ function PreviewLensIcon() {
   );
 }
 
+/**
+ * Stable key per slide — remount `<img>` on each index/url so the decoder does not
+ * keep drawing the previous bitmap while a new heavy `src` (e.g. long data: URLs)
+ * is still decoding.
+ */
+function inspirationLightboxSlideKey(urls, index) {
+  const s = String(urls?.[index] ?? "");
+  if (!s) return `empty:${index}`;
+  let h = 0;
+  const probe = `${s.slice(0, 64)}\0${s.slice(-64)}\0${s.length}`;
+  for (let i = 0; i < probe.length; i++) {
+    h = (Math.imul(31, h) + probe.charCodeAt(i)) | 0;
+  }
+  return `${index}:${s.length}:${h}`;
+}
+
+function moveGalleryThumbOrder(list, fromIndex, toIndex) {
+  if (fromIndex === toIndex) return list;
+  const next = [...list];
+  const [removed] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, removed);
+  return next;
+}
+
+/** @param {{ urls: string[]; disabled?: boolean; onReorder: (next: string[]) => void; showArchitectureLocks?: boolean; lockByUrl?: Record<string, boolean>; onToggleLayoutLock?: (url: string) => void }} props */
+function GalleryEditDraggableThumbnails({
+  urls,
+  disabled,
+  onReorder,
+  showArchitectureLocks,
+  lockByUrl,
+  onToggleLayoutLock,
+}) {
+  const dragIndexRef = useRef(null);
+  if (!urls.length) return null;
+  return (
+    <div className="mb-4 flex flex-wrap gap-2">
+      {urls.map((u, i) => (
+        <div
+          key={inspirationLightboxSlideKey(urls, i)}
+          draggable={!disabled}
+          title="Drag to reorder — first photo is the hero"
+          onDragStart={(e) => {
+            dragIndexRef.current = i;
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", String(i));
+          }}
+          onDragEnd={() => {
+            dragIndexRef.current = null;
+          }}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const raw = e.dataTransfer.getData("text/plain");
+            const parsed = Number.parseInt(raw, 10);
+            const from = dragIndexRef.current ?? (Number.isNaN(parsed) ? null : parsed);
+            if (from == null || from === i) return;
+            onReorder(moveGalleryThumbOrder(urls, from, i));
+            dragIndexRef.current = null;
+          }}
+          className={`group relative flex h-24 w-24 shrink-0 flex-col overflow-hidden rounded-[10px] border border-[var(--admin-border)] bg-white shadow-sm ${
+            disabled
+              ? "cursor-not-allowed opacity-60"
+              : "cursor-grab active:cursor-grabbing"
+          }`}
+        >
+          <span className="pointer-events-none absolute left-1 top-1 z-10 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
+            {i + 1}
+          </span>
+          <img src={u} alt="" className="h-full w-full object-cover" draggable={false} />
+          {showArchitectureLocks && i > 0 && typeof onToggleLayoutLock === "function" ? (
+            <button
+              type="button"
+              className="photo-thumb-lock-toggle"
+              title={
+                lockByUrl?.[u]
+                  ? "Locked: homeowner sees heavy blur until payment proof"
+                  : "Unlocked: visible before checkout"
+              }
+              aria-pressed={!!lockByUrl?.[u]}
+              aria-label={
+                lockByUrl?.[u] ? "Image locked behind purchase gate" : "Image does not require purchase gate"
+              }
+              disabled={disabled}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onToggleLayoutLock(u);
+              }}
+            >
+              {lockByUrl?.[u] ? "🔒" : "🔓"}
+            </button>
+          ) : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function InspirationGalleryManagePage() {
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -295,6 +499,24 @@ function InspirationGalleryManagePage() {
   const [deleteItem, setDeleteItem] = useState(null);
   /** Full-screen image preview (supports multiple images when linked product has slots). */
   const [lightbox, setLightbox] = useState(null);
+  /** Ordered image URLs while editing; drag thumbnails to reorder, saved to product + mirrored gallery docs. */
+  const [editGalleryImageOrder, setEditGalleryImageOrder] = useState([]);
+  const editGalleryOrderBaselineRef = useRef(/** @type {string[]} */ ([]));
+  /** Architecture non-hero slots: keyed by thumbnail URL (`lockedUntilPurchase` on linked product slide). */
+  const [editArchLockByUrl, setEditArchLockByUrl] = useState(() => (/** @type {Record<string, boolean>} */ ({})));
+  const editArchLockBaselineRef = useRef(/** @type {Record<string, boolean>} */ ({}));
+  const editModalOpenGenerationRef = useRef(0);
+  /** @type {React.MutableRefObject<HTMLInputElement | null>} */
+  const selectAllFilteredRef = useRef(null);
+  /** Checkbox selection keyed by gallery row id (`row.id`). */
+  const [selectedIds, setSelectedIds] = useState(() => ({}));
+  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [bulkPricingOpen, setBulkPricingOpen] = useState(false);
+  const [bulkPricingDirection, setBulkPricingDirection] = useState(
+    /** @type {"increase" | "decrease"} */ ("increase"),
+  );
+  const [bulkPricingMode, setBulkPricingMode] = useState(/** @type {"percent" | "fixed"} */ ("percent"));
+  const [bulkPricingValue, setBulkPricingValue] = useState("");
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [replacePreviewUrl, setReplacePreviewUrl] = useState("");
@@ -310,6 +532,7 @@ function InspirationGalleryManagePage() {
     replaceFile: null,
     materialPricePerSqft: "",
     materialPricesByPillar: emptyMainGateMaterialPillarInputs(),
+    productPrice: "",
   });
 
   const loadItems = useCallback(async () => {
@@ -382,6 +605,21 @@ function InspirationGalleryManagePage() {
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [lightbox]);
 
+  useEffect(() => {
+    if (!lightbox?.urls?.length || lightbox.urls.length < 2) return;
+    const { urls } = lightbox;
+    const ix = Math.max(0, Math.min(lightbox.index, urls.length - 1));
+    const n = urls.length;
+    const neighborIdx = [(ix + 1) % n, (ix + n - 1) % n];
+    neighborIdx.forEach((i) => {
+      const href = urls[i];
+      if (!href) return;
+      const pre = new Image();
+      pre.decoding = "async";
+      pre.src = href;
+    });
+  }, [lightbox]);
+
   const mainCategories = taxonomy?.mainCategories ?? [];
   const subCategories = useMemo(() => {
     if (!editForm.mainCategoryId) return [];
@@ -393,6 +631,48 @@ function InspirationGalleryManagePage() {
     if (!categoryFilter || categoryFilter === "__empty_cat__") return [];
     return taxonomy?.subCategoriesByMain?.[categoryFilter] ?? [];
   }, [taxonomy, categoryFilter]);
+
+  const editLinkedProductId = useMemo(() => {
+    if (!editItem) return "";
+    return editItem.sourceCollection === "products"
+      ? String(editItem.sourceDocId ?? "").trim()
+      : String(editItem.productId ?? "").trim();
+  }, [editItem]);
+
+  /** Linked product exists, multi-slide gallery, and category is Architecture (matches homeowner blur gates). */
+  const showArchitectureLockControlsInEdit = useMemo(() => {
+    if (!editLinkedProductId || editGalleryImageOrder.length <= 1) return false;
+    return categorySupportsListedProductPrice(editForm.mainCategoryId);
+  }, [editLinkedProductId, editGalleryImageOrder.length, editForm.mainCategoryId]);
+
+  useEffect(() => {
+    if (!editItem || !editLinkedProductId) return;
+    if (!categorySupportsListedProductPrice(editForm.mainCategoryId)) {
+      setEditArchLockByUrl({});
+      editArchLockBaselineRef.current = {};
+      return;
+    }
+    if (editGalleryImageOrder.length <= 1) return;
+
+    let cancelled = false;
+    (async () => {
+      try {
+        const locks = await getArchitectureLayoutLockMap(editLinkedProductId, editGalleryImageOrder);
+        if (cancelled) return;
+        setEditArchLockByUrl((prev) => {
+          const base = editArchLockBaselineRef.current ?? {};
+          if (Object.keys(base).length > 0) return prev;
+          editArchLockBaselineRef.current = { ...locks };
+          return { ...locks };
+        });
+      } catch {
+        /* ignore */
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [editItem, editLinkedProductId, editForm.mainCategoryId, editGalleryImageOrder]);
 
   useEffect(() => {
     setSubCategoryFilter("");
@@ -443,9 +723,80 @@ function InspirationGalleryManagePage() {
     });
   }, [items, search, categoryFilter, subCategoryFilter, filterSubCategoryOptions, tagFilters]);
 
-  function openEdit(row) {
+  const selectedRows = useMemo(() => {
+    const chosen = Object.entries(selectedIds)
+      .filter(([, v]) => v)
+      .map(([id]) => id);
+    if (!chosen.length) return [];
+    const set = new Set(chosen);
+    return items.filter((r) => set.has(r.id));
+  }, [items, selectedIds]);
+
+  const filteredSelectedCount = useMemo(
+    () => filteredItems.reduce((acc, r) => acc + (selectedIds[r.id] ? 1 : 0), 0),
+    [filteredItems, selectedIds],
+  );
+
+  const selectionCount = selectedRows.length;
+  const allFilteredSelected =
+    filteredItems.length > 0 && filteredSelectedCount === filteredItems.length;
+
+  useEffect(() => {
+    const el = selectAllFilteredRef.current;
+    if (!el) return;
+    el.indeterminate =
+      filteredSelectedCount > 0 && filteredSelectedCount < filteredItems.length;
+  }, [filteredSelectedCount, filteredItems.length]);
+
+  useEffect(() => {
+    const valid = new Set(items.map((r) => r.id));
+    setSelectedIds((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const id of Object.keys(next)) {
+        if (!valid.has(id)) {
+          delete next[id];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [items]);
+
+  const toggleSelectAllFiltered = useCallback(
+    /** @param {boolean} checked */ (checked) => {
+      setSelectedIds((prev) => {
+        const next = { ...prev };
+        for (const r of filteredItems) {
+          if (checked) next[r.id] = true;
+          else delete next[r.id];
+        }
+        return next;
+      });
+    },
+    [filteredItems],
+  );
+
+  const clearSelection = useCallback(() => setSelectedIds({}), []);
+
+  /** @param {string} rowId */
+  const toggleRowSelected = useCallback((rowId, checked) => {
+    setSelectedIds((prev) => {
+      const next = { ...prev };
+      if (checked) next[rowId] = true;
+      else delete next[rowId];
+      return next;
+    });
+  }, []);
+
+  const openEdit = useCallback(async (row) => {
+    editModalOpenGenerationRef.current += 1;
+    const modalGen = editModalOpenGenerationRef.current;
+
     const mainId = row.categoryId || "";
     const subId = row.subCategoryId || "";
+    setEditArchLockByUrl({});
+    editArchLockBaselineRef.current = {};
     setEditForm({
       title: row.title,
       description: row.description,
@@ -472,21 +823,56 @@ function InspirationGalleryManagePage() {
         }
         return form;
       })(),
+      productPrice: (() => {
+        const n = normalizeListedProductPrice(row.price);
+        return n != null && n > 0 ? String(n) : "";
+      })(),
     });
     setEditItem(row);
-    setReplacePreviewUrl(
-      (Array.isArray(row.galleryImageUrls) && row.galleryImageUrls[0]) || row.imageUrl || "",
-    );
+    const initialOrder =
+      Array.isArray(row.galleryImageUrls) && row.galleryImageUrls.length > 0
+        ? row.galleryImageUrls.filter(Boolean)
+        : row.imageUrl
+          ? [String(row.imageUrl).trim()].filter(Boolean)
+          : [];
+    setEditGalleryImageOrder(initialOrder);
+    editGalleryOrderBaselineRef.current = [...initialOrder];
+    setReplacePreviewUrl(initialOrder[0] || "");
     setMessage("");
     setError("");
-  }
+
+    const linkedPid =
+      row.sourceCollection === "products"
+        ? String(row.sourceDocId ?? "").trim()
+        : String(row.productId ?? "").trim();
+    let locks = {};
+    if (
+      categorySupportsListedProductPrice(mainId) &&
+      linkedPid &&
+      initialOrder.length > 1
+    ) {
+      try {
+        locks = await getArchitectureLayoutLockMap(linkedPid, initialOrder);
+      } catch {
+        locks = {};
+      }
+    }
+    if (modalGen !== editModalOpenGenerationRef.current) return;
+    setEditArchLockByUrl({ ...locks });
+    editArchLockBaselineRef.current = { ...locks };
+  }, []);
 
   function closeEdit() {
+    editModalOpenGenerationRef.current += 1;
     if (replacePreviewUrl.startsWith("blob:")) {
       URL.revokeObjectURL(replacePreviewUrl);
     }
     setReplacePreviewUrl("");
     setEditItem(null);
+    setEditGalleryImageOrder([]);
+    editGalleryOrderBaselineRef.current = [];
+    setEditArchLockByUrl({});
+    editArchLockBaselineRef.current = {};
     setEditForm({
       title: "",
       description: "",
@@ -499,6 +885,7 @@ function InspirationGalleryManagePage() {
       replaceFile: null,
       materialPricePerSqft: "",
       materialPricesByPillar: emptyMainGateMaterialPillarInputs(),
+      productPrice: "",
     });
   }
 
@@ -554,6 +941,44 @@ function InspirationGalleryManagePage() {
         }
       }
 
+      let listedPricePatch = undefined;
+      if (
+        linkedProductId &&
+        categorySupportsListedProductPrice(editForm.mainCategoryId) &&
+        (editItem.sourceCollection === "products" || editItem.sourceCollection === "inspiration_gallery")
+      ) {
+        const rawPrice = String(editForm.productPrice ?? "").trim();
+        if (!rawPrice) {
+          listedPricePatch = null;
+        } else {
+          const n = Number(rawPrice);
+          if (Number.isNaN(n) || n < 0) {
+            throw new Error("Please enter a valid price.");
+          }
+          listedPricePatch = Math.round(n);
+        }
+      }
+
+      const baseline = editGalleryOrderBaselineRef.current ?? [];
+      const galleryOrderDirty =
+        editGalleryImageOrder.length > 0 &&
+        JSON.stringify(editGalleryImageOrder) !== JSON.stringify(baseline);
+
+      const archLocksBaselineSnap = editArchLockBaselineRef.current ?? {};
+      const archLocksDirty =
+        inspirationArchLocksFingerprint(editArchLockByUrl) !== inspirationArchLocksFingerprint(archLocksBaselineSnap);
+
+      const isArchSave = categorySupportsListedProductPrice(editForm.mainCategoryId);
+      const archSyncEligible =
+        isArchSave && !!linkedProductId && editGalleryImageOrder.length > 1;
+      const needArchReorderAndMeta =
+        archSyncEligible && (galleryOrderDirty || archLocksDirty);
+      const needGalleryProductReorderPlain =
+        !needArchReorderAndMeta &&
+        galleryOrderDirty &&
+        linkedProductId &&
+        editGalleryImageOrder.length > 0;
+
       const patch = {
         title: editForm.title.trim(),
         description: editForm.description.trim(),
@@ -567,13 +992,50 @@ function InspirationGalleryManagePage() {
         targetApps,
       };
 
+      if (galleryOrderDirty && editGalleryImageOrder.length && editItem.sourceCollection !== "products") {
+        patch.imageUrls = [...editGalleryImageOrder];
+        patch.imageUrl = String(editGalleryImageOrder[0] ?? "");
+        patch.imageCode = "";
+      }
+
       await updateInspirationGalleryItem(editItem.id, patch, {
         sourceCollection: editItem.sourceCollection,
         sourceDocId: editItem.sourceDocId,
       });
 
+      /** @type {{ architectureImageKinds?: string[]; architectureLayoutLocked?: boolean[] }} */
+      let archMirrorFollowUp = {};
+
+      if (needArchReorderAndMeta) {
+        if (galleryOrderDirty) {
+          await reorderProductGalleryImages(linkedProductId, editGalleryImageOrder);
+        }
+        const archMeta = await syncProductArchitectureGalleryMetadata(
+          linkedProductId,
+          editGalleryImageOrder,
+          editArchLockByUrl,
+        );
+        if (archMeta && editItem.sourceCollection === "inspiration_gallery") {
+          archMirrorFollowUp = {
+            architectureImageKinds: archMeta.architectureImageKinds,
+            architectureLayoutLocked: archMeta.architectureLayoutLocked,
+          };
+        }
+      } else if (needGalleryProductReorderPlain) {
+        await reorderProductGalleryImages(linkedProductId, editGalleryImageOrder);
+      }
+
+      if (Object.keys(archMirrorFollowUp).length && editItem.sourceCollection !== "products") {
+        await updateInspirationGalleryItem(editItem.id, archMirrorFollowUp, {
+          sourceCollection: editItem.sourceCollection,
+          sourceDocId: editItem.sourceDocId,
+        });
+      }
       if (materialPricingPatch !== undefined) {
         await patchProductMaterialPricing(linkedProductId, materialPricingPatch);
+      }
+      if (listedPricePatch !== undefined && linkedProductId) {
+        await patchProductListedPrice(linkedProductId, listedPricePatch);
       }
 
       if (editForm.replaceFile && editItem.sourceCollection !== "products") {
@@ -607,9 +1069,110 @@ function InspirationGalleryManagePage() {
       await deleteInspirationGalleryItem(deleteItem);
       setMessage("Item removed.");
       setDeleteItem(null);
+      setSelectedIds((prev) => {
+        if (!prev[deleteItem.id]) return prev;
+        const next = { ...prev };
+        delete next[deleteItem.id];
+        return next;
+      });
       await loadItems();
     } catch (err) {
       setError(toFriendlyError(err, "Delete failed."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onBulkDeleteConfirm() {
+    const rows = selectedRows;
+    if (!rows.length) {
+      setBulkDeleteOpen(false);
+      return;
+    }
+    setSaving(true);
+    setError("");
+    setMessage("");
+    let ok = 0;
+    let fail = 0;
+    try {
+      for (const row of rows) {
+        try {
+          await deleteInspirationGalleryItem(row);
+          ok += 1;
+        } catch {
+          fail += 1;
+        }
+      }
+      setBulkDeleteOpen(false);
+      clearSelection();
+      await loadItems();
+      if (fail > 0) {
+        setMessage(`Removed ${ok} item${ok === 1 ? "" : "s"}. ${fail} could not be removed.`);
+      } else {
+        setMessage(`Removed ${ok} item${ok === 1 ? "" : "s"}.`);
+      }
+    } catch (err) {
+      setError(toFriendlyError(err, "Bulk delete failed."));
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function onBulkPricingApply(e) {
+    e.preventDefault();
+    const rows = selectedRows;
+    if (!rows.length) return;
+    const raw = Number(String(bulkPricingValue ?? "").trim().replace(",", "."));
+    if (Number.isNaN(raw) || raw < 0) {
+      setError("Enter a valid non-negative amount.");
+      return;
+    }
+    const signedDelta = bulkPricingDirection === "decrease" ? -raw : raw;
+    const pricingMode = bulkPricingMode === "percent" ? "percent" : "fixed";
+
+    const patchByProductId = new Map();
+    let ineligible = 0;
+    for (const row of rows) {
+      const plan = bulkMaterialPricingPlanForRow(row, pricingMode, signedDelta);
+      if (!plan.applicable) {
+        ineligible += 1;
+        continue;
+      }
+      const pid = linkedProductIdFromRow(row);
+      if (pid) patchByProductId.set(pid, plan.patch);
+    }
+
+    if (patchByProductId.size === 0) {
+      setError("No selected items have editable material pricing. Check category and linked product.");
+      return;
+    }
+
+    setSaving(true);
+    setError("");
+    setMessage("");
+    let applied = 0;
+    let fail = 0;
+    try {
+      for (const [pid, patch] of patchByProductId) {
+        try {
+          await patchProductMaterialPricing(pid, patch);
+          applied += 1;
+        } catch {
+          fail += 1;
+        }
+      }
+      setBulkPricingOpen(false);
+      setBulkPricingValue("");
+      clearSelection();
+      await loadItems();
+      const parts = [];
+      parts.push(`Updated material pricing on ${applied} linked product${applied === 1 ? "" : "s"}.`);
+      if (fail > 0) parts.push(`${fail} failed.`);
+      if (ineligible > 0)
+        parts.push(`${ineligible} selected row${ineligible === 1 ? "" : "s"} skipped (not eligible).`);
+      setMessage(parts.join(" "));
+    } catch (err) {
+      setError(toFriendlyError(err, "Bulk price update failed."));
     } finally {
       setSaving(false);
     }
@@ -744,75 +1307,138 @@ function InspirationGalleryManagePage() {
             </details>
           </label>
         </div>
+        {filteredItems.length > 0 ? (
+          <div className="mt-4 flex flex-col gap-3 border-t border-[var(--admin-border)]/80 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+            <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-[var(--admin-text)]">
+              <input
+                ref={selectAllFilteredRef}
+                type="checkbox"
+                className="h-4 w-4 shrink-0 rounded border-[var(--admin-border)]"
+                checked={allFilteredSelected}
+                onChange={(e) => toggleSelectAllFiltered(e.target.checked)}
+              />
+              <span>Select all in view ({filteredItems.length})</span>
+            </label>
+            <div className="flex flex-wrap items-center gap-2">
+              {selectionCount > 0 ? (
+                <>
+                  <span className="text-sm text-[var(--admin-text-muted)]">{selectionCount} selected</span>
+                  <button type="button" className="btn btn-ghost px-3 py-1.5 text-sm" onClick={clearSelection}>
+                    Clear
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-outline px-3 py-1.5 text-sm"
+                    onClick={() => {
+                      setBulkPricingOpen(true);
+                      setError("");
+                    }}
+                  >
+                    Adjust material prices…
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-danger px-3 py-1.5 text-sm"
+                    onClick={() => {
+                      setBulkDeleteOpen(true);
+                      setError("");
+                    }}
+                  >
+                    Delete selected…
+                  </button>
+                </>
+              ) : (
+                <span className="text-sm text-[var(--admin-text-muted)]">Select rows for bulk actions</span>
+              )}
+            </div>
+          </div>
+        ) : null}
         <p className="muted small mt-3 text-right">
           Showing {filteredItems.length} of {items.length} loaded
           {loading ? " · Loading…" : ""}
         </p>
       </div>
 
-      {loading && !items.length ? (
-        <p className="admin-loading">
-          <span className="admin-spinner" aria-hidden="true" />
-          Loading gallery…
-        </p>
-      ) : filteredItems.length === 0 ? (
-        <p className="muted card">No items match your filters.</p>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 items-start">
+      <div className="mt-6 md:mt-8">
+        {loading && !items.length ? (
+          <p className="admin-loading m-0">
+            <span className="admin-spinner" aria-hidden="true" />
+            Loading gallery…
+          </p>
+        ) : filteredItems.length === 0 ? (
+          <p className="muted card m-0">No items match your filters.</p>
+        ) : (
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 items-start">
           {filteredItems.map((row) => (
             <article
               key={row.id}
               className="group overflow-hidden rounded-2xl border border-[var(--admin-border)] bg-white shadow-sm ring-1 ring-black/[0.04] transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:ring-[var(--admin-accent)]/15"
             >
-              <button
-                type="button"
-                className="relative flex aspect-[1/1] w-full shrink-0 items-center justify-center overflow-hidden bg-gradient-to-b from-black/[0.03] to-black/[0.06] text-left outline-none ring-inset ring-transparent transition hover:ring-2 hover:ring-[var(--admin-accent)]/25 focus-visible:ring-2 focus-visible:ring-[var(--admin-accent)]/40 disabled:cursor-not-allowed disabled:opacity-90 enabled:cursor-zoom-in"
-                onClick={() => {
-                  const urls =
-                    Array.isArray(row.galleryImageUrls) && row.galleryImageUrls.length > 0
-                      ? row.galleryImageUrls.filter(Boolean)
-                      : row.imageUrl
-                        ? [row.imageUrl]
-                        : [];
-                  if (urls.length) {
-                    setLightbox({ urls, index: 0, title: row.title ?? "" });
-                  }
-                }}
-                disabled={!(row.galleryImageUrls?.length > 0) && !row.imageUrl}
-                aria-label={row.imageUrl || row.galleryImageUrls?.length ? "View images larger" : "No image"}
-              >
-                {(row.galleryImageUrls?.length > 0 || row.imageUrl) ? (
-                  <img
-                    src={row.galleryImageUrls?.[0] || row.imageUrl}
-                    alt=""
-                    className="block max-h-full max-w-full object-contain object-center"
-                    loading="lazy"
-                  />
-                ) : (
-                  <span className="text-sm text-[var(--admin-text-muted)]">No image</span>
-                )}
-                {(() => {
-                  const label = formatMaterialPriceBadge(row);
-                  if (!label) return null;
-                  return (
-                    <span
-                      className="pointer-events-none absolute left-2 top-2 z-20 max-w-[calc(100%-5.5rem)] truncate rounded-full bg-teal-600/90 px-2 py-1 text-[11px] font-semibold text-white shadow-sm"
-                      title={label}
-                    >
-                      {label}
-                    </span>
-                  );
-                })()}
-                <span
-                  className={
-                    row.status === "archived"
-                      ? "absolute right-2 top-2 z-10 rounded-full bg-slate-600/90 px-2 py-1 text-[11px] font-semibold capitalize text-white"
-                      : "absolute right-2 top-2 z-10 rounded-full bg-emerald-600/90 px-2 py-1 text-[11px] font-semibold capitalize text-white"
-                  }
+              <div className="relative">
+                <label
+                  className="absolute left-2 top-2 z-30 flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg bg-black/50 shadow-md ring-1 ring-white/15 backdrop-blur-[2px]"
+                  title="Select for bulk actions"
+                  onClick={(e) => e.stopPropagation()}
                 >
-                  {row.status || "active"}
-                </span>
-              </button>
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 shrink-0 rounded border-white/70 text-[var(--admin-accent)] shadow"
+                    checked={Boolean(selectedIds[row.id])}
+                    onChange={(e) => toggleRowSelected(row.id, e.target.checked)}
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label={`Select ${row.title || "gallery item"}`}
+                  />
+                </label>
+                <button
+                  type="button"
+                  className="relative flex aspect-[1/1] w-full shrink-0 items-center justify-center overflow-hidden bg-gradient-to-b from-black/[0.03] to-black/[0.06] text-left outline-none ring-inset ring-transparent transition hover:ring-2 hover:ring-[var(--admin-accent)]/25 focus-visible:ring-2 focus-visible:ring-[var(--admin-accent)]/40 disabled:cursor-not-allowed disabled:opacity-90 enabled:cursor-zoom-in"
+                  onClick={() => {
+                    const urls =
+                      Array.isArray(row.galleryImageUrls) && row.galleryImageUrls.length > 0
+                        ? row.galleryImageUrls.filter(Boolean)
+                        : row.imageUrl
+                          ? [row.imageUrl]
+                          : [];
+                    if (urls.length) {
+                      setLightbox({ urls, index: 0, title: row.title ?? "" });
+                    }
+                  }}
+                  disabled={!(row.galleryImageUrls?.length > 0) && !row.imageUrl}
+                  aria-label={row.imageUrl || row.galleryImageUrls?.length ? "View images larger" : "No image"}
+                >
+                  {(row.galleryImageUrls?.length > 0 || row.imageUrl) ? (
+                    <img
+                      src={row.galleryImageUrls?.[0] || row.imageUrl}
+                      alt=""
+                      className="block max-h-full max-w-full object-contain object-center"
+                      loading="lazy"
+                    />
+                  ) : (
+                    <span className="text-sm text-[var(--admin-text-muted)]">No image</span>
+                  )}
+                  {(() => {
+                    const label = formatMaterialPriceBadge(row);
+                    if (!label) return null;
+                    return (
+                      <span
+                        className="pointer-events-none absolute left-2 bottom-2 z-20 max-w-[calc(100%-5.5rem)] truncate rounded-full bg-teal-600/90 px-2 py-1 text-[11px] font-semibold text-white shadow-sm"
+                        title={label}
+                      >
+                        {label}
+                      </span>
+                    );
+                  })()}
+                  <span
+                    className={
+                      row.status === "archived"
+                        ? "absolute right-2 top-2 z-10 rounded-full bg-slate-600/90 px-2 py-1 text-[11px] font-semibold capitalize text-white"
+                        : "absolute right-2 top-2 z-10 rounded-full bg-emerald-600/90 px-2 py-1 text-[11px] font-semibold capitalize text-white"
+                    }
+                  >
+                    {row.status || "active"}
+                  </span>
+                </button>
+              </div>
               <div className="flex flex-col gap-2 p-4">
                 <h3 className="m-0 text-[15px] font-semibold leading-snug text-[var(--admin-text)]">{row.title || "Untitled"}</h3>
                 <p className="muted small m-0">
@@ -854,7 +1480,8 @@ function InspirationGalleryManagePage() {
             </article>
           ))}
         </div>
-      )}
+        )}
+      </div>
 
       {editItem ? (
         <div
@@ -995,6 +1622,40 @@ function InspirationGalleryManagePage() {
                   </div>
                 )
               ) : null}
+              {editItem && canEditListedProductPriceOnRow(editItem, editForm.mainCategoryId) ? (
+                <div className="grid w-full gap-1.5">
+                  <span className={igEditLabelClass}>Price</span>
+                  <p className="m-0 text-[13px] leading-relaxed text-[var(--admin-text-muted)]">
+                    Listed PKR price for Architecture checkout. Leave empty for free.
+                  </p>
+                  <div
+                    className={
+                      editForm.productPrice.trim() ? "price-input-wrap has-prefix" : "price-input-wrap"
+                    }
+                  >
+                    {editForm.productPrice.trim() ? (
+                      <span className="price-prefix" aria-hidden="true">
+                        PKR
+                      </span>
+                    ) : null}
+                    <input
+                      className={igEditFieldClass}
+                      type="text"
+                      inputMode="decimal"
+                      value={editForm.productPrice}
+                      onChange={(e) => {
+                        const next = e.target.value.replace(/[^\d.]/g, "");
+                        setEditForm((f) => ({ ...f, productPrice: next }));
+                      }}
+                      placeholder="Leave empty for Free"
+                      autoComplete="off"
+                    />
+                  </div>
+                  <p className="muted m-0 text-xs">
+                    {editForm.productPrice.trim() ? "Charged at checkout" : "Free"}
+                  </p>
+                </div>
+              ) : null}
               <label className="grid w-full gap-1.5">
                 <span className={igEditLabelClass}>Status</span>
                 <select
@@ -1033,23 +1694,38 @@ function InspirationGalleryManagePage() {
                   </fieldset>
                   <section className="rounded-xl border border-dashed border-[var(--admin-border)] bg-white/95 p-4">
                     <p className={`${igEditLabelClass} mb-3`}>Replace image (optional)</p>
-                    {editItem.galleryImageUrls?.length > 1 ? (
+                    {editGalleryImageOrder.length > 1 ? (
                       <p className="muted m-0 mb-3 text-xs leading-relaxed">
-                        {editItem.galleryImageUrls.length} images linked from this item (hero updates here; full multi-upload is in
-                        Homeowner Modules).
+                        Drag numbered thumbnails to reorder. The first is the hero.{" "}
+                        {editItem.productId
+                          ? "Order syncs to the linked product document and this gallery row."
+                          : "Saved on this gallery row."}{" "}
+                        Additional uploads: Homeowner Modules.
+                      </p>
+                    ) : editGalleryImageOrder.length === 1 ? (
+                      <p className="muted m-0 mb-3 text-xs leading-relaxed">
+                        Hero / replace below. Upload more slots from Homeowner Modules to reorder photos here.
                       </p>
                     ) : null}
-                    {editItem.galleryImageUrls?.length ? (
-                      <div className="mb-4 flex gap-2 overflow-x-auto pb-1">
-                        {editItem.galleryImageUrls.map((u, i) => (
-                          <img
-                            key={`${u}-${i}`}
-                            src={u}
-                            alt=""
-                            className="h-24 w-24 shrink-0 rounded-[10px] border border-[var(--admin-border)] object-cover shadow-sm"
-                          />
-                        ))}
-                      </div>
+                    {showArchitectureLockControlsInEdit ? (
+                      <p className="muted m-0 mb-3 text-[11px] leading-relaxed">
+                        Architecture · Non-hero slots: 🔒 blur in the homeowner app until payment proof (same gate as Homeowner Modules layout uploads). Hero stays visible.
+                      </p>
+                    ) : null}
+                    {editGalleryImageOrder.length ? (
+                      <GalleryEditDraggableThumbnails
+                        urls={editGalleryImageOrder}
+                        disabled={saving}
+                        onReorder={(next) => setEditGalleryImageOrder(next)}
+                        showArchitectureLocks={showArchitectureLockControlsInEdit}
+                        lockByUrl={editArchLockByUrl}
+                        onToggleLayoutLock={(url) =>
+                          setEditArchLockByUrl((prev) => ({
+                            ...prev,
+                            [url]: !prev[url],
+                          }))
+                        }
+                      />
                     ) : null}
                     <div className="flex flex-wrap items-start gap-4">
                       <label
@@ -1090,28 +1766,41 @@ function InspirationGalleryManagePage() {
                   </section>
                 </>
               ) : (
-                <div className="rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-deep)]/70 px-3 py-3 text-sm leading-relaxed text-[var(--admin-text-muted)]">
+                <section className="rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-deep)]/70 px-3 py-3 text-sm leading-relaxed text-[var(--admin-text-muted)]">
                   <p className="m-0 mb-3">
-                  Editing source:{" "}
-                  <code className="rounded bg-white/80 px-1.5 py-0.5 text-[13px] text-[var(--admin-text)] ring-1 ring-[var(--admin-border)]">
-                    products/{editItem.sourceDocId}
-                  </code>
+                    Editing source:{" "}
+                    <code className="rounded bg-white/80 px-1.5 py-0.5 text-[13px] text-[var(--admin-text)] ring-1 ring-[var(--admin-border)]">
+                      products/{editItem.sourceDocId}
+                    </code>
                   </p>
-                  {editItem.galleryImageUrls?.length ? (
-                    <div className="flex gap-2 overflow-x-auto pb-1">
-                      {editItem.galleryImageUrls.map((u, i) => (
-                        <img
-                          key={`${u}-${i}`}
-                          src={u}
-                          alt=""
-                          className="h-24 w-24 shrink-0 rounded-[10px] border border-[var(--admin-border)] object-cover shadow-sm"
-                        />
-                      ))}
-                    </div>
+                  {editGalleryImageOrder.length > 1 ? (
+                    <p className="muted m-0 mb-3 text-[13px] leading-relaxed text-[var(--admin-text-muted)]">
+                      Drag numbered thumbnails to change order on this product. The first stays the primary preview.
+                    </p>
+                  ) : null}
+                  {editItem.sourceCollection === "products" && showArchitectureLockControlsInEdit ? (
+                    <p className="muted m-0 mb-3 text-[11px] leading-relaxed">
+                      Architecture · Non-hero slots: 🔒 blur until payment proof. Hero stays visible.
+                    </p>
+                  ) : null}
+                  {editGalleryImageOrder.length ? (
+                    <GalleryEditDraggableThumbnails
+                      urls={editGalleryImageOrder}
+                      disabled={saving}
+                      onReorder={(next) => setEditGalleryImageOrder(next)}
+                      showArchitectureLocks={showArchitectureLockControlsInEdit}
+                      lockByUrl={editArchLockByUrl}
+                      onToggleLayoutLock={(url) =>
+                        setEditArchLockByUrl((prev) => ({
+                          ...prev,
+                          [url]: !prev[url],
+                        }))
+                      }
+                    />
                   ) : (
                     <p className="m-0 mt-2 text-xs">No images detected on product document.</p>
                   )}
-                </div>
+                </section>
               )}
               <div className="flex flex-wrap items-center justify-end gap-2 border-t border-[var(--admin-border)] pt-5">
                 <button type="button" className="btn btn-ghost transition hover:bg-black/5" onClick={closeEdit}>
@@ -1122,6 +1811,141 @@ function InspirationGalleryManagePage() {
                 </button>
               </div>
             </form>
+          </div>
+        </div>
+      ) : null}
+
+      {bulkPricingOpen ? (
+        <div
+          className="fixed inset-0 z-[61] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !saving) setBulkPricingOpen(false);
+          }}
+        >
+          <div
+            className="card w-full max-w-lg rounded-2xl border border-[var(--admin-border)] bg-white p-6 shadow-2xl ring-1 ring-black/5"
+            role="dialog"
+            aria-labelledby="ig-bulk-price-title"
+          >
+            <h3 id="ig-bulk-price-title" className="m-0 text-lg font-semibold text-[var(--admin-text)]">
+              Adjust material prices
+            </h3>
+            <p className="muted mt-2 text-[15px] leading-relaxed">
+              Applies PKR material rates on linked{" "}
+              <code className="rounded bg-black/5 px-1 py-px text-[13px]">products</code> docs for eligible
+              rows (main gate pillars where set, ceilings, railings and grills). Other selected rows are
+              skipped.
+            </p>
+            <form className="mt-5 grid gap-4" onSubmit={onBulkPricingApply}>
+              <div className="grid gap-2 sm:grid-cols-2">
+                <label className="grid gap-1">
+                  <span className={igEditLabelClass}>Direction</span>
+                  <select
+                    className={igEditFieldClass}
+                    value={bulkPricingDirection}
+                    onChange={(e) =>
+                      setBulkPricingDirection(e.target.value === "decrease" ? "decrease" : "increase")
+                    }
+                  >
+                    <option value="increase">Increase</option>
+                    <option value="decrease">Decrease</option>
+                  </select>
+                </label>
+                <label className="grid gap-1">
+                  <span className={igEditLabelClass}>How</span>
+                  <select
+                    className={igEditFieldClass}
+                    value={bulkPricingMode}
+                    onChange={(e) =>
+                      setBulkPricingMode(e.target.value === "fixed" ? "fixed" : "percent")
+                    }
+                  >
+                    <option value="percent">Percentage (%)</option>
+                    <option value="fixed">Fixed PKR / sq ft</option>
+                  </select>
+                </label>
+              </div>
+              <label className="grid gap-1">
+                <span className={igEditLabelClass}>
+                  {bulkPricingMode === "percent"
+                    ? "Percent (applied to current rate)"
+                    : "PKR / sq ft (added or subtracted from current rate)"}
+                </span>
+                <input
+                  className={igEditFieldClass}
+                  inputMode="decimal"
+                  step="any"
+                  value={bulkPricingValue}
+                  onChange={(e) => setBulkPricingValue(e.target.value)}
+                  placeholder={bulkPricingMode === "percent" ? "e.g. 5 for 5%" : "e.g. 50"}
+                  required
+                />
+              </label>
+              <p className="muted small m-0">
+                Applying to{" "}
+                <strong>{selectionCount}</strong> selected row
+                {selectionCount === 1 ? "" : "s"}. Unique products update once each.
+              </p>
+              <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
+                <button
+                  type="button"
+                  className="btn btn-ghost transition hover:bg-black/5"
+                  disabled={saving}
+                  onClick={() => {
+                    setBulkPricingOpen(false);
+                  }}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn btn-accent transition hover:brightness-105 active:scale-[0.99]" disabled={saving}>
+                  {saving ? "Applying…" : "Apply to linked products"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      ) : null}
+
+      {bulkDeleteOpen ? (
+        <div
+          className="fixed inset-0 z-[61] flex items-center justify-center bg-slate-950/50 p-4 backdrop-blur-sm"
+          role="presentation"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget && !saving) setBulkDeleteOpen(false);
+          }}
+        >
+          <div
+            className="card w-full max-w-md rounded-2xl border border-[var(--admin-border)] bg-white p-6 shadow-2xl ring-1 ring-black/5"
+            role="dialog"
+            aria-labelledby="ig-bulk-del-title"
+          >
+            <h3 id="ig-bulk-del-title" className="m-0 text-lg font-semibold text-[var(--admin-text)]">
+              Delete {selectionCount} selected item{selectionCount === 1 ? "" : "s"}?
+            </h3>
+            <p className="muted mt-3 text-[15px] leading-relaxed">
+              This runs the same delete action as each card&apos;s Delete button for every selected gallery
+              row — including product-linked items (which remove the product-side gallery linkage as handled
+              server-side).
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-end gap-2">
+              <button
+                type="button"
+                className="btn btn-ghost transition hover:bg-black/5"
+                disabled={saving}
+                onClick={() => setBulkDeleteOpen(false)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger transition hover:border-red-400 hover:bg-red-100/90 active:scale-[0.99]"
+                disabled={saving || selectionCount === 0}
+                onClick={() => void onBulkDeleteConfirm()}
+              >
+                {saving ? "Deleting…" : "Delete all selected"}
+              </button>
+            </div>
           </div>
         </div>
       ) : null}
@@ -1193,8 +2017,11 @@ function InspirationGalleryManagePage() {
             </div>
             {lightbox.urls[lightbox.index] ? (
               <img
+                key={inspirationLightboxSlideKey(lightbox.urls, lightbox.index)}
                 src={lightbox.urls[lightbox.index]}
                 alt={lightbox.title || ""}
+                loading="eager"
+                decoding="async"
                 className="max-h-[min(72vh,820px)] w-auto max-w-full rounded-2xl object-contain shadow-2xl ring-1 ring-white/10"
               />
             ) : null}

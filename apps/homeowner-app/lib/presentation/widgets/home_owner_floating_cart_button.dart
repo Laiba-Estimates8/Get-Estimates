@@ -5,11 +5,10 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
-/// Persistent floating cart button shown above [HomeOwnerBottomNav] across
-/// the four dashboard tabs.
+/// Floating cart button shown above [HomeOwnerBottomNav] when the cart has items.
 ///
-/// Listens only to [CartStore.instance.itemCountListenable] (a [ValueNotifier])
-/// so a quantity change does not rebuild the host shell — only the badge.
+/// Listens to [CartStore.instance.itemCountListenable] (a [ValueNotifier]) so
+/// visibility and the badge update without rebuilding the host shell.
 class HomeOwnerFloatingCartButton extends StatelessWidget {
   const HomeOwnerFloatingCartButton({
     super.key,
@@ -27,6 +26,16 @@ class HomeOwnerFloatingCartButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    return ValueListenableBuilder<int>(
+      valueListenable: CartStore.instance.itemCountListenable,
+      builder: (context, count, _) {
+        if (count <= 0) return const SizedBox.shrink();
+        return _buildButton(context, count);
+      },
+    );
+  }
+
+  Widget _buildButton(BuildContext context, int count) {
     final size = data.sr(58).clamp(52.0, 64.0);
     final iconSide = (size * 0.42).clamp(20.0, 28.0).toDouble();
     return Semantics(
@@ -82,16 +91,10 @@ class HomeOwnerFloatingCartButton extends StatelessWidget {
                 Positioned(
                   top: -2,
                   right: -2,
-                  child: ValueListenableBuilder<int>(
-                    valueListenable: CartStore.instance.itemCountListenable,
-                    builder: (context, count, _) {
-                      if (count <= 0) return const SizedBox.shrink();
-                      return _CartCountBadge(
-                        count: count,
-                        side: (size * 0.40).clamp(18.0, 24.0).toDouble(),
-                        fontSize: data.sp(11).clamp(9.5, 12.0),
-                      );
-                    },
+                  child: _CartCountBadge(
+                    count: count,
+                    side: (size * 0.40).clamp(18.0, 24.0).toDouble(),
+                    fontSize: data.sp(11).clamp(9.5, 12.0),
                   ),
                 ),
               ],

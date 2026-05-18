@@ -13,6 +13,8 @@ class CartItem {
     required this.unitPricePkr,
     required this.quantity,
     this.imageAsset,
+    this.previewImageUrl,
+    this.categoryId,
   });
 
   /// Stable identifier (Firestore product/design id once wired). Cart entries
@@ -26,6 +28,14 @@ class CartItem {
   /// Optional preview asset (raster). Falls back to a category glyph when null.
   final String? imageAsset;
 
+  /// Optional remote preview (Firestore / Storage URL) for profile assets.
+  final String? previewImageUrl;
+
+  /// Homeowner module id (e.g. `architecture`) when known at add-to-cart time.
+  final String? categoryId;
+
+  bool get isArchitecture => categoryId == 'architecture';
+
   CartItem copyWith({int? quantity}) {
     return CartItem(
       id: id,
@@ -34,6 +44,8 @@ class CartItem {
       unitPricePkr: unitPricePkr,
       quantity: quantity ?? this.quantity,
       imageAsset: imageAsset,
+      previewImageUrl: previewImageUrl,
+      categoryId: categoryId,
     );
   }
 
@@ -47,12 +59,10 @@ class CartItem {
 /// then state flows back via [notifyListeners] (and the cheaper
 /// [itemCountListenable] for tiny consumers like the FAB badge).
 ///
-/// TODO: Wire to Firestore (orders + active cart) when the product flows
-/// (estimates, inspiration gallery purchases, etc.) start dispatching here.
+/// Future work: persist cart to Firestore (orders + active cart) when backend
+/// order flows are wired for estimates and inspiration gallery purchases.
 class CartStore extends ChangeNotifier {
-  CartStore._() {
-    _seedSampleItems();
-  }
+  CartStore._();
 
   static final CartStore instance = CartStore._();
 
@@ -114,46 +124,5 @@ class CartStore extends ChangeNotifier {
   void _afterMutation() {
     itemCountListenable.value = totalQuantity;
     notifyListeners();
-  }
-
-  /// Pre-fills the cart with representative Architecture / Furnishing lines so
-  /// checkout can be exercised before product flows call [add].
-  /// Remove once real product flows dispatch into [add].
-  void _seedSampleItems() {
-    _items.addAll(const [
-      CartItem(
-        id: 'sample_main_gate_italian',
-        title: 'Italian Main Gate',
-        subtitle: 'Architecture · 8 ft × 6 ft · MS + aluminum',
-        unitPricePkr: 145000,
-        quantity: 1,
-        imageAsset: 'assets/images/front_elevation_italian.png',
-      ),
-      CartItem(
-        id: 'sample_front_victorian',
-        title: 'Victorian Front Elevation',
-        subtitle: 'Architecture · Façade package · Decorative accents',
-        unitPricePkr: 198000,
-        quantity: 1,
-        imageAsset: 'assets/images/front_elevation_victorian.png',
-      ),
-      CartItem(
-        id: 'sample_window_upvc_casement',
-        title: 'UPVC Casement Window',
-        subtitle: 'Furnishing · 4 ft × 4 ft · Double glazed',
-        unitPricePkr: 32500,
-        quantity: 2,
-        imageAsset: 'assets/images/window_type_gallery_1.png',
-      ),
-      CartItem(
-        id: 'sample_wardrobe_panels',
-        title: 'Floor-to-ceiling Wardrobe',
-        subtitle: 'Furnishing · Aluminum · Frosted glass panels',
-        unitPricePkr: 92000,
-        quantity: 1,
-        imageAsset: 'assets/images/frame_12_aluminum_preview.png',
-      ),
-    ]);
-    itemCountListenable.value = totalQuantity;
   }
 }

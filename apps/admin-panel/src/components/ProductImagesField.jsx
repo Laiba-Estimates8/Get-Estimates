@@ -21,6 +21,10 @@ export default function ProductImagesField({
   isUploading = false,
   overallUploadPercent = 0,
   showOverallUploadProgress = false,
+  /** Architecture layout plans — toggle paywall blur in homeowner app until purchase. */
+  showLayoutPlanLockToggle = false,
+  isLayoutLocked = () => false,
+  onToggleLayoutLock,
 }) {
   const slotsRef = useRef(slots);
   slotsRef.current = slots;
@@ -239,6 +243,28 @@ export default function ProductImagesField({
                 </button>
                 {slot.position === 1 ? (
                   <span className="photo-thumb-cover-badge">Cover</span>
+                ) : null}
+                {showLayoutPlanLockToggle && typeof onToggleLayoutLock === "function" ? (
+                  <button
+                    type="button"
+                    className="photo-thumb-lock-toggle"
+                    title={
+                      isLayoutLocked(slot.id)
+                        ? "Locked: homeowner sees blur until checkout payment"
+                        : "Unlocked: layout visible before purchase"
+                    }
+                    aria-pressed={isLayoutLocked(slot.id)}
+                    aria-label={
+                      isLayoutLocked(slot.id) ? "Layout locked for purchase gate" : "Layout visible without purchase gate"
+                    }
+                    disabled={disabled || isUploading}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      onToggleLayoutLock(slot.id);
+                    }}
+                  >
+                    {isLayoutLocked(slot.id) ? "🔒" : "🔓"}
+                  </button>
                 ) : null}
               </div>
             );

@@ -15,6 +15,7 @@ const pairs = [
   ["study_room", "studyRoom"],
   ["restaurant", "restaurant"],
   ["gaming_room", "gamingRoom"],
+  ["office", "office"],
   ["attic", "attic"],
   ["toilet", "toilet"],
 ];

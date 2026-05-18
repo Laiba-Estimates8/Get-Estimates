@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
+import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
@@ -220,48 +221,11 @@ class _HomeOwnerAluminumPanelsPageState
   }
 
   Widget _buildTopBar(ResponsivePageData data) {
-    return SizedBox(
-      height: data.sy(32).clamp(30.0, 36.0),
-      child: Row(
-        children: [
-          InkWell(
-            onTap: () => Navigator.of(context).pop(),
-            borderRadius: BorderRadius.circular(data.sr(10)),
-            child: Container(
-              width: data.sr(27).clamp(24.0, 27.0),
-              height: data.sr(27).clamp(24.0, 27.0),
-              decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFF090909)),
-                borderRadius: BorderRadius.circular(data.sr(10)),
-              ),
-              child: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                size: data.sr(13).clamp(11.0, 13.0),
-                color: const Color(0xFF090909),
-              ),
-            ),
-          ),
-          SizedBox(width: data.sx(19)),
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Text(
-                'Aluminum Panels',
-                maxLines: 1,
-                softWrap: false,
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  color: const Color(0xFF090909),
-                  fontWeight: FontWeight.w600,
-                  fontSize: data.sp(28).clamp(22.0, 28.0),
-                  height: 24 / 28,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return HomeOwnerBackTitleHeaderRow(
+      data: data,
+      title: 'Aluminum Panels',
+      foregroundColor: const Color(0xFF090909),
+      onBack: () => Navigator.of(context).pop(),
     );
   }
 

@@ -156,7 +156,7 @@ String friendlyPhoneAuthMessage(String code, String? message) {
         return 'Something went wrong: $short';
       }
       final detail = message != null && message.isNotEmpty ? message : code;
-      return 'Something went wrong with phone sign-in (${code}). '
+      return 'Something went wrong with phone sign-in ($code). '
           'Try again shortly or contact support.${kDebugMode ? ' Detail: $detail' : ''}';
   }
 }

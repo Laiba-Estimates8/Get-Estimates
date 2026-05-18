@@ -29,3 +29,15 @@ function withFlowKind(flowKind) {
 
 export const DEFAULT_CEILING_ROOM_SUBCATEGORIES = withFlowKind("ceilings");
 export const DEFAULT_SPACE_DESIGNER_ROOM_SUBCATEGORIES = withFlowKind("spaceDesigner");
+
+/**
+ * Architecture plot sizes — aligns with Flutter [HomeOwnerExteriorPlotSizesPage] (`_plots`)
+ * and inspiration gallery tag `exterior_plot:{id}`.
+ */
+export const DEFAULT_ARCHITECTURE_PLOT_SUBCATEGORIES = [
+  { id: "5_marla", label: "5 Marla", flowKind: "exteriorPlot", flowLabel: "5 Marla" },
+  { id: "8_marla", label: "8 Marla", flowKind: "exteriorPlot", flowLabel: "8 Marla" },
+  { id: "10_marla", label: "10 Marla", flowKind: "exteriorPlot", flowLabel: "10 Marla" },
+  { id: "1_kanal", label: "1 Kanal", flowKind: "exteriorPlot", flowLabel: "1 Kanal" },
+  { id: "2_kanal", label: "2 Kanal", flowKind: "exteriorPlot", flowLabel: "2 Kanal" },
+];

@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
@@ -96,7 +97,7 @@ class _HomeOwnerEstimatePreviewPageState
               bottom: 0,
               child: HomeOwnerBottomNav(
                 data: data,
-                activeTab: HomeOwnerNavTab.estimates,
+                activeTab: HomeOwnerNavTab.saved,
                 useViewPaddingBottomInset: true,
                 onTabSelected: (i) =>
                     HomeOwnerBottomNav.navigateToDashboardTab(context, i),
@@ -109,51 +110,11 @@ class _HomeOwnerEstimatePreviewPageState
   }
 
   Widget _buildTopBar(ResponsivePageData data) {
-    return SizedBox(
-      height: data.sy(32).clamp(30.0, 36.0),
-      child: Row(
-        children: [
-          InkWell(
-            onTap: () => Navigator.of(context).pop(),
-            borderRadius: BorderRadius.circular(data.sr(10)),
-            child: Container(
-              width: data.sr(27).clamp(24.0, 27.0),
-              height: data.sr(27).clamp(24.0, 27.0),
-              decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFF090909)),
-                borderRadius: BorderRadius.circular(data.sr(10)),
-              ),
-              child: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                size: data.sr(13).clamp(11.0, 13.0),
-                color: const Color(0xFF090909),
-              ),
-            ),
-          ),
-          SizedBox(width: data.sx(19)),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Text(
-                  'Window Estimate',
-                  maxLines: 1,
-                  softWrap: false,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    color: const Color(0xFF090909),
-                    fontSize: data.sp(28).clamp(22.0, 28.0),
-                    fontWeight: FontWeight.w600,
-                    height: 24 / 28,
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return HomeOwnerBackTitleHeaderRow(
+      data: data,
+      title: 'Window Estimate',
+      foregroundColor: const Color(0xFF090909),
+      onBack: () => Navigator.of(context).pop(),
     );
   }
 

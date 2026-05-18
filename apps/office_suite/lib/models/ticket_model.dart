@@ -9,12 +9,12 @@ class TicketModel {
     required this.statusKey,
     required this.preview,
     this.threadType,
-    List<Map<String, dynamic>> messages = const [],
+    this.messages = const [],
     this.assignedTo,
     this.bidId,
     required this.createdAt,
     required this.updatedAt,
-  }) : messages = messages;
+  });
 
   /// Firestore doc id (e.g. `homeowner_support_{uid}` or auto id for CX desk threads).
   final String id;

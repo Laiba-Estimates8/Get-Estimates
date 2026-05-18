@@ -1,3 +1,5 @@
+import 'dart:ui' show ImageFilter;
+
 import 'package:app/app/router/app_router.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_tile.dart';
 import 'package:flutter/material.dart';
@@ -40,6 +42,7 @@ class HomeOwnerFullScreenImageGallery extends StatefulWidget {
     this.initialIndex = 0,
     this.title = 'Preview',
     this.fallbackAsset = 'assets/images/frame_12.png',
+    this.blurredSlideMask,
   });
 
   final List<String> images;
@@ -47,16 +50,22 @@ class HomeOwnerFullScreenImageGallery extends StatefulWidget {
   final String title;
   final String fallbackAsset;
 
+  /// When non-null and the entry is true, that slide stays blurred until purchase flows unlock it.
+  final List<bool>? blurredSlideMask;
+
   static void open(
     BuildContext context, {
     required List<String> images,
     int initialIndex = 0,
     String title = 'Preview',
     String fallbackAsset = 'assets/images/frame_12.png',
+    List<bool>? blurredSlideMask,
   }) {
     var list = List<String>.from(images)..removeWhere((s) => s.trim().isEmpty);
+    List<bool>? mask = blurredSlideMask;
     if (list.isEmpty) {
       list = [fallbackAsset];
+      mask = null;
     }
     final i = initialIndex.clamp(0, list.length - 1);
     Navigator.of(context).push<void>(
@@ -67,6 +76,7 @@ class HomeOwnerFullScreenImageGallery extends StatefulWidget {
           initialIndex: i,
           title: title,
           fallbackAsset: fallbackAsset,
+          blurredSlideMask: mask,
         ),
       ),
     );
@@ -122,19 +132,45 @@ class _HomeOwnerFullScreenImageGalleryState
               }
               final uri = widget.images[index].trim();
               final u = uri.isEmpty ? widget.fallbackAsset : uri;
-              return Center(
-                child: InteractiveViewer(
-                  minScale: 1,
-                  maxScale: 4,
-                  child: HomeOwnerSummaryImageTile(
-                    uri: u,
-                    fit: BoxFit.contain,
-                    width: double.infinity,
-                    height: double.infinity,
-                    fallbackAsset: widget.fallbackAsset,
-                    showNetworkProgress: true,
-                  ),
+              final mask = widget.blurredSlideMask;
+              final blurred = mask != null &&
+                  mask.length == widget.images.length &&
+                  index < mask.length &&
+                  mask[index];
+              Widget viewerChild = InteractiveViewer(
+                minScale: 1,
+                maxScale: 4,
+                child: HomeOwnerSummaryImageTile(
+                  uri: u,
+                  fit: BoxFit.contain,
+                  width: double.infinity,
+                  height: double.infinity,
+                  fallbackAsset: widget.fallbackAsset,
+                  showNetworkProgress: true,
                 ),
+              );
+              if (blurred) {
+                viewerChild = Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    Positioned.fill(
+                      child: ImageFiltered(
+                        imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+                        child: viewerChild,
+                      ),
+                    ),
+                    Center(
+                      child: Icon(
+                        Icons.lock_rounded,
+                        color: Colors.white.withValues(alpha: 0.92),
+                        size: 48,
+                      ),
+                    ),
+                  ],
+                );
+              }
+              return Center(
+                child: viewerChild,
               );
             },
           ),

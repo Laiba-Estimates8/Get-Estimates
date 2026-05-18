@@ -25,6 +25,7 @@ import { auth, db, storage, resolvedFirebaseConfig } from "./config";
 import { prepareProductImageFileForUpload } from "../utils/categoryImageUpload.js";
 import { computeWindowsBudgetPkrFromBidData } from "./windowBidBudget.js";
 import {
+  DEFAULT_ARCHITECTURE_PLOT_SUBCATEGORIES,
   DEFAULT_CEILING_ROOM_SUBCATEGORIES,
   DEFAULT_SPACE_DESIGNER_ROOM_SUBCATEGORIES,
 } from "../data/defaultSpaceCeilingRoomSubs.js";
@@ -53,6 +54,7 @@ const TAG_SCOPE_BY_MAIN_CATEGORY = {
   railings_grills: [],
   wardrobe_panels: ["wardrobePanels"],
   space_designer: [],
+  architecture: [],
 };
 
 // Front-elevation and Style tag groups were removed to reduce upload click depth.
@@ -583,6 +585,7 @@ function mapCategoryConfig(config) {
 
   mergeDefaultRoomSubsByMain("ceilings", DEFAULT_CEILING_ROOM_SUBCATEGORIES);
   mergeDefaultRoomSubsByMain("space_designer", DEFAULT_SPACE_DESIGNER_ROOM_SUBCATEGORIES);
+  mergeDefaultRoomSubsByMain("architecture", DEFAULT_ARCHITECTURE_PLOT_SUBCATEGORIES);
 
   const inspirationTags = config?.inspiration_gallery_tags ?? {};
   const tagsByMainCategory = {};
@@ -606,8 +609,28 @@ function mapCategoryConfig(config) {
   });
   tagsByMainCategory.space_designer = [...spaceRoomTags];
 
+  const architectureSubs = subCategoriesByMain.architecture ?? [];
+  const architectureTags = new Set(tagsByMainCategory.architecture ?? []);
+  architectureSubs.forEach((row) => {
+    const label = String(row?.label ?? "").trim();
+    if (label) architectureTags.add(label.toLowerCase());
+    const id = String(row?.id ?? "").trim();
+    if (id) architectureTags.add(`exterior_plot:${id}`);
+  });
+  tagsByMainCategory.architecture = [...architectureTags];
+
+  const mainOut = (() => {
+    if (mainCategories.some((m) => m.id === "architecture")) return mainCategories;
+    const idx = mainCategories.findIndex((m) => m.id === "ceilings");
+    const row = { id: "architecture", label: "Architecture" };
+    if (idx >= 0) {
+      return [...mainCategories.slice(0, idx), row, ...mainCategories.slice(idx)];
+    }
+    return [...mainCategories, row];
+  })();
+
   return {
-    mainCategories,
+    mainCategories: mainOut,
     subCategoriesByMain,
     tagsByMainCategory,
   };
@@ -1391,6 +1414,16 @@ export function normalizeMaterialPricePerSqft(raw) {
   return null;
 }
 
+/**
+ * Listed checkout price on `products/{id}.price` (Architecture cart PKR).
+ * @returns {number | null} finite integer ≥ 0, or null
+ */
+export function normalizeListedProductPrice(raw) {
+  const n = normalizeMaterialPricePerSqft(raw);
+  if (n == null) return null;
+  return Math.round(n);
+}
+
 /** Firestore keys under `products.materialPricesByPillar` (Main Gate). */
 const MAIN_GATE_MATERIAL_PRICE_KEYS = ["with_ms_pillar", "without_ms_pillar", "automatic"];
 
@@ -1550,6 +1583,7 @@ export async function listInspirationGalleryItems(maxItems = 500) {
       materialPricePerSqft: normalizeMaterialPricePerSqft(data.materialPricePerSqft),
       /** Mirrored gallery rows usually omit pillar map; hydrate from linked product in post-pass. */
       materialPricesByPillar: normalizeMaterialPricesByPillar(data.materialPricesByPillar),
+      price: normalizeListedProductPrice(data.price),
       updatedAtMs,
     };
   });
@@ -1584,6 +1618,7 @@ export async function listInspirationGalleryItems(maxItems = 500) {
       materialId: data.materialId ?? "",
       materialPricePerSqft: normalizeMaterialPricePerSqft(data.materialPricePerSqft),
       materialPricesByPillar: normalizeMaterialPricesByPillar(data.materialPricesByPillar),
+      price: normalizeListedProductPrice(data.price),
       updatedAtMs,
     };
   })
@@ -1627,6 +1662,7 @@ export async function listInspirationGalleryItems(maxItems = 500) {
       row.materialPricesByPillar && typeof row.materialPricesByPillar === "object"
         ? { ...normalizeMaterialPricesByPillar(row.materialPricesByPillar) }
         : {};
+    let price = normalizeListedProductPrice(row.price);
 
     if (row.sourceCollection === "inspiration_gallery") {
       const pid = String(row.productId ?? "").trim();
@@ -1643,6 +1679,9 @@ export async function listInspirationGalleryItems(maxItems = 500) {
             resolveMainGateLegacyMaterialPricePerSqftFromMap(by) ??
             normalizeMaterialPricePerSqft(productData.materialPricePerSqft);
         }
+        if (price == null) {
+          price = normalizeListedProductPrice(productData.price);
+        }
       }
     }
 
@@ -1655,6 +1694,7 @@ export async function listInspirationGalleryItems(maxItems = 500) {
       galleryImageUrls,
       materialPricePerSqft,
       materialPricesByPillar,
+      price,
     };
   });
 }
@@ -1789,6 +1829,25 @@ export async function patchProductMaterialPricePerSqft(productId, raw) {
 }
 
 /**
+ * Update listed checkout price on `products/{productId}.price` (Architecture cart).
+ * @param {string} productId
+ * @param {number | null | undefined} raw — `null` or `undefined` clears the field
+ */
+export async function patchProductListedPrice(productId, raw) {
+  const id = String(productId ?? "").trim();
+  if (!id) throw new Error("Missing product id.");
+  const patch = { updatedAt: serverTimestamp() };
+  if (raw === null || raw === undefined || raw === "") {
+    patch.price = deleteField();
+  } else {
+    const n = typeof raw === "number" ? raw : Number(raw);
+    if (Number.isNaN(n) || n < 0) throw new Error("Please enter a valid price.");
+    patch.price = Math.round(n);
+  }
+  await updateDoc(doc(db, "products", id), patch);
+}
+
+/**
  * @param {string} itemId
  * @param {Record<string, unknown>} fields
  */
@@ -1844,7 +1903,10 @@ export async function updateInspirationGalleryItem(itemId, fields, options = {})
     "status",
     "imageUrl",
     "imageCode",
+    "imageUrls",
     "storagePath",
+    "architectureImageKinds",
+    "architectureLayoutLocked",
   ];
   for (const key of pick) {
     if (Object.prototype.hasOwnProperty.call(fields, key)) {
@@ -1854,6 +1916,238 @@ export async function updateInspirationGalleryItem(itemId, fields, options = {})
   if (!Object.keys(patch).length) return;
   patch.updatedAt = serverTimestamp();
   await updateDoc(doc(db, INSPIRATION_GALLERY_COLLECTION, sourceDocId), patch);
+}
+
+/**
+ * Build ordered slide rows from Firestore product data (prefer `images[]`; fallback to zipped URLs/codes).
+ * @param {Record<string, unknown>} data
+ * @returns {Record<string, unknown>[]}
+ */
+function productImageSlidesFromDocData(data) {
+  const imgs = Array.isArray(data?.images) ? data.images : [];
+  const objects = imgs.filter((im) => im && typeof im === "object");
+  if (objects.length > 0) {
+    return objects.map((im) => {
+      const row = /** @type {Record<string, unknown>} */ (im);
+      const rawUrl = String(row.url ?? row.imageCode ?? "").trim();
+      const rawCode = String(row.imageCode ?? "").trim();
+      return {
+        imageCode: rawCode,
+        url: rawUrl || rawCode,
+        storagePath: String(row.storagePath ?? "").trim(),
+        name: String(row.name ?? ""),
+        type: String(row.type ?? ""),
+        size: typeof row.size === "number" ? row.size : 0,
+        external: Boolean(row.external),
+        originalUrl: String(row.originalUrl ?? "").trim(),
+      };
+    });
+  }
+  const urls = Array.isArray(data?.imageUrls) ? data.imageUrls : [];
+  const codes = Array.isArray(data?.imageCodes) ? data.imageCodes : [];
+  const n = Math.max(urls.length, codes.length);
+  /** @type {Record<string, unknown>[]} */
+  const out = [];
+  for (let i = 0; i < n; i++) {
+    const url = String(urls[i] ?? "").trim();
+    const code = String(codes[i] ?? "").trim();
+    const display = url || code;
+    if (!display) continue;
+    out.push({
+      imageCode: code,
+      url: display,
+      storagePath: "",
+      name: "",
+      type: "",
+      size: 0,
+      external: false,
+      originalUrl: "",
+    });
+  }
+  return out;
+}
+
+function productSlideMatchesRef(slide, ref) {
+  const r = String(ref ?? "").trim();
+  if (!r) return false;
+  const u = String(slide.url ?? "").trim();
+  const c = String(slide.imageCode ?? "").trim();
+  return r === u || r === c;
+}
+
+function coerceArchLockBool(value) {
+  return value === true || value === 1 || value === "true" || value === "1";
+}
+
+/** @param {Record<string, unknown>[]} pool */
+function orderProductSlidesByDisplayRefs(pool, orderedDisplayRefs) {
+  const refs = Array.isArray(orderedDisplayRefs)
+    ? orderedDisplayRefs.map((r) => String(r ?? "").trim()).filter(Boolean)
+    : [];
+  const picked = [];
+  const working = [...pool];
+  for (const ref of refs) {
+    const ix = working.findIndex((s) => productSlideMatchesRef(s, ref));
+    if (ix >= 0) {
+      picked.push(working[ix]);
+      working.splice(ix, 1);
+    }
+  }
+  return [...picked, ...working];
+}
+
+/**
+ * Applies Architecture gallery metadata for homeowner blur-until-checkout (layout_plan slots after hero).
+ * Writes per-row `architectureImageKind`, `lockedUntilPurchase`, and root `architectureImageKinds` /
+ * `architectureLayoutLocked` aligned to `imageUrls` order.
+ *
+ * @param {string} productId
+ * @param {string[]} orderedDisplayRefs
+ * @param {Record<string, boolean | unknown>} [lockByDisplayRef] thumbnail URL → locked (hero URL ignored)
+ * @returns {Promise<{ architectureImageKinds: string[]; architectureLayoutLocked: boolean[] } | null>}
+ */
+export async function syncProductArchitectureGalleryMetadata(productId, orderedDisplayRefs, lockByDisplayRef) {
+  const id = String(productId ?? "").trim();
+  if (!id) throw new Error("Missing product id.");
+  const refs = Array.isArray(orderedDisplayRefs)
+    ? orderedDisplayRefs.map((r) => String(r ?? "").trim()).filter(Boolean)
+    : [];
+  if (!refs.length) return null;
+
+  const snap = await getDoc(doc(db, "products", id));
+  if (!snap.exists()) throw new Error("Product not found.");
+  const data = snap.data() ?? {};
+  const pool = productImageSlidesFromDocData(data);
+  if (!pool.length) return null;
+
+  const newSlidesOrdered = orderProductSlidesByDisplayRefs(pool, refs);
+  if (!newSlidesOrdered.length) return null;
+
+  const locksMap = lockByDisplayRef && typeof lockByDisplayRef === "object" ? lockByDisplayRef : {};
+
+  const enriched = newSlidesOrdered.map((raw, slideIndex) => {
+    const s = raw && typeof raw === "object" ? { ...raw } : {};
+    const refDisplay = String(s.url ?? s.imageCode ?? "").trim();
+    if (slideIndex === 0) {
+      s.architectureImageKind = "front_elevation";
+      s.lockedUntilPurchase = false;
+      return s;
+    }
+    s.architectureImageKind = "layout_plan";
+    const wantLock = !!(refDisplay && coerceArchLockBool(locksMap[refDisplay]));
+    s.lockedUntilPurchase = wantLock;
+    return s;
+  });
+
+  const imageUrls = enriched.map((s) => String(s.url || s.imageCode || "").trim()).filter(Boolean);
+  const architectureImageKinds = enriched.map((_, i) => (i === 0 ? "front_elevation" : "layout_plan"));
+  const architectureLayoutLocked = enriched.map((s, i) =>
+    i === 0 ? false : coerceArchLockBool(s.lockedUntilPurchase),
+  );
+  const primaryUrl = imageUrls[0] || "";
+
+  await updateDoc(doc(db, "products", id), {
+    images: enriched,
+    imageCodes: imageUrls,
+    imageUrls,
+    primaryImageUrl: primaryUrl,
+    primaryImageCode: "",
+    architectureImageKinds,
+    architectureLayoutLocked,
+    updatedAt: serverTimestamp(),
+  });
+
+  return { architectureImageKinds, architectureLayoutLocked };
+}
+
+/** Hydrate Inspiration Gallery Architecture edit modal (locks keyed by thumbnail URL). */
+export async function getArchitectureLayoutLockMap(productId, orderedUrls) {
+  const id = String(productId ?? "").trim();
+  if (!id || !Array.isArray(orderedUrls)) return {};
+
+  /** @type {Record<string, boolean>} */
+  const map = {};
+
+  let snap = null;
+  try {
+    snap = await getDoc(doc(db, "products", id));
+  } catch {
+    return {};
+  }
+  if (!snap.exists()) return {};
+
+  const data = snap.data() ?? {};
+  const refs = orderedUrls.map((u) => String(u ?? "").trim()).filter(Boolean);
+  if (!refs.length) return {};
+
+  const rootKinds = data.architectureImageKinds;
+  const rootLocks = data.architectureLayoutLocked;
+
+  const rootMatches =
+    Array.isArray(rootKinds) &&
+    rootKinds.length >= refs.length &&
+    Array.isArray(rootLocks) &&
+    rootLocks.length >= refs.length;
+
+  if (rootMatches) {
+    for (let i = 1; i < refs.length; i++) {
+      const ru = refs[i];
+      const k = String(rootKinds[i] ?? "").trim().toLowerCase();
+      map[ru] = k === "layout_plan" && coerceArchLockBool(rootLocks[i]);
+    }
+    return map;
+  }
+
+  const pool = productImageSlidesFromDocData(data);
+  for (let i = 1; i < refs.length; i++) {
+    const ru = refs[i];
+    const slide = pool.find((s) => productSlideMatchesRef(s, ru));
+    if (!slide || typeof slide !== "object") {
+      map[ru] = false;
+      continue;
+    }
+    const k = String(slide.architectureImageKind ?? "").trim().toLowerCase();
+    map[ru] = k === "layout_plan" && coerceArchLockBool(slide.lockedUntilPurchase);
+  }
+  return map;
+}
+
+/**
+ * Reorder `products/{productId}` gallery fields to follow `orderedDisplayRefs` (admin grid / lightbox order).
+ * Refs that do not match any slide are skipped; remaining slides keep their relative order after matched ones.
+ *
+ * @param {string} productId
+ * @param {string[]} orderedDisplayRefs
+ */
+export async function reorderProductGalleryImages(productId, orderedDisplayRefs) {
+  const id = String(productId ?? "").trim();
+  if (!id) throw new Error("Missing product id.");
+  const refs = Array.isArray(orderedDisplayRefs)
+    ? orderedDisplayRefs.map((r) => String(r ?? "").trim()).filter(Boolean)
+    : [];
+  if (refs.length <= 1) return;
+
+  const snap = await getDoc(doc(db, "products", id));
+  if (!snap.exists()) throw new Error("Product not found.");
+  const data = snap.data() ?? {};
+  const pool = productImageSlidesFromDocData(data);
+  if (pool.length <= 1) return;
+
+  const newSlides = orderProductSlidesByDisplayRefs(pool, refs);
+  if (newSlides.length === 0) return;
+
+  const imageUrls = newSlides.map((s) => String(s.url || s.imageCode || "").trim()).filter(Boolean);
+  const imageCodes = imageUrls;
+  const primaryUrl = imageUrls[0] || "";
+
+  await updateDoc(doc(db, "products", id), {
+    images: newSlides,
+    imageCodes,
+    imageUrls,
+    primaryImageUrl: primaryUrl,
+    primaryImageCode: "",
+    updatedAt: serverTimestamp(),
+  });
 }
 
 /**
@@ -2066,6 +2360,21 @@ export async function uploadProduct(files, metadata = {}) {
   rows.sort((a, b) => a.idx - b.idx);
   const uploaded = rows.map((r) => r.row);
 
+  const archKindsRaw = metadata.architectureImageKinds;
+  const archKindsAligned =
+    Array.isArray(archKindsRaw) && archKindsRaw.length === list.length
+      ? archKindsRaw.map((k) => String(k ?? "").trim())
+      : null;
+  const archLocksRaw = metadata.architectureLayoutLockedFlags;
+  const archLocksAligned =
+    archKindsAligned !== null &&
+    Array.isArray(archLocksRaw) &&
+    archLocksRaw.length === list.length
+      ? archLocksRaw.map(Boolean)
+      : archKindsAligned !== null
+        ? list.map(() => false)
+        : null;
+
   const externalAsImages = [];
   for (const url of external) {
     externalAsImages.push({
@@ -2128,7 +2437,7 @@ export async function uploadProduct(files, metadata = {}) {
     materialId: metadata.materialId ?? "",
     imageCodes,
     imageUrls,
-    images: allSlides.map((s) => ({
+    images: allSlides.map((s, i) => ({
       imageCode: s.imageCode || "",
       url: s.url || s.imageCode || "",
       storagePath: s.storagePath ?? "",
@@ -2137,6 +2446,15 @@ export async function uploadProduct(files, metadata = {}) {
       size: s.size ?? 0,
       external: Boolean(s.external),
       originalUrl: s.originalUrl ?? "",
+      ...(archKindsAligned !== null && i < archKindsAligned.length
+        ? {
+            architectureImageKind: archKindsAligned[i],
+            lockedUntilPurchase: Boolean(
+              archLocksAligned?.[i] &&
+                archKindsAligned[i] === "layout_plan",
+            ),
+          }
+        : {}),
     })),
     primaryImageCode: "",
     primaryImageUrl: primaryUrl,
@@ -2144,6 +2462,12 @@ export async function uploadProduct(files, metadata = {}) {
     source: "admin_panel",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
+    ...(archKindsAligned !== null
+      ? {
+          architectureImageKinds: archKindsAligned,
+          architectureLayoutLocked: archLocksAligned ?? [],
+        }
+      : {}),
   };
 
   try {
@@ -2193,6 +2517,12 @@ export async function uploadProduct(files, metadata = {}) {
     status: "active",
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
+    ...(archKindsAligned !== null
+      ? {
+          architectureImageKinds: archKindsAligned,
+          architectureLayoutLocked: archLocksAligned ?? [],
+        }
+      : {}),
   };
 
   // Mirror every product upload into inspiration_gallery so the homeowner app
@@ -2296,10 +2626,16 @@ export async function syncProductsToGallery() {
       storagePath: "",
       status: data.status ?? "active",
       createdAt: data.createdAt ?? serverTimestamp(),
-      updatedAt: serverTimestamp(),
-    };
+    updatedAt: serverTimestamp(),
+    ...(archKindsAligned !== null
+      ? {
+          architectureImageKinds: archKindsAligned,
+          architectureLayoutLocked: archLocksAligned ?? [],
+        }
+      : {}),
+  };
 
-    try {
+  try {
       await withTimeout(
         addDoc(collection(db, "inspiration_gallery"), galleryDoc),
         30000,

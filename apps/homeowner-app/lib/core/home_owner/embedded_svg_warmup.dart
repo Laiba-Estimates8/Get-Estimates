@@ -7,6 +7,9 @@ Future<void> warmEmbeddedSvgsForHomeOwnerShell() async {
   final paths = <String>[
     for (final c in HomeOwnerCategoryMap.mainCategories)
       if (c.svgAsset != null) c.svgAsset!,
+    // Architecture + Furnishing load as JPEG rasters (pngAsset) — no SVG warmup needed.
+    if (HomeOwnerCategoryMap.homeThirdRowMarbleTiles.svgAsset != null)
+      HomeOwnerCategoryMap.homeThirdRowMarbleTiles.svgAsset!,
     'assets/images/bottom_nav_home_icon.svg',
     'assets/images/bottom_nav_estimates_icon.svg',
     'assets/images/bottom_nav_projects_icon.svg',

@@ -6,10 +6,12 @@ import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
-/// Architecture → plot-size chooser (3/5/10 Marla, 1/2 Kanal). Layout matches
-/// [HomeOwnerSpaceDesignerPage] room list; each row opens the inspiration
-/// gallery scoped by [exteriorPlotId] / label tags.
+/// Architecture plot-size chooser driven by [HomeOwnerCategoryMap.architectureSubCategories]
+/// (default: **5**, **8**, **10** Marla, **1**, **2** Kanal — no duplicate list here).
+/// Plot rows use [`HomeOwnerCategoryMap.architecturePlotIconSvg`] (see admin
+/// `architecturePlotIconSvg`).
 class HomeOwnerExteriorPlotSizesPage extends StatefulWidget {
   const HomeOwnerExteriorPlotSizesPage({super.key});
 
@@ -26,13 +28,11 @@ class _HomeOwnerExteriorPlotSizesPageState
   int _selectedIndex = -1;
   late final TapGestureRecognizer _customPlotLinkRecognizer;
 
-  static const List<_PlotOption> _plots = [
-    _PlotOption(id: '3_marla', label: '3 Marla'),
-    _PlotOption(id: '5_marla', label: '5 Marla'),
-    _PlotOption(id: '10_marla', label: '10 Marla'),
-    _PlotOption(id: '1_kanal', label: '1 Kanal'),
-    _PlotOption(id: '2_kanal', label: '2 Kanal'),
-  ];
+  /// Single source of truth: [HomeOwnerCategoryMap.architectureSubCategories].
+  List<_PlotOption> get _plots => [
+        for (final c in HomeOwnerCategoryMap.architectureSubCategories)
+          _PlotOption(id: c.id, label: c.label),
+      ];
 
   static const Color _noteFill = Color(0xFFF0F7F7);
   static const Color _noteBorder = Color(0xFF94A3B0);
@@ -334,10 +334,15 @@ class _PlotRowCard extends StatelessWidget {
                 shape: BoxShape.circle,
               ),
               alignment: Alignment.center,
-              child: Icon(
-                Icons.apartment_rounded,
-                color: selected ? Colors.white : const Color(0xFF3A7057),
-                size: data.sr(24).clamp(20.0, 24.0),
+              child: SvgPicture.asset(
+                HomeOwnerCategoryMap.architecturePlotIconSvg,
+                width: data.sr(28).clamp(22.0, 30.0),
+                height: data.sr(28).clamp(22.0, 30.0),
+                fit: BoxFit.contain,
+                colorFilter: ColorFilter.mode(
+                  selected ? Colors.white : AppColors.primaryGrStart,
+                  BlendMode.srcIn,
+                ),
               ),
             ),
             SizedBox(width: data.sx(16)),

@@ -795,6 +795,10 @@
     @apply pointer-events-none absolute bottom-1 left-1 z-[1] rounded bg-[rgba(0,0,0,0.55)] px-1 py-0.5 text-[9px] font-semibold uppercase tracking-wide text-white;
   }
 
+  .photo-thumb-lock-toggle {
+    @apply absolute bottom-1 right-1 z-[3] flex h-7 min-h-7 w-8 min-w-8 cursor-pointer items-center justify-center rounded-md border border-[var(--admin-border)] bg-white text-[13px] leading-none shadow-sm transition hover:border-[rgba(63,127,98,0.45)] hover:bg-[rgba(63,127,98,0.08)] disabled:cursor-not-allowed disabled:opacity-50;
+  }
+
   .photo-drop-zone--uploading {
     pointer-events: none;
     opacity: 0.6;
@@ -2132,6 +2136,11 @@
     border-radius: 0.625rem;
   }
 
+  /* Do not tint behind app-style room SVGs (Firestore iconColor is often theme green). */
+  .space-room-icon-svg-wrap.space-room-icon-svg-wrap--preserve {
+    background: transparent !important;
+  }
+
   .space-room-icon-svg-wrap svg {
     width: 1.65rem;
     height: 1.65rem;
@@ -2460,6 +2469,11 @@
     -webkit-mask-size: contain;
     mask-size: contain;
     transition: background 200ms var(--admin-ease);
+  }
+
+  .admin-nav-link .admin-nav-icon-img,
+  .admin-nav-link .admin-nav-icon-preserve svg {
+    filter: none;
   }
 
   .admin-nav-link.is-active svg,

@@ -1,5 +1,7 @@
 import 'dart:io' show File;
 
+import 'package:app/core/home_owner/cart_store.dart';
+import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
@@ -15,10 +17,18 @@ class HomeOwnerCheckoutPaymentProofPage extends StatefulWidget {
     super.key,
     required this.totalFormatted,
     required this.itemCount,
+    this.cartProductIds = const [],
+    this.cartItems = const [],
   });
 
   final String totalFormatted;
   final int itemCount;
+
+  /// Firestore [`products`] ids in the cart line items (unlocks gated previews after proof).
+  final List<String> cartProductIds;
+
+  /// Full cart snapshot for persisting purchased assets on the user profile.
+  final List<CartItem> cartItems;
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
@@ -31,7 +41,51 @@ class HomeOwnerCheckoutPaymentProofPage extends StatefulWidget {
       totalFormatted:
           RouteArgs.string(args, 'totalFormatted') ?? 'PKR 0',
       itemCount: RouteArgs.intValue(args, 'itemCount') ?? 0,
+      cartProductIds: _cartProductIdsFromRoute(args),
+      cartItems: _cartItemsFromRoute(args),
     );
+  }
+
+  static List<CartItem> _cartItemsFromRoute(Map<String, dynamic> args) {
+    final raw = args['cartItems'];
+    if (raw is! List) return const [];
+    final out = <CartItem>[];
+    for (final entry in raw) {
+      if (entry is! Map) continue;
+      final m = Map<String, dynamic>.from(entry);
+      final id = m['id']?.toString().trim() ?? '';
+      if (id.isEmpty) continue;
+      final imageAsset = m['imageAsset']?.toString().trim();
+      final previewImageUrl = m['previewImageUrl']?.toString().trim();
+      out.add(
+        CartItem(
+          id: id,
+          title: m['title']?.toString() ?? '',
+          subtitle: m['subtitle']?.toString() ?? '',
+          unitPricePkr: int.tryParse(m['unitPricePkr']?.toString() ?? '') ?? 0,
+          quantity: int.tryParse(m['quantity']?.toString() ?? '') ?? 1,
+          imageAsset: imageAsset == null || imageAsset.isEmpty ? null : imageAsset,
+          previewImageUrl:
+              previewImageUrl == null || previewImageUrl.isEmpty
+                  ? null
+                  : previewImageUrl,
+        ),
+      );
+    }
+    return out;
+  }
+
+  static List<String> _cartProductIdsFromRoute(Map<String, dynamic> args) {
+    final raw = args['cartProductIds'];
+    if (raw is! List) return const [];
+    final out = <String>[];
+    for (final e in raw) {
+      final t = e.toString().trim();
+      if (t.isNotEmpty) {
+        out.add(t);
+      }
+    }
+    return out;
   }
 
   @override
@@ -67,8 +121,23 @@ class _HomeOwnerCheckoutPaymentProofPageState
   Future<void> _submit() async {
     if (_imagePath == null || _submitting) return;
     setState(() => _submitting = true);
-    // TODO: Upload to Storage + attach to order document.
+    // Simulated upload until Storage + order attachment API is available.
     await Future<void>.delayed(const Duration(milliseconds: 500));
+    if (!mounted) return;
+    final checkoutLines = widget.cartItems.isNotEmpty
+        ? widget.cartItems
+        : widget.cartProductIds
+              .map(
+                (id) => CartItem(
+                  id: id,
+                  title: 'Purchased design',
+                  subtitle: '',
+                  unitPricePkr: 0,
+                  quantity: 1,
+                ),
+              )
+              .toList(growable: false);
+    await PurchasedAssetsStore.instance.addFromCheckoutItems(checkoutLines);
     if (!mounted) return;
     setState(() => _submitting = false);
     ScaffoldMessenger.of(context).showSnackBar(
