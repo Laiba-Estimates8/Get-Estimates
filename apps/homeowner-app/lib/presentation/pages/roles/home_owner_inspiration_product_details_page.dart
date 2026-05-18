@@ -960,8 +960,8 @@ class _HomeOwnerInspirationProductDetailsPageState
   Widget _estimatesHeadlineText(ResponsivePageData data) {
     return Text(
       'Get Estimates',
-      overflow: TextOverflow.ellipsis,
       maxLines: 1,
+      softWrap: false,
       style: TextStyle(
         color: const Color(0xFF22141E),
         fontSize: data.sp(14).clamp(12.0, 14.0),
@@ -976,7 +976,7 @@ class _HomeOwnerInspirationProductDetailsPageState
   ) {
     Widget estimatesWithVerifiedBadge() => Row(
       children: [
-        Flexible(child: _estimatesHeadlineText(data)),
+        Expanded(child: _estimatesHeadlineText(data)),
         SizedBox(width: data.sx(6)),
         Icon(
           Icons.verified,
@@ -1013,7 +1013,11 @@ class _HomeOwnerInspirationProductDetailsPageState
         Expanded(
           child: Row(
             children: [
-              Flexible(child: _estimatesHeadlineText(data)),
+              Flexible(
+                flex: 0,
+                fit: FlexFit.loose,
+                child: _estimatesHeadlineText(data),
+              ),
               SizedBox(width: data.sx(6)),
               Icon(
                 Icons.verified,
