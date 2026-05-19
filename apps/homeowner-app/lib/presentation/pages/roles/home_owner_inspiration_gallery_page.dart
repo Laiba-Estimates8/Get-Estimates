@@ -1710,504 +1710,488 @@ class _HomeOwnerInspirationGalleryPageState
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final galleryScrollBottomPad =
-            data.homeOwnerShellNavOverlayHeight(context) + data.sy(16);
+        final shellNavPad = data.homeOwnerShellNavOverlayHeight(context);
         return ListenableBuilder(
           listenable: DesignWishlist.instance.savedDesignsListenable,
           builder: (context, _) {
             return Stack(
               fit: StackFit.expand,
               children: [
-                CustomScrollView(
-                  slivers: [
-                    SliverPadding(
-                      padding: EdgeInsets.only(top: data.sy(59)),
-                      sliver: SliverToBoxAdapter(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: data.sx(16),
-                              ),
-                              child: _buildHeader(context, data),
-                            ),
-                            SizedBox(height: data.sy(12)),
-                            Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: data.sx(8),
-                              ),
-                              child: _buildSearchBar(context, data),
-                            ),
-                            if (_error.isNotEmpty)
-                              Padding(
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: data.sx(12),
-                                  vertical: data.sy(4),
-                                ),
-                                child: Align(
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    _error,
-                                    style: TextStyle(
-                                      color: const Color(0xFFB91C1C),
-                                      fontSize: data.sp(12).clamp(10.0, 12.0),
-                                      fontWeight: FontWeight.w600,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            if (displayFilters.isNotEmpty ||
-                                _activeFilterCount > 0) ...[
-                              SizedBox(height: data.sy(4)),
-                              Builder(
-                                builder: (ctx) {
-                                  final appliedSet = _appliedAdvancedFilters
-                                      .map((l) => l.toLowerCase())
-                                      .toSet();
-
-                                  final seen = <String>{};
-                                  final ordered =
-                                      <({String label, bool selected})>[];
-
-                                  for (final applied
-                                      in _appliedAdvancedFilters) {
-                                    final key = applied.toLowerCase();
-                                    if (seen.contains(key)) continue;
-                                    seen.add(key);
-                                    final canonical = displayFilters.firstWhere(
-                                      (f) => f.toLowerCase() == key,
-                                      orElse: () => applied,
-                                    );
-                                    ordered.add((
-                                      label: canonical,
-                                      selected: true,
-                                    ));
-                                  }
-
-                                  if (_activeFilter != 'All' &&
-                                      isInspirationUserVisibleTag(_activeFilter) &&
-                                      !seen.contains(
-                                        _activeFilter.toLowerCase(),
-                                      )) {
-                                    seen.add(_activeFilter.toLowerCase());
-                                    ordered.add((
-                                      label: _activeFilter,
-                                      selected: true,
-                                    ));
-                                  }
-
-                                  for (final filter in displayFilters) {
-                                    if (!isInspirationUserVisibleTag(filter)) {
-                                      continue;
-                                    }
-                                    final key = filter.toLowerCase();
-                                    if (seen.contains(key)) continue;
-                                    seen.add(key);
-                                    ordered.add((
-                                      label: filter,
-                                      selected: false,
-                                    ));
-                                  }
-
-                                  Widget chip({
-                                    required String label,
-                                    required bool selected,
-                                    required VoidCallback onTap,
-                                  }) {
-                                    return Padding(
-                                      padding: EdgeInsets.only(
-                                        right: data.sx(8),
-                                      ),
-                                      child: InkWell(
-                                        onTap: onTap,
-                                        borderRadius: BorderRadius.circular(
-                                          data.sr(20),
-                                        ),
-                                        child: Container(
-                                          padding: EdgeInsets.symmetric(
-                                            horizontal: data.sx(16),
-                                          ),
-                                          decoration: BoxDecoration(
-                                            gradient: selected
-                                                ? AppColors.primaryGrGradient
-                                                : null,
-                                            color: selected
-                                                ? null
-                                                : Colors.white,
-                                            borderRadius: BorderRadius.circular(
-                                              data.sr(20),
-                                            ),
-                                            border: Border.all(
-                                              color: selected
-                                                  ? Colors.transparent
-                                                  : const Color(0xFFE5E5E5),
-                                            ),
-                                          ),
-                                          child: Center(
-                                            child: Text(
-                                              label,
-                                              style: TextStyle(
-                                                color: selected
-                                                    ? Colors.white
-                                                    : const Color(0xFF646464),
-                                                fontWeight: FontWeight.w500,
-                                                fontSize: data
-                                                    .sp(13)
-                                                    .clamp(11.0, 13.0),
-                                              ),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    );
-                                  }
-
-                                  return SizedBox(
-                                    height: data.sy(38).clamp(34.0, 42.0),
-                                    child: ListView(
-                                      scrollDirection: Axis.horizontal,
-                                      physics: const ClampingScrollPhysics(),
-                                      padding: EdgeInsets.symmetric(
-                                        horizontal: data.sx(8),
-                                      ),
-                                      children: ordered.map((entry) {
-                                        final isApplied = appliedSet.contains(
-                                          entry.label.toLowerCase(),
-                                        );
-                                        final isActive =
-                                            entry.label == _activeFilter;
-                                        return chip(
-                                          label: entry.label,
-                                          selected: entry.selected,
-                                          onTap: () {
-                                            if (isApplied) {
-                                              _removeAdvancedFilter(
-                                                entry.label,
-                                              );
-                                            } else {
-                                              setState(
-                                                () => _activeFilter = isActive
-                                                    ? 'All'
-                                                    : entry.label,
-                                              );
-                                            }
-                                          },
-                                        );
-                                      }).toList(),
-                                    ),
-                                  );
-                                },
-                              ),
-                            ],
-                            SizedBox(height: data.sy(6)),
-                          ],
+                Padding(
+                  padding: EdgeInsets.only(bottom: shellNavPad),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SizedBox(height: data.sy(59)),
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: data.sx(16),
                         ),
+                        child: _buildHeader(context, data),
                       ),
-                    ),
-                    if (galleryShowsEmptyPlaceholder)
-                      SliverPadding(
-                        padding: EdgeInsets.only(
-                          bottom: galleryScrollBottomPad,
+                      SizedBox(height: data.sy(12)),
+                      Padding(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: data.sx(8),
                         ),
-                        sliver: SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: Center(
-                            child: Padding(
-                              padding: EdgeInsets.symmetric(
-                                horizontal: data.sx(24),
-                              ),
-                              child: Column(
-                                mainAxisSize: MainAxisSize.min,
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                children: [
-                                  Icon(
-                                    Icons.image_search_rounded,
-                                    size: data.sr(52).clamp(44.0, 56.0),
-                                    color: const Color(0xFFD1D5DB),
-                                  ),
-                                  SizedBox(height: data.sy(14)),
-                                  Text(
-                                    'No designs found',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: data.sp(16).clamp(14.0, 16.0),
-                                      color: const Color(0xFF6B7280),
-                                    ),
-                                  ),
-                                  SizedBox(height: data.sy(6)),
-                                  Text(
-                                    'Images matching your selection will\nappear here once uploaded.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      fontSize: data.sp(13).clamp(11.0, 13.0),
-                                      color: const Color(0xFF9CA3AF),
-                                      height: 1.5,
-                                    ),
-                                  ),
-                                ],
+                        child: _buildSearchBar(context, data),
+                      ),
+                      if (_error.isNotEmpty)
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: data.sx(12),
+                            vertical: data.sy(4),
+                          ),
+                          child: Align(
+                            alignment: Alignment.centerLeft,
+                            child: Text(
+                              _error,
+                              style: TextStyle(
+                                color: const Color(0xFFB91C1C),
+                                fontSize: data.sp(12).clamp(10.0, 12.0),
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
                           ),
                         ),
-                      ),
-                    if (!galleryShowsEmptyPlaceholder)
-                      SliverPadding(
-                        padding: EdgeInsets.only(
-                          bottom: galleryScrollBottomPad,
-                        ),
-                        sliver: SliverToBoxAdapter(
-                          child: Column(
-                            mainAxisSize: MainAxisSize.min,
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: [
-                              Padding(
+                      if (displayFilters.isNotEmpty ||
+                          _activeFilterCount > 0) ...[
+                        SizedBox(height: data.sy(4)),
+                        Builder(
+                          builder: (ctx) {
+                            final appliedSet = _appliedAdvancedFilters
+                                .map((l) => l.toLowerCase())
+                                .toSet();
+
+                            final seen = <String>{};
+                            final ordered =
+                                <({String label, bool selected})>[];
+
+                            for (final applied in _appliedAdvancedFilters) {
+                              final key = applied.toLowerCase();
+                              if (seen.contains(key)) continue;
+                              seen.add(key);
+                              final canonical = displayFilters.firstWhere(
+                                (f) => f.toLowerCase() == key,
+                                orElse: () => applied,
+                              );
+                              ordered.add((
+                                label: canonical,
+                                selected: true,
+                              ));
+                            }
+
+                            if (_activeFilter != 'All' &&
+                                isInspirationUserVisibleTag(_activeFilter) &&
+                                !seen.contains(
+                                  _activeFilter.toLowerCase(),
+                                )) {
+                              seen.add(_activeFilter.toLowerCase());
+                              ordered.add((
+                                label: _activeFilter,
+                                selected: true,
+                              ));
+                            }
+
+                            for (final filter in displayFilters) {
+                              if (!isInspirationUserVisibleTag(filter)) {
+                                continue;
+                              }
+                              final key = filter.toLowerCase();
+                              if (seen.contains(key)) continue;
+                              seen.add(key);
+                              ordered.add((
+                                label: filter,
+                                selected: false,
+                              ));
+                            }
+
+                            Widget chip({
+                              required String label,
+                              required bool selected,
+                              required VoidCallback onTap,
+                            }) {
+                              return Padding(
+                                padding: EdgeInsets.only(
+                                  right: data.sx(8),
+                                ),
+                                child: InkWell(
+                                  onTap: onTap,
+                                  borderRadius: BorderRadius.circular(
+                                    data.sr(20),
+                                  ),
+                                  child: Container(
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: data.sx(16),
+                                    ),
+                                    decoration: BoxDecoration(
+                                      gradient: selected
+                                          ? AppColors.primaryGrGradient
+                                          : null,
+                                      color: selected
+                                          ? null
+                                          : Colors.white,
+                                      borderRadius: BorderRadius.circular(
+                                        data.sr(20),
+                                      ),
+                                      border: Border.all(
+                                        color: selected
+                                            ? Colors.transparent
+                                            : const Color(0xFFE5E5E5),
+                                      ),
+                                    ),
+                                    child: Center(
+                                      child: Text(
+                                        label,
+                                        style: TextStyle(
+                                          color: selected
+                                              ? Colors.white
+                                              : const Color(0xFF646464),
+                                          fontWeight: FontWeight.w500,
+                                          fontSize: data
+                                              .sp(13)
+                                              .clamp(11.0, 13.0),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              );
+                            }
+
+                            return SizedBox(
+                              height: data.sy(38).clamp(34.0, 42.0),
+                              child: ListView(
+                                scrollDirection: Axis.horizontal,
+                                physics: const ClampingScrollPhysics(),
                                 padding: EdgeInsets.symmetric(
                                   horizontal: data.sx(8),
                                 ),
-                                child: Directionality(
-                                  textDirection: TextDirection.ltr,
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
+                                children: ordered.map((entry) {
+                                  final isApplied = appliedSet.contains(
+                                    entry.label.toLowerCase(),
+                                  );
+                                  final isActive =
+                                      entry.label == _activeFilter;
+                                  return chip(
+                                    label: entry.label,
+                                    selected: entry.selected,
+                                    onTap: () {
+                                      if (isApplied) {
+                                        _removeAdvancedFilter(
+                                          entry.label,
+                                        );
+                                      } else {
+                                        setState(
+                                          () => _activeFilter = isActive
+                                              ? 'All'
+                                              : entry.label,
+                                        );
+                                      }
+                                    },
+                                  );
+                                }).toList(),
+                              ),
+                            );
+                          },
+                        ),
+                      ],
+                      SizedBox(height: data.sy(6)),
+                      Expanded(
+                        child: galleryShowsEmptyPlaceholder
+                            ? Center(
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: data.sx(24),
+                                  ),
+                                  child: Column(
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Expanded(
-                                        child: _GalleryColumn(
-                                          data: data,
-                                          items: leftColumn,
-                                          onTapItem: (item) =>
-                                              Navigator.of(context).pushNamed(
-                                                AppRouter
-                                                    .homeOwnerInspirationProductDetails,
-                                                arguments: {
-                                                  'designId': item.id,
-                                                  'productId': item.productId,
-                                                  'title': item.title,
-                                                  'previewImageUrl':
-                                                      item.imageUrl,
-                                                  if (item
-                                                      .galleryImageUrls
-                                                      .isNotEmpty)
-                                                    'previewImageAssets':
-                                                        item.galleryImageUrls,
-                                                  'description':
-                                                      item.description,
-                                                  'displayTags':
-                                                      item.displayTags,
-                                                  'windowEstimates':
-                                                      windowEstimates,
-                                                  'materialType': materialType,
-                                                  'isSafetyGrillsFlow':
-                                                      isSafetyGrillsFlow,
-                                                  'isMainGateFlow':
-                                                      isMainGateFlow,
-                                                  'isCeilingsFlow':
-                                                      isCeilingsFlow,
-                                                  'flowKind': flowKind,
-                                                  'flowLabel': flowLabel,
-                                                  'railingsGrillsLine':
-                                                      RouteArgs.string(
-                                                        args,
-                                                        'railingsGrillsLine',
-                                                      ),
-                                                  'spaceRoomId': spaceRoomId,
-                                                  'exteriorPlotId':
-                                                      exteriorPlotId,
-                                                  'ceilingRoomId':
-                                                      ceilingRoomIdArg,
-                                                  'wardrobeSubCategoryId':
-                                                      wardrobeSubCategoryId,
-                                                  'windowTypeId':
-                                                      windowTypeIdArg,
-                                                  'windowPanelCount':
-                                                      windowPanelCountArg,
-                                                  'hideProductActions':
-                                                      hideProductActions,
-                                                  if (homeownerEstimateName !=
-                                                          null &&
-                                                      homeownerEstimateName
-                                                          .trim()
-                                                          .isNotEmpty)
-                                                    'homeownerEstimateName':
-                                                        homeownerEstimateName
-                                                            .trim(),
-                                                  'folderIconId':
-                                                      homeownerFolderIconId,
-                                                  'selectedWindowIndex':
-                                                      selectedWindowIndexForGallery,
-                                                  if (isAluminumPanelFlow) ...{
-                                                    'panelCount':
-                                                        RouteArgs.intValue(
-                                                          args,
-                                                          'panelCount',
-                                                        ) ??
-                                                        1,
-                                                    'selectedPanelIndex':
-                                                        RouteArgs.intValue(
-                                                          args,
-                                                          'selectedPanelIndex',
-                                                        ) ??
-                                                        0,
-                                                    'panelDrafts':
-                                                        args['panelDrafts'],
-                                                    'length':
-                                                        RouteArgs.string(
-                                                          args,
-                                                          'length',
-                                                        ) ??
-                                                        '',
-                                                    'height':
-                                                        RouteArgs.string(
-                                                          args,
-                                                          'height',
-                                                        ) ??
-                                                        '',
-                                                  },
-                                                },
-                                              ),
-                                          onToggleLike: (item) {
-                                            setState(() {
-                                              DesignWishlist.instance.toggle(
-                                                designId: item.id,
-                                                title: item.title,
-                                                previewImageUrl:
-                                                    (item.imageUrl ?? '')
-                                                        .trim(),
-                                                productId:
-                                                    item.productId
-                                                        .trim()
-                                                        .isEmpty
-                                                    ? null
-                                                    : item.productId.trim(),
-                                              );
-                                            });
-                                          },
+                                      Icon(
+                                        Icons.image_search_rounded,
+                                        size: data.sr(52).clamp(44.0, 56.0),
+                                        color: const Color(0xFFD1D5DB),
+                                      ),
+                                      SizedBox(height: data.sy(14)),
+                                      Text(
+                                        'No designs found',
+                                        style: TextStyle(
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: data
+                                              .sp(16)
+                                              .clamp(14.0, 16.0),
+                                          color: const Color(0xFF6B7280),
                                         ),
                                       ),
-                                      SizedBox(width: data.sx(12)),
-                                      Expanded(
-                                        child: _GalleryColumn(
-                                          data: data,
-                                          items: rightColumn,
-                                          onTapItem: (item) =>
-                                              Navigator.of(context).pushNamed(
-                                                AppRouter
-                                                    .homeOwnerInspirationProductDetails,
-                                                arguments: {
-                                                  'designId': item.id,
-                                                  'productId': item.productId,
-                                                  'title': item.title,
-                                                  'previewImageUrl':
-                                                      item.imageUrl,
-                                                  if (item
-                                                      .galleryImageUrls
-                                                      .isNotEmpty)
-                                                    'previewImageAssets':
-                                                        item.galleryImageUrls,
-                                                  'description':
-                                                      item.description,
-                                                  'displayTags':
-                                                      item.displayTags,
-                                                  'windowEstimates':
-                                                      windowEstimates,
-                                                  'materialType': materialType,
-                                                  'isSafetyGrillsFlow':
-                                                      isSafetyGrillsFlow,
-                                                  'isMainGateFlow':
-                                                      isMainGateFlow,
-                                                  'isCeilingsFlow':
-                                                      isCeilingsFlow,
-                                                  'flowKind': flowKind,
-                                                  'flowLabel': flowLabel,
-                                                  'railingsGrillsLine':
-                                                      RouteArgs.string(
-                                                        args,
-                                                        'railingsGrillsLine',
-                                                      ),
-                                                  'spaceRoomId': spaceRoomId,
-                                                  'exteriorPlotId':
-                                                      exteriorPlotId,
-                                                  'ceilingRoomId':
-                                                      ceilingRoomIdArg,
-                                                  'wardrobeSubCategoryId':
-                                                      wardrobeSubCategoryId,
-                                                  'windowTypeId':
-                                                      windowTypeIdArg,
-                                                  'windowPanelCount':
-                                                      windowPanelCountArg,
-                                                  'hideProductActions':
-                                                      hideProductActions,
-                                                  if (homeownerEstimateName !=
-                                                          null &&
-                                                      homeownerEstimateName
-                                                          .trim()
-                                                          .isNotEmpty)
-                                                    'homeownerEstimateName':
-                                                        homeownerEstimateName
-                                                            .trim(),
-                                                  'folderIconId':
-                                                      homeownerFolderIconId,
-                                                  'selectedWindowIndex':
-                                                      selectedWindowIndexForGallery,
-                                                  if (isAluminumPanelFlow) ...{
-                                                    'panelCount':
-                                                        RouteArgs.intValue(
-                                                          args,
-                                                          'panelCount',
-                                                        ) ??
-                                                        1,
-                                                    'selectedPanelIndex':
-                                                        RouteArgs.intValue(
-                                                          args,
-                                                          'selectedPanelIndex',
-                                                        ) ??
-                                                        0,
-                                                    'panelDrafts':
-                                                        args['panelDrafts'],
-                                                    'length':
-                                                        RouteArgs.string(
-                                                          args,
-                                                          'length',
-                                                        ) ??
-                                                        '',
-                                                    'height':
-                                                        RouteArgs.string(
-                                                          args,
-                                                          'height',
-                                                        ) ??
-                                                        '',
-                                                  },
-                                                },
-                                              ),
-                                          onToggleLike: (item) {
-                                            setState(() {
-                                              DesignWishlist.instance.toggle(
-                                                designId: item.id,
-                                                title: item.title,
-                                                previewImageUrl:
-                                                    (item.imageUrl ?? '')
-                                                        .trim(),
-                                                productId:
-                                                    item.productId
-                                                        .trim()
-                                                        .isEmpty
-                                                    ? null
-                                                    : item.productId.trim(),
-                                              );
-                                            });
-                                          },
+                                      SizedBox(height: data.sy(6)),
+                                      Text(
+                                        'Images matching your selection will\nappear here once uploaded.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: data
+                                              .sp(13)
+                                              .clamp(11.0, 13.0),
+                                          color: const Color(0xFF9CA3AF),
+                                          height: 1.5,
                                         ),
                                       ),
                                     ],
                                   ),
                                 ),
+                              )
+                            : SingleChildScrollView(
+                                physics: const ClampingScrollPhysics(),
+                                clipBehavior: Clip.none,
+                                padding: EdgeInsets.only(bottom: data.sy(8)),
+                                child: Padding(
+                                  padding: EdgeInsets.symmetric(
+                                    horizontal: data.sx(8),
+                                  ),
+                                  child: Directionality(
+                                    textDirection: TextDirection.ltr,
+                                    child: Row(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Expanded(
+                                          child: _GalleryColumn(
+                                            data: data,
+                                            items: leftColumn,
+                                            onTapItem: (item) =>
+                                                Navigator.of(context).pushNamed(
+                                                  AppRouter
+                                                      .homeOwnerInspirationProductDetails,
+                                                  arguments: {
+                                                    'designId': item.id,
+                                                    'productId': item.productId,
+                                                    'title': item.title,
+                                                    'previewImageUrl':
+                                                        item.imageUrl,
+                                                    if (item
+                                                        .galleryImageUrls
+                                                        .isNotEmpty)
+                                                      'previewImageAssets':
+                                                          item.galleryImageUrls,
+                                                    'description':
+                                                        item.description,
+                                                    'displayTags':
+                                                        item.displayTags,
+                                                    'windowEstimates':
+                                                        windowEstimates,
+                                                    'materialType':
+                                                        materialType,
+                                                    'isSafetyGrillsFlow':
+                                                        isSafetyGrillsFlow,
+                                                    'isMainGateFlow':
+                                                        isMainGateFlow,
+                                                    'isCeilingsFlow':
+                                                        isCeilingsFlow,
+                                                    'flowKind': flowKind,
+                                                    'flowLabel': flowLabel,
+                                                    'railingsGrillsLine':
+                                                        RouteArgs.string(
+                                                          args,
+                                                          'railingsGrillsLine',
+                                                        ),
+                                                    'spaceRoomId':
+                                                        spaceRoomId,
+                                                    'exteriorPlotId':
+                                                        exteriorPlotId,
+                                                    'ceilingRoomId':
+                                                        ceilingRoomIdArg,
+                                                    'wardrobeSubCategoryId':
+                                                        wardrobeSubCategoryId,
+                                                    'windowTypeId':
+                                                        windowTypeIdArg,
+                                                    'windowPanelCount':
+                                                        windowPanelCountArg,
+                                                    'hideProductActions':
+                                                        hideProductActions,
+                                                    if (homeownerEstimateName !=
+                                                            null &&
+                                                        homeownerEstimateName
+                                                            .trim()
+                                                            .isNotEmpty)
+                                                      'homeownerEstimateName':
+                                                          homeownerEstimateName
+                                                              .trim(),
+                                                    'folderIconId':
+                                                        homeownerFolderIconId,
+                                                    'selectedWindowIndex':
+                                                        selectedWindowIndexForGallery,
+                                                    if (isAluminumPanelFlow) ...{
+                                                      'panelCount':
+                                                          RouteArgs.intValue(
+                                                            args,
+                                                            'panelCount',
+                                                          ) ??
+                                                          1,
+                                                      'selectedPanelIndex':
+                                                          RouteArgs.intValue(
+                                                            args,
+                                                            'selectedPanelIndex',
+                                                          ) ??
+                                                          0,
+                                                      'panelDrafts':
+                                                          args['panelDrafts'],
+                                                      'length':
+                                                          RouteArgs.string(
+                                                            args,
+                                                            'length',
+                                                          ) ??
+                                                          '',
+                                                      'height':
+                                                          RouteArgs.string(
+                                                            args,
+                                                            'height',
+                                                          ) ??
+                                                          '',
+                                                    },
+                                                  },
+                                                ),
+                                            onToggleLike: (item) {
+                                              setState(() {
+                                                DesignWishlist.instance.toggle(
+                                                  designId: item.id,
+                                                  title: item.title,
+                                                  previewImageUrl:
+                                                      (item.imageUrl ?? '')
+                                                          .trim(),
+                                                  productId:
+                                                      item.productId
+                                                          .trim()
+                                                          .isEmpty
+                                                      ? null
+                                                      : item.productId.trim(),
+                                                );
+                                              });
+                                            },
+                                          ),
+                                        ),
+                                        SizedBox(width: data.sx(12)),
+                                        Expanded(
+                                          child: _GalleryColumn(
+                                            data: data,
+                                            items: rightColumn,
+                                            onTapItem: (item) =>
+                                                Navigator.of(context).pushNamed(
+                                                  AppRouter
+                                                      .homeOwnerInspirationProductDetails,
+                                                  arguments: {
+                                                    'designId': item.id,
+                                                    'productId': item.productId,
+                                                    'title': item.title,
+                                                    'previewImageUrl':
+                                                        item.imageUrl,
+                                                    if (item
+                                                        .galleryImageUrls
+                                                        .isNotEmpty)
+                                                      'previewImageAssets':
+                                                          item.galleryImageUrls,
+                                                    'description':
+                                                        item.description,
+                                                    'displayTags':
+                                                        item.displayTags,
+                                                    'windowEstimates':
+                                                        windowEstimates,
+                                                    'materialType':
+                                                        materialType,
+                                                    'isSafetyGrillsFlow':
+                                                        isSafetyGrillsFlow,
+                                                    'isMainGateFlow':
+                                                        isMainGateFlow,
+                                                    'isCeilingsFlow':
+                                                        isCeilingsFlow,
+                                                    'flowKind': flowKind,
+                                                    'flowLabel': flowLabel,
+                                                    'railingsGrillsLine':
+                                                        RouteArgs.string(
+                                                          args,
+                                                          'railingsGrillsLine',
+                                                        ),
+                                                    'spaceRoomId':
+                                                        spaceRoomId,
+                                                    'exteriorPlotId':
+                                                        exteriorPlotId,
+                                                    'ceilingRoomId':
+                                                        ceilingRoomIdArg,
+                                                    'wardrobeSubCategoryId':
+                                                        wardrobeSubCategoryId,
+                                                    'windowTypeId':
+                                                        windowTypeIdArg,
+                                                    'windowPanelCount':
+                                                        windowPanelCountArg,
+                                                    'hideProductActions':
+                                                        hideProductActions,
+                                                    if (homeownerEstimateName !=
+                                                            null &&
+                                                        homeownerEstimateName
+                                                            .trim()
+                                                            .isNotEmpty)
+                                                      'homeownerEstimateName':
+                                                          homeownerEstimateName
+                                                              .trim(),
+                                                    'folderIconId':
+                                                        homeownerFolderIconId,
+                                                    'selectedWindowIndex':
+                                                        selectedWindowIndexForGallery,
+                                                    if (isAluminumPanelFlow) ...{
+                                                      'panelCount':
+                                                          RouteArgs.intValue(
+                                                            args,
+                                                            'panelCount',
+                                                          ) ??
+                                                          1,
+                                                      'selectedPanelIndex':
+                                                          RouteArgs.intValue(
+                                                            args,
+                                                            'selectedPanelIndex',
+                                                          ) ??
+                                                          0,
+                                                      'panelDrafts':
+                                                          args['panelDrafts'],
+                                                      'length':
+                                                          RouteArgs.string(
+                                                            args,
+                                                            'length',
+                                                          ) ??
+                                                          '',
+                                                      'height':
+                                                          RouteArgs.string(
+                                                            args,
+                                                            'height',
+                                                          ) ??
+                                                          '',
+                                                    },
+                                                  },
+                                                ),
+                                            onToggleLike: (item) {
+                                              setState(() {
+                                                DesignWishlist.instance.toggle(
+                                                  designId: item.id,
+                                                  title: item.title,
+                                                  previewImageUrl:
+                                                      (item.imageUrl ?? '')
+                                                          .trim(),
+                                                  productId:
+                                                      item.productId
+                                                          .trim()
+                                                          .isEmpty
+                                                      ? null
+                                                      : item.productId.trim(),
+                                                );
+                                              });
+                                            },
+                                          ),
+                                        ),
+                                      ],
+                                    ),
+                                  ),
+                                ),
                               ),
-                            ],
-                          ),
-                        ),
                       ),
-                  ],
+                    ],
+                  ),
                 ),
                 // Full-screen centered loading overlay
                 if (_loading)
