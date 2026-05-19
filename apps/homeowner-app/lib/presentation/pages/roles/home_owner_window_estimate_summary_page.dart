@@ -5,6 +5,7 @@ import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
+import 'package:app/core/home_owner/home_owner_estimate_pdf_builder.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
@@ -21,7 +22,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 /// **Summary** step of the window estimate flow (per tab). New tabs are seeded from the
@@ -539,12 +539,6 @@ class _HomeOwnerWindowEstimateSummaryPageState
     });
   }
 
-  Map<String, dynamic> _activeEstimate() {
-    if (_windowEstimatesData.isEmpty) return {};
-    final i = _selectedWindowIndex.clamp(0, _windowEstimatesData.length - 1);
-    return _windowEstimatesData[i];
-  }
-
   String _formatEstimatePkr(double value) {
     return 'PKR ${_pkrEstimateFormat.format(value)}';
   }
@@ -610,20 +604,46 @@ class _HomeOwnerWindowEstimateSummaryPageState
   Map<String, dynamic> _emptyWindowEstimate() =>
       Map<String, dynamic>.from(defaultEmptyWindowEstimateRow());
 
+  List<String> _previewUrisForWindow(int index) {
+    final est = index < _windowEstimatesData.length
+        ? _windowEstimatesData[index]
+        : <String, dynamic>{};
+    final uris = <String>[];
+    void add(String raw) {
+      final t = raw.trim();
+      if (t.isEmpty || uris.contains(t)) return;
+      uris.add(t);
+    }
+
+    add((est['preview_image_url'] ?? '').toString());
+    if (uris.isEmpty) {
+      final fromRoute = widget.previewImageAssets;
+      if (fromRoute != null && fromRoute.isNotEmpty) {
+        for (final u in fromRoute) {
+          add(u);
+        }
+      } else {
+        for (final u in homeOwnerCoalesceSummaryImageUris(
+          previewImageAssets: null,
+          single: widget.previewImageAsset,
+        )) {
+          add(u);
+        }
+      }
+    }
+    return uris;
+  }
+
+  List<List<String>> _previewUrisByWindow() {
+    return [
+      for (var i = 0; i < _windowNames.length; i++) _previewUrisForWindow(i),
+    ];
+  }
+
   List<String> _summaryCardPreviewUris() {
-    final fromRoute = widget.previewImageAssets;
-    if (fromRoute != null && fromRoute.isNotEmpty) {
-      return fromRoute;
-    }
-    final est = _activeEstimate();
-    final previewUrl = (est['preview_image_url'] ?? '').toString().trim();
-    if (previewUrl.isNotEmpty) {
-      return [previewUrl];
-    }
-    return homeOwnerCoalesceSummaryImageUris(
-      previewImageAssets: null,
-      single: widget.previewImageAsset,
-    );
+    final n = _windowNames.length;
+    final i = n == 0 ? 0 : _selectedWindowIndex.clamp(0, n - 1);
+    return _previewUrisForWindow(i);
   }
 
   Widget _buildPreviewCard(ResponsivePageData data) {
@@ -1341,74 +1361,21 @@ class _HomeOwnerWindowEstimateSummaryPageState
     await AppSuccessFeedback.show(context, 'Estimate saved successfully.');
   }
 
-  // Window rows use width/height from Dims; PDF previously read widthText/heightText only.
-  String _pdfWindowDimension(Map<String, dynamic> e, List<String> keysInOrder) {
-    for (final key in keysInOrder) {
-      final s = e[key]?.toString().trim();
-      if (s != null && s.isNotEmpty) {
-        return s;
-      }
-    }
-    return '-';
-  }
-
   Future<void> _downloadAndShare() async {
     await _saveToFirebaseAndLocal();
 
-    final doc = pw.Document();
-    final fmt = NumberFormat('#,##0.00');
-
-    doc.addPage(
-      pw.Page(
-        build: (pw.Context ctx) {
-          return pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Text(
-                'Estimate: ${widget.title}',
-                style: pw.TextStyle(
-                  fontSize: 24,
-                  fontWeight: pw.FontWeight.bold,
-                ),
-              ),
-              pw.SizedBox(height: 8),
-              pw.Text(
-                'Material: ${widget.materialType}',
-                style: const pw.TextStyle(fontSize: 14),
-              ),
-              pw.SizedBox(height: 20),
-              pw.Text(
-                'Windows (${_windowNames.length})',
-                style: pw.TextStyle(
-                  fontSize: 16,
-                  fontWeight: pw.FontWeight.bold,
-                ),
-              ),
-              pw.SizedBox(height: 8),
-              for (int i = 0; i < _windowNames.length; i++) ...[
-                pw.Text(
-                  _windowNames[i],
-                  style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
-                ),
-                if (i < _windowEstimatesData.length) ...[
-                  pw.Text(
-                    'Size: ${_pdfWindowDimension(_windowEstimatesData[i], ['width', 'widthText'])} x ${_pdfWindowDimension(_windowEstimatesData[i], ['height', 'heightText'])}',
-                  ),
-                  if (_windowEstimatesData[i]['total'] != null)
-                    pw.Text(
-                      'Price: PKR ${fmt.format(_windowEstimatesData[i]['total'])}',
-                    ),
-                ],
-                pw.SizedBox(height: 6),
-              ],
-            ],
-          );
-        },
-      ),
+    final bytes = await HomeOwnerEstimatePdfBuilder.build(
+      estimateTitle: widget.title,
+      materialType: widget.materialType,
+      windowNames: _windowNames,
+      windowEstimates: _windowEstimatesData,
+      fallbackPreviewAsset: widget.previewImageAsset,
+      routePreviewImageAssets: widget.previewImageAssets,
+      perWindowImageUriHints: _previewUrisByWindow(),
     );
 
     await Printing.sharePdf(
-      bytes: await doc.save(),
+      bytes: bytes,
       filename: '${widget.title.replaceAll(' ', '_')}_estimate.pdf',
     );
   }

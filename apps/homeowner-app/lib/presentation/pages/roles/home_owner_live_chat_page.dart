@@ -231,7 +231,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
         data.sx(20),
-        data.topOffset + data.sy(34),
+        data.sy(59) + 3,
         data.sx(20),
         data.sy(10),
       ),
@@ -247,21 +247,31 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
       ),
       child: Row(
         children: [
-          IconButton(
-            onPressed: () => Navigator.of(context).maybePop(),
-            icon: const Icon(Icons.arrow_back, color: Color(0xFF323232)),
+          InkWell(
+            onTap: () => Navigator.of(context).maybePop(),
+            borderRadius: BorderRadius.circular(data.sr(12)),
+            child: SizedBox(
+              width: data.sr(20),
+              height: data.sr(20),
+              child: Icon(
+                Icons.arrow_back_rounded,
+                size: data.sr(20),
+                color: const Color(0xFF323232),
+              ),
+            ),
           ),
+          SizedBox(width: data.sx(12)),
           Container(
-            width: data.sr(40).clamp(36.0, 42.0),
-            height: data.sr(40).clamp(36.0, 42.0),
+            width: data.sr(44),
+            height: data.sr(44),
             decoration: BoxDecoration(
-              border: Border.all(color: const Color(0xFF4A5565)),
               shape: BoxShape.circle,
+              border: Border.all(color: const Color(0xFF4A5565)),
             ),
             child: Icon(
               headerIcon,
-              color: const Color(0xFF4F9672),
-              size: data.sr(20).clamp(18.0, 20.0),
+              color: AppColors.primaryGrStart,
+              size: data.sr(24),
             ),
           ),
           SizedBox(width: data.sx(12)),
@@ -272,7 +282,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 color: const Color(0xFF4A5565),
-                fontSize: data.sp(24).clamp(18.0, 24.0),
+                fontSize: data.sp(16).clamp(15.0, 16.0),
                 fontWeight: FontWeight.w600,
               ),
             ),

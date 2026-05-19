@@ -1,3 +1,4 @@
+import 'package:app/core/home_owner/home_owner_estimate_pdf_builder.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
@@ -19,7 +20,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:pdf/widgets.dart' as pw;
 import 'package:printing/printing.dart';
 
 class HomeOwnerMainGateEstimatePage extends StatefulWidget {
@@ -34,6 +34,8 @@ class HomeOwnerMainGateEstimatePage extends StatefulWidget {
     this.flowLabel,
     this.materialPricePerSqft,
     this.productId,
+    this.inspirationDesignId,
+    this.productDescription,
     this.estimateSessionId,
     this.estimateDesignId,
     this.folderIconId = EstimateFolderIcons.defaultId,
@@ -58,6 +60,12 @@ class HomeOwnerMainGateEstimatePage extends StatefulWidget {
 
   /// When set, [materialPricePerSqft] is read from `products/{productId}` if not passed above.
   final String? productId;
+
+  /// Inspiration gallery design id (for PDF product details).
+  final String? inspirationDesignId;
+
+  /// Product description from gallery / product details (PDF fallback).
+  final String? productDescription;
 
   /// From dimensions "Next": stable id segment for this estimate row (Firestore + local list).
   final int? estimateSessionId;
@@ -855,50 +863,41 @@ class _HomeOwnerMainGateEstimatePageState
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
-    final ratePerSqft = _ratePerSqft;
-    final total = areaSqft * ratePerSqft;
-
-    final doc = pw.Document();
-    doc.addPage(
-      pw.Page(
-        build: (pw.Context context) {
-          return pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.start,
-            children: [
-              pw.Text(
-                'Estimate: $title',
-                style: pw.TextStyle(
-                  fontSize: 24,
-                  fontWeight: pw.FontWeight.bold,
-                ),
-              ),
-              pw.SizedBox(height: 20),
-              pw.Text(
-                'Type: $flowLabel',
-                style: const pw.TextStyle(fontSize: 18),
-              ),
-              pw.SizedBox(height: 10),
-              pw.Text(
-                'Dimensions: ${widget.lengthText} x ${widget.heightText}',
-              ),
-              pw.Text('Area: ${areaSqft.toStringAsFixed(2)} sq. inches'),
-              pw.Text('Pillar Option: ${widget.pillarOption}'),
-              pw.SizedBox(height: 20),
-              pw.Text(
-                'Total Price: PKR. ${NumberFormat('#,##0.00').format(total)}',
-                style: pw.TextStyle(
-                  fontSize: 20,
-                  fontWeight: pw.FontWeight.bold,
-                ),
-              ),
-            ],
-          );
-        },
+    final total = areaSqft * _ratePerSqft;
+    final imageUris = homeOwnerCoalesceSummaryImageUris(
+      previewImageAssets: widget.previewImageAssets,
+      single: widget.previewImageAsset,
+    );
+    final specRows = <({String label, String value})>[
+      (
+        label: 'Dimensions (sq ft)',
+        value: '${areaSqft.toStringAsFixed(2)} sq ft',
       ),
+      (
+        label: 'Length × Height',
+        value: '${widget.lengthText} × ${widget.heightText}',
+      ),
+      (label: 'Pillar Option', value: widget.pillarOption),
+      (label: 'Type', value: flowLabel),
+    ];
+
+    final bytes = await HomeOwnerEstimatePdfBuilder.buildSingle(
+      flowTitle: '$flowLabel Estimate',
+      estimateTitle: title,
+      specRows: specRows,
+      estimatedAmountPkr: total,
+      selectionFieldLabel: 'Type',
+      selectionLabel: flowLabel,
+      productId: widget.productId,
+      inspirationDesignId: widget.inspirationDesignId,
+      productDescription: widget.productDescription,
+      previewImageAssets: imageUris,
+      fallbackPreviewAsset:
+          widget.previewImageAsset ?? _fallbackPreviewImageAsset,
     );
 
     await Printing.sharePdf(
-      bytes: await doc.save(),
+      bytes: bytes,
       filename: '${title.replaceAll(' ', '_')}_estimate.pdf',
     );
   }

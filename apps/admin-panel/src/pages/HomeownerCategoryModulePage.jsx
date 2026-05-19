@@ -5,7 +5,7 @@ import {
   getCategoryDoc,
   getHomeownerCategoriesAdminView,
   removeHomeownerSubCategoryOption,
-  updateCategoryImageCode,
+  uploadCategoryImageToStorage,
   updateHomeownerSubCategoryOption,
   uploadAdminOptionImage,
   uploadProduct,
@@ -14,7 +14,6 @@ import {
 import CategoryCardPriceField from "../components/CategoryCardPriceField.jsx";
 import CategoryStylePictureUpload from "../components/CategoryStylePictureUpload.jsx";
 import ProductImagesField from "../components/ProductImagesField.jsx";
-import { fileToBase64DataUrl } from "../utils/categoryImageUpload.js";
 import { toFriendlyError } from "../utils/format.js";
 import mainGateIconPng from "../../../../assets/images/home_owner_main_gate_icon.png";
 import entranceDoorIconSvg from "../../../../assets/images/home_owner_entrance_door_icon.svg?raw";
@@ -885,8 +884,7 @@ function HomeownerCategoryModulePage() {
       setCategoryImageUploadingId(id);
       setError("");
       setMessage("");
-      const imageCode = await fileToBase64DataUrl(file);
-      await updateCategoryImageCode(id, imageCode);
+      await uploadCategoryImageToStorage({ categoryId: id, file });
       setMessage("Picture saved.");
     } catch (err) {
       setError(toFriendlyError(err, "Failed to save picture."));

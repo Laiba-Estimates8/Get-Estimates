@@ -29,36 +29,9 @@ class _LoginSignupPageThreeSignUpFormState
   bool _obscureConfirmPassword = true;
 
   static const List<String> _pakistanCities = [
-    'Abbottabad',
-    'Bahawalpur',
-    'Chiniot',
-    'Dera Ghazi Khan',
-    'Faisalabad',
-    'Gujranwala',
-    'Gujrat',
-    'Hyderabad',
-    'Islamabad',
-    'Jhelum',
-    'Karachi',
-    'Kasur',
-    'Khuzdar',
     'Lahore',
-    'Larkana',
-    'Mardan',
-    'Mingora',
-    'Mirpur Khas',
-    'Multan',
-    'Nawabshah',
-    'Okara',
-    'Peshawar',
-    'Quetta',
-    'Rahim Yar Khan',
-    'Rawalpindi',
-    'Sahiwal',
-    'Sargodha',
-    'Sialkot',
-    'Sukkur',
-    'Swat',
+    'Islamabad',
+    'Karachi',
   ];
 
   static const _designWidth = 375.0;

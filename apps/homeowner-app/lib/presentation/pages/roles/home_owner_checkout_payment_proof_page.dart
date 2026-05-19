@@ -1,5 +1,6 @@
 import 'dart:io' show File;
 
+import 'package:app/core/home_owner/architecture_payment_terms.dart';
 import 'package:app/core/home_owner/cart_store.dart';
 import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/core/navigation/route_args.dart';
@@ -19,6 +20,7 @@ class HomeOwnerCheckoutPaymentProofPage extends StatefulWidget {
     required this.itemCount,
     this.cartProductIds = const [],
     this.cartItems = const [],
+    this.architecturePaymentTermIndex,
   });
 
   final String totalFormatted;
@@ -29,6 +31,9 @@ class HomeOwnerCheckoutPaymentProofPage extends StatefulWidget {
 
   /// Full cart snapshot for persisting purchased assets on the user profile.
   final List<CartItem> cartItems;
+
+  /// Architecture milestone paid in this checkout (1 or 2), when applicable.
+  final int? architecturePaymentTermIndex;
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
@@ -43,6 +48,8 @@ class HomeOwnerCheckoutPaymentProofPage extends StatefulWidget {
       itemCount: RouteArgs.intValue(args, 'itemCount') ?? 0,
       cartProductIds: _cartProductIdsFromRoute(args),
       cartItems: _cartItemsFromRoute(args),
+      architecturePaymentTermIndex:
+          RouteArgs.intValue(args, 'architecturePaymentTermIndex'),
     );
   }
 
@@ -69,6 +76,7 @@ class HomeOwnerCheckoutPaymentProofPage extends StatefulWidget {
               previewImageUrl == null || previewImageUrl.isEmpty
                   ? null
                   : previewImageUrl,
+          categoryId: m['categoryId']?.toString(),
         ),
       );
     }
@@ -137,7 +145,13 @@ class _HomeOwnerCheckoutPaymentProofPageState
                 ),
               )
               .toList(growable: false);
-    await PurchasedAssetsStore.instance.addFromCheckoutItems(checkoutLines);
+    await PurchasedAssetsStore.instance.addFromCheckoutItems(
+      checkoutLines,
+      architectureTermPaid: ArchitecturePaymentTerm.fromIndex(
+        widget.architecturePaymentTermIndex,
+      ),
+    );
+    CartStore.instance.clear();
     if (!mounted) return;
     setState(() => _submitting = false);
     ScaffoldMessenger.of(context).showSnackBar(

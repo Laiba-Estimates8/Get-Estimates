@@ -308,6 +308,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                 subtitle: asset.subtitle,
                 previewImageUrl: asset.previewImageUrl,
                 purchasedAtMs: asset.purchasedAtMs ?? 0,
+                remainingLabel: purchasedAssetTerm2RemainingLabel(asset),
               ),
             )
             .toList()
@@ -316,7 +317,10 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
             .where(
               (item) =>
                   item.title.toLowerCase().contains(normalizedQuery) ||
-                  item.subtitle.toLowerCase().contains(normalizedQuery),
+                  item.subtitle.toLowerCase().contains(normalizedQuery) ||
+                  (item.remainingLabel ?? '')
+                      .toLowerCase()
+                      .contains(normalizedQuery),
             )
             .toList();
         return Stack(
@@ -1034,7 +1038,26 @@ class _AssetCard extends StatelessWidget {
                           ],
                         ),
                       ),
-                      if (item.subtitle.trim().isNotEmpty) ...[
+                      if (item.remainingLabel != null) ...[
+                        SizedBox(height: data.sy(2)),
+                        Text(
+                          item.remainingLabel!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: const Color(0xFF86EFAC),
+                            fontWeight: FontWeight.w600,
+                            fontSize: data.sp(10).clamp(9.0, 11.0),
+                            height: 1.2,
+                            shadows: const [
+                              Shadow(
+                                color: Color(0x99000000),
+                                blurRadius: 6,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ] else if (item.subtitle.trim().isNotEmpty) ...[
                         SizedBox(height: data.sy(2)),
                         Text(
                           item.subtitle,
@@ -1475,6 +1498,7 @@ class _AssetData {
     this.subtitle = '',
     this.previewImageUrl = '',
     this.purchasedAtMs = 0,
+    this.remainingLabel,
   });
 
   final String productId;
@@ -1482,4 +1506,5 @@ class _AssetData {
   final String subtitle;
   final String previewImageUrl;
   final int purchasedAtMs;
+  final String? remainingLabel;
 }

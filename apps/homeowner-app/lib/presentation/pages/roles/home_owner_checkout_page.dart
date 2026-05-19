@@ -1,12 +1,16 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/architecture_payment_terms.dart';
 import 'package:app/core/home_owner/cart_store.dart';
+import 'package:app/core/home_owner/saved_payment_card_store.dart';
+import 'package:app/core/home_owner/user_purchased_assets_store.dart';
+import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
 
 /// Inset above the home indicator on checkout only — no shell bottom nav.
@@ -18,7 +22,7 @@ enum _CheckoutPaymentMethod {
 }
 
 /// Reads the cart from [CartStore.instance], lets the user adjust line
-/// quantities, pick a delivery address + payment method, then place an order.
+/// quantities, pick a payment method, then place an order.
 ///
 /// View-only: it never mutates [CartStore._items] directly — every quantity
 /// change is dispatched through [CartStore.increment] / [CartStore.decrement]
@@ -47,12 +51,120 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
   _CheckoutPaymentMethod? _selectedPaymentMethod;
   ArchitecturePaymentTerm _selectedArchitectureTerm =
       ArchitecturePaymentTerm.term1;
+  ArchitecturePaymentTerm? _preferredArchitectureTerm;
+  final _cardNameController = TextEditingController();
+  final _cardNumberController = TextEditingController();
+  final _cardExpiryController = TextEditingController();
+  final _cardCvcController = TextEditingController();
+  bool _savedCardSelected = false;
 
   CartStore get _store => CartStore.instance;
 
-  int get _architectureSubtotalPkr => _store.items
-      .where((item) => item.isArchitecture)
-      .fold(0, (sum, item) => sum + item.linePricePkr);
+  @override
+  void initState() {
+    super.initState();
+    PurchasedAssetsStore.instance.ensureFirebaseSyncStarted();
+    SavedPaymentCardStore.instance.ensureFirebaseSyncStarted();
+    SavedPaymentCardStore.instance.savedCardListenable.addListener(
+      _onSavedCardUpdated,
+    );
+    _store.addListener(_syncArchitectureTermSelection);
+    PurchasedAssetsStore.instance.assetsListenable.addListener(
+      _syncArchitectureTermSelection,
+    );
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _readPreferredArchitectureTermFromRoute();
+      _syncArchitectureTermSelection();
+      if (_selectedPaymentMethod == _CheckoutPaymentMethod.creditDebitCard) {
+        _applySavedCardIfAvailable();
+      }
+    });
+  }
+
+  void _readPreferredArchitectureTermFromRoute() {
+    final route = ModalRoute.of(context);
+    final args = route?.settings.arguments;
+    if (args is! Map) return;
+    _preferredArchitectureTerm = ArchitecturePaymentTerm.fromIndex(
+      RouteArgs.intValue(
+        Map<String, dynamic>.from(args),
+        'architecturePaymentTermIndex',
+      ),
+    );
+  }
+
+  @override
+  void dispose() {
+    _store.removeListener(_syncArchitectureTermSelection);
+    PurchasedAssetsStore.instance.assetsListenable.removeListener(
+      _syncArchitectureTermSelection,
+    );
+    SavedPaymentCardStore.instance.savedCardListenable.removeListener(
+      _onSavedCardUpdated,
+    );
+    _cardNameController.dispose();
+    _cardNumberController.dispose();
+    _cardExpiryController.dispose();
+    _cardCvcController.dispose();
+    super.dispose();
+  }
+
+  void _onSavedCardUpdated() {
+    if (_selectedPaymentMethod == _CheckoutPaymentMethod.creditDebitCard) {
+      _applySavedCardIfAvailable();
+    }
+  }
+
+  void _applySavedCardIfAvailable() {
+    final card = SavedPaymentCardStore.instance.savedCard;
+    if (card == null) {
+      if (_savedCardSelected && mounted) {
+        setState(() => _savedCardSelected = false);
+      }
+      return;
+    }
+    _cardNameController.text = card.nameOnCard;
+    _cardNumberController.text = card.cardNumber;
+    _cardExpiryController.text = card.expiry;
+    _cardCvcController.text = card.cvc;
+    if (mounted) setState(() => _savedCardSelected = true);
+  }
+
+  Future<void> _deleteSavedCard() async {
+    await SavedPaymentCardStore.instance.delete();
+    _cardNameController.clear();
+    _cardNumberController.clear();
+    _cardExpiryController.clear();
+    _cardCvcController.clear();
+    if (mounted) setState(() => _savedCardSelected = false);
+  }
+
+  String? _validateCardDetails() {
+    if (_cardNameController.text.trim().length < 2) {
+      return 'Enter the name on card.';
+    }
+    final digits = _cardNumberController.text.replaceAll(RegExp(r'\D'), '');
+    if (digits.length < 13 || digits.length > 19) {
+      return 'Enter a valid card number.';
+    }
+    final expiry = _cardExpiryController.text.trim();
+    if (!RegExp(r'^(0[1-9]|1[0-2])\/\d{2}$').hasMatch(expiry)) {
+      return 'Enter expiry as MM/YY.';
+    }
+    final cvc = _cardCvcController.text.trim();
+    if (cvc.length < 3 || cvc.length > 4) {
+      return 'Enter a valid CVC (3–4 digits).';
+    }
+    return null;
+  }
+
+  List<CartItem> get _architectureItems =>
+      _store.items.where((item) => item.isArchitecture).toList(growable: false);
+
+  int get _architectureSubtotalPkr => _architectureItems.fold(
+    0,
+    (sum, item) => sum + item.linePricePkr,
+  );
 
   int get _nonArchitectureSubtotalPkr =>
       _store.subtotalPkr - _architectureSubtotalPkr;
@@ -61,12 +173,101 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
 
   bool get _hasPhysicalItems => _nonArchitectureSubtotalPkr > 0;
 
-  int get _architectureTermDuePkr => _hasArchitectureItems
-      ? architecturePaymentTermAmount(
-          _architectureSubtotalPkr,
-          _selectedArchitectureTerm,
-        )
-      : 0;
+  bool get _allArchitectureTerm1Paid =>
+      _architectureItems.isNotEmpty &&
+      _architectureItems.every(
+        (item) =>
+            PurchasedAssetsStore.instance
+                .metaFor(item.id)
+                ?.hasPaidArchitectureTerm1 ??
+            false,
+      );
+
+  bool get _anyArchitectureTerm2Outstanding => _architectureItems.any(
+    (item) =>
+        PurchasedAssetsStore.instance
+            .metaFor(item.id)
+            ?.hasOutstandingArchitectureTerm2 ??
+        false,
+  );
+
+  bool get _term2Selectable => _allArchitectureTerm1Paid;
+
+  void _syncArchitectureTermSelection() {
+    if (!mounted) return;
+    final ArchitecturePaymentTerm next;
+    if (_preferredArchitectureTerm == ArchitecturePaymentTerm.term2 &&
+        _term2Selectable &&
+        _hasArchitectureItems) {
+      next = ArchitecturePaymentTerm.term2;
+    } else if (_hasArchitectureItems &&
+        _allArchitectureTerm1Paid &&
+        _anyArchitectureTerm2Outstanding) {
+      next = ArchitecturePaymentTerm.term2;
+    } else {
+      next = ArchitecturePaymentTerm.term1;
+    }
+    setState(() => _selectedArchitectureTerm = next);
+  }
+
+  void _onArchitectureTermSelected(ArchitecturePaymentTerm term) {
+    if (term == ArchitecturePaymentTerm.term2 && !_term2Selectable) return;
+    if (term == ArchitecturePaymentTerm.term1 &&
+        _architectureTermPaid(ArchitecturePaymentTerm.term1)) {
+      return;
+    }
+    if (term == ArchitecturePaymentTerm.term2 &&
+        _architectureTermPaid(ArchitecturePaymentTerm.term2)) {
+      return;
+    }
+    setState(() => _selectedArchitectureTerm = term);
+  }
+
+  bool _architectureTermPaid(ArchitecturePaymentTerm term) {
+    if (_architectureItems.isEmpty) return false;
+    return _architectureItems.every((item) {
+      final meta = PurchasedAssetsStore.instance.metaFor(item.id);
+      return switch (term) {
+        ArchitecturePaymentTerm.term1 => meta?.hasPaidArchitectureTerm1 ?? false,
+        ArchitecturePaymentTerm.term2 => meta?.hasPaidArchitectureTerm2 ?? false,
+      };
+    });
+  }
+
+  int get _architectureTermDuePkr {
+    var due = 0;
+    for (final item in _architectureItems) {
+      final meta = PurchasedAssetsStore.instance.metaFor(item.id);
+      final amounts = architecturePaymentTermAmounts(item.linePricePkr);
+      due += switch (_selectedArchitectureTerm) {
+        ArchitecturePaymentTerm.term1 =>
+          (meta?.hasPaidArchitectureTerm1 ?? false) ? 0 : amounts[0],
+        ArchitecturePaymentTerm.term2 =>
+          (meta?.hasPaidArchitectureTerm2 ?? false)
+              ? 0
+              : ((meta?.hasPaidArchitectureTerm1 ?? false) ? amounts[1] : 0),
+      };
+    }
+    return due;
+  }
+
+  String _architectureTermAmountLabel(ArchitecturePaymentTerm term, int amount) {
+    if (term == ArchitecturePaymentTerm.term1 &&
+        _architectureTermPaid(ArchitecturePaymentTerm.term1)) {
+      return 'Paid';
+    }
+    if (term == ArchitecturePaymentTerm.term2 &&
+        _allArchitectureTerm1Paid &&
+        !_architectureTermPaid(ArchitecturePaymentTerm.term2)) {
+      return '${_formatPkr(amount)} Remaining';
+    }
+    return _formatPkr(amount);
+  }
+
+  String get _architectureSummaryAmountLabel => _architectureTermAmountLabel(
+    _selectedArchitectureTerm,
+    _architectureTermDuePkr,
+  );
 
   int get _checkoutSubtotalDuePkr =>
       _architectureTermDuePkr + _nonArchitectureSubtotalPkr;
@@ -102,10 +303,13 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
       designHeight: _designHeight,
       backgroundColor: HomeOwnerMintSheetColors.mintBackground,
       builder: (context, data) {
-        return AnimatedBuilder(
-          animation: _store,
+        return ListenableBuilder(
+          listenable: SavedPaymentCardStore.instance.savedCardListenable,
           builder: (context, _) {
-            return HomeOwnerFullBleedRouteBody(
+            return AnimatedBuilder(
+              animation: _store,
+              builder: (context, _) {
+                return HomeOwnerFullBleedRouteBody(
               backdrop: HomeOwnerMintSheetColors.mintBackground,
               child: Stack(
                 clipBehavior: Clip.none,
@@ -139,18 +343,40 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
                                   ),
                               selectedArchitectureTerm:
                                   _selectedArchitectureTerm,
-                              onArchitectureTermSelected: (term) => setState(
-                                () => _selectedArchitectureTerm = term,
+                              onArchitectureTermSelected: _onArchitectureTermSelected,
+                              architectureTerm1Paid: _architectureTermPaid(
+                                ArchitecturePaymentTerm.term1,
                               ),
+                              architectureTerm2Paid: _architectureTermPaid(
+                                ArchitecturePaymentTerm.term2,
+                              ),
+                              term2Selectable: _term2Selectable,
+                              architectureTermAmountLabel:
+                                  _architectureTermAmountLabel,
+                              architectureSummaryAmountLabel:
+                                  _architectureSummaryAmountLabel,
                               deliveryFeePkr: _deliveryFee,
                               preTaxTotalPkr: _preTaxTotalPkr,
                               taxPkr: _taxPkr,
                               taxSummaryLabel: _taxSummaryLabel,
                               selectedPaymentMethod: _selectedPaymentMethod,
+                              cardNameController: _cardNameController,
+                              cardNumberController: _cardNumberController,
+                              cardExpiryController: _cardExpiryController,
+                              cardCvcController: _cardCvcController,
+                              savedCard:
+                                  SavedPaymentCardStore.instance.savedCard,
+                              savedCardSelected: _savedCardSelected,
+                              onDeleteSavedCard: _deleteSavedCard,
+                              onSelectSavedCard: _applySavedCardIfAvailable,
                               grandTotalPkr: _grandTotal,
-                              onPaymentMethodSelected: (method) => setState(
-                                () => _selectedPaymentMethod = method,
-                              ),
+                              onPaymentMethodSelected: (method) {
+                                setState(() => _selectedPaymentMethod = method);
+                                if (method ==
+                                    _CheckoutPaymentMethod.creditDebitCard) {
+                                  _applySavedCardIfAvailable();
+                                }
+                              },
                               onIncrement: (id) => _store.increment(id),
                               onDecrement: (id) => _store.decrement(id),
                               onRemove: _confirmRemove,
@@ -173,6 +399,8 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
                     ),
                 ],
               ),
+            );
+              },
             );
           },
         );
@@ -230,11 +458,43 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
       return;
     }
     if (_selectedPaymentMethod == _CheckoutPaymentMethod.creditDebitCard) {
+      final cardError = _validateCardDetails();
+      if (cardError != null) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text(cardError), duration: const Duration(seconds: 2)),
+        );
+        return;
+      }
+      setState(() => _placingOrder = true);
+      await Future<void>.delayed(const Duration(milliseconds: 800));
+      if (!mounted) return;
+      await SavedPaymentCardStore.instance.save(
+        SavedPaymentCard(
+          nameOnCard: _cardNameController.text.trim(),
+          cardNumber: _cardNumberController.text.trim(),
+          expiry: _cardExpiryController.text.trim(),
+          cvc: _cardCvcController.text.trim(),
+        ),
+      );
+      if (!mounted) return;
+      await PurchasedAssetsStore.instance.addFromCheckoutItems(
+        _store.items,
+        architectureTermPaid: _hasArchitectureItems
+            ? _selectedArchitectureTerm
+            : null,
+      );
+      if (!mounted) return;
+      setState(() => _placingOrder = false);
+      _store.clear();
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Credit/Debit card checkout will be available soon.'),
-          duration: Duration(seconds: 2),
+          content: Text('Payment successful. Your order has been placed.'),
+          duration: Duration(seconds: 3),
         ),
+      );
+      Navigator.of(context).popUntil(
+        (route) => route.settings.name == AppRouter.homeOwnerInterface ||
+            route.isFirst,
       );
       return;
     }
@@ -295,12 +555,25 @@ class _CheckoutBody extends StatelessWidget {
     required this.architectureTermAmounts,
     required this.selectedArchitectureTerm,
     required this.onArchitectureTermSelected,
+    required this.architectureTerm1Paid,
+    required this.architectureTerm2Paid,
+    required this.term2Selectable,
+    required this.architectureTermAmountLabel,
+    required this.architectureSummaryAmountLabel,
     required this.deliveryFeePkr,
     required this.preTaxTotalPkr,
     required this.taxPkr,
     required this.taxSummaryLabel,
     required this.grandTotalPkr,
     required this.selectedPaymentMethod,
+    required this.cardNameController,
+    required this.cardNumberController,
+    required this.cardExpiryController,
+    required this.cardCvcController,
+    required this.savedCard,
+    required this.savedCardSelected,
+    required this.onDeleteSavedCard,
+    required this.onSelectSavedCard,
     required this.onPaymentMethodSelected,
     required this.onIncrement,
     required this.onDecrement,
@@ -319,12 +592,26 @@ class _CheckoutBody extends StatelessWidget {
   final List<int> architectureTermAmounts;
   final ArchitecturePaymentTerm selectedArchitectureTerm;
   final ValueChanged<ArchitecturePaymentTerm> onArchitectureTermSelected;
+  final bool architectureTerm1Paid;
+  final bool architectureTerm2Paid;
+  final bool term2Selectable;
+  final String Function(ArchitecturePaymentTerm term, int amount)
+  architectureTermAmountLabel;
+  final String architectureSummaryAmountLabel;
   final int deliveryFeePkr;
   final int preTaxTotalPkr;
   final int taxPkr;
   final String taxSummaryLabel;
   final int grandTotalPkr;
   final _CheckoutPaymentMethod? selectedPaymentMethod;
+  final TextEditingController cardNameController;
+  final TextEditingController cardNumberController;
+  final TextEditingController cardExpiryController;
+  final TextEditingController cardCvcController;
+  final SavedPaymentCard? savedCard;
+  final bool savedCardSelected;
+  final VoidCallback onDeleteSavedCard;
+  final VoidCallback onSelectSavedCard;
   final ValueChanged<_CheckoutPaymentMethod> onPaymentMethodSelected;
   final ValueChanged<String> onIncrement;
   final ValueChanged<String> onDecrement;
@@ -355,10 +642,6 @@ class _CheckoutBody extends StatelessWidget {
             if (i != items.length - 1) SizedBox(height: data.sy(10)),
           ],
           SizedBox(height: data.sy(20)),
-          _SectionTitle(data: data, label: 'Delivery address'),
-          SizedBox(height: data.sy(8)),
-          _DeliveryAddressCard(data: data),
-          SizedBox(height: data.sy(20)),
           if (hasArchitectureItems) ...[
             _SectionTitle(data: data, label: 'Payment terms'),
             SizedBox(height: data.sy(8)),
@@ -380,6 +663,10 @@ class _CheckoutBody extends StatelessWidget {
               selectedTerm: selectedArchitectureTerm,
               onTermSelected: onArchitectureTermSelected,
               formatPkr: formatPkr,
+              term1Paid: architectureTerm1Paid,
+              term2Paid: architectureTerm2Paid,
+              term2Selectable: term2Selectable,
+              termAmountLabel: architectureTermAmountLabel,
             ),
             SizedBox(height: data.sy(20)),
           ],
@@ -411,6 +698,21 @@ class _CheckoutBody extends StatelessWidget {
             SizedBox(height: data.sy(10)),
             _CompanyBankDetailsCard(data: data),
           ],
+          if (selectedPaymentMethod ==
+              _CheckoutPaymentMethod.creditDebitCard) ...[
+            SizedBox(height: data.sy(10)),
+            _CardDetailsForm(
+              data: data,
+              cardNameController: cardNameController,
+              cardNumberController: cardNumberController,
+              expiryController: cardExpiryController,
+              cvcController: cardCvcController,
+              savedCard: savedCard,
+              savedCardSelected: savedCardSelected,
+              onDeleteSavedCard: onDeleteSavedCard,
+              onSelectSavedCard: onSelectSavedCard,
+            ),
+          ],
           SizedBox(height: data.sy(20)),
           _SectionTitle(data: data, label: 'Order summary'),
           SizedBox(height: data.sy(8)),
@@ -419,9 +721,9 @@ class _CheckoutBody extends StatelessWidget {
             leadItem: items.isNotEmpty ? items.first : null,
             hasArchitectureItems: hasArchitectureItems,
             selectedArchitectureTerm: selectedArchitectureTerm,
-            termAmountLabel: formatPkr(
-              hasArchitectureItems ? architectureTermDuePkr : preTaxTotalPkr,
-            ),
+            termAmountLabel: hasArchitectureItems
+                ? architectureSummaryAmountLabel
+                : formatPkr(preTaxTotalPkr),
             taxSummaryLabel: taxSummaryLabel,
             taxAmountLabel: formatPkr(taxPkr),
             totalLabel: formatPkr(grandTotalPkr),
@@ -773,6 +1075,10 @@ class _ArchitecturePaymentTermsCard extends StatelessWidget {
     required this.selectedTerm,
     required this.onTermSelected,
     required this.formatPkr,
+    required this.term1Paid,
+    required this.term2Paid,
+    required this.term2Selectable,
+    required this.termAmountLabel,
   });
 
   final ResponsivePageData data;
@@ -781,6 +1087,24 @@ class _ArchitecturePaymentTermsCard extends StatelessWidget {
   final ArchitecturePaymentTerm selectedTerm;
   final ValueChanged<ArchitecturePaymentTerm> onTermSelected;
   final String Function(int) formatPkr;
+  final bool term1Paid;
+  final bool term2Paid;
+  final bool term2Selectable;
+  final String Function(ArchitecturePaymentTerm term, int amount) termAmountLabel;
+
+  bool _termSelectable(ArchitecturePaymentTerm term) {
+    return switch (term) {
+      ArchitecturePaymentTerm.term1 => !term1Paid,
+      ArchitecturePaymentTerm.term2 => term2Selectable && !term2Paid,
+    };
+  }
+
+  bool _termPaid(ArchitecturePaymentTerm term) {
+    return switch (term) {
+      ArchitecturePaymentTerm.term1 => term1Paid,
+      ArchitecturePaymentTerm.term2 => term2Paid,
+    };
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -810,9 +1134,13 @@ class _ArchitecturePaymentTermsCard extends StatelessWidget {
             _ArchitecturePaymentTermTile(
               data: data,
               term: terms[i],
-              amountLabel: formatPkr(termAmounts[i]),
+              amountLabel: termAmountLabel(terms[i], termAmounts[i]),
               selected: selectedTerm == terms[i],
-              onTap: () => onTermSelected(terms[i]),
+              enabled: _termSelectable(terms[i]),
+              paid: _termPaid(terms[i]),
+              onTap: _termSelectable(terms[i])
+                  ? () => onTermSelected(terms[i])
+                  : null,
             ),
           ],
         ],
@@ -827,6 +1155,8 @@ class _ArchitecturePaymentTermTile extends StatelessWidget {
     required this.term,
     required this.amountLabel,
     required this.selected,
+    required this.enabled,
+    required this.paid,
     required this.onTap,
   });
 
@@ -834,11 +1164,23 @@ class _ArchitecturePaymentTermTile extends StatelessWidget {
   final ArchitecturePaymentTerm term;
   final String amountLabel;
   final bool selected;
-  final VoidCallback onTap;
+  final bool enabled;
+  final bool paid;
+  final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
     final radius = data.sr(12).clamp(10.0, 14.0);
+    final borderColor = !enabled
+        ? HomeOwnerMintSheetColors.innerCardBorder.withValues(alpha: 0.8)
+        : selected
+        ? AppColors.primaryGrStart
+        : HomeOwnerMintSheetColors.innerCardBorder;
+    final backgroundColor = !enabled
+        ? const Color(0xFFF3F4F3)
+        : selected
+        ? AppColors.primaryGrStart.withValues(alpha: 0.06)
+        : const Color(0xFFF7FAF8);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(radius),
@@ -849,15 +1191,11 @@ class _ArchitecturePaymentTermTile extends StatelessWidget {
           vertical: data.sy(12),
         ),
         decoration: BoxDecoration(
-          color: selected
-              ? AppColors.primaryGrStart.withValues(alpha: 0.06)
-              : const Color(0xFFF7FAF8),
+          color: backgroundColor,
           borderRadius: BorderRadius.circular(radius),
           border: Border.all(
-            color: selected
-                ? AppColors.primaryGrStart
-                : HomeOwnerMintSheetColors.innerCardBorder,
-            width: selected ? 1.6 : 1.0,
+            color: borderColor,
+            width: selected && enabled ? 1.6 : 1.0,
           ),
         ),
         child: Row(
@@ -870,7 +1208,9 @@ class _ArchitecturePaymentTermTile extends StatelessWidget {
                   Text(
                     term.label,
                     style: TextStyle(
-                      color: const Color(0xFF0A0A0A),
+                      color: enabled
+                          ? const Color(0xFF0A0A0A)
+                          : AppColors.mutedText,
                       fontWeight: FontWeight.w600,
                       fontSize: data.sp(13).clamp(12.0, 14.0),
                     ),
@@ -890,103 +1230,19 @@ class _ArchitecturePaymentTermTile extends StatelessWidget {
             Text(
               amountLabel,
               style: TextStyle(
-                color: AppColors.primaryGrStart,
+                color: paid
+                    ? AppColors.mutedText
+                    : enabled
+                    ? AppColors.primaryGrStart
+                    : AppColors.mutedText,
                 fontWeight: FontWeight.w700,
                 fontSize: data.sp(13).clamp(12.0, 14.0),
               ),
             ),
             SizedBox(width: data.sx(10)),
-            _RadioDot(selected: selected),
+            _RadioDot(selected: selected && enabled),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _DeliveryAddressCard extends StatelessWidget {
-  const _DeliveryAddressCard({required this.data});
-
-  final ResponsivePageData data;
-
-  @override
-  Widget build(BuildContext context) {
-    final radius = data.sr(16).clamp(12.0, 18.0);
-    return Container(
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(radius),
-        border: Border.all(color: HomeOwnerMintSheetColors.innerCardBorder),
-      ),
-      padding: EdgeInsets.symmetric(
-        horizontal: data.sx(14),
-        vertical: data.sy(14),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Container(
-            width: data.sr(38).clamp(32.0, 44.0),
-            height: data.sr(38).clamp(32.0, 44.0),
-            decoration: BoxDecoration(
-              color: AppColors.primaryGrStart.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(12),
-            ),
-            child: const Icon(
-              Icons.place_outlined,
-              color: AppColors.primaryGrStart,
-            ),
-          ),
-          SizedBox(width: data.sx(12)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text(
-                  'Home',
-                  style: TextStyle(
-                    color: const Color(0xFF0A0A0A),
-                    fontWeight: FontWeight.w600,
-                    fontSize: data.sp(13).clamp(12.0, 14.0),
-                  ),
-                ),
-                SizedBox(height: data.sy(3)),
-                Text(
-                  'House 12, Street 4, DHA Phase 5\nLahore, Pakistan',
-                  style: TextStyle(
-                    color: AppColors.mutedText,
-                    fontSize: data.sp(12).clamp(11.0, 13.0),
-                    height: 1.4,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          TextButton(
-            onPressed: () {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('Address editing coming soon.'),
-                  duration: Duration(seconds: 2),
-                ),
-              );
-            },
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: const Size(0, 0),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-            ),
-            child: Text(
-              'Change',
-              style: TextStyle(
-                color: AppColors.primaryGrStart,
-                fontWeight: FontWeight.w600,
-                fontSize: data.sp(12).clamp(11.0, 13.0),
-              ),
-            ),
-          ),
-        ],
       ),
     );
   }
@@ -1080,6 +1336,361 @@ class _PaymentMethodTile extends StatelessWidget {
 }
 
 /// Dummy company account for checkout — replace with CMS / remote config later.
+class _CardDetailsForm extends StatelessWidget {
+  const _CardDetailsForm({
+    required this.data,
+    required this.cardNameController,
+    required this.cardNumberController,
+    required this.expiryController,
+    required this.cvcController,
+    required this.savedCard,
+    required this.savedCardSelected,
+    required this.onDeleteSavedCard,
+    required this.onSelectSavedCard,
+  });
+
+  final ResponsivePageData data;
+  final TextEditingController cardNameController;
+  final TextEditingController cardNumberController;
+  final TextEditingController expiryController;
+  final TextEditingController cvcController;
+  final SavedPaymentCard? savedCard;
+  final bool savedCardSelected;
+  final VoidCallback onDeleteSavedCard;
+  final VoidCallback onSelectSavedCard;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = data.sr(14).clamp(12.0, 16.0);
+    final fieldStyle = TextStyle(
+      color: const Color(0xFF0A0A0A),
+      fontSize: data.sp(13).clamp(12.0, 14.0),
+      fontWeight: FontWeight.w500,
+    );
+    final hintStyle = TextStyle(
+      color: AppColors.mutedText,
+      fontSize: data.sp(13).clamp(12.0, 14.0),
+      fontWeight: FontWeight.w400,
+    );
+
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.all(data.sx(14)),
+      decoration: BoxDecoration(
+        color: const Color(0xFFF7FAF8),
+        borderRadius: BorderRadius.circular(radius),
+        border: Border.all(color: HomeOwnerMintSheetColors.innerCardBorder),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Icon(
+                Icons.lock_outline_rounded,
+                size: data.sr(18).clamp(16.0, 20.0),
+                color: AppColors.primaryGrStart.withValues(alpha: 0.9),
+              ),
+              SizedBox(width: data.sx(8)),
+              Text(
+                'Card details',
+                style: TextStyle(
+                  color: const Color(0xFF0A0A0A),
+                  fontWeight: FontWeight.w700,
+                  fontSize: data.sp(13).clamp(12.0, 14.0),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: data.sy(12)),
+          if (savedCard != null) ...[
+            _SavedCardTile(
+              data: data,
+              card: savedCard!,
+              selected: savedCardSelected,
+              onTap: onSelectSavedCard,
+              onDelete: onDeleteSavedCard,
+            ),
+            SizedBox(height: data.sy(12)),
+          ],
+          _CheckoutTextField(
+            data: data,
+            controller: cardNameController,
+            label: 'Name on card',
+            hint: 'Name on card',
+            keyboardType: TextInputType.name,
+            textCapitalization: TextCapitalization.words,
+            style: fieldStyle,
+            hintStyle: hintStyle,
+          ),
+          SizedBox(height: data.sy(10)),
+          _CheckoutTextField(
+            data: data,
+            controller: cardNumberController,
+            label: 'Card number',
+            hint: '1234 5678 9012 3456',
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(19),
+              _CardNumberInputFormatter(),
+            ],
+            style: fieldStyle,
+            hintStyle: hintStyle,
+          ),
+          SizedBox(height: data.sy(10)),
+          Row(
+            children: [
+              Expanded(
+                child: _CheckoutTextField(
+                  data: data,
+                  controller: expiryController,
+                  label: 'Expiry date',
+                  hint: 'MM/YY',
+                  keyboardType: TextInputType.number,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(4),
+                    _CardExpiryInputFormatter(),
+                  ],
+                  style: fieldStyle,
+                  hintStyle: hintStyle,
+                ),
+              ),
+              SizedBox(width: data.sx(10)),
+              Expanded(
+                child: _CheckoutTextField(
+                  data: data,
+                  controller: cvcController,
+                  label: 'CVC',
+                  hint: '123',
+                  keyboardType: TextInputType.number,
+                  obscureText: true,
+                  inputFormatters: [
+                    FilteringTextInputFormatter.digitsOnly,
+                    LengthLimitingTextInputFormatter(4),
+                  ],
+                  style: fieldStyle,
+                  hintStyle: hintStyle,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _SavedCardTile extends StatelessWidget {
+  const _SavedCardTile({
+    required this.data,
+    required this.card,
+    required this.selected,
+    required this.onTap,
+    required this.onDelete,
+  });
+
+  final ResponsivePageData data;
+  final SavedPaymentCard card;
+  final bool selected;
+  final VoidCallback onTap;
+  final VoidCallback onDelete;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = data.sr(12).clamp(10.0, 14.0);
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(radius),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        padding: EdgeInsets.symmetric(
+          horizontal: data.sx(12),
+          vertical: data.sy(12),
+        ),
+        decoration: BoxDecoration(
+          color: selected
+              ? AppColors.primaryGrStart.withValues(alpha: 0.06)
+              : Colors.white,
+          borderRadius: BorderRadius.circular(radius),
+          border: Border.all(
+            color: selected
+                ? AppColors.primaryGrStart
+                : HomeOwnerMintSheetColors.innerCardBorder,
+            width: selected ? 1.6 : 1.0,
+          ),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: data.sr(36).clamp(30.0, 40.0),
+              height: data.sr(36).clamp(30.0, 40.0),
+              decoration: BoxDecoration(
+                color: AppColors.primaryGrStart.withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Icon(
+                Icons.credit_card_outlined,
+                color: AppColors.primaryGrStart,
+                size: data.sr(20).clamp(18.0, 22.0),
+              ),
+            ),
+            SizedBox(width: data.sx(12)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    card.nameOnCard,
+                    style: TextStyle(
+                      color: const Color(0xFF0A0A0A),
+                      fontWeight: FontWeight.w600,
+                      fontSize: data.sp(13).clamp(12.0, 14.0),
+                    ),
+                  ),
+                  SizedBox(height: data.sy(2)),
+                  Text(
+                    '${card.displayLabel} · Exp ${card.expiry}',
+                    style: TextStyle(
+                      color: AppColors.mutedText,
+                      fontSize: data.sp(11.5).clamp(10.5, 12.5),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            _RadioDot(selected: selected),
+            SizedBox(width: data.sx(4)),
+            IconButton(
+              onPressed: onDelete,
+              icon: Icon(
+                Icons.delete_outline_rounded,
+                color: const Color(0xFFE6452F),
+                size: data.sr(22).clamp(20.0, 24.0),
+              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 36, minHeight: 36),
+              tooltip: 'Remove saved card',
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _CheckoutTextField extends StatelessWidget {
+  const _CheckoutTextField({
+    required this.data,
+    required this.controller,
+    required this.label,
+    required this.hint,
+    required this.style,
+    required this.hintStyle,
+    this.keyboardType,
+    this.inputFormatters,
+    this.obscureText = false,
+    this.textCapitalization = TextCapitalization.none,
+  });
+
+  final ResponsivePageData data;
+  final TextEditingController controller;
+  final String label;
+  final String hint;
+  final TextStyle style;
+  final TextStyle hintStyle;
+  final TextInputType? keyboardType;
+  final List<TextInputFormatter>? inputFormatters;
+  final bool obscureText;
+  final TextCapitalization textCapitalization;
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = data.sr(12).clamp(10.0, 14.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: AppColors.mutedText,
+            fontSize: data.sp(11.5).clamp(10.5, 12.5),
+            fontWeight: FontWeight.w500,
+          ),
+        ),
+        SizedBox(height: data.sy(6)),
+        Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(radius),
+            border: Border.all(color: HomeOwnerMintSheetColors.innerCardBorder),
+          ),
+          padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
+          child: TextField(
+            controller: controller,
+            keyboardType: keyboardType,
+            inputFormatters: inputFormatters,
+            obscureText: obscureText,
+            textCapitalization: textCapitalization,
+            decoration: InputDecoration(
+              hintText: hint,
+              hintStyle: hintStyle,
+              border: InputBorder.none,
+              isDense: true,
+              contentPadding: EdgeInsets.symmetric(vertical: data.sy(12)),
+            ),
+            style: style,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _CardNumberInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final buffer = StringBuffer();
+    for (var i = 0; i < digits.length; i++) {
+      if (i > 0 && i % 4 == 0) buffer.write(' ');
+      buffer.write(digits[i]);
+    }
+    final formatted = buffer.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
+class _CardExpiryInputFormatter extends TextInputFormatter {
+  @override
+  TextEditingValue formatEditUpdate(
+    TextEditingValue oldValue,
+    TextEditingValue newValue,
+  ) {
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    if (digits.isEmpty) {
+      return const TextEditingValue(text: '');
+    }
+    final buffer = StringBuffer();
+    for (var i = 0; i < digits.length && i < 4; i++) {
+      if (i == 2) buffer.write('/');
+      buffer.write(digits[i]);
+    }
+    final formatted = buffer.toString();
+    return TextEditingValue(
+      text: formatted,
+      selection: TextSelection.collapsed(offset: formatted.length),
+    );
+  }
+}
+
 class _CompanyBankDetailsCard extends StatelessWidget {
   const _CompanyBankDetailsCard({required this.data});
 

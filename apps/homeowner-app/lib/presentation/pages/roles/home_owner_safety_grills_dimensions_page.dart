@@ -874,6 +874,14 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                 'estimateName': _estimateNameController.text.trim(),
                 'length': _lengthController.text.trim(),
                 'height': _heightController.text.trim(),
+                if (RouteArgs.string(args, 'description')?.trim().isNotEmpty ==
+                    true)
+                  'productDescription':
+                      RouteArgs.string(args, 'description')!.trim(),
+                if (RouteArgs.string(args, 'designId')?.trim().isNotEmpty ==
+                    true)
+                  'inspirationDesignId':
+                      RouteArgs.string(args, 'designId')!.trim(),
                 if (_selectedPillarOption != null)
                   'pillarOption': _selectedPillarOption,
                 'previewImageAsset': RouteArgs.string(

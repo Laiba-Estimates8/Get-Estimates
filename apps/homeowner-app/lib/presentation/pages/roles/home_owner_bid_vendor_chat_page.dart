@@ -650,7 +650,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
         data.sx(20),
-        data.topOffset + data.sy(34),
+        data.sy(59) + 3,
         data.sx(20),
         data.sy(10),
       ),

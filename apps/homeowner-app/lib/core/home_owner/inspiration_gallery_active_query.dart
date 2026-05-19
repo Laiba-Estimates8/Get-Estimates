@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
@@ -83,4 +85,41 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
     }
     return _atMost200(docs);
   }
+}
+
+/// Mixes gallery rows so the feed interleaves different categories instead of
+/// clustering by upload time.
+List<T> interleaveInspirationGalleryByCategory<T>(
+  Iterable<T> items,
+  String Function(T item) categoryKey,
+) {
+  final source = items.toList(growable: false);
+  if (source.length <= 1) return source;
+
+  final rng = Random();
+  final buckets = <String, List<T>>{};
+  for (final item in source) {
+    final key = categoryKey(item).trim().toLowerCase();
+    buckets.putIfAbsent(key.isEmpty ? 'uncategorized' : key, () => []).add(item);
+  }
+
+  if (buckets.length <= 1) {
+    return List<T>.from(source)..shuffle(rng);
+  }
+
+  for (final bucket in buckets.values) {
+    bucket.shuffle(rng);
+  }
+
+  final keys = buckets.keys.toList()..shuffle(rng);
+  final mixed = <T>[];
+  while (buckets.values.any((list) => list.isNotEmpty)) {
+    for (final key in keys) {
+      final bucket = buckets[key]!;
+      if (bucket.isNotEmpty) {
+        mixed.add(bucket.removeAt(0));
+      }
+    }
+  }
+  return mixed;
 }

@@ -250,7 +250,7 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                   Padding(
                     padding: EdgeInsets.fromLTRB(
                       data.sx(16),
-                      data.sy(59),
+                      data.sy(59) + 3,
                       data.sx(16),
                       0,
                     ),

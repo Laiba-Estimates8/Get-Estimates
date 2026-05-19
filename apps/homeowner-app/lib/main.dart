@@ -4,6 +4,7 @@
 import 'package:app/app/app.dart';
 import 'package:app/core/home_owner/cart_store.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
+import 'package:app/core/home_owner/saved_payment_card_store.dart';
 import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/core/home_owner/embedded_svg_warmup.dart';
 import 'package:app/core/services/notification_service.dart';
@@ -15,10 +16,13 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_native_splash/flutter_native_splash.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 
 Future<void> main() async {
-  WidgetsFlutterBinding.ensureInitialized();
+  final widgetsBinding = WidgetsFlutterBinding.ensureInitialized();
+  // Keep white native splash visible until SplashPage removes it (typewriter).
+  FlutterNativeSplash.preserve(widgetsBinding: widgetsBinding);
   // Let Flutter draw from the first pixel under the notch / status bar. Without this,
   // iOS can keep a system-colored band above content even when the hero is full-bleed.
   if (!kIsWeb) {
@@ -50,6 +54,7 @@ Future<void> main() async {
     await FirebaseInitializer.initialize();
     DesignWishlist.instance.ensureFirebaseSyncStarted();
     PurchasedAssetsStore.instance.ensureFirebaseSyncStarted();
+    SavedPaymentCardStore.instance.ensureFirebaseSyncStarted();
   } catch (error, stackTrace) {
     debugPrint('Firebase initialization failed: $error');
     debugPrintStack(stackTrace: stackTrace);
@@ -62,6 +67,12 @@ Future<void> main() async {
       child: const MyApp(),
     ),
   );
+  const initialRouteOverride = String.fromEnvironment('INITIAL_ROUTE');
+  if (initialRouteOverride.isNotEmpty && initialRouteOverride != '/') {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      FlutterNativeSplash.remove();
+    });
+  }
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(warmEmbeddedSvgsForHomeOwnerShell());
   });

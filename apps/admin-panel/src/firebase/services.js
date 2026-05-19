@@ -1219,6 +1219,34 @@ export async function updateCategoryImageCode(categoryId, imageCode) {
   );
 }
 
+/**
+ * Uploads a category tile image to Firebase Storage and stores the download URL
+ * in `categories/{categoryId}.imageUrl`, clearing any legacy `imageCode` base64.
+ */
+export async function uploadCategoryImageToStorage({ categoryId, file }) {
+  const id = String(categoryId ?? "").trim();
+  if (!id) throw new Error("categoryId is required.");
+  if (!file) throw new Error("Please choose an image file.");
+  const ext = storageExtensionForImage(file, file);
+  const path = `categories/${id}/tile_${Date.now()}${ext}`;
+  const { url, storagePath } = await uploadFileToStorage({
+    file,
+    path,
+    timeoutMs: 60000,
+  });
+  await setDoc(
+    doc(db, CATEGORIES_COLLECTION, id),
+    {
+      imageUrl: url,
+      storagePath,
+      imageCode: deleteField(),
+      updatedAt: serverTimestamp(),
+    },
+    { merge: true },
+  );
+  return { imageUrl: url, storagePath };
+}
+
 /** Read a single `categories/{categoryId}` document (price, imageCode, etc.). */
 export async function getCategoryDoc(categoryId) {
   const id = String(categoryId ?? "").trim();

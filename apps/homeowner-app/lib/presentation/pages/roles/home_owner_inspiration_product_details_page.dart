@@ -336,6 +336,14 @@ class _HomeOwnerInspirationProductDetailsPageState
     if (mounted) setState(() {});
   }
 
+  String? get _architectureTerm2RemainingLabel {
+    final pid = w.productId?.trim() ?? '';
+    if (pid.isEmpty) return null;
+    return purchasedAssetTerm2RemainingLabel(
+      PurchasedAssetsStore.instance.metaFor(pid),
+    );
+  }
+
   void _parseRouteArguments() {
     if (!mounted) return;
     setState(() {
@@ -639,15 +647,20 @@ class _HomeOwnerInspirationProductDetailsPageState
             ),
           );
         }
+        final showPayRemainingActionSection =
+            w.hideActionButtons && _architectureTerm2RemainingLabel != null;
+
         final showActionSection = !w.hideActionButtons;
+        final showStickyFloater =
+            showActionSection || showPayRemainingActionSection;
 
         /// Clearance stacked above system home indicator — always reserve even when the
         /// product action card is hidden, or the layout thinks the viewport is huge.
         final stackedBottomInset =
             data.homeOwnerShellNavOverlayHeight(context) + data.sy(8);
 
-        final stickyActionFloaterReserve = showActionSection
-            ? (kShowArInspirationApplyOnWallCta
+        final stickyActionFloaterReserve = showStickyFloater
+            ? (kShowArInspirationApplyOnWallCta && showActionSection
                   ? data.sy(170).clamp(150.0, 190.0)
                   : data.sy(92).clamp(76.0, 108.0))
             : 0.0;
@@ -721,7 +734,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                 ],
               ),
             ),
-            if (showActionSection)
+            if (showStickyFloater)
               Positioned(
                 left: data.sx(8),
                 right: data.sx(8),
@@ -738,7 +751,16 @@ class _HomeOwnerInspirationProductDetailsPageState
                       borderRadius: BorderRadius.circular(data.sr(16)),
                       boxShadow: AppColors.summaryPrimaryCardShadow,
                     ),
-                    child: _buildStickyActionStrip(context, data),
+                    child: _buildStickyActionStrip(
+                      context,
+                      data,
+                      primaryCtaLabel: showPayRemainingActionSection
+                          ? 'Pay Remaining'
+                          : null,
+                      onPrimaryCta: showPayRemainingActionSection
+                          ? () => _handlePayRemaining(context)
+                          : null,
+                    ),
                   ),
                 ),
               ),
@@ -991,6 +1013,18 @@ class _HomeOwnerInspirationProductDetailsPageState
               ),
             ],
           ),
+          if (_architectureTerm2RemainingLabel != null) ...[
+            SizedBox(height: data.sy(6)),
+            Text(
+              _architectureTerm2RemainingLabel!,
+              style: TextStyle(
+                color: AppColors.primaryGrStart,
+                fontSize: data.sp(14).clamp(12.0, 14.0),
+                fontWeight: FontWeight.w600,
+                height: 1.3,
+              ),
+            ),
+          ],
           if (_visibleDisplayTags.isNotEmpty) ...[
             SizedBox(height: data.sy(8)),
             Wrap(
@@ -1213,6 +1247,54 @@ class _HomeOwnerInspirationProductDetailsPageState
     return 0;
   }
 
+  int _payRemainingUnitPricePkr() {
+    final pid = (w.productId ?? '').trim();
+    if (pid.isNotEmpty) {
+      final meta = PurchasedAssetsStore.instance.metaFor(pid);
+      final fromMeta = meta?.architectureFullPricePkr ?? meta?.unitPricePkr;
+      if (fromMeta != null && fromMeta > 0) return fromMeta;
+    }
+    return _architectureCartUnitPricePkr();
+  }
+
+  void _handlePayRemaining(BuildContext context) {
+    final pid = (w.productId ?? '').trim();
+    final fallback = w.designId.trim();
+    final id = pid.isNotEmpty ? pid : fallback;
+    if (id.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Unable to start checkout for this asset.')),
+      );
+      return;
+    }
+    final unitPricePkr = _payRemainingUnitPricePkr();
+    if (unitPricePkr <= 0) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Price is still loading. Please try again in a moment.'),
+        ),
+      );
+      return;
+    }
+    CartStore.instance.add(
+      CartItem(
+        id: id,
+        title: w.title.trim().isEmpty ? 'Architecture design' : w.title.trim(),
+        subtitle: _architectureCartSubtitle(),
+        unitPricePkr: unitPricePkr,
+        quantity: 1,
+        previewImageUrl: (w.previewImageUrl ?? '').trim().isEmpty
+            ? null
+            : w.previewImageUrl!.trim(),
+        categoryId: 'architecture',
+      ),
+    );
+    Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerCheckout,
+      arguments: const <String, dynamic>{'architecturePaymentTermIndex': 2},
+    );
+  }
+
   String _architectureCartSubtitle() {
     final parts = <String>['Architecture'];
     final label = (w.flowLabel ?? '').trim();
@@ -1346,6 +1428,7 @@ class _HomeOwnerInspirationProductDetailsPageState
         arguments: {
           'designId': w.designId,
           'title': w.title,
+          'description': w.description,
           'previewImageAsset': w.previewImageUrl ?? w.previewImageAsset,
           if (w.previewImageAssets != null && w.previewImageAssets!.isNotEmpty)
             'previewImageAssets': w.previewImageAssets,
@@ -1367,6 +1450,7 @@ class _HomeOwnerInspirationProductDetailsPageState
         arguments: {
           'designId': w.designId,
           'title': w.title,
+          'description': w.description,
           'previewImageAsset': w.previewImageUrl ?? w.previewImageAsset,
           if (w.previewImageAssets != null && w.previewImageAssets!.isNotEmpty)
             'previewImageAssets': w.previewImageAssets,
@@ -1477,8 +1561,14 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   Widget _buildStickyActionStrip(
     BuildContext context,
-    ResponsivePageData data,
-  ) {
+    ResponsivePageData data, {
+    String? primaryCtaLabel,
+    VoidCallback? onPrimaryCta,
+  }) {
+    final ctaLabel = primaryCtaLabel ?? _stickyPrimaryCtaLabel();
+    final ctaTap = onPrimaryCta ?? () => _onStickyPrimaryCta(context);
+    final payRemainingMode = primaryCtaLabel != null;
+
     Widget estimatesWithVerifiedBadge() => Row(
       children: [
         Expanded(child: _estimatesHeadlineText(data)),
@@ -1491,7 +1581,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       ],
     );
 
-    if (kShowArInspirationApplyOnWallCta) {
+    if (kShowArInspirationApplyOnWallCta && !payRemainingMode) {
       return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1533,8 +1623,8 @@ class _HomeOwnerInspirationProductDetailsPageState
               _buildCompactGradientPill(
                 context,
                 data,
-                label: _stickyPrimaryCtaLabel(),
-                onTap: () => _onStickyPrimaryCta(context),
+                label: ctaLabel,
+                onTap: ctaTap,
               ),
             ],
           ),

@@ -111,6 +111,73 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     }
   }
 
+  Future<void> _confirmLogout() async {
+    final confirmed = await AppMessagePopup.confirm(
+      context,
+      title: 'Are you sure?',
+      message: 'Are you sure you want to log out of your account?',
+      confirmLabel: 'Logout',
+    );
+    if (!confirmed || !mounted) return;
+    await _performLogout();
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    final confirmed = await AppMessagePopup.confirm(
+      context,
+      title: 'Are you sure?',
+      message: 'Account will be deleted in 7 days if not login again.',
+      confirmLabel: 'Delete Account',
+      isDestructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    await _scheduleAccountDeletionAndSignOut();
+  }
+
+  Future<void> _performLogout() async {
+    debugPrint('[STARTUP_FLOW] Profile Logout: starting');
+    await FirebaseAuth.instance.signOut();
+    await LocalStorageService.instance.setIsLoggedIn(false);
+    await LocalStorageService.instance.setQuickSignInEnabled(false);
+    await BiometricAuthService.instance.disableQuickSignIn();
+    if (!mounted) return;
+    debugPrint(
+      '[STARTUP_FLOW] Profile Logout -> '
+      'pushNamedAndRemoveUntil(${AppRouter.loginSignupOne})',
+    );
+    Navigator.of(context).pushNamedAndRemoveUntil(
+      AppRouter.loginSignupOne,
+      (route) => false,
+    );
+  }
+
+  Future<void> _scheduleAccountDeletionAndSignOut() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    final scheduledFor = DateTime.now().add(const Duration(days: 7));
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
+        {
+          'accountDeletionRequestedAt': FieldValue.serverTimestamp(),
+          'accountDeletionScheduledFor': Timestamp.fromDate(scheduledFor),
+          'accountStatus': 'pending_deletion',
+        },
+        SetOptions(merge: true),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      await AppMessagePopup.show(
+        context,
+        message: 'Could not schedule account deletion. Please try again.',
+        isError: true,
+      );
+      return;
+    }
+
+    await _performLogout();
+  }
+
   void _onProfileBackPressed(BuildContext context) {
     final nav = Navigator.of(context);
     if (nav.canPop()) {
@@ -478,28 +545,14 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
             icon: Icons.logout,
             label: 'Logout',
             labelColor: Colors.black,
-            onTap: () async {
-              debugPrint('[STARTUP_FLOW] Profile Logout: starting');
-              await FirebaseAuth.instance.signOut();
-              await LocalStorageService.instance.setIsLoggedIn(false);
-              await LocalStorageService.instance.setQuickSignInEnabled(false);
-              await BiometricAuthService.instance.disableQuickSignIn();
-              if (!context.mounted) return;
-              debugPrint(
-                '[STARTUP_FLOW] Profile Logout -> '
-                'pushNamedAndRemoveUntil(${AppRouter.loginSignupOne})',
-              );
-              Navigator.of(context).pushNamedAndRemoveUntil(
-                AppRouter.loginSignupOne,
-                (route) => false,
-              );
-            },
+            onTap: _confirmLogout,
           ),
           _simpleActionRow(
             data: data,
             icon: Icons.delete_outline,
             label: 'Delete Account',
             labelColor: Colors.red,
+            onTap: _confirmDeleteAccount,
           ),
         ],
       ),

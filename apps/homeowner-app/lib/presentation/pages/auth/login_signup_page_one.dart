@@ -31,21 +31,29 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
       "[STARTUP_FLOW] LoginSignupPageOne (Let's get started) initState",
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _requestNotificationPermission();
+      _requestAllPermissions();
     });
   }
 
-  Future<void> _requestNotificationPermission() async {
-    try {
-      final status = await Permission.notification.request();
-      debugPrint(
-        '[STARTUP_FLOW] LoginSignupPageOne Permission.notification.request -> $status',
-      );
-    } catch (e, st) {
-      debugPrint(
-        '[STARTUP_FLOW] LoginSignupPageOne notification permission error: $e',
-      );
-      debugPrintStack(stackTrace: st);
+  Future<void> _requestAllPermissions() async {
+    final permissions = [
+      Permission.notification,
+      Permission.camera,
+      Permission.photos,
+      Permission.locationWhenInUse,
+    ];
+    for (final permission in permissions) {
+      try {
+        final status = await permission.request();
+        debugPrint(
+          '[STARTUP_FLOW] LoginSignupPageOne $permission.request -> $status',
+        );
+      } catch (e, st) {
+        debugPrint(
+          '[STARTUP_FLOW] LoginSignupPageOne $permission error: $e',
+        );
+        debugPrintStack(stackTrace: st);
+      }
     }
   }
 

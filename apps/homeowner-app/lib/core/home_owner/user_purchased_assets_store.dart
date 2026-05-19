@@ -2,10 +2,22 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:app/core/home_owner/architecture_layout_unlock_store.dart';
+import 'package:app/core/home_owner/architecture_payment_terms.dart';
 import 'package:app/core/home_owner/cart_store.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:intl/intl.dart';
+
+final _purchasedAssetPkrFormatter = NumberFormat('#,##0');
+
+/// e.g. `PKR 5 Remaining` when Term 1 is paid and Term 2 is outstanding.
+String? purchasedAssetTerm2RemainingLabel(PurchasedAssetMeta? meta) {
+  if (meta == null || !meta.hasOutstandingArchitectureTerm2) return null;
+  final amount = meta.architectureTerm2RemainingPkr;
+  if (amount <= 0) return null;
+  return 'PKR ${_purchasedAssetPkrFormatter.format(amount)} Remaining';
+}
 
 /// Top-level (required for [compute]). Parses [purchasedAssetStrings] JSON only.
 List<Map<String, String?>> _parsePurchasedAssetRowsIsolate(List<String> strings) {
@@ -26,12 +38,28 @@ List<Map<String, String?>> _parsePurchasedAssetRowsIsolate(List<String> strings)
         'u': m['u']?.toString() ?? '',
         'a': m['a']?.toString(),
         'c': m['c']?.toString(),
+        'cat': m['cat']?.toString(),
+        'pt': m['pt']?.toString(),
+        'fp': m['fp']?.toString(),
       });
     } catch (_) {
       continue;
     }
   }
   return rows;
+}
+
+List<int> _parsePaidArchitectureTerms(String? raw) {
+  if (raw == null || raw.trim().isEmpty) return const [];
+  final terms = <int>{};
+  for (final part in raw.split(',')) {
+    final value = int.tryParse(part.trim());
+    if (value == null) continue;
+    if (value == 1 || value == 2) {
+      terms.add(value);
+    }
+  }
+  return terms.toList()..sort();
 }
 
 /// One paid product saved under Saved → My Assets.
@@ -43,6 +71,9 @@ class PurchasedAssetMeta {
     this.previewImageUrl = '',
     this.purchasedAtMs,
     this.unitPricePkr,
+    this.categoryId,
+    this.paidArchitectureTerms = const [],
+    this.architectureFullPricePkr,
   });
 
   final String productId;
@@ -51,6 +82,51 @@ class PurchasedAssetMeta {
   final String previewImageUrl;
   final int? purchasedAtMs;
   final int? unitPricePkr;
+  final String? categoryId;
+  final List<int> paidArchitectureTerms;
+  final int? architectureFullPricePkr;
+
+  bool get isArchitecture => categoryId == 'architecture';
+
+  bool get hasPaidArchitectureTerm1 => paidArchitectureTerms.contains(1);
+
+  bool get hasPaidArchitectureTerm2 => paidArchitectureTerms.contains(2);
+
+  bool get hasOutstandingArchitectureTerm2 =>
+      isArchitecture && hasPaidArchitectureTerm1 && !hasPaidArchitectureTerm2;
+
+  int get architectureTerm2RemainingPkr {
+    final fullPrice = architectureFullPricePkr ?? unitPricePkr ?? 0;
+    if (fullPrice <= 0) return 0;
+    return architecturePaymentTermAmount(
+      fullPrice,
+      ArchitecturePaymentTerm.term2,
+    );
+  }
+
+  PurchasedAssetMeta copyWith({
+    String? title,
+    String? subtitle,
+    String? previewImageUrl,
+    int? purchasedAtMs,
+    int? unitPricePkr,
+    String? categoryId,
+    List<int>? paidArchitectureTerms,
+    int? architectureFullPricePkr,
+  }) {
+    return PurchasedAssetMeta(
+      productId: productId,
+      title: title ?? this.title,
+      subtitle: subtitle ?? this.subtitle,
+      previewImageUrl: previewImageUrl ?? this.previewImageUrl,
+      purchasedAtMs: purchasedAtMs ?? this.purchasedAtMs,
+      unitPricePkr: unitPricePkr ?? this.unitPricePkr,
+      categoryId: categoryId ?? this.categoryId,
+      paidArchitectureTerms: paidArchitectureTerms ?? this.paidArchitectureTerms,
+      architectureFullPricePkr:
+          architectureFullPricePkr ?? this.architectureFullPricePkr,
+    );
+  }
 }
 
 /// Persists checkout purchases on `users/{uid}.purchasedAssetStrings`.
@@ -69,6 +145,12 @@ class PurchasedAssetsStore {
   bool _applyingRemote = false;
 
   ValueListenable<Map<String, PurchasedAssetMeta>> get assetsListenable => _assets;
+
+  PurchasedAssetMeta? metaFor(String productId) {
+    final id = productId.trim();
+    if (id.isEmpty) return null;
+    return _assets.value[id];
+  }
 
   bool ownsProduct(String productId) {
     final id = productId.trim();
@@ -129,6 +211,12 @@ class PurchasedAssetsStore {
         final unitPricePkr = priceRaw == null || priceRaw.isEmpty
             ? null
             : int.tryParse(priceRaw);
+        final categoryId = row['cat'];
+        final fullPriceRaw = row['fp'];
+        final architectureFullPricePkr =
+            fullPriceRaw == null || fullPriceRaw.isEmpty
+            ? null
+            : int.tryParse(fullPriceRaw);
         next[pid] = PurchasedAssetMeta(
           productId: pid,
           title: row['t'] ?? '',
@@ -136,6 +224,11 @@ class PurchasedAssetsStore {
           previewImageUrl: row['u'] ?? '',
           purchasedAtMs: purchasedAtMs,
           unitPricePkr: unitPricePkr,
+          categoryId: categoryId != null && categoryId.isNotEmpty
+              ? categoryId
+              : null,
+          paidArchitectureTerms: _parsePaidArchitectureTerms(row['pt']),
+          architectureFullPricePkr: architectureFullPricePkr,
         );
       }
       _assets.value = next;
@@ -147,6 +240,7 @@ class PurchasedAssetsStore {
   }
 
   static String encodeEntry(PurchasedAssetMeta meta) {
+    final paidTerms = meta.paidArchitectureTerms.toSet().toList()..sort();
     final map = <String, dynamic>{
       'p': meta.productId,
       't': meta.title,
@@ -154,12 +248,20 @@ class PurchasedAssetsStore {
       if (meta.previewImageUrl.trim().isNotEmpty) 'u': meta.previewImageUrl.trim(),
       if (meta.purchasedAtMs != null) 'a': meta.purchasedAtMs,
       if (meta.unitPricePkr != null) 'c': meta.unitPricePkr,
+      if (meta.categoryId != null && meta.categoryId!.trim().isNotEmpty)
+        'cat': meta.categoryId!.trim(),
+      if (paidTerms.isNotEmpty) 'pt': paidTerms.join(','),
+      if (meta.architectureFullPricePkr != null)
+        'fp': meta.architectureFullPricePkr,
     };
     return jsonEncode(map);
   }
 
-  /// Saves cart lines to the signed-in user's profile after payment proof.
-  Future<void> addFromCheckoutItems(Iterable<CartItem> items) async {
+  /// Saves cart lines to the signed-in user's profile after checkout payment.
+  Future<void> addFromCheckoutItems(
+    Iterable<CartItem> items, {
+    ArchitecturePaymentTerm? architectureTermPaid,
+  }) async {
     final u = FirebaseAuth.instance.currentUser;
     if (u == null) return;
 
@@ -169,13 +271,35 @@ class PurchasedAssetsStore {
     for (final item in items) {
       final pid = item.id.trim();
       if (pid.isEmpty) continue;
+
+      final existing = next[pid];
+      final paidTerms = {...?existing?.paidArchitectureTerms};
+      if (item.isArchitecture && architectureTermPaid != null) {
+        paidTerms.add(architectureTermPaid.termIndex);
+      }
+
+      final fullArchitecturePrice = item.isArchitecture
+          ? item.linePricePkr
+          : existing?.architectureFullPricePkr;
+
       next[pid] = PurchasedAssetMeta(
         productId: pid,
-        title: item.title.trim().isEmpty ? 'Purchased design' : item.title.trim(),
-        subtitle: item.subtitle.trim(),
-        previewImageUrl: (item.previewImageUrl ?? '').trim(),
-        purchasedAtMs: now,
-        unitPricePkr: item.unitPricePkr > 0 ? item.unitPricePkr : null,
+        title: item.title.trim().isEmpty
+            ? (existing?.title ?? 'Purchased design')
+            : item.title.trim(),
+        subtitle: item.subtitle.trim().isNotEmpty
+            ? item.subtitle.trim()
+            : (existing?.subtitle ?? ''),
+        previewImageUrl: (item.previewImageUrl ?? '').trim().isNotEmpty
+            ? item.previewImageUrl!.trim()
+            : (existing?.previewImageUrl ?? ''),
+        purchasedAtMs: existing?.purchasedAtMs ?? now,
+        unitPricePkr: item.unitPricePkr > 0
+            ? item.unitPricePkr
+            : existing?.unitPricePkr,
+        categoryId: item.categoryId ?? existing?.categoryId,
+        paidArchitectureTerms: paidTerms.toList()..sort(),
+        architectureFullPricePkr: fullArchitecturePrice,
       );
       changed = true;
     }
