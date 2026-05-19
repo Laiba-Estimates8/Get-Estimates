@@ -834,14 +834,11 @@ class _DesignsGrid extends StatelessWidget {
               children: List.generate(leftItems.length, (index) {
                 return Padding(
                   padding: EdgeInsets.only(
-                    bottom: index == leftItems.length - 1 ? 0 : data.sy(16),
+                    bottom: index == leftItems.length - 1 ? 0 : data.sy(12),
                   ),
                   child: _DesignCard(
                     data: data,
                     item: leftItems[index],
-                    height: index == 0
-                        ? data.sy(252).clamp(220.0, 265.0)
-                        : data.sy(220).clamp(196.0, 235.0),
                   ),
                 );
               }),
@@ -853,14 +850,11 @@ class _DesignsGrid extends StatelessWidget {
               children: List.generate(rightItems.length, (index) {
                 return Padding(
                   padding: EdgeInsets.only(
-                    bottom: index == rightItems.length - 1 ? 0 : data.sy(16),
+                    bottom: index == rightItems.length - 1 ? 0 : data.sy(12),
                   ),
                   child: _DesignCard(
                     data: data,
                     item: rightItems[index],
-                    height: index == 0
-                        ? data.sy(317).clamp(270.0, 332.0)
-                        : data.sy(252).clamp(220.0, 265.0),
                   ),
                 );
               }),
@@ -906,14 +900,11 @@ class _AssetsGrid extends StatelessWidget {
               children: List.generate(leftItems.length, (index) {
                 return Padding(
                   padding: EdgeInsets.only(
-                    bottom: index == leftItems.length - 1 ? 0 : data.sy(16),
+                    bottom: index == leftItems.length - 1 ? 0 : data.sy(12),
                   ),
                   child: _AssetCard(
                     data: data,
                     item: leftItems[index],
-                    height: index == 0
-                        ? data.sy(252).clamp(220.0, 265.0)
-                        : data.sy(220).clamp(196.0, 235.0),
                   ),
                 );
               }),
@@ -925,14 +916,11 @@ class _AssetsGrid extends StatelessWidget {
               children: List.generate(rightItems.length, (index) {
                 return Padding(
                   padding: EdgeInsets.only(
-                    bottom: index == rightItems.length - 1 ? 0 : data.sy(16),
+                    bottom: index == rightItems.length - 1 ? 0 : data.sy(12),
                   ),
                   child: _AssetCard(
                     data: data,
                     item: rightItems[index],
-                    height: index == 0
-                        ? data.sy(317).clamp(270.0, 332.0)
-                        : data.sy(252).clamp(220.0, 265.0),
                   ),
                 );
               }),
@@ -948,12 +936,10 @@ class _AssetCard extends StatelessWidget {
   const _AssetCard({
     required this.data,
     required this.item,
-    required this.height,
   });
 
   final ResponsivePageData data;
   final _AssetData item;
-  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -974,14 +960,15 @@ class _AssetCard extends StatelessWidget {
           );
         },
         borderRadius: BorderRadius.circular(data.sr(12)),
-        child: Ink(
-          height: height,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(data.sr(12)),
-            color: const Color(0xFFE5E7EB),
-          ),
-          child: ClipRRect(
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Ink(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(data.sr(12)),
+              color: const Color(0xFFE5E7EB),
+            ),
+            child: ClipRRect(
             borderRadius: BorderRadius.circular(data.sr(12)),
             child: Stack(
               fit: StackFit.expand,
@@ -1099,6 +1086,7 @@ class _AssetCard extends StatelessWidget {
             ),
           ),
         ),
+        ),
       ),
     );
   }
@@ -1129,12 +1117,10 @@ class _DesignCard extends StatelessWidget {
   const _DesignCard({
     required this.data,
     required this.item,
-    required this.height,
   });
 
   final ResponsivePageData data;
   final _DesignData item;
-  final double height;
 
   @override
   Widget build(BuildContext context) {
@@ -1156,72 +1142,74 @@ class _DesignCard extends StatelessWidget {
           );
         },
         borderRadius: BorderRadius.circular(data.sr(12)),
-        child: Ink(
-          height: height,
-          width: double.infinity,
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(data.sr(12)),
-            color: const Color(0xFFE5E7EB),
-          ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(data.sr(12)),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (url.isNotEmpty)
-                  FirestoreImage(
-                    uri: url,
-                    fit: BoxFit.cover,
-                    placeholder: const ColoredBox(color: Color(0xFFE5E7EB)),
-                  )
-                else
+        child: AspectRatio(
+          aspectRatio: 1,
+          child: Ink(
+            width: double.infinity,
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(data.sr(12)),
+              color: const Color(0xFFE5E7EB),
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(data.sr(12)),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if (url.isNotEmpty)
+                    FirestoreImage(
+                      uri: url,
+                      fit: BoxFit.cover,
+                      placeholder: const ColoredBox(color: Color(0xFFE5E7EB)),
+                    )
+                  else
+                    const DecoratedBox(
+                      decoration: BoxDecoration(
+                        image: DecorationImage(
+                          image: AssetImage(
+                            'assets/images/home_owner_estimate_slide_a.png',
+                          ),
+                          fit: BoxFit.cover,
+                        ),
+                      ),
+                    ),
                   const DecoratedBox(
                     decoration: BoxDecoration(
-                      image: DecorationImage(
-                        image: AssetImage(
-                          'assets/images/home_owner_estimate_slide_a.png',
-                        ),
-                        fit: BoxFit.cover,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x0022141E), Color(0x4D22141E)],
+                        stops: [0.65, 1.0],
                       ),
                     ),
                   ),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0x0022141E), Color(0x4D22141E)],
-                      stops: [0.65, 1.0],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  top: data.sy(6),
-                  right: data.sx(6),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () {
-                        DesignWishlist.instance.toggle(
-                          designId: item.designId,
-                          title: item.title,
-                          previewImageUrl: url,
-                          productId: item.productId,
-                        );
-                      },
-                      customBorder: const CircleBorder(),
-                      child: Padding(
-                        padding: EdgeInsets.all(data.sr(4)),
-                        child: Icon(
-                          Icons.favorite,
-                          color: const Color(0xFFE74C5B),
-                          size: data.sr(22).clamp(20.0, 24.0),
+                  Positioned(
+                    top: data.sy(6),
+                    right: data.sx(6),
+                    child: Material(
+                      color: Colors.transparent,
+                      child: InkWell(
+                        onTap: () {
+                          DesignWishlist.instance.toggle(
+                            designId: item.designId,
+                            title: item.title,
+                            previewImageUrl: url,
+                            productId: item.productId,
+                          );
+                        },
+                        customBorder: const CircleBorder(),
+                        child: Padding(
+                          padding: EdgeInsets.all(data.sr(4)),
+                          child: Icon(
+                            Icons.favorite,
+                            color: const Color(0xFFE74C5B),
+                            size: data.sr(22).clamp(20.0, 24.0),
+                          ),
                         ),
                       ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
