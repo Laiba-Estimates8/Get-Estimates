@@ -2,6 +2,7 @@
 // [pushNamed] screens open on the first frame. [AppTheme] [PageTransitionsTheme]
 // applies if any route uses theme-driven transitions. See app_router.dart.
 import 'package:app/app/app.dart';
+import 'package:app/core/home_owner/cart_store.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/core/home_owner/embedded_svg_warmup.dart';
@@ -44,6 +45,7 @@ Future<void> main() async {
     homeownerFirebaseMessagingBackgroundHandler,
   );
   await LocalStorageService.instance.ensureInitialized();
+  await CartStore.instance.ensureLoaded();
   try {
     await FirebaseInitializer.initialize();
     DesignWishlist.instance.ensureFirebaseSyncStarted();

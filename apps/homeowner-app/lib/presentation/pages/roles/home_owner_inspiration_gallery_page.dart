@@ -8,6 +8,7 @@ import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/core/home_owner/inspiration_gallery_active_query.dart';
+import 'package:app/core/home_owner/inspiration_user_visible_tags.dart';
 import 'package:app/core/home_owner/inspiration_repository.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
@@ -644,14 +645,6 @@ class _HomeOwnerInspirationGalleryPageState
     return List<_GalleryItemData>.from(source);
   }
 
-  int _computeCardHeight(String seed) {
-    const heights = [116, 185, 203, 252, 317];
-    final index =
-        seed.codeUnits.fold<int>(0, (total, unit) => total + unit) %
-        heights.length;
-    return heights[index];
-  }
-
   List<_FilterOption> get _categoryOptions {
     return const [
       _FilterOption(id: 'doors_gate', label: 'Doors & Gates'),
@@ -701,7 +694,7 @@ class _HomeOwnerInspirationGalleryPageState
     final seen = <String>{};
     for (final item in _items) {
       for (final t in item.allTags) {
-        if (!t.contains(':')) seen.add(t);
+        if (isInspirationUserVisibleTag(t)) seen.add(t);
       }
     }
     return seen.toList()..sort();
@@ -830,12 +823,11 @@ class _HomeOwnerInspirationGalleryPageState
             final allTags = _collectAllTags(data);
             final description = (data['description'] ?? '').toString().trim();
             final rawTags = _readStringList(data['tags']);
-            final displayTags = rawTags.where((t) => !t.contains(':')).toList();
+            final displayTags = inspirationUserVisibleTags(rawTags);
             final productId = (data['productId'] ?? '').toString().trim();
             return _GalleryItemData(
               id: doc.id,
               title: title.isEmpty ? 'Design ${doc.id.substring(0, 6)}' : title,
-              height: _computeCardHeight(doc.id),
               tag: _extractPrimaryTag(data, allTags),
               allTags: allTags,
               displayTags: displayTags,
@@ -888,7 +880,6 @@ class _HomeOwnerInspirationGalleryPageState
         return _GalleryItemData(
           id: item.id,
           title: item.title,
-          height: item.height,
           tag: item.tag,
           allTags: item.allTags,
           displayTags: item.displayTags,
@@ -2317,16 +2308,17 @@ class _GalleryCard extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(data.sr(12)),
-      child: Container(
-        height: data.sy(item.height.toDouble()).clamp(116.0, 317.0),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(data.sr(12)),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
+      child: AspectRatio(
+        aspectRatio: 1,
+        child: Container(
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(data.sr(12)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
             if ((item.imageUrl ?? '').trim().isNotEmpty)
               Positioned.fill(
                 child: FirestoreImage(
@@ -2362,6 +2354,7 @@ class _GalleryCard extends StatelessWidget {
           ],
         ),
       ),
+      ),
     );
   }
 }
@@ -2376,7 +2369,6 @@ class _GalleryItemData {
   const _GalleryItemData({
     required this.id,
     required this.title,
-    required this.height,
     required this.tag,
     required this.allTags,
     required this.displayTags,
@@ -2392,7 +2384,6 @@ class _GalleryItemData {
 
   final String id;
   final String title;
-  final int height;
   final String tag;
   final List<String> allTags;
   final List<String> displayTags;

@@ -1,4 +1,8 @@
+import 'dart:async' show unawaited;
+import 'dart:convert';
+
 import 'package:flutter/foundation.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Single line in the homeowner cart.
 ///
@@ -50,33 +54,123 @@ class CartItem {
   }
 
   int get linePricePkr => unitPricePkr * quantity;
+
+  Map<String, dynamic> toJson() {
+    return {
+      'id': id,
+      'title': title,
+      'subtitle': subtitle,
+      'unitPricePkr': unitPricePkr,
+      'quantity': quantity,
+      if (imageAsset != null && imageAsset!.trim().isNotEmpty)
+        'imageAsset': imageAsset,
+      if (previewImageUrl != null && previewImageUrl!.trim().isNotEmpty)
+        'previewImageUrl': previewImageUrl,
+      if (categoryId != null && categoryId!.trim().isNotEmpty)
+        'categoryId': categoryId,
+    };
+  }
+
+  static CartItem? fromJson(Map<String, dynamic> json) {
+    final id = json['id']?.toString().trim() ?? '';
+    if (id.isEmpty) return null;
+    final title = json['title']?.toString() ?? '';
+    final subtitle = json['subtitle']?.toString() ?? '';
+    final unitPricePkr = _readInt(json['unitPricePkr']);
+    final quantity = _readInt(json['quantity']);
+    if (unitPricePkr == null || quantity == null || quantity < 1) return null;
+    final imageAsset = json['imageAsset']?.toString();
+    final previewImageUrl = json['previewImageUrl']?.toString();
+    final categoryId = json['categoryId']?.toString();
+    return CartItem(
+      id: id,
+      title: title,
+      subtitle: subtitle,
+      unitPricePkr: unitPricePkr,
+      quantity: quantity,
+      imageAsset: imageAsset != null && imageAsset.trim().isNotEmpty
+          ? imageAsset.trim()
+          : null,
+      previewImageUrl: previewImageUrl != null && previewImageUrl.trim().isNotEmpty
+          ? previewImageUrl.trim()
+          : null,
+      categoryId: categoryId != null && categoryId.trim().isNotEmpty
+          ? categoryId.trim()
+          : null,
+    );
+  }
+
+  static int? _readInt(Object? value) {
+    if (value is int) return value;
+    if (value is num) return value.round();
+    if (value is String) return int.tryParse(value.trim());
+    return null;
+  }
 }
 
-/// In-memory single source of truth for the homeowner cart.
+/// Device-local cart persisted in [SharedPreferences].
 ///
-/// Acts as a lightweight repository: the View never mutates [_items] —
-/// it dispatches [add] / [increment] / [decrement] / [remove] / [clear],
-/// then state flows back via [notifyListeners] (and the cheaper
-/// [itemCountListenable] for tiny consumers like the FAB badge).
-///
-/// Future work: persist cart to Firestore (orders + active cart) when backend
-/// order flows are wired for estimates and inspiration gallery purchases.
+/// Survives logout and app restarts. Acts as a lightweight repository: the View
+/// never mutates [_items] — it dispatches [add] / [increment] / [decrement] /
+/// [remove] / [clear], then state flows back via [notifyListeners] (and the
+/// cheaper [itemCountListenable] for tiny consumers like the FAB badge).
 class CartStore extends ChangeNotifier {
   CartStore._();
 
   static final CartStore instance = CartStore._();
 
+  static const _prefsKey = 'home_owner_cart_items_v1';
+
   final List<CartItem> _items = [];
+  SharedPreferences? _prefs;
+  bool _loaded = false;
+  Future<void>? _loading;
 
   /// Cheap rebuild source for tiny consumers (e.g. floating cart badge),
   /// so a count change does not rebuild the whole shell or checkout list.
   final ValueNotifier<int> itemCountListenable = ValueNotifier<int>(0);
+
+  bool get isReady => _loaded;
 
   List<CartItem> get items => List.unmodifiable(_items);
   int get totalQuantity => _items.fold(0, (sum, it) => sum + it.quantity);
   int get subtotalPkr => _items.fold(0, (sum, it) => sum + it.linePricePkr);
   bool get isEmpty => _items.isEmpty;
   bool get isNotEmpty => _items.isNotEmpty;
+
+  /// Restores the cart from local storage. Safe to call multiple times.
+  Future<void> ensureLoaded() {
+    _loading ??= _loadFromDisk();
+    return _loading!;
+  }
+
+  Future<void> _loadFromDisk() async {
+    if (_loaded) return;
+    final prefs = await SharedPreferences.getInstance();
+    _prefs = prefs;
+    _items.clear();
+    final raw = prefs.getString(_prefsKey);
+    if (raw != null && raw.trim().isNotEmpty) {
+      try {
+        final decoded = jsonDecode(raw);
+        if (decoded is List) {
+          for (final entry in decoded) {
+            if (entry is! Map) continue;
+            final item = CartItem.fromJson(Map<String, dynamic>.from(entry));
+            if (item != null) {
+              _items.add(item);
+            }
+          }
+        }
+      } catch (error, stackTrace) {
+        debugPrint('[CartStore] Failed to restore cart: $error');
+        debugPrintStack(stackTrace: stackTrace);
+      }
+    }
+    _loaded = true;
+    itemCountListenable.value = totalQuantity;
+    notifyListeners();
+  }
 
   void add(CartItem item) {
     final idx = _items.indexWhere((it) => it.id == item.id);
@@ -124,5 +218,19 @@ class CartStore extends ChangeNotifier {
   void _afterMutation() {
     itemCountListenable.value = totalQuantity;
     notifyListeners();
+    unawaited(_persist());
+  }
+
+  Future<void> _persist() async {
+    if (!_loaded) return;
+    try {
+      final prefs = _prefs ?? await SharedPreferences.getInstance();
+      _prefs = prefs;
+      final encoded = jsonEncode(_items.map((item) => item.toJson()).toList());
+      await prefs.setString(_prefsKey, encoded);
+    } catch (error, stackTrace) {
+      debugPrint('[CartStore] Failed to persist cart: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
   }
 }

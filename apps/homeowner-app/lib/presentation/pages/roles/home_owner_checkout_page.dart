@@ -12,6 +12,11 @@ import 'package:intl/intl.dart';
 /// Inset above the home indicator on checkout only — no shell bottom nav.
 double _checkoutSafeBottom(ResponsivePageData data) => data.bottomOffset;
 
+enum _CheckoutPaymentMethod {
+  bankTransfer,
+  creditDebitCard,
+}
+
 /// Reads the cart from [CartStore.instance], lets the user adjust line
 /// quantities, pick a delivery address + payment method, then place an order.
 ///
@@ -31,13 +36,15 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
 
   static const _deliveryFeePkr = 1500;
   static const _freeDeliveryThresholdPkr = 100000;
+  static const _cardTaxRate = 0.05;
+  static const _bankTransferTaxRate = 0.13;
 
   static final _pkrFormatter = NumberFormat('#,##0');
 
   static String _formatPkr(int amount) => 'PKR ${_pkrFormatter.format(amount)}';
 
-  bool _bankTransferSelected = false;
   bool _placingOrder = false;
+  _CheckoutPaymentMethod? _selectedPaymentMethod;
   ArchitecturePaymentTerm _selectedArchitectureTerm =
       ArchitecturePaymentTerm.term1;
 
@@ -70,7 +77,23 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
     return _deliveryFeePkr;
   }
 
-  int get _grandTotal => _checkoutSubtotalDuePkr + _deliveryFee;
+  int get _preTaxTotalPkr => _checkoutSubtotalDuePkr + _deliveryFee;
+
+  double get _taxRate => switch (_selectedPaymentMethod) {
+    _CheckoutPaymentMethod.creditDebitCard => _cardTaxRate,
+    _CheckoutPaymentMethod.bankTransfer => _bankTransferTaxRate,
+    null => 0,
+  };
+
+  int get _taxPkr => (_preTaxTotalPkr * _taxRate).round();
+
+  int get _grandTotal => _preTaxTotalPkr + _taxPkr;
+
+  String get _taxSummaryLabel => switch (_selectedPaymentMethod) {
+    _CheckoutPaymentMethod.creditDebitCard => 'VAT (5%)',
+    _CheckoutPaymentMethod.bankTransfer => 'VAT (13%)',
+    null => 'VAT',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -120,12 +143,14 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
                                 () => _selectedArchitectureTerm = term,
                               ),
                               deliveryFeePkr: _deliveryFee,
-                              freeDeliveryThresholdPkr:
-                                  _freeDeliveryThresholdPkr,
+                              preTaxTotalPkr: _preTaxTotalPkr,
+                              taxPkr: _taxPkr,
+                              taxSummaryLabel: _taxSummaryLabel,
+                              selectedPaymentMethod: _selectedPaymentMethod,
                               grandTotalPkr: _grandTotal,
-                              bankTransferSelected: _bankTransferSelected,
-                              onBankTransferSelected: () =>
-                                  setState(() => _bankTransferSelected = true),
+                              onPaymentMethodSelected: (method) => setState(
+                                () => _selectedPaymentMethod = method,
+                              ),
                               onIncrement: (id) => _store.increment(id),
                               onDecrement: (id) => _store.decrement(id),
                               onRemove: _confirmRemove,
@@ -195,10 +220,19 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
 
   Future<void> _placeOrder() async {
     if (_placingOrder || _store.isEmpty) return;
-    if (!_bankTransferSelected) {
+    if (_selectedPaymentMethod == null) {
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('Please select Bank Transfer to continue.'),
+          content: Text('Please select a payment method to continue.'),
+          duration: Duration(seconds: 2),
+        ),
+      );
+      return;
+    }
+    if (_selectedPaymentMethod == _CheckoutPaymentMethod.creditDebitCard) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Credit/Debit card checkout will be available soon.'),
           duration: Duration(seconds: 2),
         ),
       );
@@ -220,6 +254,9 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
           'architecturePaymentTermPercent': _selectedArchitectureTerm.percent,
           'architectureFullSubtotalPkr': _architectureSubtotalPkr,
           'architectureTermDuePkr': _architectureTermDuePkr,
+          'preTaxTotalPkr': _preTaxTotalPkr,
+          'taxPkr': _taxPkr,
+          'taxRatePercent': (_taxRate * 100).round(),
         },
         'cartProductIds': _store.items.map((e) => e.id).toList(),
         'cartItems': _store.items
@@ -259,10 +296,12 @@ class _CheckoutBody extends StatelessWidget {
     required this.selectedArchitectureTerm,
     required this.onArchitectureTermSelected,
     required this.deliveryFeePkr,
-    required this.freeDeliveryThresholdPkr,
+    required this.preTaxTotalPkr,
+    required this.taxPkr,
+    required this.taxSummaryLabel,
     required this.grandTotalPkr,
-    required this.bankTransferSelected,
-    required this.onBankTransferSelected,
+    required this.selectedPaymentMethod,
+    required this.onPaymentMethodSelected,
     required this.onIncrement,
     required this.onDecrement,
     required this.onRemove,
@@ -281,10 +320,12 @@ class _CheckoutBody extends StatelessWidget {
   final ArchitecturePaymentTerm selectedArchitectureTerm;
   final ValueChanged<ArchitecturePaymentTerm> onArchitectureTermSelected;
   final int deliveryFeePkr;
-  final int freeDeliveryThresholdPkr;
+  final int preTaxTotalPkr;
+  final int taxPkr;
+  final String taxSummaryLabel;
   final int grandTotalPkr;
-  final bool bankTransferSelected;
-  final VoidCallback onBankTransferSelected;
+  final _CheckoutPaymentMethod? selectedPaymentMethod;
+  final ValueChanged<_CheckoutPaymentMethod> onPaymentMethodSelected;
   final ValueChanged<String> onIncrement;
   final ValueChanged<String> onDecrement;
   final ValueChanged<CartItem> onRemove;
@@ -322,8 +363,8 @@ class _CheckoutBody extends StatelessWidget {
             _SectionTitle(data: data, label: 'Payment terms'),
             SizedBox(height: data.sy(8)),
             Text(
-              'Architecture designs are paid in three milestones, it includes '
-              'customization of layouts.\n'
+              'Payments are done in two milestones. Customization revisions are '
+              'up to 3 times.\n'
               "Select the term you're paying now.",
               style: TextStyle(
                 color: AppColors.mutedText,
@@ -344,12 +385,29 @@ class _CheckoutBody extends StatelessWidget {
           ],
           _SectionTitle(data: data, label: 'Payment method'),
           SizedBox(height: data.sy(8)),
-          _BankTransferPaymentTile(
+          _PaymentMethodTile(
             data: data,
-            selected: bankTransferSelected,
-            onTap: onBankTransferSelected,
+            title: 'Bank Transfer',
+            subtitle: 'Transfer to our company account (details below)',
+            icon: Icons.account_balance_outlined,
+            selected:
+                selectedPaymentMethod == _CheckoutPaymentMethod.bankTransfer,
+            onTap: () =>
+                onPaymentMethodSelected(_CheckoutPaymentMethod.bankTransfer),
           ),
-          if (bankTransferSelected) ...[
+          SizedBox(height: data.sy(10)),
+          _PaymentMethodTile(
+            data: data,
+            title: 'Credit/Debit card',
+            subtitle: 'Pay securely with your card',
+            icon: Icons.credit_card_outlined,
+            selected: selectedPaymentMethod ==
+                _CheckoutPaymentMethod.creditDebitCard,
+            onTap: () => onPaymentMethodSelected(
+              _CheckoutPaymentMethod.creditDebitCard,
+            ),
+          ),
+          if (selectedPaymentMethod == _CheckoutPaymentMethod.bankTransfer) ...[
             SizedBox(height: data.sy(10)),
             _CompanyBankDetailsCard(data: data),
           ],
@@ -358,20 +416,16 @@ class _CheckoutBody extends StatelessWidget {
           SizedBox(height: data.sy(8)),
           _SummaryCard(
             data: data,
-            subtotalLabel: formatPkr(subtotalPkr),
-            architectureTermDueLabel: formatPkr(architectureTermDuePkr),
+            leadItem: items.isNotEmpty ? items.first : null,
             hasArchitectureItems: hasArchitectureItems,
-            hasPhysicalItems: hasPhysicalItems,
-            nonArchitectureSubtotalLabel: formatPkr(nonArchitectureSubtotalPkr),
             selectedArchitectureTerm: selectedArchitectureTerm,
-            architectureFullSubtotalLabel: formatPkr(architectureSubtotalPkr),
-            deliveryLabel: deliveryFeePkr == 0
-                ? 'Free'
-                : formatPkr(deliveryFeePkr),
+            termAmountLabel: formatPkr(
+              hasArchitectureItems ? architectureTermDuePkr : preTaxTotalPkr,
+            ),
+            taxSummaryLabel: taxSummaryLabel,
+            taxAmountLabel: formatPkr(taxPkr),
             totalLabel: formatPkr(grandTotalPkr),
-            freeDeliveryHint:
-                'Free delivery on orders above ${formatPkr(freeDeliveryThresholdPkr)}',
-            isFreeDelivery: deliveryFeePkr == 0,
+            paymentMethodSelected: selectedPaymentMethod != null,
           ),
         ],
       ),
@@ -823,10 +877,11 @@ class _ArchitecturePaymentTermTile extends StatelessWidget {
                   ),
                   SizedBox(height: data.sy(2)),
                   Text(
-                    '${term.percent}% of architecture total',
+                    term.description,
                     style: TextStyle(
                       color: AppColors.mutedText,
                       fontSize: data.sp(11.5).clamp(10.5, 12.5),
+                      height: 1.35,
                     ),
                   ),
                 ],
@@ -937,14 +992,20 @@ class _DeliveryAddressCard extends StatelessWidget {
   }
 }
 
-class _BankTransferPaymentTile extends StatelessWidget {
-  const _BankTransferPaymentTile({
+class _PaymentMethodTile extends StatelessWidget {
+  const _PaymentMethodTile({
     required this.data,
+    required this.title,
+    required this.subtitle,
+    required this.icon,
     required this.selected,
     required this.onTap,
   });
 
   final ResponsivePageData data;
+  final String title;
+  final String subtitle;
+  final IconData icon;
   final bool selected;
   final VoidCallback onTap;
 
@@ -980,7 +1041,7 @@ class _BankTransferPaymentTile extends StatelessWidget {
                 borderRadius: BorderRadius.circular(10),
               ),
               child: Icon(
-                Icons.account_balance_outlined,
+                icon,
                 color: AppColors.primaryGrStart,
                 size: data.sr(20).clamp(18.0, 22.0),
               ),
@@ -992,7 +1053,7 @@ class _BankTransferPaymentTile extends StatelessWidget {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   Text(
-                    'Bank Transfer',
+                    title,
                     style: TextStyle(
                       color: const Color(0xFF0A0A0A),
                       fontWeight: FontWeight.w600,
@@ -1001,7 +1062,7 @@ class _BankTransferPaymentTile extends StatelessWidget {
                   ),
                   SizedBox(height: data.sy(2)),
                   Text(
-                    'Transfer to our company account (details below)',
+                    subtitle,
                     style: TextStyle(
                       color: AppColors.mutedText,
                       fontSize: data.sp(11.5).clamp(10.5, 12.5),
@@ -1177,38 +1238,32 @@ class _RadioDot extends StatelessWidget {
 class _SummaryCard extends StatelessWidget {
   const _SummaryCard({
     required this.data,
-    required this.subtotalLabel,
-    required this.architectureTermDueLabel,
+    required this.leadItem,
     required this.hasArchitectureItems,
-    required this.hasPhysicalItems,
-    required this.nonArchitectureSubtotalLabel,
     required this.selectedArchitectureTerm,
-    required this.architectureFullSubtotalLabel,
-    required this.deliveryLabel,
+    required this.termAmountLabel,
+    required this.taxSummaryLabel,
+    required this.taxAmountLabel,
     required this.totalLabel,
-    required this.freeDeliveryHint,
-    required this.isFreeDelivery,
+    required this.paymentMethodSelected,
   });
 
   final ResponsivePageData data;
-  final String subtotalLabel;
-  final String architectureTermDueLabel;
+  final CartItem? leadItem;
   final bool hasArchitectureItems;
-  final bool hasPhysicalItems;
-  final String nonArchitectureSubtotalLabel;
   final ArchitecturePaymentTerm selectedArchitectureTerm;
-  final String architectureFullSubtotalLabel;
-  final String deliveryLabel;
+  final String termAmountLabel;
+  final String taxSummaryLabel;
+  final String taxAmountLabel;
   final String totalLabel;
-  final String freeDeliveryHint;
-  final bool isFreeDelivery;
+  final bool paymentMethodSelected;
 
   @override
   Widget build(BuildContext context) {
     final radius = data.sr(16).clamp(12.0, 18.0);
-    final summaryTitle = hasArchitectureItems && !hasPhysicalItems
-        ? 'Digital Purchase'
-        : 'Order summary';
+    final imageSide = data.sr(72).clamp(64.0, 80.0);
+    final item = leadItem;
+
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -1223,56 +1278,97 @@ class _SummaryCard extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Text(
-            summaryTitle,
+            'Order summary',
             style: TextStyle(
               color: const Color(0xFF0A0A0A),
               fontWeight: FontWeight.w600,
               fontSize: data.sp(13).clamp(12.0, 14.0),
             ),
           ),
-          SizedBox(height: data.sy(10)),
+          if (item != null) ...[
+            SizedBox(height: data.sy(12)),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(data.sr(12)),
+                  child: SizedBox(
+                    width: imageSide,
+                    height: imageSide,
+                    child: item.imageAsset != null
+                        ? Image.asset(
+                            item.imageAsset!,
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) =>
+                                const _CartItemImageFallback(),
+                          )
+                        : (item.previewImageUrl != null &&
+                              item.previewImageUrl!.trim().isNotEmpty)
+                        ? FirestoreImage(
+                            uri: item.previewImageUrl!.trim(),
+                            fit: BoxFit.cover,
+                            placeholder: const _CartItemImageFallback(),
+                          )
+                        : const _CartItemImageFallback(),
+                  ),
+                ),
+                SizedBox(width: data.sx(12)),
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(top: data.sy(2)),
+                    child: Text(
+                      item.title,
+                      maxLines: 3,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: const Color(0xFF0A0A0A),
+                        fontWeight: FontWeight.w600,
+                        fontSize: data.sp(14).clamp(12.0, 15.0),
+                        height: 1.3,
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ],
+          SizedBox(height: data.sy(12)),
           if (hasArchitectureItems) ...[
             _SummaryRow(
               data: data,
-              label: 'Architecture (full)',
-              value: architectureFullSubtotalLabel,
+              label: selectedArchitectureTerm.label,
+              value: termAmountLabel,
             ),
-            SizedBox(height: data.sy(8)),
-            _SummaryRow(
-              data: data,
-              label:
-                  'Paying now (${selectedArchitectureTerm.label} · ${selectedArchitectureTerm.percent}%)',
-              value: architectureTermDueLabel,
-              valueColor: AppColors.primaryGrStart,
-            ),
-          ],
-          if (hasPhysicalItems) ...[
-            if (hasArchitectureItems) SizedBox(height: data.sy(8)),
-            _SummaryRow(
-              data: data,
-              label: hasArchitectureItems ? 'Other items' : 'Subtotal',
-              value: nonArchitectureSubtotalLabel,
-            ),
-          ] else if (!hasArchitectureItems)
-            _SummaryRow(data: data, label: 'Subtotal', value: subtotalLabel),
-          if (hasPhysicalItems) ...[
-            SizedBox(height: data.sy(8)),
-            _SummaryRow(
-              data: data,
-              label: 'Delivery',
-              value: deliveryLabel,
-              valueColor: isFreeDelivery ? AppColors.success : null,
-            ),
-            if (!isFreeDelivery) ...[
-              SizedBox(height: data.sy(6)),
-              Text(
-                freeDeliveryHint,
-                style: TextStyle(
-                  color: AppColors.mutedText,
-                  fontSize: data.sp(11).clamp(10.0, 12.0),
-                ),
+            SizedBox(height: data.sy(4)),
+            Text(
+              selectedArchitectureTerm.description,
+              style: TextStyle(
+                color: AppColors.mutedText,
+                fontSize: data.sp(11.5).clamp(10.5, 12.5),
+                height: 1.35,
               ),
-            ],
+            ),
+          ] else
+            _SummaryRow(
+              data: data,
+              label: 'Subtotal',
+              value: termAmountLabel,
+            ),
+          SizedBox(height: data.sy(10)),
+          _SummaryRow(
+            data: data,
+            label: taxSummaryLabel,
+            value: taxAmountLabel,
+          ),
+          if (!paymentMethodSelected) ...[
+            SizedBox(height: data.sy(4)),
+            Text(
+              '5% on card · 13% on bank transfer',
+              style: TextStyle(
+                color: AppColors.mutedText,
+                fontSize: data.sp(11).clamp(10.0, 12.0),
+              ),
+            ),
           ],
           SizedBox(height: data.sy(10)),
           Container(height: 1, color: HomeOwnerMintSheetColors.innerCardBorder),
@@ -1294,14 +1390,12 @@ class _SummaryRow extends StatelessWidget {
     required this.data,
     required this.label,
     required this.value,
-    this.valueColor,
     this.isTotal = false,
   });
 
   final ResponsivePageData data;
   final String label;
   final String value;
-  final Color? valueColor;
   final bool isTotal;
 
   @override
@@ -1321,9 +1415,9 @@ class _SummaryRow extends StatelessWidget {
         Text(
           value,
           style: TextStyle(
-            color:
-                valueColor ??
-                (isTotal ? AppColors.primaryGrStart : const Color(0xFF0A0A0A)),
+            color: isTotal
+                ? AppColors.primaryGrStart
+                : const Color(0xFF0A0A0A),
             fontWeight: FontWeight.w700,
             fontSize: data.sp(isTotal ? 16 : 13).clamp(11.5, 17.0),
           ),
@@ -1370,40 +1464,46 @@ class _PlaceOrderBar extends StatelessWidget {
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
-          Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Text(
-                'Total',
-                style: TextStyle(
-                  color: AppColors.mutedText,
-                  fontSize: data.sp(11).clamp(10.0, 12.0),
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-              SizedBox(height: data.sy(2)),
-              Text(
-                totalLabel,
-                style: TextStyle(
-                  color: const Color(0xFF0A0A0A),
-                  fontWeight: FontWeight.w700,
-                  fontSize: data.sp(18).clamp(15.0, 20.0),
-                ),
-              ),
-            ],
-          ),
-          SizedBox(width: data.sx(12)),
           Expanded(
-            child: _PrimaryGradientButton(
-              data: data,
-              label: placing
-                  ? 'Placing order…'
-                  : 'Place order ($itemCount item${itemCount == 1 ? '' : 's'})',
-              onTap: placing ? null : onPlace,
-              loading: placing,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Total',
+                  style: TextStyle(
+                    color: AppColors.mutedText,
+                    fontSize: data.sp(11).clamp(10.0, 12.0),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+                SizedBox(height: data.sy(2)),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    totalLabel,
+                    style: TextStyle(
+                      color: const Color(0xFF0A0A0A),
+                      fontWeight: FontWeight.w700,
+                      fontSize: data.sp(18).clamp(15.0, 20.0),
+                    ),
+                  ),
+                ),
+              ],
             ),
+          ),
+          SizedBox(width: data.sx(10)),
+          _PrimaryGradientButton(
+            data: data,
+            shrinkWrap: true,
+            label: placing
+                ? 'Placing order…'
+                : 'Place order ($itemCount item${itemCount == 1 ? '' : 's'})',
+            onTap: placing ? null : onPlace,
+            loading: placing,
           ),
         ],
       ),
@@ -1417,12 +1517,14 @@ class _PrimaryGradientButton extends StatelessWidget {
     required this.label,
     required this.onTap,
     this.loading = false,
+    this.shrinkWrap = false,
   });
 
   final ResponsivePageData data;
   final String label;
   final VoidCallback? onTap;
   final bool loading;
+  final bool shrinkWrap;
 
   @override
   Widget build(BuildContext context) {
@@ -1436,7 +1538,10 @@ class _PrimaryGradientButton extends StatelessWidget {
           onTap: onTap,
           borderRadius: BorderRadius.circular(radius),
           child: Container(
-            height: data.sy(48).clamp(44.0, 52.0),
+            height: data.sy(shrinkWrap ? 44 : 48).clamp(40.0, 52.0),
+            padding: shrinkWrap
+                ? EdgeInsets.symmetric(horizontal: data.sx(12).clamp(10.0, 14.0))
+                : null,
             decoration: BoxDecoration(
               gradient: AppColors.primaryGrGradient,
               borderRadius: BorderRadius.circular(radius),
@@ -1465,7 +1570,9 @@ class _PrimaryGradientButton extends StatelessWidget {
                     style: TextStyle(
                       color: Colors.white,
                       fontWeight: FontWeight.w600,
-                      fontSize: data.sp(14).clamp(12.5, 15.5),
+                      fontSize: data
+                          .sp(shrinkWrap ? 12.5 : 14)
+                          .clamp(11.5, 15.5),
                     ),
                   ),
           ),

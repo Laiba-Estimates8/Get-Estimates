@@ -4,6 +4,7 @@ import 'package:app/core/home_owner/architecture_gallery_slide.dart';
 import 'package:app/core/home_owner/architecture_layout_unlock_store.dart';
 import 'package:app/core/home_owner/cart_store.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
+import 'package:app/core/home_owner/inspiration_user_visible_tags.dart';
 import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
@@ -104,9 +105,11 @@ class _InspirationProductDetailsViewModel {
       ..remove('folderIconCodePoint')
       ..remove('folderIconId');
     final rawDisplayTags = args['displayTags'];
-    final displayTags = rawDisplayTags is List
-        ? rawDisplayTags.map((e) => e.toString()).toList()
-        : <String>[];
+    final displayTags = inspirationUserVisibleTags(
+      rawDisplayTags is List
+          ? rawDisplayTags.map((e) => e.toString())
+          : const <String>[],
+    );
     final rawAlDrafts = args['panelDrafts'];
     final aluminumPanelDrafts = <Map<String, dynamic>>[];
     if (rawAlDrafts is List) {
@@ -260,6 +263,9 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   /// Filled from `products/{productId}` gallery metadata (architecture uses per-slide lock flags).
   List<ArchitectureGallerySlide> _productGallerySlides = const [];
+
+  List<String> get _visibleDisplayTags =>
+      inspirationUserVisibleTags(w.displayTags);
 
   bool _isReadMoreExpanded = false;
   final PageController _imagePageController = PageController();
@@ -661,7 +667,7 @@ class _HomeOwnerInspirationProductDetailsPageState
             (_isReadMoreExpanded ? data.sy(4) : 0.0);
         final chromeAboveDesc = _chromeAboveDescription(
           data,
-          showTagsBeforeDescription: w.displayTags.isNotEmpty,
+          showTagsBeforeDescription: _visibleDisplayTags.isNotEmpty,
           showArchitecturePrice: _isArchitecturePlotInspirationFlow,
         );
         final chromeBelowDesc =
@@ -861,7 +867,7 @@ class _HomeOwnerInspirationProductDetailsPageState
             right: data.sx(16),
             child: HomeOwnerBackTitleHeaderRow(
               data: data,
-              title: w.title,
+              title: '',
               foregroundColor: Colors.white,
               onBack: () {
                 if (Navigator.of(context).canPop()) {
@@ -985,12 +991,13 @@ class _HomeOwnerInspirationProductDetailsPageState
               ),
             ],
           ),
-          if (w.displayTags.isNotEmpty) ...[
+          if (_visibleDisplayTags.isNotEmpty) ...[
             SizedBox(height: data.sy(8)),
             Wrap(
               spacing: data.sx(8),
               runSpacing: data.sy(6),
-              children: w.displayTags.map((t) => _TagChip(label: t)).toList(),
+              children:
+                  _visibleDisplayTags.map((t) => _TagChip(label: t)).toList(),
             ),
           ],
           if (_isArchitecturePlotInspirationFlow) _buildArchitecturePriceRow(data),
@@ -1105,38 +1112,83 @@ class _HomeOwnerInspirationProductDetailsPageState
   bool get _isArchitecturePlotInspirationFlow =>
       w.flowKind == 'exteriorPlot' || w.flowKind == 'exteriorPlotAll';
 
-  String? _architectureListedPriceLabel() {
+  int? _architectureListedPriceAmountPkr() {
     final pkr = _architectureCartUnitPricePkr();
-    if (pkr > 0) return 'PKR ${_pkrFormatter.format(pkr)}';
-    if (_productPriceFetchComplete) return 'Free';
+    if (pkr > 0) return pkr;
+    if (_productPriceFetchComplete) return 0;
     return null;
   }
 
   Widget _buildArchitecturePriceRow(ResponsivePageData data) {
-    final label = _architectureListedPriceLabel();
-    if (label == null) {
+    final amountPkr = _architectureListedPriceAmountPkr();
+    if (amountPkr == null) {
       return Padding(
         padding: EdgeInsets.only(top: data.sy(8)),
-        child: SizedBox(
-          height: data.sy(22),
-          width: data.sy(22),
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: AppColors.primaryGrStart,
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: SizedBox(
+            height: data.sy(22),
+            width: data.sy(22),
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: AppColors.primaryGrStart,
+            ),
           ),
         ),
       );
     }
 
-    final isFree = label == 'Free';
+    if (amountPkr == 0) {
+      return Padding(
+        padding: EdgeInsets.only(top: data.sy(8)),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: Text(
+            'Free',
+            style: TextStyle(
+              color: const Color(0xFF9CA3AF),
+              fontSize: data.sp(18).clamp(16.0, 18.0),
+              fontWeight: FontWeight.w700,
+            ),
+          ),
+        ),
+      );
+    }
+
+    final pkrSize = data.sp(11).clamp(10.0, 12.0);
+    final amountSize = data.sp(22).clamp(18.0, 22.0);
     return Padding(
       padding: EdgeInsets.only(top: data.sy(8)),
-      child: Text(
-        label,
-        style: TextStyle(
-          color: isFree ? const Color(0xFF9CA3AF) : AppColors.primaryGrStart,
-          fontSize: data.sp(22).clamp(18.0, 22.0),
-          fontWeight: FontWeight.w700,
+      child: Align(
+        alignment: Alignment.centerRight,
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.end,
+          children: [
+            Padding(
+              padding: EdgeInsets.only(bottom: data.sy(2)),
+              child: Text(
+                'PKR',
+                style: TextStyle(
+                  color: AppColors.primaryGrStart,
+                  fontSize: pkrSize,
+                  fontWeight: FontWeight.w600,
+                  height: 1.0,
+                  letterSpacing: 0.2,
+                ),
+              ),
+            ),
+            SizedBox(width: data.sx(4)),
+            Text(
+              _pkrFormatter.format(amountPkr),
+              style: TextStyle(
+                color: AppColors.primaryGrStart,
+                fontSize: amountSize,
+                fontWeight: FontWeight.w700,
+                height: 1.0,
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -1165,7 +1217,7 @@ class _HomeOwnerInspirationProductDetailsPageState
     final parts = <String>['Architecture'];
     final label = (w.flowLabel ?? '').trim();
     if (label.isNotEmpty) parts.add(label);
-    for (final t in w.displayTags) {
+    for (final t in _visibleDisplayTags) {
       final s = t.trim();
       if (s.isEmpty || parts.contains(s)) continue;
       parts.add(s);
@@ -1174,7 +1226,7 @@ class _HomeOwnerInspirationProductDetailsPageState
     return parts.join(' · ');
   }
 
-  void _handleAddArchitectureToCart(BuildContext context) {
+  void _handleAddArchitectureToCart(BuildContext context) async {
     final pid = (w.productId ?? '').trim();
     final fallback = w.designId.trim();
     final id = pid.isNotEmpty ? pid : fallback;
@@ -1199,14 +1251,91 @@ class _HomeOwnerInspirationProductDetailsPageState
       ),
     );
     if (!context.mounted) return;
+    await _showAddToCartBubbleOnce(context);
+    if (!context.mounted) return;
+    _showAddedToCartSnackBar(context);
+    await Future<void>.delayed(const Duration(milliseconds: 1200));
+    if (!context.mounted) return;
+    await Navigator.of(context).pushNamed(AppRouter.homeOwnerCheckout);
+  }
+
+  void _showAddedToCartSnackBar(BuildContext context) {
+    final label = w.title.trim().isEmpty ? 'Item' : w.title.trim();
+    final bottomInset = MediaQuery.paddingOf(context).bottom;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          '${w.title.trim().isEmpty ? 'Item' : w.title.trim()} added to cart',
+          '$label added to cart',
+          style: const TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w600,
+            fontSize: 14,
+          ),
         ),
+        backgroundColor: AppColors.primaryGrStart,
         behavior: SnackBarBehavior.floating,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+        ),
+        margin: EdgeInsets.fromLTRB(16, 0, 16, 16 + bottomInset),
+        duration: const Duration(seconds: 2),
       ),
     );
+  }
+
+  Future<void> _showAddToCartBubbleOnce(BuildContext context) async {
+    final navigator = Navigator.of(context, rootNavigator: true);
+    final animationFuture = showGeneralDialog<void>(
+      context: context,
+      useRootNavigator: true,
+      barrierDismissible: false,
+      barrierColor: Colors.black.withValues(alpha: 0.12),
+      transitionDuration: const Duration(milliseconds: 420),
+      pageBuilder: (_, _, _) => const SizedBox.shrink(),
+      transitionBuilder: (dialogContext, animation, _, _) {
+        final scale = CurvedAnimation(
+          parent: animation,
+          curve: Curves.elasticOut,
+        );
+        return Center(
+          child: ScaleTransition(
+            scale: Tween<double>(begin: 0.35, end: 1).animate(scale),
+            child: FadeTransition(
+              opacity: CurvedAnimation(
+                parent: animation,
+                curve: Curves.easeOut,
+              ),
+              child: Container(
+                width: 72,
+                height: 72,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: AppColors.primaryGrGradient,
+                  boxShadow: [
+                    BoxShadow(
+                      color: AppColors.primaryGrStart.withValues(alpha: 0.35),
+                      blurRadius: 24,
+                      offset: const Offset(0, 8),
+                    ),
+                  ],
+                ),
+                child: const Icon(
+                  Icons.shopping_cart_outlined,
+                  color: Colors.white,
+                  size: 32,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+    await Future<void>.delayed(const Duration(milliseconds: 480));
+    if (navigator.mounted) {
+      navigator.pop();
+    }
+    await animationFuture;
   }
 
   /// Launches the correct estimate / dimensions flow after "Select Design".
@@ -1346,32 +1475,6 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
-  Widget _architectureStickyPriceText(ResponsivePageData data) {
-    final label = _architectureListedPriceLabel();
-    if (label == null) {
-      return SizedBox(
-        height: data.sy(20),
-        width: data.sy(20),
-        child: CircularProgressIndicator(
-          strokeWidth: 2,
-          color: AppColors.primaryGrStart,
-        ),
-      );
-    }
-
-    final isFree = label == 'Free';
-    return Text(
-      label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: TextStyle(
-        color: isFree ? const Color(0xFF9CA3AF) : AppColors.primaryGrStart,
-        fontSize: data.sp(16).clamp(14.0, 16.0),
-        fontWeight: FontWeight.w700,
-      ),
-    );
-  }
-
   Widget _buildStickyActionStrip(
     BuildContext context,
     ResponsivePageData data,
@@ -1415,22 +1518,18 @@ class _HomeOwnerInspirationProductDetailsPageState
         Expanded(
           child: Row(
             children: [
-              if (_isArchitecturePlotInspirationFlow) ...[
-                Expanded(child: _architectureStickyPriceText(data)),
-              ] else ...[
-                Flexible(
-                  flex: 0,
-                  fit: FlexFit.loose,
-                  child: _estimatesHeadlineText(data),
-                ),
-                SizedBox(width: data.sx(6)),
-                Icon(
-                  Icons.verified,
-                  size: data.sr(20).clamp(18.0, 22.0),
-                  color: AppColors.primaryGrStart,
-                ),
-                const Spacer(),
-              ],
+              Flexible(
+                flex: 0,
+                fit: FlexFit.loose,
+                child: _estimatesHeadlineText(data),
+              ),
+              SizedBox(width: data.sx(6)),
+              Icon(
+                Icons.verified,
+                size: data.sr(20).clamp(18.0, 22.0),
+                color: AppColors.primaryGrStart,
+              ),
+              const Spacer(),
               _buildCompactGradientPill(
                 context,
                 data,

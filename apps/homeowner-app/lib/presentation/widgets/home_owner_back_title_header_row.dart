@@ -90,6 +90,14 @@ class HomeOwnerBackTitleHeaderRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final backSize = data.sr(27).clamp(24.0, 27.0);
+    final showTitle = title.trim().isNotEmpty;
+
+    if (!showTitle) {
+      return Align(
+        alignment: Alignment.centerLeft,
+        child: _backButton(backSize),
+      );
+    }
 
     if (titleAlign == HomeOwnerBackTitleAlign.center) {
       return SizedBox(
