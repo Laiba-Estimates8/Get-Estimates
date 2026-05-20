@@ -1256,6 +1256,11 @@ PODS:
     - firebase_core
     - FirebaseAnalytics (= 12.13.0)
     - Flutter
+  - firebase_app_check (0.4.4-1):
+    - Firebase/CoreOnly (~> 12.13.0)
+    - firebase_core
+    - FirebaseAppCheck (~> 12.13.0)
+    - Flutter
   - firebase_auth (6.5.1):
     - Firebase/Auth (= 12.13.0)
     - firebase_core
@@ -1650,6 +1655,7 @@ DEPENDENCIES:
   - camera_avfoundation (from `.symlinks/plugins/camera_avfoundation/ios`)
   - cloud_firestore (from `.symlinks/plugins/cloud_firestore/ios`)
   - firebase_analytics (from `.symlinks/plugins/firebase_analytics/ios`)
+  - firebase_app_check (from `.symlinks/plugins/firebase_app_check/ios`)
   - firebase_auth (from `.symlinks/plugins/firebase_auth/ios`)
   - firebase_core (from `.symlinks/plugins/firebase_core/ios`)
   - firebase_crashlytics (from `.symlinks/plugins/firebase_crashlytics/ios`)
@@ -1742,6 +1748,8 @@ EXTERNAL SOURCES:
     :path: ".symlinks/plugins/cloud_firestore/ios"
   firebase_analytics:
     :path: ".symlinks/plugins/firebase_analytics/ios"
+  firebase_app_check:
+    :path: ".symlinks/plugins/firebase_app_check/ios"
   firebase_auth:
     :path: ".symlinks/plugins/firebase_auth/ios"
   firebase_core:
@@ -1802,6 +1810,7 @@ SPEC CHECKSUMS:
   cloud_firestore: 1ee4b812c292a447cdcc4533edaaa64d3951ef08
   Firebase: 7d62445aeabdaea36f7d372f33052fed9a72514f
   firebase_analytics: 1967d5be00b0acee0b5b1c416cf5fd2d785534d1
+  firebase_app_check: b562562ecbcc44577f292aa4ef4e9ce807d3497c
   firebase_auth: bba295912fb4b0e71c91b2737d29403f4c2c3573
   firebase_core: 0013f886fbd0b4950865551eaab47784424bfdb5
   firebase_crashlytics: 2743a8bf000fe869471299947907b6925677d9cc

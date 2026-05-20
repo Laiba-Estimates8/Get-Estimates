@@ -16,18 +16,44 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
-  int _expandedIndex = 1;
+  int _expandedIndex = -1;
 
   static const List<_FaqItem> _faqItems = [
-    _FaqItem('How does TaskRabbit work?'),
     _FaqItem(
-      'What factors affect the price?',
-      answer: 'Our taskers use a timer to track their time on the job.',
+      'What is Get Estimates?',
+      answer:
+          'Get Estimates is a home construction app that gives instant cost estimates for windows, ceilings, gates, wardrobe panels, railings, and more — while connecting you with verified local vendors.',
     ),
-    _FaqItem('What if something goes wrong?'),
-    _FaqItem('How do I leave feedback?'),
-    _FaqItem('How do I download my bill?'),
-    _FaqItem('How to choose a different tasker?'),
+    _FaqItem(
+      'Is Get Estimates free for homeowners?',
+      answer:
+          'Yes, completely free. You can create estimates, explore designs, save projects, and receive vendor bids without any charges.',
+    ),
+    _FaqItem(
+      'Which categories support instant estimates?',
+      answer:
+          'You can get instant estimates for:\n\n'
+          '• Windows\n'
+          '• Main Gates\n'
+          '• Railings & Grills\n'
+          '• Wardrobe Aluminum Panels\n'
+          '• Ceilings',
+    ),
+    _FaqItem(
+      'Why do some categories not show estimates?',
+      answer:
+          'Some sections are for inspiration only. You can explore and save designs, but estimates are not available for categories like entrance doors, kitchen wardrobes, furniture, and room designs.',
+    ),
+    _FaqItem(
+      'Are app estimates final prices?',
+      answer:
+          'No. Estimates are market-based approximations. Final pricing depends on site conditions and the vendor\'s official quotation.',
+    ),
+    _FaqItem(
+      'How can I hire a vendor?',
+      answer:
+          'After creating an estimate, post it to the marketplace. Verified vendors will send bids, and you can compare prices, ratings, and previous work before hiring.',
+    ),
   ];
 
   @override

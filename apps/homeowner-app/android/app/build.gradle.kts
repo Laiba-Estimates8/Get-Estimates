@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // START: FlutterFire Configuration
@@ -7,6 +9,18 @@ plugins {
     id("kotlin-android")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
+}
+
+// Play Store release signing: create android/key.properties (gitignored), e.g.
+//   storePassword=...
+//   keyPassword=...
+//   keyAlias=upload
+//   storeFile=/absolute/path/to/upload-keystore.jks
+// Register upload + Play App Signing SHA-1/SHA-256 in Firebase Console — see LAUNCH_PHONE_AUTH.md.
+val keystorePropertiesFile = rootProject.file("key.properties")
+val keystoreProperties = Properties()
+if (keystorePropertiesFile.exists()) {
+    keystoreProperties.load(keystorePropertiesFile.inputStream())
 }
 
 android {
@@ -36,14 +50,28 @@ android {
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (keystorePropertiesFile.exists()) {
+            create("release") {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storeFile = file(keystoreProperties["storeFile"] as String)
+                storePassword = keystoreProperties["storePassword"] as String
+            }
+        }
+    }
+
     buildTypes {
         release {
             // Do not set [ndk.abiFilters] here: it conflicts with
             // `flutter build apk --split-per-abi` (smaller per-device APKs). Universal vs split is
             // controlled by the Flutter build command, not this file.
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            // Without key.properties, debug signing is used (local `flutter run --release` only).
+            signingConfig = if (keystorePropertiesFile.exists()) {
+                signingConfigs.getByName("release")
+            } else {
+                signingConfigs.getByName("debug")
+            }
             // R8 + resource shrinking: smaller APK/AAB, less I/O. If sideload/ADB install fails
             // with "invalid package" on some test devices, try isShrinkResources = false.
             isMinifyEnabled = true

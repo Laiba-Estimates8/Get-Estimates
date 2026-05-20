@@ -4,6 +4,7 @@ import 'package:app/core/services/notification_service.dart';
 import 'package:app/firebase_options.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
@@ -45,6 +46,33 @@ Future<void> _firebaseInitializeWithRetry() async {
   }
 }
 
+Future<void> _activateAppCheck() async {
+  try {
+    await FirebaseAppCheck.instance.activate(
+      // Debug: register the printed debug token in Firebase Console → App Check.
+      // Release/profile: Play Integrity (Android) and App Attest + Device Check (iOS).
+      providerAndroid: kDebugMode
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
+      providerApple: kDebugMode
+          ? const AppleDebugProvider()
+          : const AppleAppAttestWithDeviceCheckFallbackProvider(),
+    );
+    debugPrint('[FirebaseInitializer] App Check activated.');
+  } catch (e, st) {
+    debugPrint('[FirebaseInitializer] App Check activation failed: $e');
+    debugPrintStack(stackTrace: st);
+    if (!kDebugMode) {
+      await FirebaseCrashlytics.instance.recordError(
+        e,
+        st,
+        fatal: false,
+        reason: 'FirebaseAppCheck.activate failed',
+      );
+    }
+  }
+}
+
 bool _isBenignNetworkImageFlutterError(FlutterErrorDetails details) {
   if (_isBenignNetworkAsyncError(details.exception)) return true;
   final summaryLower = details.summary.toString().toLowerCase();
@@ -64,21 +92,19 @@ class FirebaseInitializer {
 
     await _firebaseInitializeWithRetry();
 
-    try {
-      await FirebaseFirestore.instance.enableNetwork();
-    } catch (e) {
-      debugPrint('FirebaseFirestore.enableNetwork: $e');
-    }
+    // Before Auth, Firestore, Storage, etc. — required for Play Integrity / App Attest.
+    await _activateAppCheck();
 
     // Android phone auth: never set [appVerificationDisabledForTesting] to true for real numbers—
-    // that mode is for Firebase *test* phone numbers only. Using it with real SMS + reCAPTCHA
-    // commonly yields "reCAPTCHA token is missing" because verification is short-circuited.
-    // Keep [forceRecaptchaFlow] on so the browser / reCAPTCHA step runs and returns a token.
+    // that mode is for Firebase *test* phone numbers only.
+    // Store builds: [forceRecaptchaFlow] false so Play Integrity silent verification is preferred;
+    // reCAPTCHA browser flow remains a fallback via MainActivity intent handling.
+    // Debug only: force visible reCAPTCHA when Play Integrity / emulators cannot attest.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       try {
         await FirebaseAuth.instance.setSettings(
           appVerificationDisabledForTesting: false,
-          forceRecaptchaFlow: true,
+          forceRecaptchaFlow: kDebugMode,
         );
       } catch (e, st) {
         debugPrint('FirebaseAuth.setSettings failed: $e');
@@ -86,8 +112,9 @@ class FirebaseInitializer {
       }
     }
 
-    // iOS Phone Auth: STEP 1 diagnostics — if this fails, Phone Auth often returns "internal error".
-    // See Xcode console for success vs FAILED before the user reaches the phone screen.
+    // iOS Phone Auth: silent verification uses APNs (upload .p8 key in Firebase Console →
+    // Project settings → Cloud Messaging → Apple app configuration). [initializeRecaptchaConfig]
+    // loads RecaptchaEnterprise as fallback when silent verification is unavailable.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       try {
         await FirebaseAuth.instance.initializeRecaptchaConfig();
@@ -114,6 +141,12 @@ class FirebaseInitializer {
           );
         }
       }
+    }
+
+    try {
+      await FirebaseFirestore.instance.enableNetwork();
+    } catch (e) {
+      debugPrint('FirebaseFirestore.enableNetwork: $e');
     }
 
     try {

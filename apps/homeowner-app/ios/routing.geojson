@@ -1,0 +1,62 @@
+{
+  "type": "FeatureCollection",
+  "features": [
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Lahore Core Zone",
+        "description": "Get Estimates marketplace — DHA Lahore, Bahria Town Lahore, Johar Town, and adjacent construction corridors"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [74.1200, 31.3300],
+            [74.5200, 31.3300],
+            [74.5200, 31.5700],
+            [74.1200, 31.5700],
+            [74.1200, 31.3300]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Karachi Core Zone",
+        "description": "Get Estimates marketplace — Clifton, DHA Karachi, Gulshan-e-Iqbal, and surrounding high-density residential and commercial areas"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [66.9400, 24.7000],
+            [67.2000, 24.7000],
+            [67.2000, 25.0200],
+            [66.9400, 25.0200],
+            [66.9400, 24.7000]
+          ]
+        ]
+      }
+    },
+    {
+      "type": "Feature",
+      "properties": {
+        "name": "Islamabad Rawalpindi Twin Cities Zone",
+        "description": "Get Estimates marketplace — CDA sectors, Bahria Town Islamabad, DHA Islamabad phases, and Rawalpindi twin-city corridor"
+      },
+      "geometry": {
+        "type": "Polygon",
+        "coordinates": [
+          [
+            [72.8800, 33.4800],
+            [73.3800, 33.4800],
+            [73.3800, 33.8200],
+            [72.8800, 33.8200],
+            [72.8800, 33.4800]
+          ]
+        ]
+      }
+    }
+  ]
+}
