@@ -1555,6 +1555,46 @@ function inspirationGalleryDocImageRefs(data) {
 }
 
 /**
+ * Batch-read Firestore docs by id (`where(documentId(), 'in', …)`, chunks of 10).
+ * @param {string} collectionName
+ * @param {Iterable<string>} ids
+ * @returns {Promise<Map<string, Record<string, unknown>>>}
+ */
+async function batchFetchFirestoreDocsById(collectionName, ids) {
+  /** @type {Map<string, Record<string, unknown>>} */
+  const out = new Map();
+  const list = [...ids].map((id) => String(id ?? "").trim()).filter(Boolean);
+  if (!list.length) return out;
+
+  const chunkSize = 10;
+  for (let i = 0; i < list.length; i += chunkSize) {
+    const chunk = list.slice(i, i + chunkSize);
+    try {
+      const snap = await getDocs(
+        query(collection(db, collectionName), where(documentId(), "in", chunk)),
+      );
+      for (const d of snap.docs) {
+        out.set(d.id, d.data() ?? {});
+      }
+    } catch {
+      await Promise.all(
+        chunk.map(async (pid) => {
+          try {
+            const snap = await getDoc(doc(db, collectionName, pid));
+            if (snap.exists()) {
+              out.set(pid, snap.data() ?? {});
+            }
+          } catch {
+            /* ignore */
+          }
+        }),
+      );
+    }
+  }
+  return out;
+}
+
+/**
  * List gallery documents for admin grid (newest first).
  * @param {number} maxItems
  */
@@ -1669,19 +1709,7 @@ export async function listInspirationGalleryItems(maxItems = 500) {
     if (pid) productIdsToHydrate.add(pid);
   }
   /** @type {Map<string, Record<string, unknown>>} */
-  const productSnapById = new Map();
-  await Promise.all(
-    [...productIdsToHydrate].map(async (pid) => {
-      try {
-        const snap = await getDoc(doc(db, "products", pid));
-        if (snap.exists()) {
-          productSnapById.set(pid, snap.data() ?? {});
-        }
-      } catch {
-        /* ignore */
-      }
-    }),
-  );
+  const productSnapById = await batchFetchFirestoreDocsById("products", productIdsToHydrate);
 
   return merged.map((row) => {
     let galleryImageUrls = Array.isArray(row.galleryImageUrls) ? [...row.galleryImageUrls] : [];
@@ -2619,21 +2647,19 @@ export async function syncProductsToGallery() {
     if (!categoryId) { skipped++; continue; }
 
     const tags = Array.isArray(data.tags) ? data.tags : [];
-    const codes = Array.isArray(data.imageCodes) ? data.imageCodes : [];
-    const primaryCode =
-      data.primaryImageCode ??
-      codes[0] ??
-      data.primaryImageUrl ??
-      (Array.isArray(data.images) ? data.images[0]?.imageCode ?? data.images[0]?.url ?? "" : "");
-
-    const mirrorImageUrls = Array.isArray(data.imageUrls) && data.imageUrls.length
-      ? data.imageUrls
-      : codes.length
-        ? codes
-        : [];
+    const galleryImageUrls = productGalleryRefsFromDoc(data);
+    const primaryUrl = galleryImageUrls[0] ?? pickProductPrimaryImageUrl(data);
 
     const categoryLabel = data.categoryLabel || categoryId;
     const subCategoryLabel = data.subCategoryLabel || data.subCategoryId || "";
+
+    const archKindsRaw = data.architectureImageKinds;
+    const archKindsAligned =
+      Array.isArray(archKindsRaw) && archKindsRaw.length
+        ? archKindsRaw.map((k) => String(k ?? "").trim())
+        : null;
+    const archLocksRaw = data.architectureLayoutLocked;
+    const archLocksAligned = Array.isArray(archLocksRaw) ? archLocksRaw : null;
 
     const galleryDoc = {
       title: data.title ?? "",
@@ -2648,9 +2674,9 @@ export async function syncProductsToGallery() {
       source: "admin_panel",
       productId: pid,
       materialId: String(data.materialId ?? "").trim(),
-      imageCode: primaryCode,
-      imageUrl: primaryCode,
-      ...(mirrorImageUrls.length ? { imageUrls: mirrorImageUrls } : {}),
+      imageCode: "",
+      imageUrl: primaryUrl,
+      ...(galleryImageUrls.length ? { imageUrls: galleryImageUrls } : {}),
       storagePath: "",
       status: data.status ?? "active",
       createdAt: data.createdAt ?? serverTimestamp(),

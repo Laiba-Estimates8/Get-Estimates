@@ -9,6 +9,7 @@ import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/core/home_owner/embedded_svg_warmup.dart';
 import 'package:app/core/services/notification_service.dart';
 import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/data/services/firebase_initializer.dart';
 import 'dart:async' show unawaited;
 
@@ -75,5 +76,6 @@ Future<void> main() async {
   }
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(warmEmbeddedSvgsForHomeOwnerShell());
+    unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
   });
 }

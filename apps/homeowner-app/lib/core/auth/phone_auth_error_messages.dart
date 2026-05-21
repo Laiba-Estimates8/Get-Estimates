@@ -112,6 +112,15 @@ String friendlyPhoneAuthMessage(String code, String? message) {
         'Try updating the app, or reinstall from the latest build. If the problem continues, contact support.';
   }
 
+  if (m.contains('invalid recaptcha token') ||
+      m.contains('invalid-recaptcha-token')) {
+    return 'Phone verification could not verify this install with Google. '
+        'If you installed from Play internal testing, your developer must add the '
+        'Play App Signing SHA-1 and SHA-256 in Firebase (not only the upload key), '
+        'link Play Integrity in Play Console, and keep App Check on Monitoring until OTP works. '
+        'Then wait a few minutes and try again.';
+  }
+
   if (_messageImpliesBlockingFunction(message ?? '')) {
     return 'This sign-in was blocked by server security rules '
         '(for example Firebase Auth Blocking Functions). '

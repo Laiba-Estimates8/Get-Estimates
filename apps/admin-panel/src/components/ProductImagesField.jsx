@@ -216,7 +216,7 @@ export default function ProductImagesField({
                   onClick={() => !isUploading && onPreview?.(slot.id)}
                   title={`Preview · order ${slot.position}${slot.position === 1 ? " (cover)" : ""}`}
                 >
-                  <img src={slot.previewUrl} alt={`Product ${slot.position}`} />
+                  <img src={slot.previewUrl} alt={`Product ${slot.position}`} loading="lazy" decoding="async" />
                   {p !== undefined && p < 100 ? (
                     <div className="upload-progress-bar-wrap">
                       <div

@@ -1,0 +1,110 @@
+import 'dart:async' show unawaited;
+
+import 'package:app/core/home_owner/inspiration_gallery_active_query.dart';
+import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
+import 'package:app/core/images/firestore_image_uri_resolver.dart';
+import 'package:app/core/images/firestore_image_uris.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
+
+/// Prefetch gallery thumbnails (gs:// resolve, base64 decode, HTTP disk cache).
+class FirestoreImagePrecache {
+  FirestoreImagePrecache._();
+
+  /// After Firebase init: fetch gallery docs once and warm first-row images (no [BuildContext]).
+  static Future<void> warmGalleryForSignedInUser({int limit = 32}) async {
+    if (FirebaseAuth.instance.currentUser == null) return;
+    try {
+      final docs = await fetchActiveInspirationGalleryDocuments();
+      final uris = <String>[];
+      for (final doc in docs) {
+        if (uris.length >= limit) break;
+        final fromDoc = collectFirestoreImageUris(doc.data());
+        if (fromDoc.isEmpty) continue;
+        uris.add(fromDoc.first);
+      }
+      await warmUris(null, uris, limit: limit);
+    } catch (_) {
+      /* non-blocking */
+    }
+  }
+
+  /// Warm thumbnails for visible gallery tiles.
+  static Future<void> warmUris(
+    BuildContext? context,
+    Iterable<String> uris, {
+    int limit = 24,
+    double logicalTileSize = 180,
+  }) async {
+    final gs = <String>[];
+    final dataUris = <String>[];
+    final https = <String>[];
+
+    for (final raw in uris) {
+      if (gs.length + dataUris.length + https.length >= limit) break;
+      final u = raw.trim();
+      if (u.isEmpty) continue;
+      if (isFirestoreDataImageUri(u)) {
+        dataUris.add(u);
+      } else if (u.startsWith('gs://')) {
+        gs.add(u);
+      } else if (u.startsWith('http')) {
+        https.add(u);
+      }
+    }
+
+    await Future.wait([
+      FirestoreImageUriResolver.warmGsUris(gs, limit: limit),
+      FirestoreDataUriBytesCache.warmDataUris(dataUris, limit: limit),
+    ]);
+
+    final networkUrls = <String>[...https];
+    for (final raw in gs) {
+      if (networkUrls.length >= limit) break;
+      final url = await FirestoreImageUriResolver.resolveGsUri(raw);
+      if (url != null && url.isNotEmpty) networkUrls.add(url);
+    }
+
+    if (context != null && context.mounted) {
+      final dpr = MediaQuery.devicePixelRatioOf(context);
+      final side = (logicalTileSize * dpr).round().clamp(64, 512);
+
+      for (final url in networkUrls) {
+        if (!context.mounted) return;
+        unawaited(
+          precacheImage(
+            CachedNetworkImageProvider(url, maxWidth: side, maxHeight: side),
+            context,
+          ).catchError((_) {}),
+        );
+      }
+      return;
+    }
+
+    await _warmNetworkDiskCache(networkUrls, limit: limit);
+  }
+
+  /// Populates [CachedNetworkImage] / [DefaultCacheManager] without a [BuildContext].
+  static Future<void> _warmNetworkDiskCache(
+    Iterable<String> urls, {
+    required int limit,
+  }) async {
+    final cache = DefaultCacheManager();
+    final futures = <Future<void>>[];
+    var count = 0;
+    for (final raw in urls) {
+      if (count >= limit) break;
+      final u = raw.trim();
+      if (!u.startsWith('http')) continue;
+      count++;
+      futures.add(
+        cache.downloadFile(u).then((_) {}).catchError((_) {}),
+      );
+    }
+    if (futures.isNotEmpty) {
+      await Future.wait(futures);
+    }
+  }
+}

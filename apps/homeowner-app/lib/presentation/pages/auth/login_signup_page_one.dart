@@ -1,6 +1,8 @@
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/auth/social_auth_service.dart';
@@ -79,6 +81,7 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
         // Returning user — go straight to home
         await LocalStorageService.instance.setIsLoggedIn(true);
         if (!mounted) return;
+        unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
         Navigator.of(
           context,
         ).pushReplacementNamed(AppRouter.homeOwnerInterface);

@@ -47,6 +47,9 @@ app.*.map.json
 # Local release exports (versioned APK/IPA); see scripts/export_homeowner_release.ps1
 /releases/
 
+# Android release signing secrets (passwords + SHA)
+ANDROID_RELEASE_SIGNING.txt
+
 # Monorepo apps
 /apps/website/node_modules/
 /apps/website/dist/

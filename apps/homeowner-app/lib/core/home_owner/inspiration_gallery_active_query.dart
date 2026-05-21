@@ -40,8 +40,49 @@ bool _isActiveForGallery(Map<String, dynamic> data) {
 /// missing [updatedAt]**, which makes the UI look "empty" even when rows exist.
 /// Sorting is done in memory after a plain equality query on [status] (or a capped read).
 /// Per Firebase rules, [permission-denied] / [unauthenticated] rethrows — no second call.
+const Duration _galleryDocsCacheTtl = Duration(minutes: 10);
+
+List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedGalleryDocs;
+DateTime? _cachedGalleryDocsAt;
+Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>? _galleryDocsInFlight;
+
+void invalidateActiveInspirationGalleryDocumentCache() {
+  _cachedGalleryDocs = null;
+  _cachedGalleryDocsAt = null;
+  _galleryDocsInFlight = null;
+}
+
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-    fetchActiveInspirationGalleryDocuments() async {
+    fetchActiveInspirationGalleryDocuments({
+  bool forceRefresh = false,
+}) async {
+  if (!forceRefresh &&
+      _cachedGalleryDocs != null &&
+      _cachedGalleryDocsAt != null &&
+      DateTime.now().difference(_cachedGalleryDocsAt!) < _galleryDocsCacheTtl) {
+    return _cachedGalleryDocs!;
+  }
+
+  if (_galleryDocsInFlight != null) {
+    return _galleryDocsInFlight!;
+  }
+
+  _galleryDocsInFlight = _fetchActiveInspirationGalleryDocuments()
+      .then((docs) {
+    _cachedGalleryDocs = docs;
+    _cachedGalleryDocsAt = DateTime.now();
+    _galleryDocsInFlight = null;
+    return docs;
+  }).catchError((Object e) {
+    _galleryDocsInFlight = null;
+    throw e;
+  });
+
+  return _galleryDocsInFlight!;
+}
+
+Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+    _fetchActiveInspirationGalleryDocuments() async {
   final col = FirebaseFirestore.instance.collection('inspiration_gallery');
   try {
     // Single-field `status` equality — includes every active doc, even if [updatedAt] is null.

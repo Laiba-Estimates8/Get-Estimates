@@ -1,4 +1,7 @@
+import 'dart:async' show unawaited;
+
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -108,6 +111,9 @@ class _SplashPageState extends State<SplashPage>
   Future<void> _onIntroEnd() async {
     final route = await _targetRoute;
     if (!mounted) return;
+    if (route == AppRouter.homeOwnerInterface) {
+      unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+    }
     Navigator.of(context).pushReplacementNamed(route);
   }
 

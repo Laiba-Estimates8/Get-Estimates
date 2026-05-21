@@ -3967,7 +3967,7 @@ function HomeownerCategoryModulePage() {
                           aria-pressed={isActive}
                         >
                           {room.imageUrl ? (
-                            <img className="space-room-image" src={room.imageUrl} alt={room.label} />
+                            <img className="space-room-image" src={room.imageUrl} alt={room.label} loading="lazy" decoding="async" />
                           ) : room.iconSvg ? (
                             <span
                               className="space-room-icon-svg-wrap space-room-icon-svg-wrap--preserve"

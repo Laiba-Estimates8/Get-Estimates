@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/phone_auth_error_messages.dart';
+import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/auth/phone_signup_profile_sync.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
@@ -194,6 +195,7 @@ class _LoginSignupPageFiveOtpVerificationState
       } else {
         await LocalStorageService.instance.setIsLoggedIn(true);
         if (!mounted) return;
+        unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
         Navigator.of(context).pushReplacementNamed(AppRouter.homeOwnerInterface);
       }
     } on FirebaseAuthException catch (e, st) {
@@ -245,6 +247,7 @@ class _LoginSignupPageFiveOtpVerificationState
             } else {
               await LocalStorageService.instance.setIsLoggedIn(true);
               if (!mounted) return;
+              unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
               Navigator.of(context).pushReplacementNamed(
                 AppRouter.homeOwnerInterface,
               );

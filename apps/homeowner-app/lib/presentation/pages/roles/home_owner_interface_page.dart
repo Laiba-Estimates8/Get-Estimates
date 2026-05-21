@@ -8,6 +8,7 @@ import 'package:app/core/home_owner/home_tab_reselect_scroll.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/home_owner/inspiration_gallery_active_query.dart';
 import 'package:app/core/home_owner/inspiration_repository.dart';
+import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/home_owner/saved_estimate_navigation.dart';
@@ -2135,10 +2136,11 @@ class _HomeInspirationCard extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            Image.network(
-              item.imageUrl,
+            FirestoreImage(
+              uri: item.imageUrl,
               fit: BoxFit.cover,
-              errorBuilder: (context, error, stackTrace) => ColoredBox(
+              fadeInDuration: Duration.zero,
+              placeholder: ColoredBox(
                 color: Colors.grey.shade300,
                 child: Icon(
                   Icons.image_not_supported_outlined,
@@ -3184,7 +3186,10 @@ class _EstimatorCardState extends State<_EstimatorCard>
               allTags: tags,
             );
           })
-          .map((entry) => resolveFirestoreImageUri(entry.value) ?? '')
+          .map((entry) {
+            final uris = collectFirestoreImageUris(entry.value);
+            return uris.isNotEmpty ? uris.first : '';
+          })
           .where((url) => url.isNotEmpty)
           .toSet()
           .toList();
@@ -3209,6 +3214,16 @@ class _EstimatorCardState extends State<_EstimatorCard>
         _pageController.jumpToPage(newInitial);
       });
       _configureAutoSlide();
+      if (mounted) {
+        unawaited(
+          FirestoreImagePrecache.warmUris(
+            context,
+            urls,
+            limit: 12,
+            logicalTileSize: 220,
+          ),
+        );
+      }
     } catch (e, st) {
       debugPrint('Home carousel: could not load inspiration_gallery ($e)\n$st');
       // Keep shuffled local [_fallbackSlides] from [initState].

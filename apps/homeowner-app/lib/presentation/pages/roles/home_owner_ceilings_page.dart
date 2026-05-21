@@ -1,7 +1,9 @@
+import 'dart:async' show unawaited;
 import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/space_designer/space_designer_room_icons_base64.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
@@ -149,6 +151,17 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
         _rooms = merged;
         _loadingRooms = false;
       });
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        unawaited(
+          FirestoreImagePrecache.warmUris(
+            context,
+            merged.map((r) => r.imageUrl ?? ''),
+            limit: 16,
+            logicalTileSize: 120,
+          ),
+        );
+      });
     } catch (_) {
       if (!mounted) return;
       setState(() => _loadingRooms = false);
@@ -204,9 +217,8 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
     for (final def in _defaultCeilingRoomItems) {
       final fromDb = byId[def.id];
       final label = (fromDb?['label'] as String?)?.trim();
-      final imageUrl = fromDb != null
-          ? (resolveFirestoreImageUri(fromDb)?.trim() ?? '')
-          : '';
+      final fromDbUris = fromDb != null ? collectFirestoreImageUris(fromDb) : const <String>[];
+      final imageUrl = fromDbUris.isNotEmpty ? fromDbUris.first : '';
       final iconColor = _parseHexColor(fromDb?['iconColor'] as String?);
       final baseColor = iconColor ?? def.iconColor;
       merged.add(
@@ -229,7 +241,8 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
       if (id == 'ceilings' || defaultIds.contains(id)) continue;
       final m = entry.value;
       final label = (m['label'] as String?)?.trim();
-      final imageUrl = resolveFirestoreImageUri(m)?.trim() ?? '';
+      final roomUris = collectFirestoreImageUris(m);
+      final imageUrl = roomUris.isNotEmpty ? roomUris.first : '';
       final iconColor =
           _parseHexColor(m['iconColor'] as String?) ?? const Color(0xFF3A7057);
       merged.add(

@@ -12,10 +12,12 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/presentation/widgets/summary/home_owner_full_screen_image_gallery.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_tile.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 
+import 'dart:async' show unawaited;
 import 'dart:math' as math;
 import 'dart:ui' show ImageFilter;
 
@@ -344,6 +346,20 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
+  void _precacheGalleryImages(Iterable<String> uris, {double logicalSize = 380}) {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        FirestoreImagePrecache.warmUris(
+          context,
+          uris,
+          limit: 12,
+          logicalTileSize: logicalSize,
+        ),
+      );
+    });
+  }
+
   void _parseRouteArguments() {
     if (!mounted) return;
     setState(() {
@@ -351,6 +367,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       _productGallerySlides = const [];
       _productListedPricePkr = null;
     });
+    _precacheGalleryImages(_galleryImages);
     ArchitectureLayoutUnlockStore.instance.ensureLoaded().then((_) {
       if (mounted) setState(() {});
     });
@@ -387,6 +404,7 @@ class _HomeOwnerInspirationProductDetailsPageState
         }
         if (slides.isNotEmpty) {
           _productGallerySlides = slides;
+          _precacheGalleryImages(slides.map((s) => s.uri));
         }
       });
     } catch (_) {

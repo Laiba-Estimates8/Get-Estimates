@@ -1,4 +1,5 @@
 import 'dart:async' show unawaited;
+import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
@@ -6,15 +7,15 @@ import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/core/home_owner/inspiration_gallery_active_query.dart';
 import 'package:app/core/home_owner/inspiration_user_visible_tags.dart';
 import 'package:app/core/home_owner/inspiration_repository.dart';
+import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:cached_network_image/cached_network_image.dart';
-
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
@@ -852,12 +853,10 @@ class _HomeOwnerInspirationGalleryPageState
           if (!visibleToHomeowner) return null;
 
           final title = (data['title'] ?? '').toString().trim();
-          final imageUrl = resolveFirestoreImageUri(data) ?? '';
-          final galleryImageUrls = _mergeGalleryImageUrls(imageUrl, <String>[
-            ..._readStringList(data['imageUrls']),
-            ..._readStringList(data['imageCodes']),
-            ..._readImageUrisFromImagesField(data['images']),
-          ]);
+          final galleryImageUrls = collectFirestoreImageUris(data);
+          final imageUrl = galleryImageUrls.isNotEmpty
+              ? galleryImageUrls.first
+              : '';
           final allTags = _collectAllTags(data);
           final rawTags = _readStringList(data['tags']);
           return _GalleryItemData(
@@ -1121,20 +1120,44 @@ class _HomeOwnerInspirationGalleryPageState
       }
     });
 
-    // Prefetch thumbnails for the first visible rows so they appear instantly.
+    // Prefetch thumbnails for the first visible rows (http, gs://, base64).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final ctx = context;
-      for (final item in (_isArchitectureGalleryRoute ? mapped : pool).take(12)) {
-        final url = item.imageUrl?.trim() ?? '';
-        if (url.startsWith('http')) {
-          unawaited(
-            precacheImage(CachedNetworkImageProvider(url), ctx)
-                .catchError((_) {}),
-          );
-        }
-      }
+      final uris = (_isArchitectureGalleryRoute ? mapped : pool)
+          .map((e) => e.imageUrl ?? '')
+          .where((u) => u.trim().isNotEmpty);
+      unawaited(
+        FirestoreImagePrecache.warmUris(context, uris, limit: 30),
+      );
     });
+  }
+
+  /// Fetches linked product extra-image data in the background, then updates
+  /// the gallery without blocking the initial render.
+  Future<Map<String, List<String>>> _fetchProductGalleryByIds(
+    Set<String> productIds,
+  ) async {
+    final result = <String, List<String>>{};
+    if (productIds.isEmpty) return result;
+
+    final ids = productIds.toList(growable: false);
+    const chunkSize = 10;
+    for (var i = 0; i < ids.length; i += chunkSize) {
+      final end = math.min(i + chunkSize, ids.length);
+      final chunk = ids.sublist(i, end);
+      try {
+        final snap = await FirebaseFirestore.instance
+            .collection('products')
+            .where(FieldPath.documentId, whereIn: chunk)
+            .get();
+        for (final doc in snap.docs) {
+          result[doc.id] = _productDocumentGalleryUris(doc.data());
+        }
+      } catch (_) {
+        /* ignore chunk */
+      }
+    }
+    return result;
   }
 
   /// Fetches linked product extra-image data in the background, then updates
@@ -1143,22 +1166,7 @@ class _HomeOwnerInspirationGalleryPageState
     List<_GalleryItemData> rawMapped,
     Set<String> linkedProductIds,
   ) async {
-    final productGalleryById = <String, List<String>>{};
-    await Future.wait(
-      linkedProductIds.map((pid) async {
-        try {
-          final snap = await FirebaseFirestore.instance
-              .collection('products')
-              .doc(pid)
-              .get();
-          final d = snap.data();
-          if (d == null) return;
-          productGalleryById[pid] = _productDocumentGalleryUris(d);
-        } catch (_) {
-          /* ignore */
-        }
-      }),
-    );
+    final productGalleryById = await _fetchProductGalleryByIds(linkedProductIds);
 
     if (!mounted) return;
 
@@ -1170,6 +1178,7 @@ class _HomeOwnerInspirationGalleryPageState
         ...item.galleryImageUrls,
         ...fromProduct,
       ]);
+      final heroUrl = merged.isNotEmpty ? merged.first : (item.imageUrl ?? '');
       return _GalleryItemData(
         id: item.id,
         title: item.title,
@@ -1181,7 +1190,7 @@ class _HomeOwnerInspirationGalleryPageState
         categoryId: item.categoryId,
         subCategory: item.subCategory,
         subCategoryId: item.subCategoryId,
-        imageUrl: item.imageUrl,
+        imageUrl: heroUrl,
         galleryImageUrls: merged,
         productId: item.productId,
       );
@@ -1689,7 +1698,7 @@ class _HomeOwnerInspirationGalleryPageState
           item.tag.toLowerCase().contains(query) ||
           item.allTags.any((t) => t.toLowerCase().contains(query));
       return matchesFilter && matchesSearch;
-    }).toList();
+    }).where((item) => (item.imageUrl ?? '').trim().isNotEmpty).toList();
 
     final leftColumn = <_GalleryItemData>[];
     final rightColumn = <_GalleryItemData>[];
@@ -1710,18 +1719,25 @@ class _HomeOwnerInspirationGalleryPageState
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final shellNavPad = data.homeOwnerShellNavOverlayHeight(context);
+        final scrollNavPad = HomeOwnerStackedNavLayout.scrollBottomOnly(
+          context,
+          data,
+        );
         return ListenableBuilder(
           listenable: DesignWishlist.instance.savedDesignsListenable,
           builder: (context, _) {
             return Stack(
               fit: StackFit.expand,
               children: [
-                Padding(
-                  padding: EdgeInsets.only(bottom: shellNavPad),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                      ColoredBox(
+                        color: const Color(0xFFF0F5F3),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
                       SizedBox(height: data.sy(59)),
                       Padding(
                         padding: EdgeInsets.symmetric(
@@ -1897,8 +1913,12 @@ class _HomeOwnerInspirationGalleryPageState
                         ),
                       ],
                       SizedBox(height: data.sy(6)),
+                          ],
+                        ),
+                      ),
                       Expanded(
-                        child: galleryShowsEmptyPlaceholder
+                        child: ClipRect(
+                          child: galleryShowsEmptyPlaceholder
                             ? Center(
                                 child: Padding(
                                   padding: EdgeInsets.symmetric(
@@ -1941,8 +1961,10 @@ class _HomeOwnerInspirationGalleryPageState
                               )
                             : SingleChildScrollView(
                                 physics: const ClampingScrollPhysics(),
-                                clipBehavior: Clip.none,
-                                padding: EdgeInsets.only(bottom: data.sy(8)),
+                                clipBehavior: Clip.hardEdge,
+                                padding: scrollNavPad.add(
+                                  EdgeInsets.only(bottom: data.sy(8)),
+                                ),
                                 child: Padding(
                                   padding: EdgeInsets.symmetric(
                                     horizontal: data.sx(8),
@@ -2189,10 +2211,10 @@ class _HomeOwnerInspirationGalleryPageState
                                   ),
                                 ),
                               ),
+                        ),
                       ),
                     ],
                   ),
-                ),
                 // Full-screen centered loading overlay
                 if (_loading)
                   Positioned.fill(

@@ -1,47 +1,13 @@
-import 'dart:convert';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
+import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
+import 'package:app/core/images/firestore_image_uri_resolver.dart';
+import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:firebase_storage/firebase_storage.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-/// True if [s] is a data-URI image (Firestore `imageCode` / embedded base64).
-bool isFirestoreDataImageUri(String s) {
-  final t = s.trim();
-  return t.startsWith('data:image/') && t.contains('base64,');
-}
-
-/// Prefer Firestore `imageCode`, then common URL fields (https or data URI).
-String? resolveFirestoreImageUri(Map<String, dynamic>? data) {
-  if (data == null) return null;
-  final code = (data['imageCode'] ?? '').toString().trim();
-  if (code.isNotEmpty) return code;
-  for (final key in [
-    'imageUrl',
-    'photoUrl',
-    'thumbnailUrl',
-    'url',
-    'image',
-    'src',
-    'previewUrl',
-  ]) {
-    final v = (data[key] ?? '').toString().trim();
-    if (v.isNotEmpty) return v;
-  }
-  return null;
-}
-
-/// Decode a data-URI to raw bytes. Top-level so it can run in a compute isolate.
-Uint8List? _decodeDataUriToBytes(String dataUri) {
-  final i = dataUri.indexOf('base64,');
-  if (i == -1) return null;
-  try {
-    return Uint8List.fromList(base64Decode(dataUri.substring(i + 7)));
-  } catch (_) {
-    return null;
-  }
-}
+export 'package:app/core/images/firestore_image_uris.dart';
 
 /// Physical pixel sizes for the image *decode* cache, capped to avoid huge bitmaps.
 (int? cacheWidth, int? cacheHeight) _decodeCachePixelDimensions(
@@ -132,13 +98,13 @@ class _GsUriImageState extends State<_GsUriImage> {
   }
 
   Future<void> _resolve() async {
-    try {
-      final ref = FirebaseStorage.instance.refFromURL(widget.gsUri);
-      final url = await ref.getDownloadURL();
-      if (mounted) setState(() => _httpsUrl = url);
-    } catch (_) {
-      if (mounted) setState(() => _failed = true);
+    final url = await FirestoreImageUriResolver.resolveGsUri(widget.gsUri);
+    if (!mounted) return;
+    if (url == null || url.isEmpty) {
+      setState(() => _failed = true);
+      return;
     }
+    setState(() => _httpsUrl = url);
   }
 
   @override
@@ -226,13 +192,12 @@ class _DataUriImageState extends State<_DataUriImage> {
 
   Future<void> _decode() async {
     try {
-      final bytes = await compute(_decodeDataUriToBytes, widget.uri);
-      if (mounted) {
-        if (bytes != null && bytes.isNotEmpty) {
-          setState(() => _bytes = bytes);
-        } else {
-          setState(() => _failed = true);
-        }
+      final bytes = await FirestoreDataUriBytesCache.bytesFor(widget.uri);
+      if (!mounted) return;
+      if (bytes != null && bytes.isNotEmpty) {
+        setState(() => _bytes = bytes);
+      } else {
+        setState(() => _failed = true);
       }
     } catch (_) {
       if (mounted) setState(() => _failed = true);

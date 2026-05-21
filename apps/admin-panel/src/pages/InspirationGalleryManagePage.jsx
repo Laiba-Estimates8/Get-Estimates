@@ -454,7 +454,7 @@ function GalleryEditDraggableThumbnails({
           <span className="pointer-events-none absolute left-1 top-1 z-10 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
             {i + 1}
           </span>
-          <img src={u} alt="" className="h-full w-full object-cover" draggable={false} />
+          <img src={u} alt="" className="h-full w-full object-cover" draggable={false} loading="lazy" decoding="async" />
           {showArchitectureLocks && i > 0 && typeof onToggleLayoutLock === "function" ? (
             <button
               type="button"

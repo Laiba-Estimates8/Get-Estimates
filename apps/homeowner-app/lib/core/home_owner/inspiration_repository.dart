@@ -1,24 +1,8 @@
-import 'package:app/core/home_owner/inspiration_gallery_active_query.dart';
+import 'dart:async' show unawaited;
 
-/// Prefer Firestore `imageCode`, then common URL fields (mirrors
-/// [resolveFirestoreImageUri] in presentation without a layer dependency).
-String? _resolveInspirationImageUri(Map<String, dynamic> data) {
-  final code = (data['imageCode'] ?? '').toString().trim();
-  if (code.isNotEmpty) return code;
-  for (final key in [
-    'imageUrl',
-    'photoUrl',
-    'thumbnailUrl',
-    'url',
-    'image',
-    'src',
-    'previewUrl',
-  ]) {
-    final v = (data[key] ?? '').toString().trim();
-    if (v.isNotEmpty) return v;
-  }
-  return null;
-}
+import 'package:app/core/home_owner/inspiration_gallery_active_query.dart';
+import 'package:app/core/images/firestore_image_precache.dart';
+import 'package:app/core/images/firestore_image_uris.dart';
 
 /// Homeowner-facing inspiration row for search and routing.
 class InspirationProduct {
@@ -107,7 +91,8 @@ class InspirationRepository {
       }
 
       final title = (data['title'] ?? '').toString().trim();
-      final imageUrl = _resolveInspirationImageUri(data) ?? '';
+      final galleryUris = collectFirestoreImageUris(data);
+      final imageUrl = galleryUris.isNotEmpty ? galleryUris.first : '';
       final category = (data['category'] ?? '').toString().trim();
       final subCategory = (data['subCategory'] ?? '').toString().trim();
       final categoryId = (data['categoryId'] ?? '').toString().trim();
@@ -136,5 +121,14 @@ class InspirationRepository {
       );
     }
     _all = out;
+    if (out.isNotEmpty) {
+      unawaited(
+        FirestoreImagePrecache.warmUris(
+          null,
+          out.map((p) => p.imageUrl),
+          limit: 20,
+        ),
+      );
+    }
   }
 }
