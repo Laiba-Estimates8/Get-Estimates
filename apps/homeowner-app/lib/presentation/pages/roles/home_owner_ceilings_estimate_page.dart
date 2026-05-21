@@ -929,6 +929,7 @@ class _HomeOwnerCeilingsEstimatePageState
         productId: widget.productId,
         inspirationDesignId: widget.inspirationDesignId,
         productDescription: widget.productDescription,
+        productTitle: title,
         previewImageAssets: imageUris,
         fallbackPreviewAsset:
             widget.previewImageAsset ?? _fallbackPreviewImageAsset,
@@ -966,6 +967,12 @@ class _HomeOwnerCeilingsEstimatePageState
               widget.ceilingRoomId!.trim().isNotEmpty)
             'ceilingRoomId': widget.ceilingRoomId!.trim(),
           if (_usedProductOrGalleryRate()) 'usedGalleryMaterialRate': true,
+          ...homeOwnerMarketplacePreviewPayloadFields(
+            homeOwnerCoalesceSummaryImageUris(
+              previewImageAssets: widget.previewImageAssets,
+              single: widget.previewImageAsset,
+            ),
+          ),
         },
       );
       SavedProjectsStore.instance.saveProject(

@@ -3,6 +3,11 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/material_pricing_service.dart';
 import 'package:app/data/services/window_estimate_material_pricing.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/presentation/widgets/summary/home_owner_full_screen_image_gallery.dart';
+import 'package:app/presentation/widgets/summary/home_owner_summary_image_tile.dart';
+import 'package:app/presentation/widgets/summary/home_owner_summary_image_uris.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -16,12 +21,16 @@ class HomeOwnerMarketplaceEstimatePriceCard extends StatelessWidget {
     required this.scope,
     required this.estimatePayload,
     required this.estimatedAmountByApp,
+    this.designId,
+    this.homeownerId,
   });
 
   final ResponsivePageData data;
   final String scope;
   final Map<String, dynamic> estimatePayload;
   final int estimatedAmountByApp;
+  final String? designId;
+  final String? homeownerId;
 
   static final _pkr = NumberFormat('#,##0.00');
 
@@ -37,7 +46,7 @@ class HomeOwnerMarketplaceEstimatePriceCard extends StatelessWidget {
         width: double.infinity,
         padding: EdgeInsets.fromLTRB(
           data.sx(21),
-          data.sy(28),
+          data.sy(10),
           data.sx(21),
           data.sy(28),
         ),
@@ -49,6 +58,13 @@ class HomeOwnerMarketplaceEstimatePriceCard extends StatelessWidget {
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            HomeOwnerMarketplaceProductImagesCollapsible(
+              data: data,
+              estimatePayload: estimatePayload,
+              designId: designId,
+              homeownerId: homeownerId,
+            ),
+            SizedBox(height: data.sy(8)),
             _estimatedPriceHeader(data),
             SizedBox(height: data.sy(12)),
             HomeOwnerMarketplaceWindowsBidCard(
@@ -65,7 +81,7 @@ class HomeOwnerMarketplaceEstimatePriceCard extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
         data.sx(21),
-        data.sy(28),
+        data.sy(10),
         data.sx(21),
         data.sy(28),
       ),
@@ -76,6 +92,13 @@ class HomeOwnerMarketplaceEstimatePriceCard extends StatelessWidget {
       ),
       child: Column(
         children: [
+          HomeOwnerMarketplaceProductImagesCollapsible(
+            data: data,
+            estimatePayload: estimatePayload,
+            designId: designId,
+            homeownerId: homeownerId,
+          ),
+          SizedBox(height: data.sy(8)),
           _estimatedPriceHeader(data),
           SizedBox(height: data.sy(12)),
           _buildDetailSection(),
@@ -226,6 +249,219 @@ class HomeOwnerMarketplaceEstimatePriceCard extends StatelessWidget {
       return _innerBox(data, [_priceRow(data, 'Details', 'See total below')]);
     }
     return _innerBox(data, [_priceRow(data, 'Type', flow)]);
+  }
+}
+
+/// Collapsible product preview above “Estimated Price” on Proposals & Bids.
+class HomeOwnerMarketplaceProductImagesCollapsible extends StatefulWidget {
+  const HomeOwnerMarketplaceProductImagesCollapsible({
+    super.key,
+    required this.data,
+    required this.estimatePayload,
+    this.designId,
+    this.homeownerId,
+  });
+
+  final ResponsivePageData data;
+  final Map<String, dynamic> estimatePayload;
+  final String? designId;
+  final String? homeownerId;
+
+  @override
+  State<HomeOwnerMarketplaceProductImagesCollapsible> createState() =>
+      _HomeOwnerMarketplaceProductImagesCollapsibleState();
+}
+
+class _HomeOwnerMarketplaceProductImagesCollapsibleState
+    extends State<HomeOwnerMarketplaceProductImagesCollapsible> {
+  static const _fallbackAsset = 'assets/images/frame_12.png';
+
+  bool _expanded = false;
+  List<String> _imageUris = const [];
+  bool _loadingFallback = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _imageUris = homeOwnerMarketplaceImageUrisFromPayload(widget.estimatePayload);
+    if (_imageUris.isEmpty) {
+      _loadImagesFromSavedEstimate();
+    }
+  }
+
+  @override
+  void didUpdateWidget(HomeOwnerMarketplaceProductImagesCollapsible oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final next = homeOwnerMarketplaceImageUrisFromPayload(widget.estimatePayload);
+    if (next.isNotEmpty) {
+      setState(() => _imageUris = next);
+      return;
+    }
+    if (_imageUris.isEmpty && !_loadingFallback) {
+      _loadImagesFromSavedEstimate();
+    }
+  }
+
+  Future<void> _loadImagesFromSavedEstimate() async {
+    final designId = widget.designId?.trim() ?? '';
+    if (designId.isEmpty || _loadingFallback) return;
+    final uid = widget.homeownerId?.trim().isNotEmpty == true
+        ? widget.homeownerId!.trim()
+        : FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return;
+
+    setState(() => _loadingFallback = true);
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('saved_estimates')
+          .doc('${uid}_$designId')
+          .get();
+      if (!mounted) return;
+      if (snap.exists) {
+        final data = snap.data() ?? {};
+        final uris = homeOwnerCoalesceSummaryImageUris(
+          previewImageAssets: data['previewImageAssets'] is List
+              ? List<dynamic>.from(data['previewImageAssets'] as List)
+              : null,
+          single: data['previewImageAsset']?.toString(),
+        );
+        if (uris.isNotEmpty) {
+          setState(() => _imageUris = uris);
+        }
+      }
+    } catch (_) {
+      // Best-effort; collapsible still works without images.
+    } finally {
+      if (mounted) setState(() => _loadingFallback = false);
+    }
+  }
+
+  void _openGallery(int index) {
+    final uris = _imageUris.isNotEmpty ? _imageUris : [_fallbackAsset];
+    HomeOwnerFullScreenImageGallery.open(
+      context,
+      images: uris,
+      initialIndex: index.clamp(0, uris.length - 1),
+      title: 'Design Images',
+      fallbackAsset: _fallbackAsset,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final data = widget.data;
+    final uris = _imageUris;
+    final imageHeight = data.sy(112).clamp(96.0, 128.0);
+    final radius = data.sr(12);
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: () => setState(() => _expanded = !_expanded),
+            borderRadius: BorderRadius.circular(data.sr(14)),
+            child: Padding(
+              padding: EdgeInsets.zero,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Text(
+                    'Design Images',
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.92),
+                      fontSize: data.sp(13).clamp(12.0, 13.0),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                  SizedBox(width: data.sx(4)),
+                  AnimatedRotation(
+                    turns: _expanded ? 0.5 : 0,
+                    duration: const Duration(milliseconds: 220),
+                    curve: Curves.easeInOut,
+                    child: Icon(
+                      Icons.keyboard_arrow_down_rounded,
+                      color: Colors.white.withValues(alpha: 0.95),
+                      size: data.sr(24),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        AnimatedSize(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeInOut,
+          alignment: Alignment.topCenter,
+          child: _expanded
+              ? Column(
+                  children: [
+                    SizedBox(height: data.sy(8)),
+                    if (_loadingFallback && uris.isEmpty)
+                      Padding(
+                        padding: EdgeInsets.symmetric(vertical: data.sy(20)),
+                        child: const Center(
+                          child: SizedBox(
+                            width: 28,
+                            height: 28,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2.5,
+                              color: Colors.white,
+                            ),
+                          ),
+                        ),
+                      )
+                    else if (uris.isEmpty)
+                      Padding(
+                        padding: EdgeInsets.symmetric(vertical: data.sy(12)),
+                        child: Text(
+                          'No design images for this listing.',
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: Colors.white.withValues(alpha: 0.75),
+                            fontSize: data.sp(12).clamp(11.0, 12.0),
+                          ),
+                        ),
+                      )
+                    else
+                      SizedBox(
+                        height: imageHeight,
+                        child: ListView.separated(
+                          scrollDirection: Axis.horizontal,
+                          itemCount: uris.length,
+                          separatorBuilder: (_, _) => SizedBox(width: data.sx(8)),
+                          itemBuilder: (context, index) {
+                            return Material(
+                              color: Colors.transparent,
+                              child: InkWell(
+                                onTap: () => _openGallery(index),
+                                borderRadius: BorderRadius.circular(radius),
+                                child: ClipRRect(
+                                  borderRadius: BorderRadius.circular(radius),
+                                  child: SizedBox(
+                                    width: imageHeight,
+                                    height: imageHeight,
+                                    child: HomeOwnerSummaryImageTile(
+                                      uri: uris[index],
+                                      fit: BoxFit.cover,
+                                      fallbackAsset: _fallbackAsset,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            );
+                          },
+                        ),
+                      ),
+                    SizedBox(height: data.sy(12)),
+                  ],
+                )
+              : const SizedBox.shrink(),
+        ),
+      ],
+    );
   }
 }
 

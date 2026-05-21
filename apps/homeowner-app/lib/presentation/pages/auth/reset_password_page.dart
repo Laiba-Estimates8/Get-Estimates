@@ -45,8 +45,11 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           top: cardTopMin,
           minHeight: 165.0,
         );
+        final keyboardLift = data.keyboardBottomInset > 0
+            ? (data.keyboardBottomInset * 0.55).clamp(0.0, data.sy(140))
+            : 0.0;
         final cardTop = data.fitTop(
-          preferredTop: data.sy(370),
+          preferredTop: data.sy(370) - keyboardLift,
           childHeight: cardHeight,
           minTop: cardTopMin,
         );
@@ -128,6 +131,21 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
               ),
             ),
             Positioned(
+              top: MediaQuery.viewPaddingOf(context).top +
+                  data.sy(54).clamp(44.0, 60.0),
+              left: data.sx(20),
+              child: IconButton(
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                onPressed: () => _goBack(context),
+                icon: Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: Colors.white,
+                  size: data.sr(22).clamp(18.0, 24.0),
+                ),
+              ),
+            ),
+            Positioned(
               top: cardTop,
               left: data.sx(29),
               child: Container(
@@ -202,6 +220,15 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
         );
       },
     );
+  }
+
+  void _goBack(BuildContext context) {
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+      return;
+    }
+    nav.pushReplacementNamed(AppRouter.loginSignupSixSignIn);
   }
 }
 

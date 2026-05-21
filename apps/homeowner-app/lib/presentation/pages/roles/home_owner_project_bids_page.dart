@@ -230,6 +230,8 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
         final scope = (d['scope'] ?? '').toString();
         final payload = bidProjectEstimatePayload(d);
         final amountPkr = bidProjectEstimatedAmountPkr(d);
+        final designId = (d['designId'] ?? '').toString();
+        final homeownerId = (d['homeownerId'] ?? uid).toString();
         final acceptedResponseId =
             (d['acceptedResponseId'] ?? '').toString().trim();
 
@@ -242,6 +244,8 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
               scope: scope,
               estimatePayload: payload,
               estimatedAmountByApp: amountPkr,
+              designId: designId,
+              homeownerId: homeownerId,
             ),
             SizedBox(height: data.sy(16)),
             StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(

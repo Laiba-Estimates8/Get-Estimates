@@ -1,3 +1,4 @@
+import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_estimate_pdf_builder.dart';
 import 'package:app/core/home_owner/home_owner_estimate_pdf_share.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
@@ -32,6 +33,8 @@ class HomeOwnerAluminumPanelsSummaryPage extends StatefulWidget {
     this.flowLabel = 'Aluminum Panels',
     this.lengthText = '0',
     this.heightText = '0',
+    this.viewingSavedEstimate = false,
+    this.savedEstimateFirestoreDocId,
   });
 
   static const _designWidth = 375.0;
@@ -45,6 +48,8 @@ class HomeOwnerAluminumPanelsSummaryPage extends StatefulWidget {
   final String flowLabel;
   final String lengthText;
   final String heightText;
+  final bool viewingSavedEstimate;
+  final String? savedEstimateFirestoreDocId;
 
   @override
   State<HomeOwnerAluminumPanelsSummaryPage> createState() =>
@@ -55,6 +60,12 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     extends State<HomeOwnerAluminumPanelsSummaryPage> {
   static const _fallbackPreviewImageAsset = 'assets/images/frame_12.png';
   static final _pkrNumberFormat = NumberFormat.decimalPattern();
+
+  static const _savedEditBg = Color(0xFFFFFFFF);
+  static const _savedEditBorder = Color(0xFFE0E0E0);
+  static const _savedEditFg = Color(0xFF000000);
+  static const _savedDeleteBg = Color(0xFFD81B43);
+  static const _savedDeleteFg = Color(0xFFFFFFFF);
 
   /// Matches aluminum panel details handle buttons / pricing index 0–3.
   static const _handleProfileLabels = [
@@ -564,6 +575,73 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   }
 
   Widget _buildBottomActions(ResponsivePageData data) {
+    if (widget.viewingSavedEstimate) {
+      final pillR = data.sr(18).clamp(16.0, 22.0);
+      final actionH = data.sy(50).clamp(46.0, 54.0);
+      return Column(
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: _savedEstimatePillButton(
+                  data,
+                  height: actionH,
+                  borderRadius: pillR,
+                  backgroundColor: _savedEditBg,
+                  border: Border.all(color: _savedEditBorder, width: 1),
+                  foregroundColor: _savedEditFg,
+                  icon: Icons.edit_outlined,
+                  label: 'Edit',
+                  onTap: _editSavedEstimate,
+                  fontSize: 12,
+                ),
+              ),
+              SizedBox(width: data.sx(6)),
+              Expanded(
+                child: _savedEstimatePillButton(
+                  data,
+                  height: actionH,
+                  borderRadius: pillR,
+                  backgroundColor: _savedDeleteBg,
+                  border: null,
+                  foregroundColor: _savedDeleteFg,
+                  icon: Icons.delete_outline,
+                  label: 'Delete',
+                  onTap: _confirmDeleteSavedEstimate,
+                  fontSize: 12,
+                ),
+              ),
+              SizedBox(width: data.sx(6)),
+              Expanded(
+                flex: 2,
+                child: _savedEstimatePillButton(
+                  data,
+                  height: actionH,
+                  borderRadius: pillR,
+                  backgroundColor: Colors.white,
+                  border: Border.all(color: const Color(0xFF4C8F70), width: 1),
+                  foregroundColor: const Color(0xFF4C8F70),
+                  icon: Icons.download_rounded,
+                  svgAsset: 'assets/images/material-symbols_download.svg',
+                  label: 'Download & Share',
+                  onTap: _downloadAndShare,
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: data.sy(12)),
+          HomeOwnerMarketplaceCtaButton(
+            data: data,
+            posted: _marketplacePosted,
+            onPost: _postInMarketplace,
+            borderRadius: pillR,
+            height: data.sy(50).clamp(46.0, 54.0),
+          ),
+        ],
+      );
+    }
+
     return Column(
       children: [
         Row(
@@ -595,6 +673,140 @@ class _HomeOwnerAluminumPanelsSummaryPageState
         ),
       ],
     );
+  }
+
+  Widget _savedEstimatePillButton(
+    ResponsivePageData data, {
+    required double height,
+    required double borderRadius,
+    required Color backgroundColor,
+    required Color foregroundColor,
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    BoxBorder? border,
+    String? svgAsset,
+    double fontSize = 14,
+  }) {
+    return SizedBox(
+      height: height,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: backgroundColor,
+          borderRadius: BorderRadius.circular(borderRadius),
+          border: border,
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(borderRadius),
+            onTap: onTap,
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: data.sx(6)),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  if (svgAsset != null)
+                    EmbeddedSvgPicture.asset(
+                      svgAsset,
+                      width: data.sr(16),
+                      height: data.sr(16),
+                    )
+                  else
+                    Icon(icon, color: foregroundColor, size: data.sr(16)),
+                  SizedBox(width: data.sx(4)),
+                  Flexible(
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: foregroundColor,
+                        fontSize: data.sp(fontSize).clamp(10.0, 14.0),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _editSavedEstimate() {
+    Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerAluminumPanelsDetails,
+      arguments: <String, dynamic>{
+        'panelCount': _panelCount,
+        'panelDrafts': _panelDrafts,
+        'length': _lengthText,
+        'height': _heightText,
+        'estimateName': widget.title,
+        'existingEstimateDesignId': widget.designId,
+        'prefillFolderIconId': _folderIconId,
+        if ((widget.previewImageAsset ?? '').trim().isNotEmpty)
+          'previewImageAsset': widget.previewImageAsset!.trim(),
+        if ((widget.previewImageUrl ?? '').trim().isNotEmpty)
+          'previewImageUrl': widget.previewImageUrl!.trim(),
+        if (widget.previewImageAssets != null)
+          'previewImageAssets': widget.previewImageAssets,
+      },
+    );
+  }
+
+  Future<void> _confirmDeleteSavedEstimate() async {
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete estimate?'),
+        content: const Text(
+          'This removes the estimate from My Estimates on this device and from the cloud if you are signed in.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (ok != true || !mounted) return;
+
+    final user = FirebaseAuth.instance.currentUser;
+    final docId = widget.savedEstimateFirestoreDocId?.trim();
+    try {
+      if (docId != null && docId.isNotEmpty) {
+        await FirebaseFirestore.instance
+            .collection('saved_estimates')
+            .doc(docId)
+            .delete();
+      } else if (user != null) {
+        await FirebaseFirestore.instance
+            .collection('saved_estimates')
+            .doc('${user.uid}_${widget.designId}')
+            .delete();
+      }
+    } catch (e) {
+      debugPrint('Delete saved estimate error: $e');
+      if (mounted) {
+        await AppMessagePopup.show(
+          context,
+          message: 'Could not remove cloud copy: $e',
+          isError: true,
+        );
+      }
+    }
+
+    SavedEstimatesStore.instance.deleteEstimateByDesignId(widget.designId);
+    if (mounted) Navigator.of(context).pop();
   }
 
   Widget _outlineActionButton(
@@ -808,6 +1020,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           selectionLabel: 'Aluminum',
           sectionTitle: 'Panel ${_selectedPanelIndex + 1}',
           inspirationDesignId: widget.designId,
+          productTitle: widget.title,
           previewImageUrl: widget.previewImageUrl,
           previewImageAssets: imageUris,
           fallbackPreviewAsset:
@@ -880,6 +1093,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
           'heightText': _heightText,
           'panelCount': _panelCount,
           'folderIconId': _folderIconId,
+          ...homeOwnerMarketplacePreviewPayloadFields(_summaryPreviewUris()),
         },
       );
       SavedProjectsStore.instance.saveProject(

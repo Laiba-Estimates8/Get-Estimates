@@ -14,10 +14,16 @@ The app prefers **silent verification** (APNs on iOS, Play Integrity on Android)
 ### Android — Play Integrity + SHA fingerprints
 
 1. **Project settings → Your apps → Android** (`app.getestimates.hw`)
-2. Add **SHA-1** and **SHA-256** for:
-   - Local **upload keystore** (from `key.properties`)
-   - **Google Play App Signing** certificate (Play Console → Setup → App signing)
-3. **App Check → Apps → Android**: register the app, start in **Monitoring**, then **Enforce** after OTP works on internal testing.
+2. Add **SHA-1** and **SHA-256** for **all** certs that can sign installs:
+   - **Upload keystore** — see `ANDROID_RELEASE_SIGNING.txt` at repo root
+   - **Play App Signing** — Play Console → **Setup → App signing** → **App signing key certificate** (required for internal/closed testing installs)
+   - **Debug keystore** (optional, for `flutter run` only)
+3. **Play Console → App integrity** → link your Firebase Google Cloud project (Play Integrity API).
+4. **App Check → Apps → Android**: register the app, start in **Monitoring**, then **Enforce** after OTP works on internal testing.
+
+#### Error: “invalid reCAPTCHA token” on Play internal testing
+
+Usually means Firebase does not recognize the **Play App Signing** certificate. Add that SHA-1/SHA-256, wait 5–10 minutes, retry OTP. Do not rely on upload-key SHAs alone for Play-installed builds.
 
 ### App Check (both platforms)
 
@@ -28,8 +34,8 @@ The app prefers **silent verification** (APNs on iOS, Play Integrity on Android)
 
 ### Release signing (Android)
 
-1. Create an upload keystore and `android/key.properties` (see comments in `android/app/build.gradle.kts`).
-2. Until `key.properties` exists, release builds use **debug signing** — not valid for Play Store upload.
+1. Upload keystore + `android/key.properties` (see `android/key.properties.example`).
+2. Credentials and upload-key SHAs: `ANDROID_RELEASE_SIGNING.txt` (repo root, gitignored).
 
 ## Verify before launch
 

@@ -18,6 +18,7 @@ class ResponsivePageData {
     required this.scaleY,
     required this.topOffset,
     required this.bottomOffset,
+    this.keyboardBottomInset = 0,
   });
 
   final double width;
@@ -26,6 +27,8 @@ class ResponsivePageData {
   final double scaleY;
   final double topOffset;
   final double bottomOffset;
+  /// Height of the software keyboard when open ([MediaQuery.viewInsets.bottom]).
+  final double keyboardBottomInset;
 
   double sx(double value) => value * scaleX;
   double sy(double value) => value * scaleY;
@@ -125,6 +128,7 @@ class ResponsivePageData {
       scaleY: scaleY,
       topOffset: viewPad.top,
       bottomOffset: bottomSafe,
+      keyboardBottomInset: MediaQuery.viewInsetsOf(context).bottom,
     );
   }
 }
@@ -139,10 +143,11 @@ class ResponsivePage extends StatelessWidget {
     this.decoration,
     this.statusBarBackgroundColor,
     this.statusBarForegroundColor,
-    /// When this page is already inside another [Scaffold] (e.g. [HomeOwnerMainShell]),
-    /// set false so keyboard/viewInsets are not applied twice — that shrinks the body and
-    /// can clip scroll content above the bottom nav.
-    this.resizeToAvoidBottomInset = true,
+    /// When false (default), the scaffold body stays full-screen so hero/gradient
+    /// backgrounds do not shift when the keyboard opens. Lift form cards with
+    /// [ResponsivePageData.keyboardBottomInset] instead. Set true only for chat
+    /// composers that need the scaffold to shrink (e.g. [HomeOwnerLiveChatPage]).
+    this.resizeToAvoidBottomInset = false,
   });
 
   final double designWidth;
@@ -227,6 +232,7 @@ class ResponsivePage extends StatelessWidget {
           scaleY: scaleY,
           topOffset: viewPad.top,
           bottomOffset: bottomSafe,
+          keyboardBottomInset: MediaQuery.viewInsetsOf(context).bottom,
         );
 
         final resolvedForeground = _resolveStatusBarForegroundColor(context);
@@ -253,21 +259,21 @@ class ResponsivePage extends StatelessWidget {
                 child: Stack(
                   fit: StackFit.expand,
                   children: [
+                    if (decoration != null || backgroundColor != null)
+                      Positioned.fill(
+                        child: Container(
+                          decoration: decoration,
+                          color: decoration == null
+                              ? (backgroundColor ??
+                                  Theme.of(context).scaffoldBackgroundColor)
+                              : null,
+                        ),
+                      ),
                     Positioned.fill(
-                      child: Container(
-                        decoration: decoration,
-                        color: decoration == null
-                            ? (backgroundColor ??
-                                Theme.of(context).scaffoldBackgroundColor)
-                            : null,
-                        child: Padding(
-                          padding: EdgeInsets.only(
-                            top: bodyTopPadding,
-                            bottom: 0,
-                          ),
-                          child: SizedBox.expand(
-                            child: builder(context, data),
-                          ),
+                      child: Padding(
+                        padding: EdgeInsets.only(top: bodyTopPadding),
+                        child: SizedBox.expand(
+                          child: builder(context, data),
                         ),
                       ),
                     ),

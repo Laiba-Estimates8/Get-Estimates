@@ -26,14 +26,8 @@ class _LoginSignupPageFiveOtpVerificationState
   static const _otpLength = 6;
   static const _initialResendSeconds = 60;
 
-  late final List<TextEditingController> _otpControllers = List.generate(
-    _otpLength,
-    (_) => TextEditingController(),
-  );
-  late final List<FocusNode> _otpFocusNodes = List.generate(
-    _otpLength,
-    (_) => FocusNode(),
-  );
+  final _otpController = TextEditingController();
+  final _otpFocusNode = FocusNode();
 
   int _secondsRemaining = _initialResendSeconds;
   Timer? _resendTimer;
@@ -67,6 +61,8 @@ class _LoginSignupPageFiveOtpVerificationState
       }
     }
     _startResendTimer();
+    _otpController.addListener(_onOtpTextChanged);
+    _otpFocusNode.addListener(_onOtpFocusChanged);
   }
 
   String _resolvedSignupFullName() {
@@ -77,12 +73,10 @@ class _LoginSignupPageFiveOtpVerificationState
   @override
   void dispose() {
     _resendTimer?.cancel();
-    for (final c in _otpControllers) {
-      c.dispose();
-    }
-    for (final n in _otpFocusNodes) {
-      n.dispose();
-    }
+    _otpController.removeListener(_onOtpTextChanged);
+    _otpFocusNode.removeListener(_onOtpFocusChanged);
+    _otpController.dispose();
+    _otpFocusNode.dispose();
     super.dispose();
   }
 
@@ -104,25 +98,35 @@ class _LoginSignupPageFiveOtpVerificationState
     });
   }
 
-  // ─── OTP input ──────────────────────────────────────────────────────────────
+  // ─── OTP input (single field — avoids keyboard reload between boxes) ────────
 
-  void _onOtpChanged(int index, String value) {
-    setState(() => _errorMessage = '');
-    if (value.isNotEmpty && index < _otpLength - 1) {
-      _otpFocusNodes[index + 1].requestFocus();
+  void _onOtpTextChanged() {
+    final raw = _otpController.text;
+    final digits = raw.replaceAll(RegExp(r'\D'), '');
+    if (digits != raw || digits.length > _otpLength) {
+      final limited = digits.length > _otpLength
+          ? digits.substring(0, _otpLength)
+          : digits;
+      _otpController.value = TextEditingValue(
+        text: limited,
+        selection: TextSelection.collapsed(offset: limited.length),
+      );
+      return;
     }
-    if (value.isEmpty && index > 0) {
-      _otpFocusNodes[index - 1].requestFocus();
+    if (_errorMessage.isNotEmpty) {
+      setState(() => _errorMessage = '');
     }
-    setState(() {});
+  }
+
+  void _onOtpFocusChanged() {
+    if (mounted) setState(() {});
   }
 
   void _clearOtp() {
-    for (final c in _otpControllers) {
-      c.clear();
+    _otpController.clear();
+    if (!_otpFocusNode.hasFocus) {
+      _otpFocusNode.requestFocus();
     }
-    _otpFocusNodes.first.requestFocus();
-    setState(() {});
   }
 
   /// Google/Apple signup: link phone to the existing user. Phone-only: sign in.
@@ -172,7 +176,7 @@ class _LoginSignupPageFiveOtpVerificationState
       return;
     }
 
-    final otp = _otpControllers.map((c) => c.text).join();
+    final otp = _otpController.text;
     if (otp.length != _otpLength) return;
 
     setState(() {
@@ -309,8 +313,6 @@ class _LoginSignupPageFiveOtpVerificationState
 
   @override
   Widget build(BuildContext context) {
-    final canConfirm =
-        _otpControllers.every((c) => c.text.isNotEmpty) && !_isLoading;
     final maskedPhone = _phoneNumber.length > 5
         ? '${_phoneNumber.substring(0, _phoneNumber.length - 4)}****'
         : _phoneNumber;
@@ -318,6 +320,7 @@ class _LoginSignupPageFiveOtpVerificationState
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
+      resizeToAvoidBottomInset: false,
       statusBarForegroundColor: Colors.white,
       decoration: const BoxDecoration(
         image: DecorationImage(
@@ -327,33 +330,34 @@ class _LoginSignupPageFiveOtpVerificationState
       ),
       builder: (context, data) {
         final bottomSafeInset = data.bottomOffset;
+        final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
         final otpBoxSize = data.sr(48).clamp(40.0, 54.0);
         final buttonHeight = data.sy(44).clamp(38.0, 44.0);
         const buttonBottomGap = 10.0;
         final contentTopInset = data.sy(34).clamp(24.0, 44.0);
-        final reservedBottomSpace =
-            buttonHeight + buttonBottomGap + bottomSafeInset + data.sy(28);
+        final confirmBottom = keyboardInset > 0
+            ? keyboardInset + buttonBottomGap
+            : bottomSafeInset + buttonBottomGap;
 
-        return GestureDetector(
-          onTap: () => FocusScope.of(context).unfocus(),
-          child: SizedBox.expand(
-            child: Stack(
-              children: [
-                SingleChildScrollView(
-                  physics: const ClampingScrollPhysics(),
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: data.height - data.topOffset - bottomSafeInset,
-                    ),
-                    child: Padding(
+        return ListenableBuilder(
+          listenable: _otpController,
+          builder: (context, _) {
+            final otp = _otpController.text;
+            final canConfirm = otp.length == _otpLength && !_isLoading;
+
+            return GestureDetector(
+              onTap: () => FocusScope.of(context).unfocus(),
+              child: SizedBox.expand(
+                child: Stack(
+                  children: [
+                    Padding(
                       padding: EdgeInsets.fromLTRB(
                         data.sx(16),
                         data.sy(12) + contentTopInset,
                         data.sx(16),
-                        reservedBottomSpace,
+                        0,
                       ),
                       child: Column(
-                        mainAxisSize: MainAxisSize.min,
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           // Close / back button
@@ -409,59 +413,109 @@ class _LoginSignupPageFiveOtpVerificationState
                           ),
                           SizedBox(height: data.sy(24)),
 
-                          // OTP boxes
-                          Row(
-                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                            children: List.generate(_otpLength, (index) {
-                              final filled =
-                                  _otpControllers[index].text.isNotEmpty;
-                              final hasError = _errorMessage.isNotEmpty;
-                              return SizedBox(
-                                width: otpBoxSize,
-                                height: otpBoxSize,
-                                child: Container(
-                                  decoration: BoxDecoration(
-                                    color: Colors.white.withValues(alpha: 0.1),
-                                    borderRadius: BorderRadius.circular(
-                                      data.sr(8),
-                                    ),
-                                    border: Border.all(
-                                      color: hasError
-                                          ? const Color(0xFFFF6B6B)
-                                          : filled
-                                          ? const Color(0xFFCFD6D2)
-                                          : const Color(0xFFE5E8EC),
-                                      width: hasError ? 1.5 : 1.0,
+                          // OTP boxes (visual) + single hidden field (one keyboard session)
+                          GestureDetector(
+                            onTap: () => _otpFocusNode.requestFocus(),
+                            behavior: HitTestBehavior.opaque,
+                            child: SizedBox(
+                              height: otpBoxSize,
+                              child: Stack(
+                                alignment: Alignment.center,
+                                children: [
+                                  Row(
+                                    mainAxisAlignment:
+                                        MainAxisAlignment.spaceBetween,
+                                    children: List.generate(_otpLength, (index) {
+                                      final char = index < otp.length
+                                          ? otp[index]
+                                          : '';
+                                      final filled = char.isNotEmpty;
+                                      final hasError = _errorMessage.isNotEmpty;
+                                      final showCaret =
+                                          _otpFocusNode.hasFocus &&
+                                          index == otp.length;
+                                      return SizedBox(
+                                        width: otpBoxSize,
+                                        height: otpBoxSize,
+                                        child: Container(
+                                          decoration: BoxDecoration(
+                                            color: Colors.white.withValues(
+                                              alpha: 0.1,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              data.sr(8),
+                                            ),
+                                            border: Border.all(
+                                              color: hasError
+                                                  ? const Color(0xFFFF6B6B)
+                                                  : filled
+                                                  ? const Color(0xFFCFD6D2)
+                                                  : const Color(0xFFE5E8EC),
+                                              width: hasError ? 1.5 : 1.0,
+                                            ),
+                                          ),
+                                          alignment: Alignment.center,
+                                          child: char.isNotEmpty
+                                              ? Text(
+                                                  char,
+                                                  style: TextStyle(
+                                                    color: const Color(
+                                                      0xFF3D444F,
+                                                    ),
+                                                    fontWeight: FontWeight.w600,
+                                                    fontSize: data
+                                                        .sp(20)
+                                                        .clamp(16.0, 20.0),
+                                                  ),
+                                                )
+                                              : showCaret
+                                              ? Container(
+                                                  width: 2,
+                                                  height: data
+                                                      .sy(22)
+                                                      .clamp(18.0, 22.0),
+                                                  color: const Color(
+                                                    0xFF4C8F70,
+                                                  ),
+                                                )
+                                              : const SizedBox.shrink(),
+                                        ),
+                                      );
+                                    }),
+                                  ),
+                                  Positioned.fill(
+                                    child: TextField(
+                                      controller: _otpController,
+                                      focusNode: _otpFocusNode,
+                                      keyboardType: TextInputType.number,
+                                      textInputAction: TextInputAction.done,
+                                      autofillHints: const [
+                                        AutofillHints.oneTimeCode,
+                                      ],
+                                      inputFormatters: [
+                                        FilteringTextInputFormatter.digitsOnly,
+                                        LengthLimitingTextInputFormatter(
+                                          _otpLength,
+                                        ),
+                                      ],
+                                      style: const TextStyle(
+                                        color: Colors.transparent,
+                                        fontSize: 1,
+                                        height: 0.01,
+                                      ),
+                                      cursorColor: Colors.transparent,
+                                      showCursor: false,
+                                      decoration: const InputDecoration(
+                                        border: InputBorder.none,
+                                        counterText: '',
+                                        isCollapsed: true,
+                                        contentPadding: EdgeInsets.zero,
+                                      ),
                                     ),
                                   ),
-                                  alignment: Alignment.center,
-                                  child: TextField(
-                                    controller: _otpControllers[index],
-                                    focusNode: _otpFocusNodes[index],
-                                    keyboardType: TextInputType.number,
-                                    textAlign: TextAlign.center,
-                                    textInputAction: index == _otpLength - 1
-                                        ? TextInputAction.done
-                                        : TextInputAction.next,
-                                    inputFormatters: [
-                                      FilteringTextInputFormatter.digitsOnly,
-                                      LengthLimitingTextInputFormatter(1),
-                                    ],
-                                    onChanged: (value) =>
-                                        _onOtpChanged(index, value),
-                                    style: TextStyle(
-                                      color: const Color(0xFF3D444F),
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: data.sp(20).clamp(16.0, 20.0),
-                                    ),
-                                    decoration: const InputDecoration(
-                                      isCollapsed: true,
-                                      border: InputBorder.none,
-                                    ),
-                                  ),
-                                ),
-                              );
-                            }),
+                                ],
+                              ),
+                            ),
                           ),
 
                           SizedBox(height: data.sy(10).clamp(8.0, 12.0)),
@@ -515,61 +569,60 @@ class _LoginSignupPageFiveOtpVerificationState
                         ],
                       ),
                     ),
-                  ),
-                ),
 
-                // Confirm button
-                Positioned(
-                  left: data.sx(16),
-                  right: data.sx(16),
-                  bottom: 0,
-                  child: Padding(
-                    padding: EdgeInsets.only(bottom: buttonBottomGap),
-                    child: SizedBox(
-                      width: double.infinity,
-                      height: buttonHeight,
-                      child: DecoratedBox(
-                        decoration: BoxDecoration(
-                          color: canConfirm
-                              ? Colors.white
-                              : Colors.white.withValues(alpha: 0.5),
-                          borderRadius: BorderRadius.circular(data.sr(8)),
-                        ),
-                        child: Material(
-                          color: Colors.transparent,
-                          child: InkWell(
+                    // Confirm button — floats above keyboard; background stays fixed
+                    Positioned(
+                      left: data.sx(16),
+                      right: data.sx(16),
+                      bottom: confirmBottom,
+                      child: SizedBox(
+                        width: double.infinity,
+                        height: buttonHeight,
+                        child: DecoratedBox(
+                          decoration: BoxDecoration(
+                            color: canConfirm
+                                ? Colors.white
+                                : Colors.white.withValues(alpha: 0.5),
                             borderRadius: BorderRadius.circular(data.sr(8)),
-                            onTap: canConfirm ? _verifyOtp : null,
-                            child: Center(
-                              child: _isLoading
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        color: Color(0xFF4C8F70),
-                                        strokeWidth: 2.5,
+                          ),
+                          child: Material(
+                            color: Colors.transparent,
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(data.sr(8)),
+                              onTap: canConfirm ? _verifyOtp : null,
+                              child: Center(
+                                child: _isLoading
+                                    ? const SizedBox(
+                                        width: 22,
+                                        height: 22,
+                                        child: CircularProgressIndicator(
+                                          color: Color(0xFF4C8F70),
+                                          strokeWidth: 2.5,
+                                        ),
+                                      )
+                                    : Text(
+                                        'Confirm',
+                                        style: TextStyle(
+                                          color: canConfirm
+                                              ? const Color(0xFF1F242C)
+                                              : const Color(0xFF8A9199),
+                                          fontWeight: FontWeight.w600,
+                                          fontSize: data
+                                              .sp(14)
+                                              .clamp(12.0, 14.0),
+                                        ),
                                       ),
-                                    )
-                                  : Text(
-                                      'Confirm',
-                                      style: TextStyle(
-                                        color: canConfirm
-                                            ? const Color(0xFF1F242C)
-                                            : const Color(0xFF8A9199),
-                                        fontWeight: FontWeight.w600,
-                                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                                      ),
-                                    ),
+                              ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
+                  ],
                 ),
-              ],
-            ),
-          ),
+              ),
+            );
+          },
         );
       },
     );

@@ -496,7 +496,7 @@ class _SignInInputField extends StatelessWidget {
   Widget build(BuildContext context) {
     return SizedBox(
       width: data.sx(311),
-      height: data.sy(63).clamp(56.0, 63.0),
+      height: data.sy(63).clamp(56.0, 72.0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [

@@ -33,58 +33,111 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
   /// False for Google/Apple-only accounts until they link email/password.
   late bool _hasPasswordProvider;
   bool _saving = false;
+  bool _loadingProfile = true;
+
+  static String _nameFromSources(
+    User? user,
+    Map<String, dynamic>? firestore,
+  ) {
+    if (firestore != null) {
+      for (final key in ['fullName', 'name', 'firstName']) {
+        final v = firestore[key]?.toString().trim() ?? '';
+        if (v.isNotEmpty) return v;
+      }
+    }
+    return user?.displayName?.trim() ?? '';
+  }
+
+  static String _phoneFromSources(
+    User? user,
+    Map<String, dynamic>? firestore,
+  ) {
+    if (firestore != null) {
+      for (final key in ['phoneNumber', 'phone']) {
+        final v = firestore[key]?.toString().trim() ?? '';
+        if (v.isNotEmpty) return v;
+      }
+    }
+    return user?.phoneNumber?.trim() ?? '';
+  }
+
+  void _applyProfileFields({
+    required User user,
+    Map<String, dynamic>? firestore,
+  }) {
+    final name = _nameFromSources(user, firestore);
+    final phone = _phoneFromSources(user, firestore);
+    if (_nameController.text != name) {
+      _nameController.text = name;
+    }
+    if (_phoneController.text != phone) {
+      _phoneController.text = phone;
+    }
+    _hasPasswordProvider =
+        user.providerData.any((p) => p.providerId == 'password');
+  }
 
   @override
   void initState() {
     super.initState();
-    _nameController = TextEditingController();
-    _phoneController = TextEditingController();
+    final user = FirebaseAuth.instance.currentUser;
+    _hasPasswordProvider =
+        user?.providerData.any((p) => p.providerId == 'password') ?? true;
+
+    final initialName = _nameFromSources(user, null);
+    final initialPhone = _phoneFromSources(user, null);
+    _nameController = TextEditingController(text: initialName);
+    _phoneController = TextEditingController(text: initialPhone);
     _currentPasswordController = TextEditingController();
     _newPasswordController = TextEditingController();
     _retypePasswordController = TextEditingController();
 
-    final u = FirebaseAuth.instance.currentUser;
-    _hasPasswordProvider =
-        u?.providerData.any((p) => p.providerId == 'password') ?? true;
+    _loadingProfile =
+        user != null && initialName.isEmpty && initialPhone.isEmpty;
 
     _loadUserData();
   }
 
   Future<void> _loadUserData() async {
     final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      try {
-        await user.reload();
-      } catch (_) {}
-      final refreshed = FirebaseAuth.instance.currentUser ?? user;
+    if (user == null) {
+      if (mounted) setState(() => _loadingProfile = false);
+      return;
+    }
 
-      String name = refreshed.displayName ?? '';
-      String phone = refreshed.phoneNumber ?? '';
-
-      try {
-        final doc = await FirebaseFirestore.instance
-            .collection('users')
-            .doc(refreshed.uid)
-            .get();
-        if (doc.exists) {
-          final data = doc.data();
-          if (data != null) {
-            name = data['fullName'] ?? data['name'] ?? data['firstName'] ?? name;
-            phone = data['phoneNumber'] ?? data['phone'] ?? phone;
-          }
+    try {
+      final cached = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(user.uid)
+          .get(const GetOptions(source: Source.cache));
+      if (cached.exists) {
+        _applyProfileFields(user: user, firestore: cached.data());
+        if (mounted) {
+          setState(() => _loadingProfile = false);
         }
-      } catch (e) {
-        // ignore
       }
+    } catch (_) {}
 
-      if (mounted) {
-        setState(() {
-          _nameController.text = name;
-          _phoneController.text = phone;
-          _hasPasswordProvider = refreshed.providerData
-              .any((p) => p.providerId == 'password');
-        });
-      }
+    try {
+      await user.reload();
+    } catch (_) {}
+    final refreshed = FirebaseAuth.instance.currentUser ?? user;
+
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(refreshed.uid)
+          .get(const GetOptions(source: Source.server));
+      _applyProfileFields(
+        user: refreshed,
+        firestore: doc.exists ? doc.data() : null,
+      );
+    } catch (_) {
+      _applyProfileFields(user: refreshed, firestore: null);
+    }
+
+    if (mounted) {
+      setState(() => _loadingProfile = false);
     }
   }
 
@@ -265,7 +318,8 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
         ),
       ),
       builder: (context, data) {
-        final isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
+        final keyboardInset = data.keyboardBottomInset;
+        final isKeyboardOpen = keyboardInset > 0;
         return Stack(
           children: [
             Positioned(
@@ -293,7 +347,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                 data.sy(59),
                 data.sx(16),
                 isKeyboardOpen
-                    ? data.sy(24)
+                    ? keyboardInset + data.sy(24)
                     : data.homeOwnerShellNavOverlayHeight(context) + data.sy(88),
               ),
               child: Column(
@@ -316,7 +370,19 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                           color: Color.fromRGBO(255, 255, 255, 0.85),
                           borderRadius: BorderRadius.circular(data.sr(25)),
                         ),
-                        child: Column(
+                        child: _loadingProfile
+                            ? Padding(
+                                padding: EdgeInsets.symmetric(
+                                  vertical: data.sy(48),
+                                ),
+                                child: const Center(
+                                  child: CircularProgressIndicator(
+                                    color: Color(0xFF4C8F70),
+                                    strokeWidth: 2.5,
+                                  ),
+                                ),
+                              )
+                            : Column(
                           children: [
                             _editableField(
                               data: data,
@@ -423,14 +489,24 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                               ),
                             ),
                             child: Center(
-                              child: Text(
-                                _initials,
-                                style: TextStyle(
-                                  color: const Color(0xFF7A8391),
-                                  fontSize: data.sp(48).clamp(38.0, 48.0),
-                                  fontWeight: FontWeight.w400,
-                                ),
-                              ),
+                              child: _loadingProfile
+                                  ? SizedBox(
+                                      width: data.sr(32),
+                                      height: data.sr(32),
+                                      child: const CircularProgressIndicator(
+                                        color: Color(0xFF4C8F70),
+                                        strokeWidth: 2.5,
+                                      ),
+                                    )
+                                  : Text(
+                                      _initials,
+                                      style: TextStyle(
+                                        color: const Color(0xFF7A8391),
+                                        fontSize:
+                                            data.sp(48).clamp(38.0, 48.0),
+                                        fontWeight: FontWeight.w400,
+                                      ),
+                                    ),
                             ),
                           ),
                         ),

@@ -6,8 +6,36 @@
 import * as admin from "firebase-admin";
 import {logger} from "firebase-functions";
 import {onDocumentCreated} from "firebase-functions/v2/firestore";
+import {onRequest} from "firebase-functions/v2/https";
 
 admin.initializeApp();
+
+import {enrichBidProjectTaxonomyOnWrite, backfillAllBidProjectTaxonomy} from "./bid_project_taxonomy_enrich";
+
+export {enrichBidProjectTaxonomyOnWrite};
+
+/** Backfill bid_projects taxonomy (Admin SDK). Invoke with gcloud identity token. */
+export const backfillBidProjectTaxonomyRun = onRequest(
+  {invoker: "private", cors: false},
+  async (req, res) => {
+    if (req.method !== "POST") {
+      res.status(405).json({error: "POST only"});
+      return;
+    }
+    const dryRun =
+      req.body?.dryRun === true ||
+      req.query.dryRun === "1" ||
+      req.query.dryRun === "true";
+    try {
+      const result = await backfillAllBidProjectTaxonomy(dryRun);
+      logger.info("backfillBidProjectTaxonomy", {dryRun, ...result});
+      res.status(200).json(result);
+    } catch (err) {
+      logger.error("backfillBidProjectTaxonomy failed", err);
+      res.status(500).json({error: String(err)});
+    }
+  },
+);
 
 const db = admin.firestore();
 const messaging = admin.messaging();

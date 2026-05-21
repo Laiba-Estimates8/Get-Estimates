@@ -920,6 +920,7 @@ class _HomeOwnerMainGateEstimatePageState
         productId: widget.productId,
         inspirationDesignId: widget.inspirationDesignId,
         productDescription: widget.productDescription,
+        productTitle: title,
         previewImageAssets: imageUris,
         fallbackPreviewAsset:
             widget.previewImageAsset ?? _fallbackPreviewImageAsset,
@@ -955,6 +956,12 @@ class _HomeOwnerMainGateEstimatePageState
           'pillarOption': widget.pillarOption,
           'folderIconId': widget.folderIconId,
           if (_usedProductOrGalleryRate()) 'usedGalleryMaterialRate': true,
+          ...homeOwnerMarketplacePreviewPayloadFields(
+            homeOwnerCoalesceSummaryImageUris(
+              previewImageAssets: widget.previewImageAssets,
+              single: widget.previewImageAsset,
+            ),
+          ),
         },
       );
       SavedProjectsStore.instance.saveProject(

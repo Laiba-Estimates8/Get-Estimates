@@ -10,6 +10,9 @@
     "deploy": "firebase deploy --only functions",
     "migrate-railings-grills": "node tools/migrate-railings-grills-firestore.js",
     "migrate-railings-grills-dry-run": "node tools/migrate-railings-grills-firestore.js --dry-run",
+    "migrate-bid-taxonomy": "npm run build && node tools/migrate-bid-project-taxonomy.js --remote",
+    "migrate-bid-taxonomy-dry-run": "npm run build && node tools/migrate-bid-project-taxonomy.js --dry-run --remote",
+    "migrate-bid-taxonomy-delete-legacy-callable": "firebase functions:delete backfillBidProjectTaxonomy --region us-central1 --force",
     "office-delete-users-dry-run": "node tools/delete-office-suite-users.js --dry-run",
     "office-delete-users-execute": "node tools/delete-office-suite-users.js --execute"
   },

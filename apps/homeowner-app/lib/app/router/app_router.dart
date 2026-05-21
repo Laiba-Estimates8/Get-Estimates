@@ -269,6 +269,12 @@ class AppRouter {
             flowLabel: RouteArgs.string(args, 'flowLabel') ?? 'Aluminum Panels',
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',
+            viewingSavedEstimate:
+                RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
+            savedEstimateFirestoreDocId: RouteArgs.string(
+              args,
+              'savedEstimateFirestoreDocId',
+            ),
           ),
           settings: settings,
         );
@@ -326,6 +332,12 @@ class AppRouter {
             estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
             estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
             folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
+            viewingSavedEstimate:
+                RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
+            savedEstimateFirestoreDocId: RouteArgs.string(
+              args,
+              'savedEstimateFirestoreDocId',
+            ),
           ),
           settings: settings,
         );
@@ -448,6 +460,12 @@ class AppRouter {
             initialSelectedWindowIndex: RouteArgs.intValue(
               args,
               'selectedWindowIndex',
+            ),
+            viewingSavedEstimate:
+                RouteArgs.boolValue(args, 'viewingSavedEstimate') ?? false,
+            savedEstimateFirestoreDocId: RouteArgs.string(
+              args,
+              'savedEstimateFirestoreDocId',
             ),
           ),
           settings: settings,

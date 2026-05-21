@@ -3502,7 +3502,7 @@ class _EstimateListTile extends StatelessWidget {
       final d = document.data();
       Navigator.of(context).pushNamed(
         savedEstimateDetailRoute(d),
-        arguments: savedEstimateDetailArguments(d),
+        arguments: savedEstimateOpenArguments(d, firestoreDocId: document.id),
       );
     });
     return Container(

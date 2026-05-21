@@ -82,6 +82,52 @@ service cloud.firestore {
         userRole() in ['superadmin', 'operationsmanager', 'admin', 'cx'];
     }
 
+    function isFabricatorAppUser() {
+      return userRole() == 'fabricator';
+    }
+
+    function isFabricatorTradeType(value) {
+      return value is string &&
+        value in ['iron_steel', 'aluminum_upvc', 'ceilings'];
+    }
+
+    function tradeTypeFromLegacyCategoryId(categoryId) {
+      return categoryId == 'safety_grills' ||
+        categoryId == 'doors_gate' ||
+        categoryId == 'railings_grills' ? 'iron_steel' :
+        categoryId == 'windows' ||
+        categoryId == 'wardrobe_panels' ? 'aluminum_upvc' :
+        categoryId == 'ceilings' ? 'ceilings' : '';
+    }
+
+    /// Three trades on `users/{uid}.fabricatorType` (or legacy `categoryId`).
+    function fabricatorTradeTypeFromUser() {
+      let ft = userDoc().data.fabricatorType;
+      return isFabricatorTradeType(ft) ? ft :
+        tradeTypeFromLegacyCategoryId(
+          userDoc().data.categoryId is string ? userDoc().data.categoryId : ''
+        );
+    }
+
+    function fabricatorTradeTypeFromProject(project) {
+      let ft = project.fabricatorType;
+      return isFabricatorTradeType(ft) ? ft :
+        tradeTypeFromLegacyCategoryId(
+          project.categoryId is string ? project.categoryId : ''
+        );
+    }
+
+    function fabricatorCanAccessBidTaxonomy(project) {
+      return fabricatorTradeTypeFromUser() != '' &&
+        fabricatorTradeTypeFromUser() == fabricatorTradeTypeFromProject(project);
+    }
+
+    function canReadBidProject(project) {
+      return isAdminOrSupport() ||
+        project.homeownerId == request.auth.uid ||
+        (isFabricatorAppUser() && fabricatorCanAccessBidTaxonomy(project));
+    }
+
     // User profiles
     match /users/{uid} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
@@ -128,17 +174,53 @@ service cloud.firestore {
 
     // Bid Eye live projects + responses.
     match /bid_projects/{projectId} {
-      // Homeowners post projects; fabricators read + bid; admins/support moderate.
-      allow read: if isSignedIn();
-      allow create: if isSignedIn();
+      // Homeowners post projects; fabricators read listings matching their category/sub-category.
+      allow read: if isSignedIn() && canReadBidProject(resource.data);
+      allow create: if isSignedIn() &&
+        !request.resource.data.keys().hasAny([
+          'fabricatorType',
+          'fabricatorTypeLabel',
+          'categoryId',
+          'subCategoryId',
+          'categoryLabel',
+          'subCategoryLabel',
+          'taxonomySource',
+          'taxonomyUpdatedAt'
+        ]);
       allow update, delete: if isSignedIn() && (
         isAdminOrSupport() ||
-        resource.data.homeownerId == request.auth.uid
+        (
+          resource.data.homeownerId == request.auth.uid &&
+          !request.resource.data.diff(resource.data).changedKeys().hasAny([
+            'fabricatorType',
+            'fabricatorTypeLabel',
+            'categoryId',
+            'subCategoryId',
+            'categoryLabel',
+            'subCategoryLabel',
+            'taxonomySource',
+            'taxonomyUpdatedAt'
+          ])
+        )
       );
 
       match /responses/{responseId} {
-        allow read: if isSignedIn();
-        allow create: if isSignedIn();
+        allow read: if isSignedIn() && (
+          isAdminOrSupport() ||
+          get(/databases/$(database)/documents/bid_projects/$(projectId)).data.homeownerId == request.auth.uid ||
+          resource.data.vendorId == request.auth.uid ||
+          (
+            isFabricatorAppUser() &&
+            fabricatorCanAccessBidTaxonomy(
+              get(/databases/$(database)/documents/bid_projects/$(projectId)).data
+            )
+          )
+        );
+        allow create: if isSignedIn() &&
+          request.resource.data.vendorId == request.auth.uid &&
+          fabricatorCanAccessBidTaxonomy(
+            get(/databases/$(database)/documents/bid_projects/$(projectId)).data
+          );
         allow update, delete: if isSignedIn() && (
           isAdminOrSupport() ||
           resource.data.vendorId == request.auth.uid

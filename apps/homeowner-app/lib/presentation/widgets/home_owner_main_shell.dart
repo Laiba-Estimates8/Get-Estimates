@@ -123,7 +123,8 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
         // Align with [ResponsivePage] so the tab’s body (and any bottom padding)
         // can paint behind [HomeOwnerBottomNav] the same as stacked shell routes.
         extendBody: true,
-        resizeToAvoidBottomInset: true,
+        // Keep tab heroes/gradients fixed; tab pages handle keyboard via viewInsets.
+        resizeToAvoidBottomInset: false,
         body: LayoutBuilder(
           builder: (context, constraints) {
             final data = ResponsivePageData.fromConstraints(

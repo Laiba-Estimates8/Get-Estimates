@@ -1,14 +1,16 @@
-import 'dart:convert';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:app/core/auth/synthetic_auth_email.dart';
+import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
+import 'package:app/core/images/firestore_image_uri_resolver.dart';
 import 'package:app/data/services/material_pricing_service.dart';
 import 'package:app/data/services/window_estimate_material_pricing.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/services.dart' show rootBundle;
+import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart';
 import 'package:pdf/pdf.dart';
@@ -21,13 +23,20 @@ final class HomeOwnerEstimatePdfBuilder {
   HomeOwnerEstimatePdfBuilder._();
 
   static const _logoAsset = 'assets/images/home_owner_logo.png';
+  static const _watermarkAsset = 'assets/images/home_owner_pdf_watermark.png';
+  /// 90% transparent watermark (10% visible).
+  static const double _watermarkOpacity = 0.1;
   static const _borderColor = PdfColor.fromInt(0xFF4C8F70);
   static const _footerAddress = 'Plot#124, Block L, Johar Town, Lahore';
   static const _maxGridImages = 6;
+  static const _maxGridImagesSinglePage = 4;
+  static const _pdfImageMaxSide = 520;
+  static const _pdfResizeMinBytes = 96 * 1024;
   static const _gridColumns = 3;
   static const _gridRows = 2;
   static const _pageMargin = 36.0;
   static const _imageRowGap = 8.0;
+  static const _cornerRadius = 8.0;
   static final _pkrFormat = NumberFormat('#,##0.00', 'en_PK');
 
   static Future<Uint8List> build({
@@ -39,8 +48,14 @@ final class HomeOwnerEstimatePdfBuilder {
     List<String>? routePreviewImageAssets,
     List<List<String>>? perWindowImageUriHints,
   }) async {
-    final header = await _loadUserHeader();
-    final logoBytes = await _loadAssetBytes(_logoAsset);
+    final loaded = await Future.wait<Object?>([
+      _loadUserHeader(),
+      _loadAssetBytes(_logoAsset),
+      _loadAssetBytes(_watermarkAsset),
+    ]);
+    final header = loaded[0] as ({String fullName, String contact});
+    final logoBytes = loaded[1] as Uint8List?;
+    final watermarkBytes = loaded[2] as Uint8List?;
     final dateLabel = DateFormat('dd MMM yyyy').format(DateTime.now());
     final flowTitle = _flowEstimateTitle(materialType);
     final selectionLabel = _selectedCompanyOrOriginLabel(
@@ -111,7 +126,215 @@ final class HomeOwnerEstimatePdfBuilder {
           pageFormat: PdfPageFormat.a4,
           margin: const pw.EdgeInsets.all(36),
           build: (context) {
-            return pw.Column(
+            return _pageWithWatermark(
+              watermarkBytes: watermarkBytes,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeader(
+                    logoBytes: logoBytes,
+                    dateLabel: dateLabel,
+                    fullName: header.fullName,
+                    contact: header.contact,
+                  ),
+                  pw.SizedBox(height: 14),
+                  pw.Text(
+                    flowTitle,
+                    style: pw.TextStyle(
+                      fontSize: 16,
+                      fontWeight: pw.FontWeight.bold,
+                      color: _borderColor,
+                    ),
+                  ),
+                  if (estimateTitle.trim().isNotEmpty) ...[
+                    pw.SizedBox(height: 4),
+                    pw.Text(
+                      estimateTitle.trim(),
+                      style: const pw.TextStyle(
+                        fontSize: 11,
+                        color: PdfColors.grey700,
+                      ),
+                    ),
+                  ],
+                  pw.SizedBox(height: 10),
+                  _buildPricingBox(
+                    selectionFieldLabel:
+                        materialType.trim().toLowerCase() == 'upvc'
+                            ? 'Material Origin'
+                            : 'Company',
+                    selectionLabel: selectionLabel,
+                    amountPkr: windowAmountPkr,
+                    amountCaption: count > 1
+                        ? 'Estimated Amount (this window)'
+                        : 'Estimated Amount',
+                  ),
+                  pw.SizedBox(height: 10),
+                  pw.Text(
+                    windowTitle,
+                    style: pw.TextStyle(
+                      fontSize: 16,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  pw.SizedBox(height: 8),
+                  _buildSpecsTable(specRows),
+                  pw.SizedBox(height: 10),
+                  _buildImageGrid(imageBytes),
+                  pw.SizedBox(height: 14),
+                  _buildDetailsSection(
+                    title: product.title,
+                    description: product.description,
+                  ),
+                  pw.Spacer(),
+                  _buildFooter(),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    if (count > 1) {
+      doc.addPage(
+        pw.Page(
+          pageFormat: PdfPageFormat.a4,
+          margin: const pw.EdgeInsets.all(36),
+          build: (context) {
+            return _pageWithWatermark(
+              watermarkBytes: watermarkBytes,
+              child: pw.Column(
+                crossAxisAlignment: pw.CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeader(
+                    logoBytes: logoBytes,
+                    dateLabel: dateLabel,
+                    fullName: header.fullName,
+                    contact: header.contact,
+                  ),
+                  pw.SizedBox(height: 14),
+                  pw.Text(
+                    flowTitle,
+                    style: pw.TextStyle(
+                      fontSize: 16,
+                      fontWeight: pw.FontWeight.bold,
+                      color: _borderColor,
+                    ),
+                  ),
+                  if (estimateTitle.trim().isNotEmpty) ...[
+                    pw.SizedBox(height: 4),
+                    pw.Text(
+                      estimateTitle.trim(),
+                      style: const pw.TextStyle(
+                        fontSize: 11,
+                        color: PdfColors.grey700,
+                      ),
+                    ),
+                  ],
+                  pw.SizedBox(height: 12),
+                  pw.Text(
+                    'Estimate Summary',
+                    style: pw.TextStyle(
+                      fontSize: 18,
+                      fontWeight: pw.FontWeight.bold,
+                    ),
+                  ),
+                  pw.SizedBox(height: 4),
+                  pw.Text(
+                    'Combined estimate for all $count windows',
+                    style: const pw.TextStyle(
+                      fontSize: 11,
+                      color: PdfColors.grey700,
+                    ),
+                  ),
+                  pw.SizedBox(height: 12),
+                  _buildProjectSummaryTable(
+                    materialType: materialType,
+                    selectionLabel: selectionLabel,
+                    windowLines: windowLines,
+                    projectTotalPkr: projectTotalPkr,
+                  ),
+                  pw.Spacer(),
+                  _buildFooter(),
+                ],
+              ),
+            );
+          },
+        ),
+      );
+    }
+
+    return doc.save();
+  }
+
+  /// Single-page estimate PDF (ceilings, grills, main gate, aluminum panels, …).
+  static Future<Uint8List> buildSingle({
+    required String flowTitle,
+    required String estimateTitle,
+    required List<({String label, String value})> specRows,
+    required double? estimatedAmountPkr,
+    String selectionFieldLabel = 'Type',
+    String selectionLabel = '—',
+    String sectionTitle = 'Summary',
+    String? productId,
+    String? inspirationDesignId,
+    String? productDescription,
+    String? productTitle,
+    String? previewImageUrl,
+    String? fallbackPreviewAsset,
+    List<String>? previewImageAssets,
+  }) async {
+    final dateLabel = DateFormat('dd MMM yyyy').format(DateTime.now());
+
+    final est = <String, dynamic>{
+      if (productId != null && productId.trim().isNotEmpty)
+        'inspiration_product_id': productId.trim(),
+      if (inspirationDesignId != null && inspirationDesignId.trim().isNotEmpty)
+        'inspiration_design_id': inspirationDesignId.trim(),
+      if (previewImageUrl != null && previewImageUrl.trim().isNotEmpty)
+        'preview_image_url': previewImageUrl.trim(),
+    };
+
+    final results = await Future.wait<Object?>([
+      _loadUserHeader(),
+      _loadAssetBytes(_logoAsset),
+      _loadAssetBytes(_watermarkAsset),
+      _loadProductContext(
+        est,
+        descriptionOverride: productDescription,
+        productTitleOverride: productTitle ?? estimateTitle,
+        routePreviewImageAssets: previewImageAssets,
+        fallbackPreviewAsset: fallbackPreviewAsset,
+      ),
+    ]);
+    final header = results[0] as ({String fullName, String contact});
+    final logoBytes = results[1] as Uint8List?;
+    final watermarkBytes = results[2] as Uint8List?;
+    final product = results[3]
+        as ({String title, String description, List<String> imageUris});
+
+    final imageBytes = await _loadGridImageBytes(
+      product.imageUris,
+      maxCount: _maxGridImagesSinglePage,
+    );
+
+    final productTitleForPricing = product.title.trim().isNotEmpty
+        ? product.title.trim()
+        : estimateTitle.trim().isNotEmpty
+            ? estimateTitle.trim()
+            : selectionLabel.trim().isNotEmpty
+                ? selectionLabel.trim()
+                : '—';
+
+    final doc = pw.Document();
+    doc.addPage(
+      pw.Page(
+        pageFormat: PdfPageFormat.a4,
+        margin: const pw.EdgeInsets.all(36),
+        build: (context) {
+          return _pageWithWatermark(
+            watermarkBytes: watermarkBytes,
+            child: pw.Column(
               crossAxisAlignment: pw.CrossAxisAlignment.stretch,
               children: [
                 _buildHeader(
@@ -141,19 +364,14 @@ final class HomeOwnerEstimatePdfBuilder {
                 ],
                 pw.SizedBox(height: 10),
                 _buildPricingBox(
-                  selectionFieldLabel:
-                      materialType.trim().toLowerCase() == 'upvc'
-                          ? 'Material Origin'
-                          : 'Company',
-                  selectionLabel: selectionLabel,
-                  amountPkr: windowAmountPkr,
-                  amountCaption: count > 1
-                      ? 'Estimated Amount (this window)'
-                      : 'Estimated Amount',
+                  selectionFieldLabel: 'Title of product',
+                  selectionLabel: productTitleForPricing,
+                  amountPkr: estimatedAmountPkr,
+                  amountCaption: 'Estimated Amount',
                 ),
                 pw.SizedBox(height: 10),
                 pw.Text(
-                  windowTitle,
+                  sectionTitle,
                   style: pw.TextStyle(
                     fontSize: 16,
                     fontWeight: pw.FontWeight.bold,
@@ -171,189 +389,7 @@ final class HomeOwnerEstimatePdfBuilder {
                 pw.Spacer(),
                 _buildFooter(),
               ],
-            );
-          },
-        ),
-      );
-    }
-
-    if (count > 1) {
-      doc.addPage(
-        pw.Page(
-          pageFormat: PdfPageFormat.a4,
-          margin: const pw.EdgeInsets.all(36),
-          build: (context) {
-            return pw.Column(
-              crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-              children: [
-                _buildHeader(
-                  logoBytes: logoBytes,
-                  dateLabel: dateLabel,
-                  fullName: header.fullName,
-                  contact: header.contact,
-                ),
-                pw.SizedBox(height: 14),
-                pw.Text(
-                  flowTitle,
-                  style: pw.TextStyle(
-                    fontSize: 16,
-                    fontWeight: pw.FontWeight.bold,
-                    color: _borderColor,
-                  ),
-                ),
-                if (estimateTitle.trim().isNotEmpty) ...[
-                  pw.SizedBox(height: 4),
-                  pw.Text(
-                    estimateTitle.trim(),
-                    style: const pw.TextStyle(
-                      fontSize: 11,
-                      color: PdfColors.grey700,
-                    ),
-                  ),
-                ],
-                pw.SizedBox(height: 12),
-                pw.Text(
-                  'Estimate Summary',
-                  style: pw.TextStyle(
-                    fontSize: 18,
-                    fontWeight: pw.FontWeight.bold,
-                  ),
-                ),
-                pw.SizedBox(height: 4),
-                pw.Text(
-                  'Combined estimate for all $count windows',
-                  style: const pw.TextStyle(
-                    fontSize: 11,
-                    color: PdfColors.grey700,
-                  ),
-                ),
-                pw.SizedBox(height: 12),
-                _buildProjectSummaryTable(
-                  materialType: materialType,
-                  selectionLabel: selectionLabel,
-                  windowLines: windowLines,
-                  projectTotalPkr: projectTotalPkr,
-                ),
-                pw.Spacer(),
-                _buildFooter(),
-              ],
-            );
-          },
-        ),
-      );
-    }
-
-    return doc.save();
-  }
-
-  /// Single-page estimate PDF (ceilings, grills, main gate, aluminum panels, …).
-  static Future<Uint8List> buildSingle({
-    required String flowTitle,
-    required String estimateTitle,
-    required List<({String label, String value})> specRows,
-    required double? estimatedAmountPkr,
-    String selectionFieldLabel = 'Type',
-    String selectionLabel = '—',
-    String sectionTitle = 'Summary',
-    String? productId,
-    String? inspirationDesignId,
-    String? productDescription,
-    String? previewImageUrl,
-    String? fallbackPreviewAsset,
-    List<String>? previewImageAssets,
-  }) async {
-    final header = await _loadUserHeader();
-    final logoBytes = await _loadAssetBytes(_logoAsset);
-    final dateLabel = DateFormat('dd MMM yyyy').format(DateTime.now());
-
-    final est = <String, dynamic>{
-      if (productId != null && productId.trim().isNotEmpty)
-        'inspiration_product_id': productId.trim(),
-      if (inspirationDesignId != null && inspirationDesignId.trim().isNotEmpty)
-        'inspiration_design_id': inspirationDesignId.trim(),
-      if (previewImageUrl != null && previewImageUrl.trim().isNotEmpty)
-        'preview_image_url': previewImageUrl.trim(),
-    };
-    final product = await _loadProductContext(
-      est,
-      descriptionOverride: productDescription,
-      routePreviewImageAssets: previewImageAssets,
-      fallbackPreviewAsset: fallbackPreviewAsset,
-    );
-    final imageBytes = await _loadGridImageBytes(
-      product.imageUris,
-      maxCount: _maxGridImages,
-    );
-
-    final productTitleForPricing = product.title.trim().isNotEmpty
-        ? product.title.trim()
-        : estimateTitle.trim().isNotEmpty
-            ? estimateTitle.trim()
-            : selectionLabel.trim().isNotEmpty
-                ? selectionLabel.trim()
-                : '—';
-
-    final doc = pw.Document();
-    doc.addPage(
-      pw.Page(
-        pageFormat: PdfPageFormat.a4,
-        margin: const pw.EdgeInsets.all(36),
-        build: (context) {
-          return pw.Column(
-            crossAxisAlignment: pw.CrossAxisAlignment.stretch,
-            children: [
-              _buildHeader(
-                logoBytes: logoBytes,
-                dateLabel: dateLabel,
-                fullName: header.fullName,
-                contact: header.contact,
-              ),
-              pw.SizedBox(height: 14),
-              pw.Text(
-                flowTitle,
-                style: pw.TextStyle(
-                  fontSize: 16,
-                  fontWeight: pw.FontWeight.bold,
-                  color: _borderColor,
-                ),
-              ),
-              if (estimateTitle.trim().isNotEmpty) ...[
-                pw.SizedBox(height: 4),
-                pw.Text(
-                  estimateTitle.trim(),
-                  style: const pw.TextStyle(
-                    fontSize: 11,
-                    color: PdfColors.grey700,
-                  ),
-                ),
-              ],
-              pw.SizedBox(height: 10),
-              _buildPricingBox(
-                selectionFieldLabel: 'Title of product',
-                selectionLabel: productTitleForPricing,
-                amountPkr: estimatedAmountPkr,
-                amountCaption: 'Estimated Amount',
-              ),
-              pw.SizedBox(height: 10),
-              pw.Text(
-                sectionTitle,
-                style: pw.TextStyle(
-                  fontSize: 16,
-                  fontWeight: pw.FontWeight.bold,
-                ),
-              ),
-              pw.SizedBox(height: 8),
-              _buildSpecsTable(specRows),
-              pw.SizedBox(height: 10),
-              _buildImageGrid(imageBytes),
-              pw.SizedBox(height: 14),
-              _buildDetailsSection(
-                title: product.title,
-                description: product.description,
-              ),
-              pw.Spacer(),
-              _buildFooter(),
-            ],
+            ),
           );
         },
       ),
@@ -574,6 +610,38 @@ final class HomeOwnerEstimatePdfBuilder {
     );
   }
 
+  static pw.Widget _pageWithWatermark({
+    required Uint8List? watermarkBytes,
+    required pw.Widget child,
+  }) {
+    if (watermarkBytes == null || watermarkBytes.isEmpty) {
+      return child;
+    }
+
+    final contentWidth = PdfPageFormat.a4.width - (_pageMargin * 2);
+    final watermarkSize = contentWidth * 0.72;
+
+    return pw.Stack(
+      children: [
+        pw.Positioned.fill(
+          child: pw.Align(
+            alignment: pw.Alignment.center,
+            child: pw.Opacity(
+              opacity: _watermarkOpacity,
+              child: pw.Image(
+                pw.MemoryImage(watermarkBytes),
+                width: watermarkSize,
+                height: watermarkSize,
+                fit: pw.BoxFit.contain,
+              ),
+            ),
+          ),
+        ),
+        child,
+      ],
+    );
+  }
+
   static pw.Widget _buildHeader({
     required Uint8List? logoBytes,
     required String dateLabel,
@@ -660,15 +728,20 @@ final class HomeOwnerEstimatePdfBuilder {
     return pw.Container(
       decoration: pw.BoxDecoration(
         border: pw.Border.all(color: _borderColor, width: 1),
+        borderRadius: pw.BorderRadius.circular(_cornerRadius),
       ),
-      child: pw.Table(
-        border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.4),
-        columnWidths: {
-          0: const pw.FlexColumnWidth(1),
-          1: const pw.FlexColumnWidth(1),
-          2: const pw.FlexColumnWidth(1),
-        },
-        children: tableRows,
+      child: pw.ClipRRect(
+        horizontalRadius: _cornerRadius,
+        verticalRadius: _cornerRadius,
+        child: pw.Table(
+          border: pw.TableBorder.all(color: PdfColors.grey300, width: 0.4),
+          columnWidths: {
+            0: const pw.FlexColumnWidth(1),
+            1: const pw.FlexColumnWidth(1),
+            2: const pw.FlexColumnWidth(1),
+          },
+          children: tableRows,
+        ),
       ),
     );
   }
@@ -735,7 +808,7 @@ final class HomeOwnerEstimatePdfBuilder {
           padding: const pw.EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: pw.BoxDecoration(
             border: pw.Border.all(color: _borderColor, width: 1.2),
-            borderRadius: pw.BorderRadius.circular(8),
+            borderRadius: pw.BorderRadius.circular(_cornerRadius),
           ),
           child: pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
@@ -784,11 +857,15 @@ final class HomeOwnerEstimatePdfBuilder {
         (contentWidth - (_imageRowGap * (_gridColumns - 1))) / _gridColumns;
 
     pw.Widget imageCell(Uint8List bytes) {
-      return pw.Image(
-        pw.MemoryImage(bytes),
-        fit: pw.BoxFit.cover,
-        width: cellSize,
-        height: cellSize,
+      return pw.ClipRRect(
+        horizontalRadius: _cornerRadius,
+        verticalRadius: _cornerRadius,
+        child: pw.Image(
+          pw.MemoryImage(bytes),
+          fit: pw.BoxFit.cover,
+          width: cellSize,
+          height: cellSize,
+        ),
       );
     }
 
@@ -970,8 +1047,9 @@ final class HomeOwnerEstimatePdfBuilder {
     List<String>? routePreviewImageAssets,
     String? fallbackPreviewAsset,
     String? descriptionOverride,
+    String? productTitleOverride,
   }) async {
-    var title = '';
+    var title = (productTitleOverride ?? '').trim();
     var description = (descriptionOverride ?? '').trim();
     final uris = <String>[];
 
@@ -984,8 +1062,24 @@ final class HomeOwnerEstimatePdfBuilder {
     for (final hint in imageUriHints) {
       addUri(hint);
     }
+    if (routePreviewImageAssets != null) {
+      for (final u in routePreviewImageAssets) {
+        addUri(u);
+      }
+    }
+    addUri((est['preview_image_url'] ?? '').toString());
+    if (uris.isEmpty) {
+      final fallback = (fallbackPreviewAsset ?? '').trim();
+      if (fallback.isNotEmpty) addUri(fallback);
+    }
+
+    // Screen already loaded images/title — skip slow Firestore round-trips.
+    if (uris.isNotEmpty && title.isNotEmpty) {
+      return (title: title, description: description, imageUris: uris);
+    }
 
     final designId = (est['inspiration_design_id'] ?? '').toString().trim();
+    Map<String, dynamic>? designData;
     if (designId.isNotEmpty) {
       try {
         final snap = await FirebaseFirestore.instance
@@ -993,14 +1087,14 @@ final class HomeOwnerEstimatePdfBuilder {
             .doc(designId)
             .get();
         if (snap.exists) {
-          final data = snap.data() ?? {};
+          designData = snap.data() ?? {};
           if (title.isEmpty) {
-            title = (data['title'] ?? '').toString().trim();
+            title = (designData['title'] ?? '').toString().trim();
           }
           if (description.isEmpty) {
-            description = _descriptionFromFirestoreDoc(data);
+            description = _descriptionFromFirestoreDoc(designData);
           }
-          for (final u in _galleryUrisFromFirestoreDoc(data)) {
+          for (final u in _galleryUrisFromFirestoreDoc(designData)) {
             addUri(u);
           }
         }
@@ -1010,8 +1104,8 @@ final class HomeOwnerEstimatePdfBuilder {
     }
 
     var productId = (est['inspiration_product_id'] ?? '').toString().trim();
-    if (productId.isEmpty && designId.isNotEmpty) {
-      productId = await _resolveProductIdFromGalleryDesign(designId) ?? '';
+    if (productId.isEmpty && designData != null) {
+      productId = (designData['productId'] ?? '').toString().trim();
     }
     if (productId.isNotEmpty) {
       try {
@@ -1036,7 +1130,6 @@ final class HomeOwnerEstimatePdfBuilder {
       }
     }
 
-    addUri((est['preview_image_url'] ?? '').toString());
     if (uris.isEmpty && routePreviewImageAssets != null) {
       for (final u in routePreviewImageAssets) {
         addUri(u);
@@ -1062,21 +1155,6 @@ final class HomeOwnerEstimatePdfBuilder {
         .replaceAll(RegExp(r'<[^>]*>'), ' ')
         .replaceAll(RegExp(r'\s+'), ' ')
         .trim();
-  }
-
-  static Future<String?> _resolveProductIdFromGalleryDesign(
-    String designId,
-  ) async {
-    try {
-      final snap = await FirebaseFirestore.instance
-          .collection('inspiration_gallery')
-          .doc(designId)
-          .get();
-      final pid = (snap.data()?['productId'] ?? '').toString().trim();
-      return pid.isEmpty ? null : pid;
-    } catch (_) {
-      return null;
-    }
   }
 
   static List<String> _galleryUrisFromFirestoreDoc(Map<String, dynamic> data) {
@@ -1124,22 +1202,46 @@ final class HomeOwnerEstimatePdfBuilder {
     List<String> uris, {
     required int maxCount,
   }) async {
-    final out = <Uint8List>[];
-    for (final uri in uris) {
-      if (out.length >= maxCount) break;
-      final bytes = await _loadImageBytes(uri);
-      if (bytes != null && bytes.isNotEmpty) {
-        out.add(bytes);
-      }
+    final slice = uris.take(maxCount).toList();
+    if (slice.isEmpty) return const [];
+
+    final loaded = await Future.wait(slice.map(_loadImageBytes));
+    final resized = await Future.wait(
+      loaded.map((bytes) async {
+        if (bytes == null || bytes.isEmpty) return null;
+        return _resizeImageBytesForPdf(bytes);
+      }),
+    );
+
+    return [
+      for (final b in resized)
+        if (b != null && b.isNotEmpty) b,
+    ];
+  }
+
+  static Future<Uint8List?> _resizeImageBytesForPdf(Uint8List bytes) async {
+    if (bytes.length < _pdfResizeMinBytes) return bytes;
+    try {
+      final codec = await ui.instantiateImageCodec(
+        bytes,
+        targetWidth: _pdfImageMaxSide,
+      );
+      final frame = await codec.getNextFrame();
+      final image = frame.image;
+      final byteData = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      if (byteData == null) return bytes;
+      return byteData.buffer.asUint8List();
+    } catch (_) {
+      return bytes;
     }
-    return out;
   }
 
   static Future<Uint8List?> _loadImageBytes(String uri) async {
     final t = uri.trim();
     if (t.isEmpty) return null;
     if (isFirestoreDataImageUri(t)) {
-      return _decodeDataUri(t);
+      return FirestoreDataUriBytesCache.bytesFor(t);
     }
     if (t.startsWith('assets/')) {
       return _loadAssetBytes(t);
@@ -1147,12 +1249,19 @@ final class HomeOwnerEstimatePdfBuilder {
 
     var downloadUrl = t;
     if (t.startsWith('gs://')) {
-      downloadUrl = await _resolveStorageDownloadUrl(t) ?? '';
+      downloadUrl = await FirestoreImageUriResolver.resolveGsUri(t) ?? '';
       if (downloadUrl.isEmpty) return null;
     }
 
     if (downloadUrl.startsWith('http://') ||
         downloadUrl.startsWith('https://')) {
+      try {
+        final file = await DefaultCacheManager().getSingleFile(downloadUrl);
+        final bytes = await file.readAsBytes();
+        if (bytes.isNotEmpty) return bytes;
+      } catch (_) {
+        // Fall through to direct HTTP fetch.
+      }
       try {
         final response = await http.get(Uri.parse(downloadUrl));
         if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
@@ -1165,15 +1274,6 @@ final class HomeOwnerEstimatePdfBuilder {
     return null;
   }
 
-  static Future<String?> _resolveStorageDownloadUrl(String gsUrl) async {
-    try {
-      final ref = FirebaseStorage.instance.refFromURL(gsUrl);
-      return await ref.getDownloadURL();
-    } catch (_) {
-      return null;
-    }
-  }
-
   static Future<Uint8List?> _loadAssetBytes(String assetPath) async {
     try {
       final data = await rootBundle.load(assetPath);
@@ -1183,15 +1283,6 @@ final class HomeOwnerEstimatePdfBuilder {
     }
   }
 
-  static Uint8List? _decodeDataUri(String dataUri) {
-    final i = dataUri.indexOf('base64,');
-    if (i == -1) return null;
-    try {
-      return Uint8List.fromList(base64Decode(dataUri.substring(i + 7)));
-    } catch (_) {
-      return null;
-    }
-  }
 }
 
 final class _WindowEstimateLine {

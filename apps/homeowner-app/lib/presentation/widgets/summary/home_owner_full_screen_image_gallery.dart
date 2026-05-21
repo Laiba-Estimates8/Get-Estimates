@@ -91,6 +91,7 @@ class _HomeOwnerFullScreenImageGalleryState
     extends State<HomeOwnerFullScreenImageGallery> {
   late final PageController _controller;
   late int _currentIndex;
+  bool _pageScrollEnabled = true;
 
   @override
   void initState() {
@@ -103,6 +104,11 @@ class _HomeOwnerFullScreenImageGalleryState
   void dispose() {
     _controller.dispose();
     super.dispose();
+  }
+
+  void _onActivePageZoomChanged(bool zoomed) {
+    if (_pageScrollEnabled == !zoomed) return;
+    setState(() => _pageScrollEnabled = !zoomed);
   }
 
   @override
@@ -118,10 +124,14 @@ class _HomeOwnerFullScreenImageGalleryState
         children: [
           PageView.builder(
             controller: _controller,
+            physics: _pageScrollEnabled
+                ? const PageScrollPhysics()
+                : const NeverScrollableScrollPhysics(),
             itemCount: widget.images.isNotEmpty ? widget.images.length : 1,
             onPageChanged: (index) {
               setState(() {
                 _currentIndex = index;
+                _pageScrollEnabled = true;
               });
             },
             itemBuilder: (context, index) {
@@ -137,40 +147,13 @@ class _HomeOwnerFullScreenImageGalleryState
                   mask.length == widget.images.length &&
                   index < mask.length &&
                   mask[index];
-              Widget viewerChild = InteractiveViewer(
-                minScale: 1,
-                maxScale: 4,
-                child: HomeOwnerSummaryImageTile(
-                  uri: u,
-                  fit: BoxFit.contain,
-                  width: double.infinity,
-                  height: double.infinity,
-                  fallbackAsset: widget.fallbackAsset,
-                  showNetworkProgress: true,
-                ),
-              );
-              if (blurred) {
-                viewerChild = Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    Positioned.fill(
-                      child: ImageFiltered(
-                        imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
-                        child: viewerChild,
-                      ),
-                    ),
-                    Center(
-                      child: Icon(
-                        Icons.lock_rounded,
-                        color: Colors.white.withValues(alpha: 0.92),
-                        size: 48,
-                      ),
-                    ),
-                  ],
-                );
-              }
-              return Center(
-                child: viewerChild,
+              return _FullScreenZoomImageSlide(
+                key: ValueKey<String>('gallery-$index-$u'),
+                uri: u,
+                fallbackAsset: widget.fallbackAsset,
+                blurred: blurred,
+                isActive: index == _currentIndex,
+                onZoomChanged: _onActivePageZoomChanged,
               );
             },
           ),
@@ -237,5 +220,114 @@ class _HomeOwnerFullScreenImageGalleryState
         ],
       ),
     );
+  }
+}
+
+/// One gallery slide with pinch-to-zoom; disables [PageView] swipe while zoomed.
+class _FullScreenZoomImageSlide extends StatefulWidget {
+  const _FullScreenZoomImageSlide({
+    super.key,
+    required this.uri,
+    required this.fallbackAsset,
+    required this.blurred,
+    required this.isActive,
+    required this.onZoomChanged,
+  });
+
+  final String uri;
+  final String fallbackAsset;
+  final bool blurred;
+  final bool isActive;
+  final ValueChanged<bool> onZoomChanged;
+
+  @override
+  State<_FullScreenZoomImageSlide> createState() =>
+      _FullScreenZoomImageSlideState();
+}
+
+class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
+  static const _zoomedScaleThreshold = 1.02;
+
+  final TransformationController _transformController =
+      TransformationController();
+
+  @override
+  void initState() {
+    super.initState();
+    _transformController.addListener(_handleTransform);
+  }
+
+  @override
+  void dispose() {
+    _transformController.removeListener(_handleTransform);
+    _transformController.dispose();
+    super.dispose();
+  }
+
+  @override
+  void didUpdateWidget(covariant _FullScreenZoomImageSlide oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.isActive && !widget.isActive) {
+      _resetZoom(notifyParent: true);
+    }
+  }
+
+  void _handleTransform() {
+    if (!widget.isActive) return;
+    final zoomed =
+        _transformController.value.getMaxScaleOnAxis() > _zoomedScaleThreshold;
+    widget.onZoomChanged(zoomed);
+  }
+
+  void _resetZoom({required bool notifyParent}) {
+    if (_transformController.value == Matrix4.identity()) {
+      if (notifyParent) widget.onZoomChanged(false);
+      return;
+    }
+    _transformController.value = Matrix4.identity();
+    if (notifyParent) widget.onZoomChanged(false);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    Widget viewerChild = InteractiveViewer(
+      transformationController: _transformController,
+      minScale: 1,
+      maxScale: 5,
+      panEnabled: true,
+      scaleEnabled: true,
+      clipBehavior: Clip.none,
+      child: SizedBox.expand(
+        child: HomeOwnerSummaryImageTile(
+          uri: widget.uri,
+          fit: BoxFit.contain,
+          fallbackAsset: widget.fallbackAsset,
+          showNetworkProgress: true,
+        ),
+      ),
+    );
+
+    if (widget.blurred) {
+      viewerChild = Stack(
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(
+            child: ImageFiltered(
+              imageFilter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
+              child: viewerChild,
+            ),
+          ),
+          Center(
+            child: Icon(
+              Icons.lock_rounded,
+              color: Colors.white.withValues(alpha: 0.92),
+              size: 48,
+            ),
+          ),
+        ],
+      );
+    }
+
+    return SizedBox.expand(child: viewerChild);
   }
 }

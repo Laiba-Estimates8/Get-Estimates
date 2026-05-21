@@ -525,7 +525,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                 return ListView.separated(
                                   controller: _estimatesScrollController,
                                   physics: const ClampingScrollPhysics(),
-                                  clipBehavior: Clip.none,
+                                  clipBehavior: Clip.hardEdge,
                                   padding: EdgeInsets.fromLTRB(
                                     data.sx(16),
                                     data.sy(2),
@@ -555,12 +555,9 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                       onView: () =>
                                           Navigator.of(context).pushNamed(
                                             savedEstimateDetailRoute(doc),
-                                            arguments: {
-                                              ...savedEstimateDetailArguments(
-                                                doc,
-                                              ),
-                                              'viewingSavedEstimate': true,
-                                            },
+                                            arguments: savedEstimateOpenArguments(
+                                              doc,
+                                            ),
                                           ),
                                     );
                                   },
@@ -722,7 +719,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                               return ListView.separated(
                                 controller: _estimatesScrollController,
                                 physics: const ClampingScrollPhysics(),
-                                clipBehavior: Clip.none,
+                                clipBehavior: Clip.hardEdge,
                                 padding: EdgeInsets.fromLTRB(
                                   data.sx(16),
                                   data.sy(2),
@@ -755,12 +752,10 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                     onView: () =>
                                         Navigator.of(context).pushNamed(
                                           savedEstimateDetailRoute(d),
-                                          arguments: {
-                                            ...savedEstimateDetailArguments(d),
-                                            'viewingSavedEstimate': true,
-                                            'savedEstimateFirestoreDocId':
-                                                doc.id,
-                                          },
+                                          arguments: savedEstimateOpenArguments(
+                                            d,
+                                            firestoreDocId: doc.id,
+                                          ),
                                         ),
                                   );
                                 },
