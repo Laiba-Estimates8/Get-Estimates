@@ -6,6 +6,7 @@ import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/home_owner/home_owner_estimate_pdf_builder.dart';
+import 'package:app/core/home_owner/home_owner_estimate_pdf_share.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
@@ -22,8 +23,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:printing/printing.dart';
-
 /// **Summary** step of the window estimate flow (per tab). New tabs are seeded from the
 /// active window’s Dims placeholders, then run **Dims → Window style → Gallery → Summary** again.
 class HomeOwnerWindowEstimateSummaryPage extends StatefulWidget {
@@ -1362,21 +1361,18 @@ class _HomeOwnerWindowEstimateSummaryPageState
   }
 
   Future<void> _downloadAndShare() async {
-    await _saveToFirebaseAndLocal();
-
-    final bytes = await HomeOwnerEstimatePdfBuilder.build(
-      estimateTitle: widget.title,
-      materialType: widget.materialType,
-      windowNames: _windowNames,
-      windowEstimates: _windowEstimatesData,
-      fallbackPreviewAsset: widget.previewImageAsset,
-      routePreviewImageAssets: widget.previewImageAssets,
-      perWindowImageUriHints: _previewUrisByWindow(),
-    );
-
-    await Printing.sharePdf(
-      bytes: bytes,
+    await homeOwnerShareEstimatePdf(
+      context,
       filename: '${widget.title.replaceAll(' ', '_')}_estimate.pdf',
+      buildPdf: () => HomeOwnerEstimatePdfBuilder.build(
+        estimateTitle: widget.title,
+        materialType: widget.materialType,
+        windowNames: _windowNames,
+        windowEstimates: _windowEstimatesData,
+        fallbackPreviewAsset: widget.previewImageAsset,
+        routePreviewImageAssets: widget.previewImageAssets,
+        perWindowImageUriHints: _previewUrisByWindow(),
+      ),
     );
   }
 

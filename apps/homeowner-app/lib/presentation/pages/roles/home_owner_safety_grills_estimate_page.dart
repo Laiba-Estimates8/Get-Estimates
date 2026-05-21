@@ -1,4 +1,5 @@
 import 'package:app/core/home_owner/home_owner_estimate_pdf_builder.dart';
+import 'package:app/core/home_owner/home_owner_estimate_pdf_share.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
@@ -20,8 +21,6 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
-import 'package:printing/printing.dart';
-
 class HomeOwnerSafetyGrillsEstimatePage extends StatefulWidget {
   const HomeOwnerSafetyGrillsEstimatePage({
     super.key,
@@ -645,7 +644,6 @@ class _HomeOwnerSafetyGrillsEstimatePageState
 
   Future<void> _downloadAndShare() async {
     if (!_ensureRateReadyForActions()) return;
-    await _saveEstimateToFirebaseAndLocal();
     final flowLabel = widget.flowLabel ?? 'Railings & Grills';
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
@@ -670,24 +668,23 @@ class _HomeOwnerSafetyGrillsEstimatePageState
       (label: 'Type', value: flowLabel),
     ];
 
-    final bytes = await HomeOwnerEstimatePdfBuilder.buildSingle(
-      flowTitle: '$flowLabel Estimate',
-      estimateTitle: title,
-      specRows: specRows,
-      estimatedAmountPkr: total,
-      selectionFieldLabel: 'Type',
-      selectionLabel: flowLabel,
-      productId: widget.productId,
-      inspirationDesignId: widget.inspirationDesignId,
-      productDescription: widget.productDescription,
-      previewImageAssets: imageUris,
-      fallbackPreviewAsset:
-          widget.previewImageAsset ?? _fallbackPreviewImageAsset,
-    );
-
-    await Printing.sharePdf(
-      bytes: bytes,
+    await homeOwnerShareEstimatePdf(
+      context,
       filename: '${title.replaceAll(' ', '_')}_estimate.pdf',
+      buildPdf: () => HomeOwnerEstimatePdfBuilder.buildSingle(
+        flowTitle: '$flowLabel Estimate',
+        estimateTitle: title,
+        specRows: specRows,
+        estimatedAmountPkr: total,
+        selectionFieldLabel: 'Type',
+        selectionLabel: flowLabel,
+        productId: widget.productId,
+        inspirationDesignId: widget.inspirationDesignId,
+        productDescription: widget.productDescription,
+        previewImageAssets: imageUris,
+        fallbackPreviewAsset:
+            widget.previewImageAsset ?? _fallbackPreviewImageAsset,
+      ),
     );
   }
 

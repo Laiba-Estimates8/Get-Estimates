@@ -285,6 +285,14 @@ final class HomeOwnerEstimatePdfBuilder {
       maxCount: _maxGridImages,
     );
 
+    final productTitleForPricing = product.title.trim().isNotEmpty
+        ? product.title.trim()
+        : estimateTitle.trim().isNotEmpty
+            ? estimateTitle.trim()
+            : selectionLabel.trim().isNotEmpty
+                ? selectionLabel.trim()
+                : '—';
+
     final doc = pw.Document();
     doc.addPage(
       pw.Page(
@@ -321,8 +329,8 @@ final class HomeOwnerEstimatePdfBuilder {
               ],
               pw.SizedBox(height: 10),
               _buildPricingBox(
-                selectionFieldLabel: selectionFieldLabel,
-                selectionLabel: selectionLabel,
+                selectionFieldLabel: 'Title of product',
+                selectionLabel: productTitleForPricing,
                 amountPkr: estimatedAmountPkr,
                 amountCaption: 'Estimated Amount',
               ),
@@ -578,8 +586,8 @@ final class HomeOwnerEstimatePdfBuilder {
         if (logoBytes != null)
           pw.Image(
             pw.MemoryImage(logoBytes),
-            width: 96,
-            height: 36,
+            width: 120,
+            height: 40,
             fit: pw.BoxFit.contain,
           )
         else

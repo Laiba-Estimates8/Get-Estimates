@@ -1,4 +1,5 @@
 import 'package:app/core/home_owner/home_owner_estimate_pdf_builder.dart';
+import 'package:app/core/home_owner/home_owner_estimate_pdf_share.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
@@ -20,8 +21,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:intl/intl.dart';
-import 'package:printing/printing.dart';
-
 class HomeOwnerAluminumPanelsSummaryPage extends StatefulWidget {
   const HomeOwnerAluminumPanelsSummaryPage({
     super.key,
@@ -759,64 +758,62 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   }
 
   Future<void> _downloadAndShare() async {
-    await _saveToFirebaseAndLocal();
-
-    final flowLabel = widget.flowLabel;
-    final draft = _activeDraft();
-    final handle = _handleProfileDisplay(draft);
-    final glassType = (draft['glassType'] ?? '').toString().trim();
-    final glassColor = (draft['glassColor'] ?? '').toString().trim();
-    final panelColor = (draft['panelColor'] ?? '').toString().trim();
-    final lengthFt = _parseDimension(_lengthText);
-    final heightFt = _parseDimension(_heightText);
-    final perPanelAreaSqFt = MaterialPricingDoc.rectAreaSqFtFromFeet(
-      lengthFt,
-      heightFt,
-    );
-    final totalAreaSqFt = perPanelAreaSqFt * _panelCount;
-    final totalPkr = (await _aluminumPanelsMarketplaceBudgetPkr()).toDouble();
-    final imageUris = homeOwnerCoalesceSummaryImageUris(
-      previewImageAssets: widget.previewImageAssets,
-      single: (widget.previewImageUrl != null &&
-              widget.previewImageUrl!.trim().isNotEmpty)
-          ? widget.previewImageUrl
-          : widget.previewImageAsset,
-    );
-    final specRows = <({String label, String value})>[
-      (
-        label: 'Dimensions (sq ft)',
-        value: '${totalAreaSqFt.toStringAsFixed(2)} sq ft',
-      ),
-      (label: 'Material', value: 'Aluminum'),
-      (label: 'Panels', value: '$_panelCount'),
-      (
-        label: 'Selected Panel',
-        value: 'Panel ${_selectedPanelIndex + 1}',
-      ),
-      (label: 'Handle Profile', value: handle),
-      (label: 'Glass Type', value: glassType.isEmpty ? '—' : glassType),
-      (label: 'Glass Color', value: glassColor.isEmpty ? '—' : glassColor),
-      (label: 'Panel Color', value: panelColor.isEmpty ? '—' : panelColor),
-    ];
-
-    final bytes = await HomeOwnerEstimatePdfBuilder.buildSingle(
-      flowTitle: '$flowLabel Estimate',
-      estimateTitle: widget.title,
-      specRows: specRows,
-      estimatedAmountPkr: totalPkr,
-      selectionFieldLabel: 'Material',
-      selectionLabel: 'Aluminum',
-      sectionTitle: 'Panel ${_selectedPanelIndex + 1}',
-      inspirationDesignId: widget.designId,
-      previewImageUrl: widget.previewImageUrl,
-      previewImageAssets: imageUris,
-      fallbackPreviewAsset:
-          widget.previewImageAsset ?? _fallbackPreviewImageAsset,
-    );
-
-    await Printing.sharePdf(
-      bytes: bytes,
+    await homeOwnerShareEstimatePdf(
+      context,
       filename: '${widget.title.replaceAll(' ', '_')}_estimate.pdf',
+      buildPdf: () async {
+        final flowLabel = widget.flowLabel;
+        final draft = _activeDraft();
+        final handle = _handleProfileDisplay(draft);
+        final glassType = (draft['glassType'] ?? '').toString().trim();
+        final glassColor = (draft['glassColor'] ?? '').toString().trim();
+        final panelColor = (draft['panelColor'] ?? '').toString().trim();
+        final lengthFt = _parseDimension(_lengthText);
+        final heightFt = _parseDimension(_heightText);
+        final perPanelAreaSqFt = MaterialPricingDoc.rectAreaSqFtFromFeet(
+          lengthFt,
+          heightFt,
+        );
+        final totalAreaSqFt = perPanelAreaSqFt * _panelCount;
+        final totalPkr = (await _aluminumPanelsMarketplaceBudgetPkr()).toDouble();
+        final imageUris = homeOwnerCoalesceSummaryImageUris(
+          previewImageAssets: widget.previewImageAssets,
+          single: (widget.previewImageUrl != null &&
+                  widget.previewImageUrl!.trim().isNotEmpty)
+              ? widget.previewImageUrl
+              : widget.previewImageAsset,
+        );
+        final specRows = <({String label, String value})>[
+          (
+            label: 'Dimensions (sq ft)',
+            value: '${totalAreaSqFt.toStringAsFixed(2)} sq ft',
+          ),
+          (label: 'Material', value: 'Aluminum'),
+          (label: 'Panels', value: '$_panelCount'),
+          (
+            label: 'Selected Panel',
+            value: 'Panel ${_selectedPanelIndex + 1}',
+          ),
+          (label: 'Handle Profile', value: handle),
+          (label: 'Glass Type', value: glassType.isEmpty ? '—' : glassType),
+          (label: 'Glass Color', value: glassColor.isEmpty ? '—' : glassColor),
+          (label: 'Panel Color', value: panelColor.isEmpty ? '—' : panelColor),
+        ];
+        return HomeOwnerEstimatePdfBuilder.buildSingle(
+          flowTitle: '$flowLabel Estimate',
+          estimateTitle: widget.title,
+          specRows: specRows,
+          estimatedAmountPkr: totalPkr,
+          selectionFieldLabel: 'Material',
+          selectionLabel: 'Aluminum',
+          sectionTitle: 'Panel ${_selectedPanelIndex + 1}',
+          inspirationDesignId: widget.designId,
+          previewImageUrl: widget.previewImageUrl,
+          previewImageAssets: imageUris,
+          fallbackPreviewAsset:
+              widget.previewImageAsset ?? _fallbackPreviewImageAsset,
+        );
+      },
     );
   }
 
