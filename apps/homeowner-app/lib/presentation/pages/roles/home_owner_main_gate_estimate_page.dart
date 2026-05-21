@@ -452,11 +452,12 @@ class _HomeOwnerMainGateEstimatePageState
                   border: Border.all(color: _savedEditBorder, width: 1),
                   foregroundColor: _savedEditFg,
                   icon: Icons.edit_outlined,
-                  label: 'Edit Estimate',
+                  label: 'Edit',
                   onTap: _editSavedEstimate,
+                  fontSize: 12,
                 ),
               ),
-              SizedBox(width: data.sx(8)),
+              SizedBox(width: data.sx(6)),
               Expanded(
                 child: _savedEstimatePillButton(
                   data,
@@ -466,8 +467,26 @@ class _HomeOwnerMainGateEstimatePageState
                   border: null,
                   foregroundColor: _savedDeleteFg,
                   icon: Icons.delete_outline,
-                  label: 'Delete Estimate',
+                  label: 'Delete',
                   onTap: _confirmDeleteSavedEstimate,
+                  fontSize: 12,
+                ),
+              ),
+              SizedBox(width: data.sx(6)),
+              Expanded(
+                flex: 2,
+                child: _savedEstimatePillButton(
+                  data,
+                  height: actionH,
+                  borderRadius: pillR,
+                  backgroundColor: Colors.white,
+                  border: Border.all(color: const Color(0xFF4C8F70), width: 1),
+                  foregroundColor: const Color(0xFF4C8F70),
+                  icon: Icons.download_rounded,
+                  svgAsset: 'assets/images/material-symbols_download.svg',
+                  label: 'Download & Share',
+                  onTap: _downloadAndShare,
+                  fontSize: 11,
                 ),
               ),
             ],
@@ -527,6 +546,8 @@ class _HomeOwnerMainGateEstimatePageState
     required String label,
     required VoidCallback onTap,
     BoxBorder? border,
+    String? svgAsset,
+    double fontSize = 14,
   }) {
     return SizedBox(
       height: height,
@@ -542,12 +563,19 @@ class _HomeOwnerMainGateEstimatePageState
             borderRadius: BorderRadius.circular(borderRadius),
             onTap: onTap,
             child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: data.sx(8)),
+              padding: EdgeInsets.symmetric(horizontal: data.sx(6)),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(icon, color: foregroundColor, size: data.sr(18)),
-                  SizedBox(width: data.sx(8)),
+                  if (svgAsset != null)
+                    EmbeddedSvgPicture.asset(
+                      svgAsset,
+                      width: data.sr(16),
+                      height: data.sr(16),
+                    )
+                  else
+                    Icon(icon, color: foregroundColor, size: data.sr(16)),
+                  SizedBox(width: data.sx(4)),
                   Flexible(
                     child: Text(
                       label,
@@ -556,7 +584,7 @@ class _HomeOwnerMainGateEstimatePageState
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: foregroundColor,
-                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        fontSize: data.sp(fontSize).clamp(10.0, 14.0),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
