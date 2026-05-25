@@ -80,80 +80,34 @@ class _SalesManagerHomeView extends StatelessWidget {
 
                   final cards = <Widget>[
                     AnimatedStatCard(
-                        title: 'Total Leads',
-                        value: '$total',
-                        icon: Icons.people_outline,
-                        color: AppColors.chartBlue,
-                        sparkPoints: const [
-                          0.3,
-                          0.5,
-                          0.4,
-                          0.6,
-                          0.5,
-                          0.7,
-                          0.65,
-                          0.8
-                        ]),
+                      title: 'Total Leads',
+                      value: '$total',
+                      icon: Icons.people_outline,
+                      color: AppColors.chartBlue,
+                    ),
                     AnimatedStatCard(
-                        title: 'Orders',
-                        value: '$approved',
-                        icon: Icons.check_circle_outline,
-                        color: AppColors.success,
-                        sparkPoints: const [
-                          0.2,
-                          0.3,
-                          0.4,
-                          0.5,
-                          0.7,
-                          0.65,
-                          0.8,
-                          0.9
-                        ]),
+                      title: 'Orders',
+                      value: '$approved',
+                      icon: Icons.check_circle_outline,
+                      color: AppColors.success,
+                    ),
                     AnimatedStatCard(
-                        title: 'Junk Leads',
-                        value: '$rejected',
-                        icon: Icons.cancel_outlined,
-                        color: AppColors.error,
-                        sparkPoints: const [
-                          0.8,
-                          0.6,
-                          0.7,
-                          0.5,
-                          0.4,
-                          0.3,
-                          0.2,
-                          0.1
-                        ]),
+                      title: 'Junk Leads',
+                      value: '$rejected',
+                      icon: Icons.cancel_outlined,
+                      color: AppColors.error,
+                    ),
                     AnimatedStatCard(
-                        title: 'Win Rate',
-                        value: approvalRate,
-                        icon: Icons.leaderboard,
-                        color: AppColors.chartTeal,
-                        sparkPoints: const [
-                          0.2,
-                          0.3,
-                          0.5,
-                          0.4,
-                          0.6,
-                          0.7,
-                          0.75,
-                          0.85
-                        ]),
+                      title: 'Win Rate',
+                      value: approvalRate,
+                      icon: Icons.leaderboard,
+                      color: AppColors.chartTeal,
+                    ),
                     AnimatedStatCard(
                       title: 'Tasks To Assign',
                       value: '$pendingToAssign',
                       icon: Icons.assignment_late_outlined,
                       color: AppColors.warning,
-                      sparkPoints: const [
-                        0.9,
-                        0.8,
-                        0.75,
-                        0.7,
-                        0.65,
-                        0.55,
-                        0.5,
-                        0.45
-                      ],
                       onTap: () {
                         TasksScreen.queueManagerStatus(TaskStatus.pending);
                         RoleDashboardWithModules.openModule(

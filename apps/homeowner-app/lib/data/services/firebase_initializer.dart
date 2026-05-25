@@ -1,6 +1,5 @@
 import 'dart:developer' as developer;
 
-import 'package:app/core/services/notification_service.dart';
 import 'package:app/firebase_options.dart';
 import 'package:app/data/services/home_owner_category_backend_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -149,12 +148,11 @@ class FirebaseInitializer {
       debugPrint('FirebaseFirestore.enableNetwork: $e');
     }
 
-    try {
-      await NotificationService.instance.initialize();
-    } catch (e, st) {
-      debugPrint('NotificationService initialization failed: $e');
-      debugPrintStack(stackTrace: st);
-    }
+    // NotificationService initialization (which requests notification
+    // permissions) is intentionally deferred until after the native splash is
+    // handed off to Flutter so the permission prompt doesn't appear before
+    // the splash. See SplashPage where NotificationService is initialized
+    // and runtime permissions are requested.
 
     // Keep debug workflow smooth; report fatal errors in profile/release.
     // Network/image load failures are common and must not count as app crashes.
@@ -174,11 +172,7 @@ class FirebaseInitializer {
 
       PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
         if (_isBenignNetworkAsyncError(error)) {
-          FirebaseCrashlytics.instance.recordError(
-            error,
-            stack,
-            fatal: false,
-          );
+          FirebaseCrashlytics.instance.recordError(error, stack, fatal: false);
           return true;
         }
         FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);

@@ -202,11 +202,9 @@ class AnimatedStatCard extends StatelessWidget {
   final VoidCallback? onTap;
   final bool dense;
 
-  static const _defaultSpark = [0.3, 0.5, 0.4, 0.7, 0.6, 0.8, 0.75, 0.9];
-
   @override
   Widget build(BuildContext context) {
-    final spark = sparkPoints ?? _defaultSpark;
+    final spark = sparkPoints;
     return HoverCard(
       onTap: onTap,
       padding: EdgeInsets.zero,
@@ -287,20 +285,22 @@ class AnimatedStatCard extends StatelessWidget {
               ],
             ),
           ),
-          // ── Sparkline ──
-          SizedBox(
-            height: dense ? 24 : 40,
-            child: ClipRRect(
-              borderRadius:
-                  const BorderRadius.vertical(bottom: Radius.circular(16)),
-              child: CustomPaint(
-                painter: _SparklinePainter(
-                  color: color,
-                  points: spark,
+          if (spark != null && spark.isNotEmpty)
+            SizedBox(
+              height: dense ? 24 : 40,
+              child: ClipRRect(
+                borderRadius:
+                    const BorderRadius.vertical(bottom: Radius.circular(16)),
+                child: CustomPaint(
+                  painter: _SparklinePainter(
+                    color: color,
+                    points: spark,
+                  ),
                 ),
               ),
-            ),
-          ),
+            )
+          else
+            SizedBox(height: dense ? 8 : 12),
         ],
       ),
     );

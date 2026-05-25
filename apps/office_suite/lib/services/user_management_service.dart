@@ -5,6 +5,34 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:office_suite/firebase_options.dart';
 
+/// Canonical, lowercased, space-stripped role key. The Firestore security
+/// rules + `modulesForRoles` all key off this exact form.
+String canonicalRole(String role) =>
+    role.trim().toLowerCase().replaceAll(' ', '');
+
+/// Returns the merged, de-duped list of canonical role keys for a user
+/// document. Accepts the new `roles[]` array but falls back to a single
+/// `role` field for legacy docs.
+List<String> userRolesFromDoc(Map<String, dynamic>? data) {
+  if (data == null) return const <String>[];
+  final out = <String>[];
+  final rawList = data['roles'];
+  if (rawList is List) {
+    for (final r in rawList) {
+      if (r is String) {
+        final k = canonicalRole(r);
+        if (k.isNotEmpty && !out.contains(k)) out.add(k);
+      }
+    }
+  }
+  final primary = data['role'];
+  if (primary is String) {
+    final k = canonicalRole(primary);
+    if (k.isNotEmpty && !out.contains(k)) out.add(k);
+  }
+  return out;
+}
+
 /// Maps a role to its short department prefix used in Employee IDs.
 String roleToPrefix(String role) {
   switch (role.trim().toLowerCase()) {
@@ -51,12 +79,86 @@ String generateEmployeeId(String role) {
 String employeeIdToEmail(String employeeId) =>
     '${employeeId.trim().toLowerCase()}@crm.pk';
 
+/// Roles that are considered Office Suite employees.
+///
+/// The same Firestore `users` collection is shared with the Homeowner app
+/// (`homeOwner` / `homeowner`), the Fabricator app (`fabricator`), and the
+/// Get-Estimates admin panel (`admin`, `super_admin`, `support`,
+/// `social_reporter`). Those identities are **not** office employees and
+/// must not appear in Office Suite directory or KPIs.
+const Set<String> kOfficeStaffRoles = {
+  'superadmin',
+  'operationsmanager',
+  'admin',
+  'mag',
+  'magmanager',
+  'salesmanager',
+  'fse',
+  'qc',
+  'vettingofficer',
+  'cx',
+  'hr',
+  'financeaccounts',
+};
+
+/// Returns true if [role] identifies an Office Suite employee.
+bool isOfficeStaffRole(String? role) {
+  if (role == null) return false;
+  return kOfficeStaffRoles.contains(role.trim().toLowerCase());
+}
+
+/// Human-readable label for [role]. Accepts both canonical lowercase keys
+/// (`superadmin`, `mag`, `fse`) and the PascalCase variants the create-user
+/// form uses (`SuperAdmin`, `MAG`, `FSE`).
+String officeRoleDisplayName(String role) {
+  final key = role.trim().toLowerCase().replaceAll(' ', '');
+  switch (key) {
+    case 'superadmin':
+      return 'Super Admin';
+    case 'operationsmanager':
+      return 'Operations Manager';
+    case 'admin':
+      return 'Admin';
+    case 'mag':
+      return 'MA&G';
+    case 'magmanager':
+      return 'MA&G Manager';
+    case 'salesmanager':
+      return 'Sales Manager';
+    case 'fse':
+      return 'Field Sales Executive';
+    case 'qc':
+      return 'Quality Control';
+    case 'vettingofficer':
+      return 'Vetting Officer';
+    case 'cx':
+      return 'Customer Experience';
+    case 'hr':
+      return 'Human Resources';
+    case 'financeaccounts':
+      return 'Finance & Accounts';
+    default:
+      return role;
+  }
+}
+
 class UserManagementService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  /// Returns a stream of all user documents.
+  /// Returns a stream of **all** user documents (homeowners, fabricators,
+  /// admin-panel users, office staff). Prefer [getOfficeStaffStream] for any
+  /// Office Suite employee directory or KPI.
   Stream<QuerySnapshot<Map<String, dynamic>>> getUsersStream() =>
       _db.collection('users').snapshots();
+
+  /// Returns a stream of user documents whose `role` is one of the Office
+  /// Suite [kOfficeStaffRoles]. This is the canonical query for the
+  /// "Employees" directory, payroll, and any office-side KPI.
+  Stream<QuerySnapshot<Map<String, dynamic>>> getOfficeStaffStream() =>
+      _db
+          .collection('users')
+          .where('role', whereIn: kOfficeStaffRoles.toList())
+          .snapshots();
 
   /// Fetches a single user document by uid.
   Future<DocumentSnapshot<Map<String, dynamic>>> getUser(String uid) =>
@@ -65,20 +167,42 @@ class UserManagementService {
   /// Creates a new Firebase Auth user (without signing out the currently
   /// logged-in admin) and writes a document to the `users` collection.
   ///
+  /// If [email] is provided (non-empty), it becomes the employee's actual
+  /// login email. Otherwise, a synthetic `[employeeId]@crm.pk` email is used
+  /// for backward compatibility with the Employee-ID-only login flow.
+  ///
   /// Uses a secondary [FirebaseApp] instance so the admin session is preserved.
   Future<String> createUser({
     required String name,
     required String role,
     required String employeeId,
     required String password,
+    List<String> roles = const <String>[],
+    String email = '',
     String phone = '',
     double baseSalary = 0,
   }) async {
-    final email = employeeIdToEmail(employeeId);
+    final normalizedEmail = email.trim().toLowerCase();
+    final loginEmail = normalizedEmail.isNotEmpty
+        ? normalizedEmail
+        : employeeIdToEmail(employeeId);
+
+    // Office Suite roles are stored as canonical lowercase keys so the
+    // Firestore security rules (which match `userRole() in [...]`) and the
+    // role-based routing (`modulesForRole`) all agree on the value. The
+    // create-user form passes PascalCase labels like 'SuperAdmin', 'MAG',
+    // 'FSE'; normalize them before writing.
+    final normalizedRole = canonicalRole(role);
+    // Build the canonical, de-duped roles list, primary first.
+    final canonicalRoles = <String>[normalizedRole];
+    for (final r in roles) {
+      final k = canonicalRole(r);
+      if (k.isEmpty || canonicalRoles.contains(k)) continue;
+      canonicalRoles.add(k);
+    }
 
     FirebaseApp? secondaryApp;
     try {
-      // Unique name prevents collision if the method is called rapidly.
       final appName = 'userCreation_${DateTime.now().millisecondsSinceEpoch}';
       secondaryApp = await Firebase.initializeApp(
         name: appName,
@@ -87,34 +211,70 @@ class UserManagementService {
 
       final secondaryAuth = FirebaseAuth.instanceFor(app: secondaryApp);
 
-      final credential = await secondaryAuth.createUserWithEmailAndPassword(
-        email: email,
-        password: password,
-      );
+      UserCredential? credential;
+      var adopted = false;
+      try {
+        credential = await secondaryAuth.createUserWithEmailAndPassword(
+          email: loginEmail,
+          password: password,
+        );
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'email-already-in-use') {
+          // A Firebase Auth account already exists for this email — most
+          // likely because a previous employee profile (Firestore doc) was
+          // deleted but the Auth account was left intact. Adopt that account
+          // by signing in with the provided password and re-attaching a fresh
+          // Firestore profile.
+          try {
+            credential = await secondaryAuth.signInWithEmailAndPassword(
+              email: loginEmail,
+              password: password,
+            );
+            adopted = true;
+          } on FirebaseAuthException catch (_) {
+            throw 'An account with $loginEmail already exists in Firebase '
+                'Auth but the password does not match. Reset the password '
+                'in the Firebase Console (or pick a different email) and try '
+                'again.';
+          }
+        } else {
+          rethrow;
+        }
+      }
 
       final uid = credential.user!.uid;
 
-      // Write user profile to Firestore.
-      await _db.collection('users').doc(uid).set({
+      final payload = <String, dynamic>{
         'uid': uid,
         'name': name,
         'fullName': name,
-        'role': role,
+        'role': normalizedRole,
+        'roles': canonicalRoles,
         'employeeId': employeeId,
-        'email': email,
+        'email': loginEmail,
         'phone': phone,
         'baseSalary': baseSalary,
         'isActive': true,
-        'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
-      });
+      };
+      // Preserve the original createdAt if we are adopting an existing auth
+      // account whose Firestore profile happens to still exist; otherwise
+      // stamp it fresh.
+      final existingProfile = await _db.collection('users').doc(uid).get();
+      if (!existingProfile.exists ||
+          (existingProfile.data()?['createdAt'] == null)) {
+        payload['createdAt'] = FieldValue.serverTimestamp();
+      }
 
-      // Sign out from the secondary app immediately.
+      await _db
+          .collection('users')
+          .doc(uid)
+          .set(payload, SetOptions(merge: adopted));
+
       await secondaryAuth.signOut();
 
       return uid;
     } finally {
-      // Always clean up the secondary app.
       await secondaryApp?.delete();
     }
   }
@@ -136,4 +296,44 @@ class UserManagementService {
   /// Reactivates a previously deactivated user.
   Future<void> reactivateUser(String uid) =>
       _db.collection('users').doc(uid).update({'isActive': true});
+
+  /// Hard-deletes the Firestore profile for [uid]. The Firebase Auth account
+  /// is intentionally left behind — security rules will deny it any access
+  /// once its `users/{uid}` doc is gone. Auth records can be removed from the
+  /// Firebase Console if needed.
+  Future<void> deleteUser(String uid) =>
+      _db.collection('users').doc(uid).delete();
+
+  /// Returns true if [data] looks like a legacy demo / portal-seeded employee
+  /// record. Used by the Employees screen "Clean up" banner.
+  ///
+  /// Heuristics:
+  ///   1. `employeeId` matches one of the old portal shortcut codes
+  ///      (`mag`, `vet`, `superadmin`, `admin`, etc.).
+  ///   2. `email` ends in `@crm.pk` — the synthetic domain that the old
+  ///      portal sign-in used.
+  static bool isLegacyDemoEmployee(Map<String, dynamic> data) {
+    final empId = (data['employeeId'] as String? ?? '').trim().toLowerCase();
+    const demoIds = {
+      'mag',
+      'vet',
+      'cx',
+      'fse',
+      'qc',
+      'admin',
+      'superadmin',
+      'salesmanager',
+      'hr',
+      'finance',
+      'finace',
+      'operationsmanager',
+      'magmanager',
+      'vettingofficer',
+      'financeaccounts',
+    };
+    if (demoIds.contains(empId)) return true;
+    final email = (data['email'] as String? ?? '').trim().toLowerCase();
+    if (email.endsWith('@crm.pk')) return true;
+    return false;
+  }
 }

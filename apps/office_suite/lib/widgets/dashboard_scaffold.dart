@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 import 'dart:typed_data';
 import 'dart:ui';
@@ -9,7 +10,9 @@ import 'package:office_suite/services/auth_service.dart';
 import 'package:office_suite/services/bug_report_service.dart';
 import 'package:office_suite/services/messaging_service.dart';
 import 'package:office_suite/services/notification_service.dart';
+import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/services/message_beep_player.dart';
+import 'package:office_suite/services/notification_sound.dart';
 import 'package:office_suite/services/attendance_service.dart';
 import 'package:office_suite/models/chat_models.dart';
 import 'package:office_suite/constants/module_nav.dart';
@@ -97,6 +100,7 @@ class _ExpandedLayout extends StatelessWidget {
                         opacity: anim,
                         child: child,
                       ),
+                      layoutBuilder: _topAlignedSwitcherLayout,
                       child: KeyedSubtree(
                         key: ValueKey(widget.selectedRoute ?? '__home__'),
                         child: widget.child,
@@ -111,6 +115,27 @@ class _ExpandedLayout extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Top-aligned variant of [AnimatedSwitcher.defaultLayoutBuilder].
+///
+/// The default builder uses `Stack(alignment: Alignment.center)`, which
+/// vertically centres pages whose content is shorter than the viewport (for
+/// example the Salary Logs screen while it is still loading or showing an
+/// error). Top-alignment makes every module screen pin to the top of the
+/// content area like a normal scroll view.
+Widget _topAlignedSwitcherLayout(
+  Widget? currentChild,
+  List<Widget> previousChildren,
+) {
+  return Stack(
+    alignment: Alignment.topCenter,
+    children: <Widget>[
+      ...previousChildren,
+      if (currentChild != null)
+        Positioned.fill(child: currentChild),
+    ],
+  );
 }
 
 // ── Medium layout (drawer) ───────────────────────────────────────────────────
@@ -162,6 +187,7 @@ class _MediumLayout extends StatelessWidget {
                 duration: AppDuration.normal,
                 transitionBuilder: (child, anim) =>
                     FadeTransition(opacity: anim, child: child),
+                layoutBuilder: _topAlignedSwitcherLayout,
                 child: KeyedSubtree(
                   key: ValueKey(widget.selectedRoute ?? '__home__'),
                   child: widget.child,
@@ -222,6 +248,7 @@ class _NarrowLayout extends StatelessWidget {
                 duration: AppDuration.normal,
                 transitionBuilder: (child, anim) =>
                     FadeTransition(opacity: anim, child: child),
+                layoutBuilder: _topAlignedSwitcherLayout,
                 child: KeyedSubtree(
                   key: ValueKey(widget.selectedRoute ?? '__home__'),
                   child: widget.child,
@@ -1660,10 +1687,39 @@ class _HeaderNotificationButtonState extends State<_HeaderNotificationButton> {
   final Set<String> _clearedKeys = <String>{};
   OverlayEntry? _dropdownOverlay;
 
+  /// Signature of the last notification batch we've seen. Used to detect a
+  /// genuinely *new* alert (added title|message|route triple) so we only chime
+  /// for fresh items — not on the first stream emit and not when counts simply
+  /// re-flow.
+  Set<String>? _previousSignature;
+
   bool get _isOpen => _dropdownOverlay != null;
 
   String _itemKey(AppNotificationItem item) =>
       '${item.title}|${item.message}|${item.targetRoute ?? ''}';
+
+  void _maybeChimeForNewItems(List<AppNotificationItem> items) {
+    final fallbackOnly = items.length == 1 &&
+        items.first.title.trim().toLowerCase() == 'all clear';
+    final signature = fallbackOnly
+        ? <String>{}
+        : items.map(_itemKey).toSet();
+
+    final previous = _previousSignature;
+    _previousSignature = signature;
+
+    // First emission ever — never chime on initial seed.
+    if (previous == null) return;
+
+    final added = signature.difference(previous);
+    if (added.isEmpty) return;
+
+    // Don't re-chime for items the user already manually cleared.
+    final hasUncleared = added.any((key) => !_clearedKeys.contains(key));
+    if (!hasUncleared) return;
+
+    unawaited(NotificationSound.instance.play());
+  }
 
   List<AppNotificationItem> _visibleItems(List<AppNotificationItem> items) {
     final fallbackOnly = items.length == 1 &&
@@ -1758,6 +1814,9 @@ class _HeaderNotificationButtonState extends State<_HeaderNotificationButton> {
       ),
       builder: (context, snap) {
         final rawItems = snap.data ?? const <AppNotificationItem>[];
+        if (snap.hasData) {
+          _maybeChimeForNewItems(rawItems);
+        }
         final visibleItems = _visibleItems(rawItems);
         final hasAlert = visibleItems.isNotEmpty &&
             !(visibleItems.length == 1 &&
@@ -1851,11 +1910,12 @@ class _NotificationsDropdownCard extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    '$role Notifications',
+                    '${officeRoleDisplayName(role)} Notifications',
                     style: AppText.body.copyWith(fontWeight: FontWeight.w700),
                     overflow: TextOverflow.ellipsis,
                   ),
                 ),
+                _SoundMuteToggle(),
               ],
             ),
             const SizedBox(height: 10),
@@ -2752,6 +2812,37 @@ class _SidebarUserAvatar extends StatelessWidget {
               : null,
         );
       },
+    );
+  }
+}
+
+class _SoundMuteToggle extends StatefulWidget {
+  @override
+  State<_SoundMuteToggle> createState() => _SoundMuteToggleState();
+}
+
+class _SoundMuteToggleState extends State<_SoundMuteToggle> {
+  bool _muted = NotificationSound.instance.isMuted;
+
+  @override
+  Widget build(BuildContext context) {
+    return IconButton(
+      padding: EdgeInsets.zero,
+      constraints: const BoxConstraints(minWidth: 30, minHeight: 30),
+      iconSize: 16,
+      tooltip: _muted ? 'Unmute alert sound' : 'Mute alert sound',
+      onPressed: () {
+        setState(() {
+          _muted = !_muted;
+          NotificationSound.instance.setMuted(_muted);
+        });
+      },
+      icon: Icon(
+        _muted
+            ? Icons.notifications_off_outlined
+            : Icons.notifications_active_outlined,
+        color: AppColors.textSecondary,
+      ),
     );
   }
 }

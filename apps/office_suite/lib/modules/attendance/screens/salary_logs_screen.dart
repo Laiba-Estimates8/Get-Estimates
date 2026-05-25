@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:office_suite/models/attendance_model.dart';
+import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/utils/pakistan_calendar.dart';
@@ -105,7 +106,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final usersStream = _db.collection('users').snapshots();
+    final usersStream = _db
+        .collection('users')
+        .where('role', whereIn: kOfficeStaffRoles.toList())
+        .snapshots();
     final attendanceStream = _db
         .collection('attendance')
         .where('checkIn',

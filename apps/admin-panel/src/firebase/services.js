@@ -18,7 +18,7 @@ import {
   documentId,
   where,
 } from "firebase/firestore";
-import { deleteObject, getDownloadURL, ref, uploadBytes, uploadBytesResumable } from "firebase/storage";
+import { deleteObject, getDownloadURL, listAll, ref, uploadBytes, uploadBytesResumable } from "firebase/storage";
 import { deleteApp, initializeApp } from "firebase/app";
 import { createUserWithEmailAndPassword, getAuth, signOut } from "firebase/auth";
 import { auth, db, storage, resolvedFirebaseConfig } from "./config";
@@ -1387,6 +1387,9 @@ export async function uploadGalleryImage(file, metadata = {}) {
     source: "admin_panel",
     imageCode: "",
     imageUrl: url,
+    // FIX 6: placeholder until Resize Images extension provides a smaller variant.
+    // TODO: replace thumbnailUrl with 400x400 resized variant once Firebase Resize Images extension is confirmed active.
+    thumbnailUrl: url,
     storagePath,
     status: "active",
     createdAt: serverTimestamp(),
@@ -2244,9 +2247,55 @@ export async function replaceInspirationGalleryImage(itemId, file, previousStora
 }
 
 /**
+ * Recursively delete every object under a Storage prefix. Web SDK `listAll`
+ * only returns one level; subfolders surface in `prefixes` and must be walked.
+ * Returns the count of objects successfully deleted. Never throws — per-file
+ * failures are logged and counted as 0.
+ */
+async function _deleteStorageFolderRecursive(prefix) {
+  let total = 0;
+  let listing;
+  try {
+    listing = await listAll(ref(storage, prefix));
+  } catch (err) {
+    console.warn(`[deleteProduct] listAll failed for prefix ${prefix}:`, err);
+    return 0;
+  }
+  await Promise.all(
+    listing.items.map(async (itemRef) => {
+      try {
+        await deleteObject(itemRef);
+        total++;
+      } catch (err) {
+        console.warn(`[deleteProduct] deleteObject failed for ${itemRef.fullPath}:`, err);
+      }
+    }),
+  );
+  for (const subPrefix of listing.prefixes) {
+    total += await _deleteStorageFolderRecursive(`${subPrefix.fullPath}/`);
+  }
+  return total;
+}
+
+/**
  * Delete Firestore doc and remove Storage object when path is under admin-owned prefixes.
- * @param {string} itemId
+ *
+ * For `sourceCollection === "products"` the order is:
+ *   1. Delete the `products/{id}` Firestore doc (source of truth — must succeed).
+ *   2. Best-effort: recursively wipe `products/{slug}/{productId}/` in Storage
+ *      (catches both the originals and the generated `thumbnails/` subfolder),
+ *      sweep any explicit legacy paths from `images[].storagePath`, then also
+ *      try the predicted `products/thumbnails/{stem}_400x400.jpeg` companion
+ *      for each legacy flat upload at `products/{filename}.{ext}`.
+ *   3. Best-effort: delete the matching `inspiration_gallery` mirror doc(s)
+ *      and any inspiration-gallery-owned storage objects they reference.
+ *
+ * Cleanup steps 2 and 3 never throw — the product is already "deleted" from
+ * the admin's perspective once step 1 succeeds.
+ *
+ * @param {string|object} itemOrId
  * @param {string} [storagePath]
+ * @param {{ sourceCollection?: string, sourceDocId?: string }} [options]
  */
 export async function deleteInspirationGalleryItem(itemOrId, storagePath, options = {}) {
   const item = typeof itemOrId === "object" && itemOrId ? itemOrId : null;
@@ -2260,41 +2309,101 @@ export async function deleteInspirationGalleryItem(itemOrId, storagePath, option
   if (sourceCollection === "products") {
     const productSnap = await getDoc(doc(db, "products", sourceDocId));
     const product = productSnap.exists() ? productSnap.data() : null;
-    const storagePaths = new Set();
+
+    // Every storage path we know about: explicit images[] + optional fallback.
+    const knownStoragePaths = new Set();
     const fallbackPath = String(storagePath ?? item?.storagePath ?? "").trim();
-    if (fallbackPath) storagePaths.add(fallbackPath);
+    if (fallbackPath) knownStoragePaths.add(fallbackPath);
     if (Array.isArray(product?.images)) {
       product.images.forEach((img) => {
         const p = String(img?.storagePath ?? "").trim();
-        if (p) storagePaths.add(p);
+        if (p) knownStoragePaths.add(p);
       });
     }
-    for (const p of storagePaths) {
-      if (p.startsWith("products/") || p.startsWith("inspiration_gallery/")) {
+
+    // Derive the folder prefix `products/{slug}/{productId}/` from the first
+    // known nested path; falls back to null for legacy flat uploads at
+    // `products/{filename}.png`. When non-null this wipes the originals AND
+    // the generated `thumbnails/` subfolder in one recursive call.
+    let folderPrefix = null;
+    for (const p of knownStoragePaths) {
+      const segs = p.split("/");
+      if (segs.length >= 4 && segs[0] === "products" && segs[2] === sourceDocId) {
+        folderPrefix = `${segs[0]}/${segs[1]}/${segs[2]}/`;
+        break;
+      }
+    }
+
+    // STEP 1 — Firestore source-of-truth deletion. Must succeed; throws on failure.
+    await deleteDoc(doc(db, "products", sourceDocId));
+
+    // STEP 2 — Storage cleanup. Best-effort: log on failure, never throw.
+    try {
+      let deletedCount = 0;
+      if (folderPrefix) {
+        deletedCount += await _deleteStorageFolderRecursive(folderPrefix);
+      }
+      for (const p of knownStoragePaths) {
+        if (!p.startsWith("products/") && !p.startsWith("inspiration_gallery/")) continue;
+        // Skip paths already covered by the recursive folder wipe above.
+        if (folderPrefix && p.startsWith(folderPrefix)) continue;
         try {
           await deleteObject(ref(storage, p));
+          deletedCount++;
         } catch {
-          // Continue even if object already removed.
+          // Object already gone or never existed — keep going.
         }
       }
-    }
-
-    const linked = await getDocs(
-      query(collection(db, INSPIRATION_GALLERY_COLLECTION), where("productId", "==", sourceDocId)),
-    );
-    for (const d of linked.docs) {
-      const linkedPath = String(d.data()?.storagePath ?? "").trim();
-      if (linkedPath.startsWith("inspiration_gallery/")) {
+      // Legacy flat uploads at `products/{filename}.{ext}` have their generated
+      // thumbnail at `products/thumbnails/{stem}_400x400.jpeg`. The recursive
+      // wipe can't cover that path (it's a shared folder), so delete per-file.
+      for (const p of knownStoragePaths) {
+        const segs = p.split("/");
+        if (segs.length !== 2 || segs[0] !== "products") continue;
+        const filename = segs[1];
+        const dot = filename.lastIndexOf(".");
+        if (dot <= 0) continue;
+        const stem = filename.slice(0, dot);
+        const thumbPath = `products/thumbnails/${stem}_400x400.jpeg`;
         try {
-          await deleteObject(ref(storage, linkedPath));
+          await deleteObject(ref(storage, thumbPath));
+          deletedCount++;
         } catch {
-          // Continue.
+          // Thumbnail never generated, already removed, or path mismatch — ignore.
         }
       }
-      await deleteDoc(doc(db, INSPIRATION_GALLERY_COLLECTION, d.id));
+      console.log(`[deleteProduct] Deleted ${deletedCount} Storage file(s) for product ${sourceDocId}`);
+    } catch (err) {
+      console.warn(`[deleteProduct] Storage cleanup failed for product ${sourceDocId}:`, err);
     }
 
-    await deleteDoc(doc(db, "products", sourceDocId));
+    // STEP 3 — Inspiration-gallery mirror cleanup. Best-effort: log on failure, never throw.
+    try {
+      const gallerySnap = await getDocs(
+        query(
+          collection(db, INSPIRATION_GALLERY_COLLECTION),
+          where("productId", "==", sourceDocId),
+          limit(5),
+        ),
+      );
+      await Promise.all(
+        gallerySnap.docs.map(async (d) => {
+          const linkedPath = String(d.data()?.storagePath ?? "").trim();
+          if (linkedPath.startsWith("inspiration_gallery/")) {
+            try {
+              await deleteObject(ref(storage, linkedPath));
+            } catch {
+              // Object already gone — keep going.
+            }
+          }
+          await deleteDoc(doc(db, INSPIRATION_GALLERY_COLLECTION, d.id));
+        }),
+      );
+      console.log(`[deleteProduct] Deleted ${gallerySnap.size} inspiration_gallery mirror doc(s) for ${sourceDocId}`);
+    } catch (err) {
+      console.warn(`[deleteProduct] inspiration_gallery cleanup failed for product ${sourceDocId}:`, err);
+    }
+
     return;
   }
 
@@ -2514,6 +2623,9 @@ export async function uploadProduct(files, metadata = {}) {
     })),
     primaryImageCode: "",
     primaryImageUrl: primaryUrl,
+    // FIX 6: placeholder until Resize Images extension provides a smaller variant.
+    // TODO: replace thumbnailUrl with 400x400 resized variant once Firebase Resize Images extension is confirmed active.
+    thumbnailUrl: primaryUrl,
     status: "active",
     source: "admin_panel",
     createdAt: serverTimestamp(),
@@ -2568,6 +2680,9 @@ export async function uploadProduct(files, metadata = {}) {
     materialId: payload.materialId ?? "",
     imageCode: "",
     imageUrl: primaryUrl,
+    // FIX 6: placeholder until Resize Images extension provides a smaller variant.
+    // TODO: replace thumbnailUrl with 400x400 resized variant once Firebase Resize Images extension is confirmed active.
+    thumbnailUrl: primaryUrl,
     imageUrls: payload.imageUrls,
     storagePath: primarySlide?.storagePath ? String(primarySlide.storagePath) : "",
     status: "active",

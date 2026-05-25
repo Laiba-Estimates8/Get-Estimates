@@ -245,6 +245,9 @@ class FirestoreImage extends StatelessWidget {
     this.progressPlaceholder,
     this.fadeInDuration = const Duration(milliseconds: 180),
     this.fadeOutDuration = Duration.zero,
+    this.memCacheWidth,
+    this.memCacheHeight,
+    this.fallbackUri,
   });
 
   final String? uri;
@@ -259,6 +262,15 @@ class FirestoreImage extends StatelessWidget {
   final Duration fadeInDuration;
   final Duration fadeOutDuration;
 
+  /// FIX 2: explicit decode cache size (device pixels); overrides layout-derived caps.
+  final int? memCacheWidth;
+  final int? memCacheHeight;
+
+  /// FIX 6: full-size image URL to retry with when [uri] is a
+  /// `/thumbnails/...` URL that 404s (resize extension may still be running).
+  /// Pass `null` to disable the retry path (default broken-image is shown).
+  final String? fallbackUri;
+
   @override
   Widget build(BuildContext context) {
     final u = uri?.trim() ?? '';
@@ -272,11 +284,14 @@ class FirestoreImage extends StatelessWidget {
           );
     }
 
-    final (memW, memH) = _decodeCachePixelDimensions(
-      context,
-      width: width,
-      height: height,
-    );
+    // FIX 2: forward tile-sized decode cache to CachedNetworkImage / Image.memory.
+    final (memW, memH) = memCacheWidth != null || memCacheHeight != null
+        ? (memCacheWidth, memCacheHeight)
+        : _decodeCachePixelDimensions(
+            context,
+            width: width,
+            height: height,
+          );
 
     // ── base64 data-URI ──────────────────────────────────────────────────────
     if (isFirestoreDataImageUri(u)) {
@@ -320,12 +335,29 @@ class FirestoreImage extends StatelessWidget {
         fadeOutDuration: fadeOutDuration,
         placeholder: (_, url) =>
             progressPlaceholder ?? _defaultNetworkLoading(),
-        errorWidget: (_, url, err) =>
-            placeholder ??
-            ColoredBox(
-              color: Colors.grey.shade200,
-              child: const Icon(Icons.broken_image_outlined),
-            ),
+        errorWidget: (_, url, err) {
+          // FIX 6: thumbnail 404 → retry once with full-size imageUrl.
+          final fb = fallbackUri?.trim() ?? '';
+          if (fb.isNotEmpty && fb != u && u.contains('/thumbnails/')) {
+            return FirestoreImage(
+              uri: fb,
+              fit: fit,
+              width: width,
+              height: height,
+              placeholder: placeholder,
+              progressPlaceholder: progressPlaceholder,
+              fadeInDuration: fadeInDuration,
+              fadeOutDuration: fadeOutDuration,
+              memCacheWidth: memCacheWidth,
+              memCacheHeight: memCacheHeight,
+            );
+          }
+          return placeholder ??
+              ColoredBox(
+                color: Colors.grey.shade200,
+                child: const Icon(Icons.broken_image_outlined),
+              );
+        },
       );
     }
 

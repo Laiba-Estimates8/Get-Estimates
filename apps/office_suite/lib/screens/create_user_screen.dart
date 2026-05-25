@@ -23,25 +23,47 @@ class CreateUserScreen extends StatefulWidget {
   State<CreateUserScreen> createState() => _CreateUserScreenState();
 }
 
+/// Default password assigned to every newly-created employee. They sign in
+/// with their email + this password and can change it later.
+const String kDefaultEmployeePassword = '123456';
+
+/// Domain that every Office Suite login email must end with.
+const String kCompanyEmailDomain = '@getestimates.pk';
+
+/// Country dial code shown as a non-editable prefix on the phone field.
+const String kPhoneDialCode = '+92 ';
+
 class _CreateUserScreenState extends State<CreateUserScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameController = TextEditingController();
+  final _emailController = TextEditingController();
   final _phoneController = TextEditingController();
-  final _passwordController = TextEditingController();
-  final _confirmPasswordController = TextEditingController();
+  final _passwordController =
+      TextEditingController(text: kDefaultEmployeePassword);
+  final _confirmPasswordController =
+      TextEditingController(text: kDefaultEmployeePassword);
   final _salaryController = TextEditingController();
   final _employeeIdController = TextEditingController();
 
   final UserManagementService _service = UserManagementService();
 
-  String? _selectedRole;
+  // Allowed characters for the local-part of the company email. We disallow
+  // '@' because the domain is appended automatically.
+  static final RegExp _emailLocalRegex = RegExp(r'^[A-Za-z0-9._%+\-]+$');
+
+  final Set<String> _selectedRoles = <String>{};
   bool _isLoading = false;
   bool _obscurePassword = true;
   bool _obscureConfirm = true;
 
+  /// First selected role drives the home dashboard and the employee-ID prefix.
+  String? get _primaryRole =>
+      _selectedRoles.isEmpty ? null : _selectedRoles.first;
+
   @override
   void dispose() {
     _nameController.dispose();
+    _emailController.dispose();
     _phoneController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -51,24 +73,77 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
   }
 
   void _regenerateEmployeeId() {
-    if (_selectedRole != null) {
+    final primary = _primaryRole;
+    if (primary != null) {
       setState(() {
-        _employeeIdController.text = generateEmployeeId(_selectedRole!);
+        _employeeIdController.text = generateEmployeeId(primary);
       });
     }
   }
 
+  void _toggleRole(String role) {
+    setState(() {
+      if (_selectedRoles.contains(role)) {
+        _selectedRoles.remove(role);
+      } else {
+        _selectedRoles.add(role);
+      }
+      // Keep Employee ID consistent with the (new) primary role.
+      if (_selectedRoles.isNotEmpty) {
+        _employeeIdController.text = generateEmployeeId(_primaryRole!);
+      } else {
+        _employeeIdController.clear();
+      }
+    });
+  }
+
+  String _composeEmail() {
+    var local = _emailController.text.trim().toLowerCase();
+    if (local.contains('@')) {
+      local = local.split('@').first;
+    }
+    return '$local$kCompanyEmailDomain';
+  }
+
+  String _composePhone() {
+    var digits =
+        _phoneController.text.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.startsWith('0092')) {
+      digits = digits.substring(4);
+    } else if (digits.startsWith('92')) {
+      digits = digits.substring(2);
+    }
+    if (digits.startsWith('0')) {
+      digits = digits.replaceFirst(RegExp(r'^0+'), '');
+    }
+    if (digits.isEmpty) return '';
+    return '+92$digits';
+  }
+
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
+    if (_selectedRoles.isEmpty) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Select at least one department/role'),
+          backgroundColor: Colors.red,
+        ),
+      );
+      return;
+    }
 
     setState(() => _isLoading = true);
     try {
+      final email = _composeEmail();
+      final phone = _composePhone();
       await _service.createUser(
         name: _nameController.text.trim(),
-        role: _selectedRole!,
+        role: _primaryRole!,
+        roles: _selectedRoles.toList(),
         employeeId: _employeeIdController.text.trim(),
         password: _passwordController.text,
-        phone: _phoneController.text.trim(),
+        email: email,
+        phone: phone,
         baseSalary: double.tryParse(_salaryController.text.trim()) ?? 0,
       );
 
@@ -76,13 +151,13 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
-              'User created! Employee ID: ${_employeeIdController.text.trim()}',
+              'User created! Login email: $email',
             ),
             backgroundColor: Colors.green,
             duration: const Duration(seconds: 5),
           ),
         );
-        Navigator.of(context).pop(true); // return true = refresh list
+        Navigator.of(context).pop(true);
       }
     } catch (e) {
       if (mounted) {
@@ -146,7 +221,9 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                                       ?.copyWith(fontWeight: FontWeight.bold),
                                 ),
                                 Text(
-                                  'Fill in details — Employee ID is auto-generated',
+                                  'Email is used to log in. Default password '
+                                  'is "$kDefaultEmployeePassword" — share it '
+                                  'with the new employee.',
                                   style: theme.textTheme.bodySmall
                                       ?.copyWith(color: Colors.grey[600]),
                                 ),
@@ -169,40 +246,166 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Phone
+                      // Employee Email (login) — domain is fixed.
                       _field(
-                        controller: _phoneController,
-                        label: 'Phone Number',
-                        hint: '+92 3XX XXX XXXX',
-                        icon: Icons.phone_outlined,
-                        keyboardType: TextInputType.phone,
+                        controller: _emailController,
+                        label: 'Employee Email (used to log in)',
+                        hint: 'e.g. ayesha.hr',
+                        icon: Icons.alternate_email,
+                        keyboardType: TextInputType.emailAddress,
+                        suffixText: kCompanyEmailDomain,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.deny(
+                              RegExp(r'\s|@')),
+                          LengthLimitingTextInputFormatter(64),
+                        ],
+                        validator: (v) {
+                          var value = (v ?? '').trim().toLowerCase();
+                          if (value.endsWith(kCompanyEmailDomain)) {
+                            value = value.substring(
+                                0, value.length - kCompanyEmailDomain.length);
+                          }
+                          if (value.contains('@')) {
+                            value = value.split('@').first;
+                          }
+                          if (value.isEmpty) {
+                            return 'Email is required for login';
+                          }
+                          if (!_emailLocalRegex.hasMatch(value)) {
+                            return 'Only letters, digits, . _ - + are allowed';
+                          }
+                          return null;
+                        },
                       ),
                       const SizedBox(height: 16),
 
-                      // Department / Role
-                      DropdownButtonFormField<String>(
-                        initialValue: _selectedRole,
-                        decoration: InputDecoration(
-                          labelText: 'Department / Role',
-                          prefixIcon:
-                              const Icon(Icons.business_center_outlined),
-                          border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12)),
-                          filled: true,
-                          fillColor: Colors.grey[50],
-                        ),
-                        items: _kRoles
-                            .map((r) => DropdownMenuItem(
-                                  value: r['value'],
-                                  child: Text(r['label']!),
-                                ))
-                            .toList(),
-                        onChanged: (v) {
-                          setState(() => _selectedRole = v);
-                          _regenerateEmployeeId();
+                      // Phone — country code is fixed.
+                      _field(
+                        controller: _phoneController,
+                        label: 'Phone Number',
+                        hint: '3XX XXX XXXX',
+                        icon: Icons.phone_outlined,
+                        keyboardType: TextInputType.phone,
+                        prefixText: kPhoneDialCode,
+                        inputFormatters: [
+                          FilteringTextInputFormatter.allow(
+                              RegExp(r'[0-9 \-]')),
+                          LengthLimitingTextInputFormatter(15),
+                        ],
+                        validator: (v) {
+                          final digits =
+                              (v ?? '').replaceAll(RegExp(r'[^0-9]'), '');
+                          if (digits.isEmpty) return null;
+                          if (digits.length < 9 || digits.length > 12) {
+                            return 'Enter a valid Pakistani phone number';
+                          }
+                          return null;
                         },
-                        validator: (v) =>
-                            v == null ? 'Please select a department' : null,
+                      ),
+                      const SizedBox(height: 16),
+
+                      // Department / Role — multi-select.
+                      Container(
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+                        decoration: BoxDecoration(
+                          color: Colors.grey[50],
+                          border: Border.all(color: Colors.grey.shade400),
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Row(
+                              children: [
+                                Icon(Icons.business_center_outlined,
+                                    size: 18, color: Colors.grey[700]),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: Text(
+                                    'Departments / Roles',
+                                    style: theme.textTheme.bodyMedium?.copyWith(
+                                      color: Colors.grey[700],
+                                      fontWeight: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                if (_selectedRoles.length > 1)
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                        horizontal: 8, vertical: 2),
+                                    decoration: BoxDecoration(
+                                      color: primary.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(20),
+                                    ),
+                                    child: Text(
+                                      '${_selectedRoles.length} selected',
+                                      style: TextStyle(
+                                        fontSize: 11,
+                                        color: primary,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                    ),
+                                  ),
+                              ],
+                            ),
+                            const SizedBox(height: 6),
+                            Text(
+                              'Pick one or more — the employee will see modules '
+                              'from every selected role. The first selection is '
+                              'their primary department.',
+                              style: theme.textTheme.bodySmall
+                                  ?.copyWith(color: Colors.grey[600]),
+                            ),
+                            const SizedBox(height: 12),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: _kRoles.map((r) {
+                                final value = r['value']!;
+                                final selected =
+                                    _selectedRoles.contains(value);
+                                final isPrimary =
+                                    selected && _primaryRole == value;
+                                return FilterChip(
+                                  selected: selected,
+                                  showCheckmark: false,
+                                  avatar: isPrimary
+                                      ? Icon(Icons.star,
+                                          size: 14, color: primary)
+                                      : null,
+                                  label: Text(r['label']!),
+                                  onSelected: (_) => _toggleRole(value),
+                                  selectedColor:
+                                      primary.withValues(alpha: 0.14),
+                                  side: BorderSide(
+                                    color: selected
+                                        ? primary
+                                        : Colors.grey.shade400,
+                                  ),
+                                  labelStyle: TextStyle(
+                                    color: selected
+                                        ? primary
+                                        : Colors.grey.shade800,
+                                    fontWeight: selected
+                                        ? FontWeight.w600
+                                        : FontWeight.w500,
+                                  ),
+                                );
+                              }).toList(),
+                            ),
+                            if (_selectedRoles.isEmpty)
+                              Padding(
+                                padding: const EdgeInsets.only(top: 8),
+                                child: Text(
+                                  'Please select at least one department',
+                                  style: TextStyle(
+                                    color: Colors.red.shade700,
+                                    fontSize: 12,
+                                  ),
+                                ),
+                              ),
+                          ],
+                        ),
                       ),
                       const SizedBox(height: 16),
 
@@ -271,7 +474,8 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                               child: Text(
                                 'Format: [DEPT][YYYYMMDD][4-digit random]  '
                                 'e.g. FSE202602214821\n'
-                                'Employee uses this ID + password to log in.',
+                                'Employees log in with their email + password '
+                                '(Employee ID also works).',
                                 style: TextStyle(
                                     fontSize: 11, color: Colors.blue.shade700),
                               ),
@@ -296,13 +500,14 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                       ),
                       const SizedBox(height: 16),
 
-                      // Password
+                      // Password (defaults to 123456; admin may override)
                       TextFormField(
                         controller: _passwordController,
                         obscureText: _obscurePassword,
                         decoration: InputDecoration(
                           labelText: 'Password',
-                          hintText: 'Minimum 8 characters',
+                          hintText: 'Default: $kDefaultEmployeePassword '
+                              '(min. 6 chars)',
                           prefixIcon: const Icon(Icons.lock_outline),
                           suffixIcon: IconButton(
                             icon: Icon(_obscurePassword
@@ -320,8 +525,8 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
                           if (v == null || v.isEmpty) {
                             return 'Password is required';
                           }
-                          if (v.length < 8) {
-                            return 'Minimum 8 characters';
+                          if (v.length < 6) {
+                            return 'Minimum 6 characters';
                           }
                           return null;
                         },
@@ -399,7 +604,13 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
     TextInputType keyboardType = TextInputType.text,
     List<TextInputFormatter>? inputFormatters,
     String? Function(String?)? validator,
+    String? prefixText,
+    String? suffixText,
   }) {
+    const affixStyle = TextStyle(
+      color: Color(0xFF374151),
+      fontWeight: FontWeight.w600,
+    );
     return TextFormField(
       controller: controller,
       keyboardType: keyboardType,
@@ -408,6 +619,10 @@ class _CreateUserScreenState extends State<CreateUserScreen> {
         labelText: label,
         hintText: hint,
         prefixIcon: Icon(icon),
+        prefixText: prefixText,
+        suffixText: suffixText,
+        prefixStyle: prefixText != null ? affixStyle : null,
+        suffixStyle: suffixText != null ? affixStyle : null,
         border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
         filled: true,
         fillColor: Colors.grey[50],

@@ -1,5 +1,4 @@
 import 'dart:async' show unawaited;
-import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
@@ -241,39 +240,6 @@ class _HomeOwnerInspirationGalleryPageState
         .map((item) => item.toString().trim())
         .where((item) => item.isNotEmpty)
         .toList();
-  }
-
-  /// `images: [{ imageCode, url }, ...]` on product-shaped gallery rows.
-  List<String> _readImageUrisFromImagesField(dynamic value) {
-    if (value is! List) {
-      return const <String>[];
-    }
-    final out = <String>[];
-    for (final item in value) {
-      if (item is Map) {
-        final m = Map<String, dynamic>.from(item);
-        final uri = (m['imageCode'] ?? m['url'] ?? '').toString().trim();
-        if (uri.isNotEmpty) {
-          out.add(uri);
-        }
-      }
-    }
-    return out;
-  }
-
-  /// Primary image from [resolveFirestoreImageUri] plus optional `imageUrls` array.
-  List<String> _mergeGalleryImageUrls(String primary, List<String> extras) {
-    final out = <String>[];
-    final p = primary.trim();
-    if (p.isNotEmpty) {
-      out.add(p);
-    }
-    for (final e in extras) {
-      if (e.isNotEmpty && !out.contains(e)) {
-        out.add(e);
-      }
-    }
-    return out;
   }
 
   List<String> _collectAllTags(Map<String, dynamic> data) {
@@ -825,22 +791,33 @@ class _HomeOwnerInspirationGalleryPageState
     return (categoryId: categoryId, subCategoryId: subCategoryId, tags: tags);
   }
 
-  List<String> _productDocumentGalleryUris(Map<String, dynamic> data) {
-    final urls = _readStringList(data['imageUrls']);
-    final codes = _readStringList(data['imageCodes']);
-    final nested = _readImageUrisFromImagesField(data['images']);
-    final primary = resolveFirestoreImageUri(data)?.trim() ?? '';
-    return _mergeGalleryImageUrls(primary, <String>[
-      ...urls,
-      ...codes,
-      ...nested,
-    ]);
-  }
-
   // ── Gallery loading ──────────────────────────────────────────────────────────
 
-  /// Parses raw Firestore gallery docs into [_GalleryItemData] without any
-  /// linked-product look-ups (those happen in the background via [_enrichWithProductImages]).
+  /// FIX 5: rehydrate gallery tiles from [InspirationRepository] without a Firestore round-trip.
+  List<_GalleryItemData> _galleryItemsFromRepository() {
+    return InspirationRepository.all
+        .map(
+          (p) => _GalleryItemData(
+            id: p.id,
+            title: p.title,
+            tag: p.tag,
+            allTags: p.allTags,
+            displayTags: p.displayTags,
+            description: p.description,
+            imageUrl: p.imageUrl,
+            fallbackImageUrl: p.fallbackImageUrl,
+            galleryImageUrls: p.galleryImageUrls,
+            category: p.category,
+            categoryId: p.categoryId,
+            subCategory: p.subcategory,
+            subCategoryId: p.subCategoryId,
+            productId: p.productId,
+          ),
+        )
+        .toList();
+  }
+
+  /// Parses raw Firestore gallery docs into [_GalleryItemData] (hero tile only; no product batch).
   List<_GalleryItemData> _buildRawGalleryItems(
     List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
   ) {
@@ -854,9 +831,15 @@ class _HomeOwnerInspirationGalleryPageState
 
           final title = (data['title'] ?? '').toString().trim();
           final galleryImageUrls = collectFirestoreImageUris(data);
-          final imageUrl = galleryImageUrls.isNotEmpty
-              ? galleryImageUrls.first
-              : '';
+          // FIX 1/6: hero tile uses small thumbnail; full-size URL is retained as a
+          // 404-fallback for [FirestoreImage] in case the resize extension hasn't
+          // finished writing the thumbnail yet.
+          final hero = InspirationRepository.heroAndFallbackForGalleryTile(
+            data,
+            galleryImageUrls,
+          );
+          final imageUrl = hero.displayUri;
+          final fallbackImageUrl = hero.fallbackUri;
           final allTags = _collectAllTags(data);
           final rawTags = _readStringList(data['tags']);
           return _GalleryItemData(
@@ -867,6 +850,7 @@ class _HomeOwnerInspirationGalleryPageState
             displayTags: inspirationUserVisibleTags(rawTags),
             description: (data['description'] ?? '').toString().trim(),
             imageUrl: imageUrl,
+            fallbackImageUrl: fallbackImageUrl,
             galleryImageUrls: galleryImageUrls,
             category: (data['category'] ?? '').toString().trim(),
             categoryId: (data['categoryId'] ?? '').toString().trim(),
@@ -1057,6 +1041,11 @@ class _HomeOwnerInspirationGalleryPageState
             categoryId: e.categoryId,
             subCategoryId: e.subCategoryId,
             allTags: e.allTags,
+            tag: e.tag,
+            displayTags: e.displayTags,
+            description: e.description,
+            galleryImageUrls: e.galleryImageUrls,
+            productId: e.productId,
           ),
     ]);
 
@@ -1132,74 +1121,23 @@ class _HomeOwnerInspirationGalleryPageState
     });
   }
 
-  /// Fetches linked product extra-image data in the background, then updates
-  /// the gallery without blocking the initial render.
-  Future<Map<String, List<String>>> _fetchProductGalleryByIds(
-    Set<String> productIds,
-  ) async {
-    final result = <String, List<String>>{};
-    if (productIds.isEmpty) return result;
+  Future<void> _loadGalleryItems({bool forceRefresh = false}) async {
+    // FIX 5: skip refetch when this route already populated _items this session.
+    if (!forceRefresh && _items.isNotEmpty) return;
 
-    final ids = productIds.toList(growable: false);
-    const chunkSize = 10;
-    for (var i = 0; i < ids.length; i += chunkSize) {
-      final end = math.min(i + chunkSize, ids.length);
-      final chunk = ids.sublist(i, end);
-      try {
-        final snap = await FirebaseFirestore.instance
-            .collection('products')
-            .where(FieldPath.documentId, whereIn: chunk)
-            .get();
-        for (final doc in snap.docs) {
-          result[doc.id] = _productDocumentGalleryUris(doc.data());
-        }
-      } catch (_) {
-        /* ignore chunk */
-      }
-    }
-    return result;
-  }
-
-  /// Fetches linked product extra-image data in the background, then updates
-  /// the gallery without blocking the initial render.
-  Future<void> _enrichWithProductImages(
-    List<_GalleryItemData> rawMapped,
-    Set<String> linkedProductIds,
-  ) async {
-    final productGalleryById = await _fetchProductGalleryByIds(linkedProductIds);
-
-    if (!mounted) return;
-
-    final enriched = rawMapped.map((item) {
-      final pid = item.productId.trim();
-      final fromProduct = pid.isEmpty ? null : productGalleryById[pid];
-      if (fromProduct == null || fromProduct.isEmpty) return item;
-      final merged = _mergeGalleryImageUrls(item.imageUrl ?? '', <String>[
-        ...item.galleryImageUrls,
-        ...fromProduct,
-      ]);
-      final heroUrl = merged.isNotEmpty ? merged.first : (item.imageUrl ?? '');
-      return _GalleryItemData(
-        id: item.id,
-        title: item.title,
-        tag: item.tag,
-        allTags: item.allTags,
-        displayTags: item.displayTags,
-        description: item.description,
-        category: item.category,
-        categoryId: item.categoryId,
-        subCategory: item.subCategory,
-        subCategoryId: item.subCategoryId,
-        imageUrl: heroUrl,
-        galleryImageUrls: merged,
-        productId: item.productId,
+    // FIX 5: reuse in-memory repository cache within 10-minute TTL.
+    if (!forceRefresh && InspirationRepository.hasFreshSessionCache) {
+      final cached = interleaveInspirationGalleryByCategory(
+        _galleryItemsFromRepository(),
+        (item) =>
+            item.categoryId.trim().isNotEmpty
+                ? item.categoryId
+                : item.category,
       );
-    }).toList();
+      _applyLoadedItems(cached, applyPending: true);
+      return;
+    }
 
-    _applyLoadedItems(enriched, applyPending: false);
-  }
-
-  Future<void> _loadGalleryItems() async {
     try {
       setState(() {
         _loading = true;
@@ -1215,17 +1153,8 @@ class _HomeOwnerInspirationGalleryPageState
                 : item.category,
       );
 
-      // Show gallery immediately — no waiting for product docs.
+      // FIX 1: show gallery with hero images only (no products whereIn batch).
       _applyLoadedItems(rawMapped, applyPending: true);
-
-      // Fetch linked product images in background; gallery updates silently.
-      final linkedProductIds = rawMapped
-          .map((e) => e.productId.trim())
-          .where((s) => s.isNotEmpty)
-          .toSet();
-      if (linkedProductIds.isNotEmpty) {
-        unawaited(_enrichWithProductImages(rawMapped, linkedProductIds));
-      }
     } catch (e, st) {
       debugPrint('Inspiration gallery load failed: $e\n$st');
       if (!mounted) return;
@@ -1989,11 +1918,6 @@ class _HomeOwnerInspirationGalleryPageState
                                                     'title': item.title,
                                                     'previewImageUrl':
                                                         item.imageUrl,
-                                                    if (item
-                                                        .galleryImageUrls
-                                                        .isNotEmpty)
-                                                      'previewImageAssets':
-                                                          item.galleryImageUrls,
                                                     'description':
                                                         item.description,
                                                     'displayTags':
@@ -2105,11 +2029,6 @@ class _HomeOwnerInspirationGalleryPageState
                                                     'title': item.title,
                                                     'previewImageUrl':
                                                         item.imageUrl,
-                                                    if (item
-                                                        .galleryImageUrls
-                                                        .isNotEmpty)
-                                                      'previewImageAssets':
-                                                          item.galleryImageUrls,
                                                     'description':
                                                         item.description,
                                                     'displayTags':
@@ -2373,25 +2292,29 @@ class _GalleryColumn extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Use Column (not shrinkWrap ListView) so each column gets full half-width
-    // on all devices and RTL locales. ListView + Expanded could size to zero width.
+    // FIX 3: lazy column — only visible tiles (+ overscan) are built.
     return SizedBox(
       width: double.infinity,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          for (int i = 0; i < items.length; i++) ...[
-            if (i > 0) SizedBox(height: data.sy(12)),
-            _GalleryCard(
-              data: data,
-              item: items[i],
-              isLiked: DesignWishlist.instance.isSaved(items[i].id),
-              onTap: () => onTapItem(items[i]),
-              onToggleLike: () => onToggleLike(items[i]),
+      child: ListView.builder(
+        physics: const NeverScrollableScrollPhysics(),
+        shrinkWrap: true,
+        itemCount: items.length,
+        itemBuilder: (context, i) {
+          final item = items[i];
+          return Padding(
+            padding: EdgeInsets.only(top: i > 0 ? data.sy(12) : 0),
+            // FIX 4: isolate tile repaints from neighbors.
+            child: RepaintBoundary(
+              child: _GalleryCard(
+                data: data,
+                item: item,
+                isLiked: DesignWishlist.instance.isSaved(item.id),
+                onTap: () => onTapItem(item),
+                onToggleLike: () => onToggleLike(item),
+              ),
             ),
-          ],
-        ],
+          );
+        },
       ),
     );
   }
@@ -2414,6 +2337,14 @@ class _GalleryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // FIX 2: cap decode size to masonry tile dimensions (~half screen, 1:1).
+    final screenW = MediaQuery.sizeOf(context).width;
+    final totalHorizontalPadding = data.sx(8) * 2 + data.sx(12);
+    final tileWidth =
+        ((screenW - totalHorizontalPadding) / 2).ceil();
+    final memPx =
+        (tileWidth * MediaQuery.devicePixelRatioOf(context)).round();
+
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(data.sr(12)),
@@ -2433,9 +2364,12 @@ class _GalleryCard extends StatelessWidget {
                 child: LayoutBuilder(
                   builder: (context, constraints) => FirestoreImage(
                     uri: item.imageUrl,
+                    fallbackUri: item.fallbackImageUrl,
                     fit: BoxFit.cover,
                     width: constraints.maxWidth,
                     height: constraints.maxHeight,
+                    memCacheWidth: memPx,
+                    memCacheHeight: memPx,
                     fadeInDuration: Duration.zero,
                     placeholder: const ColoredBox(color: Color(0xFFE5E7EB)),
                   ),
@@ -2492,6 +2426,7 @@ class _GalleryItemData {
     required this.subCategory,
     required this.subCategoryId,
     this.imageUrl,
+    this.fallbackImageUrl,
     this.galleryImageUrls = const [],
     this.productId = '',
   });
@@ -2503,6 +2438,10 @@ class _GalleryItemData {
   final List<String> displayTags;
   final String description;
   final String? imageUrl;
+
+  /// Full-size URL to retry with when [imageUrl] is a thumbnail that 404s.
+  /// Null/empty when [imageUrl] is already the full-size image.
+  final String? fallbackImageUrl;
 
   /// All gallery images (hero + `imageUrls` from Firestore). May be empty.
   final List<String> galleryImageUrls;

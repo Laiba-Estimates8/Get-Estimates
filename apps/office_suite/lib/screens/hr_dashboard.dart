@@ -7,6 +7,7 @@ import 'package:office_suite/widgets/animated_card.dart';
 import 'package:office_suite/services/attendance_service.dart';
 import 'package:office_suite/services/leads_service.dart';
 import 'package:office_suite/services/tasks_service.dart';
+import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/models/attendance_model.dart';
 import 'package:office_suite/models/payroll_model.dart';
 import 'package:office_suite/theme/app_theme.dart';
@@ -99,10 +100,13 @@ class _HrInsightsGrid extends StatelessWidget {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('users')
-          .where('isActive', isEqualTo: true)
+          .where('role', whereIn: kOfficeStaffRoles.toList())
           .snapshots(),
       builder: (context, userSnap) {
-        final users = userSnap.data?.docs ?? [];
+        final users = (userSnap.data?.docs ?? const []).where((d) {
+          final data = d.data() as Map<String, dynamic>;
+          return (data['isActive'] as bool?) ?? true;
+        }).toList();
         final employeeCount = users.length;
 
         return Wrap(
@@ -156,7 +160,7 @@ class _PayrollLedgerCard extends StatelessWidget {
           }
 
           return StreamBuilder<QuerySnapshot>(
-            stream: FirebaseFirestore.instance.collection('users').snapshots(),
+            stream: UserManagementService().getOfficeStaffStream(),
             builder: (context, userSnap) {
               final nameByUid = <String, String>{};
               for (final d in userSnap.data?.docs ?? const []) {
@@ -391,10 +395,14 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
           .collection('users')
-          .where('isActive', isEqualTo: true)
+          .where('role', whereIn: kOfficeStaffRoles.toList())
           .snapshots(),
       builder: (context, usersSnap) {
         final users = (usersSnap.data?.docs ?? const [])
+            .where((d) {
+              final m = d.data() as Map<String, dynamic>;
+              return (m['isActive'] as bool?) ?? true;
+            })
             .map((d) {
               final m = d.data() as Map<String, dynamic>;
               final name = (m['name'] ?? m['fullName'] ?? '').toString().trim();

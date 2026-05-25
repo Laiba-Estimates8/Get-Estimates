@@ -11,8 +11,9 @@ import {onRequest} from "firebase-functions/v2/https";
 admin.initializeApp();
 
 import {enrichBidProjectTaxonomyOnWrite, backfillAllBidProjectTaxonomy} from "./bid_project_taxonomy_enrich";
+import {onThumbnailCreated} from "./thumbnail_url_stamp";
 
-export {enrichBidProjectTaxonomyOnWrite};
+export {enrichBidProjectTaxonomyOnWrite, onThumbnailCreated};
 
 /** Backfill bid_projects taxonomy (Admin SDK). Invoke with gcloud identity token. */
 export const backfillBidProjectTaxonomyRun = onRequest(

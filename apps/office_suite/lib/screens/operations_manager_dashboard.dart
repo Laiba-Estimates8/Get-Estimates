@@ -123,7 +123,7 @@ class _OpsHomeView extends StatelessWidget {
                   title: 'Employees',
                   icon: Icons.people_outline,
                   color: const Color(0xFF6D28D9),
-                  stream: UserManagementService().getUsersStream()),
+                  stream: UserManagementService().getOfficeStaffStream()),
             ]),
           ),
           const SizedBox(height: 24),

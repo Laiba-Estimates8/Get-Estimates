@@ -17,10 +17,17 @@ class AttendanceScreen extends StatefulWidget {
 class _AttendanceScreenState extends State<AttendanceScreen> {
   final AttendanceService _service = AttendanceService();
   final AuthService _auth = AuthService();
+  final ScrollController _scrollController = ScrollController();
   DateTime _viewMonth = DateTime.now();
 
   bool get _isFSE => (widget.role ?? '').toLowerCase() == 'fse';
   bool get _isSuperAdmin => (widget.role ?? '').toLowerCase() == 'superadmin';
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -29,9 +36,13 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       return const Center(child: Text('Not signed in'));
     }
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.all(adaptivePagePadding(context)),
-      child: Column(
+    return Scrollbar(
+      controller: _scrollController,
+      thumbVisibility: true,
+      child: SingleChildScrollView(
+        controller: _scrollController,
+        padding: EdgeInsets.all(adaptivePagePadding(context)),
+        child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // ── Today's status card ──────────────────────────────────────────
@@ -101,6 +112,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             },
           ),
         ],
+        ),
       ),
     );
   }

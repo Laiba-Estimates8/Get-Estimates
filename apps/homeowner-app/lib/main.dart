@@ -49,17 +49,9 @@ Future<void> main() async {
   FirebaseMessaging.onBackgroundMessage(
     homeownerFirebaseMessagingBackgroundHandler,
   );
-  await LocalStorageService.instance.ensureInitialized();
-  await CartStore.instance.ensureLoaded();
-  try {
-    await FirebaseInitializer.initialize();
-    DesignWishlist.instance.ensureFirebaseSyncStarted();
-    PurchasedAssetsStore.instance.ensureFirebaseSyncStarted();
-    SavedPaymentCardStore.instance.ensureFirebaseSyncStarted();
-  } catch (error, stackTrace) {
-    debugPrint('Firebase initialization failed: $error');
-    debugPrintStack(stackTrace: stackTrace);
-  }
+  // Defer heavy initializations until after the first Flutter frame so the
+  // native splash hands off to the Flutter typewriter animation without
+  // being blocked by I/O or network work.
   runApp(
     ScreenUtilInit(
       designSize: const Size(360, 690),
@@ -78,4 +70,29 @@ Future<void> main() async {
     unawaited(warmEmbeddedSvgsForHomeOwnerShell());
     unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
   });
+
+  // Start heavy async initialization in background after the first frame.
+  WidgetsBinding.instance.addPostFrameCallback((_) {
+    unawaited(_startBackgroundInitialization());
+  });
+}
+
+/// Performs longer-running startup work without blocking the UI first frame.
+Future<void> _startBackgroundInitialization() async {
+  try {
+    await LocalStorageService.instance.ensureInitialized();
+    await CartStore.instance.ensureLoaded();
+    try {
+      await FirebaseInitializer.initialize();
+      DesignWishlist.instance.ensureFirebaseSyncStarted();
+      PurchasedAssetsStore.instance.ensureFirebaseSyncStarted();
+      SavedPaymentCardStore.instance.ensureFirebaseSyncStarted();
+    } catch (error, stackTrace) {
+      debugPrint('Firebase initialization failed: $error');
+      debugPrintStack(stackTrace: stackTrace);
+    }
+  } catch (e, st) {
+    debugPrint('Background initialization failed: $e');
+    debugPrintStack(stackTrace: st);
+  }
 }

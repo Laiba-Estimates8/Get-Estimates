@@ -14,16 +14,50 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
+    function userDocExists() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    // Returns the canonical (lowercased) role for the signed-in caller, or
+    // '' if the profile/role is missing. Lowercasing keeps the rules tolerant
+    // of legacy PascalCase values like 'HR' or 'SuperAdmin' that were written
+    // before role normalization landed on the client.
     function userRole() {
-      return isSignedIn() ? userDoc().data.role : null;
+      return userDocExists() &&
+             'role' in userDoc().data &&
+             userDoc().data.role is string
+        ? userDoc().data.role.lower()
+        : '';
+    }
+
+    // Multi-role support: an Office Suite employee can be assigned several
+    // roles. The primary role (drives the home dashboard) lives in `role`;
+    // additional roles live in `roles[]`. Rules below use `hasRole(...)` /
+    // `hasAnyRole([...])` so a secondary-role module is permitted to query
+    // its data without losing the primary role's dashboard access.
+    function userRolesList() {
+      return userDocExists() &&
+             'roles' in userDoc().data &&
+             userDoc().data.roles is list
+        ? userDoc().data.roles
+        : [];
+    }
+
+    function hasRole(r) {
+      return userRole() == r || r in userRolesList();
+    }
+
+    function hasAnyRole(roleList) {
+      return userRole() in roleList || userRolesList().hasAny(roleList);
     }
 
     function isAdmin() {
-      return userRole() in ['admin', 'super_admin'];
+      return hasAnyRole(['admin', 'super_admin']);
     }
 
     function isSupport() {
-      return userRole() == 'support';
+      return hasRole('support');
     }
 
     function isAdminOrSupport() {
@@ -31,7 +65,7 @@ service cloud.firestore {
     }
 
     function isSocialReporter() {
-      return userRole() == 'social_reporter';
+      return hasRole('social_reporter');
     }
 
     function isEmailSuperAdmin() {
@@ -43,12 +77,12 @@ service cloud.firestore {
     }
 
     function isOfficeSuperAdmin() {
-      return userRole() == 'superadmin';
+      return hasRole('superadmin');
     }
 
-    // Office Suite dashboard roles (`users/{uid}.role`).
+    // Office Suite dashboard roles (`users/{uid}.role` or `users/{uid}.roles[]`).
     function isOfficeStaff() {
-      return userRole() in [
+      return hasAnyRole([
         'superadmin',
         'operationsmanager',
         'admin',
@@ -61,11 +95,11 @@ service cloud.firestore {
         'cx',
         'hr',
         'financeaccounts'
-      ];
+      ]);
     }
 
     function isHrReachRequesterRole() {
-      return userRole() in [
+      return hasAnyRole([
         'mag',
         'magmanager',
         'salesmanager',
@@ -73,17 +107,17 @@ service cloud.firestore {
         'qc',
         'vettingofficer',
         'cx'
-      ];
+      ]);
     }
 
     /// Office/admin users who handle homeowner support queues (Firestore + Customer Tickets).
     function isSupportDeskStaff() {
       return isAdminOrSupport() ||
-        userRole() in ['superadmin', 'operationsmanager', 'admin', 'cx'];
+        hasAnyRole(['superadmin', 'operationsmanager', 'admin', 'cx']);
     }
 
     function isFabricatorAppUser() {
-      return userRole() == 'fabricator';
+      return hasRole('fabricator');
     }
 
     function isFabricatorTradeType(value) {
@@ -122,18 +156,49 @@ service cloud.firestore {
         fabricatorTradeTypeFromUser() == fabricatorTradeTypeFromProject(project);
     }
 
+    /// Office Suite roles that supervise the Bid Eye / Live Bids module:
+    /// run the CX intake, supervise live homeowner bids, and integrate them
+    /// with CRM workflows.
+    function isOfficeBidStaff() {
+      return hasAnyRole([
+        'superadmin',
+        'operationsmanager',
+        'admin',
+        'cx',
+        'mag',
+        'magmanager'
+      ]);
+    }
+
     function canReadBidProject(project) {
       return isAdminOrSupport() ||
+        isOfficeBidStaff() ||
         project.homeownerId == request.auth.uid ||
         (isFabricatorAppUser() && fabricatorCanAccessBidTaxonomy(project));
     }
 
     // User profiles
     match /users/{uid} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
-      allow create: if isSignedIn() && (request.auth.uid == uid || isProjectAdminUid());
-      allow update: if isSignedIn() && (request.auth.uid == uid || isProjectAdminUid());
-      allow delete: if isAdminIncludingProjectUid();
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+      allow create: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'hr'])
+      );
+      allow update: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'hr'])
+      );
+      allow delete: if isAdminIncludingProjectUid() ||
+        isOfficeSuperAdmin() ||
+        hasRole('operationsmanager');
     }
 
     // Public gallery. Only admin/support can curate gallery items.
@@ -189,6 +254,7 @@ service cloud.firestore {
         ]);
       allow update, delete: if isSignedIn() && (
         isAdminOrSupport() ||
+        isOfficeBidStaff() ||
         (
           resource.data.homeownerId == request.auth.uid &&
           !request.resource.data.diff(resource.data).changedKeys().hasAny([
@@ -207,6 +273,7 @@ service cloud.firestore {
       match /responses/{responseId} {
         allow read: if isSignedIn() && (
           isAdminOrSupport() ||
+          isOfficeBidStaff() ||
           get(/databases/$(database)/documents/bid_projects/$(projectId)).data.homeownerId == request.auth.uid ||
           resource.data.vendorId == request.auth.uid ||
           (
@@ -223,6 +290,7 @@ service cloud.firestore {
           );
         allow update, delete: if isSignedIn() && (
           isAdminOrSupport() ||
+          isOfficeBidStaff() ||
           resource.data.vendorId == request.auth.uid
         );
       }
@@ -232,6 +300,7 @@ service cloud.firestore {
         match /messages/{messageId} {
           allow read: if isSignedIn() && (
             isAdminOrSupport() ||
+            isOfficeBidStaff() ||
             get(/databases/$(database)/documents/bid_projects/$(projectId)).data.homeownerId == request.auth.uid ||
             vendorId == request.auth.uid
           );
@@ -443,7 +512,7 @@ service cloud.firestore {
     match /hr_threads/{threadId} {
       allow read: if isSignedIn() && (
         isAdminOrSupport() ||
-        userRole() == 'hr' ||
+        hasRole('hr') ||
         resource.data.requesterId == request.auth.uid
       );
       allow create: if isSignedIn() && isHrReachRequesterRole() &&
@@ -452,7 +521,7 @@ service cloud.firestore {
         isAdminOrSupport() ||
         resource.data.requesterId == request.auth.uid ||
         (
-          userRole() == 'hr' &&
+          hasRole('hr') &&
           (
             resource.data.assignedHrId == null ||
             resource.data.assignedHrId == request.auth.uid
@@ -463,19 +532,143 @@ service cloud.firestore {
       match /messages/{messageId} {
         allow read: if isSignedIn() && (
           isAdminOrSupport() ||
-          userRole() == 'hr' ||
+          hasRole('hr') ||
           get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid
         );
         allow create: if isSignedIn() &&
           request.resource.data.senderId == request.auth.uid && (
           get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid ||
-          userRole() == 'hr'
+          hasRole('hr')
         );
         allow update: if isSignedIn() && (
-          userRole() == 'hr' ||
+          hasRole('hr') ||
           get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid
         );
       }
+    }
+
+    // ─── Office Suite — operational collections ─────────────────────────────
+    // These are the day-to-day collections the Office Suite Flutter app reads
+    // and writes. Access is gated on `isOfficeStaff()` (any office role) for
+    // reads, and more narrowly on writers when relevant.
+
+    match /leads/{leadId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() &&
+        (isAdminOrSupport() || isOfficeStaff());
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() &&
+        (isAdminOrSupport() || isOfficeStaff());
+    }
+
+    match /reports/{reportId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() &&
+        (isAdminOrSupport() || isOfficeStaff());
+    }
+
+    match /tickets/{ticketId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() &&
+        (isAdminOrSupport() || isOfficeStaff());
+    }
+
+    match /attendance/{docId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+      allow create, update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+      allow delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'hr'])
+      );
+    }
+
+    match /payroll/{docId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'hr', 'financeaccounts'])
+      );
+    }
+
+    // Monthly salary log entries written by HR / Finance / Super Admin. Each
+    // doc carries `userId` so non-managers can still query their own slip.
+    match /salary_logs/{docId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'hr', 'financeaccounts']) ||
+        (resource != null && resource.data.userId == request.auth.uid)
+      );
+      allow create, update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'hr', 'financeaccounts'])
+      );
+    }
+
+    match /finance_transactions/{docId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'financeaccounts'])
+      );
+    }
+
+    match /vetting_forms/{docId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() &&
+        (isAdminOrSupport() || isOfficeStaff());
+    }
+
+    // Fabricator projects (sub-collection used by KYC / projects module).
+    match /fabricators/{fabricatorId}/projects/{projectId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() &&
+        (isAdminOrSupport() || isOfficeStaff());
+    }
+
+    match /api_connections/{docId} {
+      allow read: if isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin'])
+      );
+      allow create, update, delete: if isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin'])
+      );
+    }
+
+    match /office_timing/{docId} {
+      allow read: if isSignedIn() && isOfficeStaff();
+      allow create, update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'hr'])
+      );
+    }
+
+    match /bug_reports/{docId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create: if isSignedIn();
+      allow update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin'])
+      );
     }
 
     // Default deny for any future collection until rules are defined.

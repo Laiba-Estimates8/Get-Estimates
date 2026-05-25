@@ -1,4 +1,7 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/widgets/dashboard_scaffold.dart';
 import 'package:office_suite/constants/module_nav.dart';
 import 'package:office_suite/modules/leads/screens/leads_screen.dart';
@@ -32,6 +35,7 @@ class RoleDashboardWithModules extends StatefulWidget {
     required this.subtitle,
     this.capabilities,
     required this.role,
+    this.extraRoles = const <String>[],
     this.homeBuilder,
   });
 
@@ -39,7 +43,13 @@ class RoleDashboardWithModules extends StatefulWidget {
   final IconData icon;
   final String subtitle;
   final List<String>? capabilities;
+
+  /// Primary role — drives the home dashboard and the employee ID prefix.
   final String role;
+
+  /// Additional roles assigned to the user. Their modules are merged into the
+  /// sidebar so a multi-role employee sees every module they're allowed to use.
+  final List<String> extraRoles;
 
   /// Optional custom home builder for role-specific dashboards.
   /// If null, a generic capabilities view is shown.
@@ -61,8 +71,39 @@ class RoleDashboardWithModules extends StatefulWidget {
 
 class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
   String? _selectedRoute;
+  List<String> _liveExtraRoles = const <String>[];
 
-  List<ModuleNavItem> get _modules => modulesForRole(widget.role);
+  @override
+  void initState() {
+    super.initState();
+    _liveExtraRoles = widget.extraRoles;
+    _fetchAdditionalRoles();
+  }
+
+  /// Reads the current user's `roles[]` from Firestore so a multi-role
+  /// employee sees modules from every assigned department in the sidebar,
+  /// even when only the primary `role` was passed through routing.
+  Future<void> _fetchAdditionalRoles() async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+    try {
+      final snap = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .get();
+      if (!mounted || !snap.exists) return;
+      final all = userRolesFromDoc(snap.data());
+      final primary = widget.role.trim().toLowerCase();
+      final extras = all.where((r) => r != primary).toList();
+      if (extras.isEmpty || !mounted) return;
+      setState(() => _liveExtraRoles = extras);
+    } catch (_) {
+      // Soft-fail: leave the sidebar with the explicitly-passed roles only.
+    }
+  }
+
+  List<ModuleNavItem> get _modules =>
+      modulesForRoles(<String>[widget.role, ..._liveExtraRoles]);
 
   Widget _buildModuleScreen(String route) {
     final role = widget.role;

@@ -613,31 +613,32 @@ class _FormPanel extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Sign in with your Employee ID',
+                    'Sign in with your Employee ID or work email',
                     style: AppText.bodySmall,
                   ),
                   SizedBox(height: isWide ? 36 : 28),
 
-                  // Employee ID field
-                  _FieldLabel('EMPLOYEE ID'),
+                  // Employee ID or Email field
+                  _FieldLabel('EMPLOYEE ID OR EMAIL'),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: s._employeeIdController,
-                    textCapitalization: TextCapitalization.characters,
+                    keyboardType: TextInputType.emailAddress,
                     style: AppText.mono,
                     decoration: InputDecoration(
-                      hintText: 'e.g. FSE202602210001',
-                      prefixIcon: const Icon(Icons.badge_outlined, size: 18),
+                      hintText: 'e.g. jane@company.pk  or  FSE202602210001',
+                      prefixIcon: const Icon(Icons.person_outline, size: 18),
                       hintStyle: AppText.mono.copyWith(
                           color: AppColors.textHint,
                           fontWeight: FontWeight.w400),
                     ),
                     validator: (v) {
-                      if (v == null || v.trim().isEmpty) {
-                        return 'Employee ID is required';
+                      final value = (v ?? '').trim();
+                      if (value.isEmpty) {
+                        return 'Employee ID or email is required';
                       }
-                      if (v.trim().length < 2) {
-                        return 'Employee ID is too short';
+                      if (value.length < 2) {
+                        return 'Value is too short';
                       }
                       return null;
                     },
@@ -700,8 +701,8 @@ class _FormPanel extends StatelessWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Your Employee ID and password were '
-                            'provided when your account was created by your Admin.',
+                            'Use the email or Employee ID provided when your '
+                            'account was created. Contact your Admin if you need help.',
                             style: AppText.bodySmall.copyWith(
                                 color: AppColors.warning, height: 1.5),
                           ),

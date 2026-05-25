@@ -154,29 +154,22 @@ Each role has:
 
 ## 14) Additional Project Utilities
 
-- Seed/demo data support in services:
-  - remove all dummy business data while keeping users
-  - seed fresh 6-month business dummy dataset for dashboards/widgets
 - Notification service integration.
 - Message beep/audio cue service integration.
 - Custom animations and reusable UI widgets across modules.
 
 ## 15) Changelog (Recent Updates)
 
-- 2026-02-26
-  - Added Super Admin data controls:
-    - `Remove All Dummy Data` action
-    - `Seed 6-Month Dummy Data` action
-  - Added `SeedService.seedBusinessDummyDataLastSixMonths()` to generate realistic 6-month data for:
-    - leads
-    - tasks
-    - vetting requests/reports
-    - fabricators + projects
-    - attendance
-    - payroll/salaries
-    - finance transactions (sales, receipts, overdue-driving entries, commissions, expenses)
-  - Added `SeedService.clearDummyDataKeepUsers()` to safely delete non-user data collections.
-  - Updated finance-facing data generation so dashboard widgets/cards reflect populated values after seeding.
+- 2026-05-25
+  - Removed all dummy/seed data from the Office Suite:
+    - Deleted `SeedService` entirely.
+    - Removed the `Remove All Dummy Data` / `Seed 6-Month Dummy Data` actions
+      from the Super Admin dashboard.
+    - All dashboards and module screens now render Firestore data only.
+  - Added Super Admin bootstrap account: `burhansharif@getestmates.pk`
+    (password `1234`, auto-provisioned on first login).
+  - Login screen now accepts either Employee ID or work email.
+  - Create-Employee form now requires an Employee Email (used to log in).
 
 - 2026-02-26
   - Updated login screen mobile/tablet top header to match desktop visual style:

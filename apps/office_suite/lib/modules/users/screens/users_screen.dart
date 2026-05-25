@@ -29,6 +29,8 @@ bool _canEditRole(String role) {
       r == 'hr';
 }
 
+bool _isSuperAdminRole(String role) => role.toLowerCase() == 'superadmin';
+
 class _UsersScreenState extends State<UsersScreen> {
   final UserManagementService _service = UserManagementService();
   final TextEditingController _searchCtrl = TextEditingController();
@@ -45,6 +47,57 @@ class _UsersScreenState extends State<UsersScreen> {
   void dispose() {
     _searchCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _confirmLegacyCleanup(
+    BuildContext context,
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> legacyDocs,
+  ) async {
+    final messenger = ScaffoldMessenger.of(context);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove legacy demo employees?'),
+        content: Text(
+          'This will permanently delete ${legacyDocs.length} demo employee '
+          'profile${legacyDocs.length == 1 ? '' : 's'} (accounts created by '
+          'the old portal seed or with @crm.pk emails). The Firebase Auth '
+          'accounts will remain but lose all access. '
+          'This action cannot be undone.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: Colors.red),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: Text('Delete ${legacyDocs.length}'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
+    var ok = 0;
+    var failed = 0;
+    for (final doc in legacyDocs) {
+      try {
+        await _service.deleteUser(doc.id);
+        ok++;
+      } catch (_) {
+        failed++;
+      }
+    }
+    if (!mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(failed == 0
+            ? 'Removed $ok legacy employee${ok == 1 ? '' : 's'}.'
+            : 'Removed $ok, failed $failed. Check rules / network.'),
+      ),
+    );
   }
 
   @override
@@ -144,7 +197,7 @@ class _UsersScreenState extends State<UsersScreen> {
           // ── Employee list ─────────────────────────────────────────────────
           Expanded(
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: _service.getUsersStream(),
+              stream: _service.getOfficeStaffStream(),
               builder: (context, snapshot) {
                 if (snapshot.connectionState == ConnectionState.waiting) {
                   return const Center(child: CircularProgressIndicator());
@@ -154,6 +207,14 @@ class _UsersScreenState extends State<UsersScreen> {
                 }
 
                 var docs = snapshot.data?.docs ?? [];
+
+                final isSuperAdmin = _isSuperAdminRole(widget.viewerRole);
+                final legacyDocs = isSuperAdmin
+                    ? docs
+                        .where((d) => UserManagementService
+                            .isLegacyDemoEmployee(d.data()))
+                        .toList()
+                    : const <QueryDocumentSnapshot<Map<String, dynamic>>>[];
 
                 // Client-side filter by search
                 if (_search.isNotEmpty) {
@@ -199,11 +260,21 @@ class _UsersScreenState extends State<UsersScreen> {
                 }
 
                 final canEdit = _canEditRole(widget.viewerRole);
+                final canDelete = isSuperAdmin;
                 return ListView.builder(
                   padding: EdgeInsets.all(adaptivePagePadding(context)),
-                  itemCount: docs.length,
+                  itemCount: docs.length + (legacyDocs.isNotEmpty ? 1 : 0),
                   itemBuilder: (context, index) {
-                    final doc = docs[index];
+                    if (legacyDocs.isNotEmpty && index == 0) {
+                      return _LegacyCleanupBanner(
+                        count: legacyDocs.length,
+                        onPressed: () =>
+                            _confirmLegacyCleanup(context, legacyDocs),
+                      );
+                    }
+                    final adjusted =
+                        legacyDocs.isNotEmpty ? index - 1 : index;
+                    final doc = docs[adjusted];
                     final data = doc.data();
                     final docId = doc.id;
                     return _UserTile(
@@ -211,6 +282,7 @@ class _UsersScreenState extends State<UsersScreen> {
                       docId: docId,
                       service: _service,
                       canEdit: canEdit,
+                      canDelete: canDelete,
                     );
                   },
                 );
@@ -218,6 +290,65 @@ class _UsersScreenState extends State<UsersScreen> {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+// ─── Legacy cleanup banner ────────────────────────────────────────────────────
+
+class _LegacyCleanupBanner extends StatelessWidget {
+  const _LegacyCleanupBanner({required this.count, required this.onPressed});
+  final int count;
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Card(
+      color: Colors.amber.shade50,
+      margin: const EdgeInsets.only(bottom: 12),
+      shape: RoundedRectangleBorder(
+        side: BorderSide(color: Colors.amber.shade300),
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: Padding(
+        padding: const EdgeInsets.all(14),
+        child: Row(
+          children: [
+            Icon(Icons.warning_amber_rounded, color: Colors.amber.shade800),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    '$count legacy demo employee${count == 1 ? '' : 's'} '
+                    'detected',
+                    style: AppText.body
+                        .copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'Accounts created by the old portal seed or with '
+                    '@crm.pk emails. Tap to remove.',
+                    style: AppText.label
+                        .copyWith(color: Colors.amber.shade900),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            FilledButton.icon(
+              onPressed: onPressed,
+              style: FilledButton.styleFrom(
+                backgroundColor: Colors.amber.shade800,
+                foregroundColor: Colors.white,
+              ),
+              icon: const Icon(Icons.delete_sweep, size: 18),
+              label: const Text('Clean up'),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -231,12 +362,14 @@ class _UserTile extends StatelessWidget {
     required this.docId,
     required this.service,
     this.canEdit = false,
+    this.canDelete = false,
   });
 
   final Map<String, dynamic> data;
   final String docId;
   final UserManagementService service;
   final bool canEdit;
+  final bool canDelete;
 
   String _roleLabel(String role) {
     switch (role.toLowerCase()) {
@@ -464,6 +597,51 @@ class _UserTile extends StatelessWidget {
                               const SnackBar(
                                   content: Text('User reactivated')));
                         }
+                      } else if (action == 'delete') {
+                        final confirmed = await showDialog<bool>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Delete this employee?'),
+                            content: Text(
+                              'This permanently removes $name from the '
+                              'Office Suite. The Firebase Auth login is '
+                              'kept but will lose all access. Continue?',
+                            ),
+                            actions: [
+                              TextButton(
+                                onPressed: () =>
+                                    Navigator.of(ctx).pop(false),
+                                child: const Text('Cancel'),
+                              ),
+                              FilledButton(
+                                style: FilledButton.styleFrom(
+                                    backgroundColor: Colors.red),
+                                onPressed: () =>
+                                    Navigator.of(ctx).pop(true),
+                                child: const Text('Delete'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (confirmed == true) {
+                          try {
+                            await service.deleteUser(docId);
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                  SnackBar(
+                                      content: Text('Deleted $name')));
+                            }
+                          } catch (e) {
+                            if (context.mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('Delete failed: $e'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
+                          }
+                        }
                       } else if (action == 'copy_id') {
                         Clipboard.setData(ClipboardData(text: employeeId));
                         if (context.mounted) {
@@ -514,6 +692,17 @@ class _UserTile extends StatelessWidget {
                                 title: Text('Reactivate',
                                     style: TextStyle(color: Colors.green)),
                                 dense: true)),
+                      if (canDelete)
+                        const PopupMenuItem(
+                          value: 'delete',
+                          child: ListTile(
+                            leading: Icon(Icons.delete_forever,
+                                color: Colors.red),
+                            title: Text('Delete (permanent)',
+                                style: TextStyle(color: Colors.red)),
+                            dense: true,
+                          ),
+                        ),
                     ],
                   ),
                 ],

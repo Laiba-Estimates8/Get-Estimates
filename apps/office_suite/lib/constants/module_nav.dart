@@ -35,6 +35,30 @@ const String routeProjects = '/projects';
 const String routeOfficeTiming = '/office_timing';
 const String routePayslip = '/payslip';
 
+/// Returns the merged sidebar for a user who holds [roles]. Items are
+/// de-duplicated by route, preserving the order of the first occurrence so the
+/// primary role's modules appear first. Empty input falls back to the single
+/// no-role default returned by [modulesForRole].
+List<ModuleNavItem> modulesForRoles(Iterable<String> roles) {
+  final cleaned = roles
+      .map((r) => r.trim().toLowerCase())
+      .where((r) => r.isNotEmpty)
+      .toList();
+  if (cleaned.isEmpty) return modulesForRole('');
+  if (cleaned.length == 1) return modulesForRole(cleaned.first);
+
+  final seen = <String>{};
+  final merged = <ModuleNavItem>[];
+  for (final role in cleaned) {
+    for (final item in modulesForRole(role)) {
+      if (seen.add(item.route)) {
+        merged.add(item);
+      }
+    }
+  }
+  return merged;
+}
+
 /// Modules each role can access per Command & Control spec.
 List<ModuleNavItem> modulesForRole(String role) {
   final key = role.trim().toLowerCase();
@@ -210,6 +234,10 @@ List<ModuleNavItem> modulesForRole(String role) {
             icon: Icons.apartment_outlined,
             route: routeProjects),
         ModuleNavItem(
+            label: 'Bid Eye',
+            icon: Icons.visibility_outlined,
+            route: routeBidEye),
+        ModuleNavItem(
             label: 'API Connections',
             icon: Icons.settings_ethernet_outlined,
             route: routeApiConnections),
@@ -217,7 +245,13 @@ List<ModuleNavItem> modulesForRole(String role) {
       ];
     case 'admin':
     case 'operationsmanager':
-      return all;
+      return const [
+        ModuleNavItem(
+            label: 'Bid Eye',
+            icon: Icons.visibility_outlined,
+            route: routeBidEye),
+        ...all,
+      ];
     case 'mag':
     case 'magmanager':
       return leadsTasks;

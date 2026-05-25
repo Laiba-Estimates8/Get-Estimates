@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import 'package:office_suite/models/attendance_model.dart';
+import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 
@@ -74,8 +75,10 @@ class _PayslipScreenState extends State<PayslipScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final usersStream =
-        _db.collection('users').where('isActive', isEqualTo: true).snapshots();
+    final usersStream = _db
+        .collection('users')
+        .where('role', whereIn: kOfficeStaffRoles.toList())
+        .snapshots();
     final attendanceStream = _db
         .collection('attendance')
         .where('checkIn',

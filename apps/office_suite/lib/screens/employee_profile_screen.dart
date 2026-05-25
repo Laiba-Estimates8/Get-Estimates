@@ -318,6 +318,7 @@ class _ProfileTabState extends State<_ProfileTab> {
                 icon: Icons.contact_phone_outlined,
                 child: _editMode
                     ? Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _EditInput(
                               ctrl: _fullName,
@@ -343,6 +344,7 @@ class _ProfileTabState extends State<_ProfileTab> {
                         ],
                       )
                     : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
                           _InfoRow(
                               icon: Icons.phone_outlined,
@@ -371,6 +373,7 @@ class _ProfileTabState extends State<_ProfileTab> {
                 title: 'Employment Details',
                 icon: Icons.work_outline,
                 child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     _InfoRow(
                         icon: Icons.person_outline,
@@ -382,10 +385,21 @@ class _ProfileTabState extends State<_ProfileTab> {
                         label: 'Employee ID',
                         value: widget.employeeId),
                     const SizedBox(height: 8),
-                    _InfoRow(
-                        icon: Icons.groups_outlined,
-                        label: 'Department / Role',
-                        value: widget.role),
+                    _RolesPanel(
+                      userId: widget.userId,
+                      roles: userRolesFromDoc(d).isNotEmpty
+                          ? userRolesFromDoc(d)
+                          : <String>[
+                              widget.role.trim().toLowerCase(),
+                            ],
+                      primaryRole: ((d['role'] as String?)?.trim().toLowerCase() ??
+                              widget.role.trim().toLowerCase())
+                          .replaceAll(' ', ''),
+                      // Only SA / HR / OM / Admin viewers (canEditSalary mirrors
+                      // the parent's canEdit) may reassign roles. Self-view
+                      // never grants role-editing.
+                      canEdit: widget.canEditSalary,
+                    ),
                     const SizedBox(height: 8),
                     _InfoRow(
                       icon: Icons.calendar_today_outlined,
@@ -984,18 +998,430 @@ class _InfoRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Icon(icon, size: 14, color: AppColors.textHint),
-        const SizedBox(width: 8),
-        Text(label, style: AppText.bodySmall),
-        const Spacer(),
-        Flexible(
-          child: Text(
-            value,
-            textAlign: TextAlign.end,
-            style: AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
+    final labelStyle = AppText.label.copyWith(
+      color: AppColors.textSecondary,
+      letterSpacing: 0.2,
+    );
+    final valueStyle = AppText.body.copyWith(
+      color: AppColors.textPrimary,
+      fontWeight: FontWeight.w700,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.max,
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.infoSurface,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, size: 16, color: AppColors.info),
           ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  label.toUpperCase(),
+                  style: labelStyle,
+                  textAlign: TextAlign.left,
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  value.isEmpty ? '—' : value,
+                  style: valueStyle,
+                  textAlign: TextAlign.left,
+                  softWrap: true,
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Available office-suite roles, in the same order the create-user form
+/// presents them. Kept here (rather than imported from create_user_screen)
+/// so the profile screen has no dependency on the SA-only screen.
+const List<({String value, String label})> _kProfileRoleOptions = [
+  (value: 'superadmin', label: 'Super Admin'),
+  (value: 'operationsmanager', label: 'Admin / Operations Manager'),
+  (value: 'mag', label: 'Marketing, Analytics & Growth (MA&G)'),
+  (value: 'salesmanager', label: 'Sales Manager'),
+  (value: 'fse', label: 'Field Sales Executive (FSE)'),
+  (value: 'qc', label: 'Quality Control (QC)'),
+  (value: 'vettingofficer', label: 'Vetting Officer'),
+  (value: 'cx', label: 'Customer Experience (CX)'),
+  (value: 'hr', label: 'Human Resources (HR)'),
+  (value: 'financeaccounts', label: 'Finance & Accounts'),
+];
+
+class _RolesPanel extends StatelessWidget {
+  const _RolesPanel({
+    required this.userId,
+    required this.roles,
+    required this.primaryRole,
+    required this.canEdit,
+  });
+
+  final String userId;
+  final List<String> roles;
+  final String primaryRole;
+  final bool canEdit;
+
+  Future<void> _openEditor(BuildContext context) async {
+    final result = await showDialog<({String primary, List<String> roles})>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => _ManageRolesDialog(
+        initialRoles: roles,
+        initialPrimary: primaryRole,
+      ),
+    );
+    if (result == null) return;
+    try {
+      await UserManagementService().updateUserProfile(userId, {
+        'role': result.primary,
+        'roles': result.roles,
+      });
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            'Roles updated (${result.roles.length} '
+            'role${result.roles.length == 1 ? '' : 's'})',
+          ),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to update roles: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labelStyle = AppText.label.copyWith(
+      color: AppColors.textSecondary,
+      letterSpacing: 0.2,
+    );
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.infoSurface,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(Icons.groups_outlined,
+                size: 16, color: AppColors.info),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text('DEPARTMENTS / ROLES', style: labelStyle),
+                    ),
+                    if (canEdit)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: () => _openEditor(context),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.edit_outlined,
+                                  size: 14, color: AppColors.primary),
+                              const SizedBox(width: 4),
+                              Text('Manage',
+                                  style: AppText.label.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  )),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 6),
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 6,
+                  children: roles.map((r) {
+                    final isPrimary = r == primaryRole;
+                    return Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 5),
+                      decoration: BoxDecoration(
+                        color: isPrimary
+                            ? const Color(0xFFFFF7E0)
+                            : AppColors.surfaceHover,
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                          color: isPrimary
+                              ? const Color(0xFFE2B53A)
+                              : AppColors.border,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (isPrimary) ...[
+                            const Icon(Icons.star,
+                                size: 12, color: Color(0xFFB07A07)),
+                            const SizedBox(width: 4),
+                          ],
+                          Text(
+                            officeRoleDisplayName(r),
+                            style: AppText.label.copyWith(
+                              color: AppColors.textPrimary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ],
+                      ),
+                    );
+                  }).toList(),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _ManageRolesDialog extends StatefulWidget {
+  const _ManageRolesDialog({
+    required this.initialRoles,
+    required this.initialPrimary,
+  });
+
+  final List<String> initialRoles;
+  final String initialPrimary;
+
+  @override
+  State<_ManageRolesDialog> createState() => _ManageRolesDialogState();
+}
+
+class _ManageRolesDialogState extends State<_ManageRolesDialog> {
+  late final Set<String> _selected;
+  late String _primary;
+  bool _saving = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _selected = widget.initialRoles
+        .map((r) => r.trim().toLowerCase())
+        .where((r) => r.isNotEmpty)
+        .toSet();
+    _primary = widget.initialPrimary.trim().toLowerCase();
+    if (!_selected.contains(_primary) && _selected.isNotEmpty) {
+      _primary = _selected.first;
+    }
+  }
+
+  void _toggle(String role) {
+    setState(() {
+      if (_selected.contains(role)) {
+        if (_selected.length == 1) return; // must keep at least one
+        _selected.remove(role);
+        if (_primary == role) {
+          _primary = _selected.first;
+        }
+      } else {
+        _selected.add(role);
+        if (_selected.length == 1) _primary = role;
+      }
+    });
+  }
+
+  void _setPrimary(String role) {
+    setState(() {
+      if (!_selected.contains(role)) _selected.add(role);
+      _primary = role;
+    });
+  }
+
+  Future<void> _save() async {
+    if (_selected.isEmpty) return;
+    setState(() => _saving = true);
+    final orderedRoles = <String>[
+      _primary,
+      ..._selected.where((r) => r != _primary),
+    ];
+    Navigator.of(context)
+        .pop((primary: _primary, roles: orderedRoles));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: const Row(
+        children: [
+          Icon(Icons.groups_outlined, color: AppColors.primary),
+          SizedBox(width: 10),
+          Expanded(child: Text('Manage Roles')),
+        ],
+      ),
+      content: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 460),
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'Tap a chip to add / remove a role. Tap the star inside a '
+                'selected chip to set it as the primary — that role drives the '
+                'employee\'s home dashboard.',
+                style: AppText.bodySmall
+                    .copyWith(color: AppColors.textSecondary),
+              ),
+              const SizedBox(height: 12),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: _kProfileRoleOptions.map((opt) {
+                  final selected = _selected.contains(opt.value);
+                  final isPrimary = selected && _primary == opt.value;
+                  return InkWell(
+                    borderRadius: BorderRadius.circular(20),
+                    onTap: () => _toggle(opt.value),
+                    onLongPress: selected ? () => _setPrimary(opt.value) : null,
+                    child: AnimatedContainer(
+                      duration: const Duration(milliseconds: 150),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 12, vertical: 8),
+                      decoration: BoxDecoration(
+                        color: isPrimary
+                            ? const Color(0xFFFFF3CD)
+                            : selected
+                                ? AppColors.primary.withValues(alpha: 0.10)
+                                : AppColors.surface,
+                        borderRadius: BorderRadius.circular(20),
+                        border: Border.all(
+                          color: isPrimary
+                              ? const Color(0xFFE2B53A)
+                              : selected
+                                  ? AppColors.primary
+                                  : AppColors.border,
+                          width: isPrimary ? 1.5 : 1,
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (selected)
+                            GestureDetector(
+                              onTap: () => _setPrimary(opt.value),
+                              child: Icon(
+                                isPrimary
+                                    ? Icons.star
+                                    : Icons.star_border_outlined,
+                                size: 16,
+                                color: isPrimary
+                                    ? const Color(0xFFB07A07)
+                                    : AppColors.textHint,
+                              ),
+                            ),
+                          if (selected) const SizedBox(width: 6),
+                          Text(
+                            opt.label,
+                            style: TextStyle(
+                              color: selected
+                                  ? AppColors.textPrimary
+                                  : AppColors.textSecondary,
+                              fontWeight: selected
+                                  ? FontWeight.w700
+                                  : FontWeight.w500,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  );
+                }).toList(),
+              ),
+              const SizedBox(height: 14),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.infoSurface,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(Icons.info_outline,
+                        size: 16, color: AppColors.info),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        _selected.isEmpty
+                            ? 'Pick at least one role.'
+                            : 'Primary: ${officeRoleDisplayName(_primary)}'
+                                ' • ${_selected.length} total',
+                        style: AppText.label.copyWith(
+                          color: AppColors.textPrimary,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+      actions: [
+        TextButton(
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
+          child: const Text('Cancel'),
+        ),
+        FilledButton.icon(
+          onPressed:
+              (_selected.isEmpty || _saving) ? null : _save,
+          icon: _saving
+              ? const SizedBox(
+                  width: 14,
+                  height: 14,
+                  child: CircularProgressIndicator(
+                      strokeWidth: 2, color: Colors.white),
+                )
+              : const Icon(Icons.save_outlined, size: 16),
+          label: Text(_saving ? 'Saving…' : 'Save Roles'),
         ),
       ],
     );

@@ -1,5 +1,6 @@
 import 'dart:ui' show PlatformDispatcher;
 
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -67,6 +68,25 @@ void main() async {
   runApp(const MyApp());
 }
 
+/// App-wide scroll behavior.
+///
+/// Flutter's default [MaterialScrollBehavior] excludes [PointerDeviceKind.mouse]
+/// from its [dragDevices] set, so on Flutter web users cannot click-and-drag a
+/// scrollable with a mouse. We also keep trackpad + touch enabled so every
+/// pointer kind scrolls every page.
+class _AppScrollBehavior extends MaterialScrollBehavior {
+  const _AppScrollBehavior();
+
+  @override
+  Set<PointerDeviceKind> get dragDevices => const {
+        PointerDeviceKind.touch,
+        PointerDeviceKind.mouse,
+        PointerDeviceKind.trackpad,
+        PointerDeviceKind.stylus,
+        PointerDeviceKind.invertedStylus,
+      };
+}
+
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
 
@@ -76,6 +96,7 @@ class MyApp extends StatelessWidget {
       title: 'Office Suite',
       debugShowCheckedModeBanner: false,
       theme: AppTheme.light,
+      scrollBehavior: const _AppScrollBehavior(),
       home: const AuthWrapper(),
     );
   }
@@ -139,11 +160,18 @@ class _AuthWrapperState extends State<AuthWrapper> {
     return 'fse';
   }
 
+  /// Canonical office-suite role key (no spaces, lowercase). Security rules
+  /// match the lowercase form, so always persist that — even when reading an
+  /// older doc that happened to capture a PascalCase value.
+  String _canonicalRole(String role) =>
+      role.trim().toLowerCase().replaceAll(' ', '');
+
   Future<void> _ensureUserDoc({
     required User user,
     required String role,
     String? employeeId,
   }) async {
+    final normalizedRole = _canonicalRole(role);
     final eId = (employeeId ?? _employeeIdFromEmail(user) ?? user.uid).trim();
     final docRef = FirebaseFirestore.instance.collection('users').doc(user.uid);
     final existingDoc = await docRef.get();
@@ -160,7 +188,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
     final payload = <String, dynamic>{
       'uid': user.uid,
-      'role': role,
+      'role': normalizedRole,
       'employeeId': eId,
       'email': user.email ?? '',
       'isActive': true,
@@ -192,9 +220,10 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
       if (uidDoc.exists) {
         if (uidRole.isNotEmpty) {
+          final canonical = _canonicalRole(uidRole);
           await _ensureUserDoc(
-              user: user, role: uidRole, employeeId: uidEmployeeId);
-          return uidRole;
+              user: user, role: canonical, employeeId: uidEmployeeId);
+          return canonical;
         }
         // Recover role if doc exists but role is missing.
         if (uidEmployeeId != null && uidEmployeeId.isNotEmpty) {

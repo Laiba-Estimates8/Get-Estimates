@@ -69,7 +69,7 @@ class _FinanceHomeView extends StatelessWidget {
             .toSet()
             .length;
         return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-          stream: userService.getUsersStream(),
+          stream: userService.getOfficeStaffStream(),
           builder: (context, userSnap) {
             final users = userSnap.data?.docs ?? const [];
             final activeUsers = users.where((u) {
@@ -179,7 +179,7 @@ class _FinanceHomeView extends StatelessWidget {
                               ),
                             )
                           : StreamBuilder<QuerySnapshot>(
-                              stream: userService.getUsersStream(),
+                              stream: userService.getOfficeStaffStream(),
                               builder: (context, userSnap) {
                                 final nameByUid = <String, String>{};
                                 for (final d
@@ -301,7 +301,6 @@ class _FinanceStatGrid extends StatelessWidget {
           icon: Icons.badge_outlined,
           color: _kFinanceColor,
           subtitle: 'on payroll',
-          sparkPoints: const [0.3, 0.5, 0.6, 0.7, 0.65, 0.8, 0.75, 0.9],
           dense: dense,
         ),
         AnimatedStatCard(
@@ -310,7 +309,6 @@ class _FinanceStatGrid extends StatelessWidget {
           icon: Icons.payments_outlined,
           color: AppColors.chartBlue,
           subtitle: 'this month',
-          sparkPoints: const [0.4, 0.5, 0.6, 0.55, 0.7, 0.65, 0.75, 0.8],
           dense: dense,
         ),
         AnimatedStatCard(
@@ -319,7 +317,6 @@ class _FinanceStatGrid extends StatelessWidget {
           icon: Icons.remove_circle_outline,
           color: AppColors.error,
           subtitle: 'absent + late',
-          sparkPoints: const [0.6, 0.5, 0.4, 0.45, 0.35, 0.3, 0.25, 0.2],
           dense: dense,
         ),
         AnimatedStatCard(
@@ -328,7 +325,6 @@ class _FinanceStatGrid extends StatelessWidget {
           icon: Icons.account_balance_wallet_outlined,
           color: AppColors.success,
           subtitle: 'after deductions',
-          sparkPoints: const [0.3, 0.45, 0.55, 0.6, 0.65, 0.7, 0.75, 0.85],
           dense: dense,
         ),
       ];

@@ -123,16 +123,6 @@ class _FSEHomeViewState extends State<_FSEHomeView> {
                           icon: Icons.check_circle_outline,
                           color: AppColors.success,
                           onTap: () => _openMyTasks(TaskStatus.completed),
-                          sparkPoints: const [
-                            0.2,
-                            0.4,
-                            0.5,
-                            0.7,
-                            0.65,
-                            0.8,
-                            0.9,
-                            0.95
-                          ],
                         ),
                         AnimatedStatCard(
                           title: 'Active Tasks',
@@ -140,16 +130,6 @@ class _FSEHomeViewState extends State<_FSEHomeView> {
                           icon: Icons.play_circle_outline,
                           color: AppColors.chartOrange,
                           onTap: () => _openMyTasks(TaskStatus.inProgress),
-                          sparkPoints: const [
-                            0.3,
-                            0.5,
-                            0.6,
-                            0.5,
-                            0.7,
-                            0.65,
-                            0.8,
-                            0.75
-                          ],
                         ),
                         AnimatedStatCard(
                           title: 'Pending',
@@ -157,16 +137,6 @@ class _FSEHomeViewState extends State<_FSEHomeView> {
                           icon: Icons.hourglass_empty_outlined,
                           color: AppColors.chartBlue,
                           onTap: () => _openMyTasks(TaskStatus.pending),
-                          sparkPoints: const [
-                            0.8,
-                            0.65,
-                            0.7,
-                            0.55,
-                            0.5,
-                            0.4,
-                            0.35,
-                            0.3
-                          ],
                         ),
                       ];
 

@@ -50,6 +50,9 @@ app.*.map.json
 # Android release signing secrets (passwords + SHA)
 ANDROID_RELEASE_SIGNING.txt
 
+# Firebase Hosting deploy cache (per-target hashed manifests)
+/.firebase/
+
 # Monorepo apps
 /apps/website/node_modules/
 /apps/website/dist/

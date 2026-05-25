@@ -84,7 +84,7 @@ class TicketsScreen extends StatelessWidget {
                   trailing: SizedBox(
                     width: 120,
                     child: DropdownButtonFormField<String>(
-                      value: _statusKeys.contains(ticket.statusKey)
+                      initialValue: _statusKeys.contains(ticket.statusKey)
                           ? ticket.statusKey
                           : 'open',
                       decoration:
@@ -136,7 +136,6 @@ class TicketsScreen extends StatelessWidget {
   }
 
   void _showDetails(BuildContext context, TicketModel ticket) {
-    final service = TicketsService();
     final threadRef = FirebaseFirestore.instance
         .collection('support_threads')
         .doc(ticket.id);

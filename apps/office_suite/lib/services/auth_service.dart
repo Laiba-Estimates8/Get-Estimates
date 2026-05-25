@@ -1,29 +1,50 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:office_suite/services/user_management_service.dart'
-    show employeeIdToEmail;
-import 'package:office_suite/services/seed_service.dart';
+    show
+        UserManagementService,
+        employeeIdToEmail,
+        generateEmployeeId,
+        kOfficeStaffRoles;
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
   final FirebaseFirestore _db = FirebaseFirestore.instance;
 
-  static const String _kPortalPassword = '1234';
-  // Firebase requires ≥6 chars; we store this internally for portal accounts.
-  static const String _kPortalFirebasePassword = 'portal@12345678';
+  /// Default password for all bootstrap and newly-created employees.
+  static const String _kDefaultPassword = '123456';
+
+  /// Real-email accounts that are auto-provisioned as Super Admin on first
+  /// login using [_kDefaultPassword]. Map: email → display name.
+  ///
+  /// Only emails in this list get auto-created. Every other employee must be
+  /// added by Super Admin or HR via Create User screen.
+  static const Map<String, String> _kBootstrapSuperAdmins = {
+    'burhansharif@getestimates.pk': 'Burhan Sharif',
+  };
 
   User? get currentUser => _auth.currentUser;
 
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
-  /// Sign in using an Employee ID + password.
-  /// Derives the Firebase Auth email as [employeeId]@crm.pk internally.
+  /// Signs in using either an **Employee ID** or a **real email address**.
+  ///
+  /// If [identifier] contains an `@`, it is treated as an email; otherwise it
+  /// is treated as an Employee ID and converted internally to the
+  /// `[employeeId]@crm.pk` form for Firebase Auth.
   Future<UserCredential?> signInWithEmployeeId({
     required String employeeId,
     required String password,
   }) async {
-    final normalizedEmployeeId = employeeId.trim().toLowerCase();
+    final normalized = employeeId.trim();
+    if (normalized.contains('@')) {
+      return signInWithEmailAndPassword(
+        email: normalized.toLowerCase(),
+        password: password,
+      );
+    }
+    final normalizedEmployeeId = normalized.toLowerCase();
     final email = employeeIdToEmail(normalizedEmployeeId);
     return _signIn(
       email: email,
@@ -36,59 +57,51 @@ class AuthService {
     required String email,
     required String password,
   }) =>
-      _signIn(email: email, password: password);
+      _signIn(email: email.trim().toLowerCase(), password: password);
 
   Future<UserCredential?> _signIn({
     required String email,
     required String password,
     String? employeeId,
   }) async {
-    final isPortalLogin = _canTryPortalSeed(
-      employeeId: employeeId,
-      password: password,
-    );
+    final normalizedEmail = email.trim().toLowerCase();
 
-    if (isPortalLogin) {
-      // Portal login: create-or-sign-in directly (no secondary app needed).
-      return _portalSignIn(email: email.trim(), employeeId: employeeId!);
+    if (_isBootstrapSuperAdmin(normalizedEmail, password)) {
+      return _bootstrapSuperAdminSignIn(email: normalizedEmail);
     }
 
     try {
       return await _auth.signInWithEmailAndPassword(
-        email: email.trim(),
+        email: normalizedEmail,
         password: password,
       );
     } on FirebaseAuthException catch (e) {
-      // Dev convenience: if demo users are missing in Auth, seed and retry once.
-      if (_canTryDemoSeed(e: e, email: email, password: password)) {
-        try {
-          await SeedService().seedDemoUsers();
-          return await _auth.signInWithEmailAndPassword(
-            email: email.trim(),
-            password: password,
-          );
-        } on FirebaseAuthException catch (retryError) {
-          throw _handleAuthException(retryError);
-        }
-      }
       throw _handleAuthException(e);
     } catch (e) {
       throw 'An unexpected error occurred. Please try again.';
     }
   }
 
-  /// Handles portal accounts (superadmin, admin, mag, etc.).
-  /// Creates the Firebase Auth user + Firestore doc on first login,
-  /// then signs in. On subsequent logins it just signs in.
-  Future<UserCredential?> _portalSignIn({
+  bool _isBootstrapSuperAdmin(String email, String password) {
+    if (password != _kDefaultPassword) return false;
+    return _kBootstrapSuperAdmins.containsKey(email);
+  }
+
+  /// Auto-provisions a Super Admin account for the configured bootstrap email
+  /// on first login, then signs in. Subsequent logins just sign in.
+  ///
+  /// Also performs a one-shot cleanup the first time the bootstrap account
+  /// is present so that any legacy office-staff `users` docs left over from
+  /// earlier seeding are removed, leaving only this Super Admin.
+  Future<UserCredential?> _bootstrapSuperAdminSignIn({
     required String email,
-    required String employeeId,
   }) async {
-    // 1. Try signing in (account may already exist from a previous login).
+    UserCredential? cred;
+
     try {
-      return await _auth.signInWithEmailAndPassword(
+      cred = await _auth.signInWithEmailAndPassword(
         email: email,
-        password: _kPortalFirebasePassword,
+        password: _kDefaultPassword,
       );
     } on FirebaseAuthException catch (e) {
       if (e.code != 'user-not-found' && e.code != 'invalid-credential') {
@@ -96,122 +109,126 @@ class AuthService {
       }
     }
 
-    // 2. Account doesn't exist — create it directly with primary auth.
-    //    createUserWithEmailAndPassword also signs the user in.
+    if (cred == null) {
+      try {
+        cred = await _auth.createUserWithEmailAndPassword(
+          email: email,
+          password: _kDefaultPassword,
+        );
+      } on FirebaseAuthException catch (e) {
+        if (e.code == 'email-already-in-use') {
+          try {
+            cred = await _auth.signInWithEmailAndPassword(
+              email: email,
+              password: _kDefaultPassword,
+            );
+          } on FirebaseAuthException catch (retryError) {
+            throw _handleAuthException(retryError);
+          }
+        } else {
+          throw _handleAuthException(e);
+        }
+      } catch (_) {
+        throw 'An unexpected error occurred. Please try again.';
+      }
+    }
+
+    final uid = cred.user!.uid;
+    final displayName = _kBootstrapSuperAdmins[email] ?? 'Super Admin';
+
+    // Preserve the existing employeeId if it already looks like a real SA id
+    // (so we don't keep regenerating it on every sign-in). The very first
+    // bootstrap may have left it equal to the UID — replace that with a
+    // proper SA-prefixed Employee ID.
+    String resolvedEmployeeId = uid;
     try {
-      final cred = await _auth.createUserWithEmailAndPassword(
-        email: email,
-        password: _kPortalFirebasePassword,
-      );
+      final existing = await _db.collection('users').doc(uid).get();
+      final existingData = existing.data() ?? <String, dynamic>{};
+      final existingEid =
+          (existingData['employeeId'] as String? ?? '').trim();
+      final looksLikeSaId = existingEid.toUpperCase().startsWith('SA');
+      if (existingEid.isNotEmpty && existingEid != uid && looksLikeSaId) {
+        resolvedEmployeeId = existingEid;
+      } else {
+        resolvedEmployeeId = generateEmployeeId('superadmin');
+      }
+    } catch (e) {
+      debugPrint('[AuthService] bootstrap employeeId resolve failed: $e');
+      resolvedEmployeeId = generateEmployeeId('superadmin');
+    }
 
-      final uid = cred.user!.uid;
-      final role = _portalRoleForEmployeeId(employeeId) ?? 'fse';
-
+    try {
       await _db.collection('users').doc(uid).set({
         'uid': uid,
-        'name': _portalDisplayName(employeeId),
-        'fullName': _portalDisplayName(employeeId),
-        'role': role,
-        'employeeId': employeeId,
+        'name': displayName,
+        'fullName': displayName,
+        'role': 'superadmin',
+        'employeeId': resolvedEmployeeId,
         'email': email,
         'isActive': true,
         'createdAt': FieldValue.serverTimestamp(),
         'updatedAt': FieldValue.serverTimestamp(),
-      });
+      }, SetOptions(merge: true));
+    } catch (e) {
+      debugPrint('[AuthService] bootstrap users.set failed: $e');
+    }
 
-      return cred;
-    } on FirebaseAuthException catch (e) {
-      if (e.code == 'email-already-in-use') {
-        // Race condition: retry sign-in.
-        try {
-          return await _auth.signInWithEmailAndPassword(
-            email: email,
-            password: _kPortalFirebasePassword,
-          );
-        } on FirebaseAuthException catch (retryError) {
-          throw _handleAuthException(retryError);
+    await _cleanupLegacyOfficeStaff(keepUid: uid);
+
+    return cred;
+  }
+
+  /// Removes only **legacy demo accounts** and **extra Super Admin records**
+  /// from the office-staff `users` collection. Legitimately created HR / MAG
+  /// / FSE / etc. employees are **never** touched — only the bootstrap Super
+  /// Admin should ever sit in the `superadmin` role, every other office-staff
+  /// user is preserved as-is.
+  ///
+  /// Safe to call on every bootstrap sign-in; it is idempotent once the
+  /// directory is clean.
+  Future<void> _cleanupLegacyOfficeStaff({required String keepUid}) async {
+    try {
+      final snap = await _db
+          .collection('users')
+          .where('role', whereIn: kOfficeStaffRoles.toList())
+          .get();
+
+      final toDelete = <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+      for (final doc in snap.docs) {
+        if (doc.id == keepUid) continue;
+        final data = doc.data();
+        final email = (data['email'] as String? ?? '').trim().toLowerCase();
+        final role = (data['role'] as String? ?? '').trim().toLowerCase();
+
+        // Preserve every additional bootstrap-configured Super Admin (if
+        // we ever add more here in the future).
+        if (_kBootstrapSuperAdmins.containsKey(email)) continue;
+
+        final isLegacyDemo = UserManagementService.isLegacyDemoEmployee(data);
+        // Anyone else carrying the superadmin role is a stray / legacy SA
+        // and must be removed: only bootstrap-listed SAs are allowed.
+        final isStraySuperAdmin = role == 'superadmin';
+
+        if (isLegacyDemo || isStraySuperAdmin) {
+          toDelete.add(doc);
         }
       }
-      throw _handleAuthException(e);
-    } catch (_) {
-      throw 'An unexpected error occurred. Please try again.';
+
+      if (toDelete.isEmpty) return;
+
+      final batch = _db.batch();
+      var ops = 0;
+      for (final doc in toDelete) {
+        batch.delete(doc.reference);
+        ops++;
+        if (ops >= 400) break;
+      }
+      await batch.commit();
+      debugPrint(
+          '[AuthService] removed $ops legacy / stray office-staff users docs.');
+    } catch (e) {
+      debugPrint('[AuthService] legacy cleanup skipped: $e');
     }
-  }
-
-  bool _canTryPortalSeed({
-    required String? employeeId,
-    required String password,
-  }) {
-    if (employeeId == null || employeeId.trim().isEmpty) return false;
-    if (password != _kPortalPassword) return false;
-    return _portalRoleForEmployeeId(employeeId) != null;
-  }
-
-  String? _portalRoleForEmployeeId(String employeeId) {
-    switch (employeeId.trim().toLowerCase()) {
-      case 'superadmin':
-        return 'superadmin';
-      case 'admin':
-        return 'admin';
-      case 'mag':
-        return 'mag';
-      case 'vet':
-        return 'vettingofficer';
-      case 'cx':
-        return 'cx';
-      case 'fse':
-        return 'fse';
-      case 'salesmanager':
-        return 'salesmanager';
-      case 'finace':
-      case 'finance':
-        return 'financeaccounts';
-      case 'hr':
-        return 'hr';
-      default:
-        return null;
-    }
-  }
-
-  String _portalDisplayName(String employeeId) {
-    switch (employeeId) {
-      case 'superadmin':
-        return 'Super Admin';
-      case 'admin':
-        return 'Admin';
-      case 'mag':
-        return 'MA&G';
-      case 'vet':
-        return 'Vetting Officer';
-      case 'cx':
-        return 'Customer Experience';
-      case 'fse':
-        return 'Field Sales Executive';
-      case 'salesmanager':
-        return 'Sales Manager';
-      case 'finace':
-      case 'finance':
-        return 'Finance & Accounts';
-      case 'hr':
-        return 'Human Resources';
-      default:
-        return 'Portal User';
-    }
-  }
-
-  bool _canTryDemoSeed({
-    required FirebaseAuthException e,
-    required String email,
-    required String password,
-  }) {
-    if (!kDebugMode) return false;
-    final code = e.code;
-    final shouldRetryOnCode =
-        code == 'user-not-found' || code == 'invalid-credential';
-    if (!shouldRetryOnCode) return false;
-    final normalizedEmail = email.trim().toLowerCase();
-    if (!normalizedEmail.endsWith('@crm.pk')) return false;
-    return password == '12345678';
   }
 
   Future<void> signOut() async {
@@ -225,17 +242,17 @@ class AuthService {
   String _handleAuthException(FirebaseAuthException e) {
     switch (e.code) {
       case 'user-not-found':
-        return 'No employee found with this ID. Check the ID and try again.';
+        return 'No account found for this Employee ID or email. Check and try again.';
       case 'wrong-password':
         return 'Incorrect password.';
       case 'invalid-email':
-        return 'Invalid Employee ID format.';
+        return 'Invalid email address.';
       case 'user-disabled':
         return 'This account has been deactivated. Contact your admin.';
       case 'too-many-requests':
         return 'Too many failed attempts. Please try again later.';
       case 'invalid-credential':
-        return 'Invalid Employee ID or password.';
+        return 'Invalid Employee ID / email or password.';
       case 'operation-not-allowed':
         return 'Email/password sign-in is not enabled.';
       default:
