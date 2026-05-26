@@ -46,6 +46,17 @@ Future<void> main() async {
       ),
     );
   }
+  // Phase 2.1: deterministic Firebase init so `FirebaseAuth.instance` is
+  // available the moment the first frame paints. The native white splash
+  // remains visible during this await (via `FlutterNativeSplash.preserve`
+  // above), so the user perceives no delay. Heavy work (App Check,
+  // Firestore enableNetwork, seed) stays deferred via
+  // `_startBackgroundInitialization()` below. Failures are non-fatal —
+  // `initializeCore()` always completes `firebaseReady` so the app can
+  // launch in a degraded mode if init permanently fails.
+  await FirebaseInitializer.initializeCore();
+  // Phase 2.2: FCM background handler must be registered AFTER
+  // `Firebase.initializeApp()` has resolved.
   FirebaseMessaging.onBackgroundMessage(
     homeownerFirebaseMessagingBackgroundHandler,
   );

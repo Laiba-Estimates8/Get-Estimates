@@ -5,6 +5,7 @@ import 'package:app/core/home_owner/inspiration_repository.dart';
 import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
 import 'package:app/core/images/firestore_image_uri_resolver.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
+import 'package:app/data/services/firebase_initializer.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -16,8 +17,17 @@ class FirestoreImagePrecache {
 
   /// After Firebase init: fetch gallery docs once and warm first-row images (no [BuildContext]).
   static Future<void> warmGalleryForSignedInUser({int limit = 32}) async {
-    if (FirebaseAuth.instance.currentUser == null) return;
     try {
+      // Phase 2.3: this is scheduled as a post-frame callback in `main()`,
+      // which can fire before `Firebase.initializeApp()` resolves. Waiting
+      // for `firebaseReady` eliminates the [core/no-app] race when reading
+      // `FirebaseAuth.instance.currentUser`. The timeout guarantees we
+      // never deadlock if the completer somehow never fires.
+      await FirebaseInitializer.firebaseReady.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () {},
+      );
+      if (FirebaseAuth.instance.currentUser == null) return;
       final docs = await fetchActiveInspirationGalleryDocuments();
       final uris = <String>[];
       for (final doc in docs) {

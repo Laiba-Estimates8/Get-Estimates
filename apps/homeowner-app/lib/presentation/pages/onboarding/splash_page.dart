@@ -4,6 +4,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/data/services/firebase_initializer.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -80,6 +81,15 @@ class _SplashPageState extends State<SplashPage>
     var route = AppRouter.onboardingTwo;
     try {
       await LocalStorageService.instance.ensureInitialized();
+      // Phase 2.3: do not touch `FirebaseAuth.instance` until
+      // `Firebase.initializeApp()` has resolved. The timeout keeps the
+      // splash from stalling forever if init somehow never completes;
+      // the catch block below handles a missing FirebaseAuth instance by
+      // gracefully falling back to the onboarding/login route.
+      await FirebaseInitializer.firebaseReady.timeout(
+        const Duration(seconds: 5),
+        onTimeout: () {},
+      );
       if (!mounted) return route;
 
       final storage = LocalStorageService.instance;
@@ -127,9 +137,23 @@ class _SplashPageState extends State<SplashPage>
       debugPrintStack(stackTrace: st);
     }
 
-    // Request other runtime permissions used by the app. These prompts are
-    // intentionally requested here (after splash) so they never appear on
-    // top of the native launch screen.
+    if (route == AppRouter.homeOwnerInterface) {
+      unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+    }
+
+    if (!mounted) return;
+    Navigator.of(context).pushReplacementNamed(route);
+
+    // Phase 1 startup fix: defer runtime permission dialogs until AFTER
+    // navigation. Before this change, awaiting each `permission.request()`
+    // here held `pushReplacementNamed` until every modal dialog was
+    // dismissed, leaving the splash Scaffold visible as a blank white
+    // frame on first install. The prompts now appear over the destination
+    // route instead.
+    unawaited(_requestRuntimePermissionsAfterNavigation());
+  }
+
+  Future<void> _requestRuntimePermissionsAfterNavigation() async {
     try {
       final permissions = [
         Permission.camera,
@@ -148,13 +172,6 @@ class _SplashPageState extends State<SplashPage>
       debugPrint('[STARTUP_FLOW] permission requests failed: $e');
       debugPrintStack(stackTrace: st);
     }
-
-    if (route == AppRouter.homeOwnerInterface) {
-      unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
-    }
-
-    if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(route);
   }
 
   @override

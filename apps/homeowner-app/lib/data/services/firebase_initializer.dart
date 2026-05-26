@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:app/firebase_options.dart';
@@ -85,11 +86,53 @@ class FirebaseInitializer {
       defaultTargetPlatform == TargetPlatform.android ||
       defaultTargetPlatform == TargetPlatform.iOS;
 
+  static final Completer<void> _readyCompleter = Completer<void>();
+  static bool _coreInitialized = false;
+  static bool _servicesInitialized = false;
+
+  /// Phase 2.3: completes when [Firebase.initializeApp] has been attempted
+  /// (success OR permanent failure). Startup paths that read [FirebaseAuth]
+  /// must await this before touching [FirebaseAuth.instance]. The completer
+  /// always completes (never throws) so awaiters never deadlock; downstream
+  /// code keeps its own try/catch around [FirebaseAuth] reads for the
+  /// permanent-failure case.
+  static Future<void> get firebaseReady => _readyCompleter.future;
+
+  /// Phase 2.1: Lightweight Firebase init called from `main()` before
+  /// `runApp()`. Idempotent. Always completes [firebaseReady] before
+  /// returning so the app can still launch when Firebase init permanently
+  /// fails (e.g. offline first-launch).
+  static Future<void> initializeCore() async {
+    if (!isSupportedPlatform) {
+      if (!_readyCompleter.isCompleted) _readyCompleter.complete();
+      return;
+    }
+    if (_coreInitialized) return;
+    try {
+      await _firebaseInitializeWithRetry();
+      _coreInitialized = true;
+    } catch (e, st) {
+      debugPrint('[FirebaseInitializer] initializeCore failed (non-fatal): $e');
+      debugPrintStack(stackTrace: st);
+    } finally {
+      if (!_readyCompleter.isCompleted) _readyCompleter.complete();
+    }
+  }
+
   static Future<void> initialize() async {
     if (!isSupportedPlatform) return;
-    if (Firebase.apps.isNotEmpty) return;
 
-    await _firebaseInitializeWithRetry();
+    // Phase 2.1: ensure core is initialized (no-op when main() already did it,
+    // e.g. covers tests / alternate entry points).
+    if (!_coreInitialized) {
+      await initializeCore();
+    }
+    // If core init permanently failed there is nothing the services chain
+    // below can do; bail without marking _servicesInitialized so a future
+    // retry can still run.
+    if (!_coreInitialized) return;
+    if (_servicesInitialized) return;
+    _servicesInitialized = true;
 
     // Before Auth, Firestore, Storage, etc. — required for Play Integrity / App Attest.
     await _activateAppCheck();
