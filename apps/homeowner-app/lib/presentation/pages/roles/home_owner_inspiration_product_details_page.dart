@@ -40,6 +40,8 @@ class _InspirationProductDetailsViewModel {
     this.previewImageAsset,
     this.previewImageUrl,
     this.previewImageAssets,
+    this.fallbackImageUrl = '',
+    this.galleryImageUrls = const <String>[],
     this.description = '',
     this.displayTags = const [],
     this.materialType = 'UPVC',
@@ -69,6 +71,15 @@ class _InspirationProductDetailsViewModel {
   final String? previewImageAsset;
   final String? previewImageUrl;
   final List<String>? previewImageAssets;
+
+  /// Full-size URL to retry with when [previewImageUrl] is a thumbnail that 404s
+  /// (resize extension may not have finished writing the thumbnail yet).
+  final String fallbackImageUrl;
+
+  /// All gallery URLs from the [_GalleryItemData], forwarded so the hero
+  /// PageView can show every product image immediately — without waiting for
+  /// the async `products/{id}` doc fetch in [_loadMaterialPriceFromProduct].
+  final List<String> galleryImageUrls;
   final String description;
   final List<String> displayTags;
   final String materialType;
@@ -121,6 +132,12 @@ class _InspirationProductDetailsViewModel {
         }
       }
     }
+    final fallbackImageUrl = (args['fallbackImageUrl'] as String?) ?? '';
+    final galleryImageUrls = (args['galleryImageUrls'] as List?)
+            ?.map((e) => e.toString())
+            .where((e) => e.isNotEmpty)
+            .toList() ??
+        const <String>[];
     return _InspirationProductDetailsViewModel(
       designId: RouteArgs.string(args, 'designId') ?? 'metallic-silver-gate',
       productId: RouteArgs.string(args, 'productId'),
@@ -129,6 +146,8 @@ class _InspirationProductDetailsViewModel {
       previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
       previewImageUrl: RouteArgs.string(args, 'previewImageUrl'),
       previewImageAssets: RouteArgs.stringList(args, 'previewImageAssets'),
+      fallbackImageUrl: fallbackImageUrl,
+      galleryImageUrls: galleryImageUrls,
       description: RouteArgs.string(args, 'description') ?? '',
       displayTags: displayTags,
       materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
@@ -276,6 +295,13 @@ class _HomeOwnerInspirationProductDetailsPageState
   List<ArchitectureGallerySlide> get _effectiveGallerySlides {
     if (_productGallerySlides.isNotEmpty) {
       return _productGallerySlides;
+    }
+    // Use passed gallery URLs for immediate multi-image display before async load
+    if (w.galleryImageUrls.isNotEmpty) {
+      return w.galleryImageUrls
+          .map((u) => ArchitectureGallerySlide(uri: u.trim()))
+          .where((s) => s.uri.isNotEmpty)
+          .toList(growable: false);
     }
     final list = w.previewImageAssets;
     if (list != null && list.isNotEmpty) {
@@ -833,6 +859,9 @@ class _HomeOwnerInspirationProductDetailsPageState
                       index < slides.length ? slides[index] : null;
                   Widget tile = HomeOwnerSummaryImageTile(
                     uri: _galleryImages[index],
+                    fallbackUri: w.fallbackImageUrl.isNotEmpty
+                        ? w.fallbackImageUrl
+                        : null,
                     fit: BoxFit.cover,
                     width: double.infinity,
                     height: double.infinity,

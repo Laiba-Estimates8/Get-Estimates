@@ -840,6 +840,8 @@ class _HomeOwnerInspirationGalleryPageState
           );
           final imageUrl = hero.displayUri;
           final fallbackImageUrl = hero.fallbackUri;
+          // Skip docs with no resolvable image — prevents permanent grey tiles
+          if (imageUrl.isEmpty) return null;
           final allTags = _collectAllTags(data);
           final rawTags = _readStringList(data['tags']);
           return _GalleryItemData(
@@ -1918,6 +1920,10 @@ class _HomeOwnerInspirationGalleryPageState
                                                     'title': item.title,
                                                     'previewImageUrl':
                                                         item.imageUrl,
+                                                    'fallbackImageUrl':
+                                                        item.fallbackImageUrl,
+                                                    'galleryImageUrls':
+                                                        item.galleryImageUrls,
                                                     'description':
                                                         item.description,
                                                     'displayTags':
@@ -2029,6 +2035,10 @@ class _HomeOwnerInspirationGalleryPageState
                                                     'title': item.title,
                                                     'previewImageUrl':
                                                         item.imageUrl,
+                                                    'fallbackImageUrl':
+                                                        item.fallbackImageUrl,
+                                                    'galleryImageUrls':
+                                                        item.galleryImageUrls,
                                                     'description':
                                                         item.description,
                                                     'displayTags':

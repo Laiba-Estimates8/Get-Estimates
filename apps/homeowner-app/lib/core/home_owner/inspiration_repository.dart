@@ -145,6 +145,8 @@ class InspirationRepository {
       final galleryUris = collectFirestoreImageUris(data);
       final hero = heroAndFallbackForGalleryTile(data, galleryUris);
       final imageUrl = hero.displayUri;
+      // Skip docs with no resolvable image — prevents permanent grey tiles
+      if (imageUrl.isEmpty) continue;
       final category = (data['category'] ?? '').toString().trim();
       final subCategory = (data['subCategory'] ?? '').toString().trim();
       final categoryId = (data['categoryId'] ?? '').toString().trim();

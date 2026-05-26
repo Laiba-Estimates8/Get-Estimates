@@ -3202,7 +3202,14 @@ class _EstimatorCardState extends State<_EstimatorCard>
           .toSet()
           .toList();
 
-      if (!mounted || urls.isEmpty) return;
+      if (!mounted) return;
+      if (urls.isEmpty) {
+        setState(() {
+          _slides = _fallbackSlides;
+          _galleryLoading = false;
+        });
+        return;
+      }
 
       urls.shuffle(_random);
       final midpoint = _virtualItemCount ~/ 2;
@@ -3234,7 +3241,12 @@ class _EstimatorCardState extends State<_EstimatorCard>
       }
     } catch (e, st) {
       debugPrint('Home carousel: could not load inspiration_gallery ($e)\n$st');
-      // Keep shuffled local [_fallbackSlides] from [initState].
+      if (mounted) {
+        setState(() {
+          _slides = _fallbackSlides;
+          _galleryLoading = false;
+        });
+      }
     }
   }
 
@@ -3335,6 +3347,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
                             itemCount: _virtualItemCount,
                             // One card per page; keep builder light for scroll and timer updates.
                             itemBuilder: (context, index) {
+                              if (_slides.isEmpty) return const SizedBox.shrink();
                               return RepaintBoundary(
                                 child: _buildCarouselCard(
                                   data,

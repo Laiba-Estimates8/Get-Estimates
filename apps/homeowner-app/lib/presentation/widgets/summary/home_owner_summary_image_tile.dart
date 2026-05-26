@@ -13,6 +13,7 @@ class HomeOwnerSummaryImageTile extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.fallbackAsset = 'assets/images/frame_12.png',
     this.showNetworkProgress = true,
+    this.fallbackUri,
   });
 
   final String uri;
@@ -21,6 +22,10 @@ class HomeOwnerSummaryImageTile extends StatelessWidget {
   final BoxFit fit;
   final String fallbackAsset;
   final bool showNetworkProgress;
+
+  /// Full-size URL to retry with when [uri] is a `/thumbnails/...` URL that
+  /// 404s (resize extension may not have finished writing the thumbnail yet).
+  final String? fallbackUri;
 
   @override
   Widget build(BuildContext context) {
@@ -37,6 +42,7 @@ class HomeOwnerSummaryImageTile extends StatelessWidget {
     if (homeOwnerSummaryIsRemoteOrDataImageUri(raw)) {
       return FirestoreImage(
         uri: raw,
+        fallbackUri: fallbackUri,
         fit: fit,
         width: width,
         height: height,
