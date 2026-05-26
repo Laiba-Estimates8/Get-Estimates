@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:app/core/home_owner/inspiration_gallery_active_query.dart';
+import 'package:app/core/home_owner/inspiration_repository.dart';
 import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
 import 'package:app/core/images/firestore_image_uri_resolver.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
@@ -21,9 +22,18 @@ class FirestoreImagePrecache {
       final uris = <String>[];
       for (final doc in docs) {
         if (uris.length >= limit) break;
-        final fromDoc = collectFirestoreImageUris(doc.data());
-        if (fromDoc.isEmpty) continue;
-        uris.add(fromDoc.first);
+        final data = doc.data();
+        final galleryUris = collectFirestoreImageUris(data);
+        // FIX: prefer thumbnailUrl (~25 KB) over full-size imageUrl so the
+        // startup warm doesn't burn mobile-data on images that the gallery
+        // tiles never request.
+        final hero = InspirationRepository.heroAndFallbackForGalleryTile(
+          data,
+          galleryUris,
+        );
+        final uri = hero.displayUri;
+        if (uri.isEmpty) continue;
+        uris.add(uri);
       }
       await warmUris(null, uris, limit: limit);
     } catch (_) {

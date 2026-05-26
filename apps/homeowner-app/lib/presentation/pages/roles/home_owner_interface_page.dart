@@ -3187,8 +3187,16 @@ class _EstimatorCardState extends State<_EstimatorCard>
             );
           })
           .map((entry) {
-            final uris = collectFirestoreImageUris(entry.value);
-            return uris.isNotEmpty ? uris.first : '';
+            // FIX: prefer thumbnailUrl (~25 KB) for carousel slides instead
+            // of the full-size imageUrl (~300 KB–2 MB) so first paint over
+            // mobile data isn't blocked on megabyte-scale downloads.
+            final data = entry.value;
+            final galleryUris = collectFirestoreImageUris(data);
+            final hero = InspirationRepository.heroAndFallbackForGalleryTile(
+              data,
+              galleryUris,
+            );
+            return hero.displayUri;
           })
           .where((url) => url.isNotEmpty)
           .toSet()
