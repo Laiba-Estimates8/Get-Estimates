@@ -1,5 +1,3 @@
-import 'dart:async' show unawaited;
-
 import 'package:app/core/home_owner/inspiration_gallery_active_query.dart';
 import 'package:app/core/home_owner/inspiration_repository.dart';
 import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
@@ -87,29 +85,26 @@ class FirestoreImagePrecache {
       if (url != null && url.isNotEmpty) networkUrls.add(url);
     }
 
-    if (context != null && context.mounted) {
-      final dpr = MediaQuery.devicePixelRatioOf(context);
-      final side = (logicalTileSize * dpr).round().clamp(64, 512);
-
-      for (final url in networkUrls) {
-        if (!context.mounted) return;
-        unawaited(
-          precacheImage(
-            CachedNetworkImageProvider(url, maxWidth: side, maxHeight: side),
-            context,
-          ).catchError((_) {}),
-        );
-      }
-      return;
-    }
-
-    await _warmNetworkDiskCache(networkUrls, limit: limit);
+    final decodeSide = context != null && context.mounted
+        ? (logicalTileSize * MediaQuery.devicePixelRatioOf(context))
+            .round()
+            .clamp(64, 512)
+        : 540;
+    await _warmNetworkDiskCache(
+      networkUrls,
+      limit: limit,
+      context: context != null && context.mounted ? context : null,
+      decodeSide: decodeSide,
+    );
   }
 
   /// Populates [CachedNetworkImage] / [DefaultCacheManager] without a [BuildContext].
+  /// When [context] is set, also decodes into Flutter [ImageCache] via [precacheImage].
   static Future<void> _warmNetworkDiskCache(
     Iterable<String> urls, {
     required int limit,
+    BuildContext? context,
+    int decodeSide = 540,
   }) async {
     final cache = DefaultCacheManager();
     final futures = <Future<void>>[];
@@ -120,7 +115,18 @@ class FirestoreImagePrecache {
       if (!u.startsWith('http')) continue;
       count++;
       futures.add(
-        cache.downloadFile(u).then((_) {}).catchError((_) {}),
+        cache.downloadFile(u).then((_) {
+          if (context != null && context.mounted) {
+            precacheImage(
+              CachedNetworkImageProvider(
+                u,
+                maxWidth: decodeSide,
+                maxHeight: decodeSide,
+              ),
+              context,
+            ).catchError((_) {});
+          }
+        }).catchError((_) {}),
       );
     }
     if (futures.isNotEmpty) {

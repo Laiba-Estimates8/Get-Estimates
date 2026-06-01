@@ -40,6 +40,10 @@ bool _isActiveForGallery(Map<String, dynamic> data) {
 /// missing [updatedAt]**, which makes the UI look "empty" even when rows exist.
 /// Sorting is done in memory after a plain equality query on [status] (or a capped read).
 /// Per Firebase rules, [permission-denied] / [unauthenticated] rethrows — no second call.
+///
+/// **Field projection:** Flutter `Query` does not support `.select()` / field masks
+/// (offline cache consistency). Payload reduction would require a slim mirror
+/// collection or server-side API. See audit FIX 3.
 const Duration _galleryDocsCacheTtl = Duration(minutes: 10);
 
 List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedGalleryDocs;

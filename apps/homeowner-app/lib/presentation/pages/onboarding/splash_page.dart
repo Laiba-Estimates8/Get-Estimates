@@ -1,7 +1,6 @@
 import 'dart:async' show unawaited;
 
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/data/services/firebase_initializer.dart';
@@ -135,10 +134,6 @@ class _SplashPageState extends State<SplashPage>
     } catch (e, st) {
       debugPrint('[STARTUP_FLOW] NotificationService.init failed: $e');
       debugPrintStack(stackTrace: st);
-    }
-
-    if (route == AppRouter.homeOwnerInterface) {
-      unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
     }
 
     if (!mounted) return;

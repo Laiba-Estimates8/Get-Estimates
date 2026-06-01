@@ -17,6 +17,7 @@ import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
 class HomeOwnerInspirationGalleryPage extends StatefulWidget {
   const HomeOwnerInspirationGalleryPage({super.key});
@@ -60,6 +61,7 @@ class _HomeOwnerInspirationGalleryPageState
   String _error = '';
   List<String> _filters = const ['All'];
   List<_GalleryItemData> _items = const [];
+  Stopwatch? _galleryLoadStopwatch;
   String _routeFlowKind = '';
   String _routeFlowLabel = '';
   String _routeSpaceRoomId = '';
@@ -1111,14 +1113,29 @@ class _HomeOwnerInspirationGalleryPageState
       }
     });
 
+    final loadSw = _galleryLoadStopwatch;
+    debugPrint(
+      '[Gallery] layout/render took ${loadSw?.elapsedMilliseconds ?? 0}ms total',
+    );
+
     // Prefetch thumbnails for the first visible rows (http, gs://, base64).
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final uris = (_isArchitectureGalleryRoute ? mapped : pool)
           .map((e) => e.imageUrl ?? '')
-          .where((u) => u.trim().isNotEmpty);
+          .where((u) => u.trim().isNotEmpty)
+          .toList(growable: false);
+      debugPrint('[Gallery] starting precache of ${uris.length} images');
       unawaited(
-        FirestoreImagePrecache.warmUris(context, uris, limit: 30),
+        FirestoreImagePrecache.warmUris(context, uris, limit: 30)
+            .then(
+              (_) => debugPrint(
+                '[Gallery] precache complete in ~${loadSw?.elapsedMilliseconds ?? 0}ms',
+              ),
+            )
+            .catchError(
+              (Object e) => debugPrint('[Gallery] precache error: $e'),
+            ),
       );
     });
   }
@@ -1126,6 +1143,10 @@ class _HomeOwnerInspirationGalleryPageState
   Future<void> _loadGalleryItems({bool forceRefresh = false}) async {
     // FIX 5: skip refetch when this route already populated _items this session.
     if (!forceRefresh && _items.isNotEmpty) return;
+
+    final sw = Stopwatch()..start();
+    _galleryLoadStopwatch = sw;
+    debugPrint('[Gallery] load start');
 
     // FIX 5: reuse in-memory repository cache within 10-minute TTL.
     if (!forceRefresh && InspirationRepository.hasFreshSessionCache) {
@@ -1135,6 +1156,9 @@ class _HomeOwnerInspirationGalleryPageState
             item.categoryId.trim().isNotEmpty
                 ? item.categoryId
                 : item.category,
+      );
+      debugPrint(
+        '[Gallery] session cache hit, items=${cached.length} at ${sw.elapsedMilliseconds}ms',
       );
       _applyLoadedItems(cached, applyPending: true);
       return;
@@ -1147,6 +1171,10 @@ class _HomeOwnerInspirationGalleryPageState
       });
 
       final galleryDocs = await fetchActiveInspirationGalleryDocuments();
+      debugPrint(
+        '[Gallery] Firestore fetch took ${sw.elapsedMilliseconds}ms, '
+        'docs=${galleryDocs.length}',
+      );
       final rawMapped = interleaveInspirationGalleryByCategory(
         _buildRawGalleryItems(galleryDocs),
         (item) =>
@@ -1453,6 +1481,99 @@ class _HomeOwnerInspirationGalleryPageState
     ),
   );
 
+  void _onTapGalleryItem(_GalleryItemData item) {
+    final args = RouteArgs.fromContext(context);
+    final windowEstimates = args['windowEstimates'];
+    final flowKind = RouteArgs.string(args, 'flowKind');
+    final flowLabel = RouteArgs.string(args, 'flowLabel') ?? '';
+    final spaceRoomId = RouteArgs.string(args, 'spaceRoomId') ?? '';
+    final exteriorPlotId = RouteArgs.string(args, 'exteriorPlotId') ?? '';
+    final ceilingRoomIdArg = RouteArgs.string(args, 'ceilingRoomId') ?? '';
+    final wardrobeSubCategoryId =
+        RouteArgs.string(args, 'wardrobeSubCategoryId') ?? '';
+    final isSafetyGrillsFlow = flowKind == 'safetyGrills';
+    final isMainGateFlow = flowKind == 'mainGate';
+    final isCeilingsFlow = flowKind == 'ceilings';
+    final materialType = RouteArgs.string(args, 'materialType') ?? '';
+    final windowTypeIdArg = RouteArgs.string(args, 'windowTypeId') ?? '';
+    final windowPanelCountArg =
+        RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
+    final homeownerEstimateName = RouteArgs.string(args, 'estimateName');
+    final homeownerFolderIconId =
+        EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
+    final selectedWindowIndexForGallery =
+        RouteArgs.intValue(args, 'selectedWindowIndex') ?? 0;
+    final isAluminumPanelFlow = flowKind == 'aluminumPanel';
+    final hideProductActions =
+        (flowKind == null &&
+            windowEstimates == null &&
+            wardrobeSubCategoryId.isEmpty &&
+            spaceRoomId.isEmpty &&
+            exteriorPlotId.isEmpty &&
+            ceilingRoomIdArg.isEmpty &&
+            flowLabel.isEmpty) ||
+        flowKind == 'entranceDoor' ||
+        flowKind == 'roomDoor' ||
+        flowKind == 'kitchenWardrobe' ||
+        flowKind == 'clothingWardrobe' ||
+        flowKind == 'spaceDesigner';
+
+    Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerInspirationProductDetails,
+      arguments: {
+        'designId': item.id,
+        'productId': item.productId,
+        'title': item.title,
+        'previewImageUrl': item.imageUrl,
+        'fallbackImageUrl': item.fallbackImageUrl,
+        'galleryImageUrls': item.galleryImageUrls,
+        'description': item.description,
+        'displayTags': item.displayTags,
+        'windowEstimates': windowEstimates,
+        'materialType': materialType,
+        'isSafetyGrillsFlow': isSafetyGrillsFlow,
+        'isMainGateFlow': isMainGateFlow,
+        'isCeilingsFlow': isCeilingsFlow,
+        'flowKind': flowKind,
+        'flowLabel': flowLabel,
+        'railingsGrillsLine': RouteArgs.string(args, 'railingsGrillsLine'),
+        'spaceRoomId': spaceRoomId,
+        'exteriorPlotId': exteriorPlotId,
+        'ceilingRoomId': ceilingRoomIdArg,
+        'wardrobeSubCategoryId': wardrobeSubCategoryId,
+        'windowTypeId': windowTypeIdArg,
+        'windowPanelCount': windowPanelCountArg,
+        'hideProductActions': hideProductActions,
+        if (homeownerEstimateName != null &&
+            homeownerEstimateName.trim().isNotEmpty)
+          'homeownerEstimateName': homeownerEstimateName.trim(),
+        'folderIconId': homeownerFolderIconId,
+        'selectedWindowIndex': selectedWindowIndexForGallery,
+        if (isAluminumPanelFlow) ...{
+          'panelCount': RouteArgs.intValue(args, 'panelCount') ?? 1,
+          'selectedPanelIndex':
+              RouteArgs.intValue(args, 'selectedPanelIndex') ?? 0,
+          'panelDrafts': args['panelDrafts'],
+          'length': RouteArgs.string(args, 'length') ?? '',
+          'height': RouteArgs.string(args, 'height') ?? '',
+        },
+      },
+    );
+  }
+
+  void _onToggleLike(_GalleryItemData item) {
+    setState(() {
+      DesignWishlist.instance.toggle(
+        designId: item.id,
+        title: item.title,
+        previewImageUrl: (item.imageUrl ?? '').trim(),
+        productId: item.productId.trim().isEmpty
+            ? null
+            : item.productId.trim(),
+      );
+    });
+  }
+
   @override
   Widget build(BuildContext context) {
     final args = RouteArgs.fromContext(context);
@@ -1465,7 +1586,6 @@ class _HomeOwnerInspirationGalleryPageState
     final wardrobeSubCategoryId =
         RouteArgs.string(args, 'wardrobeSubCategoryId') ?? '';
     final isSafetyGrillsFlow = flowKind == 'safetyGrills';
-    final isMainGateFlow = flowKind == 'mainGate';
     final doorsGateSubCategoryId = _doorsGateSubCategoryForRoute(flowKind);
 
     /// Home → Inspiration Gallery (no estimate flow): product details are browse-only.
@@ -1477,28 +1597,12 @@ class _HomeOwnerInspirationGalleryPageState
         exteriorPlotId.isEmpty &&
         ceilingRoomIdArg.isEmpty &&
         flowLabel.isEmpty;
-    final hideProductActions =
-        isDirectFromHomeGallery ||
-        flowKind == 'entranceDoor' ||
-        flowKind == 'roomDoor' ||
-        flowKind == 'kitchenWardrobe' ||
-        flowKind == 'clothingWardrobe' ||
-        flowKind == 'spaceDesigner';
-    final materialType = RouteArgs.string(args, 'materialType') ?? '';
     final isSpaceDesignerFlow = flowKind == 'spaceDesigner';
     final isExteriorPlotFlow = flowKind == 'exteriorPlot';
     final isExteriorPlotAllFlow = flowKind == 'exteriorPlotAll';
     final isCeilingsFlow = flowKind == 'ceilings';
     final isWardrobeFlow =
         flowKind == 'kitchenWardrobe' || flowKind == 'clothingWardrobe';
-    final windowTypeIdArg = RouteArgs.string(args, 'windowTypeId') ?? '';
-    final windowPanelCountArg =
-        RouteArgs.intValue(args, 'windowPanelCount') ?? 0;
-    final homeownerEstimateName = RouteArgs.string(args, 'estimateName');
-    final homeownerFolderIconId =
-        EstimateFolderIcons.resolvedIdFromArgumentsMap(args);
-    final selectedWindowIndexForGallery =
-        RouteArgs.intValue(args, 'selectedWindowIndex') ?? 0;
     final isWindowEstimateFlow =
         flowKind == 'windowEstimate' ||
         (flowKind == null && windowEstimates != null);
@@ -1630,16 +1734,6 @@ class _HomeOwnerInspirationGalleryPageState
           item.allTags.any((t) => t.toLowerCase().contains(query));
       return matchesFilter && matchesSearch;
     }).where((item) => (item.imageUrl ?? '').trim().isNotEmpty).toList();
-
-    final leftColumn = <_GalleryItemData>[];
-    final rightColumn = <_GalleryItemData>[];
-    for (int i = 0; i < filteredItems.length; i++) {
-      if (i.isEven) {
-        leftColumn.add(filteredItems[i]);
-      } else {
-        rightColumn.add(filteredItems[i]);
-      }
-    }
 
     final galleryShowsEmptyPlaceholder =
         !_loading && filteredItems.isEmpty && _error.isEmpty;
@@ -1890,255 +1984,36 @@ class _HomeOwnerInspirationGalleryPageState
                                   ),
                                 ),
                               )
-                            : SingleChildScrollView(
+                            : MasonryGridView.builder(
                                 physics: const ClampingScrollPhysics(),
-                                clipBehavior: Clip.hardEdge,
                                 padding: scrollNavPad.add(
-                                  EdgeInsets.only(bottom: data.sy(8)),
-                                ),
-                                child: Padding(
-                                  padding: EdgeInsets.symmetric(
-                                    horizontal: data.sx(8),
+                                  EdgeInsets.only(
+                                    bottom: data.sy(8),
+                                    left: data.sx(8),
+                                    right: data.sx(8),
                                   ),
-                                  child: Directionality(
-                                    textDirection: TextDirection.ltr,
-                                    child: Row(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      children: [
-                                        Expanded(
-                                          child: _GalleryColumn(
-                                            data: data,
-                                            items: leftColumn,
-                                            onTapItem: (item) =>
-                                                Navigator.of(context).pushNamed(
-                                                  AppRouter
-                                                      .homeOwnerInspirationProductDetails,
-                                                  arguments: {
-                                                    'designId': item.id,
-                                                    'productId': item.productId,
-                                                    'title': item.title,
-                                                    'previewImageUrl':
-                                                        item.imageUrl,
-                                                    'fallbackImageUrl':
-                                                        item.fallbackImageUrl,
-                                                    'galleryImageUrls':
-                                                        item.galleryImageUrls,
-                                                    'description':
-                                                        item.description,
-                                                    'displayTags':
-                                                        item.displayTags,
-                                                    'windowEstimates':
-                                                        windowEstimates,
-                                                    'materialType':
-                                                        materialType,
-                                                    'isSafetyGrillsFlow':
-                                                        isSafetyGrillsFlow,
-                                                    'isMainGateFlow':
-                                                        isMainGateFlow,
-                                                    'isCeilingsFlow':
-                                                        isCeilingsFlow,
-                                                    'flowKind': flowKind,
-                                                    'flowLabel': flowLabel,
-                                                    'railingsGrillsLine':
-                                                        RouteArgs.string(
-                                                          args,
-                                                          'railingsGrillsLine',
-                                                        ),
-                                                    'spaceRoomId':
-                                                        spaceRoomId,
-                                                    'exteriorPlotId':
-                                                        exteriorPlotId,
-                                                    'ceilingRoomId':
-                                                        ceilingRoomIdArg,
-                                                    'wardrobeSubCategoryId':
-                                                        wardrobeSubCategoryId,
-                                                    'windowTypeId':
-                                                        windowTypeIdArg,
-                                                    'windowPanelCount':
-                                                        windowPanelCountArg,
-                                                    'hideProductActions':
-                                                        hideProductActions,
-                                                    if (homeownerEstimateName !=
-                                                            null &&
-                                                        homeownerEstimateName
-                                                            .trim()
-                                                            .isNotEmpty)
-                                                      'homeownerEstimateName':
-                                                          homeownerEstimateName
-                                                              .trim(),
-                                                    'folderIconId':
-                                                        homeownerFolderIconId,
-                                                    'selectedWindowIndex':
-                                                        selectedWindowIndexForGallery,
-                                                    if (isAluminumPanelFlow) ...{
-                                                      'panelCount':
-                                                          RouteArgs.intValue(
-                                                            args,
-                                                            'panelCount',
-                                                          ) ??
-                                                          1,
-                                                      'selectedPanelIndex':
-                                                          RouteArgs.intValue(
-                                                            args,
-                                                            'selectedPanelIndex',
-                                                          ) ??
-                                                          0,
-                                                      'panelDrafts':
-                                                          args['panelDrafts'],
-                                                      'length':
-                                                          RouteArgs.string(
-                                                            args,
-                                                            'length',
-                                                          ) ??
-                                                          '',
-                                                      'height':
-                                                          RouteArgs.string(
-                                                            args,
-                                                            'height',
-                                                          ) ??
-                                                          '',
-                                                    },
-                                                  },
-                                                ),
-                                            onToggleLike: (item) {
-                                              setState(() {
-                                                DesignWishlist.instance.toggle(
-                                                  designId: item.id,
-                                                  title: item.title,
-                                                  previewImageUrl:
-                                                      (item.imageUrl ?? '')
-                                                          .trim(),
-                                                  productId:
-                                                      item.productId
-                                                          .trim()
-                                                          .isEmpty
-                                                      ? null
-                                                      : item.productId.trim(),
-                                                );
-                                              });
-                                            },
-                                          ),
-                                        ),
-                                        SizedBox(width: data.sx(12)),
-                                        Expanded(
-                                          child: _GalleryColumn(
-                                            data: data,
-                                            items: rightColumn,
-                                            onTapItem: (item) =>
-                                                Navigator.of(context).pushNamed(
-                                                  AppRouter
-                                                      .homeOwnerInspirationProductDetails,
-                                                  arguments: {
-                                                    'designId': item.id,
-                                                    'productId': item.productId,
-                                                    'title': item.title,
-                                                    'previewImageUrl':
-                                                        item.imageUrl,
-                                                    'fallbackImageUrl':
-                                                        item.fallbackImageUrl,
-                                                    'galleryImageUrls':
-                                                        item.galleryImageUrls,
-                                                    'description':
-                                                        item.description,
-                                                    'displayTags':
-                                                        item.displayTags,
-                                                    'windowEstimates':
-                                                        windowEstimates,
-                                                    'materialType':
-                                                        materialType,
-                                                    'isSafetyGrillsFlow':
-                                                        isSafetyGrillsFlow,
-                                                    'isMainGateFlow':
-                                                        isMainGateFlow,
-                                                    'isCeilingsFlow':
-                                                        isCeilingsFlow,
-                                                    'flowKind': flowKind,
-                                                    'flowLabel': flowLabel,
-                                                    'railingsGrillsLine':
-                                                        RouteArgs.string(
-                                                          args,
-                                                          'railingsGrillsLine',
-                                                        ),
-                                                    'spaceRoomId':
-                                                        spaceRoomId,
-                                                    'exteriorPlotId':
-                                                        exteriorPlotId,
-                                                    'ceilingRoomId':
-                                                        ceilingRoomIdArg,
-                                                    'wardrobeSubCategoryId':
-                                                        wardrobeSubCategoryId,
-                                                    'windowTypeId':
-                                                        windowTypeIdArg,
-                                                    'windowPanelCount':
-                                                        windowPanelCountArg,
-                                                    'hideProductActions':
-                                                        hideProductActions,
-                                                    if (homeownerEstimateName !=
-                                                            null &&
-                                                        homeownerEstimateName
-                                                            .trim()
-                                                            .isNotEmpty)
-                                                      'homeownerEstimateName':
-                                                          homeownerEstimateName
-                                                              .trim(),
-                                                    'folderIconId':
-                                                        homeownerFolderIconId,
-                                                    'selectedWindowIndex':
-                                                        selectedWindowIndexForGallery,
-                                                    if (isAluminumPanelFlow) ...{
-                                                      'panelCount':
-                                                          RouteArgs.intValue(
-                                                            args,
-                                                            'panelCount',
-                                                          ) ??
-                                                          1,
-                                                      'selectedPanelIndex':
-                                                          RouteArgs.intValue(
-                                                            args,
-                                                            'selectedPanelIndex',
-                                                          ) ??
-                                                          0,
-                                                      'panelDrafts':
-                                                          args['panelDrafts'],
-                                                      'length':
-                                                          RouteArgs.string(
-                                                            args,
-                                                            'length',
-                                                          ) ??
-                                                          '',
-                                                      'height':
-                                                          RouteArgs.string(
-                                                            args,
-                                                            'height',
-                                                          ) ??
-                                                          '',
-                                                    },
-                                                  },
-                                                ),
-                                            onToggleLike: (item) {
-                                              setState(() {
-                                                DesignWishlist.instance.toggle(
-                                                  designId: item.id,
-                                                  title: item.title,
-                                                  previewImageUrl:
-                                                      (item.imageUrl ?? '')
-                                                          .trim(),
-                                                  productId:
-                                                      item.productId
-                                                          .trim()
-                                                          .isEmpty
-                                                      ? null
-                                                      : item.productId.trim(),
-                                                );
-                                              });
-                                            },
-                                          ),
-                                        ),
-                                      ],
+                                ),
+                                gridDelegate:
+                                    const SliverSimpleGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                ),
+                                mainAxisSpacing: data.sy(12),
+                                crossAxisSpacing: data.sx(12),
+                                itemCount: filteredItems.length,
+                                itemBuilder: (context, index) {
+                                  final item = filteredItems[index];
+                                  return RepaintBoundary(
+                                    child: _GalleryCard(
+                                      data: data,
+                                      item: item,
+                                      isLiked: DesignWishlist.instance.isSaved(
+                                        item.id,
+                                      ),
+                                      onTap: () => _onTapGalleryItem(item),
+                                      onToggleLike: () => _onToggleLike(item),
                                     ),
-                                  ),
-                                ),
+                                  );
+                                },
                               ),
                         ),
                       ),
@@ -2282,49 +2157,6 @@ class _HomeOwnerInspirationGalleryPageState
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _GalleryColumn extends StatelessWidget {
-  const _GalleryColumn({
-    required this.data,
-    required this.items,
-    required this.onTapItem,
-    required this.onToggleLike,
-  });
-
-  final ResponsivePageData data;
-  final List<_GalleryItemData> items;
-  final ValueChanged<_GalleryItemData> onTapItem;
-  final ValueChanged<_GalleryItemData> onToggleLike;
-
-  @override
-  Widget build(BuildContext context) {
-    // FIX 3: lazy column — only visible tiles (+ overscan) are built.
-    return SizedBox(
-      width: double.infinity,
-      child: ListView.builder(
-        physics: const NeverScrollableScrollPhysics(),
-        shrinkWrap: true,
-        itemCount: items.length,
-        itemBuilder: (context, i) {
-          final item = items[i];
-          return Padding(
-            padding: EdgeInsets.only(top: i > 0 ? data.sy(12) : 0),
-            // FIX 4: isolate tile repaints from neighbors.
-            child: RepaintBoundary(
-              child: _GalleryCard(
-                data: data,
-                item: item,
-                isLiked: DesignWishlist.instance.isSaved(item.id),
-                onTap: () => onTapItem(item),
-                onToggleLike: () => onToggleLike(item),
-              ),
-            ),
-          );
-        },
       ),
     );
   }
