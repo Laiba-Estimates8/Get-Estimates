@@ -29,6 +29,30 @@ service firebase.storage {
       return isProjectAdminUid() || isAdminFlag() || userRole() in ['admin', 'super_admin', 'support'];
     }
 
+    function officeRoleKey() {
+      return userExists() && userRole() is string
+        ? userRole().lower()
+        : '';
+    }
+
+    // Office Suite employee messaging attachments (`chat_media/...`).
+    function isOfficeStaffStorage() {
+      return isSignedIn() && userExists() && officeRoleKey() in [
+        'superadmin',
+        'operationsmanager',
+        'admin',
+        'mag',
+        'magmanager',
+        'salesmanager',
+        'fse',
+        'qc',
+        'vettingofficer',
+        'cx',
+        'hr',
+        'financeaccounts'
+      ];
+    }
+
     // Publicly visible gallery assets
     match /inspiration_gallery/{allPaths=**} {
       allow read: if true;
@@ -64,6 +88,13 @@ service firebase.storage {
     match /social_reporter_compliance/{uid}/{allPaths=**} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
       allow write, delete: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+    }
+
+    // Office Suite peer + HR chat images/videos.
+    match /chat_media/{allPaths=**} {
+      allow read: if isOfficeStaffStorage();
+      allow write: if isOfficeStaffStorage() &&
+        request.resource.size < 10 * 1024 * 1024;
     }
 
     // Default deny

@@ -33,6 +33,12 @@ List<String> userRolesFromDoc(Map<String, dynamic>? data) {
   return out;
 }
 
+/// True when the user is (or includes) Field Sales Executive.
+bool userDocHasFseRole(Map<String, dynamic>? data) =>
+    userRolesFromDoc(data).contains('fse');
+
+bool isFseRoleKey(String role) => canonicalRole(role) == 'fse';
+
 /// Maps a role to its short department prefix used in Employee IDs.
 String roleToPrefix(String role) {
   switch (role.trim().toLowerCase()) {
@@ -107,6 +113,11 @@ bool isOfficeStaffRole(String? role) {
   return kOfficeStaffRoles.contains(role.trim().toLowerCase());
 }
 
+bool canEditEmployeeJoinDate(String role) {
+  final r = role.trim().toLowerCase().replaceAll(' ', '');
+  return r == 'superadmin' || r == 'hr';
+}
+
 /// Human-readable label for [role]. Accepts both canonical lowercase keys
 /// (`superadmin`, `mag`, `fse`) and the PascalCase variants the create-user
 /// form uses (`SuperAdmin`, `MAG`, `FSE`).
@@ -120,9 +131,9 @@ String officeRoleDisplayName(String role) {
     case 'admin':
       return 'Admin';
     case 'mag':
-      return 'MA&G';
+      return 'Market Analysis & Growth';
     case 'magmanager':
-      return 'MA&G Manager';
+      return 'Market Analysis & Growth Manager';
     case 'salesmanager':
       return 'Sales Manager';
     case 'fse':

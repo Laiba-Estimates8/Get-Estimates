@@ -6,7 +6,7 @@ import 'package:office_suite/services/user_management_service.dart';
 const List<Map<String, String>> _kRoles = [
   {'value': 'SuperAdmin', 'label': 'Super Admin'},
   {'value': 'OperationsManager', 'label': 'Admin / Operations Manager'},
-  {'value': 'MAG', 'label': 'Marketing, Analytics & Growth (MA&G)'},
+  {'value': 'MAG', 'label': 'Market Analysis & Growth'},
   {'value': 'SalesManager', 'label': 'Sales Manager'},
   {'value': 'FSE', 'label': 'Field Sales Executive (FSE)'},
   {'value': 'QC', 'label': 'Quality Control (QC)'},

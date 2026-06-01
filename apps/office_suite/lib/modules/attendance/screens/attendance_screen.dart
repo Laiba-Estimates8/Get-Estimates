@@ -3,6 +3,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:office_suite/models/attendance_model.dart';
 import 'package:office_suite/services/attendance_service.dart';
 import 'package:office_suite/services/auth_service.dart';
+import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 
@@ -20,7 +21,7 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   final ScrollController _scrollController = ScrollController();
   DateTime _viewMonth = DateTime.now();
 
-  bool get _isFSE => (widget.role ?? '').toLowerCase() == 'fse';
+  bool get _isFSE => isFseRoleKey(widget.role ?? '');
   bool get _isSuperAdmin => (widget.role ?? '').toLowerCase() == 'superadmin';
 
   @override
@@ -36,13 +37,17 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
       return const Center(child: Text('Not signed in'));
     }
 
-    return Scrollbar(
+    // NOTE: No explicit `Scrollbar` here. `MaterialScrollBehavior` (configured
+    // in `main.dart`) already injects a scrollbar on web/desktop. Stacking
+    // another `Scrollbar` on top intercepted wheel/drag events and broke
+    // scrolling on this page. Keep just the SingleChildScrollView with
+    // AlwaysScrollableScrollPhysics so this view is scrollable even when
+    // content briefly fits (e.g. while data is still loading).
+    return SingleChildScrollView(
       controller: _scrollController,
-      thumbVisibility: true,
-      child: SingleChildScrollView(
-        controller: _scrollController,
-        padding: EdgeInsets.all(adaptivePagePadding(context)),
-        child: Column(
+      physics: const AlwaysScrollableScrollPhysics(),
+      padding: EdgeInsets.all(adaptivePagePadding(context)),
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           // ── Today's status card ──────────────────────────────────────────
@@ -112,7 +117,6 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
             },
           ),
         ],
-        ),
       ),
     );
   }
@@ -129,21 +133,22 @@ class _TodayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
+    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       stream: service.streamTodayRecord(userId),
       builder: (context, snap) {
         if (snap.connectionState == ConnectionState.waiting) {
           return const _CardShimmer();
         }
 
-        final docs = snap.data?.docs ?? [];
+        final docs = snap.data ?? [];
+        final display = AttendanceService.pickTodayDisplayRecord(docs);
         final record =
-            docs.isNotEmpty ? AttendanceModel.fromFirestore(docs.first) : null;
+            display != null ? AttendanceModel.fromFirestore(display) : null;
 
         final now = DateTime.now();
         final dateStr = _fmtDate(now);
-        final status = record?.status ?? AttendanceStatus.absent;
-        final statusColor = _statusColor(status);
+        final statusLabel = _todayStatusLabel(record);
+        final statusColor = _statusColor(statusLabel);
 
         return Container(
           decoration: BoxDecoration(
@@ -176,7 +181,7 @@ class _TodayCard extends StatelessWidget {
                     ],
                   ),
                   const Spacer(),
-                  _StatusPill(status: status, color: statusColor),
+                  _StatusPill(status: statusLabel, color: statusColor),
                 ],
               ),
               const SizedBox(height: 20),
@@ -208,26 +213,48 @@ class _TodayCard extends StatelessWidget {
                 ],
               ),
 
-              // GPS (FSE only)
-              if (isFSE && record != null && record.hasLocation) ...[
+              if (isFSE && record != null) ...[
                 const SizedBox(height: 12),
-                Row(
-                  children: [
-                    const Icon(Icons.gps_fixed,
-                        size: 13, color: Colors.greenAccent),
-                    const SizedBox(width: 6),
-                    Text(
-                      '${record.latitude!.toStringAsFixed(4)}, '
-                      '${record.longitude!.toStringAsFixed(4)}',
-                      style: AppText.label.copyWith(color: Colors.white70),
-                    ),
-                  ],
-                ),
+                if (record.hasLocation)
+                  Row(
+                    children: [
+                      const Icon(Icons.gps_fixed,
+                          size: 13, color: Colors.greenAccent),
+                      const SizedBox(width: 6),
+                      Text(
+                        'In: ${record.latitude!.toStringAsFixed(4)}, '
+                        '${record.longitude!.toStringAsFixed(4)}',
+                        style:
+                            AppText.label.copyWith(color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                if (record.hasCheckOutLocation) ...[
+                  const SizedBox(height: 6),
+                  Row(
+                    children: [
+                      const Icon(Icons.gps_not_fixed,
+                          size: 13, color: Colors.greenAccent),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Out: ${record.checkOutLatitude!.toStringAsFixed(4)}, '
+                        '${record.checkOutLongitude!.toStringAsFixed(4)}',
+                        style:
+                            AppText.label.copyWith(color: Colors.white70),
+                      ),
+                    ],
+                  ),
+                ],
               ],
 
               // Action buttons
               const SizedBox(height: 20),
-              _TodayActions(record: record, service: service, isFSE: isFSE),
+              _TodayActions(
+                userId: userId,
+                record: record,
+                service: service,
+                isFSE: isFSE,
+              ),
             ],
           ),
         );
@@ -237,8 +264,13 @@ class _TodayCard extends StatelessWidget {
 }
 
 class _TodayActions extends StatefulWidget {
-  const _TodayActions(
-      {required this.record, required this.service, required this.isFSE});
+  const _TodayActions({
+    required this.userId,
+    required this.record,
+    required this.service,
+    required this.isFSE,
+  });
+  final String userId;
   final AttendanceModel? record;
   final AttendanceService service;
   final bool isFSE;
@@ -248,25 +280,134 @@ class _TodayActions extends StatefulWidget {
 }
 
 class _TodayActionsState extends State<_TodayActions> {
-  bool _loading = false;
+  static const Duration _shiftDuration = Duration(hours: 9);
+
+  bool _loadingCheckIn = false;
+  bool _loadingCheckOut = false;
+  bool _loadingLocation = false;
+
+  bool get _shiftExpired {
+    final r = widget.record;
+    if (r == null) return false;
+    return DateTime.now().difference(r.checkIn) >= _shiftDuration;
+  }
+
+  bool get _canCheckIn {
+    final r = widget.record;
+    if (r == null) return true;
+    if (r.isCheckedOut) return false;
+    if (r.status == AttendanceStatus.leave ||
+        r.status == AttendanceStatus.absent) {
+      return false;
+    }
+    return _shiftExpired || r.status != AttendanceStatus.onDuty;
+  }
+
+  bool get _canCheckOut {
+    final r = widget.record;
+    if (r == null) return false;
+    return r.status == AttendanceStatus.onDuty &&
+        !r.isCheckedOut &&
+        !_shiftExpired;
+  }
+
+  bool get _canTakeLocation {
+    if (!widget.isFSE) return false;
+    final r = widget.record;
+    if (r == null || !_canCheckOut) return false;
+    return !r.hasLocation;
+  }
+
+  Future<void> _checkIn() async {
+    if (!_canCheckIn || _loadingCheckIn) return;
+    setState(() => _loadingCheckIn = true);
+    try {
+      if (widget.isFSE) {
+        await widget.service.autoCheckInFSE(widget.userId);
+      } else {
+        await widget.service.autoCheckIn(userId: widget.userId);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.isFSE
+                ? 'Checked in. Location captured when available.'
+                : 'Checked in successfully.',
+          ),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Check-in failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _loadingCheckIn = false);
+    }
+  }
 
   Future<void> _checkOut() async {
-    setState(() => _loading = true);
+    if (!_canCheckOut || _loadingCheckOut) return;
+    setState(() => _loadingCheckOut = true);
     try {
-      await widget.service.checkOut(widget.record!.id);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: const Text('Checked out — have a great evening!'),
-            backgroundColor: AppColors.success,
-            behavior: SnackBarBehavior.floating,
-            shape:
-                RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
-          ),
+      final recordId = widget.record?.id;
+      if (widget.isFSE) {
+        await widget.service.checkOutFSE(
+          widget.userId,
+          recordId: recordId,
         );
+      } else if (recordId != null && recordId.isNotEmpty) {
+        await widget.service.checkOut(recordId);
+      } else {
+        await widget.service.checkOutToday(widget.userId);
       }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            widget.isFSE
+                ? 'Checked out. GPS recorded when available.'
+                : 'Checked out — have a great evening!',
+          ),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+          shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10)),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Check-out failed: $e')),
+      );
     } finally {
-      if (mounted) setState(() => _loading = false);
+      if (mounted) setState(() => _loadingCheckOut = false);
+    }
+  }
+
+  Future<void> _takeLocation() async {
+    if (!_canTakeLocation || _loadingLocation) return;
+    setState(() => _loadingLocation = true);
+    try {
+      await widget.service.captureLocationForToday(widget.userId);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Location captured successfully.'),
+          backgroundColor: AppColors.success,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Take location failed: $e')),
+      );
+    } finally {
+      if (mounted) setState(() => _loadingLocation = false);
     }
   }
 
@@ -274,31 +415,45 @@ class _TodayActionsState extends State<_TodayActions> {
   Widget build(BuildContext context) {
     final r = widget.record;
 
-    if (r == null) {
-      // No record yet — manual check-in (shouldn't usually happen
-      // since auto check-in fires on login, but keep as fallback)
-      return _WhiteButton(
-        label: 'Check In Now',
-        icon: Icons.login,
-        loading: _loading,
-        onTap: () async {
-          setState(() => _loading = true);
-          await widget.service.autoCheckIn(userId: '');
-          setState(() => _loading = false);
-        },
+    if (_canCheckIn) {
+      return Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          _WhiteButton(
+            label: 'Check In',
+            icon: Icons.login,
+            loading: _loadingCheckIn,
+            onTap: _checkIn,
+          ),
+        ],
       );
     }
 
-    if (r.status == AttendanceStatus.onDuty) {
-      return _WhiteButton(
-        label: 'Check Out',
-        icon: Icons.logout,
-        loading: _loading,
-        onTap: _checkOut,
+    if (_canCheckOut) {
+      return Wrap(
+        spacing: 10,
+        runSpacing: 10,
+        children: [
+          if (widget.isFSE)
+            _WhiteButton(
+              label: 'Take Location',
+              icon: Icons.my_location,
+              loading: _loadingLocation,
+              onTap: _takeLocation,
+              enabled: _canTakeLocation,
+            ),
+          _WhiteButton(
+            label: 'Check Out',
+            icon: Icons.logout,
+            loading: _loadingCheckOut,
+            onTap: _checkOut,
+          ),
+        ],
       );
     }
 
-    if (r.status == AttendanceStatus.present) {
+    if (r != null && r.status == AttendanceStatus.present) {
       return Container(
         padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
         decoration: BoxDecoration(
@@ -318,7 +473,9 @@ class _TodayActionsState extends State<_TodayActions> {
       );
     }
 
-    // Absent / Leave
+    if (r == null) return const SizedBox.shrink();
+
+    // Absent / Leave / other closed states
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       decoration: BoxDecoration(
@@ -336,24 +493,27 @@ class _TodayActionsState extends State<_TodayActions> {
 }
 
 class _WhiteButton extends StatelessWidget {
-  const _WhiteButton(
-      {required this.label,
-      required this.icon,
-      required this.loading,
-      required this.onTap});
+  const _WhiteButton({
+    required this.label,
+    required this.icon,
+    required this.loading,
+    required this.onTap,
+    this.enabled = true,
+  });
   final String label;
   final IconData icon;
   final bool loading;
   final VoidCallback onTap;
+  final bool enabled;
 
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
-      onTap: loading ? null : onTap,
+      onTap: loading || !enabled ? null : onTap,
       child: Container(
         padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: enabled ? Colors.white : Colors.white.withValues(alpha: 0.45),
           borderRadius: BorderRadius.circular(10),
           boxShadow: [
             BoxShadow(
@@ -462,11 +622,11 @@ class _MonthCalendar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
+    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       stream: service.streamMonth(userId, month),
       builder: (context, snap) {
         final records =
-            (snap.data?.docs ?? []).map(AttendanceModel.fromFirestore).toList();
+            (snap.data ?? []).map(AttendanceModel.fromFirestore).toList();
 
         // Map day → status
         final byDay = <int, String>{};
@@ -639,11 +799,11 @@ class _MonthlySummary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
+    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       stream: service.streamMonth(userId, month),
       builder: (context, snap) {
         final records =
-            (snap.data?.docs ?? []).map(AttendanceModel.fromFirestore).toList();
+            (snap.data ?? []).map(AttendanceModel.fromFirestore).toList();
 
         final onDuty =
             records.where((r) => r.status == AttendanceStatus.onDuty).length;
@@ -922,8 +1082,23 @@ class _CardShimmer extends StatelessWidget {
   }
 }
 
+String _todayStatusLabel(AttendanceModel? record) {
+  if (record == null) return 'Not Checked In';
+  if (record.isCheckedOut) return AttendanceStatus.present;
+  final expired =
+      DateTime.now().difference(record.checkIn) >= const Duration(hours: 9);
+  if (expired && record.status == AttendanceStatus.onDuty) {
+    return 'Shift Ended';
+  }
+  return record.status;
+}
+
 Color _statusColor(String status) {
   switch (status) {
+    case 'Not Checked In':
+      return AppColors.textHint;
+    case 'Shift Ended':
+      return const Color(0xFF6B7280);
     case AttendanceStatus.onDuty:
       return const Color(0xFF1565C0); // blue
     case AttendanceStatus.present:

@@ -7,7 +7,7 @@ class OfficeTimingScreen extends StatelessWidget {
   const OfficeTimingScreen({super.key});
 
   static const _departments = <_DeptItem>[
-    _DeptItem(key: 'mag', label: 'MA&G'),
+    _DeptItem(key: 'mag', label: 'Market Analysis & Growth'),
     _DeptItem(key: 'sales', label: 'Sales'),
     _DeptItem(key: 'fse', label: 'FSE'),
     _DeptItem(key: 'qc', label: 'QC'),

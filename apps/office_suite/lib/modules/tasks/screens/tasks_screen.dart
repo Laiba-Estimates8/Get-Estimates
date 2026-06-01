@@ -169,7 +169,7 @@ class _TasksScreenState extends State<TasksScreen>
         if (!_isFSE)
           Container(
             color: AppColors.surface,
-            padding: const EdgeInsets.fromLTRB(16, 0, 16, 10),
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
             child: LayoutBuilder(
               builder: (context, c) {
                 final types = ['All', ...TaskType.all];

@@ -19,6 +19,7 @@ import 'package:office_suite/screens/cx_dashboard.dart';
 import 'package:office_suite/screens/hr_dashboard.dart';
 import 'package:office_suite/screens/finance_dashboard.dart';
 import 'package:office_suite/services/attendance_service.dart';
+import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/widgets/app_logo.dart';
 
 void main() async {
@@ -352,7 +353,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
   void _triggerCheckIn(String uid, String role) {
     if (_checkedIn.contains(uid)) return;
-    final isFSE = role.trim().toLowerCase() == 'fse';
+    final isFSE = isFseRoleKey(role);
     if (isFSE) {
       // FSE must check in manually from UI with explicit location flow.
       return;

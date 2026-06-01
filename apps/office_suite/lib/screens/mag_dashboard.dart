@@ -1,6 +1,10 @@
+import 'dart:ui';
+
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:latlong2/latlong.dart';
+import 'package:office_suite/constants/lahore_map_zones.dart';
 import 'package:office_suite/widgets/role_dashboard_with_modules.dart';
 import 'package:office_suite/services/leads_service.dart';
 import 'package:office_suite/models/lead_model.dart';
@@ -12,7 +16,7 @@ class MAGDashboard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return RoleDashboardWithModules(
-      title: 'Marketing, Analytics & Growth',
+      title: 'Market Analysis & Growth',
       icon: Icons.insights,
       subtitle: 'Lead generation and market scaling',
       role: 'MAG',
@@ -36,7 +40,14 @@ class _MAGHomeView extends StatefulWidget {
 
 class _MAGHomeViewState extends State<_MAGHomeView> {
   final LeadsService _leadsService = LeadsService();
-  final Set<Polygon> _zonePolygons = _buildLahoreZonePolygons();
+  final MapController _mapController = MapController();
+  final List<Polygon> _zonePolygons = _buildLahoreZonePolygons();
+
+  @override
+  void dispose() {
+    _mapController.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -53,17 +64,35 @@ class _MAGHomeViewState extends State<_MAGHomeView> {
         final assigned = leads.where((l) => l.status == 'Assigned').length;
         final approved = leads.where((l) => l.status == 'Approved').length;
 
-        final markers = <Marker>{};
+        final markers = <Marker>[];
         for (final l in leads) {
           if (l.hasLocation) {
-            markers.add(Marker(
-              markerId: MarkerId(l.id),
-              position: LatLng(l.latitude!, l.longitude!),
-              infoWindow: InfoWindow(
-                  title: l.customerName.isNotEmpty ? l.customerName : l.address,
-                  snippet: '${l.status} • ${l.phone}'),
-              icon: BitmapDescriptor.defaultMarkerWithHue(_markerHue(l.status)),
-            ));
+            final title =
+                l.customerName.isNotEmpty ? l.customerName : l.address;
+            markers.add(
+              Marker(
+                point: LatLng(l.latitude!, l.longitude!),
+                width: 22,
+                height: 22,
+                child: Tooltip(
+                  message: '$title\n${l.status} • ${l.phone}',
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: _markerColor(l.status),
+                      shape: BoxShape.circle,
+                      border: Border.all(color: Colors.white, width: 1.5),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Colors.black26,
+                          blurRadius: 2,
+                          offset: Offset(0, 1),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            );
           }
         }
 
@@ -128,15 +157,40 @@ class _MAGHomeViewState extends State<_MAGHomeView> {
                         height: 300,
                         child: ClipRRect(
                           borderRadius: BorderRadius.circular(8),
-                          child: GoogleMap(
-                            initialCameraPosition: const CameraPosition(
-                              target: LatLng(31.5204, 74.3487),
-                              zoom: 10.8,
-                            ),
-                            markers: markers,
-                            polygons: _zonePolygons,
-                            mapToolbarEnabled: false,
-                            zoomControlsEnabled: false,
+                          child: Stack(
+                            children: [
+                              FlutterMap(
+                                mapController: _mapController,
+                                options: const MapOptions(
+                                  initialCenter: LatLng(31.5204, 74.3487),
+                                  initialZoom: 10.8,
+                                  minZoom: 8,
+                                  maxZoom: 18,
+                                  interactionOptions: InteractionOptions(
+                                    flags: InteractiveFlag.all &
+                                        ~InteractiveFlag.rotate,
+                                  ),
+                                ),
+                                children: [
+                                  TileLayer(
+                                    urlTemplate:
+                                        'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png',
+                                    subdomains: const ['a', 'b', 'c', 'd'],
+                                    userAgentPackageName:
+                                        'com.getestimates.office_suite',
+                                  ),
+                                  PolygonLayer(polygons: _zonePolygons),
+                                  MarkerLayer(markers: markers),
+                                ],
+                              ),
+                              Positioned(
+                                right: 8,
+                                bottom: 8,
+                                child: _LeadMapZoomControls(
+                                  controller: _mapController,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -247,41 +301,39 @@ class _MAGHomeViewState extends State<_MAGHomeView> {
     );
   }
 
-  double _markerHue(String status) {
+  Color _markerColor(String status) {
     switch (status) {
       case 'Assigned':
-        return BitmapDescriptor.hueBlue;
+        return Colors.blue;
       case 'Interested':
-        return BitmapDescriptor.hueYellow;
+        return Colors.amber;
       case 'Vetting':
-        return BitmapDescriptor.hueViolet;
+        return Colors.purple;
       case 'BidSent':
-        return BitmapDescriptor.hueCyan;
+        return Colors.teal;
       case 'Approved':
-        return BitmapDescriptor.hueGreen;
+        return Colors.green;
       case 'Rejected':
-        return BitmapDescriptor.hueRed;
+        return Colors.red;
       default:
-        return BitmapDescriptor.hueRose;
+        return Colors.grey;
     }
   }
 
-  static Set<Polygon> _buildLahoreZonePolygons() {
-    final zones = _lahoreZones;
-    return zones.map((z) {
+  static List<Polygon> _buildLahoreZonePolygons() {
+    return kLahoreMapZones.map((z) {
       return Polygon(
-        polygonId: PolygonId(z.id),
-        points: z.points,
-        fillColor: z.color.withValues(alpha: 0.12),
-        strokeColor: z.color.withValues(alpha: 0.8),
-        strokeWidth: 2,
+        points: z.outline,
+        color: z.color.withValues(alpha: 0.06),
+        borderColor: z.color,
+        borderStrokeWidth: 2.5,
       );
-    }).toSet();
+    }).toList();
   }
 
-  Map<_LahoreZone, _ZoneStats> _computeZoneStats(List<LeadModel> leads) {
-    final map = <_LahoreZone, _ZoneStats>{
-      for (final z in _lahoreZones) z: _ZoneStats(),
+  Map<LahoreMapZone, _ZoneStats> _computeZoneStats(List<LeadModel> leads) {
+    final map = <LahoreMapZone, _ZoneStats>{
+      for (final z in kLahoreMapZones) z: _ZoneStats(),
     };
     for (final lead in leads) {
       if (!lead.hasLocation) continue;
@@ -307,14 +359,10 @@ class _MAGHomeViewState extends State<_MAGHomeView> {
     return map;
   }
 
-  _LahoreZone? _zoneFor(double lat, double lng) {
-    for (final z in _lahoreZones) {
-      if (lat >= z.minLat &&
-          lat <= z.maxLat &&
-          lng >= z.minLng &&
-          lng <= z.maxLng) {
-        return z;
-      }
+  LahoreMapZone? _zoneFor(double lat, double lng) {
+    final point = LatLng(lat, lng);
+    for (final z in kLahoreMapZones) {
+      if (pointInLahoreZone(point, z.outline)) return z;
     }
     return null;
   }
@@ -450,28 +498,6 @@ class _MAGHomeViewState extends State<_MAGHomeView> {
   }
 }
 
-class _LahoreZone {
-  const _LahoreZone({
-    required this.id,
-    required this.name,
-    required this.color,
-    required this.points,
-    required this.minLat,
-    required this.maxLat,
-    required this.minLng,
-    required this.maxLng,
-  });
-
-  final String id;
-  final String name;
-  final Color color;
-  final List<LatLng> points;
-  final double minLat;
-  final double maxLat;
-  final double minLng;
-  final double maxLng;
-}
-
 class _ZoneStats {
   int total = 0;
   int newLeads = 0;
@@ -479,99 +505,6 @@ class _ZoneStats {
   int vetting = 0;
   int approved = 0;
 }
-
-const List<_LahoreZone> _lahoreZones = [
-  _LahoreZone(
-    id: 'gulberg',
-    name: 'Zone 1: Gulberg/Liberty',
-    color: Color(0xFF1E88E5),
-    points: [
-      LatLng(31.530, 74.338),
-      LatLng(31.530, 74.355),
-      LatLng(31.510, 74.355),
-      LatLng(31.510, 74.338),
-    ],
-    minLat: 31.510,
-    maxLat: 31.530,
-    minLng: 74.338,
-    maxLng: 74.355,
-  ),
-  _LahoreZone(
-    id: 'dha',
-    name: 'Zone 2: DHA/Cantt',
-    color: Color(0xFF43A047),
-    points: [
-      LatLng(31.500, 74.355),
-      LatLng(31.500, 74.392),
-      LatLng(31.460, 74.392),
-      LatLng(31.460, 74.355),
-    ],
-    minLat: 31.460,
-    maxLat: 31.500,
-    minLng: 74.355,
-    maxLng: 74.392,
-  ),
-  _LahoreZone(
-    id: 'johar',
-    name: 'Zone 3: Johar/Iqbal',
-    color: Color(0xFFF9A825),
-    points: [
-      LatLng(31.490, 74.250),
-      LatLng(31.490, 74.300),
-      LatLng(31.450, 74.300),
-      LatLng(31.450, 74.250),
-    ],
-    minLat: 31.450,
-    maxLat: 31.490,
-    minLng: 74.250,
-    maxLng: 74.300,
-  ),
-  _LahoreZone(
-    id: 'model',
-    name: 'Zone 4: Model/Garden',
-    color: Color(0xFF8E24AA),
-    points: [
-      LatLng(31.512, 74.300),
-      LatLng(31.512, 74.330),
-      LatLng(31.488, 74.330),
-      LatLng(31.488, 74.300),
-    ],
-    minLat: 31.488,
-    maxLat: 31.512,
-    minLng: 74.300,
-    maxLng: 74.330,
-  ),
-  _LahoreZone(
-    id: 'bahria',
-    name: 'Zone 5: Bahria/Ring',
-    color: Color(0xFF00897B),
-    points: [
-      LatLng(31.382, 74.160),
-      LatLng(31.382, 74.220),
-      LatLng(31.340, 74.220),
-      LatLng(31.340, 74.160),
-    ],
-    minLat: 31.340,
-    maxLat: 31.382,
-    minLng: 74.160,
-    maxLng: 74.220,
-  ),
-  _LahoreZone(
-    id: 'old',
-    name: 'Zone 6: Old Lahore',
-    color: Color(0xFFE53935),
-    points: [
-      LatLng(31.570, 74.310),
-      LatLng(31.570, 74.350),
-      LatLng(31.540, 74.350),
-      LatLng(31.540, 74.310),
-    ],
-    minLat: 31.540,
-    maxLat: 31.570,
-    minLng: 74.310,
-    maxLng: 74.350,
-  ),
-];
 
 class _LeadRow extends StatelessWidget {
   const _LeadRow({required this.lead});
@@ -669,6 +602,108 @@ class _MapLegendDot extends StatelessWidget {
         const SizedBox(width: 4),
         Text(label, style: const TextStyle(fontSize: 11)),
       ],
+    );
+  }
+}
+
+/// Compact frosted-glass zoom controls pinned to the map's bottom-right.
+class _LeadMapZoomControls extends StatelessWidget {
+  const _LeadMapZoomControls({required this.controller});
+
+  final MapController controller;
+
+  static const double _minZoom = 8;
+  static const double _maxZoom = 18;
+
+  void _zoomBy(double delta) {
+    final camera = controller.camera;
+    final next = (camera.zoom + delta).clamp(_minZoom, _maxZoom);
+    controller.move(camera.center, next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(8),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: Colors.white.withValues(alpha: 0.42),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: Colors.white.withValues(alpha: 0.65)),
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: 0.08),
+                blurRadius: 6,
+                offset: const Offset(0, 2),
+              ),
+            ],
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              _FrostGlassMapButton(
+                label: '+',
+                tooltip: 'Zoom in',
+                onPressed: () => _zoomBy(1),
+              ),
+              Divider(
+                height: 1,
+                thickness: 1,
+                color: Colors.white.withValues(alpha: 0.55),
+              ),
+              _FrostGlassMapButton(
+                label: '−',
+                tooltip: 'Zoom out',
+                onPressed: () => _zoomBy(-1),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _FrostGlassMapButton extends StatelessWidget {
+  const _FrostGlassMapButton({
+    required this.label,
+    required this.tooltip,
+    required this.onPressed,
+  });
+
+  final String label;
+  final String tooltip;
+  final VoidCallback onPressed;
+
+  static const double _size = 32;
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onPressed,
+          child: SizedBox(
+            width: _size,
+            height: _size,
+            child: Center(
+              child: Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 20,
+                  height: 1,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF3C2A11),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }

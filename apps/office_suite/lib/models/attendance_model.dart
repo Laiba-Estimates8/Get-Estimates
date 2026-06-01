@@ -17,6 +17,8 @@ class AttendanceModel {
   final DateTime? checkOut;
   final double? latitude;
   final double? longitude;
+  final double? checkOutLatitude;
+  final double? checkOutLongitude;
   final String status;
 
   const AttendanceModel({
@@ -26,6 +28,8 @@ class AttendanceModel {
     this.checkOut,
     this.latitude,
     this.longitude,
+    this.checkOutLatitude,
+    this.checkOutLongitude,
     required this.status,
   });
 
@@ -35,6 +39,9 @@ class AttendanceModel {
   bool get isCheckedOut => checkOut != null;
 
   bool get hasLocation => latitude != null && longitude != null;
+
+  bool get hasCheckOutLocation =>
+      checkOutLatitude != null && checkOutLongitude != null;
 
   /// Worked duration — null if not checked out yet.
   Duration? get workDuration => checkOut?.difference(checkIn);
@@ -56,6 +63,8 @@ class AttendanceModel {
       checkOut: (d['checkOut'] as Timestamp?)?.toDate(),
       latitude: (d['latitude'] as num?)?.toDouble(),
       longitude: (d['longitude'] as num?)?.toDouble(),
+      checkOutLatitude: (d['checkOutLatitude'] as num?)?.toDouble(),
+      checkOutLongitude: (d['checkOutLongitude'] as num?)?.toDouble(),
       status: d['status'] as String? ?? AttendanceStatus.onDuty,
     );
   }
@@ -66,6 +75,8 @@ class AttendanceModel {
         'checkOut': checkOut != null ? Timestamp.fromDate(checkOut!) : null,
         'latitude': latitude,
         'longitude': longitude,
+        'checkOutLatitude': checkOutLatitude,
+        'checkOutLongitude': checkOutLongitude,
         'status': status,
       };
 }

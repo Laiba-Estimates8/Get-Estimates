@@ -26,7 +26,7 @@ class OperationsManagerDashboard extends StatelessWidget {
       subtitle: 'Full operational monitoring across all departments',
       role: 'OperationsManager',
       capabilities: const [
-        'Full operational monitoring across MA&G, Sales, QC, CX, and HR.',
+        'Full operational monitoring across Market Analysis & Growth, Sales, QC, CX, and HR.',
         'Identifies bottlenecks in the pipeline.',
         'Ensures field teams operate efficiently.',
       ],
@@ -139,10 +139,11 @@ class _OpsHomeView extends StatelessWidget {
           FadeSlideIn(
             delay: const Duration(milliseconds: 160),
             child: _LiveDeptCard(
-              dept: 'MA&G — Lead Generation',
+              dept: 'Market Analysis & Growth — Lead Generation',
               icon: Icons.insights,
               color: const Color(0xFF0369A1),
               stream: LeadsService().getLeadsStream(),
+              toDocs: _docsFromQuerySnapshot,
               buildDetail: (docs) {
                 final total = docs.length;
                 final newL = docs
@@ -176,6 +177,7 @@ class _OpsHomeView extends StatelessWidget {
               icon: Icons.engineering,
               color: const Color(0xFF92400E),
               stream: TasksService().getTasksStream(),
+              toDocs: _docsFromQuerySnapshot,
               buildDetail: (docs) {
                 final total = docs.length;
                 final pending = docs
@@ -212,6 +214,7 @@ class _OpsHomeView extends StatelessWidget {
               icon: Icons.precision_manufacturing_outlined,
               color: const Color(0xFF7C3AED),
               stream: VendorsService().getVendorsStream(),
+              toDocs: _docsFromQuerySnapshot,
               buildDetail: (docs) {
                 final total = docs.length;
                 final approved = docs
@@ -245,6 +248,7 @@ class _OpsHomeView extends StatelessWidget {
               icon: Icons.fact_check,
               color: const Color(0xFFC2410C),
               stream: VettingRequestsService().getVettingRequestsStream(),
+              toDocs: _docsFromQuerySnapshot,
               buildDetail: (docs) {
                 final total = docs.length;
                 final pending = docs
@@ -281,6 +285,7 @@ class _OpsHomeView extends StatelessWidget {
               icon: Icons.support_agent,
               color: const Color(0xFFBE185D),
               stream: TicketsService().getTicketsStream(),
+              toDocs: _docsFromQuerySnapshot,
               buildDetail: (docs) {
                 String sk(dynamic d) => TicketModel.normalizeStatusKey(
                     (d.data() as Map)['status']);
@@ -325,6 +330,7 @@ class _OpsHomeView extends StatelessWidget {
               icon: Icons.badge,
               color: const Color(0xFF0F766E),
               stream: AttendanceService().streamAllToday(),
+              toDocs: _docsFromAttendanceList,
               buildDetail: (docs) {
                 final total = docs.length;
                 final onDuty = docs
@@ -392,6 +398,18 @@ class _LiveStatCard extends StatelessWidget {
   }
 }
 
+List<QueryDocumentSnapshot<Map<String, dynamic>>> _docsFromQuerySnapshot(
+  dynamic data,
+) {
+  final snap = data as QuerySnapshot;
+  return snap.docs.cast<QueryDocumentSnapshot<Map<String, dynamic>>>();
+}
+
+List<QueryDocumentSnapshot<Map<String, dynamic>>> _docsFromAttendanceList(
+  dynamic data,
+) =>
+    data as List<QueryDocumentSnapshot<Map<String, dynamic>>>;
+
 // ── Live department status card ───────────────────────────────────────────────
 
 class _LiveDeptCard extends StatelessWidget {
@@ -400,6 +418,7 @@ class _LiveDeptCard extends StatelessWidget {
     required this.icon,
     required this.color,
     required this.stream,
+    required this.toDocs,
     required this.buildDetail,
     required this.buildStatus,
     required this.buildStatusColor,
@@ -407,17 +426,23 @@ class _LiveDeptCard extends StatelessWidget {
   final String dept;
   final IconData icon;
   final Color color;
-  final Stream<QuerySnapshot> stream;
-  final String Function(List<QueryDocumentSnapshot>) buildDetail;
-  final String Function(List<QueryDocumentSnapshot>) buildStatus;
-  final Color Function(List<QueryDocumentSnapshot>) buildStatusColor;
+  final Stream<dynamic> stream;
+  final List<QueryDocumentSnapshot<Map<String, dynamic>>> Function(dynamic)
+      toDocs;
+  final String Function(List<QueryDocumentSnapshot<Map<String, dynamic>>>)
+      buildDetail;
+  final String Function(List<QueryDocumentSnapshot<Map<String, dynamic>>>)
+      buildStatus;
+  final Color Function(List<QueryDocumentSnapshot<Map<String, dynamic>>>)
+      buildStatusColor;
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
+    return StreamBuilder<dynamic>(
       stream: stream,
       builder: (context, snap) {
-        final docs = snap.data?.docs ?? [];
+        final docs =
+            snap.hasData ? toDocs(snap.data) : <QueryDocumentSnapshot<Map<String, dynamic>>>[];
         final detail = buildDetail(docs);
         final statusLabel = buildStatus(docs);
         final statusColor = buildStatusColor(docs);

@@ -672,7 +672,7 @@ class _FseWorkGate extends StatelessWidget {
   final Widget child;
   static const Duration _shiftDuration = Duration(hours: 9);
 
-  bool get _isFse => role.trim().toLowerCase() == 'fse';
+  bool get _isFse => isFseRoleKey(role);
 
   @override
   Widget build(BuildContext context) {
@@ -681,35 +681,16 @@ class _FseWorkGate extends StatelessWidget {
     final uid = AuthService().currentUser?.uid;
     if (uid == null || uid.trim().isEmpty) return child;
 
-    final now = DateTime.now();
-    final dayStart = DateTime(now.year, now.month, now.day);
-    final dayEnd = DateTime(now.year, now.month, now.day, 23, 59, 59);
-
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('attendance')
-          .where('userId', isEqualTo: uid)
-          .where('checkIn',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(dayStart))
-          .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(dayEnd))
-          .snapshots(),
+    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+      stream: AttendanceService().streamTodayRecord(uid),
       builder: (context, snap) {
         var unlocked = false;
         var hasActiveShift = false;
         var hasLocation = false;
-        if (snap.hasData && snap.data!.docs.isNotEmpty) {
-          final docs = [...snap.data!.docs];
-          docs.sort((a, b) {
-            final aDt =
-                ((a.data() as Map<String, dynamic>)['checkIn'] as Timestamp?)
-                    ?.toDate();
-            final bDt =
-                ((b.data() as Map<String, dynamic>)['checkIn'] as Timestamp?)
-                    ?.toDate();
-            if (aDt == null || bDt == null) return 0;
-            return bDt.compareTo(aDt);
-          });
-          final data = docs.first.data() as Map<String, dynamic>;
+        final docs = snap.data ?? [];
+        final active = AttendanceService.pickTodayDisplayRecord(docs);
+        if (active != null) {
+          final data = active.data();
           final checkIn = (data['checkIn'] as Timestamp?)?.toDate();
           final shiftExpired = checkIn != null &&
               DateTime.now().difference(checkIn) >= _shiftDuration;
@@ -2078,11 +2059,6 @@ class _DailyStatusBanner extends StatelessWidget {
   const _DailyStatusBanner({required this.role});
   final String role;
 
-  bool get _isFse {
-    final r = role.toLowerCase();
-    return r == 'fse';
-  }
-
   @override
   Widget build(BuildContext context) {
     final uid = AuthService().currentUser?.uid;
@@ -2092,9 +2068,11 @@ class _DailyStatusBanner extends StatelessWidget {
       stream:
           FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
       builder: (context, userSnap) {
+        final isFse =
+            isFseRoleKey(role) || userDocHasFseRole(userSnap.data?.data());
         return _BannerContent(
           uid: uid,
-          isFse: _isFse,
+          isFse: isFse,
         );
       },
     );
@@ -2112,18 +2090,8 @@ class _BannerContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final today = DateTime.now();
-    final dayStart = DateTime(today.year, today.month, today.day);
-    final dayEnd = DateTime(today.year, today.month, today.day, 23, 59, 59);
-
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('attendance')
-          .where('userId', isEqualTo: uid)
-          .where('checkIn',
-              isGreaterThanOrEqualTo: Timestamp.fromDate(dayStart))
-          .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(dayEnd))
-          .snapshots(),
+    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+      stream: AttendanceService().streamTodayRecord(uid),
       builder: (context, attSnap) {
         // Attendance
         DateTime? checkIn;
@@ -2132,22 +2100,14 @@ class _BannerContent extends StatelessWidget {
         String attStatus = 'Not Checked In';
         double? latitude;
         double? longitude;
+        double? checkOutLatitude;
+        double? checkOutLongitude;
 
-        if (attSnap.hasData && attSnap.data!.docs.isNotEmpty) {
-          final docs = [...attSnap.data!.docs];
-          docs.sort((a, b) {
-            final aDt =
-                ((a.data() as Map<String, dynamic>)['checkIn'] as Timestamp?)
-                    ?.toDate();
-            final bDt =
-                ((b.data() as Map<String, dynamic>)['checkIn'] as Timestamp?)
-                    ?.toDate();
-            if (aDt == null || bDt == null) return 0;
-            return bDt.compareTo(aDt);
-          });
-          final firstDoc = docs.first;
-          final doc = firstDoc.data() as Map<String, dynamic>;
-          attendanceDocId = firstDoc.id;
+        final docs = attSnap.data ?? [];
+        final displayDoc = AttendanceService.pickTodayDisplayRecord(docs);
+        if (displayDoc != null) {
+          final doc = displayDoc.data();
+          attendanceDocId = displayDoc.id;
           final cin = doc['checkIn'] as Timestamp?;
           final cout = doc['checkOut'] as Timestamp?;
           if (cin != null) checkIn = cin.toDate();
@@ -2155,6 +2115,8 @@ class _BannerContent extends StatelessWidget {
           attStatus = doc['status'] as String? ?? 'OnDuty';
           latitude = (doc['latitude'] as num?)?.toDouble();
           longitude = (doc['longitude'] as num?)?.toDouble();
+          checkOutLatitude = (doc['checkOutLatitude'] as num?)?.toDouble();
+          checkOutLongitude = (doc['checkOutLongitude'] as num?)?.toDouble();
 
           // Reset attendance panel after 9 hours to show a fresh check-in state.
           final shiftExpired = checkIn != null &&
@@ -2166,6 +2128,8 @@ class _BannerContent extends StatelessWidget {
             attStatus = 'Not Checked In';
             latitude = null;
             longitude = null;
+            checkOutLatitude = null;
+            checkOutLongitude = null;
           }
         }
 
@@ -2187,6 +2151,8 @@ class _BannerContent extends StatelessWidget {
               isFse: isFse,
               latitude: latitude,
               longitude: longitude,
+              checkOutLatitude: checkOutLatitude,
+              checkOutLongitude: checkOutLongitude,
             );
           }),
         );
@@ -2206,6 +2172,8 @@ class _AttendancePanel extends StatelessWidget {
     required this.isFse,
     this.latitude,
     this.longitude,
+    this.checkOutLatitude,
+    this.checkOutLongitude,
   });
   final DateTime? checkIn;
   final DateTime? checkOut;
@@ -2216,6 +2184,8 @@ class _AttendancePanel extends StatelessWidget {
   final bool isFse;
   final double? latitude;
   final double? longitude;
+  final double? checkOutLatitude;
+  final double? checkOutLongitude;
 
   static String _fmt(DateTime dt) =>
       '${dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour)}'
@@ -2231,8 +2201,13 @@ class _AttendancePanel extends StatelessWidget {
     final shiftExpired =
         checkIn != null && now.difference(checkIn!) >= _shiftDuration;
     final hasLocation = latitude != null && longitude != null;
+    final hasCheckOutLocation =
+        checkOutLatitude != null && checkOutLongitude != null;
     final locationText = hasLocation
         ? '${latitude!.toStringAsFixed(5)}, ${longitude!.toStringAsFixed(5)}'
+        : 'Location unavailable';
+    final checkOutLocationText = hasCheckOutLocation
+        ? '${checkOutLatitude!.toStringAsFixed(5)}, ${checkOutLongitude!.toStringAsFixed(5)}'
         : 'Location unavailable';
     Widget infoItem({
       required IconData icon,
@@ -2305,15 +2280,25 @@ class _AttendancePanel extends StatelessWidget {
               checkOut != null ? AppColors.textPrimary : AppColors.textHint,
           valueWeight: checkOut != null ? FontWeight.w700 : FontWeight.w500,
         ),
-        if (isFse)
+        if (isFse) ...[
           infoItem(
             icon: Icons.location_on_outlined,
-            label: 'Login Location',
+            label: 'Check-In Location',
             value: locationText,
             valueColor:
                 hasLocation ? AppColors.textPrimary : AppColors.textHint,
             valueWeight: FontWeight.w500,
           ),
+          infoItem(
+            icon: Icons.location_off_outlined,
+            label: 'Check-Out Location',
+            value: checkOutLocationText,
+            valueColor: hasCheckOutLocation
+                ? AppColors.textPrimary
+                : AppColors.textHint,
+            valueWeight: FontWeight.w500,
+          ),
+        ],
       ];
 
       return Column(
@@ -2379,10 +2364,22 @@ class _AttendancePanel extends StatelessWidget {
           Expanded(
             child: infoItem(
               icon: Icons.location_on_outlined,
-              label: 'Login Location',
+              label: 'Check-In Location',
               value: locationText,
               valueColor:
                   hasLocation ? AppColors.textPrimary : AppColors.textHint,
+              valueWeight: FontWeight.w500,
+            ),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: infoItem(
+              icon: Icons.location_off_outlined,
+              label: 'Check-Out Location',
+              value: checkOutLocationText,
+              valueColor: hasCheckOutLocation
+                  ? AppColors.textPrimary
+                  : AppColors.textHint,
               valueWeight: FontWeight.w500,
             ),
           ),
@@ -2458,16 +2455,26 @@ class _AttendanceActionButtonsState extends State<_AttendanceActionButtons> {
     }
     setState(() => _loadingCheckOut = true);
     try {
-      if (widget.attendanceDocId != null &&
+      if (widget.isFse) {
+        await _attendanceService.checkOutFSE(
+          widget.uid,
+          recordId: widget.attendanceDocId,
+        );
+      } else if (widget.attendanceDocId != null &&
           widget.attendanceDocId!.trim().isNotEmpty) {
         await _attendanceService.checkOut(widget.attendanceDocId!);
       } else {
-        // Fallback when stream hasn't resolved a doc id yet.
         await _attendanceService.checkOutToday(widget.uid);
       }
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Checked out successfully.')),
+        SnackBar(
+          content: Text(
+            widget.isFse
+                ? 'Checked out. GPS recorded when available.'
+                : 'Checked out successfully.',
+          ),
+        ),
       );
     } catch (e) {
       if (!mounted) return;

@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:office_suite/models/chat_models.dart';
 import 'package:office_suite/services/auth_service.dart';
 import 'package:office_suite/services/messaging_service.dart';
+import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/modules/messaging/widgets/chat_ui.dart';
@@ -22,14 +23,10 @@ class _MessagingScreenState extends State<MessagingScreen>
   final _messaging = MessagingService();
   final _auth = AuthService();
   final _searchCtrl = TextEditingController();
-  final _employeeIdCtrl = TextEditingController();
   final _messageCtrl = TextEditingController();
 
   ChatThreadModel? _selectedThread;
   bool _sending = false;
-  bool _creating = false;
-  Map<String, dynamic>? _targetUser;
-  String? _lookupError;
   String _search = '';
 
   late TabController _tabCtrl;
@@ -50,68 +47,14 @@ class _MessagingScreenState extends State<MessagingScreen>
   void dispose() {
     _tabCtrl.dispose();
     _searchCtrl.dispose();
-    _employeeIdCtrl.dispose();
     _messageCtrl.dispose();
     super.dispose();
   }
 
-  // ── Employee lookup ──────────────────────────────────────────────────────
-
-  Future<void> _lookupEmployee() async {
-    setState(() {
-      _lookupError = null;
-      _targetUser = null;
-    });
-    final data =
-        await _messaging.lookupUserByEmployeeId(_employeeIdCtrl.text.trim());
-    if (!mounted) return;
-    if (data == null) {
-      setState(() => _lookupError = 'Employee not found');
-      return;
-    }
-    if ((data['uid'] as String?) == _myUid) {
-      setState(() => _lookupError = 'You cannot message yourself');
-      return;
-    }
-    if (!_messaging.canMessageRole((data['role'] ?? '').toString())) {
-      setState(() => _lookupError = 'Messaging to this role is not allowed.');
-      return;
-    }
-    setState(() => _targetUser = data);
-  }
-
-  Future<void> _startOrOpenThread() async {
-    final target = _targetUser;
-    if (target == null || _creating) return;
-    setState(() => _creating = true);
-    try {
-      final threadId = await _messaging.getOrCreateEmployeeThread(
-        currentUserId: _myUid,
-        currentUserRole: widget.role,
-        peerUserId: (target['uid'] ?? '').toString(),
-        peerRole: (target['role'] ?? '').toString(),
-      );
-      final snap = await FirebaseFirestore.instance
-          .collection('chat_threads')
-          .doc(threadId)
-          .get();
-      if (!mounted) return;
-      setState(() {
-        _selectedThread = ChatThreadModel.fromFirestore(snap);
-        _messageCtrl.clear();
-        _employeeIdCtrl.clear();
-        _targetUser = null;
-        _lookupError = null;
-      });
-      await _messaging.markEmployeeThreadRead(
-          threadId: threadId, userId: _myUid);
-      if (mounted) Navigator.pop(context);
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
-    } finally {
-      if (mounted) setState(() => _creating = false);
-    }
+  Future<void> _openThread(ChatThreadModel thread) async {
+    setState(() => _selectedThread = thread);
+    await _messaging.markEmployeeThreadRead(
+        threadId: thread.id, userId: _myUid);
   }
 
   // ── Send ─────────────────────────────────────────────────────────────────
@@ -341,11 +284,7 @@ class _MessagingScreenState extends State<MessagingScreen>
     );
   }
 
-  Future<void> _selectThread(ChatThreadModel thread) async {
-    setState(() => _selectedThread = thread);
-    await _messaging.markEmployeeThreadRead(
-        threadId: thread.id, userId: _myUid);
-  }
+  Future<void> _selectThread(ChatThreadModel thread) => _openThread(thread);
 
   // ── Chat panel ────────────────────────────────────────────────────────────
 
@@ -443,13 +382,13 @@ class _MessagingScreenState extends State<MessagingScreen>
   void _showNewChatDialog(BuildContext context) {
     showDialog<void>(
       context: context,
-      builder: (_) => _NewChatDialog(
-        employeeIdCtrl: _employeeIdCtrl,
-        targetUser: _targetUser,
-        lookupError: _lookupError,
-        creating: _creating,
-        onLookup: _lookupEmployee,
-        onStart: _startOrOpenThread,
+      builder: (dialogContext) => _NewChatDialog(
+        messaging: _messaging,
+        myUid: _myUid,
+        currentUserRole: widget.role,
+        onThreadStarted: (thread) async {
+          await _openThread(thread);
+        },
       ),
     );
   }
@@ -552,22 +491,84 @@ class _EmptyConversation extends StatelessWidget {
 
 // ─── New Chat dialog ──────────────────────────────────────────────────────────
 
-class _NewChatDialog extends StatelessWidget {
+class _NewChatDialog extends StatefulWidget {
   const _NewChatDialog({
-    required this.employeeIdCtrl,
-    required this.targetUser,
-    required this.lookupError,
-    required this.creating,
-    required this.onLookup,
-    required this.onStart,
+    required this.messaging,
+    required this.myUid,
+    required this.currentUserRole,
+    required this.onThreadStarted,
   });
 
-  final TextEditingController employeeIdCtrl;
-  final Map<String, dynamic>? targetUser;
-  final String? lookupError;
-  final bool creating;
-  final VoidCallback onLookup;
-  final VoidCallback onStart;
+  final MessagingService messaging;
+  final String myUid;
+  final String currentUserRole;
+  final Future<void> Function(ChatThreadModel thread) onThreadStarted;
+
+  @override
+  State<_NewChatDialog> createState() => _NewChatDialogState();
+}
+
+class _NewChatDialogState extends State<_NewChatDialog> {
+  final _employeeIdCtrl = TextEditingController();
+  Map<String, dynamic>? _targetUser;
+  String? _lookupError;
+  bool _creating = false;
+
+  @override
+  void dispose() {
+    _employeeIdCtrl.dispose();
+    super.dispose();
+  }
+
+  Future<void> _lookupEmployee() async {
+    setState(() {
+      _lookupError = null;
+      _targetUser = null;
+    });
+    final data =
+        await widget.messaging.lookupUserByEmployeeId(_employeeIdCtrl.text);
+    if (!mounted) return;
+    if (data == null) {
+      setState(() => _lookupError = 'Employee not found');
+      return;
+    }
+    if ((data['uid'] as String?) == widget.myUid) {
+      setState(() => _lookupError = 'You cannot message yourself');
+      return;
+    }
+    if (!widget.messaging.canMessageUser(data)) {
+      setState(() => _lookupError = 'Messaging to this role is not allowed.');
+      return;
+    }
+    setState(() => _targetUser = data);
+  }
+
+  Future<void> _startOrOpenThread() async {
+    final target = _targetUser;
+    if (target == null || _creating) return;
+    setState(() => _creating = true);
+    try {
+      final threadId = await widget.messaging.getOrCreateEmployeeThread(
+        currentUserId: widget.myUid,
+        currentUserRole: widget.currentUserRole,
+        peerUserId: (target['uid'] ?? '').toString(),
+        peerRole: (target['role'] ?? '').toString(),
+      );
+      final snap = await FirebaseFirestore.instance
+          .collection('chat_threads')
+          .doc(threadId)
+          .get();
+      if (!mounted) return;
+      final thread = ChatThreadModel.fromFirestore(snap);
+      await widget.onThreadStarted(thread);
+      if (mounted) Navigator.pop(context);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    } finally {
+      if (mounted) setState(() => _creating = false);
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -604,21 +605,21 @@ class _NewChatDialog extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     TextField(
-                      controller: employeeIdCtrl,
+                      controller: _employeeIdCtrl,
                       textCapitalization: TextCapitalization.characters,
                       decoration: const InputDecoration(
                         labelText: 'Employee ID',
                         hintText: 'Enter Employee ID to search',
                         prefixIcon: Icon(Icons.badge_outlined, size: 18),
                       ),
-                      onSubmitted: (_) => onLookup(),
+                      onSubmitted: (_) => _lookupEmployee(),
                     ),
                     const SizedBox(height: 12),
                     Row(
                       children: [
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed: onLookup,
+                            onPressed: _lookupEmployee,
                             icon: const Icon(Icons.search, size: 16),
                             label: const Text('Search'),
                           ),
@@ -626,8 +627,11 @@ class _NewChatDialog extends StatelessWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: FilledButton.icon(
-                            onPressed: targetUser == null ? null : onStart,
-                            icon: creating
+                            onPressed:
+                                _targetUser == null || _creating
+                                    ? null
+                                    : _startOrOpenThread,
+                            icon: _creating
                                 ? const SizedBox(
                                     width: 14,
                                     height: 14,
@@ -639,7 +643,7 @@ class _NewChatDialog extends StatelessWidget {
                         ),
                       ],
                     ),
-                    if (targetUser != null) ...[
+                    if (_targetUser != null) ...[
                       const SizedBox(height: 12),
                       Container(
                         padding: const EdgeInsets.all(12),
@@ -660,11 +664,11 @@ class _NewChatDialog extends StatelessWidget {
                                 shape: BoxShape.circle,
                               ),
                               child: Center(
-                                child: Text(
-                                  ((targetUser!['name'] ?? 'U')
+                                child:                                 Text(
+                                  ((_targetUser!['name'] ?? 'U')
                                           .toString()
                                           .isNotEmpty)
-                                      ? (targetUser!['name'] as String)[0]
+                                      ? (_targetUser!['name'] as String)[0]
                                           .toUpperCase()
                                       : 'U',
                                   style: const TextStyle(
@@ -678,12 +682,14 @@ class _NewChatDialog extends StatelessWidget {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  (targetUser!['name'] ?? '—').toString(),
+                                  (resolveName(_targetUser, '')),
                                   style: AppText.body
                                       .copyWith(fontWeight: FontWeight.w700),
                                 ),
                                 Text(
-                                  (targetUser!['role'] ?? '—').toString(),
+                                  officeRoleDisplayName(
+                                    (_targetUser!['role'] ?? '').toString(),
+                                  ),
                                   style: AppText.label,
                                 ),
                               ],
@@ -692,9 +698,9 @@ class _NewChatDialog extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (lookupError != null) ...[
+                    if (_lookupError != null) ...[
                       const SizedBox(height: 8),
-                      Text(lookupError!,
+                      Text(_lookupError!,
                           style: AppText.bodySmall
                               .copyWith(color: AppColors.error)),
                     ],

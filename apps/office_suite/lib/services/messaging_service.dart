@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:office_suite/models/chat_models.dart';
+import 'package:office_suite/services/user_management_service.dart';
 
 class MessagingService {
   final FirebaseFirestore _db = FirebaseFirestore.instance;
@@ -10,14 +11,25 @@ class MessagingService {
 
   static const int maxMediaBytes = 10 * 1024 * 1024; // 10MB
 
+  static const Set<String> _blockedPeerRoles = {
+    'hr',
+    'superadmin',
+    'admin',
+  };
+
   CollectionReference<Map<String, dynamic>> get _employeeThreads =>
       _db.collection('chat_threads');
   CollectionReference<Map<String, dynamic>> get _hrThreads =>
       _db.collection('hr_threads');
 
-  bool canMessageRole(String role) {
-    final key = role.trim().toLowerCase();
-    return key != 'hr' && key != 'superadmin' && key != 'admin';
+  bool canMessageRole(String role) =>
+      !_blockedPeerRoles.contains(canonicalRole(role));
+
+  /// True when none of the user's assigned roles are HR / admin-only.
+  bool canMessageUser(Map<String, dynamic>? userData) {
+    if (userData == null) return false;
+    return !userRolesFromDoc(userData)
+        .any((r) => _blockedPeerRoles.contains(r));
   }
 
   bool canCreateReachHr(String role) {
@@ -29,21 +41,30 @@ class MessagingService {
       'qc',
       'vettingofficer',
       'cx',
+      'financeaccounts',
     };
-    return staffOnly.contains(role.trim().toLowerCase());
+    return staffOnly.contains(canonicalRole(role));
   }
 
   Future<Map<String, dynamic>?> lookupUserByEmployeeId(
       String employeeId) async {
     final normalized = employeeId.trim();
     if (normalized.isEmpty) return null;
-    final snap = await _db
-        .collection('users')
-        .where('employeeId', isEqualTo: normalized)
-        .limit(1)
-        .get();
-    if (snap.docs.isEmpty) return null;
-    return {'uid': snap.docs.first.id, ...snap.docs.first.data()};
+    final candidates = <String>{
+      normalized,
+      normalized.toUpperCase(),
+    };
+    for (final id in candidates) {
+      final snap = await _db
+          .collection('users')
+          .where('employeeId', isEqualTo: id)
+          .limit(1)
+          .get();
+      if (snap.docs.isNotEmpty) {
+        return {'uid': snap.docs.first.id, ...snap.docs.first.data()};
+      }
+    }
+    return null;
   }
 
   Stream<List<ChatThreadModel>> streamEmployeeThreadsForUser(String uid) {
@@ -75,6 +96,8 @@ class MessagingService {
     if (!canMessageRole(peerRole)) {
       throw 'Messaging to this role is not allowed.';
     }
+    final myRole = canonicalRole(currentUserRole);
+    final theirRole = canonicalRole(peerRole);
     final key = _employeeThreadKey(currentUserId, peerUserId);
     final existing = await _employeeThreads
         .where('threadKey', isEqualTo: key)
@@ -88,8 +111,8 @@ class MessagingService {
       'threadKey': key,
       'participants': [currentUserId, peerUserId],
       'participantRoles': {
-        currentUserId: currentUserRole,
-        peerUserId: peerRole,
+        currentUserId: myRole,
+        peerUserId: theirRole,
       },
       'lastMessage': '',
       'unreadCounts': {
@@ -113,7 +136,7 @@ class MessagingService {
     final threadRef = _employeeThreads.doc(threadId);
     await threadRef.collection('messages').add({
       'senderId': senderId,
-      'senderRole': senderRole,
+      'senderRole': canonicalRole(senderRole),
       'messageType': 'text',
       'text': message,
       'seenBy': [senderId],
@@ -148,7 +171,7 @@ class MessagingService {
     final threadRef = _employeeThreads.doc(threadId);
     await threadRef.collection('messages').add({
       'senderId': senderId,
-      'senderRole': senderRole,
+      'senderRole': canonicalRole(senderRole),
       'messageType': mimeType.startsWith('video/') ? 'video' : 'image',
       'mediaUrl': url,
       'mediaMime': mimeType,
@@ -209,7 +232,7 @@ class MessagingService {
     final thread = await _hrThreads.add({
       'threadType': 'hr',
       'requesterId': requesterId,
-      'requesterRole': requesterRole,
+      'requesterRole': canonicalRole(requesterRole),
       'requesterName': requesterName,
       'status': 'open',
       'assignedHrId': null,
@@ -224,7 +247,7 @@ class MessagingService {
     });
     await thread.collection('messages').add({
       'senderId': requesterId,
-      'senderRole': requesterRole,
+      'senderRole': canonicalRole(requesterRole),
       'messageType': 'text',
       'text': msg,
       'seenBy': [requesterId],
@@ -296,7 +319,7 @@ class MessagingService {
     if (status == 'closed') throw 'Thread is closed.';
     await ref.collection('messages').add({
       'senderId': senderId,
-      'senderRole': senderRole,
+      'senderRole': canonicalRole(senderRole),
       'messageType': 'text',
       'text': message,
       'seenBy': [senderId],
@@ -305,7 +328,7 @@ class MessagingService {
     });
     await _bumpHrUnread(
       threadId: threadId,
-      senderRole: senderRole,
+      senderRole: canonicalRole(senderRole),
       lastMessage: message,
     );
   }
@@ -335,7 +358,7 @@ class MessagingService {
 
     await ref.collection('messages').add({
       'senderId': senderId,
-      'senderRole': senderRole,
+      'senderRole': canonicalRole(senderRole),
       'messageType': mimeType.startsWith('video/') ? 'video' : 'image',
       'mediaUrl': url,
       'mediaMime': mimeType,
@@ -345,7 +368,7 @@ class MessagingService {
     });
     await _bumpHrUnread(
       threadId: threadId,
-      senderRole: senderRole,
+      senderRole: canonicalRole(senderRole),
       lastMessage: mimeType.startsWith('video/') ? '[Video]' : '[Image]',
     );
   }
@@ -441,7 +464,7 @@ class MessagingService {
       var unreadRequester = (data['unreadRequester'] as num?)?.toInt() ?? 0;
       var unreadHr = (data['unreadHr'] as num?)?.toInt() ?? 0;
 
-      final isHrSender = senderRole.trim().toLowerCase() == 'hr';
+      final isHrSender = canonicalRole(senderRole) == 'hr';
       if (isHrSender) {
         unreadRequester += 1;
         unreadHr = 0;

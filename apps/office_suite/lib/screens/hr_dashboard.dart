@@ -391,6 +391,8 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
     final monthStart = DateTime(_month.year, _month.month, 1);
     final monthEnd = DateTime(_month.year, _month.month + 1, 0, 23, 59, 59);
     final daysInMonth = DateTime(_month.year, _month.month + 1, 0).day;
+    final firstWeekday =
+        DateTime(_month.year, _month.month, 1).weekday; // 1 = Monday
 
     return StreamBuilder<QuerySnapshot>(
       stream: FirebaseFirestore.instance
@@ -539,10 +541,28 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
                     ],
                   ),
                   const SizedBox(height: 4),
+                  Row(
+                    children: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+                        .map(
+                          (d) => Expanded(
+                            child: Center(
+                              child: Text(
+                                d,
+                                style: AppText.label.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  color: AppColors.textSecondary,
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                        .toList(),
+                  ),
+                  const SizedBox(height: 6),
                   GridView.builder(
                     shrinkWrap: true,
                     physics: const NeverScrollableScrollPhysics(),
-                    itemCount: daysInMonth,
+                    itemCount: (firstWeekday - 1) + daysInMonth,
                     gridDelegate:
                         const SliverGridDelegateWithFixedCrossAxisCount(
                       crossAxisCount: 7,
@@ -551,7 +571,10 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
                       childAspectRatio: 1.1,
                     ),
                     itemBuilder: (_, i) {
-                      final day = i + 1;
+                      if (i < firstWeekday - 1) {
+                        return const SizedBox.shrink();
+                      }
+                      final day = i - (firstWeekday - 1) + 1;
                       final date = DateTime(_month.year, _month.month, day);
                       final isOffDay = PakistanCalendar.isOfficialOffDay(date);
                       final status = byDayStatus[day] ?? 'none';
@@ -1284,11 +1307,11 @@ class _TodayOverviewBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
+    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       stream: service.streamAllToday(),
       builder: (context, snap) {
         final records =
-            (snap.data?.docs ?? []).map(AttendanceModel.fromFirestore).toList();
+            (snap.data ?? []).map(AttendanceModel.fromFirestore).toList();
 
         final onDuty =
             records.where((r) => r.status == AttendanceStatus.onDuty).length;
@@ -1369,11 +1392,11 @@ class _EmployeeAttendanceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
+    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       stream: service.streamMonth(uid, month),
       builder: (context, snap) {
         final allRecords =
-            (snap.data?.docs ?? []).map(AttendanceModel.fromFirestore).toList();
+            (snap.data ?? []).map(AttendanceModel.fromFirestore).toList();
 
         final onDutyCount =
             allRecords.where((r) => r.status == AttendanceStatus.onDuty).length;
@@ -1404,6 +1427,7 @@ class _EmployeeAttendanceCard extends StatelessWidget {
                   employeeId: employeeId,
                   overrideBaseSalary: baseSalary,
                   canEdit: true,
+                  canEditJoinDate: true,
                 ),
               ),
             );

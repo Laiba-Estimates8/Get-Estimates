@@ -106,7 +106,8 @@ service cloud.firestore {
         'fse',
         'qc',
         'vettingofficer',
-        'cx'
+        'cx',
+        'financeaccounts'
       ]);
     }
 

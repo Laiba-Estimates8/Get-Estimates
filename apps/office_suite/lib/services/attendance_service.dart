@@ -4,13 +4,14 @@ import 'package:office_suite/models/attendance_model.dart';
 import 'package:office_suite/models/payroll_model.dart';
 
 class AttendanceService {
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  AttendanceService({FirebaseFirestore? firestore})
+      : _db = firestore ?? FirebaseFirestore.instance;
+
+  final FirebaseFirestore _db;
   static const _col = 'attendance';
   static const _payroll = 'salary_logs';
   static const _users = 'users';
   static const Duration _shiftDuration = Duration(hours: 9);
-
-  // ── Date helpers ──────────────────────────────────────────────────────────
 
   static DateTime _startOfDay(DateTime d) => DateTime(d.year, d.month, d.day);
   static DateTime _endOfDay(DateTime d) =>
@@ -19,10 +20,139 @@ class AttendanceService {
   static DateTime _endOfMonth(DateTime d) =>
       DateTime(d.year, d.month + 1, 0, 23, 59, 59);
 
-  // ── Auto check-in (called on login) ──────────────────────────────────────
+  static DateTime? _checkInDate(Map<String, dynamic> data) =>
+      (data['checkIn'] as Timestamp?)?.toDate();
 
-  /// Creates an OnDuty record for today if one doesn't exist yet.
-  /// Idempotent — safe to call multiple times.
+  static DateTime? _checkOutDate(Map<String, dynamic> data) =>
+      (data['checkOut'] as Timestamp?)?.toDate();
+
+  static bool _isInRange(DateTime dt, DateTime start, DateTime end) =>
+      !dt.isBefore(start) && !dt.isAfter(end);
+
+  static bool _shiftExpired(DateTime checkIn) =>
+      DateTime.now().difference(checkIn) >= _shiftDuration;
+
+  /// Prefer today's open (on-duty) record; otherwise the latest record today.
+  static QueryDocumentSnapshot<Map<String, dynamic>>? pickTodayDisplayRecord(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    if (docs.isEmpty) return null;
+    for (final d in docs) {
+      final data = d.data();
+      final checkIn = _checkInDate(data);
+      if (checkIn == null) continue;
+      if (_checkOutDate(data) == null && !_shiftExpired(checkIn)) return d;
+    }
+    return docs.first;
+  }
+
+  /// Filters attendance docs by [checkIn] (no composite Firestore index needed).
+  static List<QueryDocumentSnapshot<Map<String, dynamic>>> filterByCheckInRange(
+    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+    DateTime start,
+    DateTime end,
+  ) {
+    return docs.where((d) {
+      final dt = _checkInDate(d.data());
+      return dt != null && _isInRange(dt, start, end);
+    }).toList();
+  }
+
+  static void sortByCheckInDesc(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    docs.sort((a, b) {
+      final aDt = _checkInDate(a.data());
+      final bDt = _checkInDate(b.data());
+      if (aDt == null || bDt == null) return 0;
+      return bDt.compareTo(aDt);
+    });
+  }
+
+  static List<QueryDocumentSnapshot<Map<String, dynamic>>> _openTodayRecords(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    return docs.where((d) {
+      final data = d.data();
+      final checkIn = _checkInDate(data);
+      if (checkIn == null || _checkOutDate(data) != null) return false;
+      return !_shiftExpired(checkIn);
+    }).toList();
+  }
+
+  Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+      _fetchUserRecordsInRange(
+    String userId,
+    DateTime start,
+    DateTime end,
+  ) async {
+    final snap = await _db
+        .collection(_col)
+        .where('userId', isEqualTo: userId)
+        .get();
+    final docs = filterByCheckInRange(snap.docs, start, end);
+    sortByCheckInDesc(docs);
+    return docs;
+  }
+
+  Future<({double latitude, double longitude})?> _readCurrentLocation({
+    bool required = false,
+  }) async {
+    try {
+      final enabled = await Geolocator.isLocationServiceEnabled();
+      if (!enabled) {
+        if (required) {
+          throw StateError(
+              'Location service is off. Please enable GPS and try again.');
+        }
+        return null;
+      }
+
+      var perm = await Geolocator.checkPermission();
+      if (perm == LocationPermission.denied) {
+        perm = await Geolocator.requestPermission();
+      }
+      final canAccess = perm == LocationPermission.whileInUse ||
+          perm == LocationPermission.always;
+      if (!canAccess) {
+        if (required) {
+          throw StateError('Location permission not granted.');
+        }
+        return null;
+      }
+
+      double? lat;
+      double? lng;
+      try {
+        final pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+          ),
+        ).timeout(const Duration(seconds: 15));
+        lat = pos.latitude;
+        lng = pos.longitude;
+      } catch (_) {
+        final last = await Geolocator.getLastKnownPosition();
+        if (last != null) {
+          lat = last.latitude;
+          lng = last.longitude;
+        }
+      }
+
+      if (lat == null || lng == null) {
+        if (required) {
+          throw StateError(
+              'Could not read location. Please retry outdoors or with better signal.');
+        }
+        return null;
+      }
+      return (latitude: lat, longitude: lng);
+    } catch (e) {
+      if (required) rethrow;
+      return null;
+    }
+  }
+
   Future<String?> autoCheckIn({
     required String userId,
     double? latitude,
@@ -32,32 +162,20 @@ class AttendanceService {
     final start = _startOfDay(today);
     final end = _endOfDay(today);
 
-    // Fetch today's records and decide whether current shift is expired.
-    final existing = await _db
-        .collection(_col)
-        .where('userId', isEqualTo: userId)
-        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
-        .get();
-    if (existing.docs.isNotEmpty) {
-      final docs = [...existing.docs];
-      docs.sort((a, b) {
-        final aDt = (a.data()['checkIn'] as Timestamp?)?.toDate();
-        final bDt = (b.data()['checkIn'] as Timestamp?)?.toDate();
-        if (aDt == null || bDt == null) return 0;
-        return bDt.compareTo(aDt);
-      });
-      final latest = docs.first;
+    final existing = await _fetchUserRecordsInRange(userId, start, end);
+    if (existing.isNotEmpty) {
+      final latest = existing.first;
       final latestData = latest.data();
-      final latestCheckIn = (latestData['checkIn'] as Timestamp?)?.toDate();
-      final latestCheckOut = (latestData['checkOut'] as Timestamp?)?.toDate();
+      final latestCheckIn = _checkInDate(latestData);
+      final latestCheckOut = _checkOutDate(latestData);
       if (latestCheckIn != null) {
-        final expired = today.difference(latestCheckIn) >= _shiftDuration;
+        final expired = _shiftExpired(latestCheckIn);
         if (!expired) {
-          // Shift still active window — keep the same attendance record.
-          return latest.id;
+          if (latestCheckOut == null) {
+            return latest.id;
+          }
+          throw StateError('You have already checked out for today.');
         }
-        // Shift expired; if no checkout exists, close it before new check-in.
         if (latestCheckOut == null) {
           await _db.collection(_col).doc(latest.id).update({
             'checkOut': Timestamp.fromDate(latestCheckIn.add(_shiftDuration)),
@@ -75,172 +193,114 @@ class AttendanceService {
       'checkOut': null,
       'latitude': latitude,
       'longitude': longitude,
+      'checkOutLatitude': null,
+      'checkOutLongitude': null,
       'status': AttendanceStatus.onDuty,
     });
     return ref.id;
   }
 
-  /// For FSE: auto check-in AND try to capture GPS location.
   Future<void> autoCheckInFSE(String userId) async {
-    double? lat;
-    double? lng;
+    final coords = await _readCurrentLocation(required: false);
+    final recordId = await autoCheckIn(
+      userId: userId,
+      latitude: coords?.latitude,
+      longitude: coords?.longitude,
+    );
 
-    try {
-      final enabled = await Geolocator.isLocationServiceEnabled();
-      if (enabled) {
-        var perm = await Geolocator.checkPermission();
-        if (perm == LocationPermission.denied) {
-          perm = await Geolocator.requestPermission();
-        }
-        final canAccess = perm == LocationPermission.whileInUse ||
-            perm == LocationPermission.always;
-        if (canAccess) {
-          try {
-            final pos = await Geolocator.getCurrentPosition(
-                    locationSettings:
-                        const LocationSettings(accuracy: LocationAccuracy.high))
-                .timeout(const Duration(seconds: 12));
-            lat = pos.latitude;
-            lng = pos.longitude;
-          } catch (_) {
-            final last = await Geolocator.getLastKnownPosition();
-            if (last != null) {
-              lat = last.latitude;
-              lng = last.longitude;
-            }
-          }
-        }
-      }
-    } catch (_) {
-      // Location failed — record still created without GPS
-    }
-
-    final recordId =
-        await autoCheckIn(userId: userId, latitude: lat, longitude: lng);
-
-    // If record already existed and had no location, update it
-    if (recordId != null && lat != null && lng != null) {
+    if (recordId != null &&
+        coords != null &&
+        recordId.trim().isNotEmpty) {
       final snap = await _db.collection(_col).doc(recordId).get();
       final data = snap.data();
       if (data != null &&
           data['latitude'] == null &&
           data['longitude'] == null) {
         await _db.collection(_col).doc(recordId).update({
-          'latitude': lat,
-          'longitude': lng,
+          'latitude': coords.latitude,
+          'longitude': coords.longitude,
         });
       }
     }
   }
 
-  /// For FSE: capture/update location for today's latest attendance record.
-  /// Useful when user denied permission during initial check-in.
   Future<void> captureLocationForToday(String userId) async {
-    final enabled = await Geolocator.isLocationServiceEnabled();
-    if (!enabled) {
-      throw StateError(
-          'Location service is off. Please enable GPS and try again.');
-    }
-
-    var perm = await Geolocator.checkPermission();
-    if (perm == LocationPermission.denied) {
-      perm = await Geolocator.requestPermission();
-    }
-    final canAccess = perm == LocationPermission.whileInUse ||
-        perm == LocationPermission.always;
-    if (!canAccess) {
-      throw StateError('Location permission not granted.');
-    }
-
-    double? lat;
-    double? lng;
-    try {
-      final pos = await Geolocator.getCurrentPosition(
-              locationSettings:
-                  const LocationSettings(accuracy: LocationAccuracy.high))
-          .timeout(const Duration(seconds: 12));
-      lat = pos.latitude;
-      lng = pos.longitude;
-    } catch (_) {
-      final last = await Geolocator.getLastKnownPosition();
-      if (last != null) {
-        lat = last.latitude;
-        lng = last.longitude;
-      }
-    }
-    if (lat == null || lng == null) {
-      throw StateError(
-          'Could not read location. Please retry outdoors or with better signal.');
-    }
+    final coords = await _readCurrentLocation(required: true);
 
     final now = DateTime.now();
     final start = _startOfDay(now);
     final end = _endOfDay(now);
-    final todayRecords = await _db
-        .collection(_col)
-        .where('userId', isEqualTo: userId)
-        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
-        .get();
+    final todayRecords = await _fetchUserRecordsInRange(userId, start, end);
+    final open = _openTodayRecords(todayRecords);
 
-    if (todayRecords.docs.isEmpty) {
+    if (open.isEmpty) {
       throw StateError('No check-in found for today. Please check in first.');
     }
 
-    final docs = [...todayRecords.docs];
-    docs.sort((a, b) {
-      final aDt = (a.data()['checkIn'] as Timestamp?)?.toDate();
-      final bDt = (b.data()['checkIn'] as Timestamp?)?.toDate();
-      if (aDt == null || bDt == null) return 0;
-      return bDt.compareTo(aDt);
-    });
-
-    await _db.collection(_col).doc(docs.first.id).update({
-      'latitude': lat,
-      'longitude': lng,
+    await _db.collection(_col).doc(open.first.id).update({
+      'latitude': coords!.latitude,
+      'longitude': coords.longitude,
     });
   }
 
-  // ── Check-out ─────────────────────────────────────────────────────────────
-
-  Future<void> checkOut(String recordId) async {
-    await _db.collection(_col).doc(recordId).update({
+  Future<void> checkOut(
+    String recordId, {
+    double? checkOutLatitude,
+    double? checkOutLongitude,
+  }) async {
+    final update = <String, dynamic>{
       'checkOut': Timestamp.now(),
       'status': AttendanceStatus.present,
-    });
+    };
+    if (checkOutLatitude != null && checkOutLongitude != null) {
+      update['checkOutLatitude'] = checkOutLatitude;
+      update['checkOutLongitude'] = checkOutLongitude;
+    }
+    await _db.collection(_col).doc(recordId).update(update);
   }
 
-  /// Checks out today's latest open attendance record for [userId].
-  Future<void> checkOutToday(String userId) async {
+  Future<void> checkOutToday(
+    String userId, {
+    double? checkOutLatitude,
+    double? checkOutLongitude,
+  }) async {
     final now = DateTime.now();
     final start = _startOfDay(now);
     final end = _endOfDay(now);
-    final open = await _db
-        .collection(_col)
-        .where('userId', isEqualTo: userId)
-        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
-        .get();
-    if (open.docs.isEmpty) {
-      throw StateError('No check-in record found for today.');
+    final todayRecords = await _fetchUserRecordsInRange(userId, start, end);
+    final open = _openTodayRecords(todayRecords);
+    if (open.isEmpty) {
+      throw StateError('No active check-in found for today.');
     }
-    open.docs.sort((a, b) {
-      final aTs = (a.data()['checkIn'] as Timestamp?)?.toDate();
-      final bTs = (b.data()['checkIn'] as Timestamp?)?.toDate();
-      if (aTs == null || bTs == null) return 0;
-      return bTs.compareTo(aTs);
-    });
-    await checkOut(open.docs.first.id);
+    await checkOut(
+      open.first.id,
+      checkOutLatitude: checkOutLatitude,
+      checkOutLongitude: checkOutLongitude,
+    );
   }
 
-  // ── HR: Mark leave / absent ───────────────────────────────────────────────
+  /// FSE check-out: records GPS when available.
+  Future<void> checkOutFSE(String userId, {String? recordId}) async {
+    final coords = await _readCurrentLocation(required: false);
+    if (recordId != null && recordId.trim().isNotEmpty) {
+      await checkOut(
+        recordId,
+        checkOutLatitude: coords?.latitude,
+        checkOutLongitude: coords?.longitude,
+      );
+      return;
+    }
+    await checkOutToday(
+      userId,
+      checkOutLatitude: coords?.latitude,
+      checkOutLongitude: coords?.longitude,
+    );
+  }
 
-  /// Upserts an Absent record for [userId] on [date].
   Future<void> markAbsent(String userId, DateTime date) async {
     await _upsertStatus(userId, date, AttendanceStatus.absent);
   }
 
-  /// Upserts a Leave record for [userId] on [date].
   Future<void> markLeave(String userId, DateTime date) async {
     await _upsertStatus(userId, date, AttendanceStatus.leave);
   }
@@ -250,16 +310,10 @@ class AttendanceService {
     final start = _startOfDay(date);
     final end = _endOfDay(date);
 
-    final existing = await _db
-        .collection(_col)
-        .where('userId', isEqualTo: userId)
-        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
-        .limit(1)
-        .get();
+    final existing = await _fetchUserRecordsInRange(userId, start, end);
 
-    if (existing.docs.isNotEmpty) {
-      await existing.docs.first.reference.update({'status': status});
+    if (existing.isNotEmpty) {
+      await existing.first.reference.update({'status': status});
     } else {
       await _db.collection(_col).add({
         'userId': userId,
@@ -267,56 +321,52 @@ class AttendanceService {
         'checkOut': null,
         'latitude': null,
         'longitude': null,
+        'checkOutLatitude': null,
+        'checkOutLongitude': null,
         'status': status,
       });
     }
   }
 
-  // ── Streams ───────────────────────────────────────────────────────────────
-
-  /// Today's single record stream for [userId].
-  Stream<QuerySnapshot> streamTodayRecord(String userId) {
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> streamTodayRecord(
+      String userId) {
     final now = DateTime.now();
     final start = _startOfDay(now);
     final end = _endOfDay(now);
     return _db
         .collection(_col)
         .where('userId', isEqualTo: userId)
-        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
-        .limit(1)
-        .snapshots();
+        .snapshots()
+        .map((snap) {
+      final docs = filterByCheckInRange(snap.docs, start, end);
+      sortByCheckInDesc(docs);
+      return docs;
+    });
   }
 
-  /// Monthly records stream for [userId].
-  Stream<QuerySnapshot> streamMonth(String userId, DateTime month) {
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> streamMonth(
+      String userId, DateTime month) {
     final start = _startOfMonth(month);
     final end = _endOfMonth(month);
     return _db
         .collection(_col)
         .where('userId', isEqualTo: userId)
-        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
-        .snapshots();
+        .snapshots()
+        .map((snap) => filterByCheckInRange(snap.docs, start, end));
   }
 
-  /// All records for today — used by HR overview.
-  Stream<QuerySnapshot> streamAllToday() {
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> streamAllToday() {
     final now = DateTime.now();
     final start = _startOfDay(now);
     final end = _endOfDay(now);
-    return _db
-        .collection(_col)
-        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
-        .snapshots();
+    return _db.collection(_col).snapshots().map(
+          (snap) => filterByCheckInRange(snap.docs, start, end),
+        );
   }
 
-  // Keep old name for backward compat with HR dashboard
-  Stream<QuerySnapshot> getAttendanceStream(String userId, DateTime month) =>
+  Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> getAttendanceStream(
+          String userId, DateTime month) =>
       streamMonth(userId, month);
-
-  // ── Employees ─────────────────────────────────────────────────────────────
 
   Future<List<Map<String, dynamic>>> getEmployees() async {
     final snap = await _db.collection(_users).get();
@@ -324,8 +374,6 @@ class AttendanceService {
   }
 
   Stream<QuerySnapshot> streamEmployees() => _db.collection(_users).snapshots();
-
-  // ── Payroll ───────────────────────────────────────────────────────────────
 
   Stream<QuerySnapshot> getPayrollStream() =>
       _db.collection(_payroll).snapshots();

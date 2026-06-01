@@ -351,7 +351,7 @@ class _BrandPanelState extends State<_BrandPanel>
                     FadeSlideIn(
                       delay: const Duration(milliseconds: 500),
                       child: Text(
-                        '© 2026 Office Suite KE. All rights reserved.',
+                        '© 2026 Office Suite. All rights reserved.',
                         style: TextStyle(
                           color: Colors.white.withValues(alpha: 0.35),
                           fontSize: 12,

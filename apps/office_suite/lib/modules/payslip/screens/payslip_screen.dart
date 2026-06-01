@@ -6,6 +6,7 @@ import 'package:office_suite/models/attendance_model.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
+import 'package:office_suite/utils/salary_calculation.dart';
 
 class PayslipScreen extends StatefulWidget {
   const PayslipScreen({super.key});
@@ -122,7 +123,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Auto-generated from attendance. Any Salary Logs edit by HR/Super Admin reflects here live.',
+            'Auto-generated from attendance and joining date. Salary is pro-rated from each employee\'s join date. HR/Super Admin edits in Salary Logs reflect here live.',
             style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
           ),
           const SizedBox(height: 12),
@@ -224,6 +225,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
                             final user = u.data();
                             final userId = u.id;
                             final role = (user['role'] ?? '').toString();
+                            final joined = joiningDateFromUser(user);
                             final attendance =
                                 attendanceByUser[userId] ?? const [];
                             final timing =
@@ -250,18 +252,21 @@ class _PayslipScreenState extends State<PayslipScreen> {
                                   .toLowerCase();
                               final checkIn =
                                   (item['checkIn'] as Timestamp?)?.toDate();
+                              if (checkIn == null) continue;
+                              if (!countsForPayrollDay(checkIn, joined)) {
+                                continue;
+                              }
                               if (status ==
                                       AttendanceStatus.present.toLowerCase() ||
                                   status ==
                                       AttendanceStatus.onDuty.toLowerCase()) {
                                 present++;
-                                if (checkIn != null &&
-                                    _isLate(
-                                      checkIn,
-                                      startHour: startHour,
-                                      startMinute: startMinute,
-                                      graceMinutes: grace,
-                                    )) {
+                                if (_isLate(
+                                  checkIn,
+                                  startHour: startHour,
+                                  startMinute: startMinute,
+                                  graceMinutes: grace,
+                                )) {
                                   late++;
                                 }
                               } else if (status ==
@@ -274,23 +279,37 @@ class _PayslipScreenState extends State<PayslipScreen> {
                             }
 
                             final log = logsByUserId[userId] ?? const {};
-                            final salary = _num(log['salary']) > 0
-                                ? _num(log['salary'])
-                                : _num(user['baseSalary']);
+                            final salary = resolvedMonthlySalary(
+                              user: user,
+                              log: log,
+                              month: _month,
+                              parseNum: _num,
+                            );
                             final commission = _num(log['commission']);
                             final lateFee = log.containsKey('lateFee')
                                 ? _num(log['lateFee'])
                                 : late * lateFeePerDay;
-                            final absentDeduction =
-                                log.containsKey('absentDeduction')
-                                    ? _num(log['absentDeduction'])
-                                    : (salary / 30.0) * absent;
+                            final absentDeduction = resolvedAbsentDeduction(
+                              log: log,
+                              monthlySalary: salary,
+                              absentCount: absent,
+                              month: _month,
+                              joined: joined,
+                              parseNum: _num,
+                              hasSavedOverride:
+                                  log.containsKey('absentDeduction'),
+                            );
                             final net =
                                 salary + commission - lateFee - absentDeduction;
+
+                            final employeeId =
+                                (user['employeeId'] as String?)?.trim() ?? '';
 
                             slips.add(
                               _PayslipRowData(
                                 userId: userId,
+                                employeeId:
+                                    employeeId.isNotEmpty ? employeeId : '—',
                                 name: (user['name'] ??
                                         user['fullName'] ??
                                         'Employee')
@@ -349,7 +368,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Employee ID: ${d.userId}', style: AppText.label),
+                Text('Employee ID: ${d.employeeId}', style: AppText.label),
                 Text('Role: ${d.role.isEmpty ? '-' : d.role}',
                     style: AppText.label),
                 Text('Month: ${d.month}', style: AppText.label),
@@ -409,6 +428,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
 class _PayslipRowData {
   const _PayslipRowData({
     required this.userId,
+    required this.employeeId,
     required this.name,
     required this.role,
     required this.month,
@@ -424,6 +444,7 @@ class _PayslipRowData {
   });
 
   final String userId;
+  final String employeeId;
   final String name;
   final String role;
   final String month;

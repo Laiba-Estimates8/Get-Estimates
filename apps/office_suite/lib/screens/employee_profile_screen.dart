@@ -20,6 +20,7 @@ class EmployeeProfileScreen extends StatefulWidget {
     required this.employeeId,
     this.overrideBaseSalary,
     this.canEdit = false,
+    this.canEditJoinDate = false,
     this.isSelf = false,
   });
 
@@ -29,6 +30,7 @@ class EmployeeProfileScreen extends StatefulWidget {
   final String employeeId;
   final double? overrideBaseSalary;
   final bool canEdit;
+  final bool canEditJoinDate;
   final bool isSelf;
 
   @override
@@ -96,6 +98,7 @@ class _EmployeeProfileScreenState extends State<EmployeeProfileScreen>
             employeeId: widget.employeeId,
             allowEdit: _allowEdit,
             canEditSalary: widget.canEdit,
+            canEditJoinDate: widget.canEditJoinDate,
             baseSalary: widget.overrideBaseSalary,
           ),
           _AttendanceTab(
@@ -122,6 +125,7 @@ class _ProfileTab extends StatefulWidget {
     required this.employeeId,
     required this.allowEdit,
     required this.canEditSalary,
+    required this.canEditJoinDate,
     this.baseSalary,
   });
 
@@ -131,6 +135,7 @@ class _ProfileTab extends StatefulWidget {
   final String employeeId;
   final bool allowEdit;
   final bool canEditSalary;
+  final bool canEditJoinDate;
   final double? baseSalary;
 
   @override
@@ -258,7 +263,7 @@ class _ProfileTabState extends State<_ProfileTab> {
           fallbackName: profileName,
           employeeId: widget.employeeId,
         );
-        final joined = _asDate(d['createdAt']);
+        final joined = _asDate(d['joinedAt']) ?? _asDate(d['createdAt']);
         final salary =
             (d['baseSalary'] as num?)?.toDouble() ?? widget.baseSalary ?? 0;
         final isActive = d['isActive'] as bool? ?? true;
@@ -401,10 +406,10 @@ class _ProfileTabState extends State<_ProfileTab> {
                       canEdit: widget.canEditSalary,
                     ),
                     const SizedBox(height: 8),
-                    _InfoRow(
-                      icon: Icons.calendar_today_outlined,
-                      label: 'Joined',
-                      value: joined != null ? _dayFmt.format(joined) : '—',
+                    _JoinedDatePanel(
+                      userId: widget.userId,
+                      joined: joined,
+                      canEdit: widget.canEditJoinDate,
                     ),
                     const SizedBox(height: 8),
                     if (_editMode && widget.canEditSalary)
@@ -599,6 +604,8 @@ class _AttendanceTab extends StatelessWidget {
           }
         }
         final daysInMonth = DateTime(month.year, month.month + 1, 0).day;
+        final firstWeekday =
+            DateTime(month.year, month.month, 1).weekday; // 1 = Monday
 
         return SingleChildScrollView(
           padding: const EdgeInsets.all(14),
@@ -613,10 +620,28 @@ class _AttendanceTab extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
+                    Row(
+                      children: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+                          .map(
+                            (d) => Expanded(
+                              child: Center(
+                                child: Text(
+                                  d,
+                                  style: AppText.label.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          )
+                          .toList(),
+                    ),
+                    const SizedBox(height: 8),
                     GridView.builder(
                       shrinkWrap: true,
                       physics: const NeverScrollableScrollPhysics(),
-                      itemCount: daysInMonth,
+                      itemCount: (firstWeekday - 1) + daysInMonth,
                       gridDelegate:
                           const SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: 7,
@@ -625,7 +650,10 @@ class _AttendanceTab extends StatelessWidget {
                         childAspectRatio: 1.1,
                       ),
                       itemBuilder: (_, i) {
-                        final day = i + 1;
+                        if (i < firstWeekday - 1) {
+                          return const SizedBox.shrink();
+                        }
+                        final day = i - (firstWeekday - 1) + 1;
                         final date = DateTime(month.year, month.month, day);
                         final isOffDay =
                             PakistanCalendar.isOfficialOffDay(date);
@@ -1056,7 +1084,7 @@ class _InfoRow extends StatelessWidget {
 const List<({String value, String label})> _kProfileRoleOptions = [
   (value: 'superadmin', label: 'Super Admin'),
   (value: 'operationsmanager', label: 'Admin / Operations Manager'),
-  (value: 'mag', label: 'Marketing, Analytics & Growth (MA&G)'),
+  (value: 'mag', label: 'Market Analysis & Growth'),
   (value: 'salesmanager', label: 'Sales Manager'),
   (value: 'fse', label: 'Field Sales Executive (FSE)'),
   (value: 'qc', label: 'Quality Control (QC)'),
@@ -1065,6 +1093,130 @@ const List<({String value, String label})> _kProfileRoleOptions = [
   (value: 'hr', label: 'Human Resources (HR)'),
   (value: 'financeaccounts', label: 'Finance & Accounts'),
 ];
+
+class _JoinedDatePanel extends StatelessWidget {
+  const _JoinedDatePanel({
+    required this.userId,
+    required this.joined,
+    required this.canEdit,
+  });
+
+  final String userId;
+  final DateTime? joined;
+  final bool canEdit;
+
+  Future<void> _pickDate(BuildContext context) async {
+    final now = DateTime.now();
+    final firstDate = DateTime(2000);
+    final lastDate = DateTime(now.year + 2, 12, 31);
+    var initialDate = joined ?? now;
+    if (initialDate.isBefore(firstDate)) initialDate = firstDate;
+    if (initialDate.isAfter(lastDate)) initialDate = lastDate;
+
+    final picked = await showDatePicker(
+      context: context,
+      initialDate: initialDate,
+      firstDate: firstDate,
+      lastDate: lastDate,
+      helpText: 'Select joining date',
+    );
+    if (picked == null) return;
+
+    final normalized = DateTime(picked.year, picked.month, picked.day);
+    try {
+      await UserManagementService().updateUserProfile(userId, {
+        'joinedAt': Timestamp.fromDate(normalized),
+      });
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Joining date updated to ${_dayFmt.format(normalized)}'),
+          backgroundColor: AppColors.success,
+        ),
+      );
+    } catch (e) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('Failed to update joining date: $e'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final labelStyle = AppText.label.copyWith(
+      color: AppColors.textSecondary,
+      letterSpacing: 0.2,
+    );
+    final value = joined != null ? _dayFmt.format(joined!) : '—';
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.infoSurface,
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: const Icon(Icons.calendar_today_outlined,
+                size: 16, color: AppColors.info),
+          ),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(child: Text('JOINED', style: labelStyle)),
+                    if (canEdit)
+                      InkWell(
+                        borderRadius: BorderRadius.circular(6),
+                        onTap: () => _pickDate(context),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 6, vertical: 2),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.edit_outlined,
+                                  size: 14, color: AppColors.primary),
+                              const SizedBox(width: 4),
+                              Text('Edit',
+                                  style: AppText.label.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  )),
+                            ],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  value,
+                  style: AppText.body.copyWith(
+                    color: AppColors.textPrimary,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
 class _RolesPanel extends StatelessWidget {
   const _RolesPanel({

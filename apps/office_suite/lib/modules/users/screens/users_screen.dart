@@ -282,6 +282,8 @@ class _UsersScreenState extends State<UsersScreen> {
                       docId: docId,
                       service: _service,
                       canEdit: canEdit,
+                      canEditJoinDate:
+                          canEditEmployeeJoinDate(widget.viewerRole),
                       canDelete: canDelete,
                     );
                   },
@@ -362,6 +364,7 @@ class _UserTile extends StatelessWidget {
     required this.docId,
     required this.service,
     this.canEdit = false,
+    this.canEditJoinDate = false,
     this.canDelete = false,
   });
 
@@ -369,6 +372,7 @@ class _UserTile extends StatelessWidget {
   final String docId;
   final UserManagementService service;
   final bool canEdit;
+  final bool canEditJoinDate;
   final bool canDelete;
 
   String _roleLabel(String role) {
@@ -379,7 +383,7 @@ class _UserTile extends StatelessWidget {
         return 'Admin / Ops Manager';
       case 'mag':
       case 'magmanager':
-        return 'MA&G';
+        return 'Market Analysis & Growth';
       case 'salesmanager':
         return 'Sales Manager';
       case 'fse':
@@ -439,6 +443,7 @@ class _UserTile extends StatelessWidget {
           employeeId: employeeId,
           overrideBaseSalary: baseSalary,
           canEdit: canEdit,
+          canEditJoinDate: canEditJoinDate,
         ),
       ),
     );

@@ -5,6 +5,7 @@ import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/utils/pakistan_calendar.dart';
+import 'package:office_suite/utils/salary_calculation.dart';
 
 class SalaryLogsScreen extends StatefulWidget {
   const SalaryLogsScreen({super.key, this.role});
@@ -314,6 +315,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                                 100.0;
                                         final canHaveCommission =
                                             _isCommissionRole(role);
+                                        final joined =
+                                            joiningDateFromUser(user);
                                         final attendance =
                                             attendanceByUser[userId] ??
                                                 const [];
@@ -327,18 +330,22 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                           final ts =
                                               item['checkIn'] as Timestamp?;
                                           final checkIn = ts?.toDate();
+                                          if (checkIn == null) continue;
+                                          if (!countsForPayrollDay(
+                                              checkIn, joined)) {
+                                            continue;
+                                          }
                                           if (status ==
                                                   AttendanceStatus.present ||
                                               status ==
                                                   AttendanceStatus.onDuty) {
                                             presentCount++;
-                                            if (checkIn != null &&
-                                                _isLate(
-                                                  checkIn,
-                                                  startHour: startHour,
-                                                  startMinute: startMinute,
-                                                  graceMinutes: graceMinutes,
-                                                )) {
+                                            if (_isLate(
+                                              checkIn,
+                                              startHour: startHour,
+                                              startMinute: startMinute,
+                                              graceMinutes: graceMinutes,
+                                            )) {
                                               lateCount++;
                                             }
                                           } else if (status ==
@@ -349,9 +356,12 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
 
                                         final log =
                                             logsByUserId[userId] ?? const {};
-                                        final salary = _num(log['salary']) > 0
-                                            ? _num(log['salary'])
-                                            : _num(user['baseSalary']);
+                                        final salary = resolvedMonthlySalary(
+                                          user: user,
+                                          log: log,
+                                          month: _month,
+                                          parseNum: _num,
+                                        );
                                         final commission = canHaveCommission
                                             ? _num(log['commission'])
                                             : 0.0;
@@ -360,9 +370,16 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                                 ? _num(log['lateFee'])
                                                 : lateCount * lateFeePerDay;
                                         final absentDeduction =
-                                            _num(log['absentDeduction']) > 0
-                                                ? _num(log['absentDeduction'])
-                                                : (salary / 30.0) * absentCount;
+                                            resolvedAbsentDeduction(
+                                          log: log,
+                                          monthlySalary: salary,
+                                          absentCount: absentCount,
+                                          month: _month,
+                                          joined: joined,
+                                          parseNum: _num,
+                                          hasSavedOverride:
+                                              _num(log['absentDeduction']) > 0,
+                                        );
                                         final netPay = salary +
                                             commission -
                                             lateFee -
