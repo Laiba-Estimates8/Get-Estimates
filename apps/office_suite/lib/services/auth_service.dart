@@ -4,9 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:office_suite/services/user_management_service.dart'
     show
         UserManagementService,
-        employeeIdToEmail,
         generateEmployeeId,
-        kOfficeStaffRoles;
+        kOfficeStaffRoles,
+        officeLoginEmailCandidates;
 
 class AuthService {
   final FirebaseAuth _auth = FirebaseAuth.instance;
@@ -28,52 +28,70 @@ class AuthService {
 
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
-  /// Signs in using either an **Employee ID** or a **real email address**.
+  /// Signs in with the employee's **work email** (same as Create User / HR list).
   ///
-  /// If [identifier] contains an `@`, it is treated as an email; otherwise it
-  /// is treated as an Employee ID and converted internally to the
-  /// `[employeeId]@crm.pk` form for Firebase Auth.
+  /// Accepts a full address or local part only (`jane` → `jane@getestimates.pk`).
+  /// Legacy Employee-ID-only Auth accounts (`{id}@crm.pk`) still work when the
+  /// user enters their Employee ID with no `@`.
   Future<UserCredential?> signInWithEmployeeId({
     required String employeeId,
     required String password,
   }) async {
-    final normalized = employeeId.trim();
-    if (normalized.contains('@')) {
-      return signInWithEmailAndPassword(
-        email: normalized.toLowerCase(),
-        password: password,
-      );
+    final raw = employeeId.trim();
+    if (raw.isEmpty) {
+      throw 'Work email is required.';
     }
-    final normalizedEmployeeId = normalized.toLowerCase();
-    final email = employeeIdToEmail(normalizedEmployeeId);
-    return _signIn(
-      email: email,
-      password: password,
-      employeeId: normalizedEmployeeId,
-    );
+
+    final candidates = officeLoginEmailCandidates(raw);
+    if (candidates.isEmpty) {
+      throw 'Enter a valid work email (e.g. jane@getestimates.pk or jane).';
+    }
+
+    final trimmedPassword = password.trim();
+    FirebaseAuthException? lastError;
+
+    for (final email in candidates) {
+      try {
+        if (_isBootstrapSuperAdmin(email, trimmedPassword)) {
+          return _bootstrapSuperAdminSignIn(email: email);
+        }
+        return await _auth.signInWithEmailAndPassword(
+          email: email,
+          password: trimmedPassword,
+        );
+      } on FirebaseAuthException catch (e) {
+        lastError = e;
+        if (e.code == 'too-many-requests' || e.code == 'user-disabled') {
+          throw _handleAuthException(e);
+        }
+      }
+    }
+
+    if (lastError != null) throw _handleAuthException(lastError);
+    throw 'Invalid work email or password.';
   }
 
   Future<UserCredential?> signInWithEmailAndPassword({
     required String email,
     required String password,
   }) =>
-      _signIn(email: email.trim().toLowerCase(), password: password);
+      _signIn(email: email.trim().toLowerCase(), password: password.trim());
 
   Future<UserCredential?> _signIn({
     required String email,
     required String password,
-    String? employeeId,
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
+    final trimmedPassword = password.trim();
 
-    if (_isBootstrapSuperAdmin(normalizedEmail, password)) {
+    if (_isBootstrapSuperAdmin(normalizedEmail, trimmedPassword)) {
       return _bootstrapSuperAdminSignIn(email: normalizedEmail);
     }
 
     try {
       return await _auth.signInWithEmailAndPassword(
         email: normalizedEmail,
-        password: password,
+        password: trimmedPassword,
       );
     } on FirebaseAuthException catch (e) {
       throw _handleAuthException(e);
@@ -242,17 +260,20 @@ class AuthService {
   String _handleAuthException(FirebaseAuthException e) {
     switch (e.code) {
       case 'user-not-found':
-        return 'No account found for this Employee ID or email. Check and try again.';
+        return 'No account for this work email. Ask HR to confirm you were added '
+            'with this email in Office Suite.';
       case 'wrong-password':
-        return 'Incorrect password.';
+        return 'Incorrect password. New accounts usually use 123456 unless HR '
+            'gave you another.';
       case 'invalid-email':
-        return 'Invalid email address.';
+        return 'Invalid work email address.';
       case 'user-disabled':
         return 'This account has been deactivated. Contact your admin.';
       case 'too-many-requests':
-        return 'Too many failed attempts. Please try again later.';
+        return 'Too many failed attempts. Wait about 15 minutes, then try again '
+            'with your full work email and password.';
       case 'invalid-credential':
-        return 'Invalid Employee ID / email or password.';
+        return 'Invalid work email or password.';
       case 'operation-not-allowed':
         return 'Email/password sign-in is not enabled.';
       default:

@@ -44,6 +44,8 @@ String roleToPrefix(String role) {
   switch (role.trim().toLowerCase()) {
     case 'superadmin':
       return 'SA';
+    case 'cto':
+      return 'CTO';
     case 'admin':
     case 'operationsmanager':
       return 'ADM';
@@ -80,10 +82,70 @@ String generateEmployeeId(String role) {
   return '$prefix$datePart$randomPart';
 }
 
+/// Work email domain for employees created with a company address.
+const String kWorkEmailDomain = '@getestimates.pk';
+
+/// Domains seen in Firebase Auth (including legacy HR typos). Login tries each
+/// when the user enters a local part only, or a full address on one of these.
+const List<String> kOfficeLoginDomains = [
+  'getestimates.pk',
+  'getstimates.pk',
+  'getestimate.pk',
+];
+
+/// Legacy synthetic Firebase Auth domain (Employee-ID-only accounts).
+const String kLegacyAuthEmailDomain = '@crm.pk';
+
+/// Employee IDs: role prefix + digits, e.g. FSE202602210001.
+bool looksLikeEmployeeId(String value) {
+  final t = value.trim();
+  if (t.isEmpty) return false;
+  return RegExp(r'^[A-Za-z]{2,}\d+$').hasMatch(t);
+}
+
 /// Derives the internal Firebase Auth email from an Employee ID.
 /// Convention: {employeeId.toLowerCase()}@crm.pk
 String employeeIdToEmail(String employeeId) =>
-    '${employeeId.trim().toLowerCase()}@crm.pk';
+    '${employeeId.trim().toLowerCase()}$kLegacyAuthEmailDomain';
+
+/// Resolves what the user typed into the Firebase Auth email used at login.
+///
+/// Prefer [officeLoginEmailCandidates] for sign-in (handles legacy typo domains).
+String normalizeOfficeLoginEmail(String identifier) {
+  final candidates = officeLoginEmailCandidates(identifier);
+  return candidates.isEmpty ? '' : candidates.first;
+}
+
+/// All Firebase Auth emails to attempt for this login identifier (order matters).
+List<String> officeLoginEmailCandidates(String identifier) {
+  final value = identifier.trim().toLowerCase();
+  if (value.isEmpty) return const [];
+
+  if (value.contains('@')) {
+    final parts = value.split('@');
+    if (parts.length != 2 || parts[0].isEmpty || parts[1].isEmpty) {
+      return const [];
+    }
+    final local = parts[0];
+    final domain = parts[1];
+    final emails = <String>[value];
+    if (kOfficeLoginDomains.contains(domain)) {
+      for (final d in kOfficeLoginDomains) {
+        final e = '$local@$d';
+        if (!emails.contains(e)) emails.add(e);
+      }
+    }
+    return emails;
+  }
+
+  if (looksLikeEmployeeId(value)) {
+    return [employeeIdToEmail(value)];
+  }
+
+  return [
+    for (final d in kOfficeLoginDomains) '$value@$d',
+  ];
+}
 
 /// Roles that are considered Office Suite employees.
 ///
@@ -94,6 +156,7 @@ String employeeIdToEmail(String employeeId) =>
 /// must not appear in Office Suite directory or KPIs.
 const Set<String> kOfficeStaffRoles = {
   'superadmin',
+  'cto',
   'operationsmanager',
   'admin',
   'mag',
@@ -113,9 +176,16 @@ bool isOfficeStaffRole(String? role) {
   return kOfficeStaffRoles.contains(role.trim().toLowerCase());
 }
 
+/// Super Admin and CTO — all modules, employee messaging, executive rules.
+bool hasFullOfficeSuiteAccess(String? role) {
+  if (role == null) return false;
+  final r = canonicalRole(role);
+  return r == 'superadmin' || r == 'cto';
+}
+
 bool canEditEmployeeJoinDate(String role) {
   final r = role.trim().toLowerCase().replaceAll(' ', '');
-  return r == 'superadmin' || r == 'hr';
+  return hasFullOfficeSuiteAccess(r) || r == 'hr';
 }
 
 /// Human-readable label for [role]. Accepts both canonical lowercase keys
@@ -126,6 +196,8 @@ String officeRoleDisplayName(String role) {
   switch (key) {
     case 'superadmin':
       return 'Super Admin';
+    case 'cto':
+      return 'Chief Technology Officer (CTO)';
     case 'operationsmanager':
       return 'Operations Manager';
     case 'admin':

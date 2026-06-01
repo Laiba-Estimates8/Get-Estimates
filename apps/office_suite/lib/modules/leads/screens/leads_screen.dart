@@ -7,6 +7,7 @@ import 'package:intl/intl.dart';
 import 'package:office_suite/models/lead_model.dart';
 import 'package:office_suite/services/leads_service.dart';
 import 'package:office_suite/services/auth_service.dart';
+import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/widgets/animated_card.dart';
@@ -51,7 +52,7 @@ class _LeadsScreenState extends State<LeadsScreen>
 
   bool _canCreate() {
     final r = _roleKey(widget.role);
-    return r == 'superadmin' ||
+    return hasFullOfficeSuiteAccess(r) ||
         r == 'admin' ||
         r == 'operationsmanager' ||
         _isMagRole(r);

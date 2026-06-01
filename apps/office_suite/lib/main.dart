@@ -9,6 +9,7 @@ import 'package:office_suite/firebase_options.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/screens/login_screen.dart';
 import 'package:office_suite/screens/super_admin_dashboard.dart';
+import 'package:office_suite/screens/cto_dashboard.dart';
 import 'package:office_suite/screens/operations_manager_dashboard.dart';
 import 'package:office_suite/screens/mag_dashboard.dart';
 import 'package:office_suite/screens/sales_manager_dashboard.dart';
@@ -130,6 +131,8 @@ class _AuthWrapperState extends State<AuthWrapper> {
     switch (prefix) {
       case 'SA':
         return 'superadmin';
+      case 'CTO':
+        return 'cto';
       case 'ADM':
         return 'admin';
       case 'MAG':
@@ -187,9 +190,15 @@ class _AuthWrapperState extends State<AuthWrapper> {
       authDisplayName,
     ].firstWhere((v) => v.isNotEmpty, orElse: () => 'Employee');
 
+    final mergedRoles = <String>[normalizedRole];
+    for (final r in userRolesFromDoc(existingData)) {
+      if (!mergedRoles.contains(r)) mergedRoles.add(r);
+    }
+
     final payload = <String, dynamic>{
       'uid': user.uid,
       'role': normalizedRole,
+      'roles': mergedRoles,
       'employeeId': eId,
       'email': user.email ?? '',
       'isActive': true,
@@ -235,7 +244,7 @@ class _AuthWrapperState extends State<AuthWrapper> {
         }
       }
 
-      final email = user.email?.trim();
+      final email = user.email?.trim().toLowerCase();
       if (email != null && email.isNotEmpty) {
         final emailQuery = await FirebaseFirestore.instance
             .collection('users')
@@ -326,6 +335,8 @@ class _AuthWrapperState extends State<AuthWrapper> {
     switch (role.trim().toLowerCase()) {
       case 'superadmin':
         return const SuperAdminDashboard();
+      case 'cto':
+        return const CTODashboard();
       case 'admin':
       case 'operationsmanager':
         return const OperationsManagerDashboard();

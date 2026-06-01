@@ -761,6 +761,7 @@ bool sameDay(DateTime a, DateTime b) =>
 Color roleColor(String role) {
   switch (role.trim().toLowerCase()) {
     case 'superadmin':
+    case 'cto':
     case 'admin':
       return const Color(0xFF1D4ED8);
     case 'salesmanager':

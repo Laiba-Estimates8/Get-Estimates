@@ -48,6 +48,7 @@ class _PayslipScreenState extends State<PayslipScreen> {
       case 'admin':
       case 'operationsmanager':
       case 'superadmin':
+      case 'cto':
         return 'admin';
       default:
         return 'general';

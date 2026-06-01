@@ -134,6 +134,7 @@ class NotificationService {
       case 'financeaccounts':
         return _forFinance();
       case 'superadmin':
+      case 'cto':
       case 'operationsmanager':
       case 'admin':
       default:

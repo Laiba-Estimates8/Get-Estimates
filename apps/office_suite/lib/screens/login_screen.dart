@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:office_suite/services/auth_service.dart';
+import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/widgets/animated_card.dart';
@@ -15,7 +16,7 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen>
     with SingleTickerProviderStateMixin {
-  static const _workEmailDomain = '@getestimates.pk';
+  static const _workEmailDomain = kWorkEmailDomain;
 
   final _formKey = GlobalKey<FormState>();
   final _employeeIdController = TextEditingController();
@@ -42,26 +43,10 @@ class _LoginScreenState extends State<LoginScreen>
 
   void _onEmployeeIdChanged() => setState(() {});
 
-  /// Employee IDs are prefix + digits (e.g. FSE202602210001); work emails use
-  /// @getestimates.pk and show the domain suffix while typing.
-  static bool _looksLikeEmployeeId(String value) {
-    final t = value.trim();
-    if (t.isEmpty) return false;
-    return RegExp(r'^[A-Za-z]{2,}\d+$').hasMatch(t);
-  }
-
   bool get _showsGetEstimatesSuffix {
     final t = _employeeIdController.text.trim();
     if (t.contains('@')) return false;
-    return !_looksLikeEmployeeId(t);
-  }
-
-  String _resolvedLoginIdentifier() {
-    final value = _employeeIdController.text.trim();
-    if (value.isEmpty) return value;
-    if (value.contains('@')) return value.toLowerCase();
-    if (_looksLikeEmployeeId(value)) return value;
-    return '${value.toLowerCase()}$_workEmailDomain';
+    return !looksLikeEmployeeId(t);
   }
 
   @override
@@ -73,12 +58,27 @@ class _LoginScreenState extends State<LoginScreen>
     super.dispose();
   }
 
+  /// Email sent to Firebase — includes [@getestimates.pk] when only local part typed.
+  String get _loginEmail =>
+      normalizeOfficeLoginEmail(_employeeIdController.text);
+
   Future<void> _handleLogin() async {
     if (!_formKey.currentState!.validate()) return;
+    final email = _loginEmail;
+    if (email.isEmpty &&
+        !looksLikeEmployeeId(_employeeIdController.text.trim())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Enter your work email (e.g. jane or jane@getestimates.pk)'),
+          backgroundColor: AppColors.error,
+        ),
+      );
+      return;
+    }
     setState(() => _isLoading = true);
     try {
       await _authService.signInWithEmployeeId(
-        employeeId: _resolvedLoginIdentifier(),
+        employeeId: _employeeIdController.text.trim(),
         password: _passwordController.text,
       );
     } catch (e) {
@@ -641,13 +641,12 @@ class _FormPanel extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   const Text(
-                    'Sign in with your Employee ID or work email',
+                    'Sign in with your work email from HR',
                     style: AppText.bodySmall,
                   ),
                   SizedBox(height: isWide ? 36 : 28),
 
-                  // Employee ID or Email field
-                  _FieldLabel('EMPLOYEE ID OR EMAIL'),
+                  _FieldLabel('WORK EMAIL'),
                   const SizedBox(height: 6),
                   TextFormField(
                     controller: s._employeeIdController,
@@ -658,7 +657,7 @@ class _FormPanel extends StatelessWidget {
                     decoration: InputDecoration(
                       hintText: s._showsGetEstimatesSuffix
                           ? 'jane'
-                          : 'e.g. FSE202602210001',
+                          : 'jane@getestimates.pk',
                       prefixIcon: const Icon(Icons.person_outline, size: 18),
                       suffixText: s._showsGetEstimatesSuffix
                           ? _LoginScreenState._workEmailDomain
@@ -674,7 +673,7 @@ class _FormPanel extends StatelessWidget {
                     validator: (v) {
                       final value = (v ?? '').trim();
                       if (value.isEmpty) {
-                        return 'Employee ID or email is required';
+                        return 'Work email is required';
                       }
                       if (value.length < 2) {
                         return 'Value is too short';
@@ -740,8 +739,10 @@ class _FormPanel extends StatelessWidget {
                         const SizedBox(width: 10),
                         Expanded(
                           child: Text(
-                            'Use the email or Employee ID provided when your '
-                            'account was created. Contact your Admin if you need help.',
+                            'Use the same work email shown in the employee list '
+                            '(e.g. jane or jane@getestimates.pk). Default password '
+                            'is 123456 unless HR set another. If you see '
+                            '"too many attempts", wait 15 minutes and try again.',
                             style: AppText.bodySmall.copyWith(
                                 color: AppColors.warning, height: 1.5),
                           ),

@@ -5,6 +5,7 @@ import 'package:office_suite/services/user_management_service.dart';
 /// All selectable roles and their display labels.
 const List<Map<String, String>> _kRoles = [
   {'value': 'SuperAdmin', 'label': 'Super Admin'},
+  {'value': 'CTO', 'label': 'Chief Technology Officer (CTO)'},
   {'value': 'OperationsManager', 'label': 'Admin / Operations Manager'},
   {'value': 'MAG', 'label': 'Market Analysis & Growth'},
   {'value': 'SalesManager', 'label': 'Sales Manager'},

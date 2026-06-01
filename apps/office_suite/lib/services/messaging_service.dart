@@ -17,17 +17,26 @@ class MessagingService {
     'admin',
   };
 
+  bool _viewerHasGlobalMessaging(String? viewerRole) =>
+      hasFullOfficeSuiteAccess(viewerRole);
+
   CollectionReference<Map<String, dynamic>> get _employeeThreads =>
       _db.collection('chat_threads');
   CollectionReference<Map<String, dynamic>> get _hrThreads =>
       _db.collection('hr_threads');
 
-  bool canMessageRole(String role) =>
-      !_blockedPeerRoles.contains(canonicalRole(role));
+  bool canMessageRole(String peerRole, {String? viewerRole}) {
+    if (_viewerHasGlobalMessaging(viewerRole)) return true;
+    return !_blockedPeerRoles.contains(canonicalRole(peerRole));
+  }
 
-  /// True when none of the user's assigned roles are HR / admin-only.
-  bool canMessageUser(Map<String, dynamic>? userData) {
+  /// True when the viewer may start a chat with this user.
+  bool canMessageUser(
+    Map<String, dynamic>? userData, {
+    String? viewerRole,
+  }) {
     if (userData == null) return false;
+    if (_viewerHasGlobalMessaging(viewerRole)) return true;
     return !userRolesFromDoc(userData)
         .any((r) => _blockedPeerRoles.contains(r));
   }
@@ -93,7 +102,7 @@ class MessagingService {
     required String peerUserId,
     required String peerRole,
   }) async {
-    if (!canMessageRole(peerRole)) {
+    if (!canMessageRole(peerRole, viewerRole: currentUserRole)) {
       throw 'Messaging to this role is not allowed.';
     }
     final myRole = canonicalRole(currentUserRole);

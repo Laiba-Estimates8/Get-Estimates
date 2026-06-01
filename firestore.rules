@@ -45,11 +45,49 @@ service cloud.firestore {
     }
 
     function hasRole(r) {
-      return userRole() == r || r in userRolesList();
+      return userRole() == r ||
+        r in userRolesList() ||
+        roleInListIgnoreCase(r, userRolesList());
     }
 
     function hasAnyRole(roleList) {
-      return userRole() in roleList || userRolesList().hasAny(roleList);
+      return userRole() in roleList ||
+        userRolesList().hasAny(roleList) ||
+        roleListHasAnyIgnoreCase(roleList, userRolesList());
+    }
+
+    // Legacy `roles[]` values may be PascalCase (e.g. "FSE"); primary `role`
+    // is always normalized to lowercase on the client.
+    function roleInListIgnoreCase(r, roles) {
+      return (r == 'superadmin' && ('SuperAdmin' in roles || 'superadmin' in roles)) ||
+        (r == 'cto' && ('CTO' in roles || 'cto' in roles)) ||
+        (r == 'operationsmanager' && ('OperationsManager' in roles || 'operationsmanager' in roles)) ||
+        (r == 'admin' && ('Admin' in roles || 'admin' in roles)) ||
+        (r == 'mag' && ('MAG' in roles || 'mag' in roles || 'MagManager' in roles || 'magmanager' in roles)) ||
+        (r == 'magmanager' && ('MagManager' in roles || 'magmanager' in roles || 'MAG' in roles)) ||
+        (r == 'salesmanager' && ('SalesManager' in roles || 'salesmanager' in roles)) ||
+        (r == 'fse' && ('FSE' in roles || 'fse' in roles)) ||
+        (r == 'qc' && ('QC' in roles || 'qc' in roles)) ||
+        (r == 'vettingofficer' && ('VettingOfficer' in roles || 'vettingofficer' in roles)) ||
+        (r == 'cx' && ('CX' in roles || 'cx' in roles)) ||
+        (r == 'hr' && ('HR' in roles || 'hr' in roles)) ||
+        (r == 'financeaccounts' && ('FinanceAccounts' in roles || 'financeaccounts' in roles));
+    }
+
+    function roleListHasAnyIgnoreCase(roleList, roles) {
+      return roleList.hasAny(roles) ||
+        (roleList.hasAny(['superadmin']) && ('SuperAdmin' in roles || 'superadmin' in roles)) ||
+        (roleList.hasAny(['cto']) && ('CTO' in roles || 'cto' in roles)) ||
+        (roleList.hasAny(['fse']) && ('FSE' in roles || 'fse' in roles)) ||
+        (roleList.hasAny(['mag', 'magmanager']) && ('MAG' in roles || 'mag' in roles || 'MagManager' in roles || 'magmanager' in roles)) ||
+        (roleList.hasAny(['hr']) && ('HR' in roles || 'hr' in roles)) ||
+        (roleList.hasAny(['salesmanager']) && ('SalesManager' in roles || 'salesmanager' in roles)) ||
+        (roleList.hasAny(['qc']) && ('QC' in roles || 'qc' in roles)) ||
+        (roleList.hasAny(['vettingofficer']) && ('VettingOfficer' in roles || 'vettingofficer' in roles)) ||
+        (roleList.hasAny(['cx']) && ('CX' in roles || 'cx' in roles)) ||
+        (roleList.hasAny(['financeaccounts']) && ('FinanceAccounts' in roles || 'financeaccounts' in roles)) ||
+        (roleList.hasAny(['operationsmanager']) && ('OperationsManager' in roles || 'operationsmanager' in roles)) ||
+        (roleList.hasAny(['admin']) && ('Admin' in roles || 'admin' in roles));
     }
 
     function isAdmin() {
@@ -77,13 +115,14 @@ service cloud.firestore {
     }
 
     function isOfficeSuperAdmin() {
-      return hasRole('superadmin');
+      return hasRole('superadmin') || hasRole('cto');
     }
 
     // Office Suite dashboard roles (`users/{uid}.role` or `users/{uid}.roles[]`).
     function isOfficeStaff() {
       return hasAnyRole([
         'superadmin',
+        'cto',
         'operationsmanager',
         'admin',
         'mag',
@@ -114,7 +153,7 @@ service cloud.firestore {
     /// Office/admin users who handle homeowner support queues (Firestore + Customer Tickets).
     function isSupportDeskStaff() {
       return isAdminOrSupport() ||
-        hasAnyRole(['superadmin', 'operationsmanager', 'admin', 'cx']);
+        hasAnyRole(['superadmin', 'cto', 'operationsmanager', 'admin', 'cx']);
     }
 
     function isFabricatorAppUser() {
@@ -163,6 +202,7 @@ service cloud.firestore {
     function isOfficeBidStaff() {
       return hasAnyRole([
         'superadmin',
+        'cto',
         'operationsmanager',
         'admin',
         'cx',
@@ -580,11 +620,19 @@ service cloud.firestore {
     match /attendance/{docId} {
       allow read: if isSignedIn() && (
         isAdminOrSupport() ||
-        isOfficeStaff()
+        isOfficeStaff() ||
+        resource.data.userId == request.auth.uid
       );
-      allow create, update: if isSignedIn() && (
+      allow create: if isSignedIn() && (
         isAdminOrSupport() ||
-        isOfficeStaff()
+        isOfficeStaff() ||
+        request.resource.data.userId == request.auth.uid
+      );
+      allow update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff() ||
+        (resource.data.userId == request.auth.uid &&
+          request.resource.data.userId == request.auth.uid)
       );
       allow delete: if isSignedIn() && (
         isAdminOrSupport() ||

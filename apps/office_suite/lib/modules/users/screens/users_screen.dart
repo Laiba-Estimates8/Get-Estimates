@@ -23,13 +23,13 @@ class UsersScreen extends StatefulWidget {
 
 bool _canEditRole(String role) {
   final r = role.toLowerCase();
-  return r == 'superadmin' ||
+  return hasFullOfficeSuiteAccess(r) ||
       r == 'admin' ||
       r == 'operationsmanager' ||
       r == 'hr';
 }
 
-bool _isSuperAdminRole(String role) => role.toLowerCase() == 'superadmin';
+bool _isExecutiveRole(String role) => hasFullOfficeSuiteAccess(role);
 
 class _UsersScreenState extends State<UsersScreen> {
   final UserManagementService _service = UserManagementService();
@@ -208,7 +208,7 @@ class _UsersScreenState extends State<UsersScreen> {
 
                 var docs = snapshot.data?.docs ?? [];
 
-                final isSuperAdmin = _isSuperAdminRole(widget.viewerRole);
+                final isSuperAdmin = _isExecutiveRole(widget.viewerRole);
                 final legacyDocs = isSuperAdmin
                     ? docs
                         .where((d) => UserManagementService
@@ -379,6 +379,8 @@ class _UserTile extends StatelessWidget {
     switch (role.toLowerCase()) {
       case 'superadmin':
         return 'Super Admin';
+      case 'cto':
+        return 'Chief Technology Officer';
       case 'operationsmanager':
         return 'Admin / Ops Manager';
       case 'mag':
@@ -404,6 +406,7 @@ class _UserTile extends StatelessWidget {
   Color _roleColor(String role) {
     switch (role.toLowerCase()) {
       case 'superadmin':
+      case 'cto':
         return Colors.deepPurple;
       case 'operationsmanager':
         return Colors.indigo;

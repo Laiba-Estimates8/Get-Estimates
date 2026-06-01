@@ -22,7 +22,8 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   DateTime _viewMonth = DateTime.now();
 
   bool get _isFSE => isFseRoleKey(widget.role ?? '');
-  bool get _isSuperAdmin => (widget.role ?? '').toLowerCase() == 'superadmin';
+  bool get _isSuperAdmin =>
+      hasFullOfficeSuiteAccess(widget.role ?? '');
 
   @override
   void dispose() {

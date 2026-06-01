@@ -2046,7 +2046,7 @@ class _LogoutButtonState extends State<_LogoutButton> {
 
 bool _showDailyStatusBanner(String role) {
   final key = role.toLowerCase();
-  return key != 'superadmin' && key != 'hr' && key != 'cx';
+  return !hasFullOfficeSuiteAccess(key) && key != 'hr' && key != 'cx';
 }
 
 // ── Daily Status Banner ───────────────────────────────────────────────────────

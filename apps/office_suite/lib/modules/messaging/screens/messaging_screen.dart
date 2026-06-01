@@ -536,7 +536,10 @@ class _NewChatDialogState extends State<_NewChatDialog> {
       setState(() => _lookupError = 'You cannot message yourself');
       return;
     }
-    if (!widget.messaging.canMessageUser(data)) {
+    if (!widget.messaging.canMessageUser(
+      data,
+      viewerRole: widget.currentUserRole,
+    )) {
       setState(() => _lookupError = 'Messaging to this role is not allowed.');
       return;
     }

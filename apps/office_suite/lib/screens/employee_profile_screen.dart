@@ -1083,6 +1083,7 @@ class _InfoRow extends StatelessWidget {
 /// so the profile screen has no dependency on the SA-only screen.
 const List<({String value, String label})> _kProfileRoleOptions = [
   (value: 'superadmin', label: 'Super Admin'),
+  (value: 'cto', label: 'Chief Technology Officer (CTO)'),
   (value: 'operationsmanager', label: 'Admin / Operations Manager'),
   (value: 'mag', label: 'Market Analysis & Growth'),
   (value: 'salesmanager', label: 'Sales Manager'),

@@ -22,7 +22,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
 
   bool get _canEdit {
     final key = (widget.role ?? '').trim().toLowerCase();
-    return key == 'hr' || key == 'superadmin';
+    return key == 'hr' || hasFullOfficeSuiteAccess(key);
   }
 
   String get _monthKey =>
@@ -63,6 +63,7 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
       case 'admin':
       case 'operationsmanager':
       case 'superadmin':
+      case 'cto':
         return 'admin';
       default:
         return 'general';

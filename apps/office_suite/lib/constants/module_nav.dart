@@ -223,6 +223,7 @@ List<ModuleNavItem> modulesForRole(String role) {
   ];
 
   switch (key) {
+    case 'cto':
     case 'superadmin':
       return const [
         ModuleNavItem(

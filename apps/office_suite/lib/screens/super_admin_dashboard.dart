@@ -28,19 +28,20 @@ class SuperAdminDashboard extends StatelessWidget {
         'Financial dashboards and overarching business metrics.',
         'User permission management.',
       ],
-      homeBuilder: (context, role) => const _SuperAdminHomeView(),
+      homeBuilder: (context, role) => const SuperAdminHomeView(),
     );
   }
 }
 
-class _SuperAdminHomeView extends StatefulWidget {
-  const _SuperAdminHomeView();
+/// Executive home KPIs — shared by Super Admin and CTO dashboards.
+class SuperAdminHomeView extends StatefulWidget {
+  const SuperAdminHomeView({super.key});
 
   @override
-  State<_SuperAdminHomeView> createState() => _SuperAdminHomeViewState();
+  State<SuperAdminHomeView> createState() => _SuperAdminHomeViewState();
 }
 
-class _SuperAdminHomeViewState extends State<_SuperAdminHomeView> {
+class _SuperAdminHomeViewState extends State<SuperAdminHomeView> {
   @override
   Widget build(BuildContext context) {
     return SingleChildScrollView(
