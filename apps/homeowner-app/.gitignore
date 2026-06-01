@@ -44,6 +44,11 @@ app.*.map.json
 /android/app/debug
 /android/app/profile
 /android/app/release
+/android/build/
+
+# iOS build artifacts
+/ios/Pods/
+/ios/Podfile.lock
 
 # Node helper: tool/rasterize_asset1_svg_to_png.cjs
 /tool/node_modules/
