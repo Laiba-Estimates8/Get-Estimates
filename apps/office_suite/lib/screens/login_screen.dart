@@ -15,6 +15,8 @@ class LoginScreen extends StatefulWidget {
 
 class _LoginScreenState extends State<LoginScreen>
     with SingleTickerProviderStateMixin {
+  static const _workEmailDomain = '@getestimates.pk';
+
   final _formKey = GlobalKey<FormState>();
   final _employeeIdController = TextEditingController();
   final _passwordController = TextEditingController();
@@ -35,11 +37,37 @@ class _LoginScreenState extends State<LoginScreen>
     _slideAnim = Tween(begin: const Offset(0.04, 0), end: Offset.zero)
         .animate(CurvedAnimation(parent: _animCtrl, curve: Curves.easeOut));
     _animCtrl.forward();
+    _employeeIdController.addListener(_onEmployeeIdChanged);
+  }
+
+  void _onEmployeeIdChanged() => setState(() {});
+
+  /// Employee IDs are prefix + digits (e.g. FSE202602210001); work emails use
+  /// @getestimates.pk and show the domain suffix while typing.
+  static bool _looksLikeEmployeeId(String value) {
+    final t = value.trim();
+    if (t.isEmpty) return false;
+    return RegExp(r'^[A-Za-z]{2,}\d+$').hasMatch(t);
+  }
+
+  bool get _showsGetEstimatesSuffix {
+    final t = _employeeIdController.text.trim();
+    if (t.contains('@')) return false;
+    return !_looksLikeEmployeeId(t);
+  }
+
+  String _resolvedLoginIdentifier() {
+    final value = _employeeIdController.text.trim();
+    if (value.isEmpty) return value;
+    if (value.contains('@')) return value.toLowerCase();
+    if (_looksLikeEmployeeId(value)) return value;
+    return '${value.toLowerCase()}$_workEmailDomain';
   }
 
   @override
   void dispose() {
     _animCtrl.dispose();
+    _employeeIdController.removeListener(_onEmployeeIdChanged);
     _employeeIdController.dispose();
     _passwordController.dispose();
     super.dispose();
@@ -50,7 +78,7 @@ class _LoginScreenState extends State<LoginScreen>
     setState(() => _isLoading = true);
     try {
       await _authService.signInWithEmployeeId(
-        employeeId: _employeeIdController.text.trim(),
+        employeeId: _resolvedLoginIdentifier(),
         password: _passwordController.text,
       );
     } catch (e) {
@@ -624,10 +652,21 @@ class _FormPanel extends StatelessWidget {
                   TextFormField(
                     controller: s._employeeIdController,
                     keyboardType: TextInputType.emailAddress,
+                    textInputAction: TextInputAction.next,
+                    autocorrect: false,
                     style: AppText.mono,
                     decoration: InputDecoration(
-                      hintText: 'e.g. jane@company.pk  or  FSE202602210001',
+                      hintText: s._showsGetEstimatesSuffix
+                          ? 'jane'
+                          : 'e.g. FSE202602210001',
                       prefixIcon: const Icon(Icons.person_outline, size: 18),
+                      suffixText: s._showsGetEstimatesSuffix
+                          ? _LoginScreenState._workEmailDomain
+                          : null,
+                      suffixStyle: AppText.mono.copyWith(
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                      ),
                       hintStyle: AppText.mono.copyWith(
                           color: AppColors.textHint,
                           fontWeight: FontWeight.w400),
