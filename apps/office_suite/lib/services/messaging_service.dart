@@ -55,25 +55,54 @@ class MessagingService {
     return staffOnly.contains(canonicalRole(role));
   }
 
-  Future<Map<String, dynamic>?> lookupUserByEmployeeId(
-      String employeeId) async {
-    final normalized = employeeId.trim();
-    if (normalized.isEmpty) return null;
-    final candidates = <String>{
-      normalized,
-      normalized.toUpperCase(),
-    };
-    for (final id in candidates) {
-      final snap = await _db
-          .collection('users')
-          .where('employeeId', isEqualTo: id)
-          .limit(1)
-          .get();
-      if (snap.docs.isNotEmpty) {
-        return {'uid': snap.docs.first.id, ...snap.docs.first.data()};
-      }
+  /// Office staff matching [query] by name, email, or employee ID (partial).
+  Future<List<Map<String, dynamic>>> searchEmployeesForMessaging({
+    required String query,
+    required String excludeUid,
+    required String viewerRole,
+    int limit = 25,
+  }) async {
+    final q = query.trim().toLowerCase();
+    if (q.isEmpty) return const [];
+
+    final snap = await _db
+        .collection('users')
+        .where('role', whereIn: kOfficeStaffRoles.toList())
+        .get();
+
+    final matches = <Map<String, dynamic>>[];
+    for (final doc in snap.docs) {
+      if (doc.id == excludeUid) continue;
+      final data = doc.data();
+      final row = <String, dynamic>{'uid': doc.id, ...data};
+      if (!canMessageUser(row, viewerRole: viewerRole)) continue;
+      if (!_employeeMatchesQuery(data, q)) continue;
+      matches.add(row);
     }
-    return null;
+
+    matches.sort(
+      (a, b) => _employeeDisplayName(a).toLowerCase().compareTo(
+            _employeeDisplayName(b).toLowerCase(),
+          ),
+    );
+    if (matches.length <= limit) return matches;
+    return matches.sublist(0, limit);
+  }
+
+  static bool _employeeMatchesQuery(Map<String, dynamic> data, String q) {
+    bool hit(String? value) => value != null && value.toLowerCase().contains(q);
+    return hit(data['name'] as String?) ||
+        hit(data['fullName'] as String?) ||
+        hit(data['email'] as String?) ||
+        hit(data['employeeId'] as String?);
+  }
+
+  static String _employeeDisplayName(Map<String, dynamic> data) {
+    final full = (data['fullName'] as String?)?.trim();
+    if (full != null && full.isNotEmpty) return full;
+    final name = (data['name'] as String?)?.trim();
+    if (name != null && name.isNotEmpty) return name;
+    return (data['employeeId'] as String?)?.trim() ?? 'Employee';
   }
 
   Stream<List<ChatThreadModel>> streamEmployeeThreadsForUser(String uid) {
@@ -108,14 +137,21 @@ class MessagingService {
     final myRole = canonicalRole(currentUserRole);
     final theirRole = canonicalRole(peerRole);
     final key = _employeeThreadKey(currentUserId, peerUserId);
-    final existing = await _employeeThreads
+
+    // Legacy threads used auto IDs; query must include participants so rules align.
+    final legacy = await _employeeThreads
+        .where('participants', arrayContains: currentUserId)
         .where('threadKey', isEqualTo: key)
         .limit(1)
         .get();
-    if (existing.docs.isNotEmpty) return existing.docs.first.id;
+    if (legacy.docs.isNotEmpty) return legacy.docs.first.id;
+
+    final docRef = _employeeThreads.doc(key);
+    final existing = await docRef.get();
+    if (existing.exists) return docRef.id;
 
     final now = FieldValue.serverTimestamp();
-    final ref = await _employeeThreads.add({
+    await docRef.set({
       'threadType': 'employee',
       'threadKey': key,
       'participants': [currentUserId, peerUserId],
@@ -131,7 +167,7 @@ class MessagingService {
       'createdAt': now,
       'updatedAt': now,
     });
-    return ref.id;
+    return docRef.id;
   }
 
   Future<void> sendEmployeeText({

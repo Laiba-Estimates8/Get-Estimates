@@ -14,6 +14,8 @@ class HomeOwnerSummaryImageTile extends StatelessWidget {
     this.fallbackAsset = 'assets/images/frame_12.png',
     this.showNetworkProgress = true,
     this.fallbackUri,
+    this.memCacheWidth,
+    this.memCacheHeight,
   });
 
   final String uri;
@@ -26,6 +28,10 @@ class HomeOwnerSummaryImageTile extends StatelessWidget {
   /// Full-size URL to retry with when [uri] is a `/thumbnails/...` URL that
   /// 404s (resize extension may not have finished writing the thumbnail yet).
   final String? fallbackUri;
+
+  /// Decode cache size in device pixels (forwarded to [FirestoreImage]).
+  final int? memCacheWidth;
+  final int? memCacheHeight;
 
   @override
   Widget build(BuildContext context) {
@@ -46,6 +52,8 @@ class HomeOwnerSummaryImageTile extends StatelessWidget {
         fit: fit,
         width: width,
         height: height,
+        memCacheWidth: memCacheWidth,
+        memCacheHeight: memCacheHeight,
         placeholder: fallback,
         progressPlaceholder: showNetworkProgress
             ? const ColoredBox(

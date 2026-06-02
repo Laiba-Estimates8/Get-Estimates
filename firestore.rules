@@ -137,6 +137,47 @@ service cloud.firestore {
       ]);
     }
 
+    /// Office Suite sign-in emails (Firebase Auth). Used as a fallback when
+    /// `users/{uid}.role` is missing or legacy-cased so `isOfficeStaff()` is
+    /// false but the account is still a company employee.
+    function isOfficeSuiteEmail() {
+      return isSignedIn() &&
+        request.auth.token.email != null &&
+        (
+          request.auth.token.email.lower().matches('.*@getestimates\\.pk$') ||
+          request.auth.token.email.lower().matches('.*@crm\\.pk$')
+        );
+    }
+
+    function officeStaffPrimaryRoles() {
+      return [
+        'superadmin',
+        'cto',
+        'operationsmanager',
+        'admin',
+        'mag',
+        'magmanager',
+        'salesmanager',
+        'fse',
+        'qc',
+        'vettingofficer',
+        'cx',
+        'hr',
+        'financeaccounts',
+      ];
+    }
+
+    function dataIsOfficeEmployee(data) {
+      return data != null &&
+        'role' in data &&
+        data.role is string &&
+        data.role.lower() in officeStaffPrimaryRoles();
+    }
+
+    function canAccessOfficeDirectory() {
+      return isOfficeStaff() || isOfficeSuiteEmail();
+    }
+
     function isHrReachRequesterRole() {
       return hasAnyRole([
         'mag',
@@ -220,10 +261,14 @@ service cloud.firestore {
 
     // User profiles
     match /users/{uid} {
+      // Directory list queries (`where role in officeStaffPrimaryRoles`) must
+      // align with `dataIsOfficeEmployee(resource.data)` so Firestore can prove
+      // every returned document is readable. `isOfficeSuiteEmail()` covers staff
+      // whose profile role is stale while their Auth email is @getestimates.pk.
       allow read: if isSignedIn() && (
         request.auth.uid == uid ||
         isAdminOrSupport() ||
-        isOfficeStaff()
+        (canAccessOfficeDirectory() && dataIsOfficeEmployee(resource.data))
       );
       allow create: if isSignedIn() && (
         request.auth.uid == uid ||
@@ -522,24 +567,35 @@ service cloud.firestore {
     }
 
     match /chat_threads/{threadId} {
-      allow read: if isSignedIn() && (
+      // `get` on a missing thread doc leaves `resource` null; touching
+      // `resource.data` then denies with permission-denied (blocks new chats).
+      allow get: if isSignedIn() && (
         isAdminOrSupport() ||
-        (isOfficeStaff() && request.auth.uid in resource.data.participants)
+        (canAccessOfficeDirectory() && (
+          resource == null ||
+          request.auth.uid in resource.data.participants
+        ))
       );
-      allow create: if isSignedIn() && isOfficeStaff() &&
+      allow list: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (canAccessOfficeDirectory() &&
+          request.auth.uid in resource.data.participants)
+      );
+      allow create: if isSignedIn() && canAccessOfficeDirectory() &&
         request.auth.uid in request.resource.data.participants;
       allow update: if isSignedIn() && (
         isAdminOrSupport() ||
-        (isOfficeStaff() && request.auth.uid in resource.data.participants)
+        (canAccessOfficeDirectory() &&
+          request.auth.uid in resource.data.participants)
       );
 
       match /messages/{messageId} {
         allow read: if isSignedIn() && (
           isAdminOrSupport() ||
-          (isOfficeStaff() &&
+          (canAccessOfficeDirectory() &&
             request.auth.uid in get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants)
         );
-        allow create: if isSignedIn() && isOfficeStaff() &&
+        allow create: if isSignedIn() && canAccessOfficeDirectory() &&
           request.resource.data.senderId == request.auth.uid &&
           request.auth.uid in get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants;
         allow update: if isSignedIn() &&

@@ -29,7 +29,8 @@ import 'package:flutter/foundation.dart'
         kIsWeb,
         TargetPlatform;
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart' show RenderRepaintBoundary;
+import 'package:flutter/rendering.dart'
+    show RenderRepaintBoundary, ScrollCacheExtent;
 
 /// Background-isolate sort: document ids, newest [updatedAt] first (nulls last).
 List<String> _sortSavedEstimateDocIdsByUpdatedAt(
@@ -600,7 +601,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
       controller: _mainScrollController,
       physics: const ClampingScrollPhysics(),
       clipBehavior: Clip.none,
-      cacheExtent: 500,
+      scrollCacheExtent: ScrollCacheExtent.pixels(500),
       slivers: [
         SliverPersistentHeader(
           pinned: true,

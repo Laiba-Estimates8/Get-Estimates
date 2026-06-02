@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'package:office_suite/services/attendance_service.dart';
+import 'package:office_suite/models/attendance_model.dart';
 import 'package:office_suite/services/storage_service.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
@@ -561,18 +563,64 @@ class _AttendanceTab extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final start = DateTime(month.year, month.month, 1);
-    final end = DateTime(month.year, month.month + 1, 0, 23, 59, 59);
-    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('attendance')
-          .where('userId', isEqualTo: userId)
-          .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-          .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
-          .orderBy('checkIn', descending: true)
-          .snapshots(),
+    // IMPORTANT: Do not query by userId + checkIn range here.
+    // That requires a composite index and fails silently in UI if unhandled.
+    // Instead: stream by userId only, then filter by month in Dart.
+    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
+      stream: AttendanceService().streamMonth(userId, month),
       builder: (context, snap) {
-        final records = snap.data?.docs.map((d) => d.data()).toList() ?? [];
+        if (snap.hasError) {
+          return Padding(
+            padding: const EdgeInsets.all(14),
+            child: _SectionCard(
+              title: 'Attendance',
+              icon: Icons.calendar_month_outlined,
+              child: Text(
+                'Could not load attendance right now.\n${snap.error}',
+                style: AppText.bodySmall,
+              ),
+            ),
+          );
+        }
+
+        final docs = snap.data ?? const [];
+        // Records (raw maps) are still used by calendar + summary.
+        final records = docs.map((d) => d.data()).toList();
+
+        // Daily Logs: use 1 display row per day (latest/open record),
+        // consistently sorted newest → oldest. This matches attachment 1.
+        final models = docs.map(AttendanceModel.fromFirestore).toList();
+        models.sort((a, b) => b.checkIn.compareTo(a.checkIn));
+
+        final byDay = <String, List<AttendanceModel>>{};
+        for (final m in models) {
+          final key = '${m.checkIn.year}-${m.checkIn.month}-${m.checkIn.day}';
+          (byDay[key] ??= <AttendanceModel>[]).add(m);
+        }
+
+        AttendanceModel? pickDisplay(List<AttendanceModel> day) {
+          if (day.isEmpty) return null;
+          // Prefer open (OnDuty) record if it's still within shift window.
+          for (final r in day) {
+            final open = r.checkOut == null && r.status == AttendanceStatus.onDuty;
+            if (!open) continue;
+            final expired = DateTime.now().difference(r.checkIn) >=
+                const Duration(hours: 9);
+            if (!expired) return r;
+          }
+          // Otherwise latest record for the day (already sorted desc overall).
+          day.sort((a, b) => b.checkIn.compareTo(a.checkIn));
+          return day.first;
+        }
+
+        final daily = <AttendanceModel>[];
+        for (final day in byDay.values) {
+          final d = pickDisplay(day);
+          if (d != null) daily.add(d);
+        }
+        daily.sort((a, b) => b.checkIn.compareTo(a.checkIn));
+
+        // `daily` is used for the "Daily Logs" card only.
         int present = 0;
         int absent = 0;
         int leave = 0;
@@ -714,37 +762,30 @@ class _AttendanceTab extends StatelessWidget {
               _SectionCard(
                 title: 'Daily Logs',
                 icon: Icons.schedule_outlined,
-                child: records.isEmpty
+                child: daily.isEmpty
                     ? Text('No attendance records for this month.',
                         style: AppText.bodySmall)
                     : Column(
-                        children: records.map((r) {
-                          final checkIn = _asDate(r['checkIn']);
-                          final checkOut = _asDate(r['checkOut']);
-                          final status = (r['status'] as String? ?? 'unknown')
-                              .toUpperCase();
+                        children: daily.map((r) {
+                          final checkIn = r.checkIn;
+                          final checkOut = r.checkOut;
+                          final status = (r.status).toUpperCase();
                           return Padding(
                             padding: const EdgeInsets.only(bottom: 8),
                             child: Row(
                               children: [
                                 Expanded(
                                   child: Text(
-                                    checkIn != null
-                                        ? _dayFmt.format(checkIn)
-                                        : '—',
+                                    _dayFmt.format(checkIn),
                                     style: AppText.bodySmall,
                                   ),
                                 ),
                                 Text(
-                                    checkIn != null
-                                        ? _timeFmt.format(checkIn)
-                                        : '—',
+                                    _timeFmt.format(checkIn),
                                     style: AppText.bodySmall),
                                 const SizedBox(width: 10),
                                 Text(
-                                    checkOut != null
-                                        ? _timeFmt.format(checkOut)
-                                        : '—',
+                                    checkOut != null ? _timeFmt.format(checkOut) : '—',
                                     style: AppText.bodySmall),
                                 const SizedBox(width: 10),
                                 Text(status,

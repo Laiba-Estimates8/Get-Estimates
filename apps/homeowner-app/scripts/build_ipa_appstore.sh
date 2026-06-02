@@ -92,7 +92,9 @@ if [[ -z "$IPA" ]]; then
 fi
 
 VERSION="$(grep -E '^\s*version:' pubspec.yaml | head -1 | sed 's/.*version:[[:space:]]*//; s/+/-build/')"
-DESK="${HOME}/Desktop/GetEstimates-Homeowner-${VERSION}.ipa"
+DEST_DIR="${HOME}/Desktop/GetEstimates-Homeowner-${VERSION}"
+mkdir -p "$DEST_DIR"
+DESK="${DEST_DIR}/GetEstimates-Homeowner-${VERSION}.ipa"
 cp "$IPA" "$DESK"
 echo ""
 echo "=== Done ==="

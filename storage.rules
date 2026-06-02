@@ -53,18 +53,16 @@ service firebase.storage {
       ];
     }
 
-    // Publicly visible gallery assets
+    // Publicly visible gallery assets (homeowner/fabricator read). Writes: admin-panel only.
     match /inspiration_gallery/{allPaths=**} {
       allow read: if true;
-      // TEMP: allow all writes to unblock uploads ASAP.
-      allow write: if true;
+      allow write: if isAdminOrSupport();
     }
 
     // Product images from admin-panel uploadProduct (Firestore `products` + `inspiration_gallery`).
     match /products/{allPaths=**} {
       allow read: if true;
-      // TEMP: allow all writes to unblock uploads ASAP.
-      allow write: if true;
+      allow write: if isAdminOrSupport();
     }
 
     // Support attachments: users upload/read their own, support/admin can read all.

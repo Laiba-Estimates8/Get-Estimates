@@ -739,6 +739,8 @@ class _ChatVideoPlayerState extends State<ChatVideoPlayer> {
 
 String resolveName(Map<String, dynamic>? user, String fallback) {
   if (user == null) return fallback;
+  final full = (user['fullName'] ?? '').toString().trim();
+  if (full.isNotEmpty) return full;
   final n = (user['name'] ?? '').toString().trim();
   if (n.isNotEmpty) return n;
   final e = (user['employeeId'] ?? '').toString().trim();

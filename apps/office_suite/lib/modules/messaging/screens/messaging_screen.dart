@@ -509,41 +509,64 @@ class _NewChatDialog extends StatefulWidget {
 }
 
 class _NewChatDialogState extends State<_NewChatDialog> {
-  final _employeeIdCtrl = TextEditingController();
+  final _searchCtrl = TextEditingController();
   Map<String, dynamic>? _targetUser;
+  List<Map<String, dynamic>> _results = const [];
   String? _lookupError;
+  bool _searching = false;
   bool _creating = false;
 
   @override
   void dispose() {
-    _employeeIdCtrl.dispose();
+    _searchCtrl.dispose();
     super.dispose();
   }
 
-  Future<void> _lookupEmployee() async {
+  Future<void> _searchEmployees() async {
+    final query = _searchCtrl.text.trim();
     setState(() {
       _lookupError = null;
       _targetUser = null;
+      _results = const [];
+      _searching = true;
     });
-    final data =
-        await widget.messaging.lookupUserByEmployeeId(_employeeIdCtrl.text);
-    if (!mounted) return;
-    if (data == null) {
-      setState(() => _lookupError = 'Employee not found');
+    if (query.isEmpty) {
+      setState(() {
+        _searching = false;
+        _lookupError = 'Enter a name or email to search';
+      });
       return;
     }
-    if ((data['uid'] as String?) == widget.myUid) {
-      setState(() => _lookupError = 'You cannot message yourself');
-      return;
+    try {
+      final list = await widget.messaging.searchEmployeesForMessaging(
+        query: query,
+        excludeUid: widget.myUid,
+        viewerRole: widget.currentUserRole,
+      );
+      if (!mounted) return;
+      setState(() {
+        _results = list;
+        _searching = false;
+        if (list.isEmpty) {
+          _lookupError = 'No employees match "$query"';
+        } else if (list.length == 1) {
+          _targetUser = list.first;
+        }
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _searching = false;
+        _lookupError = 'Search failed: $e';
+      });
     }
-    if (!widget.messaging.canMessageUser(
-      data,
-      viewerRole: widget.currentUserRole,
-    )) {
-      setState(() => _lookupError = 'Messaging to this role is not allowed.');
-      return;
-    }
-    setState(() => _targetUser = data);
+  }
+
+  void _selectEmployee(Map<String, dynamic> user) {
+    setState(() {
+      _targetUser = user;
+      _lookupError = null;
+    });
   }
 
   Future<void> _startOrOpenThread() async {
@@ -560,8 +583,11 @@ class _NewChatDialogState extends State<_NewChatDialog> {
       final snap = await FirebaseFirestore.instance
           .collection('chat_threads')
           .doc(threadId)
-          .get();
+          .get(const GetOptions(source: Source.server));
       if (!mounted) return;
+      if (!snap.exists) {
+        throw 'Chat thread was created but could not be loaded. Try again.';
+      }
       final thread = ChatThreadModel.fromFirestore(snap);
       await widget.onThreadStarted(thread);
       if (mounted) Navigator.pop(context);
@@ -608,21 +634,98 @@ class _NewChatDialogState extends State<_NewChatDialog> {
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                     TextField(
-                      controller: _employeeIdCtrl,
-                      textCapitalization: TextCapitalization.characters,
-                      decoration: const InputDecoration(
-                        labelText: 'Employee ID',
-                        hintText: 'Enter Employee ID to search',
-                        prefixIcon: Icon(Icons.badge_outlined, size: 18),
+                      controller: _searchCtrl,
+                      textCapitalization: TextCapitalization.words,
+                      autocorrect: false,
+                      decoration: InputDecoration(
+                        labelText: 'Search employee',
+                        hintText: 'Name or work email',
+                        prefixIcon: const Icon(Icons.search, size: 18),
+                        suffixIcon: _searchCtrl.text.isNotEmpty
+                            ? IconButton(
+                                icon: const Icon(Icons.clear, size: 18),
+                                onPressed: () {
+                                  _searchCtrl.clear();
+                                  setState(() {
+                                    _results = const [];
+                                    _targetUser = null;
+                                    _lookupError = null;
+                                  });
+                                },
+                              )
+                            : null,
                       ),
-                      onSubmitted: (_) => _lookupEmployee(),
+                      onSubmitted: (_) => _searchEmployees(),
+                      onChanged: (_) => setState(() {}),
                     ),
                     const SizedBox(height: 12),
+                    if (_searching)
+                      const Padding(
+                        padding: EdgeInsets.symmetric(vertical: 12),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    else if (_results.isNotEmpty) ...[
+                      ConstrainedBox(
+                        constraints: const BoxConstraints(maxHeight: 220),
+                        child: ListView.separated(
+                          shrinkWrap: true,
+                          itemCount: _results.length,
+                          separatorBuilder: (_, _) =>
+                              const Divider(height: 1),
+                          itemBuilder: (context, i) {
+                            final user = _results[i];
+                            final uid = (user['uid'] ?? '').toString();
+                            final selected =
+                                _targetUser?['uid']?.toString() == uid;
+                            final name = resolveName(user, 'Employee');
+                            final email =
+                                (user['email'] as String? ?? '').trim();
+                            final empId =
+                                (user['employeeId'] as String? ?? '').trim();
+                            return ListTile(
+                              dense: true,
+                              selected: selected,
+                              selectedTileColor: AppColors.primary
+                                  .withValues(alpha: 0.08),
+                              leading: CircleAvatar(
+                                radius: 18,
+                                backgroundColor: AppColors.primary
+                                    .withValues(alpha: 0.12),
+                                child: Text(
+                                  name.isNotEmpty
+                                      ? name[0].toUpperCase()
+                                      : '?',
+                                  style: const TextStyle(
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
+                                ),
+                              ),
+                              title: Text(
+                                name,
+                                style: AppText.body.copyWith(
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                              subtitle: Text(
+                                [
+                                  if (email.isNotEmpty) email,
+                                  if (empId.isNotEmpty) empId,
+                                ].join(' • '),
+                                style: AppText.label,
+                              ),
+                              onTap: () => _selectEmployee(user),
+                            );
+                          },
+                        ),
+                      ),
+                      const SizedBox(height: 12),
+                    ],
                     Row(
                       children: [
                         Expanded(
                           child: OutlinedButton.icon(
-                            onPressed: _lookupEmployee,
+                            onPressed: _searching ? null : _searchEmployees,
                             icon: const Icon(Icons.search, size: 16),
                             label: const Text('Search'),
                           ),

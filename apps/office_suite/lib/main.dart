@@ -19,7 +19,6 @@ import 'package:office_suite/screens/vetting_officer_dashboard.dart';
 import 'package:office_suite/screens/cx_dashboard.dart';
 import 'package:office_suite/screens/hr_dashboard.dart';
 import 'package:office_suite/screens/finance_dashboard.dart';
-import 'package:office_suite/services/attendance_service.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/widgets/app_logo.dart';
 
@@ -112,9 +111,6 @@ class AuthWrapper extends StatefulWidget {
 }
 
 class _AuthWrapperState extends State<AuthWrapper> {
-  final _checkedIn = <String>{};
-  final _attendanceService = AttendanceService();
-
   String? _employeeIdFromEmail(User user) {
     final email = user.email?.trim().toLowerCase();
     if (email == null || email.isEmpty) return null;
@@ -362,18 +358,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
     }
   }
 
-  void _triggerCheckIn(String uid, String role) {
-    if (_checkedIn.contains(uid)) return;
-    final isFSE = isFseRoleKey(role);
-    if (isFSE) {
-      // FSE must check in manually from UI with explicit location flow.
-      return;
-    } else {
-      _checkedIn.add(uid);
-      _attendanceService.autoCheckIn(userId: uid);
-    }
-  }
-
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<User?>(
@@ -390,7 +374,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
 
         final user = synced;
         if (user == null) {
-          _checkedIn.clear();
           return const LoginScreen();
         }
 
@@ -410,8 +393,6 @@ class _AuthWrapperState extends State<AuthWrapper> {
                 },
               );
             }
-
-            _triggerCheckIn(user.uid, role);
 
             return _dashboardForRole(role);
           },

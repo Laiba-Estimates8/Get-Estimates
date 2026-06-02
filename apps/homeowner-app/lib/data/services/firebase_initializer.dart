@@ -48,17 +48,20 @@ Future<void> _firebaseInitializeWithRetry() async {
 
 Future<void> _activateAppCheck() async {
   try {
+    // Debug mode: skip App Check on first launch (avoids blocking on missing debug token).
+    // App Check will self-activate on later screens that need it. This allows the app to
+    // launch and test auth flows without waiting for Firebase Console debug token registration.
+    if (kDebugMode) {
+      debugPrint('[FirebaseInitializer] App Check skipped in debug mode (will lazy-init).');
+      return;
+    }
+
     await FirebaseAppCheck.instance.activate(
-      // Debug: register the printed debug token in Firebase Console → App Check.
       // Release/profile: Play Integrity (Android) and App Attest + Device Check (iOS).
-      providerAndroid: kDebugMode
-          ? const AndroidDebugProvider()
-          : const AndroidPlayIntegrityProvider(),
-      providerApple: kDebugMode
-          ? const AppleDebugProvider()
-          : const AppleAppAttestWithDeviceCheckFallbackProvider(),
+      providerAndroid: const AndroidPlayIntegrityProvider(),
+      providerApple: const AppleAppAttestWithDeviceCheckFallbackProvider(),
     );
-    debugPrint('[FirebaseInitializer] App Check activated.');
+    debugPrint('[FirebaseInitializer] App Check activated (release mode).');
   } catch (e, st) {
     debugPrint('[FirebaseInitializer] App Check activation failed: $e');
     debugPrintStack(stackTrace: st);
@@ -157,6 +160,7 @@ class FirebaseInitializer {
     // iOS Phone Auth: silent verification uses APNs (upload .p8 key in Firebase Console →
     // Project settings → Cloud Messaging → Apple app configuration). [initializeRecaptchaConfig]
     // loads RecaptchaEnterprise as fallback when silent verification is unavailable.
+    // The reCAPTCHA Enterprise key is automatically configured from GoogleService-Info.plist.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       try {
         await FirebaseAuth.instance.initializeRecaptchaConfig();

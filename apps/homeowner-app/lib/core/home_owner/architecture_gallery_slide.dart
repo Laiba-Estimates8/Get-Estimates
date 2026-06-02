@@ -7,11 +7,15 @@
 class ArchitectureGallerySlide {
   const ArchitectureGallerySlide({
     required this.uri,
+    this.fallbackUri,
     this.blurUntilPurchase = false,
   });
 
   /// Remote URL / data URI / Firebase image code resolved like other gallery images.
   final String uri;
+
+  /// Full-size URL to retry when [uri] is a `/thumbnails/...` URL that 404s.
+  final String? fallbackUri;
 
   /// When true and layouts are gated, the homeowner sees a heavy blur overlay
   /// until the shopper completes the payment-proof step for an order containing

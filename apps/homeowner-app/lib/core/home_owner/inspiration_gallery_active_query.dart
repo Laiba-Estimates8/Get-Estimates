@@ -1,3 +1,4 @@
+import 'dart:async' show TimeoutException;
 import 'dart:math';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -45,6 +46,7 @@ bool _isActiveForGallery(Map<String, dynamic> data) {
 /// (offline cache consistency). Payload reduction would require a slim mirror
 /// collection or server-side API. See audit FIX 3.
 const Duration _galleryDocsCacheTtl = Duration(minutes: 10);
+const Duration _firestoreGalleryFetchTimeout = Duration(seconds: 30);
 
 List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedGalleryDocs;
 DateTime? _cachedGalleryDocsAt;
@@ -90,7 +92,15 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
   final col = FirebaseFirestore.instance.collection('inspiration_gallery');
   try {
     // Single-field `status` equality — includes every active doc, even if [updatedAt] is null.
-    final snapshot = await col.where('status', isEqualTo: 'active').get();
+    final snapshot = await col
+        .where('status', isEqualTo: 'active')
+        .get()
+        .timeout(
+          _firestoreGalleryFetchTimeout,
+          onTimeout: () => throw TimeoutException(
+            'Firestore gallery fetch timed out',
+          ),
+        );
     var docs = snapshot.docs.toList();
     if (kDebugMode) {
       debugPrint('inspiration_gallery: status==active count=${docs.length}');
@@ -98,7 +108,15 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
 
     if (docs.isEmpty) {
       // Legacy rows: missing or differently-cased [status] (e.g. only older admin imports).
-      final broad = await col.limit(400).get();
+      final broad = await col
+          .limit(400)
+          .get()
+          .timeout(
+            _firestoreGalleryFetchTimeout,
+            onTimeout: () => throw TimeoutException(
+              'Firestore gallery legacy fetch timed out',
+            ),
+          );
       docs = broad.docs
           .where(
             (d) => _isActiveForGallery(d.data()),
@@ -120,7 +138,15 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
     debugPrint(
       'inspiration_gallery: primary load failed; trying capped read. $e\n$st',
     );
-    final broad = await col.limit(400).get();
+    final broad = await col
+        .limit(400)
+        .get()
+        .timeout(
+          _firestoreGalleryFetchTimeout,
+          onTimeout: () => throw TimeoutException(
+            'Firestore gallery fallback fetch timed out',
+          ),
+        );
     var docs = broad.docs
         .where((d) => _isActiveForGallery(d.data()))
         .toList();

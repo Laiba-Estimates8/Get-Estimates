@@ -153,6 +153,7 @@ class AttendanceService {
     }
   }
 
+  /// Records check-in when the user taps **Check In** (not on login).
   Future<String?> autoCheckIn({
     required String userId,
     double? latitude,

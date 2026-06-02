@@ -29,6 +29,13 @@ import 'package:intl/intl.dart';
 const double _kInspProductDetailsDesignW = 375.0;
 const double _kInspProductDetailsDesignH = 812.0;
 
+/// Matches [_buildHero] carousel height (`data.sy(380).clamp(320, 390)`).
+const double _kHeroCarouselLogicalHeight = 380.0;
+const Duration _kFirestoreProductFetchTimeout = Duration(seconds: 30);
+
+/// Warm every slide URI (product galleries are typically under 20 images).
+const int _kPrecacheAllSlidesLimit = 999;
+
 /// Route arguments, parsed from [Map] in a [Future.microtask] (not in [AppRouter]).
 @immutable
 class _InspirationProductDetailsViewModel {
@@ -274,7 +281,8 @@ class _HomeOwnerInspirationProductDetailsPageState
       final snap = await FirebaseFirestore.instance
           .collection('inspiration_gallery')
           .doc(designId)
-          .get();
+          .get()
+          .timeout(_kFirestoreProductFetchTimeout);
       final pid = (snap.data()?['productId'] ?? '').toString().trim();
       return pid.isEmpty ? null : pid;
     } catch (_) {
@@ -298,10 +306,7 @@ class _HomeOwnerInspirationProductDetailsPageState
     }
     // Use passed gallery URLs for immediate multi-image display before async load
     if (w.galleryImageUrls.isNotEmpty) {
-      return w.galleryImageUrls
-          .map((u) => ArchitectureGallerySlide(uri: u.trim()))
-          .where((s) => s.uri.isNotEmpty)
-          .toList(growable: false);
+      return _slidesFromNavGalleryUrls(w);
     }
     final list = w.previewImageAssets;
     if (list != null && list.isNotEmpty) {
@@ -312,7 +317,14 @@ class _HomeOwnerInspirationProductDetailsPageState
     }
     final url = w.previewImageUrl;
     if (url != null && url.trim().isNotEmpty) {
-      return [ArchitectureGallerySlide(uri: url.trim())];
+      final thumb = url.trim();
+      final fb = w.fallbackImageUrl.trim();
+      return [
+        ArchitectureGallerySlide(
+          uri: thumb,
+          fallbackUri: fb.isNotEmpty ? fb : null,
+        ),
+      ];
     }
     final asset = w.previewImageAsset;
     if (asset != null && asset.trim().isNotEmpty) {
@@ -372,18 +384,124 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
-  void _precacheGalleryImages(Iterable<String> uris, {double logicalSize = 380}) {
+  double _heroCarouselLogicalHeight(ResponsivePageData data) =>
+      data.sy(_kHeroCarouselLogicalHeight).clamp(320.0, 390.0);
+
+  /// Predicts the resize-extension thumbnail URL from a full Storage HTTPS URL.
+  static String? _predictThumbnailUrlFromFullStorageUrl(String fullUrl) {
+    final u = fullUrl.trim();
+    if (!u.startsWith('http') || !u.contains('/gallery/') || u.contains('/thumbnails/')) {
+      return null;
+    }
+    final match = RegExp(r'^(.*\/gallery\/)([^/]+)$').firstMatch(u);
+    if (match == null) return null;
+    final prefix = match.group(1)!;
+    final filename = match.group(2)!;
+    final dot = filename.lastIndexOf('.');
+    if (dot <= 0) return null;
+    final stem = filename.substring(0, dot);
+    return '${prefix}thumbnails/${stem}_400x400.jpeg';
+  }
+
+  /// Display URI (thumbnail when available) + full-size fallback for one slide.
+  ({String displayUri, String fallbackUri}) _displayAndFallbackForProductImage({
+    required String fullUri,
+    required Map<String, dynamic> data,
+    int index = 0,
+  }) {
+    final full = fullUri.trim();
+    if (full.isEmpty) return (displayUri: '', fallbackUri: '');
+
+    String? thumb;
+    if (index == 0) {
+      final docThumb = (data['thumbnailUrl'] ?? '').toString().trim();
+      if (docThumb.isNotEmpty) thumb = docThumb;
+    }
+    thumb ??= _predictThumbnailUrlFromFullStorageUrl(full);
+
+    if (thumb != null && thumb.isNotEmpty && thumb != full) {
+      return (displayUri: thumb, fallbackUri: full);
+    }
+    return (displayUri: full, fallbackUri: '');
+  }
+
+  ArchitectureGallerySlide _slideFromFullUri(
+    String fullUri,
+    Map<String, dynamic> data, {
+    int index = 0,
+    bool blurUntilPurchase = false,
+  }) {
+    final pair = _displayAndFallbackForProductImage(
+      fullUri: fullUri,
+      data: data,
+      index: index,
+    );
+    return ArchitectureGallerySlide(
+      uri: pair.displayUri,
+      fallbackUri: pair.fallbackUri.isEmpty ? null : pair.fallbackUri,
+      blurUntilPurchase: blurUntilPurchase,
+    );
+  }
+
+  List<ArchitectureGallerySlide> _slidesFromNavGalleryUrls(
+    _InspirationProductDetailsViewModel vm,
+  ) {
+    final out = <ArchitectureGallerySlide>[];
+    for (var i = 0; i < vm.galleryImageUrls.length; i++) {
+      final full = vm.galleryImageUrls[i].trim();
+      if (full.isEmpty) continue;
+      if (i == 0 && (vm.previewImageUrl?.trim().isNotEmpty ?? false)) {
+        final thumb = vm.previewImageUrl!.trim();
+        final fb = vm.fallbackImageUrl.trim();
+        out.add(
+          ArchitectureGallerySlide(
+            uri: thumb,
+            fallbackUri: fb.isNotEmpty
+                ? fb
+                : (thumb != full ? full : null),
+          ),
+        );
+      } else {
+        final thumb = _predictThumbnailUrlFromFullStorageUrl(full);
+        out.add(
+          ArchitectureGallerySlide(
+            uri: thumb ?? full,
+            fallbackUri: thumb != null && thumb != full ? full : null,
+          ),
+        );
+      }
+    }
+    return out;
+  }
+
+  void _precacheGalleryImages(
+    Iterable<String> uris, {
+    double logicalSize = _kHeroCarouselLogicalHeight,
+  }) {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       unawaited(
         FirestoreImagePrecache.warmUris(
           context,
           uris,
-          limit: 12,
+          limit: _kPrecacheAllSlidesLimit,
           logicalTileSize: logicalSize,
         ),
       );
     });
+  }
+
+  Future<void> _precacheGalleryImagesNow(
+    Iterable<String> uris, {
+    double logicalSize = _kHeroCarouselLogicalHeight,
+  }) async {
+    if (!mounted) return;
+    await FirestoreImagePrecache.warmUris(
+      context,
+      uris,
+      limit: _kPrecacheAllSlidesLimit,
+      logicalTileSize: logicalSize,
+    );
   }
 
   void _parseRouteArguments() {
@@ -408,7 +526,8 @@ class _HomeOwnerInspirationProductDetailsPageState
       final snap = await FirebaseFirestore.instance
           .collection('products')
           .doc(pid)
-          .get();
+          .get()
+          .timeout(_kFirestoreProductFetchTimeout);
       final data = snap.data();
       if (!mounted || data == null) return;
 
@@ -417,6 +536,11 @@ class _HomeOwnerInspirationProductDetailsPageState
       final listedPkr = _listedPricePkrFromProductData(data);
 
       final slides = _gallerySlidesResolvedFromProduct(data);
+
+      if (slides.isNotEmpty && mounted) {
+        await _precacheGalleryImagesNow(slides.map((s) => s.uri));
+      }
+      if (!mounted) return;
 
       setState(() {
         if (pillarUi != null) {
@@ -430,7 +554,6 @@ class _HomeOwnerInspirationProductDetailsPageState
         }
         if (slides.isNotEmpty) {
           _productGallerySlides = slides;
-          _precacheGalleryImages(slides.map((s) => s.uri));
         }
       });
     } catch (_) {
@@ -559,14 +682,16 @@ class _HomeOwnerInspirationProductDetailsPageState
     for (var i = 0; i < pairCount; i++) {
       final kind = kindsRaw[i].toString().toLowerCase().trim();
       slides.add(
-        ArchitectureGallerySlide(
-          uri: urls[i],
+        _slideFromFullUri(
+          urls[i],
+          data,
+          index: i,
           blurUntilPurchase: kind == 'layout_plan' && rootLockAt(i),
         ),
       );
     }
     for (var i = pairCount; i < urls.length; i++) {
-      slides.add(ArchitectureGallerySlide(uri: urls[i]));
+      slides.add(_slideFromFullUri(urls[i], data, index: i));
     }
 
     return slides.isEmpty ? null : slides;
@@ -595,8 +720,8 @@ class _HomeOwnerInspirationProductDetailsPageState
           final e = imagesRaw[i];
           if (e is! Map) continue;
           final m = Map<String, dynamic>.from(e);
-          final uri = '${m['url'] ?? m['imageCode'] ?? ''}'.trim();
-          if (uri.isEmpty) continue;
+          final fullUri = '${m['url'] ?? m['imageCode'] ?? ''}'.trim();
+          if (fullUri.isEmpty) continue;
           final kind =
               (m['architectureImageKind'] ?? '').toString().toLowerCase().trim();
           final blur = _architectureLayoutBlurForRow(
@@ -606,8 +731,10 @@ class _HomeOwnerInspirationProductDetailsPageState
             alignedIndex: i,
           );
           out.add(
-            ArchitectureGallerySlide(
-              uri: uri,
+            _slideFromFullUri(
+              fullUri,
+              data,
+              index: i,
               blurUntilPurchase: blur,
             ),
           );
@@ -625,7 +752,8 @@ class _HomeOwnerInspirationProductDetailsPageState
 
     final flat = _galleryUrlsFromProductDocument(data);
     return [
-      for (final u in flat) ArchitectureGallerySlide(uri: u),
+      for (var i = 0; i < flat.length; i++)
+        _slideFromFullUri(flat[i], data, index: i),
     ];
   }
 
@@ -857,14 +985,23 @@ class _HomeOwnerInspirationProductDetailsPageState
                   final slides = _effectiveGallerySlides;
                   final slide =
                       index < slides.length ? slides[index] : null;
+                  final carouselLogicalH = _heroCarouselLogicalHeight(data);
+                  final memPx =
+                      (carouselLogicalH * MediaQuery.devicePixelRatioOf(context))
+                          .round();
+                  final slideFallback = slide?.fallbackUri?.trim() ?? '';
                   Widget tile = HomeOwnerSummaryImageTile(
                     uri: _galleryImages[index],
-                    fallbackUri: w.fallbackImageUrl.isNotEmpty
-                        ? w.fallbackImageUrl
-                        : null,
+                    fallbackUri: slideFallback.isNotEmpty
+                        ? slideFallback
+                        : (index == 0 && w.fallbackImageUrl.isNotEmpty
+                            ? w.fallbackImageUrl
+                            : null),
                     fit: BoxFit.cover,
                     width: double.infinity,
                     height: double.infinity,
+                    memCacheWidth: memPx,
+                    memCacheHeight: memPx,
                     fallbackAsset: 'assets/images/frame_12.png',
                   );
                   if (slide != null &&

@@ -14,10 +14,10 @@ The app prefers **silent verification** (APNs on iOS, Play Integrity on Android)
 ### Android — Play Integrity + SHA fingerprints
 
 1. **Project settings → Your apps → Android** (`app.getestimates.hw`)
-2. Add **SHA-1** and **SHA-256** for **all** certs that can sign installs:
-   - **Upload keystore** — see `ANDROID_RELEASE_SIGNING.txt` at repo root
-   - **Play App Signing** — Play Console → **Setup → App signing** → **App signing key certificate** (required for internal/closed testing installs)
-   - **Debug keystore** (optional, for `flutter run` only)
+2. Add **SHA-1** and **SHA-256** for **all** certs that can sign installs (see **[FIREBASE_ANDROID_SIGNING.md](./FIREBASE_ANDROID_SIGNING.md)** for the full checklist and fingerprints):
+   - **Upload keystore** — `android/upload-keystore.jks`
+   - **Play App Signing** — Play Console → **Setup → App integrity → App signing key certificate** (required for internal/closed testing installs)
+   - **Debug keystore** — `~/.android/debug.keystore` (for `flutter run` on devices)
 3. **Play Console → App integrity** → link your Firebase Google Cloud project (Play Integrity API).
 4. **App Check → Apps → Android**: register the app, start in **Monitoring**, then **Enforce** after OTP works on internal testing.
 
