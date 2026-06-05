@@ -52,7 +52,7 @@ dependencies:
   flutter_screenutil: ^5.9.3
   google_sign_in: ^7.2.0
   # 8.x hits Xcode "different definitions in different modules" with Objective-C GeneratedPluginRegistrant + Swift AppDelegate until Flutter tooling adjusts imports.
-  sign_in_with_apple: ^7.0.1
+  sign_in_with_apple: ^8.1.0
   intl: ^0.20.2
   local_auth: ^3.0.1
   flutter_secure_storage: ^10.2.0
