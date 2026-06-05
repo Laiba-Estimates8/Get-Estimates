@@ -1058,12 +1058,12 @@ class _HomeOwnerInspirationProductDetailsPageState
           Positioned.fill(
             child: IgnorePointer(
               child: Opacity(
-                opacity: 0.4,
+                opacity: 0.12,
                 child: Image.asset(
                   'assets/images/home_owner_pdf_watermark.png',
-                  fit: BoxFit.cover,
-                  colorBlendMode: BlendMode.darken,
-                  color: const Color(0xFF666666),
+                  fit: BoxFit.contain,
+                  colorBlendMode: BlendMode.lighten,
+                  color: const Color(0xFFCCCCCC),
                 ),
               ),
             ),
