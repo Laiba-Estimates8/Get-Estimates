@@ -115,6 +115,7 @@ class _HomeOwnerSummaryProductImagePreviewState
               child: IgnorePointer(
                 child: Container(
                   decoration: BoxDecoration(
+                    color: Colors.transparent,
                     image: DecorationImage(
                       image: const AssetImage('assets/images/home_owner_pdf_watermark.png'),
                       fit: BoxFit.contain,
