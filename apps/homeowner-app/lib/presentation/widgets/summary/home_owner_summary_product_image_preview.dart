@@ -111,23 +111,15 @@ class _HomeOwnerSummaryProductImagePreviewState
                   );
                 },
               ),
-            Positioned(
-              top: 0,
-              bottom: 0,
-              left: 0,
-              right: 0,
-              child: Center(
-                child: SizedBox(
-                  width: 30,
-                  height: 30,
-                  child: IgnorePointer(
-                    child: Opacity(
-                      opacity: 0.2,
-                      child: Image.asset(
-                        'assets/images/home_owner_pdf_watermark.png',
-                        fit: BoxFit.contain,
-                      ),
-                    ),
+            Positioned.fill(
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 0.4,
+                  child: Image.asset(
+                    'assets/images/home_owner_pdf_watermark.png',
+                    fit: BoxFit.cover,
+                    colorBlendMode: BlendMode.darken,
+                    color: const Color(0xFF666666),
                   ),
                 ),
               ),
