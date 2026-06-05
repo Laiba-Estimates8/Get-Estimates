@@ -113,11 +113,11 @@ class _HomeOwnerSummaryProductImagePreviewState
               ),
             IgnorePointer(
               child: Opacity(
-                opacity: 0.4,
+                opacity: 1.0,
                 child: ColorFiltered(
                   colorFilter: const ColorFilter.mode(
-                    Color(0xFF666666),
-                    BlendMode.darken,
+                    Color(0xFF000000),
+                    BlendMode.multiply,
                   ),
                   child: Center(
                     child: Image.asset(
