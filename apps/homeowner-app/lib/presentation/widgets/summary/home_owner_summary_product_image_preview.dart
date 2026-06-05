@@ -125,6 +125,7 @@ class _HomeOwnerSummaryProductImagePreviewState
                       ),
                     ),
                   ),
+                  child: const SizedBox.expand(),
                 ),
               ),
             ),
