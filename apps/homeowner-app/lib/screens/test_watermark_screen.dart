@@ -19,7 +19,7 @@ class TestWatermarkScreen extends StatelessWidget {
           Container(
             width: 200,
             height: 150,
-            color: Colors.blue[100],
+            decoration: BoxDecoration(color: Colors.blue[100]),
             child: Image.asset(
               'assets/images/home_owner_pdf_watermark.png',
               fit: BoxFit.contain,
@@ -59,8 +59,8 @@ class TestWatermarkScreen extends StatelessWidget {
           Container(
             width: 200,
             height: 150,
-            color: Colors.yellow[100],
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
+              color: Colors.yellow[100],
               image: DecorationImage(
                 image:
                     AssetImage('assets/images/home_owner_pdf_watermark.png'),
@@ -79,8 +79,8 @@ class TestWatermarkScreen extends StatelessWidget {
           Container(
             width: 200,
             height: 150,
-            color: Colors.green[100],
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
+              color: Colors.green[100],
               image: DecorationImage(
                 image:
                     AssetImage('assets/images/home_owner_pdf_watermark.png'),
@@ -100,8 +100,8 @@ class TestWatermarkScreen extends StatelessWidget {
           Container(
             width: 200,
             height: 150,
-            color: Colors.purple[100],
-            decoration: const BoxDecoration(
+            decoration: BoxDecoration(
+              color: Colors.purple[100],
               image: DecorationImage(
                 image:
                     AssetImage('assets/images/home_owner_pdf_watermark.png'),
