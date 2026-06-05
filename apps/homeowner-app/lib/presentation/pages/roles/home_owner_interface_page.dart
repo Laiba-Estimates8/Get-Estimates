@@ -2240,7 +2240,7 @@ class _HeroWelcomeWithScroll extends StatelessWidget {
     final double shadowOpacity = (1.0 - textScrollProgress) * 0.16;
     final textStyle = TextStyle(
       color: textColor,
-      fontFamily: 'Poppins',
+      fontFamily: 'AloeveraSans',
       fontWeight: FontWeight.bold,
       fontSize: data.sp(22).clamp(18.0, 24.0),
       shadows: [

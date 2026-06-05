@@ -105,14 +105,10 @@ flutter:
     - assets/sounds/chat_notification.mp3
 
   fonts:
-    - family: Poppins
+    - family: AloeveraSans
       fonts:
-        - asset: assets/fonts/Poppins-Regular.ttf
+        - asset: assets/fonts/AloeveraSans-Regular.ttf
           weight: 400
-        - asset: assets/fonts/Poppins-SemiBold.ttf
-          weight: 600
-        - asset: assets/fonts/Poppins-Bold.ttf
-          weight: 700
     - family: joining writing
       fonts:
         - asset: assets/fonts/priestacy.regular.otf

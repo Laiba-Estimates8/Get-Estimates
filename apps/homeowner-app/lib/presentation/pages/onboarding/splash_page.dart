@@ -208,7 +208,7 @@ class _SplashPageState extends State<SplashPage>
     final c2 = (charCount - _seg0.length - _seg1.length).clamp(0, _seg2.length);
 
     const baseStyle = TextStyle(
-      fontFamily: 'Poppins',
+      fontFamily: 'AloeveraSans',
       fontWeight: FontWeight.w600,
       fontSize: 28,
       height: 1.2,

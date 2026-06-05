@@ -85,6 +85,20 @@ post_install do |installer|
 
   installer.pods_project.targets.each do |target|
     flutter_additional_ios_build_settings(target)
+    
+    # --- ADDED: Fix for the gRPC-Core OS_CODE macro redefined error ---
+    if target.name == 'gRPC-Core'
+      target.build_configurations.each do |config|
+        config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] ||= ['$(inherited)']
+        defs = config.build_settings['GCC_PREPROCESSOR_DEFINITIONS']
+        defs = [defs] if defs.is_a?(String)
+        unless defs.any? { |d| d.to_s.include?('GRPC_IGNORE_ZLIB=1') }
+          config.build_settings['GCC_PREPROCESSOR_DEFINITIONS'] = defs + ['GRPC_IGNORE_ZLIB=1']
+        end
+      end
+    end
+    # ------------------------------------------------------------------
+
     # Geolocator: avoid linking "always" location permission APIs when background location is unused
     # (reduces ITMS/SDK surface; see https://pub.dev/packages/geolocator — iOS BYPASS_PERMISSION_LOCATION_ALWAYS).
     if target.name == 'geolocator_apple'

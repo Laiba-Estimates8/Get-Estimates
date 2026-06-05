@@ -11,7 +11,7 @@ class AppTheme {
         seedColor: AppColors.primary,
         brightness: Brightness.light,
       ),
-      fontFamily: 'Poppins',
+      fontFamily: 'AloeveraSans',
     );
 
     final appTextTheme = base.textTheme;
