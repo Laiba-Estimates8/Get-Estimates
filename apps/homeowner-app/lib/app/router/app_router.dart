@@ -1,4 +1,5 @@
 import 'package:app/presentation/pages/onboarding/splash_page.dart';
+import 'package:app/screens/test_watermark_screen.dart';
 import 'package:app/presentation/pages/onboarding/onboarding_page_two.dart';
 import 'package:app/presentation/pages/onboarding/onboarding_page_three.dart';
 import 'package:app/presentation/pages/auth/login_signup_page_one.dart';
@@ -55,6 +56,7 @@ import 'package:flutter/material.dart';
 
 class AppRouter {
   static const splash = '/';
+  static const testWatermark = '/debug/test-watermark';
   static const onboardingTwo = '/onboarding-2';
   static const onboardingThree = '/onboarding-3';
   static const loginSignupOne = '/login-signup-1';
@@ -173,6 +175,8 @@ class AppRouter {
     switch (settings.name) {
       case splash:
         return _buildRoute(child: const SplashPage(), settings: settings);
+      case testWatermark:
+        return _buildRoute(child: const TestWatermarkScreen(), settings: settings);
       case onboardingTwo:
         return _buildRoute(
           child: const OnboardingPageTwo(),
