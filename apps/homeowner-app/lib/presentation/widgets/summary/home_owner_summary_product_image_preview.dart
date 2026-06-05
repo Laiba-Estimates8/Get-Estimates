@@ -113,18 +113,12 @@ class _HomeOwnerSummaryProductImagePreviewState
               ),
             IgnorePointer(
               child: Opacity(
-                opacity: 1.0,
-                child: ColorFiltered(
-                  colorFilter: const ColorFilter.mode(
-                    Color(0xFF000000),
-                    BlendMode.multiply,
-                  ),
-                  child: Center(
-                    child: Image.asset(
-                      'assets/images/home_owner_pdf_watermark.png',
-                      fit: BoxFit.contain,
-                    ),
-                  ),
+                opacity: 0.4,
+                child: Image.asset(
+                  'assets/images/home_owner_pdf_watermark.png',
+                  fit: BoxFit.cover,
+                  colorBlendMode: BlendMode.darken,
+                  color: const Color(0xFF666666),
                 ),
               ),
             ),
