@@ -316,8 +316,8 @@ class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
           right: 0,
           child: Center(
             child: SizedBox(
-              width: 30,
-              height: 30,
+              width: 50,
+              height: 50,
               child: IgnorePointer(
                 child: Opacity(
                   opacity: 0.2,
