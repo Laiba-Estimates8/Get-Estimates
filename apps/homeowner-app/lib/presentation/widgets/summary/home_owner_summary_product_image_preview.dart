@@ -118,16 +118,14 @@ class _HomeOwnerSummaryProductImagePreviewState
               right: 0,
               child: Center(
                 child: SizedBox(
-                  width: 100,
-                  height: 100,
+                  width: 30,
+                  height: 30,
                   child: IgnorePointer(
                     child: Opacity(
                       opacity: 0.9,
                       child: Image.asset(
                         'assets/images/home_owner_pdf_watermark.png',
                         fit: BoxFit.contain,
-                        colorBlendMode: BlendMode.multiply,
-                        color: const Color(0xFF888888),
                       ),
                     ),
                   ),
