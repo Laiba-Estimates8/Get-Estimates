@@ -290,21 +290,47 @@ class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
 
   @override
   Widget build(BuildContext context) {
-    Widget viewerChild = InteractiveViewer(
-      transformationController: _transformController,
-      minScale: 1,
-      maxScale: 5,
-      panEnabled: true,
-      scaleEnabled: true,
-      clipBehavior: Clip.none,
-      child: SizedBox.expand(
-        child: HomeOwnerSummaryImageTile(
-          uri: widget.uri,
-          fit: BoxFit.contain,
-          fallbackAsset: widget.fallbackAsset,
-          showNetworkProgress: true,
+    Widget viewerChild = Stack(
+      fit: StackFit.expand,
+      children: [
+        InteractiveViewer(
+          transformationController: _transformController,
+          minScale: 1,
+          maxScale: 5,
+          panEnabled: true,
+          scaleEnabled: true,
+          clipBehavior: Clip.none,
+          child: SizedBox.expand(
+            child: HomeOwnerSummaryImageTile(
+              uri: widget.uri,
+              fit: BoxFit.contain,
+              fallbackAsset: widget.fallbackAsset,
+              showNetworkProgress: true,
+            ),
+          ),
         ),
-      ),
+        Positioned(
+          top: 0,
+          bottom: 0,
+          left: 0,
+          right: 0,
+          child: Center(
+            child: SizedBox(
+              width: 50,
+              height: 50,
+              child: IgnorePointer(
+                child: Opacity(
+                  opacity: 0.2,
+                  child: Image.asset(
+                    'assets/images/home_owner_pdf_watermark.png',
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
     );
 
     if (widget.blurred) {
