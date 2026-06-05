@@ -122,7 +122,7 @@ class _HomeOwnerSummaryProductImagePreviewState
                   height: 30,
                   child: IgnorePointer(
                     child: Opacity(
-                      opacity: 0.9,
+                      opacity: 0.2,
                       child: Image.asset(
                         'assets/images/home_owner_pdf_watermark.png',
                         fit: BoxFit.contain,
