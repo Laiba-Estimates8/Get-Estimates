@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
 class TestWatermarkScreen extends StatelessWidget {
-  const TestWatermarkScreen({Key? key}) : super(key: key);
+  const TestWatermarkScreen({super.key});
 
   @override
   Widget build(BuildContext context) {

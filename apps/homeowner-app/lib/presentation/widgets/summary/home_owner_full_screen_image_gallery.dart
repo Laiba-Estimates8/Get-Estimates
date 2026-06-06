@@ -316,11 +316,11 @@ class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
           right: 0,
           child: Center(
             child: SizedBox(
-              width: 50,
-              height: 50,
+              width: 120,
+              height: 120,
               child: IgnorePointer(
                 child: Opacity(
-                  opacity: 0.2,
+                  opacity: 0.15,
                   child: Image.asset(
                     'assets/images/home_owner_pdf_watermark.png',
                     fit: BoxFit.contain,

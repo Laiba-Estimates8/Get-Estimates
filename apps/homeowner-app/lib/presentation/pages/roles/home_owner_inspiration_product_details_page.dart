@@ -1062,11 +1062,11 @@ class _HomeOwnerInspirationProductDetailsPageState
             right: 0,
             child: Center(
               child: SizedBox(
-                width: 30,
-                height: 30,
+                width: 120,
+                height: 120,
                 child: IgnorePointer(
                   child: Opacity(
-                    opacity: 0.9,
+                    opacity: 0.15,
                     child: Image.asset(
                       'assets/images/home_owner_pdf_watermark.png',
                       fit: BoxFit.contain,
