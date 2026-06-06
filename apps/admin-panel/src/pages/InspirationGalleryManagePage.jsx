@@ -411,6 +411,7 @@ function GalleryEditDraggableThumbnails({
   urls,
   disabled,
   onReorder,
+  onDelete,
   showArchitectureLocks,
   lockByUrl,
   onToggleLayoutLock,
@@ -455,6 +456,22 @@ function GalleryEditDraggableThumbnails({
             {i + 1}
           </span>
           <img src={u} alt="" className="h-full w-full object-cover" draggable={false} loading="lazy" decoding="async" />
+          {typeof onDelete === "function" ? (
+            <button
+              type="button"
+              className="absolute right-1 top-1 z-20 flex h-5 w-5 items-center justify-center rounded bg-red-500/80 text-[10px] font-bold text-white opacity-0 transition-opacity hover:bg-red-600 group-hover:opacity-100"
+              title="Delete this image"
+              aria-label="Delete image"
+              disabled={disabled}
+              onClick={(e) => {
+                e.preventDefault();
+                e.stopPropagation();
+                onDelete(i);
+              }}
+            >
+              ✕
+            </button>
+          ) : null}
           {showArchitectureLocks && i > 0 && typeof onToggleLayoutLock === "function" ? (
             <button
               type="button"
@@ -1717,6 +1734,15 @@ function InspirationGalleryManagePage() {
                         urls={editGalleryImageOrder}
                         disabled={saving}
                         onReorder={(next) => setEditGalleryImageOrder(next)}
+                        onDelete={(index) => {
+                          setEditGalleryImageOrder((prev) => prev.filter((_, i) => i !== index));
+                          setEditArchLockByUrl((prev) => {
+                            const next = { ...prev };
+                            const urlToDelete = editGalleryImageOrder[index];
+                            delete next[urlToDelete];
+                            return next;
+                          });
+                        }}
                         showArchitectureLocks={showArchitectureLockControlsInEdit}
                         lockByUrl={editArchLockByUrl}
                         onToggleLayoutLock={(url) =>
@@ -1788,6 +1814,15 @@ function InspirationGalleryManagePage() {
                       urls={editGalleryImageOrder}
                       disabled={saving}
                       onReorder={(next) => setEditGalleryImageOrder(next)}
+                      onDelete={(index) => {
+                        setEditGalleryImageOrder((prev) => prev.filter((_, i) => i !== index));
+                        setEditArchLockByUrl((prev) => {
+                          const next = { ...prev };
+                          const urlToDelete = editGalleryImageOrder[index];
+                          delete next[urlToDelete];
+                          return next;
+                        });
+                      }}
                       showArchitectureLocks={showArchitectureLockControlsInEdit}
                       lockByUrl={editArchLockByUrl}
                       onToggleLayoutLock={(url) =>
