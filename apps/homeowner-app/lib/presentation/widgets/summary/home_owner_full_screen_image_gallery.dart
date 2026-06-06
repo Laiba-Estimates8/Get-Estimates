@@ -106,11 +106,31 @@ class _HomeOwnerFullScreenImageGalleryState
   }
 
   Future<void> _prefetchAllImages() async {
+    // Aggressively prefetch all images for instant swipe transitions
+    final imagesToPrefetch = <String>[];
     for (final uri in widget.images) {
       final trimmed = uri.trim();
       if (trimmed.isNotEmpty) {
-        precacheImage(NetworkImage(trimmed), context).catchError((_) {});
+        imagesToPrefetch.add(trimmed);
       }
+    }
+
+    if (!mounted) return;
+
+    // Prefetch current and next 2 images first for immediate responsiveness
+    for (int i = 0; i < imagesToPrefetch.length && i < 3; i++) {
+      if (!mounted) return;
+      await precacheImage(NetworkImage(imagesToPrefetch[i]), context)
+          .catchError((_) {});
+    }
+
+    if (!mounted) return;
+
+    // Then prefetch remaining images in background
+    for (int i = 3; i < imagesToPrefetch.length; i++) {
+      precacheImage(NetworkImage(imagesToPrefetch[i]), context)
+          .catchError((_) {})
+          .ignore(); // Non-blocking
     }
   }
 
@@ -264,21 +284,18 @@ class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
 
   final TransformationController _transformController =
       TransformationController();
-  bool _showOptimized = false;
 
   @override
   void initState() {
     super.initState();
     _transformController.addListener(_handleTransform);
 
-    // Auto-transition from thumbnail to optimized version
+    // Pre-load image immediately for instant display
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        Future.delayed(const Duration(milliseconds: 100), () {
-          if (mounted) {
-            setState(() => _showOptimized = true);
-          }
-        });
+      if (mounted && widget.uri.isNotEmpty) {
+        precacheImage(NetworkImage(widget.uri), context)
+            .catchError((_) {})
+            .ignore();
       }
     });
   }
@@ -314,48 +331,8 @@ class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
     if (notifyParent) widget.onZoomChanged(false);
   }
 
-  /// Convert original URL to thumbnail URL (Firebase resize extension path)
-  /// Example: gs://bucket/images/photo.jpg → gs://bucket/images/thumbnails/photo_400x400.jpg
-  String _getThumbnailUri(String uri) {
-    final trimmed = uri.trim();
-    if (trimmed.isEmpty) return trimmed;
-
-    // If already a thumbnail URL, return as-is
-    if (trimmed.contains('/thumbnails/')) return trimmed;
-
-    // Convert gs:// URL to thumbnail path
-    if (trimmed.startsWith('gs://')) {
-      final lastSlash = trimmed.lastIndexOf('/');
-      if (lastSlash > 0) {
-        final directory = trimmed.substring(0, lastSlash);
-        final filename = trimmed.substring(lastSlash + 1);
-        final nameWithoutExt = filename.lastIndexOf('.') > 0
-            ? filename.substring(0, filename.lastIndexOf('.'))
-            : filename;
-        final ext = filename.lastIndexOf('.') > 0
-            ? filename.substring(filename.lastIndexOf('.'))
-            : '';
-        return '$directory/thumbnails/${nameWithoutExt}_400x400$ext';
-      }
-    }
-
-    // For HTTPS URLs, convert to thumbnail if possible
-    if (trimmed.startsWith('http')) {
-      // Replace with thumbnail path if supported
-      if (trimmed.contains('/images/')) {
-        return trimmed.replaceFirst('/images/', '/images/thumbnails/');
-      }
-    }
-
-    // Fallback: return original
-    return trimmed;
-  }
-
   @override
   Widget build(BuildContext context) {
-    // Progressive loading: thumbnail (400) → optimized (900) → original
-    final displayUri = _showOptimized ? widget.uri : _getThumbnailUri(widget.uri);
-
     Widget viewerChild = Stack(
       fit: StackFit.expand,
       children: [
@@ -367,15 +344,13 @@ class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
           scaleEnabled: true,
           clipBehavior: Clip.none,
           child: SizedBox.expand(
-            child: AnimatedOpacity(
-              opacity: 1,
-              duration: const Duration(milliseconds: 200),
-              child: HomeOwnerSummaryImageTile(
-                uri: displayUri,
-                fit: BoxFit.contain,
-                fallbackAsset: widget.fallbackAsset,
-                showNetworkProgress: !_showOptimized,
-              ),
+            child: HomeOwnerSummaryImageTile(
+              uri: widget.uri,
+              fit: BoxFit.contain,
+              fallbackAsset: widget.fallbackAsset,
+              showNetworkProgress: false,
+              memCacheWidth: 1440,
+              memCacheHeight: 1440,
             ),
           ),
         ),
