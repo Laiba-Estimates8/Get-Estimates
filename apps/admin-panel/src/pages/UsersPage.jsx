@@ -208,8 +208,9 @@ function UsersPage() {
                 className="ig-input"
                 value={form.fullName}
                 onChange={(e) => setForm((f) => ({ ...f, fullName: e.target.value }))}
-                disabled={!isProjectOwner || saving}
+                disabled={saving}
                 autoComplete="name"
+                required
               />
             </label>
             <label className="ig-field">
@@ -219,8 +220,9 @@ function UsersPage() {
                 type="email"
                 value={form.email}
                 onChange={(e) => setForm((f) => ({ ...f, email: e.target.value }))}
-                disabled={!isProjectOwner || saving}
+                disabled={saving}
                 autoComplete="email"
+                required
               />
             </label>
             <label className="ig-field">
@@ -230,8 +232,9 @@ function UsersPage() {
                 type="password"
                 value={form.password}
                 onChange={(e) => setForm((f) => ({ ...f, password: e.target.value }))}
-                disabled={!isProjectOwner || saving}
+                disabled={saving}
                 autoComplete="new-password"
+                required
               />
             </label>
             <label className="ig-field">
@@ -240,7 +243,7 @@ function UsersPage() {
                 className="ig-input"
                 value={form.role}
                 onChange={(e) => setForm((f) => ({ ...f, role: e.target.value }))}
-                disabled={!isProjectOwner || saving}
+                disabled={saving}
               >
                 <option value="admin">Admin</option>
                 <option value="super_admin">Super Admin</option>
@@ -252,8 +255,8 @@ function UsersPage() {
             </label>
           </div>
           <div className="admin-form-panel-actions">
-            <button type="submit" className="btn btn-accent" disabled={!isProjectOwner || saving}>
-              {saving ? "Creating..." : "Create Admin"}
+            <button type="submit" className="btn btn-accent" disabled={saving}>
+              {saving ? "Creating..." : "Create User"}
             </button>
           </div>
         </form>
