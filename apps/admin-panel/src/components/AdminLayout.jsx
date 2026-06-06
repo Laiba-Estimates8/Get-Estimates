@@ -398,7 +398,24 @@ function AdminLayout({ user, userProfile }) {
       return [{ to: "/social-media-tracking", label: "Daily reports", iconType: "socialShare" }];
     }
     const isProjectOwner = user?.uid === PROJECT_OWNER_UID;
-    return mainNav.filter((item) => (item.to === "/users" ? isProjectOwner : true));
+    let filtered = mainNav.filter((item) => (item.to === "/users" ? isProjectOwner : true));
+
+    if (userProfile?.role === "mag") {
+      const magAllowedRoutes = [
+        "/",
+        "/homeowner/doors_gate",
+        "/homeowner/windows",
+        "/homeowner/railings_grills",
+        "/homeowner/wardrobe_panels",
+        "/homeowner/space_designer",
+        "/homeowner/ceilings",
+        "/homeowner/architecture",
+        "/inspiration-gallery",
+      ];
+      filtered = filtered.filter((item) => magAllowedRoutes.includes(item.to));
+    }
+
+    return filtered;
   }, [user?.uid, userProfile?.role]);
 
   function onToggleSidebar() {
