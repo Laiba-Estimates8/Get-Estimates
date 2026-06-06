@@ -27,13 +27,7 @@ export async function ensureAdminUserProfile(user) {
   const userRef = doc(db, "users", user.uid);
   const snap = await getDoc(userRef);
   const currentRole = snap.exists() ? snap.data()?.role : null;
-  const resolvedRole =
-    currentRole === "admin" ||
-    currentRole === "super_admin" ||
-    currentRole === "support" ||
-    currentRole === "social_reporter"
-      ? currentRole
-      : "admin";
+  const resolvedRole = currentRole ? currentRole : "admin";
 
   await setDoc(
     userRef,
@@ -65,6 +59,23 @@ export function watchAuth(handler) {
     void (async () => {
       if (firebaseUser) {
         try {
+          const userRef = doc(db, "users", firebaseUser.uid);
+          const snap = await getDoc(userRef);
+          const role = snap.exists() ? snap.data()?.role : null;
+          const isValidAdminRole =
+            role === "admin" ||
+            role === "super_admin" ||
+            role === "superadmin" ||
+            role === "support" ||
+            role === "social_reporter" ||
+            role === "mag";
+
+          if (role && !isValidAdminRole) {
+            await signOut(auth);
+            resolveAuth(null);
+            return;
+          }
+
           await ensureAdminUserProfile(firebaseUser);
         } catch (err) {
           console.error("[admin] ensureAdminUserProfile failed", err);
@@ -109,7 +120,26 @@ export async function adminSignIn(identifier, password) {
   }
 
   const credential = await signInWithEmailAndPassword(auth, identifier, password);
-  await ensureAdminUserProfile(credential.user);
+  try {
+    const userRef = doc(db, "users", credential.user.uid);
+    const snap = await getDoc(userRef);
+    const role = snap.exists() ? snap.data()?.role : null;
+    const isValidAdminRole =
+      role === "admin" ||
+      role === "super_admin" ||
+      role === "superadmin" ||
+      role === "support" ||
+      role === "social_reporter";
+
+    if (role && !isValidAdminRole) {
+      await signOut(auth);
+      throw new Error("Access Denied: You do not have permission to access the Admin Panel.");
+    }
+    await ensureAdminUserProfile(credential.user);
+  } catch (err) {
+    await signOut(auth).catch(() => {});
+    throw err;
+  }
   return credential;
 }
 

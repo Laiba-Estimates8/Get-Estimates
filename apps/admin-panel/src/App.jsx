@@ -24,10 +24,14 @@ import CategoryImageMigrationPage from "./pages/CategoryImageMigrationPage";
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
 
 function FullAdminRoute({ userProfile, children }) {
-  if (userProfile?.role === "social_reporter") {
+  const role = userProfile?.role;
+  if (role === "admin" || role === "super_admin" || role === "superadmin" || role === "support" || role === "mag") {
+    return children;
+  }
+  if (role === "social_reporter") {
     return <Navigate to="/social-media-tracking" replace />;
   }
-  return children;
+  return <Navigate to="/login" replace />;
 }
 
 function App() {
