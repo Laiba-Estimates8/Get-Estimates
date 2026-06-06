@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useOutletContext } from "react-router-dom";
 import {
   deleteInspirationGalleryItem,
   getHomeownerCategoriesAdminView,
@@ -502,6 +503,7 @@ function GalleryEditDraggableThumbnails({
 }
 
 function InspirationGalleryManagePage() {
+  const { userProfile } = useOutletContext() ?? {};
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -557,13 +559,22 @@ function InspirationGalleryManagePage() {
     setError("");
     try {
       const list = await listInspirationGalleryItems(500);
-      setItems(list);
+      // MAG role users can only see their own uploads
+      const isMagRole = userProfile?.role === "mag";
+      const userEmail = userProfile?.email?.toLowerCase();
+      const filteredList = isMagRole && userEmail
+        ? list.filter(item =>
+            (item.createdByEmail?.toLowerCase() === userEmail ||
+             item.createdBy?.toLowerCase() === userEmail)
+          )
+        : list;
+      setItems(filteredList);
     } catch (err) {
       setError(toFriendlyError(err, "Failed to load gallery."));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [userProfile]);
 
   useEffect(() => {
     loadItems();
