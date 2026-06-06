@@ -3549,8 +3549,24 @@ export async function createAdminAccount({ actorUid, fullName, email, password, 
   );
   const secondaryAuth = getAuth(secondaryApp);
   try {
-    const credential = await createUserWithEmailAndPassword(secondaryAuth, cleanedEmail, cleanedPassword);
-    const uid = credential.user.uid;
+    let uid;
+    let isNewUser = false;
+
+    try {
+      // Try to find existing user by email
+      const existingUser = await admin.auth().getUserByEmail(cleanedEmail);
+      uid = existingUser.uid;
+    } catch (err) {
+      // User doesn't exist, create new one
+      if (err?.code === "auth/user-not-found") {
+        const credential = await createUserWithEmailAndPassword(secondaryAuth, cleanedEmail, cleanedPassword);
+        uid = credential.user.uid;
+        isNewUser = true;
+      } else {
+        throw err;
+      }
+    }
+
     await setDoc(doc(db, "users", uid), {
       uid,
       email: cleanedEmail,
@@ -3564,7 +3580,7 @@ export async function createAdminAccount({ actorUid, fullName, email, password, 
       portal: "admin_panel",
       isActive: true,
       createdBy: actorUid,
-      createdAt: serverTimestamp(),
+      ...(isNewUser ? { createdAt: serverTimestamp() } : {}),
       updatedAt: serverTimestamp(),
     }, { merge: true });
     return uid;
