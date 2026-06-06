@@ -129,7 +129,8 @@ export async function adminSignIn(identifier, password) {
       role === "super_admin" ||
       role === "superadmin" ||
       role === "support" ||
-      role === "social_reporter";
+      role === "social_reporter" ||
+      role === "mag";
 
     if (role && !isValidAdminRole) {
       await signOut(auth);
