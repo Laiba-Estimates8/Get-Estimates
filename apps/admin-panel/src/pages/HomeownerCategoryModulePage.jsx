@@ -46,6 +46,16 @@ const CATEGORY_CONFIG = {
 /** Matches homeowner Ceilings / Space Designer: transparent tile behind SVG art; office uses app iconBg. */
 const SPACE_ROOM_TILE_TRANSPARENT = "#00000000";
 
+/** Generate unique SKU for products */
+function generateProductSKU() {
+  const now = new Date();
+  const dateStr = now.getFullYear().toString().slice(-2) +
+    String(now.getMonth() + 1).padStart(2, '0') +
+    String(now.getDate()).padStart(2, '0');
+  const randomStr = Math.random().toString(36).substring(2, 8).toUpperCase();
+  return `SKU-${dateStr}-${randomStr}`;
+}
+
 const SPACE_DESIGNER_ROOMS = [
   { id: "kitchen", label: "Kitchen", icon: "🍽", defaultIconColor: SPACE_ROOM_TILE_TRANSPARENT },
   { id: "living_room", label: "Living Room", icon: "🛋", defaultIconColor: SPACE_ROOM_TILE_TRANSPARENT },
@@ -1784,6 +1794,7 @@ function HomeownerCategoryModulePage() {
           });
         },
         title: productTitle.trim(),
+        sku: generateProductSKU(),
         price: priceNumber,
         materialPricePerSqft,
         ...(materialPricesByPillarMetadata

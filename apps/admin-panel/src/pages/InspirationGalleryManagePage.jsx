@@ -1466,6 +1466,11 @@ function InspirationGalleryManagePage() {
                     Uploaded by: <span className="text-[var(--admin-text)]">{row.createdByEmail || row.createdBy}</span>
                   </p>
                 ) : null}
+                {row.sku ? (
+                  <p className="muted text-[11px] m-0 font-mono">
+                    SKU: <span className="text-[var(--admin-text)]">{row.sku}</span>
+                  </p>
+                ) : null}
                 <div className="flex flex-wrap gap-1.5">
                   {(row.tags.length ? row.tags : [row.tag]).filter(Boolean).slice(0, 6).map((t) => (
                     <span
