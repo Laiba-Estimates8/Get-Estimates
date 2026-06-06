@@ -52,7 +52,10 @@ function UsersPage() {
 
   async function onSearchUser(e) {
     e.preventDefault();
-    if (!isProjectOwner) return;
+    if (!isProjectOwner) {
+      setError("Only the project owner can search and restore users.");
+      return;
+    }
     const emailToSearch = searchEmail.trim().toLowerCase();
     if (!emailToSearch) return;
 
@@ -94,7 +97,10 @@ function UsersPage() {
   }
 
   async function onUpdateRole(targetUid, newRole) {
-    if (!isProjectOwner) return;
+    if (!isProjectOwner) {
+      setError("Only the project owner can update user roles.");
+      return;
+    }
     try {
       setSaving(true);
       setError("");
@@ -115,7 +121,10 @@ function UsersPage() {
 
   async function onCreateAdmin(e) {
     e.preventDefault();
-    if (!isProjectOwner) return;
+    if (!isProjectOwner) {
+      setError("Only the project owner can create admin accounts.");
+      return;
+    }
     try {
       setSaving(true);
       setError("");
@@ -127,18 +136,25 @@ function UsersPage() {
         password: form.password,
         role: form.role,
       });
-      setMessage("Admin account created successfully.");
+      setMessage("User created successfully. Reloading list...");
       setForm({ fullName: "", email: "", password: "", role: "admin" });
-      await loadAdmins();
+      setTimeout(() => {
+        loadAdmins().then(() => {
+          setMessage("User created successfully!");
+        });
+      }, 500);
     } catch (err) {
-      setError(toFriendlyError(err, "Failed to create admin account."));
+      setError(toFriendlyError(err, "Failed to create user account."));
     } finally {
       setSaving(false);
     }
   }
 
   async function onRemoveAdmin(row) {
-    if (!isProjectOwner) return;
+    if (!isProjectOwner) {
+      setError("Only the project owner can remove admin accounts.");
+      return;
+    }
     if (!window.confirm(`Remove admin access for ${row.fullName || row.email || row.uid}?`)) return;
     try {
       setRemovingUid(row.uid);
