@@ -247,6 +247,7 @@ function UsersPage() {
                 <option value="superadmin">Super Admin (no underscore)</option>
                 <option value="support">Support</option>
                 <option value="social_reporter">Daily reports — submit only</option>
+                <option value="mag">Marketing, Analytics & Growth (MAG)</option>
               </select>
             </label>
           </div>
@@ -298,6 +299,7 @@ function UsersPage() {
                           <option value="superadmin">Super Admin (no underscore)</option>
                           <option value="support">Support</option>
                           <option value="social_reporter">Daily reports — submit only</option>
+                          <option value="mag">Marketing, Analytics & Growth (MAG)</option>
                         </select>
                       )}
                     </td>

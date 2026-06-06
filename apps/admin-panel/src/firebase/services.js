@@ -3475,7 +3475,7 @@ function normalizeRoleKey(value) {
 
 function isAdminLikeRole(roleValue) {
   const key = normalizeRoleKey(roleValue);
-  return key === "admin" || key === "superadmin" || key === "support";
+  return key === "admin" || key === "superadmin" || key === "support" || key === "mag";
 }
 
 export async function listAdminAccounts(maxItems = 500) {
@@ -3537,6 +3537,8 @@ export async function createAdminAccount({ actorUid, fullName, email, password, 
   } else if (roleKey === "socialreporter") {
     targetRole = "social_reporter";
     isAdminUser = false;
+  } else if (roleKey === "mag" || roleKey === "maandg") {
+    targetRole = "mag";
   }
   if (!cleanedEmail) throw new Error("Email is required.");
   if (cleanedPassword.length < 6) throw new Error("Password must be at least 6 characters.");
