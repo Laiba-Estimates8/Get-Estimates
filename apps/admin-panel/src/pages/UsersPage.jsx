@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
   createAdminAccount,
+  findUserByEmail,
   listAdminAccounts,
   revokeAdminAccount,
+  updateAdminUserRole,
 } from "../firebase/services";
 import { formatDate, toFriendlyError } from "../utils/format";
 import CopyIdButton from "../components/CopyIdButton";
@@ -24,6 +26,8 @@ function UsersPage() {
     password: "",
     role: "admin",
   });
+  const [searchEmail, setSearchEmail] = useState("");
+  const [searchingUser, setSearchingUser] = useState(false);
 
   const isProjectOwner = user?.uid === PROJECT_OWNER_UID;
 
@@ -45,6 +49,69 @@ function UsersPage() {
   }, []);
 
   const adminsCount = useMemo(() => rows.length, [rows]);
+
+  async function onSearchUser(e) {
+    e.preventDefault();
+    if (!isProjectOwner) return;
+    const emailToSearch = searchEmail.trim().toLowerCase();
+    if (!emailToSearch) return;
+
+    try {
+      setSearchingUser(true);
+      setError("");
+      setMessage("");
+      const foundUser = await findUserByEmail(emailToSearch);
+      if (!foundUser) {
+        setError(`No user found with email: ${emailToSearch}`);
+        return;
+      }
+
+      const alreadyInList = rows.some((r) => r.uid === foundUser.uid);
+      if (alreadyInList) {
+        setMessage(`User ${emailToSearch} is already in the list.`);
+        return;
+      }
+
+      const formattedUser = {
+        id: foundUser.id,
+        uid: foundUser.uid,
+        fullName: foundUser.fullName,
+        email: foundUser.email,
+        phoneNumber: foundUser.phoneNumber,
+        role: foundUser.role || "admin",
+        isAdmin: true,
+        createdAt: foundUser.createdAt,
+      };
+
+      setRows((prev) => [formattedUser, ...prev]);
+      setSearchEmail("");
+      setMessage(`User ${emailToSearch} found and added to the table below.`);
+    } catch (err) {
+      setError(toFriendlyError(err, "Failed to search user."));
+    } finally {
+      setSearchingUser(false);
+    }
+  }
+
+  async function onUpdateRole(targetUid, newRole) {
+    if (!isProjectOwner) return;
+    try {
+      setSaving(true);
+      setError("");
+      setMessage("");
+      await updateAdminUserRole({
+        actorUid: user.uid,
+        targetUid,
+        newRole,
+      });
+      setMessage("User role updated successfully.");
+      await loadAdmins();
+    } catch (err) {
+      setError(toFriendlyError(err, "Failed to update user role."));
+    } finally {
+      setSaving(false);
+    }
+  }
 
   async function onCreateAdmin(e) {
     e.preventDefault();
@@ -109,6 +176,30 @@ function UsersPage() {
         {message ? <p className="admin-flash-success">{message}</p> : null}
         {error ? <p className="error">{error}</p> : null}
 
+        {isProjectOwner ? (
+          <form className="admin-form-panel" onSubmit={onSearchUser} style={{ marginBottom: "2rem", borderBottom: "1px solid var(--admin-border)", paddingBottom: "1.5rem" }}>
+            <h3 style={{ fontSize: "1.1rem", marginBottom: "0.5rem" }}>Search & Restore User Access</h3>
+            <p className="muted small" style={{ marginBottom: "1rem" }}>Search for any user by email to view/restore their admin panel access.</p>
+            <div className="admin-form-panel-grid" style={{ gridTemplateColumns: "1fr auto", alignItems: "end", gap: "1rem" }}>
+              <label className="ig-field" style={{ marginBottom: 0 }}>
+                <span className="ig-field-label">Email Address</span>
+                <input
+                  className="ig-input"
+                  type="email"
+                  placeholder="e.g. user@getestimates.pk"
+                  value={searchEmail}
+                  onChange={(e) => setSearchEmail(e.target.value)}
+                  disabled={searchingUser}
+                  required
+                />
+              </label>
+              <button type="submit" className="btn btn-accent" disabled={searchingUser} style={{ height: "42px" }}>
+                {searchingUser ? "Searching..." : "Search User"}
+              </button>
+            </div>
+          </form>
+        ) : null}
+
         <form className="admin-form-panel" onSubmit={onCreateAdmin}>
           <div className="admin-form-panel-grid">
             <label className="ig-field">
@@ -153,6 +244,7 @@ function UsersPage() {
               >
                 <option value="admin">Admin</option>
                 <option value="super_admin">Super Admin</option>
+                <option value="superadmin">Super Admin (no underscore)</option>
                 <option value="support">Support</option>
                 <option value="social_reporter">Daily reports — submit only</option>
               </select>
@@ -190,7 +282,25 @@ function UsersPage() {
                   <tr key={row.uid}>
                     <td>{row.fullName || "—"}</td>
                     <td>{row.email || "—"}</td>
-                    <td>{row.role || "admin"}</td>
+                    <td>
+                      {!isProjectOwner || row.uid === PROJECT_OWNER_UID ? (
+                        <span className="capitalize">{row.role || "admin"}</span>
+                      ) : (
+                        <select
+                          className="ig-input py-1 px-2 text-xs"
+                          value={row.role || "admin"}
+                          onChange={(e) => onUpdateRole(row.uid, e.target.value)}
+                          disabled={saving || removingUid === row.uid}
+                          style={{ maxWidth: '180px' }}
+                        >
+                          <option value="admin">Admin</option>
+                          <option value="super_admin">Super Admin</option>
+                          <option value="superadmin">Super Admin (no underscore)</option>
+                          <option value="support">Support</option>
+                          <option value="social_reporter">Daily reports — submit only</option>
+                        </select>
+                      )}
+                    </td>
                     <td className="admin-table-nowrap">{formatDate(row.createdAt)}</td>
                     <td className="admin-table-actions">
                       <button

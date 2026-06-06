@@ -3555,6 +3555,7 @@ export async function createAdminAccount({ actorUid, fullName, email, password, 
       fullName: cleanedName || "Admin",
       name: cleanedName || "Admin",
       role: targetRole,
+      adminPanelRole: targetRole,
       isAdmin: isAdminUser,
       adminPanel: true,
       adminScope: "admin_panel",
@@ -3584,6 +3585,36 @@ export async function revokeAdminAccount({ actorUid, targetUid }) {
     adminRevokedBy: actorUid,
     updatedAt: serverTimestamp(),
   });
+}
+
+export async function updateAdminUserRole({ actorUid, targetUid, newRole }) {
+  if (actorUid !== PROJECT_OWNER_UID) {
+    throw new Error("Only the project owner can update user roles.");
+  }
+  if (!targetUid) throw new Error("Missing target UID.");
+  if (!newRole) throw new Error("Missing new role.");
+  if (targetUid === PROJECT_OWNER_UID) throw new Error("Project owner's role cannot be changed.");
+  await updateDoc(doc(db, "users", targetUid), {
+    role: newRole,
+    updatedAt: serverTimestamp(),
+  });
+}
+
+export async function findUserByEmail(email) {
+  const q = query(collection(db, "users"), where("email", "==", String(email ?? "").trim().toLowerCase()));
+  const snap = await getDocs(q);
+  if (snap.empty) return null;
+  const docObj = snap.docs[0];
+  const data = docObj.data();
+  return {
+    id: docObj.id,
+    uid: data.uid ?? docObj.id,
+    fullName: data.fullName ?? data.name ?? data.displayName ?? "",
+    email: data.email ?? "",
+    phoneNumber: data.phoneNumber ?? data.phone ?? "",
+    role: data.role ?? "admin",
+    createdAt: data.createdAt ?? null,
+  };
 }
 
 function _defaultMaterialPricingPayload() {
