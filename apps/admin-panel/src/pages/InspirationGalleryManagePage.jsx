@@ -1461,6 +1461,11 @@ function InspirationGalleryManagePage() {
                 <p className="muted small m-0">
                   {[row.category, row.subCategory].filter(Boolean).join(" · ") || "—"}
                 </p>
+                {row.createdByEmail || row.createdBy ? (
+                  <p className="muted text-[11px] m-0">
+                    Uploaded by: <span className="text-[var(--admin-text)]">{row.createdByEmail || row.createdBy}</span>
+                  </p>
+                ) : null}
                 <div className="flex flex-wrap gap-1.5">
                   {(row.tags.length ? row.tags : [row.tag]).filter(Boolean).slice(0, 6).map((t) => (
                     <span
