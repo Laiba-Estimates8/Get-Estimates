@@ -3552,19 +3552,17 @@ export async function createAdminAccount({ actorUid, fullName, email, password, 
     let uid;
     let isNewUser = false;
 
-    try {
-      // Try to find existing user by email
-      const existingUser = await admin.auth().getUserByEmail(cleanedEmail);
-      uid = existingUser.uid;
-    } catch (err) {
-      // User doesn't exist, create new one
-      if (err?.code === "auth/user-not-found") {
-        const credential = await createUserWithEmailAndPassword(secondaryAuth, cleanedEmail, cleanedPassword);
-        uid = credential.user.uid;
-        isNewUser = true;
-      } else {
-        throw err;
-      }
+    // Check if user already exists in Firestore by email
+    const existingUserQuery = await getDocs(query(collection(db, "users"), where("email", "==", cleanedEmail)));
+
+    if (existingUserQuery.docs.length > 0) {
+      // User exists, just update their record
+      uid = existingUserQuery.docs[0].id;
+    } else {
+      // User doesn't exist, create new Firebase Auth account
+      const credential = await createUserWithEmailAndPassword(secondaryAuth, cleanedEmail, cleanedPassword);
+      uid = credential.user.uid;
+      isNewUser = true;
     }
 
     await setDoc(doc(db, "users", uid), {
