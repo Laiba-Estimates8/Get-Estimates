@@ -13,6 +13,33 @@ import 'package:flutter_cache_manager/flutter_cache_manager.dart';
 class FirestoreImagePrecache {
   FirestoreImagePrecache._();
 
+  static List<String> _orderedWindowUris(
+    List<String> uris, {
+    required int centerIndex,
+    int ahead = 2,
+    int behind = 1,
+  }) {
+    if (uris.isEmpty) return const [];
+    final ordered = <String>[];
+    final seen = <String>{};
+
+    void addAt(int index) {
+      if (index < 0 || index >= uris.length) return;
+      final uri = uris[index].trim();
+      if (uri.isEmpty || !seen.add(uri)) return;
+      ordered.add(uri);
+    }
+
+    addAt(centerIndex);
+    for (var offset = 1; offset <= ahead; offset++) {
+      addAt(centerIndex + offset);
+    }
+    for (var offset = 1; offset <= behind; offset++) {
+      addAt(centerIndex - offset);
+    }
+    return ordered;
+  }
+
   /// After Firebase init: fetch gallery docs once and warm first-row images (no [BuildContext]).
   static Future<void> warmGalleryForSignedInUser({int limit = 32}) async {
     try {
@@ -132,5 +159,29 @@ class FirestoreImagePrecache {
     if (futures.isNotEmpty) {
       await Future.wait(futures);
     }
+  }
+
+  /// Warm the current image plus a small window around it for fast swipes
+  /// without downloading the entire gallery up front.
+  static Future<void> warmWindow(
+    BuildContext? context,
+    List<String> uris, {
+    required int centerIndex,
+    int ahead = 2,
+    int behind = 1,
+    double logicalTileSize = 180,
+  }) {
+    final ordered = _orderedWindowUris(
+      uris,
+      centerIndex: centerIndex,
+      ahead: ahead,
+      behind: behind,
+    );
+    return warmUris(
+      context,
+      ordered,
+      limit: ordered.length,
+      logicalTileSize: logicalTileSize,
+    );
   }
 }

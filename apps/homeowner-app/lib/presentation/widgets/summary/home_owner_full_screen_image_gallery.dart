@@ -1,3 +1,4 @@
+import 'dart:async' show unawaited;
 import 'dart:ui' show ImageFilter;
 
 import 'package:app/app/router/app_router.dart';
@@ -100,17 +101,18 @@ class _HomeOwnerFullScreenImageGalleryState
     _currentIndex = widget.initialIndex.clamp(0, widget.images.length - 1);
     _controller = PageController(initialPage: _currentIndex);
 
-    // Prefetch all original images immediately for instant transitions
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _prefetchAllImages();
+      _prefetchAroundCurrentIndex();
     });
   }
 
-  Future<void> _prefetchAllImages() async {
-    await FirestoreImagePrecache.warmUris(
+  Future<void> _prefetchAroundCurrentIndex() async {
+    await FirestoreImagePrecache.warmWindow(
       context,
       widget.images,
-      limit: widget.images.length,
+      centerIndex: _currentIndex,
+      ahead: 2,
+      behind: 1,
       logicalTileSize: 520,
     );
   }
@@ -148,6 +150,7 @@ class _HomeOwnerFullScreenImageGalleryState
                 _currentIndex = index;
                 _pageScrollEnabled = true;
               });
+              unawaited(_prefetchAroundCurrentIndex());
             },
             itemBuilder: (context, index) {
               if (widget.images.isEmpty) {

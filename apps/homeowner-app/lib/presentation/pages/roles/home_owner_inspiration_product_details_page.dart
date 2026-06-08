@@ -429,23 +429,6 @@ class _HomeOwnerInspirationProductDetailsPageState
     return out;
   }
 
-  void _precacheGalleryImages(
-    Iterable<String> uris, {
-    double logicalSize = _kHeroCarouselLogicalHeight,
-  }) {
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      unawaited(
-        FirestoreImagePrecache.warmUris(
-          context,
-          uris,
-          limit: _kPrecacheAllSlidesLimit,
-          logicalTileSize: logicalSize,
-        ),
-      );
-    });
-  }
-
   Future<void> _precacheGalleryImagesNow(
     Iterable<String> uris, {
     double logicalSize = _kHeroCarouselLogicalHeight,
@@ -459,6 +442,28 @@ class _HomeOwnerInspirationProductDetailsPageState
     );
   }
 
+  void _precacheAroundActiveImage({
+    int? centerIndex,
+    double logicalSize = _kHeroCarouselLogicalHeight,
+  }) {
+    final uris = _galleryImages;
+    if (!mounted || uris.isEmpty) return;
+    final index = (centerIndex ?? _activeImageIndex).clamp(0, uris.length - 1);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      unawaited(
+        FirestoreImagePrecache.warmWindow(
+          context,
+          uris,
+          centerIndex: index,
+          ahead: 2,
+          behind: 1,
+          logicalTileSize: logicalSize,
+        ),
+      );
+    });
+  }
+
   void _parseRouteArguments() {
     if (!mounted) return;
     setState(() {
@@ -466,7 +471,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       _productGallerySlides = const [];
       _productListedPricePkr = null;
     });
-    _precacheGalleryImages(_galleryImages);
+    _precacheAroundActiveImage();
     ArchitectureLayoutUnlockStore.instance.ensureLoaded().then((_) {
       if (mounted) setState(() {});
     });
@@ -493,7 +498,7 @@ class _HomeOwnerInspirationProductDetailsPageState
       final slides = _gallerySlidesResolvedFromProduct(data);
 
       if (slides.isNotEmpty && mounted) {
-        await _precacheGalleryImagesNow(slides.map((s) => s.uri));
+        await _precacheGalleryImagesNow(slides.take(3).map((s) => s.uri));
       }
       if (!mounted) return;
 
@@ -913,9 +918,10 @@ class _HomeOwnerInspirationProductDetailsPageState
   }
 
   Widget _buildHero(BuildContext context, ResponsivePageData data) {
+    final carouselLogicalH = _heroCarouselLogicalHeight(data);
     return SizedBox(
       width: double.infinity,
-      height: data.sy(380).clamp(320.0, 390.0),
+      height: carouselLogicalH,
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -934,6 +940,10 @@ class _HomeOwnerInspirationProductDetailsPageState
                   setState(() {
                     _activeImageIndex = index;
                   });
+                  _precacheAroundActiveImage(
+                    centerIndex: index,
+                    logicalSize: carouselLogicalH,
+                  );
                 },
                 itemBuilder: (context, index) {
                   if (_galleryImages.isEmpty) {
@@ -942,7 +952,6 @@ class _HomeOwnerInspirationProductDetailsPageState
                   final slides = _effectiveGallerySlides;
                   final slide =
                       index < slides.length ? slides[index] : null;
-                  final carouselLogicalH = _heroCarouselLogicalHeight(data);
                   final memPx =
                       (carouselLogicalH * MediaQuery.devicePixelRatioOf(context))
                           .round();
