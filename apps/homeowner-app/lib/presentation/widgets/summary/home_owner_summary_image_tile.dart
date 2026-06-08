@@ -13,6 +13,7 @@ class HomeOwnerSummaryImageTile extends StatelessWidget {
     this.fit = BoxFit.cover,
     this.fallbackAsset = 'assets/images/frame_12.png',
     this.showNetworkProgress = true,
+    this.progressPlaceholder,
     this.fallbackUri,
     this.memCacheWidth,
     this.memCacheHeight,
@@ -24,6 +25,7 @@ class HomeOwnerSummaryImageTile extends StatelessWidget {
   final BoxFit fit;
   final String fallbackAsset;
   final bool showNetworkProgress;
+  final Widget? progressPlaceholder;
 
   /// Full-size URL to retry with when [uri] is a `/thumbnails/...` URL that
   /// 404s (resize extension may not have finished writing the thumbnail yet).
@@ -56,19 +58,20 @@ class HomeOwnerSummaryImageTile extends StatelessWidget {
         memCacheHeight: memCacheHeight,
         placeholder: fallback,
         progressPlaceholder: showNetworkProgress
-            ? const ColoredBox(
-                color: Color(0xFFF0F5F3),
-                child: Center(
-                  child: SizedBox(
-                    width: 28,
-                    height: 28,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.5,
-                      color: Color(0xFF4C8F70),
+            ? (progressPlaceholder ??
+                  const ColoredBox(
+                    color: Color(0xFFF0F5F3),
+                    child: Center(
+                      child: SizedBox(
+                        width: 28,
+                        height: 28,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2.5,
+                          color: Color(0xFF4C8F70),
+                        ),
+                      ),
                     ),
-                  ),
-                ),
-              )
+                  ))
             : fallback,
         fadeInDuration: Duration.zero,
         fadeOutDuration: Duration.zero,

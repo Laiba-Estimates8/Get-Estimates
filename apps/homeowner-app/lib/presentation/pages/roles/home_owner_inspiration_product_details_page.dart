@@ -387,23 +387,7 @@ class _HomeOwnerInspirationProductDetailsPageState
   double _heroCarouselLogicalHeight(ResponsivePageData data) =>
       data.sy(_kHeroCarouselLogicalHeight).clamp(320.0, 390.0);
 
-  /// Predicts the resize-extension thumbnail URL from a full Storage HTTPS URL.
-  static String? _predictThumbnailUrlFromFullStorageUrl(String fullUrl) {
-    final u = fullUrl.trim();
-    if (!u.startsWith('http') || !u.contains('/gallery/') || u.contains('/thumbnails/')) {
-      return null;
-    }
-    final match = RegExp(r'^(.*\/gallery\/)([^/]+)$').firstMatch(u);
-    if (match == null) return null;
-    final prefix = match.group(1)!;
-    final filename = match.group(2)!;
-    final dot = filename.lastIndexOf('.');
-    if (dot <= 0) return null;
-    final stem = filename.substring(0, dot);
-    return '${prefix}thumbnails/${stem}_400x400.jpeg';
-  }
-
-  /// Display URI (thumbnail when available) + full-size fallback for one slide.
+  /// Detail pages always prefer the original uploaded image.
   ({String displayUri, String fallbackUri}) _displayAndFallbackForProductImage({
     required String fullUri,
     required Map<String, dynamic> data,
@@ -411,17 +395,6 @@ class _HomeOwnerInspirationProductDetailsPageState
   }) {
     final full = fullUri.trim();
     if (full.isEmpty) return (displayUri: '', fallbackUri: '');
-
-    String? thumb;
-    if (index == 0) {
-      final docThumb = (data['thumbnailUrl'] ?? '').toString().trim();
-      if (docThumb.isNotEmpty) thumb = docThumb;
-    }
-    thumb ??= _predictThumbnailUrlFromFullStorageUrl(full);
-
-    if (thumb != null && thumb.isNotEmpty && thumb != full) {
-      return (displayUri: thumb, fallbackUri: full);
-    }
     return (displayUri: full, fallbackUri: '');
   }
 
@@ -450,26 +423,7 @@ class _HomeOwnerInspirationProductDetailsPageState
     for (var i = 0; i < vm.galleryImageUrls.length; i++) {
       final full = vm.galleryImageUrls[i].trim();
       if (full.isEmpty) continue;
-      if (i == 0 && (vm.previewImageUrl?.trim().isNotEmpty ?? false)) {
-        final thumb = vm.previewImageUrl!.trim();
-        final fb = vm.fallbackImageUrl.trim();
-        out.add(
-          ArchitectureGallerySlide(
-            uri: thumb,
-            fallbackUri: fb.isNotEmpty
-                ? fb
-                : (thumb != full ? full : null),
-          ),
-        );
-      } else {
-        final thumb = _predictThumbnailUrlFromFullStorageUrl(full);
-        out.add(
-          ArchitectureGallerySlide(
-            uri: thumb ?? full,
-            fallbackUri: thumb != null && thumb != full ? full : null,
-          ),
-        );
-      }
+      out.add(ArchitectureGallerySlide(uri: full));
     }
     return out;
   }

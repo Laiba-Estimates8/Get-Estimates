@@ -1,6 +1,7 @@
 import 'dart:ui' show ImageFilter;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_tile.dart';
 import 'package:flutter/material.dart';
 
@@ -106,32 +107,12 @@ class _HomeOwnerFullScreenImageGalleryState
   }
 
   Future<void> _prefetchAllImages() async {
-    // Aggressively prefetch all images for instant swipe transitions
-    final imagesToPrefetch = <String>[];
-    for (final uri in widget.images) {
-      final trimmed = uri.trim();
-      if (trimmed.isNotEmpty) {
-        imagesToPrefetch.add(trimmed);
-      }
-    }
-
-    if (!mounted) return;
-
-    // Prefetch current and next 2 images first for immediate responsiveness
-    for (int i = 0; i < imagesToPrefetch.length && i < 3; i++) {
-      if (!mounted) return;
-      await precacheImage(NetworkImage(imagesToPrefetch[i]), context)
-          .catchError((_) {});
-    }
-
-    if (!mounted) return;
-
-    // Then prefetch remaining images in background
-    for (int i = 3; i < imagesToPrefetch.length; i++) {
-      precacheImage(NetworkImage(imagesToPrefetch[i]), context)
-          .catchError((_) {})
-          .ignore(); // Non-blocking
-    }
+    await FirestoreImagePrecache.warmUris(
+      context,
+      widget.images,
+      limit: widget.images.length,
+      logicalTileSize: 520,
+    );
   }
 
   @override
@@ -257,6 +238,20 @@ class _HomeOwnerFullScreenImageGalleryState
   }
 }
 
+Widget _fullScreenImageLoadingPlaceholder() => const ColoredBox(
+      color: Colors.black,
+      child: Center(
+        child: SizedBox(
+          width: 34,
+          height: 34,
+          child: CircularProgressIndicator(
+            strokeWidth: 2.6,
+            color: Colors.white,
+          ),
+        ),
+      ),
+    );
+
 /// One gallery slide with pinch-to-zoom; disables [PageView] swipe while zoomed.
 class _FullScreenZoomImageSlide extends StatefulWidget {
   const _FullScreenZoomImageSlide({
@@ -289,15 +284,7 @@ class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
   void initState() {
     super.initState();
     _transformController.addListener(_handleTransform);
-
-    // Pre-load image immediately for instant display
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && widget.uri.isNotEmpty) {
-        precacheImage(NetworkImage(widget.uri), context)
-            .catchError((_) {})
-            .ignore();
-      }
-    });
+    WidgetsBinding.instance.addPostFrameCallback((_) => _warmCurrentImage());
   }
 
   @override
@@ -313,6 +300,19 @@ class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
     if (oldWidget.isActive && !widget.isActive) {
       _resetZoom(notifyParent: true);
     }
+    if (oldWidget.uri != widget.uri) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => _warmCurrentImage());
+    }
+  }
+
+  Future<void> _warmCurrentImage() async {
+    if (!mounted || widget.uri.trim().isEmpty) return;
+    await FirestoreImagePrecache.warmUris(
+      context,
+      [widget.uri],
+      limit: 1,
+      logicalTileSize: 520,
+    );
   }
 
   void _handleTransform() {
@@ -348,7 +348,8 @@ class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
               uri: widget.uri,
               fit: BoxFit.contain,
               fallbackAsset: widget.fallbackAsset,
-              showNetworkProgress: false,
+              showNetworkProgress: true,
+              progressPlaceholder: _fullScreenImageLoadingPlaceholder(),
               memCacheWidth: 1440,
               memCacheHeight: 1440,
             ),
