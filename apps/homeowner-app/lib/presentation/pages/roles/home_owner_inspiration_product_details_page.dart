@@ -13,6 +13,7 @@ import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
+import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:app/presentation/widgets/summary/home_owner_full_screen_image_gallery.dart';
 import 'package:app/presentation/widgets/summary/home_owner_summary_image_tile.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
@@ -551,14 +552,16 @@ class _HomeOwnerInspirationProductDetailsPageState
       }
     }
 
+    final primary = resolveFirestoreImageUri(data)?.trim();
     if (out.isEmpty) {
-      final primary = resolveFirestoreImageUri(data)?.trim();
       if (primary != null && primary.isNotEmpty) {
         out.add(primary);
       }
     } else {
-      final primary = resolveFirestoreImageUri(data)?.trim();
-      if (primary != null && primary.isNotEmpty && !out.contains(primary)) {
+      if (primary != null &&
+          primary.isNotEmpty &&
+          !out.contains(primary) &&
+          !isFirestoreResizedThumbnailUri(primary)) {
         out.insert(0, primary);
       }
     }

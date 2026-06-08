@@ -7,6 +7,16 @@ bool isFirestoreDataImageUri(String s) {
   return t.startsWith('data:image/') && t.contains('base64,');
 }
 
+/// True when [s] looks like a Firebase Resize Images thumbnail variant.
+bool isFirestoreResizedThumbnailUri(String s) {
+  final t = s.trim().toLowerCase();
+  if (t.isEmpty) return false;
+  return t.contains('/thumbnails/') ||
+      t.contains('_400x400.') ||
+      t.contains('_200x200.') ||
+      t.contains('_600x600.');
+}
+
 /// Prefer Firestore `imageCode`, then common URL fields (https or data URI).
 String? resolveFirestoreImageUri(Map<String, dynamic>? data) {
   if (data == null) return null;
@@ -50,16 +60,20 @@ List<String> _readImageUrisFromImagesField(dynamic value) {
 
 /// Primary image plus [imageUrls], [imageCodes], and nested [images] entries.
 List<String> collectFirestoreImageUris(Map<String, dynamic> data) {
-  final primary = resolveFirestoreImageUri(data)?.trim() ?? '';
   final extras = <String>[
     ..._readStringList(data['imageUrls']),
     ..._readStringList(data['imageCodes']),
     ..._readImageUrisFromImagesField(data['images']),
   ];
+  final primary = resolveFirestoreImageUri(data)?.trim() ?? '';
   final out = <String>[];
-  if (primary.isNotEmpty) out.add(primary);
   for (final e in extras) {
     if (e.isNotEmpty && !out.contains(e)) out.add(e);
+  }
+  if (primary.isNotEmpty &&
+      !out.contains(primary) &&
+      (out.isEmpty || !isFirestoreResizedThumbnailUri(primary))) {
+    out.insert(0, primary);
   }
   return out;
 }
