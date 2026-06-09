@@ -53,6 +53,13 @@ ANDROID_RELEASE_SIGNING.txt
 # Firebase Hosting deploy cache (per-target hashed manifests)
 /.firebase/
 
+# Legacy root Flutter app (pubspec.yaml) — machine-generated iOS outputs
+/ios/Flutter/Generated.xcconfig
+/ios/Flutter/flutter_export_environment.sh
+/ios/Flutter/ephemeral/
+/ios/Runner/GeneratedPluginRegistrant.h
+/ios/Runner/GeneratedPluginRegistrant.m
+
 # Monorepo apps
 /apps/website/node_modules/
 /apps/website/dist/
