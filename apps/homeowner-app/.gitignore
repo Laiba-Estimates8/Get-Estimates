@@ -49,6 +49,7 @@ app.*.map.json
 # iOS build artifacts
 /ios/Pods/
 /ios/Podfile.lock
+/ios/build/
 
 # Node helper: tool/rasterize_asset1_svg_to_png.cjs
 /tool/node_modules/
