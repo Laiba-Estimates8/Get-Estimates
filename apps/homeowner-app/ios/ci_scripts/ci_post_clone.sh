@@ -49,5 +49,11 @@ rm -f ios/Flutter/ephemeral/flutter_native_integration.env
 flutter pub get
 flutter build ios --config-only --release
 
+if [ ! -f ios/Flutter/Generated.xcconfig ]; then
+  echo "Missing ios/Flutter/Generated.xcconfig after flutter build ios --config-only"
+  exit 1
+fi
+
 cd ios
 pod install
+chmod -R +x Pods/Target\ Support\ Files/
