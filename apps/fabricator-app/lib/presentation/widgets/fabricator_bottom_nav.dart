@@ -1,7 +1,10 @@
+import 'dart:math' as math;
+
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/saved_estimates_store.dart';
 import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/fabricator_nav_bar_metrics.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -15,99 +18,175 @@ class FabricatorBottomNav extends StatelessWidget {
     required this.activeTab,
     this.includeBottomInset = true,
     this.disableActiveState = false,
+    this.useViewPaddingBottomInset = false,
   });
 
   final ResponsivePageData data;
   final FabricatorNavTab activeTab;
   final bool includeBottomInset;
   final bool disableActiveState;
+  final bool useViewPaddingBottomInset;
+
+  double _resolveBottomInset(BuildContext context) {
+    if (!includeBottomInset) return 0.0;
+    if (useViewPaddingBottomInset) {
+      final viewBottom = MediaQuery.viewPaddingOf(context).bottom;
+      final paddingBottom = MediaQuery.paddingOf(context).bottom;
+      final gestureBottom = MediaQuery.systemGestureInsetsOf(context).bottom;
+      final reportedBottom = math.max(
+        math.max(viewBottom, paddingBottom),
+        gestureBottom,
+      );
+      if (reportedBottom > 0.5) return reportedBottom;
+      return data.bottomOffset;
+    }
+    return data.pinnedChromeBottomInset;
+  }
 
   @override
   Widget build(BuildContext context) {
-    final navHeight = data.sy(64).clamp(58.0, 68.0);
-    final bottomInset = includeBottomInset ? data.pinnedChromeBottomInset : 0.0;
-    return Container(
-      height: navHeight + bottomInset,
-      padding: EdgeInsets.fromLTRB(data.sx(12), 0, data.sx(12), bottomInset),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.vertical(top: Radius.circular(data.sr(16))),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceAround,
-        children: [
-          _BottomNavItem(
-            label: 'Home',
-            svgAsset: 'assets/images/bottom_nav_home_icon.svg',
-            active: !disableActiveState && activeTab == FabricatorNavTab.home,
-            onTap: () => Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.fabricatorInterface),
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final navHeight = fabricatorNavBarContentHeight(data.sy);
+    final bottomInset = _resolveBottomInset(context);
+    final horizontal = data.sx(20).clamp(16.0, 32.0);
+    final barRadius = data.sr(28).clamp(22.0, 34.0);
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Padding(
+          padding: EdgeInsets.only(left: horizontal, right: horizontal),
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: isDark ? AppColors.darkSurfaceElevated : Colors.white,
+              borderRadius: BorderRadius.all(Radius.circular(barRadius)),
+              boxShadow: [
+                BoxShadow(
+                  color: isDark
+                      ? const Color(0x33000000)
+                      : const Color(0x140F172A),
+                  blurRadius: 16,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.all(Radius.circular(barRadius)),
+              child: Material(
+                color: Colors.transparent,
+                child: SizedBox(
+                  height: navHeight,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: data.sx(6)),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: _BottomNavItem(
+                            label: 'Home',
+                            svgAsset: 'assets/images/bottom_nav_home_icon.svg',
+                            active:
+                                !disableActiveState &&
+                                activeTab == FabricatorNavTab.home,
+                            onTap: () => Navigator.of(
+                              context,
+                            ).pushReplacementNamed(AppRouter.fabricatorInterface),
+                            data: data,
+                          ),
+                        ),
+                        Expanded(
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable:
+                                SavedEstimatesStore.instance.estimatesGlowListenable,
+                            builder: (context, showGlow, _) {
+                              return _BottomNavItem(
+                                label: 'Saved',
+                                svgAsset:
+                                    'assets/images/bottom_nav_estimates_icon.svg',
+                                active:
+                                    !disableActiveState &&
+                                    activeTab == FabricatorNavTab.estimates,
+                                showGlow:
+                                    showGlow &&
+                                    (disableActiveState ||
+                                        activeTab != FabricatorNavTab.estimates),
+                                onTap: () {
+                                  SavedEstimatesStore.instance.clearGlow();
+                                  Navigator.of(context).pushReplacementNamed(
+                                    AppRouter.fabricatorEstimates,
+                                  );
+                                },
+                                data: data,
+                              );
+                            },
+                          ),
+                        ),
+                        Expanded(
+                          child: _BottomNavItem(
+                            label: 'Bids',
+                            svgAsset: 'assets/images/bottom_nav_bids_icon.svg',
+                            active:
+                                !disableActiveState &&
+                                activeTab == FabricatorNavTab.bids,
+                            onTap: () => Navigator.of(context)
+                                .pushReplacementNamed(
+                                  AppRouter.fabricatorProjectBids,
+                                ),
+                            data: data,
+                          ),
+                        ),
+                        Expanded(
+                          child: ValueListenableBuilder<bool>(
+                            valueListenable:
+                                SavedProjectsStore.instance.projectsGlowListenable,
+                            builder: (context, showGlow, _) {
+                              return _BottomNavItem(
+                                label: 'Projects',
+                                svgAsset:
+                                    'assets/images/bottom_nav_projects_icon.svg',
+                                active:
+                                    !disableActiveState &&
+                                    activeTab == FabricatorNavTab.projects,
+                                showGlow:
+                                    showGlow &&
+                                    (disableActiveState ||
+                                        activeTab != FabricatorNavTab.projects),
+                                onTap: () {
+                                  SavedProjectsStore.instance.clearGlow();
+                                  Navigator.of(context).pushReplacementNamed(
+                                    AppRouter.fabricatorProjects,
+                                  );
+                                },
+                                data: data,
+                              );
+                            },
+                          ),
+                        ),
+                        Expanded(
+                          child: _BottomNavItem(
+                            label: 'Profile',
+                            svgAsset:
+                                'assets/images/bottom_nav_profile_icon.svg',
+                            active:
+                                !disableActiveState &&
+                                activeTab == FabricatorNavTab.profile,
+                            onTap: () => Navigator.of(
+                              context,
+                            ).pushReplacementNamed(AppRouter.fabricatorProfile),
+                            data: data,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
           ),
-          ValueListenableBuilder<bool>(
-            valueListenable:
-                SavedEstimatesStore.instance.estimatesGlowListenable,
-            builder: (context, showGlow, _) {
-              return _BottomNavItem(
-                label: 'Estimates',
-                svgAsset: 'assets/images/bottom_nav_estimates_icon.svg',
-                active:
-                    !disableActiveState &&
-                    activeTab == FabricatorNavTab.estimates,
-                showGlow:
-                    showGlow &&
-                    (disableActiveState ||
-                        activeTab != FabricatorNavTab.estimates),
-                onTap: () {
-                  SavedEstimatesStore.instance.clearGlow();
-                  Navigator.of(
-                    context,
-                  ).pushReplacementNamed(AppRouter.fabricatorEstimates);
-                },
-              );
-            },
-          ),
-          _BottomNavItem(
-            label: 'Bids',
-            svgAsset: 'assets/images/bottom_nav_notification_icon.svg',
-            active: !disableActiveState && activeTab == FabricatorNavTab.bids,
-            onTap: () => Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.fabricatorProjectBids),
-          ),
-          ValueListenableBuilder<bool>(
-            valueListenable: SavedProjectsStore.instance.projectsGlowListenable,
-            builder: (context, showGlow, _) {
-              return _BottomNavItem(
-                label: 'Projects',
-                svgAsset: 'assets/images/bottom_nav_projects_icon.svg',
-                active:
-                    !disableActiveState &&
-                    activeTab == FabricatorNavTab.projects,
-                showGlow:
-                    showGlow &&
-                    (disableActiveState ||
-                        activeTab != FabricatorNavTab.projects),
-                onTap: () {
-                  SavedProjectsStore.instance.clearGlow();
-                  Navigator.of(
-                    context,
-                  ).pushReplacementNamed(AppRouter.fabricatorProjects);
-                },
-              );
-            },
-          ),
-          _BottomNavItem(
-            label: 'Profile',
-            svgAsset: 'assets/images/bottom_nav_profile_icon.svg',
-            active:
-                !disableActiveState && activeTab == FabricatorNavTab.profile,
-            onTap: () => Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.fabricatorProfile),
-          ),
-        ],
-      ),
+        ),
+        if (includeBottomInset && bottomInset > 0.5)
+          SizedBox(width: double.infinity, height: bottomInset),
+      ],
     );
   }
 }
@@ -118,6 +197,7 @@ class _BottomNavItem extends StatelessWidget {
     required this.svgAsset,
     required this.active,
     required this.onTap,
+    required this.data,
     this.showGlow = false,
   });
 
@@ -126,16 +206,22 @@ class _BottomNavItem extends StatelessWidget {
   final bool active;
   final VoidCallback onTap;
   final bool showGlow;
+  final ResponsivePageData data;
 
   @override
   Widget build(BuildContext context) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(8),
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          AnimatedContainer(
+    final side = fabricatorNavIconSide(data.sr);
+    final labelSize = data.sy(8).clamp(6.0, 9.0);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final inactive = isDark ? AppColors.darkMutedText : const Color(0xFF9A9A9A);
+    return Semantics(
+      button: true,
+      label: label,
+      child: GestureDetector(
+        onTap: onTap,
+        behavior: HitTestBehavior.opaque,
+        child: Center(
+          child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             padding: EdgeInsets.all(showGlow ? 3 : 0),
             decoration: BoxDecoration(
@@ -150,49 +236,39 @@ class _BottomNavItem extends StatelessWidget {
                     ]
                   : null,
             ),
-            child: SizedBox(
-              width: 20,
-              height: 20,
-              child: label == 'Profile'
-                  ? Icon(
-                      active ? Icons.person : Icons.person_outline,
-                      size: 20,
-                      color: active
-                          ? AppColors.primaryGrStart
-                          : const Color(0xFF9A9A9A),
-                    )
-                  : label == 'Bids'
-                  ? Icon(
-                      active ? Icons.gavel_rounded : Icons.gavel_outlined,
-                      size: 20,
-                      color: active
-                          ? AppColors.primaryGrStart
-                          : const Color(0xFF9A9A9A),
-                    )
-                  : SvgPicture.asset(
-                      svgAsset,
-                      fit: BoxFit.contain,
-                      colorFilter: ColorFilter.mode(
-                        active
-                            ? AppColors.primaryGrStart
-                            : const Color(0xFF9A9A9A),
-                        BlendMode.srcIn,
-                      ),
-                    ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                SizedBox(
+                  width: side,
+                  height: side,
+                  child: SvgPicture.asset(
+                          svgAsset,
+                          fit: BoxFit.contain,
+                          colorFilter: ColorFilter.mode(
+                            active ? AppColors.primaryGrStart : inactive,
+                            BlendMode.srcIn,
+                          ),
+                        ),
+                ),
+                SizedBox(height: data.sy(3).clamp(2.0, 4.0)),
+                Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: TextStyle(
+                    fontSize: labelSize,
+                    color: active ? AppColors.primaryGrStart : inactive,
+                    fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                    height: 1.0,
+                  ),
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 3),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 9,
-              color: active
-                  ? AppColors.primaryGrStart
-                  : const Color(0xFF9A9A9A),
-              fontWeight: active ? FontWeight.w600 : FontWeight.w400,
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }

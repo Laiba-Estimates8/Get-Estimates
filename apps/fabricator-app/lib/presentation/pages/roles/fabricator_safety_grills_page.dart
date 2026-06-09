@@ -65,7 +65,7 @@ class _FabricatorSafetyGrillsPageState
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
         final footerHeight = data.sy(64).clamp(58.0, 68.0);
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
+        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
         final increasedCardHeight = data.sy(190).clamp(188.0, 216.0);
         return Stack(
           children: [

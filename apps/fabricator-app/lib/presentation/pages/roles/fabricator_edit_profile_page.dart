@@ -58,7 +58,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
         ),
       ),
       builder: (context, data) {
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
+        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
         final isKeyboardOpen = MediaQuery.of(context).viewInsets.bottom > 0;
         return Stack(
           children: [
@@ -88,7 +88,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                 data.sx(16),
                 isKeyboardOpen
                     ? data.sy(24)
-                    : bottomNavHeight + data.bottomOffset + data.sy(88),
+                    : bottomNavHeight + data.sy(88),
               ),
               child: Column(
                 children: [
@@ -236,7 +236,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
               Positioned(
                 left: data.sx(32),
                 right: data.sx(32),
-                bottom: bottomNavHeight + data.bottomOffset + data.sy(14),
+                bottom: bottomNavHeight + data.sy(14),
                 child: SizedBox(
                   height: data.sy(46).clamp(44.0, 48.0),
                   child: ElevatedButton(

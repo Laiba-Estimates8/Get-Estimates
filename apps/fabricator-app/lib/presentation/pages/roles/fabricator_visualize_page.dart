@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
+import 'package:app/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -91,56 +92,19 @@ class _FabricatorWindowEstimatePageState
   }
 
   Widget _buildTopBar(BuildContext context, ResponsivePageData data) {
-    return SizedBox(
-      height: data.sy(32).clamp(30.0, 36.0),
-      child: Row(
-        children: [
-          InkWell(
-            onTap: () {
-              if (Navigator.of(context).canPop()) {
-                Navigator.of(context).pop();
-                return;
-              }
-              Navigator.of(
-                context,
-              ).pushReplacementNamed(AppRouter.fabricatorInterface);
-            },
-            borderRadius: BorderRadius.circular(data.sr(10)),
-            child: Container(
-              width: data.sr(27).clamp(24.0, 27.0),
-              height: data.sr(27).clamp(24.0, 27.0),
-              decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFF090909)),
-                borderRadius: BorderRadius.circular(data.sr(10)),
-              ),
-              child: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                size: data.sr(13).clamp(11.0, 13.0),
-                color: const Color(0xFF090909),
-              ),
-            ),
-          ),
-          SizedBox(width: data.sx(19)),
-          Expanded(
-            child: FittedBox(
-              fit: BoxFit.scaleDown,
-              alignment: Alignment.centerRight,
-              child: Text(
-                'Window Estimate',
-                maxLines: 1,
-                softWrap: false,
-                textAlign: TextAlign.right,
-                style: TextStyle(
-                  color: const Color(0xFF090909),
-                  fontSize: data.sp(28).clamp(22.0, 28.0),
-                  fontWeight: FontWeight.w600,
-                  height: 24 / 28,
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return FabricatorBackTitleHeaderRow(
+      data: data,
+      title: 'Window Estimate',
+      foregroundColor: const Color(0xFF090909),
+      onBack: () {
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+          return;
+        }
+        Navigator.of(
+          context,
+        ).pushReplacementNamed(AppRouter.fabricatorInterface);
+      },
     );
   }
 

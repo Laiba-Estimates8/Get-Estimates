@@ -68,7 +68,7 @@ class _FabricatorSafetyGrillsEstimatePageState
       backgroundColor: const Color(0xFFF5F5F5),
       statusBarForegroundColor: Colors.white,
       builder: (context, data) {
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
+        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
         return Stack(
           children: [
             Positioned.fill(child: _buildHeroBackground(data)),

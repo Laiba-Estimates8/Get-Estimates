@@ -2,6 +2,7 @@ import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
 import 'package:app/core/fabricator/fabricator_bid_projects_repository.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/app/router/app_router.dart';
+import 'package:app/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -32,7 +33,7 @@ class FabricatorProjectBidsPage extends StatelessWidget {
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
+        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
         return Stack(
           children: [
             Padding(
@@ -137,55 +138,14 @@ class FabricatorProjectBidsPage extends StatelessWidget {
   }
 
   Widget _buildTopBar(BuildContext context, ResponsivePageData data) {
-    return SizedBox(
-      height: data.sy(32).clamp(30.0, 36.0),
-      child: Row(
-        children: [
-          InkWell(
-            onTap: () {
-              Navigator.of(
-                context,
-              ).pushReplacementNamed(AppRouter.fabricatorInterface);
-            },
-            borderRadius: BorderRadius.circular(data.sr(10)),
-            child: Container(
-              width: data.sr(27).clamp(24.0, 27.0),
-              height: data.sr(27).clamp(24.0, 27.0),
-              decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFF1F1F39)),
-                borderRadius: BorderRadius.circular(data.sr(10)),
-              ),
-              child: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                size: data.sr(13).clamp(11.0, 13.0),
-                color: const Color(0xFF1F1F39),
-              ),
-            ),
-          ),
-          SizedBox(width: data.sx(10)),
-          Expanded(
-            child: Align(
-              alignment: Alignment.centerRight,
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerRight,
-                child: Text(
-                  'Bid on Estimates',
-                  maxLines: 1,
-                  softWrap: false,
-                  textAlign: TextAlign.right,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: data.sp(28).clamp(22.0, 28.0),
-                    height: 24 / 28,
-                    color: const Color(0xFF0A0A0A),
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
+    return FabricatorBackTitleHeaderRow(
+      data: data,
+      title: 'Bid on Estimates',
+      onBack: () {
+        Navigator.of(
+          context,
+        ).pushReplacementNamed(AppRouter.fabricatorInterface);
+      },
     );
   }
 

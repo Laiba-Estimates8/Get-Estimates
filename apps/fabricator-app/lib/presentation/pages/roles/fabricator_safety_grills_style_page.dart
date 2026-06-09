@@ -63,7 +63,7 @@ class _FabricatorSafetyGrillsStylePageState
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
         final footerHeight = data.sy(64).clamp(58.0, 68.0);
-        final bottomNavHeight = data.sy(64).clamp(58.0, 68.0);
+        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
         final responsiveNavSpacer = isProgressFlow
             ? (data.height * 0.24).clamp(120.0, 220.0)
             : (data.height * 0.2).clamp(140.0, 260.0);

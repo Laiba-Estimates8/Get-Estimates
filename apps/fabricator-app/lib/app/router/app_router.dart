@@ -309,23 +309,9 @@ class AppRouter {
           settings: settings,
         );
       case fabricatorInspirationProductDetails:
-        final args = RouteArgs.fromObject(settings.arguments);
         return _buildRoute(
           child: FabricatorInspirationProductDetailsPage(
-            designId:
-                RouteArgs.string(args, 'designId') ?? 'metallic-silver-gate',
-            title: RouteArgs.string(args, 'title') ?? 'Metallic Silver Gate',
-            windowEstimates: RouteArgs.list(args, 'windowEstimates'),
-            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-            materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
-            isSafetyGrillsFlow:
-                RouteArgs.boolValue(args, 'isSafetyGrillsFlow') ?? false,
-            isMainGateFlow:
-                RouteArgs.boolValue(args, 'isMainGateFlow') ?? false,
-            flowKind: RouteArgs.string(args, 'flowKind'),
-            flowLabel: RouteArgs.string(args, 'flowLabel'),
-            hideActionButtons:
-                RouteArgs.boolValue(args, 'hideProductActions') ?? false,
+            routeArguments: RouteArgs.fromObject(settings.arguments),
           ),
           settings: settings,
         );

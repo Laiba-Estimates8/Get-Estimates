@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter/services.dart';
+import 'package:app/presentation/widgets/fabricator_nav_bar_metrics.dart';
 
 typedef ResponsivePageBuilder =
     Widget Function(BuildContext context, ResponsivePageData data);
@@ -37,14 +38,20 @@ class ResponsivePageData {
   }
 
   /// Outer height of bottom nav when it pads for the system bottom inset.
-  double get homeOwnerBottomNavOuterHeight =>
-      sy(64).clamp(58.0, 68.0) + pinnedChromeBottomInset;
+  double get fabricatorBottomNavOuterHeight =>
+      fabricatorNavBarContentHeight(sy) + pinnedChromeBottomInset;
+
+  /// Backward-compatible alias used by older fabricator flow pages copied from the
+  /// homeowner sizing model.
+  double get homeOwnerBottomNavOuterHeight => fabricatorBottomNavOuterHeight;
 
   /// Scroll bottom padding when bottom nav is [Positioned] at `bottom: 0`.
-  double get stackedHomeOwnerNavContentBottomPad {
-    final pct = (height * 0.022).clamp(6.0, 22.0);
-    return homeOwnerBottomNavOuterHeight + sy(16) + sy(24) + pct;
-  }
+  double get stackedFabricatorNavContentBottomPad => fabricatorBottomNavOuterHeight;
+
+  /// Backward-compatible alias used by older fabricator flow pages copied from the
+  /// homeowner sizing model.
+  double get stackedHomeOwnerNavContentBottomPad =>
+      stackedFabricatorNavContentBottomPad;
 
   /// Height available for positioned content after safe-area adjustments.
   double get availableHeight => height - topOffset - bottomOffset;
@@ -124,6 +131,13 @@ class ResponsivePage extends StatelessWidget {
           ? Brightness.light
           : Brightness.dark,
       statusBarBrightness: useLightIcons ? Brightness.dark : Brightness.light,
+      systemStatusBarContrastEnforced: false,
+      systemNavigationBarColor: Colors.transparent,
+      systemNavigationBarDividerColor: Colors.transparent,
+      systemNavigationBarIconBrightness: useLightIcons
+          ? Brightness.light
+          : Brightness.dark,
+      systemNavigationBarContrastEnforced: false,
     );
   }
 
