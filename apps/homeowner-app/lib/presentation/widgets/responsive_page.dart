@@ -200,7 +200,8 @@ class ResponsivePage extends StatelessWidget {
       // can show an opaque default grey when only status bar fields are set).
       systemNavigationBarColor: Colors.transparent,
       systemNavigationBarDividerColor: Colors.transparent,
-      systemNavigationBarIconBrightness: Brightness.dark,
+      systemNavigationBarIconBrightness:
+          useLightStatusIcons ? Brightness.light : Brightness.dark,
       systemNavigationBarContrastEnforced: false,
     );
   }

@@ -25,6 +25,57 @@ function parseTagsInput(value) {
     .filter(Boolean);
 }
 
+function normalizeRoleKey(role) {
+  return String(role ?? "").trim().toLowerCase();
+}
+
+function isMagScopedRole(role) {
+  const key = normalizeRoleKey(role);
+  return key === "mag" || key === "magmanager";
+}
+
+function normalizeOwnerValue(value) {
+  return String(value ?? "").trim().toLowerCase();
+}
+
+function galleryRowOwnedByUser(row, userProfile) {
+  const email = normalizeOwnerValue(userProfile?.email);
+  const uid = normalizeOwnerValue(userProfile?.uid);
+  if (!email && !uid) return false;
+  const ownerUid = normalizeOwnerValue(row?.createdByUid);
+  const ownerEmail = normalizeOwnerValue(row?.createdByEmail);
+  const ownerRaw = normalizeOwnerValue(row?.createdBy);
+  return (
+    (uid && (ownerUid === uid || ownerRaw === uid)) ||
+    (email && (ownerEmail === email || ownerRaw === email))
+  );
+}
+
+function galleryRowHasExplicitOwner(row) {
+  return Boolean(
+    normalizeOwnerValue(row?.createdByUid) ||
+      normalizeOwnerValue(row?.createdByEmail) ||
+      normalizeOwnerValue(row?.createdBy),
+  );
+}
+
+function galleryDeleteTargetForRow(row) {
+  const linkedProductId =
+    row?.sourceCollection === "products"
+      ? String(row?.sourceDocId ?? "").trim()
+      : String(row?.productId ?? "").trim();
+  if (linkedProductId) {
+    return {
+      sourceCollection: "products",
+      sourceDocId: linkedProductId,
+    };
+  }
+  return {
+    sourceCollection: row?.sourceCollection ?? "inspiration_gallery",
+    sourceDocId: row?.sourceDocId ?? row?.id ?? "",
+  };
+}
+
 /** Stable compare for blur-lock maps keyed by image URL */
 function inspirationArchLocksFingerprint(map) {
   return Object.entries(map || {})
@@ -559,13 +610,12 @@ function InspirationGalleryManagePage() {
     setError("");
     try {
       const list = await listInspirationGalleryItems(500);
-      // MAG role users can only see their own uploads
-      const isMagRole = userProfile?.role === "mag";
-      const userEmail = userProfile?.email?.toLowerCase();
-      const filteredList = isMagRole && userEmail
-        ? list.filter(item =>
-            (item.createdByEmail?.toLowerCase() === userEmail ||
-             item.createdBy?.toLowerCase() === userEmail)
+      // MAG role users can only see their own uploads.
+      const filteredList = isMagScopedRole(userProfile?.role)
+        ? list.filter(
+            (item) =>
+              galleryRowOwnedByUser(item, userProfile) ||
+              !galleryRowHasExplicitOwner(item),
           )
         : list;
       setItems(filteredList);
@@ -1020,6 +1070,13 @@ function InspirationGalleryManagePage() {
         targetApps,
       };
 
+      if (isMagScopedRole(userProfile?.role) && !galleryRowHasExplicitOwner(editItem)) {
+        patch.createdBy = userProfile?.uid || userProfile?.email || "";
+        patch.createdByUid = userProfile?.uid || "";
+        patch.createdByEmail = userProfile?.email || "";
+        patch.createdByName = userProfile?.displayName || "";
+      }
+
       if (galleryOrderDirty && editGalleryImageOrder.length && editItem.sourceCollection !== "products") {
         patch.imageUrls = [...editGalleryImageOrder];
         patch.imageUrl = String(editGalleryImageOrder[0] ?? "");
@@ -1030,6 +1087,16 @@ function InspirationGalleryManagePage() {
         sourceCollection: editItem.sourceCollection,
         sourceDocId: editItem.sourceDocId,
       });
+
+      if (
+        editItem.sourceCollection === "inspiration_gallery" &&
+        linkedProductId
+      ) {
+        await updateInspirationGalleryItem(editItem.id, patch, {
+          sourceCollection: "products",
+          sourceDocId: linkedProductId,
+        });
+      }
 
       /** @type {{ architectureImageKinds?: string[]; architectureLayoutLocked?: boolean[] }} */
       let archMirrorFollowUp = {};
@@ -1094,7 +1161,8 @@ function InspirationGalleryManagePage() {
     setError("");
     setMessage("");
     try {
-      await deleteInspirationGalleryItem(deleteItem);
+      const deleteTarget = galleryDeleteTargetForRow(deleteItem);
+      await deleteInspirationGalleryItem(deleteItem, deleteItem.storagePath, deleteTarget);
       setMessage("Item removed.");
       setDeleteItem(null);
       setSelectedIds((prev) => {
@@ -1125,7 +1193,8 @@ function InspirationGalleryManagePage() {
     try {
       for (const row of rows) {
         try {
-          await deleteInspirationGalleryItem(row);
+          const deleteTarget = galleryDeleteTargetForRow(row);
+          await deleteInspirationGalleryItem(row, row.storagePath, deleteTarget);
           ok += 1;
         } catch {
           fail += 1;

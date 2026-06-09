@@ -70,13 +70,16 @@ abstract final class AppMessagePopup {
       builder: (ctx) {
         final bottomInset = MediaQuery.viewInsetsOf(ctx).bottom;
         final safeBottom = MediaQuery.paddingOf(ctx).bottom;
+        final textColor = _popupText(ctx);
         return Padding(
           padding: EdgeInsets.only(bottom: bottomInset),
           child: DecoratedBox(
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-              boxShadow: [
+            decoration: BoxDecoration(
+              color: _popupBackground(ctx),
+              borderRadius: const BorderRadius.vertical(
+                top: Radius.circular(20),
+              ),
+              boxShadow: const [
                 BoxShadow(
                   color: Color(0x40000000),
                   blurRadius: 32,
@@ -103,7 +106,7 @@ abstract final class AppMessagePopup {
                       title,
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: isError ? Colors.red.shade800 : AppColors.text,
+                        color: textColor,
                         fontSize: 17,
                         fontWeight: FontWeight.w700,
                         height: 1.25,
@@ -115,7 +118,7 @@ abstract final class AppMessagePopup {
                     message,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: isError ? const Color(0xFF5C2B2B) : AppColors.text,
+                      color: textColor,
                       fontSize: 15,
                       fontWeight: FontWeight.w500,
                       height: 1.4,
@@ -147,6 +150,19 @@ abstract final class AppMessagePopup {
   }
 }
 
+bool _popupIsDark(BuildContext context) =>
+    Theme.of(context).brightness == Brightness.dark;
+
+Color _popupBackground(BuildContext context) =>
+    _popupIsDark(context) ? const Color(0xFF3C3C3C) : Colors.white;
+
+Color _popupText(BuildContext context) =>
+    _popupIsDark(context) ? Colors.white : AppColors.text;
+
+Color _popupBorder(BuildContext context) => _popupIsDark(context)
+    ? Colors.white.withValues(alpha: 0.18)
+    : Colors.black.withValues(alpha: 0.12);
+
 class _MessagePopupDialog extends StatelessWidget {
   const _MessagePopupDialog({
     required this.message,
@@ -162,6 +178,7 @@ class _MessagePopupDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textColor = _popupText(context);
     return Material(
       type: MaterialType.transparency,
       child: Stack(
@@ -187,7 +204,7 @@ class _MessagePopupDialog extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 340),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: _popupBackground(context),
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: const [
                     BoxShadow(
@@ -215,9 +232,7 @@ class _MessagePopupDialog extends StatelessWidget {
                           title!,
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: isError
-                                ? Colors.red.shade800
-                                : AppColors.text,
+                            color: textColor,
                             fontSize: 17,
                             fontWeight: FontWeight.w700,
                             height: 1.25,
@@ -234,9 +249,7 @@ class _MessagePopupDialog extends StatelessWidget {
                             message,
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: isError
-                                  ? const Color(0xFF5C2B2B)
-                                  : AppColors.text,
+                              color: textColor,
                               fontSize: 15,
                               fontWeight: FontWeight.w500,
                               height: 1.4,
@@ -289,6 +302,7 @@ class _ConfirmPopupDialog extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final textColor = _popupText(context);
     return Material(
       type: MaterialType.transparency,
       child: Stack(
@@ -314,7 +328,7 @@ class _ConfirmPopupDialog extends StatelessWidget {
               constraints: const BoxConstraints(maxWidth: 340),
               child: DecoratedBox(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: _popupBackground(context),
                   borderRadius: BorderRadius.circular(20),
                   boxShadow: const [
                     BoxShadow(
@@ -333,9 +347,7 @@ class _ConfirmPopupDialog extends StatelessWidget {
                         title,
                         textAlign: TextAlign.center,
                         style: TextStyle(
-                          color: isDestructive
-                              ? Colors.red.shade800
-                              : AppColors.text,
+                          color: textColor,
                           fontSize: 17,
                           fontWeight: FontWeight.w700,
                           height: 1.25,
@@ -345,8 +357,8 @@ class _ConfirmPopupDialog extends StatelessWidget {
                       Text(
                         message,
                         textAlign: TextAlign.center,
-                        style: const TextStyle(
-                          color: AppColors.text,
+                        style: TextStyle(
+                          color: textColor,
                           fontSize: 15,
                           fontWeight: FontWeight.w500,
                           height: 1.4,
@@ -360,7 +372,8 @@ class _ConfirmPopupDialog extends StatelessWidget {
                               onPressed: () =>
                                   Navigator.of(context).maybePop(false),
                               style: OutlinedButton.styleFrom(
-                                foregroundColor: AppColors.text,
+                                foregroundColor: textColor,
+                                side: BorderSide(color: _popupBorder(context)),
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 12),
                                 shape: RoundedRectangleBorder(

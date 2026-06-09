@@ -10,7 +10,6 @@ const kHomeOwnerNotificationAction = 'action';
 /// Values for [kHomeOwnerNotificationAction].
 const kNotificationActionEstimateSaved = 'estimate_saved';
 const kNotificationActionProjectPosted = 'project_posted';
-const kNotificationActionQuickSignInSetup = 'quick_sign_in_setup';
 const kNotificationActionFabricatorChat = 'fabricator_chat';
 const kNotificationActionSupportChat = 'support_chat';
 const kNotificationActionBidReceived = 'bid_received';
@@ -87,13 +86,6 @@ Future<void> navigateFromHomeOwnerNotificationData(
   final action = (data[kHomeOwnerNotificationAction] ?? '').toString().trim();
   final title = (data['title'] ?? '').toString();
   final titleLower = title.toLowerCase();
-
-  if (action == kNotificationActionQuickSignInSetup ||
-      titleLower.contains('quick sign') ||
-      titleLower.contains('safe sign')) {
-    await Navigator.of(context).pushNamed(AppRouter.homeOwnerProfile);
-    return;
-  }
 
   if (action == kNotificationActionProjectPosted ||
       titleLower.contains('project posted')) {

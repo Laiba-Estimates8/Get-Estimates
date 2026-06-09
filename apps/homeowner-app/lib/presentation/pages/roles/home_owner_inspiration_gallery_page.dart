@@ -1211,6 +1211,7 @@ class _HomeOwnerInspirationGalleryPageState
   }
 
   void _showFilterSheet(BuildContext context, ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     var tempCatId = _filterCategoryId;
     var tempSubCatId = _filterSubCategoryId;
     final tempTags = Set<String>.from(_filterSelectedTags);
@@ -1231,7 +1232,7 @@ class _HomeOwnerInspirationGalleryPageState
             expand: false,
             builder: (ctx, scrollCtrl) => Container(
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: isDark ? AppColors.darkBackground : Colors.white,
                 borderRadius: BorderRadius.vertical(
                   top: Radius.circular(data.sr(20)),
                 ),
@@ -1245,7 +1246,9 @@ class _HomeOwnerInspirationGalleryPageState
                       width: data.sx(40),
                       height: data.sy(4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFD1D5DB),
+                        color: isDark
+                            ? AppColors.darkSurfaceElevated
+                            : const Color(0xFFD1D5DB),
                         borderRadius: BorderRadius.circular(2),
                       ),
                     ),
@@ -1264,7 +1267,9 @@ class _HomeOwnerInspirationGalleryPageState
                           style: TextStyle(
                             fontWeight: FontWeight.w700,
                             fontSize: data.sp(18).clamp(16.0, 18.0),
-                            color: const Color(0xFF111827),
+                            color: isDark
+                                ? AppColors.darkText
+                                : const Color(0xFF111827),
                           ),
                         ),
                         TextButton(
@@ -1288,7 +1293,12 @@ class _HomeOwnerInspirationGalleryPageState
                       ],
                     ),
                   ),
-                  const Divider(height: 1, color: Color(0xFFE5E7EB)),
+                  Divider(
+                    height: 1,
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : const Color(0xFFE5E7EB),
+                  ),
                   // Scrollable sections
                   Expanded(
                     child: ListView(
@@ -1375,7 +1385,9 @@ class _HomeOwnerInspirationGalleryPageState
                                 'No filters available yet.\nUpload images from the admin panel first.',
                                 textAlign: TextAlign.center,
                                 style: TextStyle(
-                                  color: const Color(0xFF9CA3AF),
+                                  color: isDark
+                                      ? AppColors.darkMutedText
+                                      : const Color(0xFF9CA3AF),
                                   fontSize: data.sp(13).clamp(11.0, 13.0),
                                 ),
                               ),
@@ -1444,7 +1456,9 @@ class _HomeOwnerInspirationGalleryPageState
       style: TextStyle(
         fontWeight: FontWeight.w600,
         fontSize: data.sp(14).clamp(12.0, 14.0),
-        color: const Color(0xFF374151),
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.darkText
+            : const Color(0xFF374151),
       ),
     ),
   );
@@ -1464,16 +1478,28 @@ class _HomeOwnerInspirationGalleryPageState
         vertical: data.sy(7),
       ),
       decoration: BoxDecoration(
-        color: selected ? const Color(0xFF4E8F70) : Colors.white,
+        color: selected
+            ? const Color(0xFF4E8F70)
+            : (Theme.of(context).brightness == Brightness.dark
+                ? AppColors.darkSurface
+                : Colors.white),
         borderRadius: BorderRadius.circular(data.sr(20)),
         border: Border.all(
-          color: selected ? const Color(0xFF4E8F70) : const Color(0xFFD1D5DB),
+          color: selected
+              ? const Color(0xFF4E8F70)
+              : (Theme.of(context).brightness == Brightness.dark
+                  ? AppColors.darkBorder
+                  : const Color(0xFFD1D5DB)),
         ),
       ),
       child: Text(
         label,
         style: TextStyle(
-          color: selected ? Colors.white : const Color(0xFF374151),
+          color: selected
+              ? Colors.white
+              : (Theme.of(context).brightness == Brightness.dark
+                  ? AppColors.darkText
+                  : const Color(0xFF374151)),
           fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
           fontSize: data.sp(13).clamp(11.0, 13.0),
         ),
@@ -1737,12 +1763,16 @@ class _HomeOwnerInspirationGalleryPageState
 
     final galleryShowsEmptyPlaceholder =
         !_loading && filteredItems.isEmpty && _error.isEmpty;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final pageBackground = isDark
+        ? AppColors.darkBackground
+        : const Color(0xFFF0F5F3);
 
     return ResponsivePage(
       designWidth: HomeOwnerInspirationGalleryPage._designWidth,
       designHeight: HomeOwnerInspirationGalleryPage._designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: pageBackground,
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         final scrollNavPad = HomeOwnerStackedNavLayout.scrollBottomOnly(
           context,
@@ -1758,7 +1788,9 @@ class _HomeOwnerInspirationGalleryPageState
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
                       ColoredBox(
-                        color: const Color(0xFFF0F5F3),
+                        color: isDark
+                            ? AppColors.darkSurface
+                            : const Color(0xFFF0F5F3),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           mainAxisSize: MainAxisSize.min,
@@ -1852,6 +1884,8 @@ class _HomeOwnerInspirationGalleryPageState
                               required bool selected,
                               required VoidCallback onTap,
                             }) {
+                              final isDark = Theme.of(context).brightness ==
+                                  Brightness.dark;
                               return Padding(
                                 padding: EdgeInsets.only(
                                   right: data.sx(8),
@@ -1871,14 +1905,18 @@ class _HomeOwnerInspirationGalleryPageState
                                           : null,
                                       color: selected
                                           ? null
-                                          : Colors.white,
+                                          : (isDark
+                                                ? AppColors.darkSurfaceElevated
+                                                : Colors.white),
                                       borderRadius: BorderRadius.circular(
                                         data.sr(20),
                                       ),
                                       border: Border.all(
                                         color: selected
                                             ? Colors.transparent
-                                            : const Color(0xFFE5E5E5),
+                                            : (isDark
+                                                  ? AppColors.darkBorder
+                                                  : const Color(0xFFE5E5E5)),
                                       ),
                                     ),
                                     child: Center(
@@ -1887,7 +1925,9 @@ class _HomeOwnerInspirationGalleryPageState
                                         style: TextStyle(
                                           color: selected
                                               ? Colors.white
-                                              : const Color(0xFF646464),
+                                              : (isDark
+                                                    ? AppColors.darkMutedText
+                                                    : const Color(0xFF646464)),
                                           fontWeight: FontWeight.w500,
                                           fontSize: data
                                               .sp(13)
@@ -2023,7 +2063,7 @@ class _HomeOwnerInspirationGalleryPageState
                 if (_loading)
                   Positioned.fill(
                     child: ColoredBox(
-                      color: const Color(0xFFF0F5F3).withValues(alpha: 0.7),
+                      color: pageBackground.withValues(alpha: isDark ? 0.84 : 0.7),
                       child: const Center(
                         child: CircularProgressIndicator(
                           color: Color(0xFF4E8F70),
@@ -2054,10 +2094,11 @@ class _HomeOwnerInspirationGalleryPageState
   }
 
   Widget _buildHeader(BuildContext context, ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return HomeOwnerBackTitleHeaderRow(
       data: data,
       title: 'Inspiration Gallery',
-      foregroundColor: Colors.black,
+      foregroundColor: isDark ? AppColors.darkText : Colors.black,
       onBack: () {
         if (Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
@@ -2074,19 +2115,22 @@ class _HomeOwnerInspirationGalleryPageState
   }
 
   Widget _buildSearchBar(BuildContext context, ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       height: data.sy(49).clamp(46.0, 52.0),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? Colors.black : Colors.white,
         borderRadius: BorderRadius.circular(data.sr(41)),
-        border: Border.all(color: const Color(0xFFD7D7D7)),
+        border: Border.all(
+          color: isDark ? Colors.transparent : const Color(0xFFD7D7D7),
+        ),
       ),
       padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
       child: Row(
         children: [
           Icon(
             Icons.search_rounded,
-            color: const Color(0xFF9CA3AF),
+            color: isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF),
             size: data.sr(18),
           ),
           SizedBox(width: data.sx(6)),
@@ -2095,17 +2139,24 @@ class _HomeOwnerInspirationGalleryPageState
               controller: _searchController,
               onChanged: (_) => setState(() {}),
               decoration: InputDecoration(
+                filled: false,
+                fillColor: Colors.transparent,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                errorBorder: InputBorder.none,
+                focusedErrorBorder: InputBorder.none,
                 hintText: 'Search Designs...',
                 hintStyle: TextStyle(
-                  color: const Color(0xFF9CA3AF),
+                  color: isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF),
                   fontSize: data.sp(14).clamp(12.0, 14.0),
                   fontWeight: FontWeight.w400,
                 ),
-                border: InputBorder.none,
                 isDense: true,
               ),
               style: TextStyle(
-                color: const Color(0xFF3E3E3E),
+                color: isDark ? AppColors.darkText : const Color(0xFF3E3E3E),
                 fontSize: data.sp(14).clamp(12.0, 14.0),
                 fontWeight: FontWeight.w400,
               ),
@@ -2134,7 +2185,9 @@ class _HomeOwnerInspirationGalleryPageState
                         )
                       : Icon(
                           Icons.tune_rounded,
-                          color: const Color(0xFF8C95A3),
+                          color: isDark
+                              ? AppColors.darkText
+                              : const Color(0xFF8C95A3),
                           size: data.sr(20),
                         ),
                   // Small gradient dot above the icon when filters are on
@@ -2179,6 +2232,7 @@ class _GalleryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     // FIX 2: cap decode size to masonry tile dimensions (~half screen, 1:1).
     final screenW = MediaQuery.sizeOf(context).width;
     final totalHorizontalPadding = data.sx(8) * 2 + data.sx(12);
@@ -2194,7 +2248,7 @@ class _GalleryCard extends StatelessWidget {
         aspectRatio: 1,
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: isDark ? AppColors.darkSurface : Colors.white,
             borderRadius: BorderRadius.circular(data.sr(12)),
           ),
           clipBehavior: Clip.antiAlias,
@@ -2213,12 +2267,20 @@ class _GalleryCard extends StatelessWidget {
                     memCacheWidth: memPx,
                     memCacheHeight: memPx,
                     fadeInDuration: Duration.zero,
-                    placeholder: const ColoredBox(color: Color(0xFFE5E7EB)),
+                    placeholder: ColoredBox(
+                      color: isDark
+                          ? AppColors.darkSurfaceElevated
+                          : const Color(0xFFE5E7EB),
+                    ),
                   ),
                 ),
               )
             else
-              const ColoredBox(color: Color(0xFFE5E7EB)),
+              ColoredBox(
+                color: isDark
+                    ? AppColors.darkSurfaceElevated
+                    : const Color(0xFFE5E7EB),
+              ),
             const DecoratedBox(
               decoration: BoxDecoration(
                 gradient: LinearGradient(

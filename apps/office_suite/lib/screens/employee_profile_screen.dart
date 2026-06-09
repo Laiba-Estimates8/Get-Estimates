@@ -1134,6 +1134,7 @@ const List<({String value, String label})> _kProfileRoleOptions = [
   (value: 'cx', label: 'Customer Experience (CX)'),
   (value: 'hr', label: 'Human Resources (HR)'),
   (value: 'financeaccounts', label: 'Finance & Accounts'),
+  (value: 'technologydevelopment', label: 'Technology Development'),
 ];
 
 class _JoinedDatePanel extends StatelessWidget {

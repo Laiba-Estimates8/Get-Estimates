@@ -1,4 +1,5 @@
 import 'package:app/core/auth/synthetic_auth_email.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
@@ -306,16 +307,23 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
       statusBarForegroundColor: Colors.white,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
-        ),
+      decoration: BoxDecoration(
+        gradient: isDark
+            ? const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF0F1914), Color(0xFF1B5A40)],
+              )
+            : const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+              ),
       ),
       builder: (context, data) {
         final keyboardInset = data.keyboardBottomInset;
@@ -367,7 +375,9 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                           data.sy(36),
                         ),
                         decoration: BoxDecoration(
-                          color: Color.fromRGBO(255, 255, 255, 0.85),
+                          color: isDark
+                              ? AppColors.darkSurface
+                              : const Color.fromRGBO(255, 255, 255, 0.85),
                           borderRadius: BorderRadius.circular(data.sr(25)),
                         ),
                         child: _loadingProfile
@@ -413,11 +423,13 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                                     );
                                   },
                                   padding: EdgeInsets.zero,
-                                  icon: Icon(
-                                    _obscureCurrent
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
-                                    color: Color.fromRGBO(0, 0, 0, 0.65),
+                                icon: Icon(
+                                  _obscureCurrent
+                                      ? Icons.visibility_outlined
+                                      : Icons.visibility_off_outlined,
+                                    color: isDark
+                                        ? AppColors.darkMutedText
+                                        : const Color.fromRGBO(0, 0, 0, 0.65),
                                     size: data.sr(20),
                                   ),
                                 ),
@@ -440,7 +452,9 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                                   _obscureNew
                                       ? Icons.visibility_outlined
                                       : Icons.visibility_off_outlined,
-                                  color: Color.fromRGBO(0, 0, 0, 0.65),
+                                  color: isDark
+                                      ? AppColors.darkMutedText
+                                      : const Color.fromRGBO(0, 0, 0, 0.65),
                                   size: data.sr(20),
                                 ),
                               ),
@@ -464,7 +478,9 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                                   _obscureRetype
                                       ? Icons.visibility_outlined
                                       : Icons.visibility_off_outlined,
-                                  color: Color.fromRGBO(0, 0, 0, 0.65),
+                                  color: isDark
+                                      ? AppColors.darkMutedText
+                                      : const Color.fromRGBO(0, 0, 0, 0.65),
                                   size: data.sr(20),
                                 ),
                               ),
@@ -481,7 +497,9 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                             width: data.sr(135).clamp(118.0, 135.0),
                             height: data.sr(135).clamp(118.0, 135.0),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: isDark
+                                  ? AppColors.darkSurfaceElevated
+                                  : Colors.white,
                               shape: BoxShape.circle,
                               border: Border.all(
                                 color: const Color(0xFFF2F2F2),
@@ -501,7 +519,9 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                                   : Text(
                                       _initials,
                                       style: TextStyle(
-                                        color: const Color(0xFF7A8391),
+                                        color: isDark
+                                            ? AppColors.darkText
+                                            : const Color(0xFF7A8391),
                                         fontSize:
                                             data.sp(48).clamp(38.0, 48.0),
                                         fontWeight: FontWeight.w400,
@@ -519,14 +539,19 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                     height: data.sy(46).clamp(44.0, 48.0),
                     child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: Colors.white,
-                        foregroundColor: const Color(0xFF121212),
+                        backgroundColor: isDark
+                            ? AppColors.darkSurface
+                            : Colors.white,
+                        foregroundColor: isDark
+                            ? AppColors.darkText
+                            : const Color(0xFF121212),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(data.sr(12)),
                         ),
                         elevation: 0,
                         disabledBackgroundColor:
-                            Colors.white.withValues(alpha: 0.65),
+                            (isDark ? AppColors.darkSurface : Colors.white)
+                                .withValues(alpha: 0.65),
                       ),
                       onPressed: _saving ? null : _onSave,
                       child: _saving
@@ -535,13 +560,15 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
                               height: data.sr(22),
                               child: const CircularProgressIndicator(
                                 strokeWidth: 2.2,
-                                color: Color(0xFF121212),
+                                color: Colors.white,
                               ),
                             )
                           : Text(
                               'Save',
                               style: TextStyle(
-                                color: const Color(0xFF121212),
+                                color: isDark
+                                    ? AppColors.darkText
+                                    : const Color(0xFF121212),
                                 fontWeight: FontWeight.w600,
                                 fontSize: data.sp(14).clamp(13.0, 14.0),
                               ),
@@ -588,13 +615,14 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
     String? hintText,
     Widget? suffix,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
           style: TextStyle(
-            color: Colors.black,
+            color: isDark ? AppColors.darkText : Colors.black,
             fontWeight: FontWeight.w600,
             fontSize: data.sp(12).clamp(11.0, 12.0),
           ),
@@ -605,7 +633,7 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
           obscureText: obscureText,
           textAlignVertical: TextAlignVertical.center,
           style: TextStyle(
-            color: Colors.black,
+            color: isDark ? AppColors.darkText : Colors.black,
             fontWeight: FontWeight.w400,
             fontSize: data.sp(14).clamp(12.0, 14.0),
           ),
@@ -614,13 +642,17 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
             hintText: hintText,
             hintMaxLines: 1,
             hintStyle: TextStyle(
-              color: Color.fromRGBO(0, 0, 0, 0.6),
+              color: isDark
+                  ? AppColors.darkMutedText
+                  : const Color.fromRGBO(0, 0, 0, 0.6),
               fontWeight: FontWeight.w400,
               fontSize: data.sp(13).clamp(11.0, 13.0),
             ),
             prefixIcon: Icon(
               icon,
-              color: Color.fromRGBO(0, 0, 0, 0.75),
+              color: isDark
+                  ? AppColors.darkMutedText
+                  : const Color.fromRGBO(0, 0, 0, 0.75),
               size: data.sr(16).clamp(14.0, 16.0),
             ),
             prefixIconConstraints: BoxConstraints(
@@ -639,10 +671,18 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
               bottom: data.sy(5),
             ),
             enabledBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Color.fromRGBO(0, 0, 0, 0.35)),
+              borderSide: BorderSide(
+                color: isDark
+                    ? AppColors.darkBorder
+                    : const Color.fromRGBO(0, 0, 0, 0.35),
+              ),
             ),
             focusedBorder: UnderlineInputBorder(
-              borderSide: BorderSide(color: Color.fromRGBO(0, 0, 0, 0.45)),
+              borderSide: BorderSide(
+                color: isDark
+                    ? AppColors.darkBorder
+                    : const Color.fromRGBO(0, 0, 0, 0.45),
+              ),
             ),
           ),
         ),

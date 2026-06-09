@@ -27,6 +27,7 @@ class HomeOwnerWizardNextButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final w = homeOwnerWizardNextButtonWidth(data);
     final h = homeOwnerWizardNextButtonHeight(data);
     final r = homeOwnerWizardNextButtonRadius(data);
@@ -38,7 +39,9 @@ class HomeOwnerWizardNextButton extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           gradient: enabled ? AppColors.primaryGrGradient : null,
-          color: enabled ? null : const Color(0xFFE5E7EB),
+          color: enabled
+              ? null
+              : (isDark ? AppColors.darkSurfaceElevated : const Color(0xFFE5E7EB)),
           borderRadius: BorderRadius.circular(r),
         ),
         child: Material(
@@ -52,7 +55,7 @@ class HomeOwnerWizardNextButton extends StatelessWidget {
                 style: TextStyle(
                   color: enabled
                       ? Colors.white
-                      : const Color(0xFF9CA3AF),
+                      : (isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF)),
                   fontSize: data.sp(13).clamp(12.0, 14.0),
                   fontWeight: FontWeight.w600,
                 ),

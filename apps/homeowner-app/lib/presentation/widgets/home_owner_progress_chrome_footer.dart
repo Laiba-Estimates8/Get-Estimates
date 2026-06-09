@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -47,6 +48,7 @@ class HomeOwnerProgressChromeFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final navHeight = homeOwnerNavBarContentHeight(data.sy);
     final bottomInset = _resolveBottomInset(context);
     final horizontal = data.sx(20).clamp(16.0, 32.0);
@@ -60,7 +62,7 @@ class HomeOwnerProgressChromeFooter extends StatelessWidget {
           padding: EdgeInsets.only(left: horizontal, right: horizontal),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: isDark ? AppColors.darkSurface : Colors.white,
               borderRadius: BorderRadius.all(Radius.circular(barRadius)),
               boxShadow: const [
                 BoxShadow(

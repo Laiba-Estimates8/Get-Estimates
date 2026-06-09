@@ -45,4 +45,16 @@ class StorageService {
     final path = 'tasks/$taskId/quotations/${ts}_$fileName';
     return uploadFile(path: path, bytes: bytes, mimeType: mimeType);
   }
+
+  Future<String> uploadDailyTaskAttachment({
+    required String userId,
+    required String submissionId,
+    required String fileName,
+    required Uint8List bytes,
+    String mimeType = 'application/octet-stream',
+  }) {
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    final path = 'daily_tasks/$userId/$submissionId/${ts}_$fileName';
+    return uploadFile(path: path, bytes: bytes, mimeType: mimeType);
+  }
 }

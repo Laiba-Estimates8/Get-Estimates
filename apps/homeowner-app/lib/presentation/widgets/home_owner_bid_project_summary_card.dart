@@ -455,42 +455,49 @@ Widget _homeOwnerProjectStatsMetric(
   IconData? icon,
   Color? valueColor,
 }) {
-  final vc = valueColor ?? const Color(0xFF374151);
-  return Column(
-    children: [
-      Text(
-        label,
-        textAlign: TextAlign.center,
-        style: TextStyle(
-          color: const Color(0xFF6A7282),
-          fontSize: data.sp(12).clamp(10.0, 12.0),
-          fontWeight: FontWeight.w500,
-        ),
-      ),
-      SizedBox(height: data.sy(2)),
-      Row(
-        mainAxisSize: MainAxisSize.min,
+  return Builder(
+    builder: (context) {
+      final isDark = Theme.of(context).brightness == Brightness.dark;
+      final vc = valueColor ?? (isDark ? Colors.white : const Color(0xFF374151));
+      final labelColor = isDark ? Colors.white : const Color(0xFF6A7282);
+      final iconColor = isDark ? Colors.white : const Color(0xFF4A5565);
+      return Column(
         children: [
-          if (icon != null) ...[
-            Icon(icon, color: const Color(0xFF4A5565), size: data.sr(16)),
-            SizedBox(width: data.sx(4)),
-          ],
-          Flexible(
-            child: Text(
-              value,
-              textAlign: TextAlign.center,
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: vc,
-                fontSize: data.sp(16).clamp(13.0, 16.0),
-                fontWeight: FontWeight.w600,
-              ),
+          Text(
+            label,
+            textAlign: TextAlign.center,
+            style: TextStyle(
+              color: labelColor,
+              fontSize: data.sp(12).clamp(10.0, 12.0),
+              fontWeight: FontWeight.w500,
             ),
           ),
+          SizedBox(height: data.sy(2)),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null) ...[
+                Icon(icon, color: iconColor, size: data.sr(16)),
+                SizedBox(width: data.sx(4)),
+              ],
+              Flexible(
+                child: Text(
+                  value,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: vc,
+                    fontSize: data.sp(16).clamp(13.0, 16.0),
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+          ),
         ],
-      ),
-    ],
+      );
+    },
   );
 }
 
@@ -650,6 +657,7 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final d = doc.data() ?? {};
     final title = (d['projectTitle'] ?? 'Project').toString();
     final detail = _detailLineFromBidProject(d);
@@ -664,9 +672,11 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       padding: EdgeInsets.all(data.sr(12)),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(data.sr(14)),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : const Color(0xFFE5E7EB),
+        ),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -681,7 +691,9 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                 width: data.sr(48),
                 height: data.sr(48),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0F5F3),
+                  color: isDark
+                      ? AppColors.darkSurfaceElevated
+                      : const Color(0xFFF0F5F3),
                   borderRadius: BorderRadius.circular(data.sr(10)),
                 ),
                 child: Center(
@@ -693,7 +705,7 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                 child: Text(
                   title,
                   style: TextStyle(
-                    color: const Color(0xFF4A5565),
+                    color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
                     fontSize: data.sp(14).clamp(12.0, 14.0),
                     fontWeight: FontWeight.w600,
                   ),
@@ -734,7 +746,7 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                   child: Text(
                     detail,
                     style: TextStyle(
-                      color: const Color(0xFF1F1F39),
+                      color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
                       fontSize: data.sp(12).clamp(10.0, 12.0),
                       fontWeight: FontWeight.w400,
                     ),
@@ -751,7 +763,9 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
               vertical: data.sy(10),
             ),
             decoration: BoxDecoration(
-              color: const Color(0xFFF4F5F7),
+              color: isDark
+                  ? AppColors.darkSurfaceElevated
+                  : const Color(0xFFF4F5F7),
               borderRadius: BorderRadius.circular(data.sr(10)),
             ),
             child: StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(

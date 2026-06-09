@@ -58,16 +58,23 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
       statusBarForegroundColor: Colors.white,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
-        ),
+      decoration: BoxDecoration(
+        gradient: isDark
+            ? const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF0F1914), Color(0xFF1B5A40)],
+              )
+            : const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+              ),
       ),
       builder: (context, data) {
         return Stack(
@@ -114,7 +121,7 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                         width: double.infinity,
                         height: data.sy(50).clamp(46.0, 52.0),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: isDark ? AppColors.darkSurface : Colors.white,
                           borderRadius: BorderRadius.circular(data.sr(14)),
                         ),
                         child: Center(
@@ -171,7 +178,9 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                               isExpanded ? data.sy(16) : data.sy(15),
                             ),
                             decoration: BoxDecoration(
-                              color: Color.fromRGBO(255, 255, 255, 0.85),
+                              color: isDark
+                                  ? AppColors.darkSurface
+                                  : const Color.fromRGBO(255, 255, 255, 0.85),
                               borderRadius: BorderRadius.circular(data.sr(14)),
                             ),
                             child: Column(
@@ -183,7 +192,9 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                                       child: Text(
                                         item.title,
                                         style: TextStyle(
-                                          color: Colors.black,
+                                          color: isDark
+                                              ? AppColors.darkText
+                                              : Colors.black,
                                           fontWeight: FontWeight.w600,
                                           fontSize: data
                                               .sp(14)
@@ -195,7 +206,9 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                                       isExpanded
                                           ? Icons.keyboard_arrow_up_rounded
                                           : Icons.keyboard_arrow_down_rounded,
-                                      color: Colors.black,
+                                      color: isDark
+                                          ? AppColors.darkText
+                                          : Colors.black,
                                       size: data.sr(22),
                                     ),
                                   ],
@@ -209,7 +222,9 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                                     child: Text(
                                       item.answer!,
                                       style: TextStyle(
-                                        color: Colors.black,
+                                        color: isDark
+                                            ? AppColors.darkMutedText
+                                            : Colors.black,
                                         fontWeight: FontWeight.w400,
                                         fontSize: data.sp(14).clamp(12.0, 14.0),
                                         height: 1.6,

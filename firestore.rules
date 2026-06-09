@@ -71,7 +71,8 @@ service cloud.firestore {
         (r == 'vettingofficer' && ('VettingOfficer' in roles || 'vettingofficer' in roles)) ||
         (r == 'cx' && ('CX' in roles || 'cx' in roles)) ||
         (r == 'hr' && ('HR' in roles || 'hr' in roles)) ||
-        (r == 'financeaccounts' && ('FinanceAccounts' in roles || 'financeaccounts' in roles));
+        (r == 'financeaccounts' && ('FinanceAccounts' in roles || 'financeaccounts' in roles)) ||
+        (r == 'technologydevelopment' && ('TechnologyDevelopment' in roles || 'technologydevelopment' in roles));
     }
 
     function roleListHasAnyIgnoreCase(roleList, roles) {
@@ -86,6 +87,7 @@ service cloud.firestore {
         (roleList.hasAny(['vettingofficer']) && ('VettingOfficer' in roles || 'vettingofficer' in roles)) ||
         (roleList.hasAny(['cx']) && ('CX' in roles || 'cx' in roles)) ||
         (roleList.hasAny(['financeaccounts']) && ('FinanceAccounts' in roles || 'financeaccounts' in roles)) ||
+        (roleList.hasAny(['technologydevelopment']) && ('TechnologyDevelopment' in roles || 'technologydevelopment' in roles)) ||
         (roleList.hasAny(['operationsmanager']) && ('OperationsManager' in roles || 'operationsmanager' in roles)) ||
         (roleList.hasAny(['admin']) && ('Admin' in roles || 'admin' in roles));
     }
@@ -133,7 +135,8 @@ service cloud.firestore {
         'vettingofficer',
         'cx',
         'hr',
-        'financeaccounts'
+        'financeaccounts',
+        'technologydevelopment'
       ]);
     }
 
@@ -164,6 +167,7 @@ service cloud.firestore {
         'cx',
         'hr',
         'financeaccounts',
+        'technologydevelopment',
       ];
     }
 
@@ -187,7 +191,8 @@ service cloud.firestore {
         'qc',
         'vettingofficer',
         'cx',
-        'financeaccounts'
+        'financeaccounts',
+        'technologydevelopment'
       ]);
     }
 
@@ -252,6 +257,11 @@ service cloud.firestore {
       ]);
     }
 
+    // MAG department catalog scope for homeowner/admin-panel category + gallery work.
+    function isMagCatalogStaff() {
+      return hasAnyRole(['mag', 'magmanager']);
+    }
+
     function canReadBidProject(project) {
       return isAdminOrSupport() ||
         isOfficeBidStaff() ||
@@ -290,14 +300,20 @@ service cloud.firestore {
     // Public gallery. Only admin/support can curate gallery items.
     match /inspiration_gallery/{itemId} {
       allow read: if true;
-      allow create, update, delete: if isAdminOrSupport() || isEmailSuperAdmin();
+      allow create, update, delete: if
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        isMagCatalogStaff();
     }
 
     // Product catalog (gallery-linked SKUs, material PKR/sq ft for estimates). Public read so
     // homeowner/fabricator apps can load pricing; writes stay admin-only.
     match /products/{productId} {
       allow read: if true;
-      allow create, update, delete: if isAdminOrSupport() || isEmailSuperAdmin();
+      allow create, update, delete: if
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        isMagCatalogStaff();
     }
 
     // App configuration documents (category map, etc).
@@ -305,7 +321,9 @@ service cloud.firestore {
       allow read: if true;
       allow create: if docId == 'home_owner_categories' &&
         !exists(/databases/$(database)/documents/app_config/$(docId));
-      allow update, delete: if isAdminOrSupport();
+      allow update, delete: if
+        isAdminOrSupport() ||
+        (docId == 'home_owner_categories' && isMagCatalogStaff());
     }
 
     // Bids visibility for involved users + admin/support.
@@ -754,6 +772,23 @@ service cloud.firestore {
         isProjectAdminUid() ||
         isOfficeSuperAdmin() ||
         hasAnyRole(['operationsmanager', 'admin'])
+      );
+    }
+
+    match /daily_tasks/{docId} {
+      allow read: if isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        hasRole('cto') ||
+        resource.data.userId == request.auth.uid
+      );
+      allow create: if isSignedIn() &&
+        hasRole('technologydevelopment') &&
+        request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        hasRole('cto')
       );
     }
 

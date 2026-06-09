@@ -398,6 +398,8 @@ class _UserTile extends StatelessWidget {
         return 'Customer Experience';
       case 'hr':
         return 'Human Resources';
+      case 'technologydevelopment':
+        return 'Technology Development';
       default:
         return role;
     }
@@ -425,6 +427,8 @@ class _UserTile extends StatelessWidget {
         return Colors.pink;
       case 'hr':
         return Colors.cyan.shade800;
+      case 'technologydevelopment':
+        return Colors.blueGrey;
       default:
         return Colors.grey;
     }

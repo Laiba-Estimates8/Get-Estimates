@@ -7,6 +7,7 @@ import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/auth/social_auth_service.dart';
 import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -125,6 +126,7 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
@@ -180,6 +182,12 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                 ),
               ),
             ),
+            if (isDark)
+              const Positioned.fill(
+                child: IgnorePointer(
+                  child: ColoredBox(color: Color(0x42000000)),
+                ),
+              ),
             Positioned(
               top: cardTop,
               left: data.sx(16),
@@ -193,10 +201,19 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                   data.sy(14),
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0F5F3),
+                  color: isDark
+                      ? AppColors.darkSurface
+                      : const Color(0xFFF0F5F3),
                   borderRadius: BorderRadius.circular(data.sy(16)),
-                  border: Border.all(color: const Color(0xFFECEBF0), width: 1),
-                  boxShadow: const [
+                  border: Border.all(
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : const Color(0xFFECEBF0),
+                    width: 1,
+                  ),
+                  boxShadow: isDark
+                      ? const []
+                      : const [
                     BoxShadow(
                       color: Color(0x0D000000),
                       blurRadius: 10,
@@ -221,7 +238,9 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                                 fontWeight: FontWeight.w700,
                                 fontSize: data.sy(30).clamp(18.0, 30.0),
                                 height: 1.15,
-                                color: const Color(0xFF252233),
+                                color: isDark
+                                    ? AppColors.darkText
+                                    : const Color(0xFF252233),
                               ),
                             ),
                             SizedBox(height: data.sy(4).clamp(2.0, 6.0)),
@@ -230,7 +249,9 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                               style: TextStyle(
                                 fontWeight: FontWeight.w400,
                                 fontSize: data.sy(14).clamp(11.0, 16.0),
-                                color: const Color(0xFF7B7B86),
+                                color: isDark
+                                    ? AppColors.darkMutedText
+                                    : const Color(0xFF7B7B86),
                               ),
                             ),
                             SizedBox(height: data.sy(8).clamp(6.0, 10.0)),
@@ -300,9 +321,13 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                                   );
                                 },
                                 style: OutlinedButton.styleFrom(
-                                  backgroundColor: const Color(0xFFF7F7F7),
-                                  side: const BorderSide(
-                                    color: Color(0xFFD2D2DA),
+                                  backgroundColor: isDark
+                                      ? Colors.white
+                                      : const Color(0xFFF7F7F7),
+                                  side: BorderSide(
+                                    color: isDark
+                                        ? Colors.white
+                                        : const Color(0xFFD2D2DA),
                                   ),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(
@@ -313,7 +338,9 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                                 child: Text(
                                   'Sign In',
                                   style: TextStyle(
-                                    color: const Color(0xFF252233),
+                                    color: isDark
+                                        ? Colors.black
+                                        : const Color(0xFF252233),
                                     fontWeight: FontWeight.w500,
                                     fontSize: data.sy(16).clamp(14.0, 18.0),
                                   ),
@@ -327,7 +354,9 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                                 style: TextStyle(
                                   fontWeight: FontWeight.w400,
                                   fontSize: data.sy(14).clamp(10.0, 14.0),
-                                  color: const Color(0xFF7B7B86),
+                                  color: isDark
+                                      ? AppColors.darkMutedText
+                                      : const Color(0xFF7B7B86),
                                 ),
                               ),
                             ),
@@ -380,7 +409,9 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                               child: Text.rich(
                                 TextSpan(
                                   style: TextStyle(
-                                    color: const Color(0xFF7B7B86),
+                                    color: isDark
+                                        ? AppColors.darkMutedText
+                                        : const Color(0xFF7B7B86),
                                     fontWeight: FontWeight.w400,
                                     fontSize: data.sy(12).clamp(9.5, 12.5),
                                     height: 1.25,
@@ -392,8 +423,10 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                                     ),
                                     TextSpan(
                                       text: 'Terms Conditions',
-                                      style: const TextStyle(
-                                        color: Color(0xFF252233),
+                                      style: TextStyle(
+                                        color: isDark
+                                            ? AppColors.darkText
+                                            : const Color(0xFF252233),
                                         decoration: TextDecoration.underline,
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -406,8 +439,10 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                                     const TextSpan(text: ' and '),
                                     TextSpan(
                                       text: 'Privacy Policy',
-                                      style: const TextStyle(
-                                        color: Color(0xFF252233),
+                                      style: TextStyle(
+                                        color: isDark
+                                            ? AppColors.darkText
+                                            : const Color(0xFF252233),
                                         decoration: TextDecoration.underline,
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -448,16 +483,22 @@ class _SocialButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Expanded(
       child: SizedBox(
         height: data.sy(40),
         child: OutlinedButton(
           onPressed: onPressed,
           style: OutlinedButton.styleFrom(
-            backgroundColor: const Color(0xFFF7F7F7),
+            backgroundColor: isDark ? Colors.white : const Color(0xFFF7F7F7),
             side: BorderSide(
               color: onPressed == null
-                  ? const Color(0xFFD2D2DA).withValues(alpha: 0.5)
+                  ? (isDark
+                            ? AppColors.darkBorder
+                            : const Color(0xFFD2D2DA))
+                        .withValues(alpha: 0.5)
+                  : isDark
+                  ? AppColors.darkBorder
                   : const Color(0xFFD2D2DA),
             ),
             shape: RoundedRectangleBorder(

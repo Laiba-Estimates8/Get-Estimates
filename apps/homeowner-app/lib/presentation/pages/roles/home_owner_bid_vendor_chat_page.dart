@@ -281,6 +281,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
     required Map<String, dynamic> response,
     required VoidCallback onCollapse,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final quote = (response['quotationAmount'] as num?)?.round() ?? 0;
     final proposal = (response['proposalText'] ?? '').toString().trim();
     final title = _projectTitleLine(project);
@@ -293,9 +294,11 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
         width: double.infinity,
         padding: EdgeInsets.all(data.sr(14)),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: isDark ? AppColors.darkSurface : Colors.white,
           borderRadius: BorderRadius.circular(data.sr(14)),
-          border: Border.all(color: const Color(0xFFE5E7EB)),
+          border: Border.all(
+            color: isDark ? AppColors.darkBorder : const Color(0xFFE5E7EB),
+          ),
           boxShadow: const [
             BoxShadow(
               color: Color(0x14000000),
@@ -330,7 +333,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                       Text(
                         'Fabricator proposal',
                         style: TextStyle(
-                          color: const Color(0xFF6A7282),
+                          color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
                           fontSize: data.sp(12).clamp(11.0, 12.0),
                           fontWeight: FontWeight.w500,
                         ),
@@ -341,7 +344,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                             ? _formatPkr(quote)
                             : 'Quote amount not set',
                         style: TextStyle(
-                          color: const Color(0xFF0A0A0A),
+                          color: isDark ? AppColors.darkText : const Color(0xFF0A0A0A),
                           fontSize: data.sp(20).clamp(17.0, 20.0),
                           fontWeight: FontWeight.w700,
                         ),
@@ -358,7 +361,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                   ),
                   icon: Icon(
                     Icons.expand_less_rounded,
-                    color: const Color(0xFF9CA3AF),
+                    color: isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF),
                     size: data.sr(22),
                   ),
                   tooltip: 'Hide summary',
@@ -369,7 +372,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
             Text(
               'Project',
               style: TextStyle(
-                color: const Color(0xFF6A7282),
+                color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
                 fontSize: data.sp(11).clamp(10.0, 11.0),
                 fontWeight: FontWeight.w500,
               ),
@@ -378,7 +381,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
             Text(
               title,
               style: TextStyle(
-                color: const Color(0xFF374151),
+                color: isDark ? AppColors.darkText : const Color(0xFF374151),
                 fontSize: data.sp(14).clamp(13.0, 14.0),
                 fontWeight: FontWeight.w600,
               ),
@@ -388,7 +391,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
               Text(
                 specs,
                 style: TextStyle(
-                  color: const Color(0xFF6B7280),
+                  color: isDark ? AppColors.darkMutedText : const Color(0xFF6B7280),
                   fontSize: data.sp(12).clamp(11.0, 12.0),
                   height: 1.35,
                 ),
@@ -399,7 +402,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
               Text(
                 'Your listed budget: ${_formatPkr(budget)}',
                 style: TextStyle(
-                  color: const Color(0xFF6A7282),
+                  color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
                   fontSize: data.sp(12).clamp(11.0, 12.0),
                 ),
               ),
@@ -409,7 +412,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
               Text(
                 'Proposal',
                 style: TextStyle(
-                  color: const Color(0xFF6A7282),
+                  color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
                   fontSize: data.sp(11).clamp(10.0, 11.0),
                   fontWeight: FontWeight.w500,
                 ),
@@ -420,7 +423,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                 maxLines: 6,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  color: const Color(0xFF4B5563),
+                  color: isDark ? AppColors.darkText : const Color(0xFF4B5563),
                   fontSize: data.sp(12).clamp(11.0, 12.0),
                   height: 1.45,
                 ),
@@ -439,8 +442,12 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkBackground
+          : const Color(0xFFF0F5F3),
+      statusBarForegroundColor: Theme.of(context).brightness == Brightness.dark
+          ? Colors.white
+          : Colors.black,
       resizeToAvoidBottomInset: true,
       builder: (context, data) {
         if (_bidProjectId.isEmpty || _vendorId.isEmpty) {
@@ -654,8 +661,10 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
         data.sx(20),
         data.sy(10),
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.darkSurface
+            : Colors.white,
         boxShadow: [
           BoxShadow(
             color: Color(0x1F000000),
@@ -675,7 +684,9 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
               child: Icon(
                 Icons.arrow_back_rounded,
                 size: data.sr(20),
-                color: const Color(0xFF323232),
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkText
+                    : const Color(0xFF323232),
               ),
             ),
           ),
@@ -685,7 +696,11 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
             height: data.sr(44),
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF4A5565)),
+              border: Border.all(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkBorder
+                    : const Color(0xFF4A5565),
+              ),
             ),
             child: Icon(
               Icons.handyman_outlined,
@@ -700,7 +715,9 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: const Color(0xFF4A5565),
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkText
+                    : const Color(0xFF4A5565),
                 fontSize: data.sp(16).clamp(15.0, 16.0),
                 fontWeight: FontWeight.w600,
               ),
@@ -719,6 +736,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
     required bool showName,
     required String time,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -745,7 +763,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                 Text(
                   _peerTitle,
                   style: TextStyle(
-                    color: const Color(0xFF646464),
+                    color: isDark ? AppColors.darkText : const Color(0xFF646464),
                     fontSize: data.sp(14).clamp(13.0, 14.0),
                     fontWeight: FontWeight.w500,
                   ),
@@ -757,7 +775,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                   vertical: data.sy(9),
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: isDark ? AppColors.darkSurfaceElevated : Colors.white,
                   borderRadius: BorderRadius.only(
                     topRight: Radius.circular(data.sr(20)),
                     bottomLeft: Radius.circular(data.sr(20)),
@@ -770,7 +788,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                   message: message,
                   imageBytes: imageBytes,
                   textStyle: TextStyle(
-                    color: const Color(0xFF646464),
+                    color: isDark ? AppColors.darkText : const Color(0xFF646464),
                     fontSize: data.sp(12).clamp(11.0, 12.0),
                     fontWeight: FontWeight.w500,
                   ),
@@ -780,7 +798,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
               Text(
                 time,
                 style: TextStyle(
-                  color: const Color(0xFF797C7B),
+                  color: isDark ? AppColors.darkMutedText : const Color(0xFF797C7B),
                   fontSize: data.sp(10).clamp(9.0, 10.0),
                   fontWeight: FontWeight.w500,
                 ),
@@ -798,8 +816,9 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
     Uint8List? imageBytes,
     required String time,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final textStyle = TextStyle(
-      color: const Color(0xFF646464),
+      color: isDark ? AppColors.darkText : const Color(0xFF646464),
       fontSize: data.sp(14).clamp(13.0, 14.0),
       fontWeight: FontWeight.w500,
     );
@@ -814,7 +833,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
               vertical: data.sy(9),
             ),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: isDark ? AppColors.darkSurfaceElevated : Colors.white,
               borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(data.sr(20)),
                 bottomLeft: Radius.circular(data.sr(20)),
@@ -833,7 +852,7 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
           Text(
             time,
             style: TextStyle(
-              color: const Color(0xFF797C7B),
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF797C7B),
               fontSize: data.sp(10).clamp(9.0, 10.0),
               fontWeight: FontWeight.w500,
             ),
@@ -892,8 +911,10 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
         data.sx(20),
         data.bottomOffset + data.sy(12),
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
+      decoration: BoxDecoration(
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.darkSurface
+            : Colors.white,
         boxShadow: [
           BoxShadow(
             color: Color(0x1A224630),

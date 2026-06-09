@@ -10,6 +10,8 @@ class ChatThreadModel {
     required this.threadType,
     required this.participants,
     required this.participantRoles,
+    this.starredBy = const [],
+    this.hiddenFor = const [],
     required this.lastMessage,
     required this.unreadCounts,
     this.unreadRequester = 0,
@@ -30,6 +32,8 @@ class ChatThreadModel {
   final ChatThreadType threadType;
   final List<String> participants;
   final Map<String, String> participantRoles;
+  final List<String> starredBy;
+  final List<String> hiddenFor;
   final String lastMessage;
   final Map<String, int> unreadCounts;
   final int unreadRequester;
@@ -56,8 +60,15 @@ class ChatThreadModel {
     final rawParticipants = (data['participants'] as List?) ?? const [];
     final participants = rawParticipants.map((e) => e.toString()).toList();
 
-    final rawRoles = (data['participantRoles'] as Map<String, dynamic>?) ??
+    final rawRoles =
+        (data['participantRoles'] as Map<String, dynamic>?) ??
         <String, dynamic>{};
+    final starredBy = ((data['starredBy'] as List?) ?? const [])
+        .map((e) => e.toString())
+        .toList();
+    final hiddenFor = ((data['hiddenFor'] as List?) ?? const [])
+        .map((e) => e.toString())
+        .toList();
     final rawUnread =
         (data['unreadCounts'] as Map<String, dynamic>?) ?? <String, dynamic>{};
     final unreadCounts = rawUnread.map(
@@ -79,6 +90,8 @@ class ChatThreadModel {
       threadType: type,
       participants: participants,
       participantRoles: participantRoles,
+      starredBy: starredBy,
+      hiddenFor: hiddenFor,
       lastMessage: (data['lastMessage'] ?? '').toString(),
       unreadCounts: unreadCounts,
       unreadRequester: (data['unreadRequester'] as num?)?.toInt() ?? 0,

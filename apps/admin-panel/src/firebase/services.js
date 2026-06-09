@@ -1401,6 +1401,19 @@ export async function uploadGalleryImage(file, metadata = {}) {
 
 const INSPIRATION_GALLERY_COLLECTION = "inspiration_gallery";
 
+function currentAdminActorMeta() {
+  const user = auth.currentUser;
+  const uid = String(user?.uid ?? "").trim();
+  const email = String(user?.email ?? "").trim().toLowerCase();
+  const displayName = String(user?.displayName ?? "").trim();
+  return {
+    createdBy: uid || email || displayName,
+    createdByUid: uid,
+    createdByEmail: email,
+    createdByName: displayName,
+  };
+}
+
 /**
  * Stable primary image URL for inspiration_gallery docs.
  * Mirrors from `uploadProduct` set `imageCode: ""`; `'' ?? imageUrl` would incorrectly discard `imageUrl`.
@@ -1655,6 +1668,11 @@ export async function listInspirationGalleryItems(maxItems = 500) {
       /** Mirrored gallery rows usually omit pillar map; hydrate from linked product in post-pass. */
       materialPricesByPillar: normalizeMaterialPricesByPillar(data.materialPricesByPillar),
       price: normalizeListedProductPrice(data.price),
+      createdBy: String(data.createdBy ?? "").trim(),
+      createdByUid: String(data.createdByUid ?? "").trim(),
+      createdByEmail: String(data.createdByEmail ?? "").trim().toLowerCase(),
+      createdByName: String(data.createdByName ?? "").trim(),
+      sku: String(data.sku ?? "").trim(),
       updatedAtMs,
     };
   });
@@ -1690,6 +1708,11 @@ export async function listInspirationGalleryItems(maxItems = 500) {
       materialPricePerSqft: normalizeMaterialPricePerSqft(data.materialPricePerSqft),
       materialPricesByPillar: normalizeMaterialPricesByPillar(data.materialPricesByPillar),
       price: normalizeListedProductPrice(data.price),
+      createdBy: String(data.createdBy ?? "").trim(),
+      createdByUid: String(data.createdByUid ?? "").trim(),
+      createdByEmail: String(data.createdByEmail ?? "").trim().toLowerCase(),
+      createdByName: String(data.createdByName ?? "").trim(),
+      sku: String(data.sku ?? "").trim(),
       updatedAtMs,
     };
   })
@@ -1722,6 +1745,11 @@ export async function listInspirationGalleryItems(maxItems = 500) {
         ? { ...normalizeMaterialPricesByPillar(row.materialPricesByPillar) }
         : {};
     let price = normalizeListedProductPrice(row.price);
+    let createdBy = String(row.createdBy ?? "").trim();
+    let createdByUid = String(row.createdByUid ?? "").trim();
+    let createdByEmail = String(row.createdByEmail ?? "").trim().toLowerCase();
+    let createdByName = String(row.createdByName ?? "").trim();
+    let sku = String(row.sku ?? "").trim();
 
     if (row.sourceCollection === "inspiration_gallery") {
       const pid = String(row.productId ?? "").trim();
@@ -1741,6 +1769,21 @@ export async function listInspirationGalleryItems(maxItems = 500) {
         if (price == null) {
           price = normalizeListedProductPrice(productData.price);
         }
+        if (!createdBy) {
+          createdBy = String(productData.createdBy ?? "").trim();
+        }
+        if (!createdByUid) {
+          createdByUid = String(productData.createdByUid ?? "").trim();
+        }
+        if (!createdByEmail) {
+          createdByEmail = String(productData.createdByEmail ?? "").trim().toLowerCase();
+        }
+        if (!createdByName) {
+          createdByName = String(productData.createdByName ?? "").trim();
+        }
+        if (!sku) {
+          sku = String(productData.sku ?? "").trim();
+        }
       }
     }
 
@@ -1754,6 +1797,11 @@ export async function listInspirationGalleryItems(maxItems = 500) {
       materialPricePerSqft,
       materialPricesByPillar,
       price,
+      createdBy,
+      createdByUid,
+      createdByEmail,
+      createdByName,
+      sku,
     };
   });
 }
@@ -2453,6 +2501,7 @@ export async function uploadProduct(files, metadata = {}) {
     titleSegment,
     timeoutMs: uploadTimeoutMs,
   });
+  const actorMeta = currentAdminActorMeta();
 
   const totalFiles = list.length;
   /** Same gallery index order `0 .. n` as before (paths use `fileIndex`). Parallel uploads shorten total wall time vs sequential. */
@@ -2628,6 +2677,8 @@ export async function uploadProduct(files, metadata = {}) {
     thumbnailUrl: primaryUrl,
     status: "active",
     source: "admin_panel",
+    sku: String(metadata.sku ?? "").trim(),
+    ...actorMeta,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
     ...(archKindsAligned !== null
@@ -2686,6 +2737,8 @@ export async function uploadProduct(files, metadata = {}) {
     imageUrls: payload.imageUrls,
     storagePath: primarySlide?.storagePath ? String(primarySlide.storagePath) : "",
     status: "active",
+    sku: payload.sku,
+    ...actorMeta,
     createdAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
     ...(archKindsAligned !== null
@@ -2794,17 +2847,22 @@ export async function syncProductsToGallery() {
       ...(galleryImageUrls.length ? { imageUrls: galleryImageUrls } : {}),
       storagePath: "",
       status: data.status ?? "active",
+      sku: String(data.sku ?? "").trim(),
+      createdBy: String(data.createdBy ?? "").trim(),
+      createdByUid: String(data.createdByUid ?? "").trim(),
+      createdByEmail: String(data.createdByEmail ?? "").trim().toLowerCase(),
+      createdByName: String(data.createdByName ?? "").trim(),
       createdAt: data.createdAt ?? serverTimestamp(),
-    updatedAt: serverTimestamp(),
-    ...(archKindsAligned !== null
-      ? {
-          architectureImageKinds: archKindsAligned,
-          architectureLayoutLocked: archLocksAligned ?? [],
-        }
-      : {}),
-  };
+      updatedAt: serverTimestamp(),
+      ...(archKindsAligned !== null
+        ? {
+            architectureImageKinds: archKindsAligned,
+            architectureLayoutLocked: archLocksAligned ?? [],
+          }
+        : {}),
+    };
 
-  try {
+    try {
       await withTimeout(
         addDoc(collection(db, "inspiration_gallery"), galleryDoc),
         30000,

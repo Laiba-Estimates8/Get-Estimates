@@ -38,6 +38,7 @@ service firebase.storage {
     // Office Suite employee messaging attachments (`chat_media/...`).
     function isOfficeStaffStorage() {
       return isSignedIn() && userExists() && officeRoleKey() in [
+        'cto',
         'superadmin',
         'operationsmanager',
         'admin',
@@ -53,16 +54,29 @@ service firebase.storage {
       ];
     }
 
+    function canAccessDailyTaskStorage(uid) {
+      return isSignedIn() && (
+        request.auth.uid == uid ||
+        isProjectAdminUid() ||
+        officeRoleKey() in ['superadmin', 'cto']
+      );
+    }
+
+    // MAG department catalog scope for homeowner/admin-panel category + gallery work.
+    function isMagCatalogStaff() {
+      return isSignedIn() && userExists() && officeRoleKey() in ['mag', 'magmanager'];
+    }
+
     // Publicly visible gallery assets (homeowner/fabricator read). Writes: admin-panel only.
     match /inspiration_gallery/{allPaths=**} {
       allow read: if true;
-      allow write: if isAdminOrSupport();
+      allow write: if isAdminOrSupport() || isMagCatalogStaff();
     }
 
     // Product images from admin-panel uploadProduct (Firestore `products` + `inspiration_gallery`).
     match /products/{allPaths=**} {
       allow read: if true;
-      allow write: if isAdminOrSupport();
+      allow write: if isAdminOrSupport() || isMagCatalogStaff();
     }
 
     // Support attachments: users upload/read their own, support/admin can read all.
@@ -93,6 +107,14 @@ service firebase.storage {
       allow read: if isOfficeStaffStorage();
       allow write: if isOfficeStaffStorage() &&
         request.resource.size < 10 * 1024 * 1024;
+    }
+
+    match /daily_tasks/{uid}/{allPaths=**} {
+      allow read: if canAccessDailyTaskStorage(uid);
+      allow write: if isSignedIn() &&
+        request.auth.uid == uid &&
+        officeRoleKey() == 'technologydevelopment' &&
+        request.resource.size < 25 * 1024 * 1024;
     }
 
     // Default deny

@@ -1,13 +1,10 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/app_footer_version_label.dart';
-import 'package:app/core/auth/biometric_auth_service.dart';
 import 'package:app/core/storage/local_storage_service.dart';
-import 'package:app/core/auth/synthetic_auth_email.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
-import 'package:app/presentation/widgets/home_owner_shell_lock_actions.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
-import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -24,92 +21,6 @@ class HomeOwnerProfilePage extends StatefulWidget {
 class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
-
-  bool _isQuickSignInEnabled = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _checkQuickSignInState();
-  }
-
-  Future<void> _checkQuickSignInState() async {
-    final enabled = await BiometricAuthService.instance.hasSetupQuickSignIn();
-    if (mounted) setState(() => _isQuickSignInEnabled = enabled);
-  }
-
-  Future<void> _toggleQuickSignIn() async {
-    final authService = BiometricAuthService.instance;
-    final canAuth = await authService.canAuthenticate();
-    if (!canAuth) {
-      if (!mounted) return;
-      await AppMessagePopup.show(
-        context,
-        message:
-            'Biometrics are not supported or enrolled on this device.',
-        isError: true,
-      );
-      return;
-    }
-
-    if (_isQuickSignInEnabled) {
-      await authService.disableQuickSignIn();
-      if (!mounted) return;
-      setState(() => _isQuickSignInEnabled = false);
-      HomeOwnerShellLockActions.maybeOf(context)?.onQuickSignInDisabled();
-      await AppSuccessFeedback.show(
-        context,
-        'Safe Sign-In disabled.',
-      );
-    } else {
-      // Need password to set it up, but since they're logged in, we don't have it here natively.
-      // A full implementation might prompt for password, or since Firebase is logged in, we might just need to store their phone and ask for password once. 
-      // For this demo, let's just prompt for password.
-      _showPasswordPrompt();
-    }
-  }
-
-  Future<void> _showPasswordPrompt() async {
-    final currentUser = FirebaseAuth.instance.currentUser;
-    if (currentUser == null) return;
-
-    final phone = await resolveTenDigitPhoneForUser(currentUser);
-    if (!mounted) return;
-    if (phone == null || phone.length != 10) {
-      await AppMessagePopup.show(
-        context,
-        message:
-            'Add or verify your phone number on your account, then try again.',
-        isError: true,
-      );
-      return;
-    }
-
-    final password = await showDialog<String>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => const _EnableQuickSignInDialog(),
-    );
-
-    if (password == null || !mounted) return;
-
-    final success =
-        await BiometricAuthService.instance.setupQuickSignIn(phone, password);
-    if (success && mounted) {
-      setState(() => _isQuickSignInEnabled = true);
-      await AppSuccessFeedback.show(
-        context,
-        'Safe Sign-In enabled successfully!',
-      );
-    } else if (mounted) {
-      await AppMessagePopup.show(
-        context,
-        message:
-            'Biometric verification was cancelled or failed. Try again.',
-        isError: true,
-      );
-    }
-  }
 
   Future<void> _confirmLogout() async {
     final confirmed = await AppMessagePopup.confirm(
@@ -138,8 +49,6 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     debugPrint('[STARTUP_FLOW] Profile Logout: starting');
     await FirebaseAuth.instance.signOut();
     await LocalStorageService.instance.setIsLoggedIn(false);
-    await LocalStorageService.instance.setQuickSignInEnabled(false);
-    await BiometricAuthService.instance.disableQuickSignIn();
     if (!mounted) return;
     debugPrint(
       '[STARTUP_FLOW] Profile Logout -> '
@@ -209,6 +118,15 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
   @override
   Widget build(BuildContext context) {
     final canPop = Navigator.of(context).canPop();
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final dividerColor = isDark
+        ? AppColors.darkBorder.withValues(alpha: 0.9)
+        : const Color.fromRGBO(255, 255, 255, 0.7);
+    final textColor = isDark ? AppColors.darkText : Colors.black;
+    final profileGradient = isDark
+        ? const [Color(0xFF1F4535), Color(0xFF163227)]
+        : const [Color(0xFF4C8F70), Color(0xFF3A7057)];
     return PopScope(
       canPop: canPop,
       onPopInvokedWithResult: (didPop, result) {
@@ -221,11 +139,11 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
         designHeight: _designHeight,
         statusBarForegroundColor: Colors.white,
         resizeToAvoidBottomInset: false,
-        decoration: const BoxDecoration(
+        decoration: BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
-            colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+            colors: profileGradient,
           ),
         ),
         builder: (context, data) {
@@ -265,11 +183,11 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
                     SizedBox(height: data.sy(36)),
                     _buildProfileCard(context, data),
                     SizedBox(height: data.sy(24)),
-                    _buildSettingsCard(data),
+                    _buildThemeCard(context, data),
                     SizedBox(height: data.sy(24)),
-                    _buildHelpCard(context, data),
+                    _buildHelpCard(context, data, dividerColor),
                     SizedBox(height: data.sy(24)),
-                    _buildAccountCard(context, data),
+                    _buildAccountCard(context, data, textColor),
                     SizedBox(height: data.sy(60)),
                     Text(
                       footerVersionLabel,
@@ -309,6 +227,12 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
   }
 
   Widget _buildProfileCard(BuildContext context, ResponsivePageData data) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardColor = isDark
+        ? AppColors.darkSurface.withValues(alpha: 0.92)
+        : const Color.fromRGBO(255, 255, 255, 0.85);
+    final textColor = isDark ? AppColors.darkText : Colors.black;
     return StreamBuilder<DocumentSnapshot>(
       stream: FirebaseAuth.instance.currentUser != null
           ? FirebaseFirestore.instance
@@ -355,6 +279,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
 
         return _glassCard(
           data: data,
+          color: cardColor,
           padding: EdgeInsets.all(data.sx(16).clamp(12.0, 18.0)),
           child: Column(
             children: [
@@ -392,7 +317,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: TextStyle(
-                            color: Colors.black,
+                            color: textColor,
                             fontSize: data.sp(18).clamp(16.0, 20.0),
                             fontWeight: FontWeight.w600,
                           ),
@@ -428,7 +353,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
                       padding: EdgeInsets.all(data.sr(2)),
                       child: Icon(
                         Icons.edit_outlined,
-                        color: Colors.black,
+                        color: textColor,
                         size: data.sr(18),
                       ),
                     ),
@@ -440,14 +365,14 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
                 children: [
                   Icon(
                     Icons.phone_outlined,
-                    color: Colors.black,
+                    color: textColor,
                     size: data.sr(16),
                   ),
                   SizedBox(width: data.sx(12)),
                   Text(
                     phoneNumber,
                     style: TextStyle(
-                      color: Colors.black,
+                      color: textColor,
                       fontSize: data.sp(14).clamp(12.0, 14.0),
                       fontWeight: FontWeight.w400,
                     ),
@@ -461,9 +386,15 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     );
   }
 
-  Widget _buildSettingsCard(ResponsivePageData data) {
+  Widget _buildThemeCard(BuildContext context, ResponsivePageData data) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardColor = isDark
+        ? AppColors.darkSurface.withValues(alpha: 0.92)
+        : const Color.fromRGBO(255, 255, 255, 0.85);
     return _glassCard(
       data: data,
+      color: cardColor,
       padding: EdgeInsets.fromLTRB(
         data.sx(20),
         data.sy(24),
@@ -473,28 +404,31 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _cardTitle(data, 'Safe Sign In'),
+          _cardTitle(context, data, 'Theme'),
           SizedBox(height: data.sy(16)),
-          _rowItem(
-            data: data,
-            icon: Icons.fingerprint,
-            title: 'Setup Biometric / FaceID',
-            subtitle: 'Enable safe sign in',
-            onTap: _toggleQuickSignIn,
-            trailingWidget: Switch(
-              value: _isQuickSignInEnabled,
-              onChanged: (_) => _toggleQuickSignIn(),
-              activeThumbColor: const Color(0xFF4C8F70),
-            ),
+          ValueListenableBuilder<ThemeMode>(
+            valueListenable: AppThemeController.instance.themeModeNotifier,
+            builder: (context, themeMode, child) {
+              return _themeModeSelector(context, data, themeMode);
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _buildHelpCard(BuildContext context, ResponsivePageData data) {
+  Widget _buildHelpCard(
+    BuildContext context,
+    ResponsivePageData data,
+    Color dividerColor,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark
+        ? AppColors.darkSurface.withValues(alpha: 0.92)
+        : const Color.fromRGBO(255, 255, 255, 0.85);
     return _glassCard(
       data: data,
+      color: cardColor,
       padding: EdgeInsets.fromLTRB(
         data.sx(20),
         data.sy(24),
@@ -504,9 +438,10 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _cardTitle(data, 'Help & Support'),
+          _cardTitle(context, data, 'Help & Support'),
           SizedBox(height: data.sy(16)),
           _rowItem(
+            context: context,
             data: data,
             icon: Icons.help_outline,
             title: 'FAQ',
@@ -516,10 +451,11 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
                 Navigator.of(context).pushNamed(AppRouter.homeOwnerHelp),
           ),
           Divider(
-            color: Color.fromRGBO(255, 255, 255, 0.7),
+            color: dividerColor,
             height: data.sy(14),
           ),
           _rowItem(
+            context: context,
             data: data,
             icon: Icons.chat_bubble_outline,
             title: 'Contact Support',
@@ -533,9 +469,18 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     );
   }
 
-  Widget _buildAccountCard(BuildContext context, ResponsivePageData data) {
+  Widget _buildAccountCard(
+    BuildContext context,
+    ResponsivePageData data,
+    Color textColor,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark
+        ? AppColors.darkSurface.withValues(alpha: 0.92)
+        : const Color.fromRGBO(255, 255, 255, 0.85);
     return _glassCard(
       data: data,
+      color: cardColor,
       radius: data.sr(18),
       padding: EdgeInsets.zero,
       child: Column(
@@ -544,7 +489,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
             data: data,
             icon: Icons.logout,
             label: 'Logout',
-            labelColor: Colors.black,
+            labelColor: textColor,
             onTap: _confirmLogout,
           ),
           _simpleActionRow(
@@ -562,6 +507,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
   Widget _glassCard({
     required ResponsivePageData data,
     required Widget child,
+    required Color color,
     EdgeInsetsGeometry? padding,
     double? radius,
   }) {
@@ -569,18 +515,19 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: Color.fromRGBO(255, 255, 255, 0.85),
+        color: color,
         borderRadius: BorderRadius.circular(radius ?? data.sr(25)),
       ),
       child: child,
     );
   }
 
-  Widget _cardTitle(ResponsivePageData data, String title) {
+  Widget _cardTitle(BuildContext context, ResponsivePageData data, String title) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Text(
       title,
       style: TextStyle(
-        color: Colors.black,
+        color: isDark ? AppColors.darkText : Colors.black,
         fontSize: data.sp(16).clamp(14.0, 16.0),
         fontWeight: FontWeight.w500,
       ),
@@ -588,6 +535,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
   }
 
   Widget _rowItem({
+    required BuildContext context,
     required ResponsivePageData data,
     required IconData icon,
     required String title,
@@ -596,6 +544,8 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     Widget? trailingWidget,
     VoidCallback? onTap,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = isDark ? AppColors.darkText : Colors.black;
     return SizedBox(
       height: data.sy(72).clamp(66.0, 74.0),
       child: InkWell(
@@ -603,7 +553,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
         borderRadius: BorderRadius.circular(data.sr(10)),
         child: Row(
           children: [
-            Icon(icon, color: Colors.black, size: data.sr(16)),
+            Icon(icon, color: color, size: data.sr(16)),
             SizedBox(width: data.sx(12)),
             Expanded(
               child: Column(
@@ -613,7 +563,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
                   Text(
                     title,
                     style: TextStyle(
-                      color: Colors.black,
+                      color: color,
                       fontSize: data.sp(14).clamp(12.0, 14.0),
                       fontWeight: FontWeight.w500,
                     ),
@@ -621,7 +571,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
                   Text(
                     subtitle,
                     style: TextStyle(
-                      color: Colors.black,
+                      color: color,
                       fontSize: data.sp(14).clamp(12.0, 14.0),
                       fontWeight: FontWeight.w500,
                     ),
@@ -630,7 +580,7 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
               ),
             ),
             if (trailing != null && trailingWidget == null)
-              Icon(trailing, color: Colors.black, size: data.sr(18)),
+              Icon(trailing, color: color, size: data.sr(18)),
             ?trailingWidget,
           ],
         ),
@@ -670,326 +620,98 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
       ),
     );
   }
-}
 
-/// Safe Sign-In password confirmation — verified via Firebase re-authentication.
-class _EnableQuickSignInDialog extends StatefulWidget {
-  const _EnableQuickSignInDialog();
-
-  @override
-  State<_EnableQuickSignInDialog> createState() =>
-      _EnableQuickSignInDialogState();
-}
-
-class _EnableQuickSignInDialogState extends State<_EnableQuickSignInDialog> {
-  final _controller = TextEditingController();
-  bool _obscure = true;
-  bool _loading = false;
-  String? _error;
-
-  static const _green = Color(0xFF4C8F70);
-  static const _greenDark = Color(0xFF3A7057);
-  static const _greenFill = Color(0xFFE8F2EC);
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  bool get _userNeedsPasswordLink {
-    final u = FirebaseAuth.instance.currentUser;
-    if (u == null) return true;
-    return !u.providerData.any((p) => p.providerId == 'password');
-  }
-
-  InputDecoration _fieldDecoration() {
-    return InputDecoration(
-      hintText: _userNeedsPasswordLink
-          ? 'Password (min. 6 characters)'
-          : 'Current password',
-      errorText: _error,
-      filled: true,
-      fillColor: _greenFill,
-      contentPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      hintStyle: const TextStyle(
-        color: Color(0xFF6B7280),
-        fontWeight: FontWeight.w400,
-      ),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: _green.withValues(alpha: 0.35)),
-      ),
-      enabledBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: BorderSide(color: _green.withValues(alpha: 0.5)),
-      ),
-      focusedBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: _green, width: 1.5),
-      ),
-      errorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFD9534F)),
-      ),
-      focusedErrorBorder: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(14),
-        borderSide: const BorderSide(color: Color(0xFFD9534F), width: 1.5),
-      ),
-      suffixIcon: IconButton(
-        icon: Icon(
-          _obscure ? Icons.visibility_outlined : Icons.visibility_off_outlined,
-          color: const Color(0xFF6B7280),
-          size: 22,
+  Widget _themeModeSelector(
+    BuildContext context,
+    ResponsivePageData data,
+    ThemeMode selectedMode,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderColor = isDark ? AppColors.darkBorder : AppColors.border;
+    final idleColor = isDark
+        ? AppColors.darkSurfaceElevated.withValues(alpha: 0.9)
+        : Colors.white.withValues(alpha: 0.72);
+    return Row(
+      children: [
+        Expanded(
+          child: _themeChip(
+            context: context,
+            data: data,
+            label: 'Light',
+            mode: ThemeMode.light,
+            selectedMode: selectedMode,
+            idleColor: idleColor,
+            borderColor: borderColor,
+          ),
         ),
-        onPressed: _loading ? null : () => setState(() => _obscure = !_obscure),
-      ),
+        SizedBox(width: data.sx(10)),
+        Expanded(
+          child: _themeChip(
+            context: context,
+            data: data,
+            label: 'Dark',
+            mode: ThemeMode.dark,
+            selectedMode: selectedMode,
+            idleColor: idleColor,
+            borderColor: borderColor,
+          ),
+        ),
+        SizedBox(width: data.sx(10)),
+        Expanded(
+          child: _themeChip(
+            context: context,
+            data: data,
+            label: 'Auto',
+            mode: ThemeMode.system,
+            selectedMode: selectedMode,
+            idleColor: idleColor,
+            borderColor: borderColor,
+          ),
+        ),
+      ],
     );
   }
 
-  Future<void> _onEnable() async {
-    final pwd = _controller.text.trim();
-    if (pwd.isEmpty) {
-      setState(() {
-        _error = _userNeedsPasswordLink
-            ? 'Enter a password (at least 6 characters)'
-            : 'Enter your current password';
-      });
-      return;
-    }
-
-    var user = FirebaseAuth.instance.currentUser;
-    if (user == null) {
-      setState(() => _error = 'Unable to verify account. Sign in again.');
-      return;
-    }
-
-    final needsLink = !user.providerData.any((p) => p.providerId == 'password');
-    if (needsLink && pwd.length < 6) {
-      setState(() => _error = 'Use at least 6 characters for your password.');
-      return;
-    }
-
-    setState(() {
-      _loading = true;
-      _error = null;
-    });
-
-    var usedReauthenticate = false;
-    try {
-      await user.reload();
-      user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
-        if (!mounted) return;
-        setState(() {
-          _loading = false;
-          _error = 'Unable to verify account. Sign in again.';
-        });
-        return;
-      }
-
-      final hasPassword =
-          user.providerData.any((p) => p.providerId == 'password');
-      usedReauthenticate = hasPassword;
-
-      late final String emailForCred;
-      if (hasPassword) {
-        var email = resolveAuthEmailForPasswordProvider(user);
-        email ??= await fetchSyntheticEmailFromUserFirestore(user.uid);
-        if (email == null || email.isEmpty) {
-          if (!mounted) return;
-          setState(() {
-            _loading = false;
-            _error = 'Unable to verify account. Sign in again.';
-          });
-          return;
-        }
-        emailForCred = email;
-      } else {
-        final ten = await resolveTenDigitPhoneForUser(user);
-        if (ten == null || ten.length != 10) {
-          if (!mounted) return;
-          setState(() {
-            _loading = false;
-            _error =
-                'Could not read your phone number. Verify your phone, then retry.';
-          });
-          return;
-        }
-        final syn = syntheticEmailFromTenDigits(ten);
-        if (syn.isEmpty) {
-          if (!mounted) return;
-          setState(() {
-            _loading = false;
-            _error = 'Invalid phone on file. Update your profile and retry.';
-          });
-          return;
-        }
-        emailForCred = syn;
-      }
-
-      final cred =
-          EmailAuthProvider.credential(email: emailForCred, password: pwd);
-      if (hasPassword) {
-        await user.reauthenticateWithCredential(cred);
-      } else {
-        await user.linkWithCredential(cred);
-      }
-      if (!mounted) return;
-      Navigator.of(context).pop(pwd);
-    } on FirebaseAuthException catch (e) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
-          _error = usedReauthenticate
-              ? 'Password does not match your account.'
-              : 'Could not add this password. Try a different one.';
-        } else if (e.code == 'email-already-in-use' ||
-            e.code == 'credential-already-in-use') {
-          _error =
-              'This phone may already have a password account. Sign in with phone and password, or contact support.';
-        } else if (e.code == 'weak-password') {
-          _error = 'Password is too weak. Use at least 6 characters.';
-        } else if (e.code == 'too-many-requests') {
-          _error = 'Too many attempts. Try again later.';
-        } else if (e.code == 'requires-recent-login') {
-          _error = 'Please sign out and sign in again, then retry.';
-        } else {
-          _error = 'Could not verify. Try again.';
-        }
-      });
-    } catch (_) {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-        _error = 'Something went wrong. Check your connection.';
-      });
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24),
-      child: SingleChildScrollView(
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(20, 8, 8, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Align(
-                alignment: Alignment.centerRight,
-                child: IconButton(
-                  padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 40, minHeight: 40),
-                  icon: const Icon(Icons.close_rounded, color: Color(0xFF6B7280)),
-                  tooltip: 'Close',
-                  onPressed: _loading ? null : () => Navigator.of(context).pop(),
-                ),
-              ),
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12),
-                child: Column(
-                  children: [
-                    SizedBox(
-                      height: 56,
-                      child: Image.asset(
-                        'assets/images/ls_page_3_logo.png',
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) {
-                          return Container(
-                            width: 56,
-                            height: 56,
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [_green, _greenDark],
-                              ),
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                            child: const Icon(
-                              Icons.fingerprint_rounded,
-                              color: Colors.white,
-                              size: 32,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 16),
-                    const Text(
-                      'Enable Safe Sign-In',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 18,
-                        color: Color(0xFF111827),
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Text(
-                      _userNeedsPasswordLink
-                          ? 'You signed in with Google or Apple (or phone without a password). Choose a password (at least 6 characters) for your phone number — it is used with Safe Sign-In and does not change your Google or Apple sign-in.'
-                          : 'Enter the password you use to sign in with your phone number. It must match your account before you can use fingerprint or face to sign in.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 13,
-                        height: 1.45,
-                        color: Colors.grey.shade600,
-                      ),
-                    ),
-                    const SizedBox(height: 20),
-                    TextField(
-                      controller: _controller,
-                      obscureText: _obscure,
-                      enabled: !_loading,
-                      onChanged: (_) {
-                        if (_error != null) setState(() => _error = null);
-                      },
-                      onSubmitted: (_) => _onEnable(),
-                      decoration: _fieldDecoration(),
-                    ),
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton(
-                        style: ElevatedButton.styleFrom(
-                          elevation: 0,
-                          backgroundColor: _green,
-                          foregroundColor: Colors.white,
-                          disabledBackgroundColor:
-                              _green.withValues(alpha: 0.55),
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        onPressed: _loading ? null : _onEnable,
-                        child: _loading
-                            ? const SizedBox(
-                                height: 22,
-                                width: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : const Text(
-                                'Enable',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 16,
-                                ),
-                              ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+  Widget _themeChip({
+    required BuildContext context,
+    required ResponsivePageData data,
+    required String label,
+    required ThemeMode mode,
+    required ThemeMode selectedMode,
+    required Color idleColor,
+    required Color borderColor,
+  }) {
+    final isSelected = selectedMode == mode;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return InkWell(
+      borderRadius: BorderRadius.circular(data.sr(14)),
+      onTap: () => AppThemeController.instance.setThemeMode(mode),
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 160),
+        curve: Curves.easeOutCubic,
+        padding: EdgeInsets.symmetric(
+          vertical: data.sy(12).clamp(10.0, 14.0),
+          horizontal: data.sx(8),
+        ),
+        decoration: BoxDecoration(
+          gradient: isSelected ? AppColors.primaryGrGradient : null,
+          color: isSelected ? null : idleColor,
+          borderRadius: BorderRadius.circular(data.sr(14)),
+          border: Border.all(
+            color: isSelected
+                ? Colors.transparent
+                : borderColor.withValues(alpha: isDark ? 0.75 : 1),
+          ),
+        ),
+        child: Text(
+          label,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: isSelected
+                ? Colors.white
+                : (isDark ? AppColors.darkText : Colors.black),
+            fontSize: data.sp(13).clamp(12.0, 14.0),
+            fontWeight: FontWeight.w600,
           ),
         ),
       ),

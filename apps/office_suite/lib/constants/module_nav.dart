@@ -34,6 +34,7 @@ const String routeApiConnections = '/api_connections';
 const String routeProjects = '/projects';
 const String routeOfficeTiming = '/office_timing';
 const String routePayslip = '/payslip';
+const String routeDailyTasks = '/daily_tasks';
 
 /// Returns the merged sidebar for a user who holds [roles]. Items are
 /// de-duplicated by route, preserving the order of the first occurrence so the
@@ -221,9 +222,47 @@ List<ModuleNavItem> modulesForRole(String role) {
     ModuleNavItem(
         label: 'Reports', icon: Icons.description, route: routeReports),
   ];
-
+  const technologyDevelopmentModules = [
+    ModuleNavItem(
+        label: 'Daily Tasks',
+        icon: Icons.today_outlined,
+        route: routeDailyTasks),
+    ModuleNavItem(
+        label: 'API Connections',
+        icon: Icons.settings_ethernet_outlined,
+        route: routeApiConnections),
+    ModuleNavItem(
+        label: 'Messaging', icon: Icons.forum_outlined, route: routeMessaging),
+    ModuleNavItem(
+        label: 'Reach HR',
+        icon: Icons.contact_support_outlined,
+        route: routeReachHr),
+  ];
   switch (key) {
     case 'cto':
+      return const [
+        ModuleNavItem(
+            label: 'Daily Tasks',
+            icon: Icons.today_outlined,
+            route: routeDailyTasks),
+        ModuleNavItem(
+            label: 'Office Timing',
+            icon: Icons.schedule_outlined,
+            route: routeOfficeTiming),
+        ModuleNavItem(
+            label: 'Projects',
+            icon: Icons.apartment_outlined,
+            route: routeProjects),
+        ModuleNavItem(
+            label: 'Bid Eye',
+            icon: Icons.visibility_outlined,
+            route: routeBidEye),
+        ModuleNavItem(
+            label: 'API Connections',
+            icon: Icons.settings_ethernet_outlined,
+            route: routeApiConnections),
+        ...all,
+      ];
     case 'superadmin':
       return const [
         ModuleNavItem(
@@ -270,6 +309,8 @@ List<ModuleNavItem> modulesForRole(String role) {
       return hrModules;
     case 'financeaccounts':
       return financeModules;
+    case 'technologydevelopment':
+      return technologyDevelopmentModules;
     default:
       return all;
   }

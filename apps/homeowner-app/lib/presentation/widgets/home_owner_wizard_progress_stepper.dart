@@ -24,6 +24,7 @@ class HomeOwnerWizardProgressStepper extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final slot = data.sr(18).clamp(16.0, 22.0);
     return SizedBox(
       width: data.sx(117).clamp(110.0, 117.0),
@@ -38,7 +39,9 @@ class HomeOwnerWizardProgressStepper extends StatelessWidget {
             child: Container(
               height: 2,
               margin: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              color: _step > 0 ? AppColors.primaryGrStart : _upcoming,
+              color: _step > 0
+                  ? AppColors.primaryGrStart
+                  : (isDark ? AppColors.darkSurfaceElevated : _upcoming),
             ),
           ),
           SizedBox(
@@ -50,7 +53,9 @@ class HomeOwnerWizardProgressStepper extends StatelessWidget {
             child: Container(
               height: 2,
               margin: EdgeInsets.symmetric(horizontal: data.sx(4)),
-              color: _step > 1 ? AppColors.primaryGrStart : _upcoming,
+              color: _step > 1
+                  ? AppColors.primaryGrStart
+                  : (isDark ? AppColors.darkSurfaceElevated : _upcoming),
             ),
           ),
           SizedBox(
@@ -80,6 +85,7 @@ class _WizardDot extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final d = data.sr(10).clamp(8.0, 12.0);
     final ring = data.sr(14).clamp(12.0, 16.0);
     final stroke = data.sx(2.5).clamp(2.0, 3.0);
@@ -100,7 +106,7 @@ class _WizardDot extends StatelessWidget {
         height: ring,
         decoration: BoxDecoration(
           shape: BoxShape.circle,
-          color: Colors.white,
+          color: isDark ? AppColors.darkSurface : Colors.white,
           border: Border.all(color: AppColors.primaryGrStart, width: stroke),
           boxShadow: [
             BoxShadow(

@@ -213,8 +213,12 @@ class _HomeOwnerWindowEstimateTypePageState
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkBackground
+          : const Color(0xFFF0F5F3),
+      statusBarForegroundColor: Theme.of(context).brightness == Brightness.dark
+          ? Colors.white
+          : Colors.black,
       builder: (context, data) {
         _ensureDraftsLength();
         return Stack(
@@ -249,7 +253,6 @@ class _HomeOwnerWindowEstimateTypePageState
     return HomeOwnerBackTitleHeaderRow(
       data: data,
       title: 'Window Estimate',
-      foregroundColor: const Color(0xFF090909),
       onBack: () => Navigator.of(context).pop(),
     );
   }
@@ -285,6 +288,7 @@ class _HomeOwnerWindowEstimateTypePageState
     required int index,
     required bool selected,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final label = _windowNames[index].trim().isEmpty
         ? 'Window ${index + 1}'
         : _windowNames[index].trim();
@@ -296,12 +300,17 @@ class _HomeOwnerWindowEstimateTypePageState
         child: Container(
           decoration: BoxDecoration(
             gradient: selected ? AppColors.primaryGrGradient : null,
-            color: selected ? null : Colors.white.withValues(alpha: 0.72),
+            color: selected
+                ? null
+                : (isDark ? AppColors.darkSurface : Colors.white).withValues(
+                    alpha: isDark ? 0.96 : 0.72,
+                  ),
             borderRadius: BorderRadius.circular(data.sr(14)),
             border: Border.all(
               color: selected
                   ? Colors.transparent
-                  : Colors.white.withValues(alpha: 0.6),
+                  : (isDark ? AppColors.darkBorder : Colors.white)
+                        .withValues(alpha: isDark ? 1 : 0.6),
             ),
             boxShadow: const [
               BoxShadow(
@@ -320,7 +329,9 @@ class _HomeOwnerWindowEstimateTypePageState
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: selected ? Colors.white : const Color(0xFF4A5565),
+                  color: selected
+                      ? Colors.white
+                      : (isDark ? AppColors.darkText : const Color(0xFF4A5565)),
                   fontSize: data.sp(12).clamp(11.0, 12.0),
                   fontWeight: FontWeight.w500,
                 ),
@@ -333,6 +344,7 @@ class _HomeOwnerWindowEstimateTypePageState
   }
 
   Widget _buildAddWindowTab(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       width: data.sx(95.33).clamp(92.0, 102.0),
       child: InkWell(
@@ -340,9 +352,13 @@ class _HomeOwnerWindowEstimateTypePageState
         borderRadius: BorderRadius.circular(data.sr(14)),
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.72),
+            color: (isDark ? AppColors.darkSurface : Colors.white).withValues(
+              alpha: isDark ? 0.96 : 0.72,
+            ),
             borderRadius: BorderRadius.circular(data.sr(14)),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+            border: Border.all(
+              color: isDark ? AppColors.darkBorder : Colors.white.withValues(alpha: 0.6),
+            ),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x12000000),
@@ -371,7 +387,7 @@ class _HomeOwnerWindowEstimateTypePageState
               Text(
                 'Window ${_windowNames.length + 1}',
                 style: TextStyle(
-                  color: const Color(0xFF4A5565),
+                  color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
                   fontSize: data.sp(12).clamp(11.0, 12.0),
                   fontWeight: FontWeight.w500,
                 ),
@@ -594,14 +610,16 @@ class _HomeOwnerWindowEstimateTypePageState
               SizedBox(width: data.sx(16)),
               SizedBox(
                 width: data.sx(64).clamp(56.0, 64.0),
-                child: Text(
-                  _d.panelCount < 1 ? '—' : '${_d.panelCount}',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: const Color(0xFF0A0A0A),
-                    fontSize: data.sp(30).clamp(24.0, 30.0),
-                    fontWeight: FontWeight.w500,
-                  ),
+              child: Text(
+                _d.panelCount < 1 ? '—' : '${_d.panelCount}',
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppColors.darkText
+                      : const Color(0xFF0A0A0A),
+                  fontSize: data.sp(30).clamp(24.0, 30.0),
+                  fontWeight: FontWeight.w500,
+                ),
                 ),
               ),
               SizedBox(width: data.sx(16)),
@@ -627,7 +645,9 @@ class _HomeOwnerWindowEstimateTypePageState
       child: Container(
         width: double.infinity,
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? AppColors.darkSurface
+              : Colors.white,
           borderRadius: BorderRadius.circular(data.sr(16)),
           boxShadow: const [
             BoxShadow(
@@ -680,7 +700,9 @@ class _HomeOwnerWindowEstimateTypePageState
               'Your Vision, Perfected.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: const Color(0xFF101828),
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkText
+                    : const Color(0xFF101828),
                 fontSize: data.sp(29).clamp(19.0, 29.0),
                 fontWeight: FontWeight.w600,
                 height: 1.05,
@@ -691,7 +713,9 @@ class _HomeOwnerWindowEstimateTypePageState
               'Discover curated collections\nmade to bring designs from\nconcept to life, Get inspired for\nyour next idea, big or small.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: const Color(0xFF4A5565),
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFF4A5565),
                 fontSize: data.sp(12).clamp(11.0, 12.0),
                 fontWeight: FontWeight.w400,
                 height: 20 / 13,
@@ -762,10 +786,16 @@ class _HomeOwnerWindowEstimateTypePageState
       child: Container(
         height: data.sy(85).clamp(80.0, 88.0),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFF0F5F3) : Colors.white,
+          color: Theme.of(context).brightness == Brightness.dark
+              ? AppColors.darkSurface
+              : (selected ? const Color(0xFFF0F5F3) : Colors.white),
           borderRadius: BorderRadius.circular(data.sr(8)),
           border: Border.all(
-            color: selected ? const Color(0xFF4C8F70) : const Color(0xFFD7D7D7),
+            color: selected
+                ? const Color(0xFF4C8F70)
+                : (Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkBorder
+                    : const Color(0xFFD7D7D7)),
           ),
         ),
         child: Column(
@@ -777,7 +807,7 @@ class _HomeOwnerWindowEstimateTypePageState
                 width: data.sr(30),
                 height: data.sr(24),
                 colorFilter: const ColorFilter.mode(
-                  Color(0xFF4A5565),
+                  Colors.white,
                   BlendMode.srcIn,
                 ),
                 placeholderBuilder: (_) => SizedBox(
@@ -786,13 +816,21 @@ class _HomeOwnerWindowEstimateTypePageState
                 ),
               )
             else
-              Icon(icon, color: const Color(0xFF4A5565), size: data.sr(30)),
+              Icon(
+                icon,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkText
+                    : const Color(0xFF4A5565),
+                size: data.sr(30),
+              ),
             SizedBox(height: data.sy(4)),
             Text(
               label,
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: const Color(0xFF646464),
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkText
+                    : const Color(0xFF646464),
                 fontSize: data.sp(11).clamp(10.0, 11.0),
                 fontWeight: FontWeight.w500,
               ),
@@ -807,7 +845,9 @@ class _HomeOwnerWindowEstimateTypePageState
     return Text(
       text,
       style: TextStyle(
-        color: const Color(0xFF4A5565),
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.darkText
+            : const Color(0xFF4A5565),
         fontSize: data.sp(16).clamp(14.0, 16.0),
         fontWeight: FontWeight.w500,
       ),
@@ -818,7 +858,9 @@ class _HomeOwnerWindowEstimateTypePageState
     return Text(
       text,
       style: TextStyle(
-        color: const Color(0xFF1F1F39),
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.darkText
+            : const Color(0xFF1F1F39),
         fontSize: data.sp(12).clamp(11.0, 12.0),
         fontWeight: FontWeight.w600,
       ),
@@ -834,12 +876,15 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(data.sr(25)),
-        border: Border.all(color: const Color(0xFFD7D7D7)),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+        ),
       ),
       padding: EdgeInsets.fromLTRB(
         data.sx(21),
@@ -867,6 +912,7 @@ class _StepButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: enabled ? onTap : null,
       borderRadius: BorderRadius.circular(data.sr(8)),
@@ -874,7 +920,9 @@ class _StepButton extends StatelessWidget {
         width: data.sr(36).clamp(34.0, 36.0),
         height: data.sr(36).clamp(34.0, 36.0),
         decoration: BoxDecoration(
-          color: enabled ? Colors.white : const Color(0xFFF3F4F6),
+          color: enabled
+              ? (isDark ? AppColors.darkSurfaceElevated : Colors.white)
+              : (isDark ? AppColors.darkSurface : const Color(0xFFF3F4F6)),
           borderRadius: BorderRadius.circular(data.sr(8)),
           border: Border.all(
             color: enabled                ? const Color(0x1A000000)
@@ -886,8 +934,10 @@ class _StepButton extends StatelessWidget {
             label,
             style: TextStyle(
               color: enabled
-                  ? const Color(0xFF0A0A0A)
-                  : const Color(0xFF9CA3AF),
+                  ? (isDark ? AppColors.darkText : const Color(0xFF0A0A0A))
+                  : (isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF9CA3AF)),
               fontSize: data.sp(18).clamp(16.0, 18.0),
               fontWeight: FontWeight.w500,
             ),

@@ -41,8 +41,6 @@
 	<true/>
 	<key>NSCameraUsageDescription</key>
 	<string>Camera access is needed for AR visualize mode.</string>
-	<key>NSFaceIDUsageDescription</key>
-	<string>Face ID is needed to securely enable Safe Sign-In.</string>
 	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
 	<string>Some app features use Apple location services only while you are using Get Estimates. We do not track your location in the background.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>

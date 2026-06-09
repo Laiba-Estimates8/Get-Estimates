@@ -164,77 +164,92 @@ Pakistan
 void showLegalDialog(BuildContext context, String title) {
   final isTerms = title.toLowerCase().contains('term');
   final content = isTerms ? _termsContent : _privacyContent;
+  final isDark = Theme.of(context).brightness == Brightness.dark;
 
   showDialog<void>(
     context: context,
     barrierDismissible: true,
     barrierColor: Colors.black.withValues(alpha: 0.5),
-    builder: (context) => Dialog(
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 44),
-      child: ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.of(context).size.height * 0.72,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(20, 18, 8, 0),
-              child: Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      title,
-                      style: const TextStyle(
-                        fontWeight: FontWeight.w700,
-                        fontSize: 17,
-                        color: Color(0xFF252233),
+    builder: (context) {
+      final titleColor = isDark ? Colors.white : const Color(0xFF252233);
+      final iconColor = isDark
+          ? Colors.white.withValues(alpha: 0.82)
+          : const Color(0xFF7B7B86);
+      final dividerColor = isDark
+          ? Colors.white.withValues(alpha: 0.16)
+          : const Color(0xFFECEBF0);
+      final bodyColor = isDark
+          ? Colors.white.withValues(alpha: 0.92)
+          : const Color(0xFF4A4A5A);
+
+      return Dialog(
+        backgroundColor: isDark ? const Color(0xFF3C3C3C) : Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        insetPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 44),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.of(context).size.height * 0.72,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(20, 18, 8, 0),
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        title,
+                        style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 17,
+                          color: titleColor,
+                        ),
                       ),
                     ),
-                  ),
-                  IconButton(
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
-                      Icons.close,
-                      size: 20,
-                      color: Color(0xFF7B7B86),
+                    IconButton(
+                      onPressed: () => Navigator.of(context).pop(),
+                      icon: Icon(
+                        Icons.close,
+                        size: 20,
+                        color: iconColor,
+                      ),
+                      splashRadius: 18,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints(
+                        minWidth: 36,
+                        minHeight: 36,
+                      ),
                     ),
-                    splashRadius: 18,
-                    padding: EdgeInsets.zero,
-                    constraints: const BoxConstraints(
-                      minWidth: 36,
-                      minHeight: 36,
-                    ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            const Divider(
-              color: Color(0xFFECEBF0),
-              height: 1,
-              thickness: 1,
-              indent: 20,
-              endIndent: 20,
-            ),
-            Flexible(
-              child: SingleChildScrollView(
-                padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
-                child: Text(
-                  content,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Color(0xFF4A4A5A),
-                    height: 1.65,
-                    fontWeight: FontWeight.w400,
+              Divider(
+                color: dividerColor,
+                height: 1,
+                thickness: 1,
+                indent: 20,
+                endIndent: 20,
+              ),
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+                  child: Text(
+                    content,
+                    style: TextStyle(
+                      fontSize: 13,
+                      color: bodyColor,
+                      height: 1.65,
+                      fontWeight: FontWeight.w400,
+                    ),
                   ),
                 ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
-      ),
-    ),
+      );
+    },
   );
 }

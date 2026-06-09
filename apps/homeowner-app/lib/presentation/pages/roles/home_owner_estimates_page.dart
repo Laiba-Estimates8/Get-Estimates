@@ -236,6 +236,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
     _EstimatesPrimaryTab value,
   ) {
     final selected = _tab == value;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Expanded(
       child: Container(
         height: data.sy(42).clamp(38.0, 44.0),
@@ -256,7 +257,11 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                   maxLines: 1,
                   softWrap: false,
                   style: TextStyle(
-                    color: selected ? Colors.white : const Color(0xFF0A0A0A),
+                    color: selected
+                        ? Colors.white
+                        : (isDark
+                              ? AppColors.darkText
+                              : const Color(0xFF0A0A0A)),
                     fontSize: data.sp(13).clamp(11.0, 13.0),
                     fontWeight: FontWeight.w500,
                   ),
@@ -271,13 +276,25 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: AppColors.background,
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: isDark ? AppColors.darkBackground : AppColors.background,
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
+        final cardSurface = isDark ? AppColors.darkSurface : Colors.white;
+        final elevatedSurface = isDark
+            ? AppColors.darkSurfaceElevated
+            : const Color(0xFFE8E8E8);
+        final fieldBorder = isDark
+            ? AppColors.darkBorder
+            : const Color(0xFFD7D7D7);
+        final bodyText = isDark ? AppColors.darkText : const Color(0xFF3E3E3E);
+        final mutedText = isDark
+            ? AppColors.darkMutedText
+            : const Color(0xFF8C95A3);
         final normalizedQuery = _searchQuery.trim().toLowerCase();
         final wishlistDesigns = DesignWishlist
             .instance
@@ -343,7 +360,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                     padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8E8E8),
+                        color: elevatedSurface,
                         borderRadius: BorderRadius.circular(data.sr(14)),
                       ),
                       padding: EdgeInsets.all(data.sr(3)),
@@ -374,16 +391,18 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                     child: Container(
                       height: data.sy(49).clamp(46.0, 52.0),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: cardSurface,
                         borderRadius: BorderRadius.circular(data.sr(41)),
-                        border: Border.all(color: const Color(0xFFD7D7D7)),
+                        border: Border.all(
+                          color: isDark ? Colors.transparent : fieldBorder,
+                        ),
                       ),
                       padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
                       child: Row(
                         children: [
                           Icon(
                             Icons.search_rounded,
-                            color: const Color(0xFF9CA3AF),
+                            color: mutedText,
                             size: data.sr(20),
                           ),
                           SizedBox(width: data.sx(6)),
@@ -395,7 +414,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                               decoration: InputDecoration(
                                 hintText: _searchFieldHint,
                                 hintStyle: TextStyle(
-                                  color: const Color(0xFF9CA3AF),
+                                  color: mutedText,
                                   fontSize: data.sp(14).clamp(12.0, 14.0),
                                   fontWeight: FontWeight.w400,
                                 ),
@@ -403,7 +422,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                 isDense: true,
                               ),
                               style: TextStyle(
-                                color: const Color(0xFF3E3E3E),
+                                color: bodyText,
                                 fontSize: data.sp(14).clamp(12.0, 14.0),
                                 fontWeight: FontWeight.w400,
                               ),
@@ -411,7 +430,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                           ),
                           Icon(
                             Icons.tune_rounded,
-                            color: const Color(0xFF8C95A3),
+                            color: mutedText,
                             size: data.sr(18),
                           ),
                         ],
@@ -449,7 +468,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                   '${kDebugMode ? authSnap.error : ''}',
                                   textAlign: TextAlign.center,
                                   style: TextStyle(
-                                    color: const Color(0xFF8C95A3),
+                                    color: mutedText,
                                     fontSize: data.sp(14).clamp(12.0, 14.0),
                                     fontWeight: FontWeight.w500,
                                   ),
@@ -614,7 +633,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                       'Check your connection and try again.$extra',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
-                                        color: const Color(0xFF8C95A3),
+                                        color: mutedText,
                                         fontSize: data.sp(14).clamp(12.0, 14.0),
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -938,6 +957,7 @@ class _AssetCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final url = item.previewImageUrl.trim();
     return Material(
       color: Colors.transparent,
@@ -961,7 +981,9 @@ class _AssetCard extends StatelessWidget {
             width: double.infinity,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(data.sr(12)),
-              color: const Color(0xFFE5E7EB),
+              color: isDark
+                  ? AppColors.darkSurfaceElevated
+                  : const Color(0xFFE5E7EB),
             ),
             child: ClipRRect(
             borderRadius: BorderRadius.circular(data.sr(12)),
@@ -972,7 +994,11 @@ class _AssetCard extends StatelessWidget {
                   FirestoreImage(
                     uri: url,
                     fit: BoxFit.cover,
-                    placeholder: const ColoredBox(color: Color(0xFFE5E7EB)),
+                    placeholder: ColoredBox(
+                      color: isDark
+                          ? AppColors.darkSurfaceElevated
+                          : const Color(0xFFE5E7EB),
+                    ),
                   )
                 else
                   const DecoratedBox(
@@ -1095,11 +1121,12 @@ class _EmptyState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Center(
       child: Text(
         message,
         style: TextStyle(
-          color: const Color(0xFF8C95A3),
+          color: isDark ? AppColors.darkMutedText : const Color(0xFF8C95A3),
           fontSize: data.sp(14).clamp(12.0, 14.0),
           fontWeight: FontWeight.w500,
         ),
@@ -1119,6 +1146,7 @@ class _DesignCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final url = item.previewImageUrl.trim();
     return Material(
       color: Colors.transparent,
@@ -1143,7 +1171,9 @@ class _DesignCard extends StatelessWidget {
             width: double.infinity,
             decoration: BoxDecoration(
               borderRadius: BorderRadius.circular(data.sr(12)),
-              color: const Color(0xFFE5E7EB),
+              color: isDark
+                  ? AppColors.darkSurfaceElevated
+                  : const Color(0xFFE5E7EB),
             ),
             child: ClipRRect(
               borderRadius: BorderRadius.circular(data.sr(12)),
@@ -1154,7 +1184,11 @@ class _DesignCard extends StatelessWidget {
                     FirestoreImage(
                       uri: url,
                       fit: BoxFit.cover,
-                      placeholder: const ColoredBox(color: Color(0xFFE5E7EB)),
+                      placeholder: ColoredBox(
+                        color: isDark
+                            ? AppColors.darkSurfaceElevated
+                            : const Color(0xFFE5E7EB),
+                      ),
                     )
                   else
                     const DecoratedBox(
@@ -1335,6 +1369,11 @@ class _EstimateCardState extends State<_EstimateCard>
     final data = widget.data;
     final item = widget.item;
     final c = _pulseController;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardSurface = isDark ? AppColors.darkSurface : Colors.white;
+    final cardBorder = isDark ? AppColors.darkBorder : const Color(0xFFE5E7EB);
+    final titleColor = isDark ? AppColors.darkText : const Color(0xFF4A5565);
+    final dateColor = isDark ? AppColors.darkMutedText : const Color(0xFF6A7282);
 
     Widget cardBody() {
       return Row(
@@ -1362,7 +1401,7 @@ class _EstimateCardState extends State<_EstimateCard>
                 Text(
                   item.title,
                   style: TextStyle(
-                    color: const Color(0xFF4A5565),
+                    color: titleColor,
                     fontSize: data.sp(14).clamp(12.0, 14.0),
                     fontWeight: FontWeight.w600,
                   ),
@@ -1371,7 +1410,7 @@ class _EstimateCardState extends State<_EstimateCard>
                 Text(
                   item.dateText,
                   style: TextStyle(
-                    color: const Color(0xFF6A7282),
+                    color: dateColor,
                     fontSize: data.sp(10).clamp(9.0, 10.0),
                     fontWeight: FontWeight.w400,
                   ),
@@ -1417,9 +1456,9 @@ class _EstimateCardState extends State<_EstimateCard>
       return Container(
         padding: EdgeInsets.all(data.sr(13)),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: cardSurface,
           borderRadius: BorderRadius.circular(data.sr(14)),
-          border: Border.all(color: const Color(0xFFE5E7EB)),
+          border: Border.all(color: cardBorder),
         ),
         child: cardBody(),
       );
@@ -1433,9 +1472,9 @@ class _EstimateCardState extends State<_EstimateCard>
         return Container(
           padding: EdgeInsets.all(data.sr(13)),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: cardSurface,
             borderRadius: BorderRadius.circular(data.sr(14)),
-            border: Border.all(color: const Color(0xFFE5E7EB)),
+            border: Border.all(color: cardBorder),
             boxShadow: extra,
           ),
           child: child,

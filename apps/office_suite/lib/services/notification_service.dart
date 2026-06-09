@@ -133,6 +133,8 @@ class NotificationService {
         return _forSalesAndMAG();
       case 'financeaccounts':
         return _forFinance();
+      case 'technologydevelopment':
+        return [];
       case 'superadmin':
       case 'cto':
       case 'operationsmanager':

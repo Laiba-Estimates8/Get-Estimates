@@ -87,14 +87,15 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
     final args = RouteArgs.fromContext(context);
     final flowKind = RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
     final isProgressFlow = flowKind == 'safetyGrills' || flowKind == 'mainGate';
+    final backdropColor = HomeOwnerMintSheetColors.mintBackgroundOf(context);
 
     return ResponsivePage(
       designWidth: HomeOwnerSafetyGrillsPage._designWidth,
       designHeight: HomeOwnerSafetyGrillsPage._designHeight,
-      backgroundColor: HomeOwnerMintSheetColors.mintBackground,
+      backgroundColor: backdropColor,
       builder: (context, data) {
         return HomeOwnerStackedRouteWithBottomChrome(
-          backdrop: HomeOwnerMintSheetColors.mintBackground,
+          backdrop: backdropColor,
           main: HomeOwnerMintSheetBody(
             data: data,
             sheetHorizontalPadding: 16,

@@ -10,6 +10,8 @@ import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/modules/messaging/widgets/chat_ui.dart';
 import 'package:intl/intl.dart';
 
+enum _ThreadMenuAction { deleteForMe }
+
 class MessagingScreen extends StatefulWidget {
   const MessagingScreen({super.key, required this.role});
   final String role;
@@ -40,7 +42,8 @@ class _MessagingScreenState extends State<MessagingScreen>
     super.initState();
     _tabCtrl = TabController(length: 2, vsync: this);
     _searchCtrl.addListener(
-        () => setState(() => _search = _searchCtrl.text.toLowerCase()));
+      () => setState(() => _search = _searchCtrl.text.toLowerCase()),
+    );
   }
 
   @override
@@ -54,7 +57,78 @@ class _MessagingScreenState extends State<MessagingScreen>
   Future<void> _openThread(ChatThreadModel thread) async {
     setState(() => _selectedThread = thread);
     await _messaging.markEmployeeThreadRead(
-        threadId: thread.id, userId: _myUid);
+      threadId: thread.id,
+      userId: _myUid,
+    );
+  }
+
+  Future<void> _toggleSelectedThreadBookmark() async {
+    final thread = _selectedThread;
+    if (thread == null) return;
+    final shouldStar = !thread.starredBy.contains(_myUid);
+    try {
+      await _messaging.toggleEmployeeThreadStar(
+        threadId: thread.id,
+        userId: _myUid,
+        starred: shouldStar,
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            shouldStar
+                ? 'Conversation saved to bookmarks.'
+                : 'Conversation removed from bookmarks.',
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
+  }
+
+  Future<void> _deleteSelectedThreadForMe() async {
+    final thread = _selectedThread;
+    if (thread == null) return;
+    final confirmed =
+        await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('Delete conversation'),
+            content: const Text(
+              'This removes the conversation from your inbox only. '
+              'The other participant keeps their chat history.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(context, true),
+                child: const Text('Delete'),
+              ),
+            ],
+          ),
+        ) ??
+        false;
+    if (!confirmed) return;
+
+    try {
+      await _messaging.hideEmployeeThreadForUser(
+        threadId: thread.id,
+        userId: _myUid,
+      );
+      if (!mounted) return;
+      setState(() => _selectedThread = null);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Conversation deleted from your inbox.')),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
+    }
   }
 
   // ── Send ─────────────────────────────────────────────────────────────────
@@ -91,7 +165,7 @@ class _MessagingScreenState extends State<MessagingScreen>
         'webp',
         'mp4',
         'mov',
-        'webm'
+        'webm',
       ],
       withData: true,
     );
@@ -104,8 +178,9 @@ class _MessagingScreenState extends State<MessagingScreen>
     final mime = isVideo ? 'video/$ext' : 'image/$ext';
     if (bytes.length > MessagingService.maxMediaBytes) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(content: Text('File exceeds 10MB limit.')));
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('File exceeds 10MB limit.')));
       return;
     }
     setState(() => _sending = true);
@@ -173,18 +248,26 @@ class _MessagingScreenState extends State<MessagingScreen>
                       style: AppText.bodySmall,
                       decoration: InputDecoration(
                         hintText: 'Search conversations…',
-                        hintStyle: AppText.bodySmall
-                            .copyWith(color: AppColors.textHint),
-                        prefixIcon: const Icon(Icons.search,
-                            size: 16, color: AppColors.textHint),
+                        hintStyle: AppText.bodySmall.copyWith(
+                          color: AppColors.textHint,
+                        ),
+                        prefixIcon: const Icon(
+                          Icons.search,
+                          size: 16,
+                          color: AppColors.textHint,
+                        ),
                         border: InputBorder.none,
-                        contentPadding:
-                            const EdgeInsets.symmetric(vertical: 10),
+                        contentPadding: const EdgeInsets.symmetric(
+                          vertical: 10,
+                        ),
                         suffixIcon: _search.isNotEmpty
                             ? GestureDetector(
                                 onTap: _searchCtrl.clear,
-                                child: const Icon(Icons.close,
-                                    size: 14, color: AppColors.textHint),
+                                child: const Icon(
+                                  Icons.close,
+                                  size: 14,
+                                  color: AppColors.textHint,
+                                ),
                               )
                             : null,
                       ),
@@ -201,8 +284,11 @@ class _MessagingScreenState extends State<MessagingScreen>
                       color: AppColors.primary,
                       borderRadius: BorderRadius.circular(20),
                     ),
-                    child: const Icon(Icons.edit_outlined,
-                        size: 18, color: Colors.white),
+                    child: const Icon(
+                      Icons.edit_outlined,
+                      size: 18,
+                      color: Colors.white,
+                    ),
                   ),
                 ),
               ],
@@ -218,9 +304,13 @@ class _MessagingScreenState extends State<MessagingScreen>
               unselectedLabelColor: AppColors.textSecondary,
               indicatorColor: AppColors.primary,
               indicatorWeight: 2.5,
-              labelStyle:
-                  AppText.bodySmall.copyWith(fontWeight: FontWeight.w700),
-              tabs: const [Tab(text: 'All'), Tab(text: 'Unread')],
+              labelStyle: AppText.bodySmall.copyWith(
+                fontWeight: FontWeight.w700,
+              ),
+              tabs: const [
+                Tab(text: 'All'),
+                Tab(text: 'Unread'),
+              ],
             ),
           ),
 
@@ -231,16 +321,41 @@ class _MessagingScreenState extends State<MessagingScreen>
               builder: (context, snap) {
                 if (snap.hasError) {
                   return Center(
-                    child: Text('Error: ${snap.error}',
-                        style:
-                            AppText.bodySmall.copyWith(color: AppColors.error)),
+                    child: Text(
+                      'Error: ${snap.error}',
+                      style: AppText.bodySmall.copyWith(color: AppColors.error),
+                    ),
                   );
                 }
                 var all = snap.data ?? const <ChatThreadModel>[];
+                final selectedId = _selectedThread?.id;
+                if (selectedId != null) {
+                  ChatThreadModel? latestSelected;
+                  for (final thread in all) {
+                    if (thread.id == selectedId) {
+                      latestSelected = thread;
+                      break;
+                    }
+                  }
+                  if (latestSelected == null) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted && _selectedThread?.id == selectedId) {
+                        setState(() => _selectedThread = null);
+                      }
+                    });
+                  } else if (_selectedThread != latestSelected) {
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted && _selectedThread?.id == selectedId) {
+                        setState(() => _selectedThread = latestSelected);
+                      }
+                    });
+                  }
+                }
                 if (_search.isNotEmpty) {
                   all = all
                       .where(
-                          (t) => t.lastMessage.toLowerCase().contains(_search))
+                        (t) => t.lastMessage.toLowerCase().contains(_search),
+                      )
                       .toList();
                 }
 
@@ -250,8 +365,10 @@ class _MessagingScreenState extends State<MessagingScreen>
 
                 if (all.isEmpty) {
                   return const Center(
-                    child:
-                        Text('No conversations yet', style: AppText.bodySmall),
+                    child: Text(
+                      'No conversations yet',
+                      style: AppText.bodySmall,
+                    ),
                   );
                 }
 
@@ -259,21 +376,26 @@ class _MessagingScreenState extends State<MessagingScreen>
                   controller: _tabCtrl,
                   children: [
                     _ThreadListView(
-                        list: all,
-                        myUid: _myUid,
-                        selectedId: _selectedThread?.id,
-                        dateFmt: _dateFmt,
-                        onTap: _selectThread),
+                      list: all,
+                      myUid: _myUid,
+                      selectedId: _selectedThread?.id,
+                      dateFmt: _dateFmt,
+                      onTap: _selectThread,
+                    ),
                     unreadList.isEmpty
                         ? const Center(
-                            child: Text('No unread messages',
-                                style: AppText.bodySmall))
+                            child: Text(
+                              'No unread messages',
+                              style: AppText.bodySmall,
+                            ),
+                          )
                         : _ThreadListView(
                             list: unreadList,
                             myUid: _myUid,
                             selectedId: _selectedThread?.id,
                             dateFmt: _dateFmt,
-                            onTap: _selectThread),
+                            onTap: _selectThread,
+                          ),
                   ],
                 );
               },
@@ -290,16 +412,20 @@ class _MessagingScreenState extends State<MessagingScreen>
 
   Widget _buildChatPanel() {
     final thread = _selectedThread!;
-    final peerId =
-        thread.participants.firstWhere((id) => id != _myUid, orElse: () => '');
+    final peerId = thread.participants.firstWhere(
+      (id) => id != _myUid,
+      orElse: () => '',
+    );
     final isCompact = AppBreakpoints.of(context) != ScreenTier.expanded;
 
     return Column(
       children: [
         // Header
         FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          future:
-              FirebaseFirestore.instance.collection('users').doc(peerId).get(),
+          future: FirebaseFirestore.instance
+              .collection('users')
+              .doc(peerId)
+              .get(),
           builder: (context, snap) {
             final user = snap.data?.data();
             final name = resolveName(user, peerId);
@@ -310,6 +436,42 @@ class _MessagingScreenState extends State<MessagingScreen>
               employeeId: empId,
               role: role,
               avatarColor: roleColor(role),
+              trailing: [
+                ChatHeaderIcon(
+                  icon: thread.starredBy.contains(_myUid)
+                      ? Icons.bookmark_rounded
+                      : Icons.bookmark_border_rounded,
+                  onTap: _toggleSelectedThreadBookmark,
+                ),
+                const SizedBox(width: 4),
+                Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: AppColors.background,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: PopupMenuButton<_ThreadMenuAction>(
+                    tooltip: 'Conversation options',
+                    icon: const Icon(
+                      Icons.more_horiz_rounded,
+                      size: 18,
+                      color: AppColors.textSecondary,
+                    ),
+                    onSelected: (action) {
+                      if (action == _ThreadMenuAction.deleteForMe) {
+                        _deleteSelectedThreadForMe();
+                      }
+                    },
+                    itemBuilder: (context) => const [
+                      PopupMenuItem<_ThreadMenuAction>(
+                        value: _ThreadMenuAction.deleteForMe,
+                        child: Text('Delete for me'),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
               onBack: isCompact
                   ? () => setState(() => _selectedThread = null)
                   : null,
@@ -330,12 +492,16 @@ class _MessagingScreenState extends State<MessagingScreen>
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
                       children: [
-                        Icon(Icons.chat_bubble_outline,
-                            size: 48,
-                            color: AppColors.textHint.withValues(alpha: 0.4)),
+                        Icon(
+                          Icons.chat_bubble_outline,
+                          size: 48,
+                          color: AppColors.textHint.withValues(alpha: 0.4),
+                        ),
                         const SizedBox(height: 12),
-                        const Text('Start the conversation',
-                            style: AppText.bodySmall),
+                        const Text(
+                          'Start the conversation',
+                          style: AppText.bodySmall,
+                        ),
                       ],
                     ),
                   );
@@ -417,14 +583,18 @@ class _ThreadListView extends StatelessWidget {
       itemCount: list.length,
       itemBuilder: (context, i) {
         final thread = list[i];
-        final peerId = thread.participants
-            .firstWhere((id) => id != myUid, orElse: () => '');
+        final peerId = thread.participants.firstWhere(
+          (id) => id != myUid,
+          orElse: () => '',
+        );
         final unread = thread.unreadCounts[myUid] ?? 0;
         final selected = selectedId == thread.id;
 
         return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          future:
-              FirebaseFirestore.instance.collection('users').doc(peerId).get(),
+          future: FirebaseFirestore.instance
+              .collection('users')
+              .doc(peerId)
+              .get(),
           builder: (context, userSnap) {
             final user = userSnap.data?.data();
             final name = resolveName(user, peerId);
@@ -468,15 +638,19 @@ class _EmptyConversation extends StatelessWidget {
               color: AppColors.primary.withValues(alpha: 0.08),
               shape: BoxShape.circle,
             ),
-            child: const Icon(Icons.chat_bubble_outline_rounded,
-                size: 36, color: AppColors.primary),
+            child: const Icon(
+              Icons.chat_bubble_outline_rounded,
+              size: 36,
+              color: AppColors.primary,
+            ),
           ),
           const SizedBox(height: 16),
           const Text('Your Messages', style: AppText.h2),
           const SizedBox(height: 6),
-          Text('Select a conversation or start a new one',
-              style:
-                  AppText.bodySmall.copyWith(color: AppColors.textSecondary)),
+          Text(
+            'Select a conversation or start a new one',
+            style: AppText.bodySmall.copyWith(color: AppColors.textSecondary),
+          ),
           const SizedBox(height: 20),
           FilledButton.icon(
             onPressed: onNewChat,
@@ -619,7 +793,8 @@ class _NewChatDialogState extends State<_NewChatDialog> {
                 child: Row(
                   children: [
                     const Expanded(
-                        child: Text('New Conversation', style: AppText.h2)),
+                      child: Text('New Conversation', style: AppText.h2),
+                    ),
                     IconButton(
                       icon: const Icon(Icons.close),
                       onPressed: () => Navigator.pop(context),
@@ -670,31 +845,30 @@ class _NewChatDialogState extends State<_NewChatDialog> {
                         child: ListView.separated(
                           shrinkWrap: true,
                           itemCount: _results.length,
-                          separatorBuilder: (_, _) =>
-                              const Divider(height: 1),
+                          separatorBuilder: (_, _) => const Divider(height: 1),
                           itemBuilder: (context, i) {
                             final user = _results[i];
                             final uid = (user['uid'] ?? '').toString();
                             final selected =
                                 _targetUser?['uid']?.toString() == uid;
                             final name = resolveName(user, 'Employee');
-                            final email =
-                                (user['email'] as String? ?? '').trim();
-                            final empId =
-                                (user['employeeId'] as String? ?? '').trim();
+                            final email = (user['email'] as String? ?? '')
+                                .trim();
+                            final empId = (user['employeeId'] as String? ?? '')
+                                .trim();
                             return ListTile(
                               dense: true,
                               selected: selected,
-                              selectedTileColor: AppColors.primary
-                                  .withValues(alpha: 0.08),
+                              selectedTileColor: AppColors.primary.withValues(
+                                alpha: 0.08,
+                              ),
                               leading: CircleAvatar(
                                 radius: 18,
-                                backgroundColor: AppColors.primary
-                                    .withValues(alpha: 0.12),
+                                backgroundColor: AppColors.primary.withValues(
+                                  alpha: 0.12,
+                                ),
                                 child: Text(
-                                  name.isNotEmpty
-                                      ? name[0].toUpperCase()
-                                      : '?',
+                                  name.isNotEmpty ? name[0].toUpperCase() : '?',
                                   style: const TextStyle(
                                     fontWeight: FontWeight.w700,
                                     color: AppColors.primary,
@@ -733,16 +907,18 @@ class _NewChatDialogState extends State<_NewChatDialog> {
                         const SizedBox(width: 10),
                         Expanded(
                           child: FilledButton.icon(
-                            onPressed:
-                                _targetUser == null || _creating
-                                    ? null
-                                    : _startOrOpenThread,
+                            onPressed: _targetUser == null || _creating
+                                ? null
+                                : _startOrOpenThread,
                             icon: _creating
                                 ? const SizedBox(
                                     width: 14,
                                     height: 14,
                                     child: CircularProgressIndicator(
-                                        strokeWidth: 2, color: Colors.white))
+                                      strokeWidth: 2,
+                                      color: Colors.white,
+                                    ),
+                                  )
                                 : const Icon(Icons.chat_outlined, size: 16),
                             label: const Text('Start Chat'),
                           ),
@@ -757,7 +933,8 @@ class _NewChatDialogState extends State<_NewChatDialog> {
                           color: AppColors.primary.withValues(alpha: 0.06),
                           borderRadius: BorderRadius.circular(10),
                           border: Border.all(
-                              color: AppColors.primary.withValues(alpha: 0.2)),
+                            color: AppColors.primary.withValues(alpha: 0.2),
+                          ),
                         ),
                         child: Row(
                           children: [
@@ -765,21 +942,23 @@ class _NewChatDialogState extends State<_NewChatDialog> {
                               width: 38,
                               height: 38,
                               decoration: BoxDecoration(
-                                color:
-                                    AppColors.primary.withValues(alpha: 0.12),
+                                color: AppColors.primary.withValues(
+                                  alpha: 0.12,
+                                ),
                                 shape: BoxShape.circle,
                               ),
                               child: Center(
-                                child:                                 Text(
+                                child: Text(
                                   ((_targetUser!['name'] ?? 'U')
                                           .toString()
                                           .isNotEmpty)
                                       ? (_targetUser!['name'] as String)[0]
-                                          .toUpperCase()
+                                            .toUpperCase()
                                       : 'U',
                                   style: const TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      color: AppColors.primary),
+                                    fontWeight: FontWeight.w700,
+                                    color: AppColors.primary,
+                                  ),
                                 ),
                               ),
                             ),
@@ -789,8 +968,9 @@ class _NewChatDialogState extends State<_NewChatDialog> {
                               children: [
                                 Text(
                                   (resolveName(_targetUser, '')),
-                                  style: AppText.body
-                                      .copyWith(fontWeight: FontWeight.w700),
+                                  style: AppText.body.copyWith(
+                                    fontWeight: FontWeight.w700,
+                                  ),
                                 ),
                                 Text(
                                   officeRoleDisplayName(
@@ -806,9 +986,12 @@ class _NewChatDialogState extends State<_NewChatDialog> {
                     ],
                     if (_lookupError != null) ...[
                       const SizedBox(height: 8),
-                      Text(_lookupError!,
-                          style: AppText.bodySmall
-                              .copyWith(color: AppColors.error)),
+                      Text(
+                        _lookupError!,
+                        style: AppText.bodySmall.copyWith(
+                          color: AppColors.error,
+                        ),
+                      ),
                     ],
                   ],
                 ),

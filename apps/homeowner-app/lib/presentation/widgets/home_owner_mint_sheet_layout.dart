@@ -12,6 +12,18 @@ class HomeOwnerMintSheetColors {
 
   /// Hairline border for inner option cards when they sit on the white sheet.
   static const Color innerCardBorder = Color(0xFFDEE5E1);
+
+  static bool isDark(BuildContext context) =>
+      Theme.of(context).brightness == Brightness.dark;
+
+  static Color mintBackgroundOf(BuildContext context) =>
+      isDark(context) ? AppColors.darkBackground : mintBackground;
+
+  static Color sheetCardOf(BuildContext context) =>
+      isDark(context) ? AppColors.darkSurface : sheetCard;
+
+  static Color innerCardBorderOf(BuildContext context) =>
+      isDark(context) ? AppColors.darkBorder : innerCardBorder;
 }
 
 /// Messages hub pattern: back left, title centred on the same row.
@@ -66,6 +78,7 @@ class HomeOwnerMintSheetBody extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = data.sr(24).clamp(18.0, 28.0);
+    final sheetColor = HomeOwnerMintSheetColors.sheetCardOf(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -82,7 +95,7 @@ class HomeOwnerMintSheetBody extends StatelessWidget {
         Expanded(
           child: Container(
             decoration: BoxDecoration(
-              color: HomeOwnerMintSheetColors.sheetCard,
+              color: sheetColor,
               borderRadius: BorderRadius.vertical(
                 top: Radius.circular(radius),
               ),

@@ -7,9 +7,11 @@ import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/home_owner/saved_payment_card_store.dart';
 import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/core/home_owner/embedded_svg_warmup.dart';
+import 'package:app/core/auth/retired_quick_sign_in_cleanup.dart';
 import 'package:app/core/services/notification_service.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
+import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/data/services/firebase_initializer.dart';
 import 'dart:async' show unawaited;
 
@@ -55,6 +57,9 @@ Future<void> main() async {
   // `initializeCore()` always completes `firebaseReady` so the app can
   // launch in a degraded mode if init permanently fails.
   await FirebaseInitializer.initializeCore();
+  await LocalStorageService.instance.ensureInitialized();
+  await RetiredQuickSignInCleanup.run();
+  await AppThemeController.instance.ensureInitialized();
   // Phase 2.2: FCM background handler must be registered AFTER
   // `Firebase.initializeApp()` has resolved.
   FirebaseMessaging.onBackgroundMessage(
@@ -91,7 +96,6 @@ Future<void> main() async {
 /// Performs longer-running startup work without blocking the UI first frame.
 Future<void> _startBackgroundInitialization() async {
   try {
-    await LocalStorageService.instance.ensureInitialized();
     await CartStore.instance.ensureLoaded();
     try {
       await FirebaseInitializer.initialize();

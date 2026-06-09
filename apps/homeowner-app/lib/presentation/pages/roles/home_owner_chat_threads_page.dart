@@ -48,13 +48,14 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
     bool titleBold = false,
     bool showUnreadDot = false,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final timeStyle = TextStyle(
       fontWeight: FontWeight.w400,
       fontSize: data.sp(11).clamp(10.0, 11.0),
-      color: const Color(0xFF9CA3AF),
+      color: isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF),
     );
     return Material(
-      color: Colors.white,
+      color: isDark ? AppColors.darkSurface : Colors.white,
       borderRadius: BorderRadius.circular(data.sr(14)),
       child: InkWell(
         onTap: onTap,
@@ -70,7 +71,9 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                 width: data.sr(48).clamp(44.0, 52.0),
                 height: data.sr(48).clamp(44.0, 52.0),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0F5F3),
+                  color: isDark
+                      ? AppColors.darkSurfaceElevated
+                      : const Color(0xFFF0F5F3),
                   borderRadius: BorderRadius.circular(data.sr(12)),
                 ),
                 child: Icon(
@@ -97,7 +100,9 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                                   ? FontWeight.w700
                                   : FontWeight.w600,
                               fontSize: data.sp(14).clamp(13.0, 14.0),
-                              color: const Color(0xFF1F2937),
+                              color: isDark
+                                  ? AppColors.darkText
+                                  : const Color(0xFF1F2937),
                             ),
                           ),
                         ),
@@ -137,7 +142,9 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                         fontWeight: FontWeight.w400,
                         fontSize: data.sp(12).clamp(11.0, 12.0),
                         height: 1.35,
-                        color: const Color(0xFF6B7280),
+                        color: isDark
+                            ? AppColors.darkMutedText
+                            : const Color(0xFF6B7280),
                       ),
                     ),
                   ],
@@ -168,9 +175,14 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
       child: ResponsivePage(
         designWidth: HomeOwnerChatThreadsPage._designWidth,
         designHeight: HomeOwnerChatThreadsPage._designHeight,
-        backgroundColor: const Color(0xFFF0F5F3),
-        statusBarForegroundColor: Colors.black,
+        backgroundColor: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.darkBackground
+            : const Color(0xFFF0F5F3),
+        statusBarForegroundColor: Theme.of(context).brightness == Brightness.dark
+            ? Colors.white
+            : Colors.black,
         builder: (context, data) {
+          final isDark = Theme.of(context).brightness == Brightness.dark;
           final topRadius = data.sr(24);
           final support = center.supportPreview;
           final fabricators = center.fabricatorThreads;
@@ -185,7 +197,9 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                   'Sign in to view your messages.',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: const Color(0xFF6B7280),
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF6B7280),
                     fontSize: data.sp(14).clamp(12.0, 14.0),
                   ),
                 ),
@@ -273,7 +287,7 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                     child: Container(
                       width: double.infinity,
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: isDark ? AppColors.darkSurface : Colors.white,
                         borderRadius: BorderRadius.vertical(
                           top: Radius.circular(topRadius),
                         ),

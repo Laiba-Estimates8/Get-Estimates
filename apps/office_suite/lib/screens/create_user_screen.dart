@@ -15,6 +15,7 @@ const List<Map<String, String>> _kRoles = [
   {'value': 'CX', 'label': 'Customer Experience (CX)'},
   {'value': 'HR', 'label': 'Human Resources (HR)'},
   {'value': 'FinanceAccounts', 'label': 'Finance & Accounts'},
+  {'value': 'TechnologyDevelopment', 'label': 'Technology Development'},
 ];
 
 class CreateUserScreen extends StatefulWidget {

@@ -1,6 +1,7 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/l10n/app_localizations.dart';
 import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
@@ -35,16 +36,20 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
       statusBarForegroundColor: Colors.white,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
-        ),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkBackground : null,
+        gradient: isDark
+            ? null
+            : const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+              ),
       ),
       builder: (context, data) {
         final l10n = AppLocalizations.of(context);
@@ -64,6 +69,14 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                 ),
               ),
             ),
+            if (isDark)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: ColoredBox(
+                    color: Color(0x42000000),
+                  ),
+                ),
+              ),
             Positioned(
               top: data.sy(86),
               left: data.sx(45),
@@ -201,8 +214,12 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                     );
                   },
                   style: ElevatedButton.styleFrom(
-                    backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF2D6B52),
+                    backgroundColor: isDark
+                        ? Colors.white
+                        : Colors.white,
+                    foregroundColor: isDark
+                        ? Colors.black
+                        : const Color(0xFF2D6B52),
                     elevation: 0,
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(

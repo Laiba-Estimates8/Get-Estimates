@@ -15,6 +15,7 @@ class OfficeTimingScreen extends StatelessWidget {
     _DeptItem(key: 'cx', label: 'CX'),
     _DeptItem(key: 'hr', label: 'HR'),
     _DeptItem(key: 'finance', label: 'Finance'),
+    _DeptItem(key: 'technologydevelopment', label: 'Technology Development'),
     _DeptItem(key: 'admin', label: 'Admin / Operations'),
     _DeptItem(key: 'general', label: 'General Fallback'),
   ];

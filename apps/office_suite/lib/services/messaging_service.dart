@@ -11,11 +11,7 @@ class MessagingService {
 
   static const int maxMediaBytes = 10 * 1024 * 1024; // 10MB
 
-  static const Set<String> _blockedPeerRoles = {
-    'hr',
-    'superadmin',
-    'admin',
-  };
+  static const Set<String> _blockedPeerRoles = {'hr', 'superadmin', 'admin'};
 
   bool _viewerHasGlobalMessaging(String? viewerRole) =>
       hasFullOfficeSuiteAccess(viewerRole);
@@ -31,14 +27,12 @@ class MessagingService {
   }
 
   /// True when the viewer may start a chat with this user.
-  bool canMessageUser(
-    Map<String, dynamic>? userData, {
-    String? viewerRole,
-  }) {
+  bool canMessageUser(Map<String, dynamic>? userData, {String? viewerRole}) {
     if (userData == null) return false;
     if (_viewerHasGlobalMessaging(viewerRole)) return true;
-    return !userRolesFromDoc(userData)
-        .any((r) => _blockedPeerRoles.contains(r));
+    return !userRolesFromDoc(
+      userData,
+    ).any((r) => _blockedPeerRoles.contains(r));
   }
 
   bool canCreateReachHr(String role) {
@@ -51,6 +45,7 @@ class MessagingService {
       'vettingofficer',
       'cx',
       'financeaccounts',
+      'technologydevelopment',
     };
     return staffOnly.contains(canonicalRole(role));
   }
@@ -81,9 +76,9 @@ class MessagingService {
     }
 
     matches.sort(
-      (a, b) => _employeeDisplayName(a).toLowerCase().compareTo(
-            _employeeDisplayName(b).toLowerCase(),
-          ),
+      (a, b) => _employeeDisplayName(
+        a,
+      ).toLowerCase().compareTo(_employeeDisplayName(b).toLowerCase()),
     );
     if (matches.length <= limit) return matches;
     return matches.sublist(0, limit);
@@ -110,10 +105,20 @@ class MessagingService {
         .where('participants', arrayContains: uid)
         .snapshots()
         .map((snap) {
-      final list = snap.docs.map(ChatThreadModel.fromFirestore).toList();
-      list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-      return list;
-    });
+          final list = snap.docs
+              .map(ChatThreadModel.fromFirestore)
+              .where((thread) => !thread.hiddenFor.contains(uid))
+              .toList();
+          list.sort((a, b) {
+            final aStarred = a.starredBy.contains(uid);
+            final bStarred = b.starredBy.contains(uid);
+            if (aStarred != bStarred) {
+              return bStarred ? 1 : -1;
+            }
+            return b.updatedAt.compareTo(a.updatedAt);
+          });
+          return list;
+        });
   }
 
   Stream<List<ChatMessageModel>> streamEmployeeMessages(String threadId) {
@@ -144,26 +149,33 @@ class MessagingService {
         .where('threadKey', isEqualTo: key)
         .limit(1)
         .get();
-    if (legacy.docs.isNotEmpty) return legacy.docs.first.id;
+    if (legacy.docs.isNotEmpty) {
+      final threadId = legacy.docs.first.id;
+      await _unhideEmployeeThreadForUser(
+        threadId: threadId,
+        userId: currentUserId,
+      );
+      return threadId;
+    }
 
     final docRef = _employeeThreads.doc(key);
     final existing = await docRef.get();
-    if (existing.exists) return docRef.id;
+    if (existing.exists) {
+      await _unhideEmployeeThreadForUser(
+        threadId: docRef.id,
+        userId: currentUserId,
+      );
+      return docRef.id;
+    }
 
     final now = FieldValue.serverTimestamp();
     await docRef.set({
       'threadType': 'employee',
       'threadKey': key,
       'participants': [currentUserId, peerUserId],
-      'participantRoles': {
-        currentUserId: myRole,
-        peerUserId: theirRole,
-      },
+      'participantRoles': {currentUserId: myRole, peerUserId: theirRole},
       'lastMessage': '',
-      'unreadCounts': {
-        currentUserId: 0,
-        peerUserId: 0,
-      },
+      'unreadCounts': {currentUserId: 0, peerUserId: 0},
       'createdAt': now,
       'updatedAt': now,
     });
@@ -231,25 +243,49 @@ class MessagingService {
     );
   }
 
+  Future<void> toggleEmployeeThreadStar({
+    required String threadId,
+    required String userId,
+    required bool starred,
+  }) async {
+    await _employeeThreads.doc(threadId).update({
+      'starredBy': starred
+          ? FieldValue.arrayUnion([userId])
+          : FieldValue.arrayRemove([userId]),
+    });
+  }
+
+  Future<void> hideEmployeeThreadForUser({
+    required String threadId,
+    required String userId,
+  }) async {
+    await _employeeThreads.doc(threadId).update({
+      'hiddenFor': FieldValue.arrayUnion([userId]),
+    });
+  }
+
   Stream<List<ChatThreadModel>> streamHrThreadsForRequester(
-      String requesterId) {
+    String requesterId,
+  ) {
     return _hrThreads
         .where('requesterId', isEqualTo: requesterId)
         .snapshots()
         .map((snap) {
-      final list = snap.docs.map(ChatThreadModel.fromFirestore).toList();
-      list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-      return list;
-    });
+          final list = snap.docs.map(ChatThreadModel.fromFirestore).toList();
+          list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+          return list;
+        });
   }
 
   Stream<List<ChatThreadModel>> streamHrInboxForHr(String hrId) {
     return _hrThreads.snapshots().map((snap) {
       final all = snap.docs.map(ChatThreadModel.fromFirestore);
       final filtered = all
-          .where((t) =>
-              t.status != HrThreadStatus.closed &&
-              (t.assignedHrId == null || t.assignedHrId == hrId))
+          .where(
+            (t) =>
+                t.status != HrThreadStatus.closed &&
+                (t.assignedHrId == null || t.assignedHrId == hrId),
+          )
           .toList();
       filtered.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
       return filtered;
@@ -478,7 +514,8 @@ class MessagingService {
           .map((e) => e.toString())
           .toList();
       final unread = Map<String, dynamic>.from(
-          data['unreadCounts'] as Map<String, dynamic>? ?? {});
+        data['unreadCounts'] as Map<String, dynamic>? ?? {},
+      );
 
       for (final uid in participants) {
         if (uid == senderId) {
@@ -491,8 +528,18 @@ class MessagingService {
       tx.update(ref, {
         'lastMessage': lastMessage,
         'unreadCounts': unread,
+        'hiddenFor': <String>[],
         'updatedAt': FieldValue.serverTimestamp(),
       });
+    });
+  }
+
+  Future<void> _unhideEmployeeThreadForUser({
+    required String threadId,
+    required String userId,
+  }) async {
+    await _employeeThreads.doc(threadId).update({
+      'hiddenFor': FieldValue.arrayRemove([userId]),
     });
   }
 

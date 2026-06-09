@@ -66,6 +66,8 @@ String roleToPrefix(String role) {
       return 'HR';
     case 'financeaccounts':
       return 'FA';
+    case 'technologydevelopment':
+      return 'TD';
     default:
       return 'EMP';
   }
@@ -168,6 +170,7 @@ const Set<String> kOfficeStaffRoles = {
   'cx',
   'hr',
   'financeaccounts',
+  'technologydevelopment',
 };
 
 /// Returns true if [role] identifies an Office Suite employee.
@@ -220,6 +223,8 @@ String officeRoleDisplayName(String role) {
       return 'Human Resources';
     case 'financeaccounts':
       return 'Finance & Accounts';
+    case 'technologydevelopment':
+      return 'Technology Development';
     default:
       return role;
   }
@@ -340,12 +345,12 @@ class UserManagementService {
         'isActive': true,
         'updatedAt': FieldValue.serverTimestamp(),
       };
-      // Preserve the original createdAt if we are adopting an existing auth
-      // account whose Firestore profile happens to still exist; otherwise
-      // stamp it fresh.
-      final existingProfile = await _db.collection('users').doc(uid).get();
-      if (!existingProfile.exists ||
-          (existingProfile.data()?['createdAt'] == null)) {
+      // Avoid reading a brand-new users/{uid} doc before creation: production
+      // rules allow the eventual create for office admins/executives, but a
+      // pre-read on a missing profile can be denied. For a brand-new auth
+      // account we stamp createdAt immediately; for an adopted account we
+      // merge without touching createdAt so any existing profile keeps it.
+      if (!adopted) {
         payload['createdAt'] = FieldValue.serverTimestamp();
       }
 

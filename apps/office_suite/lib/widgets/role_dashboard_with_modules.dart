@@ -25,6 +25,7 @@ import 'package:office_suite/modules/integrations/screens/api_connections_screen
 import 'package:office_suite/modules/projects/screens/projects_screen.dart';
 import 'package:office_suite/modules/office_timing/screens/office_timing_screen.dart';
 import 'package:office_suite/modules/payslip/screens/payslip_screen.dart';
+import 'package:office_suite/modules/daily_tasks/screens/daily_tasks_screen.dart';
 
 /// Dashboard with drawer navigation to modules. Shows home view or selected module.
 class RoleDashboardWithModules extends StatefulWidget {
@@ -158,6 +159,8 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
         return const ApiConnectionsScreen();
       case routePayslip:
         return const PayslipScreen();
+      case routeDailyTasks:
+        return DailyTasksScreen(role: role);
       default:
         return _buildHomeView();
     }

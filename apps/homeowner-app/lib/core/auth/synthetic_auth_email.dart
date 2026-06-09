@@ -17,7 +17,7 @@ String? tenDigitLocalFromSyntheticEmail(String? email) {
   return null;
 }
 
-/// Resolves 10-digit local phone for Safe Sign-In (auth email or Firestore).
+/// Resolves the 10-digit local phone for password-based auth fallback.
 Future<String?> resolveTenDigitPhoneForUser(User user) async {
   try {
     await user.reload();

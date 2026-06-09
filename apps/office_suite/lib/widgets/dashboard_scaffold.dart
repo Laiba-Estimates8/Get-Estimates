@@ -1,13 +1,10 @@
 import 'dart:async';
 import 'dart:math' as math;
-import 'dart:typed_data';
 import 'dart:ui';
 
 import 'package:flutter/material.dart';
-import 'package:file_picker/file_picker.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:office_suite/services/auth_service.dart';
-import 'package:office_suite/services/bug_report_service.dart';
 import 'package:office_suite/services/messaging_service.dart';
 import 'package:office_suite/services/notification_service.dart';
 import 'package:office_suite/services/user_management_service.dart';
@@ -79,11 +76,12 @@ class _ExpandedLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: _BugReportFab(role: widget.role),
       body: Row(
         children: [
-          SizedBox(width: sidebarWidth, child: _Sidebar(widget: widget)),
+          SizedBox(
+            width: sidebarWidth,
+            child: _Sidebar(widget: widget),
+          ),
           // ── Content ───────────────────────────────────────────────────
           Expanded(
             child: Column(
@@ -96,10 +94,8 @@ class _ExpandedLayout extends StatelessWidget {
                     role: widget.role,
                     child: AnimatedSwitcher(
                       duration: AppDuration.normal,
-                      transitionBuilder: (child, anim) => FadeTransition(
-                        opacity: anim,
-                        child: child,
-                      ),
+                      transitionBuilder: (child, anim) =>
+                          FadeTransition(opacity: anim, child: child),
                       layoutBuilder: _topAlignedSwitcherLayout,
                       child: KeyedSubtree(
                         key: ValueKey(widget.selectedRoute ?? '__home__'),
@@ -132,8 +128,7 @@ Widget _topAlignedSwitcherLayout(
     alignment: Alignment.topCenter,
     children: <Widget>[
       ...previousChildren,
-      if (currentChild != null)
-        Positioned.fill(child: currentChild),
+      if (currentChild != null) Positioned.fill(child: currentChild),
     ],
   );
 }
@@ -148,8 +143,6 @@ class _MediumLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: _BugReportFab(role: widget.role),
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
@@ -211,13 +204,13 @@ class _NarrowLayout extends StatelessWidget {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
-      floatingActionButton: _BugReportFab(role: widget.role),
       appBar: AppBar(
         backgroundColor: AppColors.primary,
         foregroundColor: Colors.white,
-        title: Text(widget.title,
-            style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600)),
+        title: Text(
+          widget.title,
+          style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w600),
+        ),
         actions: [
           _HeaderMessageButton(
             role: widget.role,
@@ -265,10 +258,7 @@ class _NarrowLayout extends StatelessWidget {
 // ── Sidebar ───────────────────────────────────────────────────────────────────
 
 class _Sidebar extends StatefulWidget {
-  const _Sidebar({
-    required this.widget,
-    this.insideDrawer = false,
-  });
+  const _Sidebar({required this.widget, this.insideDrawer = false});
   final DashboardScaffold widget;
   final bool insideDrawer;
 
@@ -314,8 +304,10 @@ class _SidebarState extends State<_Sidebar>
         snap = byUid.docs.first;
         data = snap.data() ?? <String, dynamic>{};
       } else if (authEmail.isNotEmpty) {
-        final byEmail =
-            await users.where('email', isEqualTo: authEmail).limit(1).get();
+        final byEmail = await users
+            .where('email', isEqualTo: authEmail)
+            .limit(1)
+            .get();
         if (byEmail.docs.isNotEmpty) {
           snap = byEmail.docs.first;
           data = snap.data() ?? <String, dynamic>{};
@@ -350,15 +342,16 @@ class _SidebarState extends State<_Sidebar>
         : widget.widget.role;
     final fullName = (data['fullName'] as String?)?.trim() ?? '';
     final userName = (data['name'] as String?)?.trim() ?? '';
-    final fallbackName =
-        authEmail.isNotEmpty ? authEmail.split('@').first : 'Me';
+    final fallbackName = authEmail.isNotEmpty
+        ? authEmail.split('@').first
+        : 'Me';
     final name = fullName.isNotEmpty
         ? fullName
         : (userName.isNotEmpty ? userName : fallbackName);
     final employeeId =
         (data['employeeId'] as String?)?.trim().isNotEmpty == true
-            ? (data['employeeId'] as String).trim()
-            : uid;
+        ? (data['employeeId'] as String).trim()
+        : uid;
     final baseSalary = (data['baseSalary'] as num?)?.toDouble();
     if (!context.mounted) return;
     Navigator.push(
@@ -386,11 +379,19 @@ class _SidebarState extends State<_Sidebar>
       animation: _bgAnim,
       builder: (context, _) {
         final t = _bgAnim.value;
-        final primaryMid = Color.lerp(
-                AppColors.primary, AppColors.primaryHover, 0.22 + (0.18 * t)) ??
+        final primaryMid =
+            Color.lerp(
+              AppColors.primary,
+              AppColors.primaryHover,
+              0.22 + (0.18 * t),
+            ) ??
             AppColors.primary;
-        final primaryDeep = Color.lerp(AppColors.primary,
-                const Color(0xFF0F2F24), 0.32 + (0.12 * t)) ??
+        final primaryDeep =
+            Color.lerp(
+              AppColors.primary,
+              const Color(0xFF0F2F24),
+              0.32 + (0.12 * t),
+            ) ??
             AppColors.primary;
 
         return Container(
@@ -398,11 +399,7 @@ class _SidebarState extends State<_Sidebar>
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [
-                primaryDeep,
-                primaryMid,
-                AppColors.primary,
-              ],
+              colors: [primaryDeep, primaryMid, AppColors.primary],
               stops: const [0.0, 0.55, 1.0],
             ),
             border: Border(
@@ -465,8 +462,10 @@ class _SidebarState extends State<_Sidebar>
                                   Navigator.pop(context);
                                 },
                                 tooltip: 'Close menu',
-                                icon: const Icon(Icons.menu_rounded,
-                                    color: Colors.white),
+                                icon: const Icon(
+                                  Icons.menu_rounded,
+                                  color: Colors.white,
+                                ),
                               ),
                           ],
                         ),
@@ -474,7 +473,9 @@ class _SidebarState extends State<_Sidebar>
                         // Role badge
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 10, vertical: 5),
+                            horizontal: 10,
+                            vertical: 5,
+                          ),
                           decoration: BoxDecoration(
                             color: Colors.white.withValues(alpha: 0.12),
                             borderRadius: BorderRadius.circular(20),
@@ -482,8 +483,11 @@ class _SidebarState extends State<_Sidebar>
                           child: Row(
                             mainAxisSize: MainAxisSize.min,
                             children: [
-                              Icon(dashboard.icon,
-                                  color: Colors.white70, size: 13),
+                              Icon(
+                                dashboard.icon,
+                                color: Colors.white70,
+                                size: 13,
+                              ),
                               const SizedBox(width: 6),
                               Flexible(
                                 child: Text(
@@ -570,16 +574,20 @@ class _SidebarState extends State<_Sidebar>
                                       _openMyProfile(context, user?.uid),
                                   style: TextButton.styleFrom(
                                     padding: const EdgeInsets.symmetric(
-                                        horizontal: 10, vertical: 6),
+                                      horizontal: 10,
+                                      vertical: 6,
+                                    ),
                                     alignment: Alignment.centerLeft,
-                                    backgroundColor:
-                                        Colors.white.withValues(alpha: 0.10),
+                                    backgroundColor: Colors.white.withValues(
+                                      alpha: 0.10,
+                                    ),
                                     foregroundColor: Colors.white,
                                     shape: RoundedRectangleBorder(
                                       borderRadius: BorderRadius.circular(10),
                                       side: BorderSide(
-                                        color: Colors.white
-                                            .withValues(alpha: 0.18),
+                                        color: Colors.white.withValues(
+                                          alpha: 0.18,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -615,8 +623,10 @@ class _SidebarState extends State<_Sidebar>
                                           ],
                                         ),
                                       ),
-                                      const Icon(Icons.chevron_right_rounded,
-                                          size: 18),
+                                      const Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 18,
+                                      ),
                                     ],
                                   ),
                                 ),
@@ -663,10 +673,7 @@ class _SidebarDecorCircle extends StatelessWidget {
 }
 
 class _FseWorkGate extends StatelessWidget {
-  const _FseWorkGate({
-    required this.role,
-    required this.child,
-  });
+  const _FseWorkGate({required this.role, required this.child});
 
   final String role;
   final Widget child;
@@ -692,7 +699,8 @@ class _FseWorkGate extends StatelessWidget {
         if (active != null) {
           final data = active.data();
           final checkIn = (data['checkIn'] as Timestamp?)?.toDate();
-          final shiftExpired = checkIn != null &&
+          final shiftExpired =
+              checkIn != null &&
               DateTime.now().difference(checkIn) >= _shiftDuration;
           hasActiveShift = checkIn != null && !shiftExpired;
           hasLocation = data['latitude'] != null && data['longitude'] != null;
@@ -709,9 +717,7 @@ class _FseWorkGate extends StatelessWidget {
                 absorbing: true,
                 child: BackdropFilter(
                   filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                  child: Container(
-                    color: Colors.white.withValues(alpha: 0.35),
-                  ),
+                  child: Container(color: Colors.white.withValues(alpha: 0.35)),
                 ),
               ),
             ),
@@ -719,8 +725,10 @@ class _FseWorkGate extends StatelessWidget {
               child: Container(
                 constraints: const BoxConstraints(maxWidth: 420),
                 margin: const EdgeInsets.all(20),
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
                 decoration: BoxDecoration(
                   color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
@@ -736,8 +744,11 @@ class _FseWorkGate extends StatelessWidget {
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
-                    Icon(Icons.lock_outline_rounded,
-                        color: AppColors.error, size: 22),
+                    Icon(
+                      Icons.lock_outline_rounded,
+                      color: AppColors.error,
+                      size: 22,
+                    ),
                     SizedBox(height: 8),
                     Text(
                       'Access locked for FSE',
@@ -797,13 +808,14 @@ class _FseOverlayActionsState extends State<_FseOverlayActions> {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-            content: Text('Checked in. Complete location if still needed.')),
+          content: Text('Checked in. Complete location if still needed.'),
+        ),
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Check-in failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Check-in failed: $e')));
     } finally {
       if (mounted) setState(() => _loadingCheckIn = false);
     }
@@ -822,9 +834,9 @@ class _FseOverlayActionsState extends State<_FseOverlayActions> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Take location failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Take location failed: $e')));
     } finally {
       if (mounted) setState(() => _loadingLocation = false);
     }
@@ -842,8 +854,9 @@ class _FseOverlayActionsState extends State<_FseOverlayActions> {
           children: [
             Expanded(
               child: FilledButton.icon(
-                onPressed:
-                    canCheckIn && !_loadingCheckIn ? _handleCheckIn : null,
+                onPressed: canCheckIn && !_loadingCheckIn
+                    ? _handleCheckIn
+                    : null,
                 style: FilledButton.styleFrom(
                   backgroundColor: const Color(0xFF1565C0),
                   foregroundColor: Colors.white,
@@ -934,8 +947,9 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
             color: active
-                ? Colors.white
-                    .withValues(alpha: widget.isSelected ? 0.15 : 0.08)
+                ? Colors.white.withValues(
+                    alpha: widget.isSelected ? 0.15 : 0.08,
+                  )
                 : Colors.transparent,
             borderRadius: BorderRadius.circular(10),
             border: widget.isSelected
@@ -971,8 +985,9 @@ class _SidebarNavItemState extends State<_SidebarNavItem> {
                         ? Colors.white
                         : Colors.white.withValues(alpha: 0.6),
                     fontSize: 13,
-                    fontWeight:
-                        widget.isSelected ? FontWeight.w600 : FontWeight.w400,
+                    fontWeight: widget.isSelected
+                        ? FontWeight.w600
+                        : FontWeight.w400,
                   ),
                   overflow: TextOverflow.ellipsis,
                 ),
@@ -999,9 +1014,7 @@ class _TopBar extends StatelessWidget {
       height: 56,
       decoration: const BoxDecoration(
         color: AppColors.surface,
-        border: Border(
-          bottom: BorderSide(color: AppColors.border),
-        ),
+        border: Border(bottom: BorderSide(color: AppColors.border)),
       ),
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Row(
@@ -1059,189 +1072,8 @@ class _TopBar extends StatelessWidget {
   }
 }
 
-class _BugReportFab extends StatelessWidget {
-  const _BugReportFab({required this.role});
-  final String role;
-
-  void _openDialog(BuildContext context) {
-    showDialog<void>(
-      context: context,
-      builder: (_) => _BugReportDialog(role: role),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final width = MediaQuery.of(context).size.width;
-    final compact = width <= 520;
-
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8, right: 2),
-      child: compact
-          ? FloatingActionButton.extended(
-              heroTag: 'bug-report-fab-$role',
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              tooltip: 'Report a bug',
-              elevation: 6,
-              onPressed: () => _openDialog(context),
-              icon: const Icon(Icons.bug_report_outlined),
-              label: const Text('Bug'),
-            )
-          : FloatingActionButton(
-              heroTag: 'bug-report-fab-$role',
-              backgroundColor: AppColors.primary,
-              foregroundColor: Colors.white,
-              tooltip: 'Report a bug',
-              elevation: 6,
-              onPressed: () => _openDialog(context),
-              child: const Icon(Icons.bug_report_outlined),
-            ),
-    );
-  }
-}
-
-class _BugReportDialog extends StatefulWidget {
-  const _BugReportDialog({required this.role});
-  final String role;
-
-  @override
-  State<_BugReportDialog> createState() => _BugReportDialogState();
-}
-
-class _BugReportDialogState extends State<_BugReportDialog> {
-  final _service = BugReportService();
-  final _messageCtrl = TextEditingController();
-  Uint8List? _screenshotBytes;
-  String? _screenshotName;
-  bool _submitting = false;
-
-  @override
-  void dispose() {
-    _messageCtrl.dispose();
-    super.dispose();
-  }
-
-  Future<void> _pickScreenshot() async {
-    final result = await FilePicker.pickFiles(
-      type: FileType.image,
-      withData: true,
-    );
-    if (result == null || result.files.isEmpty) return;
-    final file = result.files.first;
-    if (file.bytes == null) return;
-    setState(() {
-      _screenshotBytes = file.bytes;
-      _screenshotName = file.name;
-    });
-  }
-
-  Future<void> _submit() async {
-    if (_submitting) return;
-    final text = _messageCtrl.text.trim();
-    if (text.isEmpty) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Please enter bug details.')),
-      );
-      return;
-    }
-
-    setState(() => _submitting = true);
-    final user = AuthService().currentUser;
-    final reporter = user?.email?.split('@').first.toUpperCase() ?? 'UNKNOWN';
-
-    try {
-      await _service.submit(
-        role: widget.role,
-        reporter: reporter,
-        message: text,
-        screenshotBytes: _screenshotBytes,
-        screenshotFileName: _screenshotName,
-      );
-      if (!mounted) return;
-      Navigator.pop(context);
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Bug report sent successfully.')),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Failed to send bug report: $e')),
-      );
-    } finally {
-      if (mounted) setState(() => _submitting = false);
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return AlertDialog(
-      title: const Text('Report a Bug'),
-      content: SizedBox(
-        width: 420,
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TextField(
-              controller: _messageCtrl,
-              minLines: 4,
-              maxLines: 8,
-              decoration: const InputDecoration(
-                hintText: 'Describe the issue, steps, and expected behavior...',
-              ),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              children: [
-                OutlinedButton.icon(
-                  onPressed: _pickScreenshot,
-                  icon: const Icon(Icons.attachment_outlined, size: 16),
-                  label: const Text('Attach screenshot'),
-                ),
-                const SizedBox(width: 8),
-                if (_screenshotName != null)
-                  Expanded(
-                    child: Text(
-                      _screenshotName!,
-                      style: AppText.bodySmall,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-              ],
-            ),
-          ],
-        ),
-      ),
-      actions: [
-        TextButton(
-          onPressed: _submitting ? null : () => Navigator.pop(context),
-          child: const Text('Cancel'),
-        ),
-        FilledButton.icon(
-          onPressed: _submitting ? null : _submit,
-          icon: _submitting
-              ? const SizedBox(
-                  width: 14,
-                  height: 14,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2,
-                    color: Colors.white,
-                  ),
-                )
-              : const Icon(Icons.send_rounded, size: 16),
-          label: Text(_submitting ? 'Sending...' : 'Send Report'),
-        ),
-      ],
-    );
-  }
-}
-
 class _HeaderNotificationButton extends StatefulWidget {
-  const _HeaderNotificationButton({
-    required this.role,
-    this.onNotificationTap,
-  });
+  const _HeaderNotificationButton({required this.role, this.onNotificationTap});
 
   final String role;
   final void Function(String route)? onNotificationTap;
@@ -1252,10 +1084,7 @@ class _HeaderNotificationButton extends StatefulWidget {
 }
 
 class _HeaderMessageButton extends StatefulWidget {
-  const _HeaderMessageButton({
-    required this.role,
-    this.onMessageTap,
-  });
+  const _HeaderMessageButton({required this.role, this.onMessageTap});
 
   final String role;
   final void Function(String route)? onMessageTap;
@@ -1499,7 +1328,8 @@ class _MessagesDropdownCard extends StatelessWidget {
                         );
                         final unread = thread.unreadCounts[currentUserId] ?? 0;
                         return FutureBuilder<
-                            DocumentSnapshot<Map<String, dynamic>>>(
+                          DocumentSnapshot<Map<String, dynamic>>
+                        >(
                           future: FirebaseFirestore.instance
                               .collection('users')
                               .doc(peerId)
@@ -1511,12 +1341,14 @@ class _MessagesDropdownCard extends StatelessWidget {
                                 child: Container(
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: AppColors.primary
-                                        .withValues(alpha: 0.08),
+                                    color: AppColors.primary.withValues(
+                                      alpha: 0.08,
+                                    ),
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
-                                      color: AppColors.primary
-                                          .withValues(alpha: 0.22),
+                                      color: AppColors.primary.withValues(
+                                        alpha: 0.22,
+                                      ),
                                     ),
                                   ),
                                   child: const Row(
@@ -1540,16 +1372,17 @@ class _MessagesDropdownCard extends StatelessWidget {
                               );
                             }
                             final user = snap.data?.data();
-                            final employeeId =
-                                (user?['employeeId'] ?? '').toString();
-                            final name = ((user?['name'] ?? '')
+                            final employeeId = (user?['employeeId'] ?? '')
+                                .toString();
+                            final name =
+                                ((user?['name'] ?? '')
                                     .toString()
                                     .trim()
                                     .isNotEmpty)
                                 ? (user?['name'] ?? '').toString()
                                 : (employeeId.isNotEmpty
-                                    ? employeeId
-                                    : 'Unknown user');
+                                      ? employeeId
+                                      : 'Unknown user');
                             return Material(
                               color: Colors.transparent,
                               child: InkWell(
@@ -1558,12 +1391,14 @@ class _MessagesDropdownCard extends StatelessWidget {
                                 child: Container(
                                   padding: const EdgeInsets.all(12),
                                   decoration: BoxDecoration(
-                                    color: AppColors.primary
-                                        .withValues(alpha: 0.08),
+                                    color: AppColors.primary.withValues(
+                                      alpha: 0.08,
+                                    ),
                                     borderRadius: BorderRadius.circular(10),
                                     border: Border.all(
-                                      color: AppColors.primary
-                                          .withValues(alpha: 0.22),
+                                      color: AppColors.primary.withValues(
+                                        alpha: 0.22,
+                                      ),
                                     ),
                                   ),
                                   child: Row(
@@ -1588,8 +1423,10 @@ class _MessagesDropdownCard extends StatelessWidget {
                                               ),
                                             ),
                                             if (employeeId.isNotEmpty)
-                                              Text(employeeId,
-                                                  style: AppText.label),
+                                              Text(
+                                                employeeId,
+                                                style: AppText.label,
+                                              ),
                                             const SizedBox(height: 2),
                                             Text(
                                               thread.lastMessage.isEmpty
@@ -1680,11 +1517,10 @@ class _HeaderNotificationButtonState extends State<_HeaderNotificationButton> {
       '${item.title}|${item.message}|${item.targetRoute ?? ''}';
 
   void _maybeChimeForNewItems(List<AppNotificationItem> items) {
-    final fallbackOnly = items.length == 1 &&
+    final fallbackOnly =
+        items.length == 1 &&
         items.first.title.trim().toLowerCase() == 'all clear';
-    final signature = fallbackOnly
-        ? <String>{}
-        : items.map(_itemKey).toSet();
+    final signature = fallbackOnly ? <String>{} : items.map(_itemKey).toSet();
 
     final previous = _previousSignature;
     _previousSignature = signature;
@@ -1703,12 +1539,14 @@ class _HeaderNotificationButtonState extends State<_HeaderNotificationButton> {
   }
 
   List<AppNotificationItem> _visibleItems(List<AppNotificationItem> items) {
-    final fallbackOnly = items.length == 1 &&
+    final fallbackOnly =
+        items.length == 1 &&
         items.first.title.trim().toLowerCase() == 'all clear';
     if (fallbackOnly) return items;
 
-    final filtered =
-        items.where((item) => !_clearedKeys.contains(_itemKey(item))).toList();
+    final filtered = items
+        .where((item) => !_clearedKeys.contains(_itemKey(item)))
+        .toList();
     if (filtered.isNotEmpty) return filtered;
 
     return const [
@@ -1799,7 +1637,8 @@ class _HeaderNotificationButtonState extends State<_HeaderNotificationButton> {
           _maybeChimeForNewItems(rawItems);
         }
         final visibleItems = _visibleItems(rawItems);
-        final hasAlert = visibleItems.isNotEmpty &&
+        final hasAlert =
+            visibleItems.isNotEmpty &&
             !(visibleItems.length == 1 &&
                 visibleItems.first.title == 'All clear');
 
@@ -1861,7 +1700,8 @@ class _NotificationsDropdownCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final hasItems = items.isNotEmpty;
-    final canClear = hasItems &&
+    final canClear =
+        hasItems &&
         !(items.length == 1 &&
             items.first.title.trim().toLowerCase() == 'all clear');
 
@@ -1906,8 +1746,7 @@ class _NotificationsDropdownCard extends StatelessWidget {
               child: ListView.separated(
                 shrinkWrap: true,
                 itemCount: items.length,
-                separatorBuilder: (context, index) =>
-                    const SizedBox(height: 8),
+                separatorBuilder: (context, index) => const SizedBox(height: 8),
                 itemBuilder: (context, index) {
                   final item = items[index];
                   return Material(
@@ -1915,8 +1754,8 @@ class _NotificationsDropdownCard extends StatelessWidget {
                     child: InkWell(
                       onTap:
                           item.targetRoute == null || item.targetRoute!.isEmpty
-                              ? null
-                              : () => onTapItem(item),
+                          ? null
+                          : () => onTapItem(item),
                       borderRadius: BorderRadius.circular(10),
                       child: Container(
                         padding: const EdgeInsets.all(12),
@@ -2000,8 +1839,9 @@ class _LogoutButtonState extends State<_LogoutButton> {
             await AuthService().signOut();
           } catch (e) {
             if (context.mounted) {
-              ScaffoldMessenger.of(context)
-                  .showSnackBar(SnackBar(content: Text('$e')));
+              ScaffoldMessenger.of(
+                context,
+              ).showSnackBar(SnackBar(content: Text('$e')));
             }
           }
         },
@@ -2065,25 +1905,21 @@ class _DailyStatusBanner extends StatelessWidget {
     if (uid == null) return const SizedBox.shrink();
 
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream:
-          FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .snapshots(),
       builder: (context, userSnap) {
         final isFse =
             isFseRoleKey(role) || userDocHasFseRole(userSnap.data?.data());
-        return _BannerContent(
-          uid: uid,
-          isFse: isFse,
-        );
+        return _BannerContent(uid: uid, isFse: isFse);
       },
     );
   }
 }
 
 class _BannerContent extends StatelessWidget {
-  const _BannerContent({
-    required this.uid,
-    required this.isFse,
-  });
+  const _BannerContent({required this.uid, required this.isFse});
   final String uid;
   final bool isFse;
   static const Duration _shiftDuration = Duration(hours: 9);
@@ -2119,7 +1955,8 @@ class _BannerContent extends StatelessWidget {
           checkOutLongitude = (doc['checkOutLongitude'] as num?)?.toDouble();
 
           // Reset attendance panel after 9 hours to show a fresh check-in state.
-          final shiftExpired = checkIn != null &&
+          final shiftExpired =
+              checkIn != null &&
               DateTime.now().difference(checkIn) >= _shiftDuration;
           if (shiftExpired) {
             checkIn = null;
@@ -2139,22 +1976,24 @@ class _BannerContent extends StatelessWidget {
             border: Border(bottom: BorderSide(color: AppColors.border)),
           ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
-          child: LayoutBuilder(builder: (context, constraints) {
-            final compact = constraints.maxWidth < 900;
-            return _AttendancePanel(
-              checkIn: checkIn,
-              checkOut: checkOut,
-              attendanceDocId: attendanceDocId,
-              attStatus: attStatus,
-              compact: compact,
-              uid: uid,
-              isFse: isFse,
-              latitude: latitude,
-              longitude: longitude,
-              checkOutLatitude: checkOutLatitude,
-              checkOutLongitude: checkOutLongitude,
-            );
-          }),
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              final compact = constraints.maxWidth < 900;
+              return _AttendancePanel(
+                checkIn: checkIn,
+                checkOut: checkOut,
+                attendanceDocId: attendanceDocId,
+                attStatus: attStatus,
+                compact: compact,
+                uid: uid,
+                isFse: isFse,
+                latitude: latitude,
+                longitude: longitude,
+                checkOutLatitude: checkOutLatitude,
+                checkOutLongitude: checkOutLongitude,
+              );
+            },
+          ),
         );
       },
     );
@@ -2276,8 +2115,9 @@ class _AttendancePanel extends StatelessWidget {
           icon: Icons.logout_outlined,
           label: 'Check-Out Time',
           value: checkOut != null ? _fmt(checkOut!) : 'Still On Duty',
-          valueColor:
-              checkOut != null ? AppColors.textPrimary : AppColors.textHint,
+          valueColor: checkOut != null
+              ? AppColors.textPrimary
+              : AppColors.textHint,
           valueWeight: checkOut != null ? FontWeight.w700 : FontWeight.w500,
         ),
         if (isFse) ...[
@@ -2285,8 +2125,9 @@ class _AttendancePanel extends StatelessWidget {
             icon: Icons.location_on_outlined,
             label: 'Check-In Location',
             value: locationText,
-            valueColor:
-                hasLocation ? AppColors.textPrimary : AppColors.textHint,
+            valueColor: hasLocation
+                ? AppColors.textPrimary
+                : AppColors.textHint,
             valueWeight: FontWeight.w500,
           ),
           infoItem(
@@ -2354,8 +2195,9 @@ class _AttendancePanel extends StatelessWidget {
             icon: Icons.logout_outlined,
             label: 'Check-Out Time',
             value: checkOut != null ? _fmt(checkOut!) : 'Still On Duty',
-            valueColor:
-                checkOut != null ? AppColors.textPrimary : AppColors.textHint,
+            valueColor: checkOut != null
+                ? AppColors.textPrimary
+                : AppColors.textHint,
             valueWeight: checkOut != null ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
@@ -2366,8 +2208,9 @@ class _AttendancePanel extends StatelessWidget {
               icon: Icons.location_on_outlined,
               label: 'Check-In Location',
               value: locationText,
-              valueColor:
-                  hasLocation ? AppColors.textPrimary : AppColors.textHint,
+              valueColor: hasLocation
+                  ? AppColors.textPrimary
+                  : AppColors.textHint,
               valueWeight: FontWeight.w500,
             ),
           ),
@@ -2441,9 +2284,9 @@ class _AttendanceActionButtonsState extends State<_AttendanceActionButtons> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Check-in failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Check-in failed: $e')));
     } finally {
       if (mounted) setState(() => _loadingCheckIn = false);
     }
@@ -2478,16 +2321,17 @@ class _AttendanceActionButtonsState extends State<_AttendanceActionButtons> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Check-out failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Check-out failed: $e')));
     } finally {
       if (mounted) setState(() => _loadingCheckOut = false);
     }
   }
 
   Future<void> _doTakeLocation() async {
-    final canTakeLocation = widget.isFse &&
+    final canTakeLocation =
+        widget.isFse &&
         widget.hasCheckin &&
         !widget.shiftExpired &&
         !widget.hasLocation;
@@ -2501,9 +2345,9 @@ class _AttendanceActionButtonsState extends State<_AttendanceActionButtons> {
       );
     } catch (e) {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text('Take location failed: $e')),
-      );
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(SnackBar(content: Text('Take location failed: $e')));
     } finally {
       if (mounted) setState(() => _loadingLocation = false);
     }
@@ -2514,7 +2358,8 @@ class _AttendanceActionButtonsState extends State<_AttendanceActionButtons> {
     final canCheckIn = !widget.hasCheckin || widget.shiftExpired;
     final canCheckOut =
         widget.hasCheckin && !widget.hasCheckout && !widget.shiftExpired;
-    final canTakeLocation = widget.isFse &&
+    final canTakeLocation =
+        widget.isFse &&
         widget.hasCheckin &&
         !widget.shiftExpired &&
         !widget.hasLocation;
@@ -2633,8 +2478,8 @@ class _PerformancePanel extends StatelessWidget {
           color: completionRate >= 0.7
               ? AppColors.success
               : completionRate >= 0.4
-                  ? Colors.orange
-                  : AppColors.error,
+              ? Colors.orange
+              : AppColors.error,
         ),
         _PerfChip(
           icon: Icons.thumb_down_outlined,
@@ -2698,12 +2543,18 @@ class _PerfChip extends StatelessWidget {
         children: [
           Icon(icon, size: 13, color: color),
           const SizedBox(width: 5),
-          Text(label,
-              style: AppText.label.copyWith(color: AppColors.textSecondary)),
+          Text(
+            label,
+            style: AppText.label.copyWith(color: AppColors.textSecondary),
+          ),
           const SizedBox(width: 4),
-          Text(value,
-              style: AppText.label
-                  .copyWith(fontWeight: FontWeight.w800, color: color)),
+          Text(
+            value,
+            style: AppText.label.copyWith(
+              fontWeight: FontWeight.w800,
+              color: color,
+            ),
+          ),
           if (rate > 0 && !invert) ...[
             const SizedBox(width: 6),
             SizedBox(
@@ -2740,9 +2591,9 @@ class _LeadsPerformanceChip extends StatelessWidget {
       stream: employeeId.isEmpty
           ? const Stream.empty()
           : FirebaseFirestore.instance
-              .collection('leads')
-              .where('assignedTo', isEqualTo: employeeId)
-              .snapshots(),
+                .collection('leads')
+                .where('assignedTo', isEqualTo: employeeId)
+                .snapshots(),
       builder: (context, snap) {
         final docs = snap.data?.docs ?? [];
         final total = docs.length;
@@ -2806,8 +2657,10 @@ class _SidebarUserAvatar extends StatelessWidget {
       );
     }
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream:
-          FirebaseFirestore.instance.collection('users').doc(uid).snapshots(),
+      stream: FirebaseFirestore.instance
+          .collection('users')
+          .doc(uid)
+          .snapshots(),
       builder: (context, snap) {
         final photoUrl = snap.data?.data()?['photoUrl'] as String?;
         return CircleAvatar(

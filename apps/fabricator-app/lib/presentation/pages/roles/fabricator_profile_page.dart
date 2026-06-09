@@ -208,7 +208,7 @@ class FabricatorProfilePage extends StatelessWidget {
                         borderRadius: BorderRadius.circular(data.sr(8)),
                       ),
                       child: Text(
-                        'Home Owner',
+                        'Fabricator',
                         style: TextStyle(
                           color: Colors.white,
                           fontSize: data.sp(12).clamp(10.0, 12.0),

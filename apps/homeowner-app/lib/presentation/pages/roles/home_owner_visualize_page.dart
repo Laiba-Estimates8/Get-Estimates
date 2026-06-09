@@ -99,11 +99,14 @@ class _HomeOwnerWindowEstimatePageState
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: isDark
+          ? AppColors.darkBackground
+          : const Color(0xFFF0F5F3),
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         return Stack(
           children: [
@@ -135,10 +138,11 @@ class _HomeOwnerWindowEstimatePageState
   }
 
   Widget _buildTopBar(BuildContext context, ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return HomeOwnerBackTitleHeaderRow(
       data: data,
       title: 'Window Estimate',
-      foregroundColor: const Color(0xFF090909),
+      foregroundColor: isDark ? Colors.white : const Color(0xFF090909),
       onBack: () {
         if (Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
@@ -150,6 +154,7 @@ class _HomeOwnerWindowEstimatePageState
   }
 
   Widget _buildMainCard(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final hasMaterial = _selectedMaterial != null;
     final isAluminumSelected = _selectedMaterial == 'Aluminum';
     final previewAsset = !hasMaterial
@@ -160,9 +165,11 @@ class _HomeOwnerWindowEstimatePageState
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: const Color(0xFFFFFFFF),
+        color: isDark ? AppColors.darkSurface : const Color(0xFFFFFFFF),
         borderRadius: BorderRadius.circular(data.sr(25)),
-        border: Border.all(color: const Color(0xFFD7D7D7)),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+        ),
       ),
       padding: EdgeInsets.fromLTRB(
         data.sx(21),
@@ -176,7 +183,7 @@ class _HomeOwnerWindowEstimatePageState
           Text(
             'Choose Material Type',
             style: TextStyle(
-              color: const Color(0xFF4A5565),
+              color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
               fontSize: data.sp(16).clamp(14.0, 16.0),
               fontWeight: FontWeight.w500,
             ),
@@ -186,7 +193,9 @@ class _HomeOwnerWindowEstimatePageState
             width: double.infinity,
             padding: EdgeInsets.all(data.sx(10)),
             decoration: BoxDecoration(
-              color: const Color(0xFFF0F5F3),
+              color: isDark
+                  ? AppColors.darkSurfaceElevated
+                  : const Color(0xFFF0F5F3),
               borderRadius: BorderRadius.circular(data.sr(25)),
             ),
             child: Column(
@@ -204,7 +213,9 @@ class _HomeOwnerWindowEstimatePageState
                       child: Text(
                         hasMaterial ? _selectedMaterial! : 'Material type',
                         style: TextStyle(
-                          color: const Color(0xFF4A5565),
+                          color: isDark
+                              ? AppColors.darkText
+                              : const Color(0xFF4A5565),
                           fontSize: data.sp(16).clamp(14.0, 16.0),
                           fontWeight: FontWeight.w500,
                         ),
@@ -218,7 +229,9 @@ class _HomeOwnerWindowEstimatePageState
                       ? 'You Choose $_selectedMaterial Type'
                       : 'Select Aluminum or UPVC below',
                   style: TextStyle(
-                    color: const Color(0xFF4A5565),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF4A5565),
                     fontSize: data.sp(12).clamp(11.0, 12.0),
                     fontWeight: FontWeight.w500,
                   ),
@@ -231,7 +244,9 @@ class _HomeOwnerWindowEstimatePageState
                           ? 'Aluminum window frames offer exceptional durability, slim modern aesthetics, and cost-effective performance for any home.'
                           : 'uPVC window frames provide superior thermal insulation, excellent soundproofing, and zero maintenance for any home.',
                   style: TextStyle(
-                    color: const Color(0xFF646464),
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF646464),
                     fontSize: data.sp(12).clamp(11.0, 12.0),
                     fontWeight: FontWeight.w400,
                   ),
@@ -288,7 +303,7 @@ class _HomeOwnerWindowEstimatePageState
             Text(
               isAluminumSelected ? 'Company' : 'Select Material Origin',
               style: TextStyle(
-                color: const Color(0xFF1F1F39),
+                color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
                 fontSize: data.sp(12).clamp(11.0, 12.0),
                 fontWeight: FontWeight.w600,
               ),
@@ -303,23 +318,25 @@ class _HomeOwnerWindowEstimatePageState
               isDense: true,
               menuMaxHeight: data.sy(240).clamp(180.0, 260.0),
               borderRadius: BorderRadius.circular(data.sr(12)),
-              dropdownColor: Colors.white,
+              dropdownColor: isDark ? AppColors.darkSurface : Colors.white,
               hint: Text(
                 isAluminumSelected
                     ? 'Select company'
                     : 'Select material origin',
                 style: TextStyle(
-                  color: const Color(0xFF9CA3AF),
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF9CA3AF),
                   fontSize: data.sp(14).clamp(13.0, 14.0),
                 ),
               ),
               icon: Icon(
                 Icons.keyboard_arrow_down_rounded,
-                color: const Color(0xFF0A0A0A),
+                color: isDark ? Colors.white : const Color(0xFF0A0A0A),
                 size: data.sr(18),
               ),
               style: TextStyle(
-                color: const Color(0xFF646464),
+                color: isDark ? AppColors.darkText : const Color(0xFF646464),
                 fontSize: data.sp(14).clamp(13.0, 14.0),
                 fontWeight: FontWeight.w400,
               ),
@@ -329,14 +346,20 @@ class _HomeOwnerWindowEstimatePageState
                   top: data.sy(10),
                   bottom: data.sy(8),
                 ),
-                border: const UnderlineInputBorder(
-                  borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+                border: UnderlineInputBorder(
+                  borderSide: BorderSide(
+                    color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+                  ),
                 ),
-                enabledBorder: const UnderlineInputBorder(
-                  borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+                enabledBorder: UnderlineInputBorder(
+                  borderSide: BorderSide(
+                    color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+                  ),
                 ),
-                focusedBorder: const UnderlineInputBorder(
-                  borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+                focusedBorder: UnderlineInputBorder(
+                  borderSide: BorderSide(
+                    color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+                  ),
                 ),
               ),
               items: (isAluminumSelected
@@ -365,7 +388,7 @@ class _HomeOwnerWindowEstimatePageState
           Text(
             'Number of windows',
             style: TextStyle(
-              color: const Color(0xFF4A5565),
+              color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
               fontSize: data.sp(16).clamp(14.0, 16.0),
               fontWeight: FontWeight.w500,
             ),
@@ -374,7 +397,7 @@ class _HomeOwnerWindowEstimatePageState
           Text(
             'Use + and − to set how many windows to include in this estimate.',
             style: TextStyle(
-              color: const Color(0xFF4C8F70),
+              color: isDark ? Colors.white : const Color(0xFF4C8F70),
               fontSize: data.sp(12).clamp(11.0, 12.0),
               fontWeight: FontWeight.w500,
             ),
@@ -400,7 +423,7 @@ class _HomeOwnerWindowEstimatePageState
                   '$_windowCount',
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: const Color(0xFF0A0A0A),
+                    color: isDark ? Colors.white : const Color(0xFF0A0A0A),
                     fontSize: data.sp(30).clamp(24.0, 30.0),
                     fontWeight: FontWeight.w500,
                   ),
@@ -422,13 +445,14 @@ class _HomeOwnerWindowEstimatePageState
   }
 
   Widget _buildEstimateNameSection(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Estimate Name',
           style: TextStyle(
-            color: const Color(0xFF1F1F39),
+            color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
             fontSize: data.sp(12).clamp(11.0, 12.0),
             fontWeight: FontWeight.w600,
           ),
@@ -437,9 +461,11 @@ class _HomeOwnerWindowEstimatePageState
         Container(
           height: data.sy(49).clamp(46.0, 50.0),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFFFFF),
+            color: isDark ? AppColors.darkSurface : const Color(0xFFFFFFFF),
             borderRadius: BorderRadius.circular(data.sr(14)),
-            border: Border.all(color: const Color(0xFFD7D7D7)),
+            border: Border.all(
+              color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+            ),
           ),
           child: Row(
             children: [
@@ -449,17 +475,19 @@ class _HomeOwnerWindowEstimatePageState
               Expanded(
                 child: TextField(
                   controller: _estimateNameController,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Enter name..',
                     hintStyle: TextStyle(
-                      color: Color(0xFF646464),
+                      color: isDark
+                          ? AppColors.darkMutedText
+                          : const Color(0xFF646464),
                       fontSize: 14,
                     ),
                     border: InputBorder.none,
                     isCollapsed: true,
                   ),
                   style: TextStyle(
-                    color: const Color(0xFF1F1F39),
+                    color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
                     fontSize: data.sp(14).clamp(13.0, 14.0),
                     fontWeight: FontWeight.w400,
                   ),
@@ -514,6 +542,7 @@ class _HomeOwnerWindowEstimatePageState
   }
 
   Widget _buildFolderIconPicker(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final buttonSize = data.sr(40).clamp(36.0, 40.0);
     return InkWell(
       key: _folderIconButtonKey,
@@ -523,7 +552,9 @@ class _HomeOwnerWindowEstimatePageState
         width: buttonSize,
         height: buttonSize,
         decoration: BoxDecoration(
-          color: const Color(0xFFF0F5F3),
+          color: isDark
+              ? AppColors.darkSurfaceElevated
+              : const Color(0xFFF0F5F3),
           borderRadius: BorderRadius.circular(data.sr(10)),
         ),
         child: Center(
@@ -555,6 +586,7 @@ class _MaterialCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(data.sr(14)),
@@ -562,10 +594,14 @@ class _MaterialCard extends StatelessWidget {
         height: data.sy(88).clamp(82.0, 90.0),
         padding: EdgeInsets.symmetric(vertical: data.sy(8)),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFF0F5F3) : Colors.transparent,
+          color: selected
+              ? (isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF0F5F3))
+              : Colors.transparent,
           borderRadius: BorderRadius.circular(data.sr(14)),
           border: Border.all(
-            color: selected ? const Color(0xFF4C8F70) : const Color(0xFFD7D7D7),
+            color: selected
+                ? const Color(0xFF4C8F70)
+                : (isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7)),
             width: selected ? 2 : 1,
           ),
         ),
@@ -574,7 +610,7 @@ class _MaterialCard extends StatelessWidget {
             Text(
               title,
               style: TextStyle(
-                color: const Color(0xFF646464),
+                color: isDark ? AppColors.darkText : const Color(0xFF646464),
                 fontSize: data.sp(14).clamp(13.0, 14.0),
                 fontWeight: FontWeight.w400,
               ),
@@ -610,6 +646,7 @@ class _StepButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final enabled = onTap != null;
     return InkWell(
       onTap: onTap,
@@ -618,12 +655,16 @@ class _StepButton extends StatelessWidget {
         width: data.sr(36).clamp(34.0, 36.0),
         height: data.sr(36).clamp(34.0, 36.0),
         decoration: BoxDecoration(
-          color: enabled ? Colors.white : const Color(0xFFF3F4F6),
+          color: enabled
+              ? (isDark ? AppColors.darkSurfaceElevated : Colors.white)
+              : (isDark ? AppColors.darkSurface : const Color(0xFFF3F4F6)),
           borderRadius: BorderRadius.circular(data.sr(8)),
           border: Border.all(
-            color: enabled
-                ? const Color(0x1A000000)
-                : const Color(0x0D000000),
+            color: isDark
+                ? AppColors.darkBorder
+                : (enabled
+                    ? const Color(0x1A000000)
+                    : const Color(0x0D000000)),
           ),
         ),
         child: Center(
@@ -631,8 +672,8 @@ class _StepButton extends StatelessWidget {
             label,
             style: TextStyle(
               color: enabled
-                  ? const Color(0xFF0A0A0A)
-                  : const Color(0xFF9CA3AF),
+                  ? (isDark ? Colors.white : const Color(0xFF0A0A0A))
+                  : (isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF)),
               fontSize: data.sp(18).clamp(16.0, 18.0),
               fontWeight: FontWeight.w500,
             ),

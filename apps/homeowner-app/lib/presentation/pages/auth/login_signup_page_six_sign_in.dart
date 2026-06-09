@@ -6,7 +6,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
-import 'package:app/core/auth/biometric_auth_service.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -42,27 +42,6 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
   bool get _phoneHasError => _hasSubmitted && _rawPhone.length < 10;
   bool get _passwordHasError =>
       _hasSubmitted && _passwordController.text.isEmpty;
-
-  @override
-  void initState() {
-    super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      _checkQuickSignIn();
-    });
-  }
-
-  Future<void> _checkQuickSignIn() async {
-    final biometricAuth = BiometricAuthService.instance;
-    final isSetup = await biometricAuth.hasSetupQuickSignIn();
-    if (isSetup && mounted) {
-      final credentials = await biometricAuth.performQuickSignIn();
-      if (credentials != null && mounted) {
-        _phoneController.text = credentials['phone'] ?? '';
-        _passwordController.text = credentials['password'] ?? '';
-        _doSignIn();
-      }
-    }
-  }
 
   void _showLegalDialog(String title) => showLegalDialog(context, title);
 
@@ -142,16 +121,20 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
       statusBarForegroundColor: Colors.white,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
-        ),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkBackground : null,
+        gradient: isDark
+            ? null
+            : const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+              ),
       ),
       builder: (context, data) {
         final canLogin = _hasAcceptedTerms && !_isLoading;
@@ -226,6 +209,12 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                   ),
                 ),
               ),
+              if (isDark)
+                const Positioned.fill(
+                  child: IgnorePointer(
+                    child: ColoredBox(color: Color(0x42000000)),
+                  ),
+                ),
               // Back button — top left (icon only, no border / background)
               Positioned(
                 top: MediaQuery.viewPaddingOf(context).top +
@@ -316,8 +305,12 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                     data.sy(10),
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    border: Border.all(color: const Color(0xFFD7D7D7)),
+                    color: isDark ? AppColors.darkSurface : Colors.white,
+                    border: Border.all(
+                      color: isDark
+                          ? AppColors.darkBorder
+                          : const Color(0xFFD7D7D7),
+                    ),
                     borderRadius: BorderRadius.circular(data.sy(25)),
                   ),
                   child: LayoutBuilder(
@@ -333,7 +326,9 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                   Text.rich(
                                     TextSpan(
                                       style: TextStyle(
-                                        color: const Color(0xFF999999),
+                                        color: isDark
+                                            ? AppColors.darkMutedText
+                                            : const Color(0xFF999999),
                                         fontWeight: FontWeight.w400,
                                         fontSize: data.sy(14).clamp(11.0, 14.0),
                                         height: 24 / 14,
@@ -502,7 +497,9 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                         child: Text.rich(
                                           TextSpan(
                                             style: TextStyle(
-                                              color: const Color(0xFF090A0A),
+                                              color: isDark
+                                                  ? AppColors.darkText
+                                                  : const Color(0xFF090A0A),
                                               fontWeight: FontWeight.w400,
                                               fontSize: data
                                                   .sy(12)
@@ -652,6 +649,7 @@ class _MiniToggle extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final width = data.sx(30).clamp(26.0, 30.0);
     final height = data.sy(16).clamp(14.0, 16.0);
     final knob = data.sy(11).clamp(9.0, 11.0);
@@ -665,7 +663,7 @@ class _MiniToggle extends StatelessWidget {
         height: height,
         padding: EdgeInsets.symmetric(horizontal: pad),
         decoration: BoxDecoration(
-          color: const Color(0x1A7A8391),
+          color: isDark ? AppColors.darkBorder : const Color(0x1A7A8391),
           borderRadius: BorderRadius.circular(height / 2),
         ),
         child: Align(
@@ -724,8 +722,11 @@ class _SignInInputField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final borderColor = isError
         ? const Color(0xFFD13E3E)
+        : isDark
+        ? AppColors.darkBorder
         : const Color(0xFFD7D7D7);
     return SizedBox(
       width: data.sx(311),
@@ -738,6 +739,8 @@ class _SignInInputField extends StatelessWidget {
             style: TextStyle(
               color: isError
                   ? const Color(0xFFD13E3E)
+                  : isDark
+                  ? AppColors.darkText
                   : const Color(0xFF1F1F39),
               fontWeight: FontWeight.w600,
               fontSize: data.sy(12).clamp(10.0, 12.0),
@@ -751,7 +754,9 @@ class _SignInInputField extends StatelessWidget {
                 Text(
                   prefixText!,
                   style: TextStyle(
-                    color: const Color(0xFF646464),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF646464),
                     fontWeight: FontWeight.w500,
                     fontSize: data.sy(14).clamp(12.0, 14.0),
                     height: 24 / 14,
@@ -760,7 +765,9 @@ class _SignInInputField extends StatelessWidget {
                 SizedBox(width: data.sx(8)),
                 Icon(
                   Icons.keyboard_arrow_down,
-                  color: const Color(0xFF8C93A1),
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF8C93A1),
                   size: data.sy(16).clamp(12.0, 16.0),
                 ),
                 SizedBox(width: data.sx(8)),
@@ -779,7 +786,9 @@ class _SignInInputField extends StatelessWidget {
                 Icon(
                   prefixIcon,
                   size: data.sy(16).clamp(12.0, 16.0),
-                  color: const Color(0xFFA2A8B7),
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFFA2A8B7),
                 ),
               SizedBox(width: data.sx(10)),
               Expanded(
@@ -791,7 +800,9 @@ class _SignInInputField extends StatelessWidget {
                   obscuringCharacter: obscuringCharacter,
                   onChanged: onChanged,
                   style: TextStyle(
-                    color: const Color(0xFF646464),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF646464),
                     fontWeight: FontWeight.w400,
                     fontSize: data.sy(14).clamp(12.0, 14.0),
                     height: 24 / 14,
@@ -802,6 +813,8 @@ class _SignInInputField extends StatelessWidget {
                     hintStyle: TextStyle(
                       color: isError
                           ? const Color(0xFFD13E3E).withValues(alpha: 0.85)
+                          : isDark
+                          ? AppColors.darkMutedText
                           : const Color(0xFF646464),
                       fontWeight: FontWeight.w400,
                       fontSize: data.sy(14).clamp(12.0, 14.0),
@@ -824,7 +837,9 @@ class _SignInInputField extends StatelessWidget {
                   ),
                   icon: Icon(
                     suffixIcon,
-                    color: const Color(0xFFA2A8B7),
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFFA2A8B7),
                     size: data.sy(22).clamp(18.0, 22.0),
                   ),
                 ),

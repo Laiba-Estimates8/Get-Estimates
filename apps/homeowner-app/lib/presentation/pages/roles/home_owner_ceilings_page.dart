@@ -265,14 +265,16 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final routeBackdrop = HomeOwnerMintSheetColors.mintBackgroundOf(context);
     return ResponsivePage(
       designWidth: HomeOwnerCeilingsPage._designWidth,
       designHeight: HomeOwnerCeilingsPage._designHeight,
-      backgroundColor: HomeOwnerMintSheetColors.mintBackground,
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: routeBackdrop,
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         return HomeOwnerStackedRouteWithBottomChrome(
-          backdrop: HomeOwnerMintSheetColors.mintBackground,
+          backdrop: routeBackdrop,
           main: HomeOwnerMintSheetBody(
             data: data,
             sheetBottomPadding: 20,
@@ -352,6 +354,7 @@ class _CeilingRoomCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final url = item.imageUrl;
     return InkWell(
       onTap: onTap,
@@ -363,11 +366,15 @@ class _CeilingRoomCard extends StatelessWidget {
           vertical: data.sy(18),
         ),
         decoration: BoxDecoration(
-          color: selected ? null : Colors.white,
+          color: selected
+              ? null
+              : (isDark
+                    ? AppColors.darkSurface
+                    : HomeOwnerMintSheetColors.sheetCard),
           gradient: selected ? AppColors.primaryGrGradient : null,
           borderRadius: BorderRadius.circular(data.sr(8)),
           border: Border.all(
-            color: HomeOwnerMintSheetColors.innerCardBorder,
+            color: HomeOwnerMintSheetColors.innerCardBorderOf(context),
             width: 1,
           ),
           boxShadow: const [
@@ -407,7 +414,9 @@ class _CeilingRoomCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: data.sp(16).clamp(14.0, 16.0),
                   fontWeight: FontWeight.w600,
-                  color: selected ? Colors.white : const Color(0xFF334155),
+                  color: selected
+                      ? Colors.white
+                      : (isDark ? AppColors.darkText : AppColors.text),
                 ),
               ),
             ),

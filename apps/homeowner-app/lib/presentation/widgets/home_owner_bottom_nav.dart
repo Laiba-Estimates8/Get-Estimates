@@ -93,6 +93,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final navHeight = homeOwnerNavBarContentHeight(data.sy);
     final bottomInset = _resolveBottomInset(context);
     // Inset from screen sides + fully rounded (not edge-to-edge full width).
@@ -107,13 +108,15 @@ class HomeOwnerBottomNav extends StatelessWidget {
           padding: EdgeInsets.only(left: horizontal, right: horizontal),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: isDark ? AppColors.darkSurfaceElevated : Colors.white,
               borderRadius: BorderRadius.all(Radius.circular(barRadius)),
-              boxShadow: const [
+              boxShadow: [
                 BoxShadow(
-                  color: Color(0x140F172A),
+                  color: isDark
+                      ? const Color(0x33000000)
+                      : const Color(0x140F172A),
                   blurRadius: 16,
-                  offset: Offset(0, 4),
+                  offset: const Offset(0, 4),
                 ),
               ],
             ),
@@ -240,7 +243,8 @@ class _BottomNavItem extends StatelessWidget {
     final side = homeOwnerNavIconSide(data.sr);
     // Slightly smaller than body copy so the bar feels lighter (icons unchanged).
     final labelSize = data.sy(8).clamp(6.0, 9.0);
-    const inactive = Color(0xFF9A9A9A);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final inactive = isDark ? AppColors.darkMutedText : const Color(0xFF9A9A9A);
     return Semantics(
       button: true,
       label: label,

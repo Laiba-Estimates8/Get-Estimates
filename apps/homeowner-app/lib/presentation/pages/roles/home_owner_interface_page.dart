@@ -173,12 +173,15 @@ class HomeOwnerInterfacePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return RouteToFrameLogScope(
       label: 'HomeOwnerInterfacePage',
       child: ResponsivePage(
         designWidth: _designWidth,
         designHeight: _designHeight,
-        backgroundColor: const Color(0xFFF2F4F3),
+        backgroundColor: isDark
+            ? AppColors.darkBackground
+            : const Color(0xFFF2F4F3),
         statusBarForegroundColor: Colors.white,
         resizeToAvoidBottomInset: false,
         builder: (context, data) {
@@ -620,7 +623,9 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
             child: RepaintBoundary(
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? Colors.black
+                      : Colors.white,
                   borderRadius: BorderRadius.only(
                     bottomLeft: Radius.circular(trayBottomRadius),
                     bottomRight: Radius.circular(trayBottomRadius),
@@ -679,8 +684,12 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                                       'estimator_placeholder',
                                     ),
                                     height: estH,
-                                    child: const ColoredBox(
-                                      color: Colors.white,
+                                    child: ColoredBox(
+                                      color:
+                                          Theme.of(context).brightness ==
+                                              Brightness.dark
+                                          ? Colors.black
+                                          : Colors.white,
                                     ),
                                   ),
                           ),
@@ -729,7 +738,9 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: data.sp(18).clamp(14.0, 18.0),
-                        color: const Color(0xFF101010),
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? AppColors.darkText
+                            : const Color(0xFF101010),
                       ),
                     ),
                   ],
@@ -740,7 +751,9 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                   style: TextStyle(
                     fontWeight: FontWeight.w400,
                     fontSize: data.sp(12).clamp(11.0, 12.0),
-                    color: const Color(0xFF6B6B6B),
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF6B6B6B),
                   ),
                 ),
               ],
@@ -765,7 +778,9 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: data.sp(18).clamp(14.0, 18.0),
-                        color: const Color(0xFF101010),
+                        color: Theme.of(context).brightness == Brightness.dark
+                            ? AppColors.darkText
+                            : const Color(0xFF101010),
                       ),
                     ),
                   ],
@@ -803,7 +818,9 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
               style: TextStyle(
                 fontWeight: FontWeight.w600,
                 fontSize: data.sp(18).clamp(14.0, 18.0),
-                color: const Color(0xFF101010),
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkText
+                    : const Color(0xFF101010),
               ),
             ),
             const Spacer(),
@@ -812,7 +829,9 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
               style: TextStyle(
                 fontWeight: FontWeight.w400,
                 fontSize: data.sp(11).clamp(9.0, 11.0),
-                color: const Color(0xFF6B6B6B),
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFF6B6B6B),
               ),
             ),
           ],
@@ -835,7 +854,9 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                   style: TextStyle(
                     fontWeight: FontWeight.w400,
                     fontSize: data.sp(12).clamp(11.0, 12.0),
-                    color: const Color(0xFF6B6B6B),
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF6B6B6B),
                   ),
                 ),
               ],
@@ -1393,9 +1414,10 @@ class _HeaderWhiteCurtain extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? Colors.black : Colors.white,
         borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
       ),
     );
@@ -1469,8 +1491,9 @@ class _HeroStaticBackground extends StatelessWidget {
     final wPx = (data.width * dpr).round();
     final hPx = (heroHeight * dpr).round();
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ColoredBox(
-      color: const Color(0xFFF0F5F3),
+      color: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -1485,22 +1508,27 @@ class _HeroStaticBackground extends StatelessWidget {
               gaplessPlayback: true,
             ),
           ),
-          // Light scrim so white hero copy stays readable on varied photos.
+          // Stronger scrim in dark mode so the hero reads as part of the dark theme.
           Positioned(
             top: data.sy(-8),
             left: 0,
             child: Container(
               width: data.width,
               height: data.sy(445),
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  stops: [0.1105, 1],
-                  colors: [
-                    Color.fromRGBO(0, 0, 0, 0.28),
-                    Color.fromRGBO(0, 0, 0, 0),
-                  ],
+                  stops: const [0.1105, 1],
+                  colors: isDark
+                      ? const [
+                          Color.fromRGBO(0, 0, 0, 0.55),
+                          Color.fromRGBO(0, 0, 0, 0.14),
+                        ]
+                      : const [
+                          Color.fromRGBO(0, 0, 0, 0.28),
+                          Color.fromRGBO(0, 0, 0, 0),
+                        ],
                 ),
               ),
             ),
@@ -1775,26 +1803,37 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final h = data.sr(38).clamp(34.0, 42.0);
     final r = data.sr(19).clamp(14.0, 22.0);
     final shadowColor = _applyScrollAlpha(
       const Color.fromRGBO(0, 0, 0, 0.35),
       alpha,
     );
-    final iconColor = _applyScrollAlpha(const Color(0xFF5C5C5C), alpha);
+    final iconColor = _applyScrollAlpha(
+      isDark ? AppColors.darkText : const Color(0xFF5C5C5C),
+      alpha,
+    );
     final hintStyle = TextStyle(
-      color: _applyScrollAlpha(const Color(0xFF7A7A7A), alpha),
+      color: _applyScrollAlpha(
+        isDark ? AppColors.darkMutedText : const Color(0xFF7A7A7A),
+        alpha,
+      ),
       fontSize: data.sp(13).clamp(12.0, 14.0),
       fontWeight: FontWeight.w500,
     );
     final hPad = data.sx(10).clamp(8.0, 14.0);
     final iconSz = data.sr(20).clamp(18.0, 22.0);
     final fillColor = _applyScrollAlpha(
-      const Color.fromRGBO(255, 255, 255, 0.94),
+      isDark
+          ? Colors.black
+          : const Color.fromRGBO(255, 255, 255, 0.94),
       alpha,
     );
     final strokeColor = _applyScrollAlpha(
-      Colors.white.withValues(alpha: 0.65),
+      isDark
+          ? Colors.transparent
+          : Colors.white.withValues(alpha: 0.65),
       alpha,
     );
     return TapRegion(
@@ -1809,7 +1848,7 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
         link: _layerLink,
         child: Material(
           color: fillColor,
-          elevation: 4,
+          elevation: isDark ? 0 : 4,
           shadowColor: shadowColor,
           surfaceTintColor: Colors.transparent,
           shape: RoundedRectangleBorder(
@@ -1832,14 +1871,21 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
                       textInputAction: TextInputAction.search,
                       style: TextStyle(
                         color: _applyScrollAlpha(
-                          const Color(0xFF2E2D2D),
+                          isDark ? AppColors.darkText : const Color(0xFF2E2D2D),
                           alpha,
                         ),
                         fontSize: data.sp(13).clamp(12.0, 14.0),
                         fontWeight: FontWeight.w500,
                       ),
                       decoration: InputDecoration(
+                        filled: false,
+                        fillColor: Colors.transparent,
                         border: InputBorder.none,
+                        enabledBorder: InputBorder.none,
+                        focusedBorder: InputBorder.none,
+                        disabledBorder: InputBorder.none,
+                        errorBorder: InputBorder.none,
+                        focusedErrorBorder: InputBorder.none,
                         isDense: true,
                         contentPadding: EdgeInsets.zero,
                         hintText: 'Search',
@@ -2028,7 +2074,9 @@ class _HomeSearchDropdown extends StatelessWidget {
             child: TapRegion(
               groupId: searchTapRegionGroup,
               child: Material(
-                color: Colors.white,
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkSurface
+                    : Colors.white,
                 elevation: 16,
                 borderRadius: BorderRadius.circular(20),
                 clipBehavior: Clip.antiAlias,
@@ -3013,7 +3061,9 @@ class _TabChip extends StatelessWidget {
                 applyHeightToLastDescent: false,
               ),
               style: TextStyle(
-                color: const Color(0xFF202020),
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkText
+                    : const Color(0xFF202020),
                 fontSize: fontSize,
                 fontWeight: FontWeight.w400,
                 height: 1.06,
@@ -3034,9 +3084,15 @@ class _TabChip extends StatelessWidget {
             width: dim,
             height: dim,
             decoration: BoxDecoration(
-              color: const Color(0xFFF0F5F3),
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? AppColors.darkSurface
+                  : const Color(0xFFF0F5F3),
               borderRadius: BorderRadius.circular(radius),
-              border: Border.all(color: const Color(0xFFE0E3E1)),
+              border: Border.all(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkBorder
+                    : const Color(0xFFE0E3E1),
+              ),
               // Small blur: large shadows repaint expensively with the sliver.
               boxShadow: const [
                 BoxShadow(
@@ -3519,6 +3575,7 @@ class _EstimateListTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final tile = EstimateTileData.fromSnapshot(document, () {
       if (!context.mounted) return;
       final d = document.data();
@@ -3530,9 +3587,11 @@ class _EstimateListTile extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(data.sr(13)),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(data.sr(14)),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : const Color(0xFFE5E7EB),
+        ),
       ),
       child: Row(
         children: [
@@ -3540,7 +3599,7 @@ class _EstimateListTile extends StatelessWidget {
             width: data.sr(48),
             height: data.sr(48),
             decoration: BoxDecoration(
-              color: const Color(0xFFF0F5F3),
+              color: AppColors.background,
               borderRadius: BorderRadius.circular(data.sr(10)),
             ),
             child: Icon(
@@ -3561,7 +3620,7 @@ class _EstimateListTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: const Color(0xFF4A5565),
+                    color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
                     fontSize: data.sp(14).clamp(12.0, 14.0),
                     fontWeight: FontWeight.w600,
                   ),
@@ -3570,7 +3629,7 @@ class _EstimateListTile extends StatelessWidget {
                 Text(
                   tile.dateLabel,
                   style: TextStyle(
-                    color: const Color(0xFF6A7282),
+                    color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
                     fontSize: data.sp(10).clamp(9.0, 10.0),
                     fontWeight: FontWeight.w400,
                   ),
@@ -3650,18 +3709,13 @@ class _HeaderIcons extends StatelessWidget {
                   gradient: hasUnread ? AppColors.primaryGrGradient : null,
                   color: hasUnread
                       ? null
-                      : _applyScrollAlpha(Colors.white, alpha),
+                      : _applyScrollAlpha(
+                          Theme.of(context).brightness == Brightness.dark
+                              ? AppColors.darkSurface
+                              : Colors.white,
+                          alpha,
+                        ),
                   shape: BoxShape.circle,
-                  boxShadow: [
-                    BoxShadow(
-                      color: _applyScrollAlpha(
-                        const Color.fromRGBO(0, 0, 0, 0.4),
-                        alpha,
-                      ),
-                      blurRadius: 10,
-                      offset: Offset(0, 5),
-                    ),
-                  ],
                 ),
                 child: Stack(
                   clipBehavior: Clip.none,
@@ -3670,20 +3724,13 @@ class _HeaderIcons extends StatelessWidget {
                       Icons.chat_bubble_rounded,
                       color: hasUnread
                           ? _applyScrollAlpha(Colors.white, alpha)
-                          : _applyScrollAlpha(const Color(0xFF2E2D2D), alpha),
+                          : _applyScrollAlpha(
+                              Theme.of(context).brightness == Brightness.dark
+                                  ? AppColors.darkText
+                                  : const Color(0xFF2E2D2D),
+                              alpha,
+                            ),
                       size: data.sr(20).clamp(18.0, 22.0),
-                      shadows: hasUnread
-                          ? null
-                          : [
-                              Shadow(
-                                color: _applyScrollAlpha(
-                                  const Color.fromRGBO(0, 0, 0, 0.4),
-                                  alpha,
-                                ),
-                                blurRadius: 4,
-                                offset: Offset(0, 2),
-                              ),
-                            ],
                     ),
                     if (hasUnread)
                       Positioned(
@@ -3696,7 +3743,12 @@ class _HeaderIcons extends StatelessWidget {
                             color: _applyScrollAlpha(Colors.red, alpha),
                             shape: BoxShape.circle,
                             border: Border.all(
-                              color: _applyScrollAlpha(Colors.white, alpha),
+                              color: _applyScrollAlpha(
+                                Theme.of(context).brightness == Brightness.dark
+                                    ? AppColors.darkSurface
+                                    : Colors.white,
+                                alpha,
+                              ),
                               width: 1.5,
                             ),
                           ),
@@ -3716,18 +3768,13 @@ class _HeaderIcons extends StatelessWidget {
           child: Container(
             padding: EdgeInsets.all(data.sr(6)),
             decoration: BoxDecoration(
-              color: _applyScrollAlpha(Colors.white, alpha),
+              color: _applyScrollAlpha(
+                Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkSurface
+                    : Colors.white,
+                alpha,
+              ),
               shape: BoxShape.circle,
-              boxShadow: [
-                BoxShadow(
-                  color: _applyScrollAlpha(
-                    const Color.fromRGBO(0, 0, 0, 0.4),
-                    alpha,
-                  ),
-                  blurRadius: 10,
-                  offset: Offset(0, 5),
-                ),
-              ],
             ),
             child: Stack(
               clipBehavior: Clip.none,
@@ -3735,19 +3782,14 @@ class _HeaderIcons extends StatelessWidget {
                 Icon(
                   Icons.notifications,
                   color: hasUnreadNotifications
-                      ? _applyScrollAlpha(const Color(0xFF4B8F6F), alpha)
-                      : _applyScrollAlpha(const Color(0xFF2E2D2D), alpha),
+                      ? _applyScrollAlpha(Colors.white, alpha)
+                      : _applyScrollAlpha(
+                          Theme.of(context).brightness == Brightness.dark
+                              ? AppColors.darkText
+                              : const Color(0xFF2E2D2D),
+                          alpha,
+                        ),
                   size: data.sr(20).clamp(18.0, 22.0),
-                  shadows: [
-                    Shadow(
-                      color: _applyScrollAlpha(
-                        const Color.fromRGBO(0, 0, 0, 0.4),
-                        alpha,
-                      ),
-                      blurRadius: 4,
-                      offset: Offset(0, 2),
-                    ),
-                  ],
                 ),
                 if (hasUnreadNotifications)
                   Positioned(
@@ -3760,7 +3802,12 @@ class _HeaderIcons extends StatelessWidget {
                         color: _applyScrollAlpha(Colors.red, alpha),
                         shape: BoxShape.circle,
                         border: Border.all(
-                          color: _applyScrollAlpha(Colors.white, alpha),
+                          color: _applyScrollAlpha(
+                            Theme.of(context).brightness == Brightness.dark
+                                ? AppColors.darkSurface
+                                : Colors.white,
+                            alpha,
+                          ),
                           width: 1.5,
                         ),
                       ),

@@ -33,8 +33,9 @@ class ChatHeader extends StatelessWidget {
     return Container(
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border:
-            const Border(bottom: BorderSide(color: AppColors.border, width: 1)),
+        border: const Border(
+          bottom: BorderSide(color: AppColors.border, width: 1),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.04),
@@ -56,8 +57,11 @@ class ChatHeader extends StatelessWidget {
                   color: AppColors.background,
                   borderRadius: BorderRadius.circular(10),
                 ),
-                child: const Icon(Icons.arrow_back_ios_new_rounded,
-                    size: 16, color: AppColors.textSecondary),
+                child: const Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  size: 16,
+                  color: AppColors.textSecondary,
+                ),
               ),
             ),
             const SizedBox(width: 10),
@@ -87,19 +91,16 @@ class ChatHeader extends StatelessWidget {
               children: [
                 Text(name, style: AppText.h3, overflow: TextOverflow.ellipsis),
                 if (employeeId.isNotEmpty)
-                  Text(employeeId,
-                      style: AppText.label
-                          .copyWith(color: AppColors.textSecondary)),
+                  Text(
+                    employeeId,
+                    style: AppText.label.copyWith(
+                      color: AppColors.textSecondary,
+                    ),
+                  ),
               ],
             ),
           ),
-          if (trailing != null)
-            ...trailing!
-          else ...[
-            ChatHeaderIcon(icon: Icons.bookmark_border_rounded),
-            const SizedBox(width: 4),
-            ChatHeaderIcon(icon: Icons.more_horiz_rounded),
-          ],
+          ...?trailing,
         ],
       ),
     );
@@ -150,8 +151,9 @@ class ChatInputBar extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 14),
       decoration: BoxDecoration(
         color: AppColors.surface,
-        border:
-            const Border(top: BorderSide(color: AppColors.border, width: 1)),
+        border: const Border(
+          top: BorderSide(color: AppColors.border, width: 1),
+        ),
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.03),
@@ -195,8 +197,10 @@ class ChatInputBar extends StatelessWidget {
                   hintText: 'Write anything here…',
                   hintStyle: AppText.body.copyWith(color: AppColors.textHint),
                   border: InputBorder.none,
-                  contentPadding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                  contentPadding: const EdgeInsets.symmetric(
+                    horizontal: 16,
+                    vertical: 10,
+                  ),
                 ),
                 onSubmitted: (_) => onSend(),
               ),
@@ -221,11 +225,16 @@ class ChatInputBar extends StatelessWidget {
                         width: 18,
                         height: 18,
                         child: CircularProgressIndicator(
-                            strokeWidth: 2, color: Colors.white),
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
                       ),
                     )
-                  : const Icon(Icons.send_rounded,
-                      size: 18, color: Colors.white),
+                  : const Icon(
+                      Icons.send_rounded,
+                      size: 18,
+                      color: Colors.white,
+                    ),
             ),
           ),
         ],
@@ -261,22 +270,26 @@ class MessageBubble extends StatelessWidget {
     Widget peerAvatar() {
       if (peerId != null) {
         return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          future:
-              FirebaseFirestore.instance.collection('users').doc(peerId!).get(),
+          future: FirebaseFirestore.instance
+              .collection('users')
+              .doc(peerId!)
+              .get(),
           builder: (context, snap) {
             final user = snap.data?.data();
             final name = resolveName(user, peerId!);
             final role = (user?['role'] ?? '').toString();
             final color = peerAvatarColor ?? roleColor(role);
             return _AvatarCircle(
-                label: name.isNotEmpty ? name[0].toUpperCase() : '?',
-                color: color);
+              label: name.isNotEmpty ? name[0].toUpperCase() : '?',
+              color: color,
+            );
           },
         );
       }
       return _AvatarCircle(
-          icon: peerAvatarIcon ?? Icons.person,
-          color: peerAvatarColor ?? AppColors.textSecondary);
+        icon: peerAvatarIcon ?? Icons.person,
+        color: peerAvatarColor ?? AppColors.textSecondary,
+      );
     }
 
     if (mine) {
@@ -287,7 +300,11 @@ class MessageBubble extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.end,
           children: [
             BubbleContent(
-                message: message, mine: true, timeLabel: timeLabel, maxW: maxW),
+              message: message,
+              mine: true,
+              timeLabel: timeLabel,
+              maxW: maxW,
+            ),
             const SizedBox(width: 8),
             _AvatarCircle(icon: Icons.person, color: AppColors.primary),
           ],
@@ -303,7 +320,11 @@ class MessageBubble extends StatelessWidget {
           peerAvatar(),
           const SizedBox(width: 8),
           BubbleContent(
-              message: message, mine: false, timeLabel: timeLabel, maxW: maxW),
+            message: message,
+            mine: false,
+            timeLabel: timeLabel,
+            maxW: maxW,
+          ),
         ],
       ),
     );
@@ -327,9 +348,14 @@ class _AvatarCircle extends StatelessWidget {
       ),
       child: Center(
         child: label != null
-            ? Text(label!,
+            ? Text(
+                label!,
                 style: TextStyle(
-                    fontSize: 12, fontWeight: FontWeight.w700, color: color))
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: color,
+                ),
+              )
             : Icon(icon!, size: 14, color: color),
       ),
     );
@@ -383,8 +409,9 @@ class BubbleContent extends StatelessWidget {
               : Border.all(color: AppColors.border.withValues(alpha: 0.6)),
         ),
         child: Column(
-          crossAxisAlignment:
-              mine ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+          crossAxisAlignment: mine
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
           children: [
             if (message.messageType == 'text')
               Text(message.text ?? '', style: AppText.body.copyWith(color: fg))
@@ -474,9 +501,10 @@ class DateSeparator extends StatelessWidget {
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(color: AppColors.border),
               ),
-              child: Text(label,
-                  style:
-                      AppText.label.copyWith(color: AppColors.textSecondary)),
+              child: Text(
+                label,
+                style: AppText.label.copyWith(color: AppColors.textSecondary),
+              ),
             ),
           ),
           const Expanded(child: Divider(thickness: 1)),
@@ -552,9 +580,10 @@ class ThreadTile extends StatelessWidget {
                         shape: BoxShape.circle,
                         boxShadow: [
                           BoxShadow(
-                              color: Colors.white,
-                              blurRadius: 2,
-                              spreadRadius: 1)
+                            color: Colors.white,
+                            blurRadius: 2,
+                            spreadRadius: 1,
+                          ),
                         ],
                       ),
                     ),
@@ -572,8 +601,9 @@ class ThreadTile extends StatelessWidget {
                         child: Text(
                           name,
                           style: AppText.body.copyWith(
-                            fontWeight:
-                                unread > 0 ? FontWeight.w700 : FontWeight.w600,
+                            fontWeight: unread > 0
+                                ? FontWeight.w700
+                                : FontWeight.w600,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -585,8 +615,9 @@ class ThreadTile extends StatelessWidget {
                           color: unread > 0
                               ? AppColors.primary
                               : AppColors.textHint,
-                          fontWeight:
-                              unread > 0 ? FontWeight.w700 : FontWeight.w400,
+                          fontWeight: unread > 0
+                              ? FontWeight.w700
+                              : FontWeight.w400,
                         ),
                       ),
                     ],
@@ -601,8 +632,9 @@ class ThreadTile extends StatelessWidget {
                             color: unread > 0
                                 ? AppColors.textPrimary
                                 : AppColors.textSecondary,
-                            fontWeight:
-                                unread > 0 ? FontWeight.w500 : FontWeight.w400,
+                            fontWeight: unread > 0
+                                ? FontWeight.w500
+                                : FontWeight.w400,
                           ),
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
@@ -613,16 +645,21 @@ class ThreadTile extends StatelessWidget {
                       else if (unread > 0)
                         Container(
                           padding: const EdgeInsets.symmetric(
-                              horizontal: 6, vertical: 2),
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
                           decoration: BoxDecoration(
                             color: AppColors.primary,
                             borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Text('$unread',
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 10,
-                                  fontWeight: FontWeight.w700)),
+                          child: Text(
+                            '$unread',
+                            style: const TextStyle(
+                              color: Colors.white,
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
                         ),
                     ],
                   ),
@@ -677,8 +714,9 @@ class _ChatVideoPlayerState extends State<ChatVideoPlayer> {
     }
     if (!_ready) {
       return const SizedBox(
-          height: 160,
-          child: Center(child: CircularProgressIndicator(strokeWidth: 2)));
+        height: 160,
+        child: Center(child: CircularProgressIndicator(strokeWidth: 2)),
+      );
     }
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -783,6 +821,8 @@ Color roleColor(String role) {
       return const Color(0xFFB45309);
     case 'financeaccounts':
       return const Color(0xFF6D28D9);
+    case 'technologydevelopment':
+      return const Color(0xFF475569);
     default:
       return AppColors.primary;
   }

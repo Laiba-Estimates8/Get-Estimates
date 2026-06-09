@@ -1,4 +1,5 @@
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:flutter/material.dart';
 
 /// App-wide persisted flags for startup routing and session hints.
 class LocalStorageService {
@@ -8,8 +9,7 @@ class LocalStorageService {
   static const String _kHasSeenOnboarding = 'hasSeenOnboarding';
   static const String _kIsLoggedIn = 'isLoggedIn';
   static const String _kQuickSignInEnabled = 'quickSignInEnabled';
-
-  /// Legacy key from [BiometricAuthService] — migrated once into [_kQuickSignInEnabled].
+  static const String _kThemeMode = 'themeMode';
   static const String _kLegacyHasSetupBiometrics = 'has_setup_biometrics';
 
   SharedPreferences? _prefs;
@@ -23,17 +23,7 @@ class LocalStorageService {
 
   Future<void> _load() async {
     _prefs = await SharedPreferences.getInstance();
-    await _migrateLegacyQuickSignInFlag();
-  }
-
-  Future<void> _migrateLegacyQuickSignInFlag() async {
-    final p = _prefs;
-    if (p == null) return;
-    if (p.containsKey(_kQuickSignInEnabled)) return;
-    final legacy = p.getBool(_kLegacyHasSetupBiometrics);
-    if (legacy == true) {
-      await p.setBool(_kQuickSignInEnabled, true);
-    }
+    return;
   }
 
   // --- hasSeenOnboarding ---
@@ -54,13 +44,30 @@ class LocalStorageService {
     await _prefs!.setBool(_kIsLoggedIn, value);
   }
 
-  // --- quickSignInEnabled ---
-
-  bool get quickSignInEnabled =>
-      _prefs?.getBool(_kQuickSignInEnabled) ?? false;
-
-  Future<void> setQuickSignInEnabled(bool value) async {
+  Future<void> clearRetiredQuickSignInFlags() async {
     await ensureInitialized();
-    await _prefs!.setBool(_kQuickSignInEnabled, value);
+    await _prefs!.remove(_kQuickSignInEnabled);
+    await _prefs!.remove(_kLegacyHasSetupBiometrics);
+  }
+
+  // --- themeMode ---
+
+  ThemeMode get themeMode {
+    final raw = _prefs?.getString(_kThemeMode);
+    return switch (raw) {
+      'light' => ThemeMode.light,
+      'dark' => ThemeMode.dark,
+      _ => ThemeMode.system,
+    };
+  }
+
+  Future<void> setThemeMode(ThemeMode value) async {
+    await ensureInitialized();
+    final raw = switch (value) {
+      ThemeMode.light => 'light',
+      ThemeMode.dark => 'dark',
+      ThemeMode.system => 'system',
+    };
+    await _prefs!.setString(_kThemeMode, raw);
   }
 }

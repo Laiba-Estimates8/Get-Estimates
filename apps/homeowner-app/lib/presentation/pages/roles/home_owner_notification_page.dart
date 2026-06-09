@@ -121,19 +121,6 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
       );
     }
 
-    if (t.contains('quick sign') ||
-        t.contains('quick sign-in') ||
-        t.contains('safe sign') ||
-        t.contains('safe sign-in')) {
-      return (
-        bubble: const Color(0xFFE8F5E9),
-        icon: const Color(0xFF2E7D32),
-        iconData: Icons.fingerprint_rounded,
-        svgAsset: null,
-        flipSvg: false,
-      );
-    }
-
     if (type == 'success' || t.contains('completed') || t.contains('success')) {
       return (
         bubble: const Color(0xFFDCFCE7),
@@ -163,6 +150,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
@@ -170,14 +158,16 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
       // shell routes) so the gesture strip under [HomeOwnerBottomNav] is not
       // the theme / window default grey.
       backgroundColor: Colors.transparent,
-      statusBarBackgroundColor: AppColors.background,
-      statusBarForegroundColor: Colors.black,
+      statusBarBackgroundColor: isDark
+          ? AppColors.darkBackground
+          : AppColors.background,
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
         // Match [HomeOwnerStackedRouteWithBottomChrome]: [ColoredBox] behind
         // the whole stack + [Material] on nav, like [HomeOwnerMainShell].
         return HomeOwnerFullBleedRouteBody(
-          backdrop: AppColors.background,
+          backdrop: isDark ? AppColors.darkBackground : AppColors.background,
           child: Stack(
             fit: StackFit.expand,
             clipBehavior: Clip.none,
@@ -408,6 +398,8 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
     List<QueryDocumentSnapshot> docs,
     String userId,
   ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final mutedText = isDark ? AppColors.darkMutedText : const Color(0xFF6B7280);
     final scrollNavPad = HomeOwnerStackedNavLayout.scrollBottomOnly(
       context,
       data,
@@ -429,14 +421,14 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
               Icon(
                 Icons.wifi_off_rounded,
                 size: data.sr(48).clamp(40.0, 52.0),
-                color: const Color(0xFFD1D5DB),
+                color: isDark ? AppColors.darkBorder : const Color(0xFFD1D5DB),
               ),
               SizedBox(height: data.sy(16)),
               Text(
                 'Could not load notifications',
                 style: TextStyle(
                   fontSize: data.sp(15).clamp(13.0, 15.0),
-                  color: const Color(0xFF6B7280),
+                  color: mutedText,
                   fontWeight: FontWeight.w500,
                 ),
               ),
@@ -445,7 +437,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                 'Check your connection and try again',
                 style: TextStyle(
                   fontSize: data.sp(13).clamp(11.0, 13.0),
-                  color: const Color(0xFF9CA3AF),
+                  color: isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF),
                 ),
               ),
             ],
@@ -464,14 +456,14 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
               Icon(
                 Icons.notifications_none_rounded,
                 size: data.sr(52).clamp(44.0, 56.0),
-                color: const Color(0xFFD1D5DB),
+                color: isDark ? AppColors.darkBorder : const Color(0xFFD1D5DB),
               ),
               SizedBox(height: data.sy(14)),
               Text(
                 'No notifications yet',
                 style: TextStyle(
                   fontSize: data.sp(16).clamp(14.0, 16.0),
-                  color: const Color(0xFF6B7280),
+                  color: mutedText,
                   fontWeight: FontWeight.w500,
               ),
             ),
@@ -626,11 +618,14 @@ class _NotificationSkeletonTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final r = BorderRadius.circular(data.sr(20));
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       height: data.sy(100).clamp(92.0, 108.0),
       padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.75),
+        color: (isDark ? AppColors.darkSurface : Colors.white).withValues(
+          alpha: isDark ? 0.92 : 0.75,
+        ),
         borderRadius: r,
       ),
       child: Row(
@@ -638,8 +633,10 @@ class _NotificationSkeletonTile extends StatelessWidget {
           Container(
             width: data.sr(72).clamp(62.0, 72.0),
             height: data.sr(72).clamp(62.0, 72.0),
-            decoration: const BoxDecoration(
-              color: Color(0xFFE2E8E4),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? AppColors.darkSurfaceElevated
+                  : const Color(0xFFE2E8E4),
               shape: BoxShape.circle,
             ),
           ),
@@ -653,7 +650,9 @@ class _NotificationSkeletonTile extends StatelessWidget {
                   height: data.sy(13).clamp(10.0, 14.0),
                   width: data.sx(180).clamp(120.0, 220.0),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFDCE3DF),
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : const Color(0xFFDCE3DF),
                     borderRadius: BorderRadius.circular(data.sr(4)),
                   ),
                 ),
@@ -663,7 +662,9 @@ class _NotificationSkeletonTile extends StatelessWidget {
                   width: double.infinity,
                   margin: EdgeInsets.only(right: data.sx(36)),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFE8EEEB),
+                    color: isDark
+                        ? AppColors.darkSurfaceElevated
+                        : const Color(0xFFE8EEEB),
                     borderRadius: BorderRadius.circular(data.sr(4)),
                   ),
                 ),
@@ -709,6 +710,7 @@ class _NotificationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(data.sr(20)),
@@ -717,8 +719,10 @@ class _NotificationCard extends StatelessWidget {
       padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
       decoration: BoxDecoration(
           color: isRead
-              ? const Color.fromRGBO(255, 255, 255, 0.7)
-              : Colors.white,
+              ? (isDark
+                    ? AppColors.darkSurface
+                    : const Color.fromRGBO(255, 255, 255, 0.7))
+              : (isDark ? AppColors.darkSurfaceElevated : Colors.white),
         borderRadius: BorderRadius.circular(data.sr(20)),
           boxShadow: isRead
               ? []
@@ -784,7 +788,7 @@ class _NotificationCard extends StatelessWidget {
                   style: TextStyle(
                       fontWeight: isRead ? FontWeight.w500 : FontWeight.w700,
                     fontSize: data.sp(14).clamp(12.0, 14.0),
-                    color: const Color(0xFF1F1F39),
+                    color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
                     height: 1.2,
                   ),
                 ),
@@ -797,7 +801,9 @@ class _NotificationCard extends StatelessWidget {
                       style: TextStyle(
                         fontWeight: FontWeight.w400,
                         fontSize: data.sp(12).clamp(10.0, 12.0),
-                        color: const Color(0xFF6B7280),
+                        color: isDark
+                            ? AppColors.darkMutedText
+                            : const Color(0xFF6B7280),
                       ),
                     ),
                   ],
@@ -807,7 +813,9 @@ class _NotificationCard extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.w400,
                     fontSize: data.sp(12).clamp(10.0, 12.0),
-                    color: const Color(0xFFA9A9A9),
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFFA9A9A9),
                   ),
                 ),
               ],

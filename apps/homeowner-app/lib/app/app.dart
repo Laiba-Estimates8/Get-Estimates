@@ -3,6 +3,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/l10n/app_locale_controller.dart';
 import 'package:app/core/l10n/app_localizations.dart';
 import 'package:app/core/theme/app_theme.dart';
+import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:flutter/foundation.dart'
     show defaultTargetPlatform, kIsWeb, TargetPlatform;
 import 'package:flutter/material.dart';
@@ -41,53 +42,52 @@ class MyApp extends StatelessWidget {
     return ValueListenableBuilder<Locale?>(
       valueListenable: AppLocaleController.instance.localeNotifier,
       builder: (context, selectedLocale, child) {
-        return MaterialApp(
-          navigatorKey: AppNavigator.key,
-          debugShowCheckedModeBanner: false,
-          locale: selectedLocale,
-          scrollBehavior: const _NoStretchScrollBehavior(),
-          onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
-          theme: AppTheme.lightTheme,
-          builder: (context, child) {
-            var widget = child ?? const SizedBox.shrink();
-            if (kIsWeb) {
-              return widget;
-            }
-            if (defaultTargetPlatform == TargetPlatform.iOS) {
-              // iOS: default MediaQuery.padding.top reserves space below the status bar
-              // but nothing paints there, which reads as a black/empty band. Removing
-              // top padding lets full-bleed heroes/gradients draw edge-to-edge; use
-              // MediaQuery.viewPaddingOf(context).top when positioning controls.
-              return MediaQuery.removePadding(
-                context: context,
-                removeTop: true,
-                child: widget,
-              );
-            }
-            if (defaultTargetPlatform == TargetPlatform.android) {
-              // Edge-to-edge: [MediaQuery.padding] bottom was insetting every [Scaffold]
-              // body, leaving a grey strip under the home indicator (unpainted window).
-              // [viewPadding] still reports the system gesture inset for SafeArea and
-              // for [HomeOwnerBottomNav] / [ResponsivePageData] math.
-              widget = MediaQuery.removePadding(
-                context: context,
-                removeBottom: true,
-                child: widget,
-              );
-            }
-            return widget;
+        return ValueListenableBuilder<ThemeMode>(
+          valueListenable: AppThemeController.instance.themeModeNotifier,
+          builder: (context, themeMode, child) {
+            return MaterialApp(
+              navigatorKey: AppNavigator.key,
+              debugShowCheckedModeBanner: false,
+              locale: selectedLocale,
+              themeMode: themeMode,
+              scrollBehavior: const _NoStretchScrollBehavior(),
+              onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+              theme: AppTheme.lightTheme,
+              darkTheme: AppTheme.darkTheme,
+              builder: (context, child) {
+                var widget = child ?? const SizedBox.shrink();
+                if (kIsWeb) {
+                  return widget;
+                }
+                if (defaultTargetPlatform == TargetPlatform.iOS) {
+                  return MediaQuery.removePadding(
+                    context: context,
+                    removeTop: true,
+                    child: widget,
+                  );
+                }
+                if (defaultTargetPlatform == TargetPlatform.android) {
+                  widget = MediaQuery.removePadding(
+                    context: context,
+                    removeBottom: true,
+                    child: widget,
+                  );
+                }
+                return widget;
+              },
+              localizationsDelegates: const [
+                AppLocalizationsDelegate(),
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              initialRoute: _kInitialRouteFromEnv.isNotEmpty
+                  ? _kInitialRouteFromEnv
+                  : AppRouter.splash,
+              onGenerateRoute: AppRouter.onGenerateRoute,
+            );
           },
-          localizationsDelegates: const [
-            AppLocalizationsDelegate(),
-            GlobalMaterialLocalizations.delegate,
-            GlobalWidgetsLocalizations.delegate,
-            GlobalCupertinoLocalizations.delegate,
-          ],
-          supportedLocales: AppLocalizations.supportedLocales,
-          initialRoute: _kInitialRouteFromEnv.isNotEmpty
-              ? _kInitialRouteFromEnv
-              : AppRouter.splash,
-          onGenerateRoute: AppRouter.onGenerateRoute,
         );
       },
     );

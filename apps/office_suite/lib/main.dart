@@ -19,6 +19,7 @@ import 'package:office_suite/screens/vetting_officer_dashboard.dart';
 import 'package:office_suite/screens/cx_dashboard.dart';
 import 'package:office_suite/screens/hr_dashboard.dart';
 import 'package:office_suite/screens/finance_dashboard.dart';
+import 'package:office_suite/screens/technology_development_dashboard.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/widgets/app_logo.dart';
 
@@ -147,6 +148,8 @@ class _AuthWrapperState extends State<AuthWrapper> {
         return 'hr';
       case 'FA':
         return 'financeaccounts';
+      case 'TD':
+        return 'technologydevelopment';
       default:
         return null;
     }
@@ -353,6 +356,8 @@ class _AuthWrapperState extends State<AuthWrapper> {
         return const HRDashboard();
       case 'financeaccounts':
         return const FinanceAccountsDashboard();
+      case 'technologydevelopment':
+        return const TechnologyDevelopmentDashboard();
       default:
         return const LoginScreen();
     }

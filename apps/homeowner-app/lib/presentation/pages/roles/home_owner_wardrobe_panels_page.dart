@@ -108,13 +108,14 @@ class _HomeOwnerWardrobePanelsPageState extends State<HomeOwnerWardrobePanelsPag
 
   @override
   Widget build(BuildContext context) {
+    final routeBackdrop = HomeOwnerMintSheetColors.mintBackgroundOf(context);
     return ResponsivePage(
       designWidth: HomeOwnerWardrobePanelsPage._designWidth,
       designHeight: HomeOwnerWardrobePanelsPage._designHeight,
-      backgroundColor: HomeOwnerMintSheetColors.mintBackground,
+      backgroundColor: routeBackdrop,
       builder: (context, data) {
         return HomeOwnerStackedRouteWithBottomChrome(
-          backdrop: HomeOwnerMintSheetColors.mintBackground,
+          backdrop: routeBackdrop,
           main: HomeOwnerMintSheetBody(
             data: data,
             sheetHorizontalPadding: 16,

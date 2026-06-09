@@ -45,6 +45,8 @@ class _PayslipScreenState extends State<PayslipScreen> {
         return 'hr';
       case 'financeaccounts':
         return 'finance';
+      case 'technologydevelopment':
+        return 'technologydevelopment';
       case 'admin':
       case 'operationsmanager':
       case 'superadmin':

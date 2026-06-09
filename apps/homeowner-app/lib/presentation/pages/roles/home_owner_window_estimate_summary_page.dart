@@ -159,8 +159,12 @@ class _HomeOwnerWindowEstimateSummaryPageState
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: Theme.of(context).brightness == Brightness.dark
+          ? AppColors.darkBackground
+          : const Color(0xFFF0F5F3),
+      statusBarForegroundColor: Theme.of(context).brightness == Brightness.dark
+          ? Colors.white
+          : Colors.black,
       builder: (context, data) {
         return Stack(
           children: [
@@ -216,7 +220,6 @@ class _HomeOwnerWindowEstimateSummaryPageState
     return HomeOwnerBackTitleHeaderRow(
       data: data,
       title: 'Window Estimate',
-      foregroundColor: const Color(0xFF090909),
       onBack: () => Navigator.of(context).pop(),
     );
   }
@@ -252,6 +255,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
     required int index,
     required bool selected,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final label = _windowNames[index].trim().isEmpty
         ? 'Window ${index + 1}'
         : _windowNames[index].trim();
@@ -268,12 +272,17 @@ class _HomeOwnerWindowEstimateSummaryPageState
             child: Container(
               decoration: BoxDecoration(
                 gradient: selected ? AppColors.primaryGrGradient : null,
-                color: selected ? null : Colors.white.withValues(alpha: 0.72),
+                color: selected
+                    ? null
+                    : (isDark ? AppColors.darkSurface : Colors.white).withValues(
+                        alpha: isDark ? 0.96 : 0.72,
+                      ),
                 borderRadius: BorderRadius.circular(r),
                 border: Border.all(
                   color: selected
                       ? Colors.transparent
-                      : Colors.white.withValues(alpha: 0.6),
+                      : (isDark ? AppColors.darkBorder : Colors.white)
+                            .withValues(alpha: isDark ? 1 : 0.6),
                 ),
                 boxShadow: const [
                   BoxShadow(
@@ -297,7 +306,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
                     style: TextStyle(
-                      color: selected ? Colors.white : const Color(0xFF4A5565),
+                      color: selected
+                          ? Colors.white
+                          : (isDark ? AppColors.darkText : const Color(0xFF4A5565)),
                       fontSize: data.sp(12).clamp(11.0, 12.0),
                       fontWeight: FontWeight.w500,
                     ),
@@ -349,6 +360,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
   }
 
   Widget _buildAddWindowTab(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       width: data.sx(95.33).clamp(92.0, 102.0),
       child: InkWell(
@@ -356,9 +368,13 @@ class _HomeOwnerWindowEstimateSummaryPageState
         borderRadius: BorderRadius.circular(data.sr(14)),
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.72),
+            color: (isDark ? AppColors.darkSurface : Colors.white).withValues(
+              alpha: isDark ? 0.96 : 0.72,
+            ),
             borderRadius: BorderRadius.circular(data.sr(14)),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
+            border: Border.all(
+              color: isDark ? AppColors.darkBorder : Colors.white.withValues(alpha: 0.6),
+            ),
             boxShadow: const [
               BoxShadow(
                 color: Color(0x12000000),
@@ -387,7 +403,7 @@ class _HomeOwnerWindowEstimateSummaryPageState
               Text(
                 'Window ${_windowNames.length + 1}',
                 style: TextStyle(
-                  color: const Color(0xFF4A5565),
+                  color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
                   fontSize: data.sp(12).clamp(11.0, 12.0),
                   fontWeight: FontWeight.w500,
                 ),

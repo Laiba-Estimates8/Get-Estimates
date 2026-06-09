@@ -6,6 +6,7 @@ import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/auth/phone_signup_profile_sync.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -190,6 +191,7 @@ class _LoginSignupPageFourPhoneNumberState
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final fullName = (SignUpFlow.instance.fullName?.trim().isNotEmpty ?? false)
         ? SignUpFlow.instance.fullName!.trim()
         : 'User';
@@ -198,8 +200,9 @@ class _LoginSignupPageFourPhoneNumberState
       designWidth: _designWidth,
       designHeight: _designHeight,
       statusBarForegroundColor: Colors.white,
-      decoration: const BoxDecoration(
-        image: DecorationImage(
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkBackground : null,
+        image: const DecorationImage(
           image: AssetImage('assets/images/ls_page_4_bg.png'),
           fit: BoxFit.cover,
         ),
@@ -240,6 +243,12 @@ class _LoginSignupPageFourPhoneNumberState
                   ),
                 ),
               ),
+              if (isDark)
+                const Positioned.fill(
+                  child: IgnorePointer(
+                    child: ColoredBox(color: Color(0x42000000)),
+                  ),
+                ),
               AnimatedPositioned(
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
@@ -254,9 +263,11 @@ class _LoginSignupPageFourPhoneNumberState
                     data.sy(10),
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: isDark ? AppColors.darkSurface : Colors.white,
                     borderRadius: BorderRadius.circular(data.sr(12)),
-                    boxShadow: const [
+                    boxShadow: isDark
+                        ? const []
+                        : const [
                       BoxShadow(
                         color: Color(0x66000000),
                         blurRadius: 35,
@@ -271,7 +282,9 @@ class _LoginSignupPageFourPhoneNumberState
                       Text(
                         'Hey $fullName 👋',
                         style: TextStyle(
-                          color: const Color(0xFF9EA1AB),
+                          color: isDark
+                              ? AppColors.darkMutedText
+                              : const Color(0xFF9EA1AB),
                           fontWeight: FontWeight.w400,
                           fontSize: data.sp(13).clamp(10.0, 13.0),
                         ),
@@ -280,7 +293,9 @@ class _LoginSignupPageFourPhoneNumberState
                       Text(
                         'Verification to access',
                         style: TextStyle(
-                          color: const Color(0xFF4A4A4A),
+                          color: isDark
+                              ? AppColors.darkText
+                              : const Color(0xFF4A4A4A),
                           fontWeight: FontWeight.w600,
                           fontSize: data.sp(22).clamp(16.0, 22.0),
                           height: 1.12,
@@ -290,7 +305,9 @@ class _LoginSignupPageFourPhoneNumberState
                       Text(
                         'Phone number',
                         style: TextStyle(
-                          color: const Color(0xFF303D57),
+                          color: isDark
+                              ? AppColors.darkText
+                              : const Color(0xFF303D57),
                           fontWeight: FontWeight.w600,
                           fontSize: data.sp(16).clamp(12.0, 16.0),
                         ),
@@ -299,7 +316,11 @@ class _LoginSignupPageFourPhoneNumberState
                       Container(
                         height: data.sy(42).clamp(38.0, 42.0),
                         decoration: BoxDecoration(
-                          border: Border.all(color: const Color(0xFFCDD2DB)),
+                          border: Border.all(
+                            color: isDark
+                                ? AppColors.darkBorder
+                                : const Color(0xFFCDD2DB),
+                          ),
                           borderRadius: BorderRadius.circular(data.sr(8)),
                         ),
                         child: Row(
@@ -309,7 +330,9 @@ class _LoginSignupPageFourPhoneNumberState
                               child: Text(
                                 '+92',
                                 style: TextStyle(
-                                  color: const Color(0xFF303D57),
+                                  color: isDark
+                                      ? AppColors.darkText
+                                      : const Color(0xFF303D57),
                                   fontWeight: FontWeight.w500,
                                   fontSize: data.sp(15).clamp(11.0, 15.0),
                                 ),
@@ -323,7 +346,9 @@ class _LoginSignupPageFourPhoneNumberState
                             Container(
                               width: 1,
                               height: data.sy(20),
-                              color: const Color(0xFFE4E7EC),
+                              color: isDark
+                                  ? AppColors.darkBorder
+                                  : const Color(0xFFE4E7EC),
                               margin: EdgeInsets.symmetric(
                                 horizontal: data.sx(8),
                               ),
@@ -339,7 +364,9 @@ class _LoginSignupPageFourPhoneNumberState
                                 ],
                                 onChanged: (_) => setState(() {}),
                                 style: TextStyle(
-                                  color: const Color(0xFF303D57),
+                                  color: isDark
+                                      ? AppColors.darkText
+                                      : const Color(0xFF303D57),
                                   fontWeight: FontWeight.w400,
                                   fontSize: data.sp(15).clamp(11.0, 15.0),
                                   height: 1.0,
@@ -349,7 +376,9 @@ class _LoginSignupPageFourPhoneNumberState
                                   isCollapsed: true,
                                   hintText: '000-0000-000',
                                   hintStyle: TextStyle(
-                                    color: const Color(0xFFC1C6D1),
+                                    color: isDark
+                                        ? AppColors.darkMutedText
+                                        : const Color(0xFFC1C6D1),
                                     fontWeight: FontWeight.w400,
                                     fontSize: data.sp(15).clamp(11.0, 15.0),
                                     height: 1.0,
@@ -391,7 +420,9 @@ class _LoginSignupPageFourPhoneNumberState
                           Text(
                             'Agree with Privacy Policy',
                             style: TextStyle(
-                              color: const Color(0xFFA9AFBB),
+                              color: isDark
+                                  ? AppColors.darkMutedText
+                                  : const Color(0xFFA9AFBB),
                               fontWeight: FontWeight.w400,
                               fontSize: data.sp(12).clamp(10.0, 12.0),
                             ),
@@ -409,6 +440,8 @@ class _LoginSignupPageFourPhoneNumberState
                               end: Alignment.centerRight,
                               colors: _canSend
                                   ? const [Color(0xFF4C8F70), Color(0xFF3A7057)]
+                                  : isDark
+                                  ? const [Color(0xFF575757), Color(0xFF494949)]
                                   : const [
                                       Color(0xFFB6C2BD),
                                       Color(0xFFA9B7B1),

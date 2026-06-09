@@ -54,7 +54,6 @@ dependencies:
   # 8.x hits Xcode "different definitions in different modules" with Objective-C GeneratedPluginRegistrant + Swift AppDelegate until Flutter tooling adjusts imports.
   sign_in_with_apple: ^8.1.0
   intl: ^0.20.2
-  local_auth: ^3.0.1
   flutter_secure_storage: ^10.2.0
   shared_preferences: ^2.5.5
   permission_handler: ^12.0.1

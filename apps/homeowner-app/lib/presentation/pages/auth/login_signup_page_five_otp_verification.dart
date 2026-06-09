@@ -6,6 +6,7 @@ import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/auth/phone_signup_profile_sync.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -313,6 +314,7 @@ class _LoginSignupPageFiveOtpVerificationState
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final maskedPhone = _phoneNumber.length > 5
         ? '${_phoneNumber.substring(0, _phoneNumber.length - 4)}****'
         : _phoneNumber;
@@ -322,8 +324,9 @@ class _LoginSignupPageFiveOtpVerificationState
       designHeight: _designHeight,
       resizeToAvoidBottomInset: false,
       statusBarForegroundColor: Colors.white,
-      decoration: const BoxDecoration(
-        image: DecorationImage(
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkBackground : null,
+        image: const DecorationImage(
           image: AssetImage('assets/images/ls_page_4_bg.png'),
           fit: BoxFit.cover,
         ),
@@ -350,6 +353,12 @@ class _LoginSignupPageFiveOtpVerificationState
               child: SizedBox.expand(
                 child: Stack(
                   children: [
+                    if (isDark)
+                      const Positioned.fill(
+                        child: IgnorePointer(
+                          child: ColoredBox(color: Color(0x42000000)),
+                        ),
+                      ),
                     Padding(
                       padding: EdgeInsets.fromLTRB(
                         data.sx(16),
@@ -439,9 +448,12 @@ class _LoginSignupPageFiveOtpVerificationState
                                         height: otpBoxSize,
                                         child: Container(
                                           decoration: BoxDecoration(
-                                            color: Colors.white.withValues(
-                                              alpha: 0.1,
-                                            ),
+                                            color: isDark
+                                                ? AppColors.darkSurface
+                                                    .withValues(alpha: 0.75)
+                                                : Colors.white.withValues(
+                                                    alpha: 0.1,
+                                                  ),
                                             borderRadius: BorderRadius.circular(
                                               data.sr(8),
                                             ),
@@ -449,8 +461,16 @@ class _LoginSignupPageFiveOtpVerificationState
                                               color: hasError
                                                   ? const Color(0xFFFF6B6B)
                                                   : filled
-                                                  ? const Color(0xFFCFD6D2)
-                                                  : const Color(0xFFE5E8EC),
+                                                  ? (isDark
+                                                        ? AppColors.darkText
+                                                        : const Color(
+                                                            0xFFCFD6D2,
+                                                          ))
+                                                  : (isDark
+                                                        ? AppColors.darkBorder
+                                                        : const Color(
+                                                            0xFFE5E8EC,
+                                                          )),
                                               width: hasError ? 1.5 : 1.0,
                                             ),
                                           ),
@@ -459,9 +479,11 @@ class _LoginSignupPageFiveOtpVerificationState
                                               ? Text(
                                                   char,
                                                   style: TextStyle(
-                                                    color: const Color(
-                                                      0xFF3D444F,
-                                                    ),
+                                                    color: isDark
+                                                        ? AppColors.darkText
+                                                        : const Color(
+                                                            0xFF3D444F,
+                                                          ),
                                                     fontWeight: FontWeight.w600,
                                                     fontSize: data
                                                         .sp(20)
@@ -483,33 +505,40 @@ class _LoginSignupPageFiveOtpVerificationState
                                       );
                                     }),
                                   ),
-                                  Positioned.fill(
-                                    child: TextField(
-                                      controller: _otpController,
-                                      focusNode: _otpFocusNode,
-                                      keyboardType: TextInputType.number,
-                                      textInputAction: TextInputAction.done,
-                                      autofillHints: const [
-                                        AutofillHints.oneTimeCode,
-                                      ],
-                                      inputFormatters: [
-                                        FilteringTextInputFormatter.digitsOnly,
-                                        LengthLimitingTextInputFormatter(
-                                          _otpLength,
+                                  Positioned(
+                                    left: -1000,
+                                    top: 0,
+                                    width: 1,
+                                    height: 1,
+                                    child: Opacity(
+                                      opacity: 0,
+                                      child: TextField(
+                                        controller: _otpController,
+                                        focusNode: _otpFocusNode,
+                                        keyboardType: TextInputType.number,
+                                        textInputAction: TextInputAction.done,
+                                        autofillHints: const [
+                                          AutofillHints.oneTimeCode,
+                                        ],
+                                        inputFormatters: [
+                                          FilteringTextInputFormatter.digitsOnly,
+                                          LengthLimitingTextInputFormatter(
+                                            _otpLength,
+                                          ),
+                                        ],
+                                        style: const TextStyle(
+                                          color: Colors.transparent,
+                                          fontSize: 1,
+                                          height: 0.01,
                                         ),
-                                      ],
-                                      style: const TextStyle(
-                                        color: Colors.transparent,
-                                        fontSize: 1,
-                                        height: 0.01,
-                                      ),
-                                      cursorColor: Colors.transparent,
-                                      showCursor: false,
-                                      decoration: const InputDecoration(
-                                        border: InputBorder.none,
-                                        counterText: '',
-                                        isCollapsed: true,
-                                        contentPadding: EdgeInsets.zero,
+                                        cursorColor: Colors.transparent,
+                                        showCursor: false,
+                                        decoration: const InputDecoration(
+                                          border: InputBorder.none,
+                                          counterText: '',
+                                          isCollapsed: true,
+                                          contentPadding: EdgeInsets.zero,
+                                        ),
                                       ),
                                     ),
                                   ),
@@ -581,8 +610,14 @@ class _LoginSignupPageFiveOtpVerificationState
                         child: DecoratedBox(
                           decoration: BoxDecoration(
                             color: canConfirm
-                                ? Colors.white
-                                : Colors.white.withValues(alpha: 0.5),
+                                ? (isDark
+                                      ? AppColors.darkSurface
+                                      : Colors.white)
+                                : (isDark
+                                      ? AppColors.darkSurface.withValues(
+                                          alpha: 0.5,
+                                        )
+                                      : Colors.white.withValues(alpha: 0.5)),
                             borderRadius: BorderRadius.circular(data.sr(8)),
                           ),
                           child: Material(
@@ -604,8 +639,12 @@ class _LoginSignupPageFiveOtpVerificationState
                                         'Confirm',
                                         style: TextStyle(
                                           color: canConfirm
-                                              ? const Color(0xFF1F242C)
-                                              : const Color(0xFF8A9199),
+                                              ? (isDark
+                                                    ? AppColors.darkText
+                                                    : const Color(0xFF1F242C))
+                                              : (isDark
+                                                    ? AppColors.darkMutedText
+                                                    : const Color(0xFF8A9199)),
                                           fontWeight: FontWeight.w600,
                                           fontSize: data
                                               .sp(14)

@@ -171,32 +171,35 @@ class _SplashPageState extends State<SplashPage>
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return AnnotatedRegion<SystemUiOverlayStyle>(
-      value: const SystemUiOverlayStyle(
+      value: SystemUiOverlayStyle(
         statusBarColor: Colors.transparent,
-        statusBarIconBrightness: Brightness.dark,
-        statusBarBrightness: Brightness.light,
+        statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+        statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
         systemNavigationBarColor: Colors.transparent,
         systemNavigationBarDividerColor: Colors.transparent,
-        systemNavigationBarIconBrightness: Brightness.dark,
+        systemNavigationBarIconBrightness: isDark
+            ? Brightness.light
+            : Brightness.dark,
         systemNavigationBarContrastEnforced: false,
       ),
       child: Scaffold(
-        backgroundColor: Colors.white,
+        backgroundColor: isDark ? AppColors.darkBackground : Colors.white,
         extendBodyBehindAppBar: true,
         body: SizedBox.expand(
           child: !_textVisible
               ? const SizedBox.shrink()
               : AnimatedBuilder(
                   animation: _textController,
-                  builder: (context, _) => _buildTextPhase(),
+                  builder: (context, _) => _buildTextPhase(isDark),
                 ),
         ),
       ),
     );
   }
 
-  Widget _buildTextPhase() {
+  Widget _buildTextPhase(bool isDark) {
     final charCount = (_typingAnim.value * _totalChars).round().clamp(
       0,
       _totalChars,
@@ -225,12 +228,16 @@ class _SplashPageState extends State<SplashPage>
             if (c0 > 0)
               Text(
                 _seg0.substring(0, c0),
-                style: baseStyle.copyWith(color: const Color(0xFF131313)),
+                style: baseStyle.copyWith(
+                  color: isDark ? Colors.white : const Color(0xFF131313),
+                ),
               ),
             if (c1 > 0)
               Text(
                 _seg1.substring(0, c1),
-                style: baseStyle.copyWith(color: const Color(0xFF000000)),
+                style: baseStyle.copyWith(
+                  color: isDark ? Colors.white : const Color(0xFF000000),
+                ),
               ),
             if (c2 > 0)
               ShaderMask(

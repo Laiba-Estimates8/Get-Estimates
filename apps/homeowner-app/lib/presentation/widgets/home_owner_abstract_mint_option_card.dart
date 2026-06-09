@@ -6,8 +6,15 @@ import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
-/// Tile base (matches Doors & Gate mint `#F0F5F3`).
-const Color kHomeOwnerAbstractMintTileBase = Color(0xFFF0F5F3);
+Color _mintTileIconTintFor(
+  BuildContext context, {
+  required bool selected,
+}) {
+  if (selected) return Colors.white;
+  return HomeOwnerMintSheetColors.isDark(context)
+      ? AppColors.darkText
+      : Colors.black;
+}
 
 /// Renders a category SVG the same way as [HomeOwnerLetsCalculateDoorsGatePage].
 Widget homeOwnerMintTileEmbeddedSvg({
@@ -39,6 +46,7 @@ Widget homeOwnerMintTileEmbeddedSvg({
 
   return Builder(
     builder: (context) {
+      final iconTint = _mintTileIconTintFor(context, selected: selected);
       final pngAsset = bucketAPngForSvg(asset);
       final iconPx = (side * MediaQuery.devicePixelRatioOf(context))
           .round()
@@ -64,7 +72,7 @@ Widget homeOwnerMintTileEmbeddedSvg({
                 colorFilter: preserveSvgColors
                     ? null
                     : ColorFilter.mode(
-                        selected ? Colors.white : Colors.black,
+                        iconTint,
                         BlendMode.srcIn,
                       ),
                 placeholderBuilder: (context) =>
@@ -83,7 +91,7 @@ Widget homeOwnerMintTileEmbeddedSvg({
           colorFilter: preserveSvgColors
               ? null
               : ColorFilter.mode(
-                  selected ? Colors.white : Colors.black,
+                  iconTint,
                   BlendMode.srcIn,
                 ),
           placeholderBuilder: (context) => SizedBox(width: side, height: side),
@@ -122,6 +130,7 @@ class HomeOwnerAbstractAnimatedTileBackground extends StatelessWidget {
             painter: HomeOwnerAbstractTilePainter(
               anim: animation.value,
               phase: phase,
+              dark: HomeOwnerMintSheetColors.isDark(context),
             ),
             child: const SizedBox.expand(),
           );
@@ -132,10 +141,15 @@ class HomeOwnerAbstractAnimatedTileBackground extends StatelessWidget {
 }
 
 class HomeOwnerAbstractTilePainter extends CustomPainter {
-  HomeOwnerAbstractTilePainter({required this.anim, required this.phase});
+  HomeOwnerAbstractTilePainter({
+    required this.anim,
+    required this.phase,
+    required this.dark,
+  });
 
   final double anim;
   final double phase;
+  final bool dark;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -153,12 +167,19 @@ class HomeOwnerAbstractTilePainter extends CustomPainter {
       ..shader = LinearGradient(
         begin: begin,
         end: end,
-        colors: const [
-          Color(0xFFF4F9F7),
-          kHomeOwnerAbstractMintTileBase,
-          Color(0xFFE9F1ED),
-          Color(0xFFEDF4F1),
-        ],
+        colors: dark
+            ? const [
+                Color(0xFF24362E),
+                Color(0xFF203128),
+                Color(0xFF1B2A23),
+                Color(0xFF273B31),
+              ]
+            : const [
+                Color(0xFFF4F9F7),
+                Color(0xFFF0F5F3),
+                Color(0xFFE9F1ED),
+                Color(0xFFEDF4F1),
+              ],
         stops: const [0.0, 0.35, 0.65, 1.0],
       ).createShader(rect);
     canvas.drawRect(rect, bg);
@@ -182,7 +203,7 @@ class HomeOwnerAbstractTilePainter extends CustomPainter {
         size.height * (0.22 + 0.1 * math.cos(2 * u + phase)),
       ),
       0.48,
-      const Color(0xFFB8D4C9),
+      dark ? const Color(0xFF5E8F7B) : const Color(0xFFB8D4C9),
     );
     blob(
       Offset(
@@ -190,7 +211,7 @@ class HomeOwnerAbstractTilePainter extends CustomPainter {
         size.height * (0.62 + 0.11 * math.cos(u + phase)),
       ),
       0.52,
-      const Color(0xFFA8C9BD),
+      dark ? const Color(0xFF527F6D) : const Color(0xFFA8C9BD),
     );
     blob(
       Offset(
@@ -198,7 +219,7 @@ class HomeOwnerAbstractTilePainter extends CustomPainter {
         size.height * (0.48 + 0.09 * math.sin(2 * u + phase)),
       ),
       0.4,
-      const Color(0xFFC8DDD4),
+      dark ? const Color(0xFF6A9482) : const Color(0xFFC8DDD4),
     );
 
     final wave = Path();
@@ -215,13 +236,18 @@ class HomeOwnerAbstractTilePainter extends CustomPainter {
     wave.close();
     canvas.drawPath(
       wave,
-      Paint()..color = Colors.white.withValues(alpha: 0.18),
+      Paint()
+        ..color = (dark ? AppColors.darkText : Colors.white).withValues(
+          alpha: dark ? 0.08 : 0.18,
+        ),
     );
   }
 
   @override
   bool shouldRepaint(covariant HomeOwnerAbstractTilePainter oldDelegate) {
-    return oldDelegate.anim != anim || oldDelegate.phase != phase;
+    return oldDelegate.anim != anim ||
+        oldDelegate.phase != phase ||
+        oldDelegate.dark != dark;
   }
 }
 
@@ -259,6 +285,10 @@ class HomeOwnerAbstractMintOptionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final radius = data.sr(22);
+    final dark = HomeOwnerMintSheetColors.isDark(context);
+    final unselectedLabelColor = dark
+        ? AppColors.darkText
+        : const Color(0xFF3D342B);
     return AspectRatio(
       aspectRatio: designWidth / designHeight,
       child: Material(
@@ -268,7 +298,7 @@ class HomeOwnerAbstractMintOptionCard extends StatelessWidget {
           side: BorderSide(
             color: selected
                 ? Colors.white
-                : HomeOwnerMintSheetColors.innerCardBorder,
+                : HomeOwnerMintSheetColors.innerCardBorderOf(context),
             width: selected ? 2 : 1,
           ),
         ),
@@ -342,12 +372,15 @@ class HomeOwnerAbstractMintOptionCard extends StatelessWidget {
                         fontSize: data.sp(14).clamp(12.0, 14.0),
                         color: selected
                             ? const Color(0xFFE6E6E6)
-                            : const Color(0xFF3D342B),
+                            : unselectedLabelColor,
                         shadows: selected
                             ? null
-                            : const [
+                            : [
                                 Shadow(
-                                  color: Color(0x1A000000),
+                                  color: (dark
+                                          ? Colors.black
+                                          : const Color(0x1A000000))
+                                      .withValues(alpha: dark ? 0.28 : 0.10),
                                   blurRadius: 2,
                                   offset: Offset(0, 0.5),
                                 ),

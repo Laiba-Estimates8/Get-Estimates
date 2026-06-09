@@ -183,6 +183,7 @@ class _HomeOwnerMainGateEstimatePageState
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
@@ -192,8 +193,8 @@ class _HomeOwnerMainGateEstimatePageState
     return ResponsivePage(
       designWidth: HomeOwnerMainGateEstimatePage._designWidth,
       designHeight: HomeOwnerMainGateEstimatePage._designHeight,
-      backgroundColor: const Color(0xFFF5F5F5),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF5F5F5),
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         return Stack(
           children: [
@@ -206,7 +207,7 @@ class _HomeOwnerMainGateEstimatePageState
               ),
               child: Column(
                 children: [
-                  _buildTopBar(data),
+                  _buildTopBar(context, data),
                   SizedBox(height: data.sy(24)),
                   _buildDesignPreviewCard(data),
                   SizedBox(height: data.sy(18)),
@@ -241,12 +242,13 @@ class _HomeOwnerMainGateEstimatePageState
     );
   }
 
-  Widget _buildTopBar(ResponsivePageData data) {
+  Widget _buildTopBar(BuildContext context, ResponsivePageData data) {
     final flowLabel = widget.flowLabel ?? 'Main Gate';
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return HomeOwnerBackTitleHeaderRow(
       data: data,
       title: '$flowLabel Estimate',
-      foregroundColor: const Color(0xFF090909),
+      foregroundColor: isDark ? AppColors.darkText : const Color(0xFF090909),
       onBack: () => Navigator.of(context).pop(),
     );
   }
@@ -436,6 +438,10 @@ class _HomeOwnerMainGateEstimatePageState
   }
 
   Widget _buildBottomActions(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final outlineSurface = isDark ? AppColors.darkSurface : Colors.white;
+    final outlineBorder = isDark ? AppColors.darkBorder : const Color(0xFF4C8F70);
+    final outlineForeground = isDark ? AppColors.darkText : const Color(0xFF4C8F70);
     if (widget.viewingSavedEstimate) {
       final pillR = data.sr(18).clamp(16.0, 22.0);
       final actionH = data.sy(50).clamp(46.0, 54.0);
@@ -479,9 +485,9 @@ class _HomeOwnerMainGateEstimatePageState
                   data,
                   height: actionH,
                   borderRadius: pillR,
-                  backgroundColor: Colors.white,
-                  border: Border.all(color: const Color(0xFF4C8F70), width: 1),
-                  foregroundColor: const Color(0xFF4C8F70),
+                  backgroundColor: outlineSurface,
+                  border: Border.all(color: outlineBorder, width: 1),
+                  foregroundColor: outlineForeground,
                   icon: Icons.download_rounded,
                   svgAsset: 'assets/images/material-symbols_download.svg',
                   label: 'Download & Share',
@@ -518,6 +524,9 @@ class _HomeOwnerMainGateEstimatePageState
             Expanded(
               child: _outlineActionButton(
                 data,
+                backgroundColor: outlineSurface,
+                borderColor: outlineBorder,
+                foregroundColor: outlineForeground,
                 icon: Icons.download_rounded,
                 svgAsset: 'assets/images/material-symbols_download.svg',
                 label: 'Download & Share',
@@ -674,6 +683,9 @@ class _HomeOwnerMainGateEstimatePageState
 
   Widget _outlineActionButton(
     ResponsivePageData data, {
+    required Color backgroundColor,
+    required Color borderColor,
+    required Color foregroundColor,
     required IconData icon,
     String? svgAsset,
     required String label,
@@ -683,9 +695,9 @@ class _HomeOwnerMainGateEstimatePageState
       height: data.sy(46).clamp(42.0, 46.0),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: backgroundColor,
           borderRadius: BorderRadius.circular(data.sr(12)),
-          border: Border.all(color: const Color(0xFF4C8F70)),
+          border: Border.all(color: borderColor),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(data.sr(12)),
@@ -700,14 +712,14 @@ class _HomeOwnerMainGateEstimatePageState
                   height: data.sr(18),
                 )
               else
-                Icon(icon, color: const Color(0xFF4C8F70), size: data.sr(18)),
+                Icon(icon, color: foregroundColor, size: data.sr(18)),
               SizedBox(width: data.sx(10)),
               Flexible(
                 child: Text(
                   label,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: const Color(0xFF4C8F70),
+                    color: foregroundColor,
                     fontSize: data.sp(14).clamp(12.0, 14.0),
                     fontWeight: FontWeight.w500,
                   ),
@@ -727,15 +739,19 @@ class _HomeOwnerMainGateEstimatePageState
     required String label,
     required VoidCallback onTap,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final backgroundColor = isDark ? AppColors.darkSurface : Colors.white;
+    final borderColor = isDark ? AppColors.darkBorder : const Color(0xFF4C8F70);
+    final foregroundColor = isDark ? AppColors.darkText : const Color(0xFF4C8F70);
     final size = data.sy(46).clamp(42.0, 46.0);
     return SizedBox(
       width: data.sx(96).clamp(86.0, 102.0),
       height: size,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: backgroundColor,
           borderRadius: BorderRadius.circular(data.sr(12)),
-          border: Border.all(color: const Color(0xFF4C8F70)),
+          border: Border.all(color: borderColor),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(data.sr(12)),
@@ -750,12 +766,12 @@ class _HomeOwnerMainGateEstimatePageState
                   height: data.sr(16),
                 )
               else
-                Icon(icon, color: const Color(0xFF4C8F70), size: data.sr(16)),
+                Icon(icon, color: foregroundColor, size: data.sr(16)),
               SizedBox(width: data.sx(6)),
               Text(
                 label,
                 style: TextStyle(
-                  color: const Color(0xFF4C8F70),
+                  color: foregroundColor,
                   fontSize: data.sp(13).clamp(11.0, 13.0),
                   fontWeight: FontWeight.w500,
                 ),

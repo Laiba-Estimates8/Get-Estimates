@@ -33,18 +33,25 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final backdrop = isDark ? AppColors.darkBackground : AppColors.background;
+    final segmentedBackground = isDark
+        ? AppColors.darkSurfaceElevated
+        : const Color(0xFFE8E8E8);
+    final segmentedIdleText = isDark ? AppColors.darkText : const Color(0xFF0A0A0A);
+    final mutedText = isDark ? AppColors.darkMutedText : const Color(0xFF8C95A3);
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
       backgroundColor: Colors.transparent,
-      statusBarBackgroundColor: AppColors.background,
-      statusBarForegroundColor: Colors.black,
+      statusBarBackgroundColor: backdrop,
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
         // [HomeOwnerFullBleedRouteBody] keeps the bottom inset the same mint as
         // the home tab (avoids a grey band under the shell [HomeOwnerBottomNav]).
         return HomeOwnerFullBleedRouteBody(
-          backdrop: AppColors.background,
+          backdrop: backdrop,
           child: Stack(
             fit: StackFit.expand,
             clipBehavior: Clip.none,
@@ -63,7 +70,7 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                   SizedBox(height: data.sy(18)),
                   Container(
                     decoration: BoxDecoration(
-                      color: const Color(0xFFE8E8E8),
+                      color: segmentedBackground,
                       borderRadius: BorderRadius.circular(data.sr(14)),
                     ),
                     padding: EdgeInsets.all(data.sr(3)),
@@ -92,7 +99,7 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                                   'Open Projects',
                                   style: TextStyle(
                                     color: _showClosedProjects
-                                        ? const Color(0xFF0A0A0A)
+                                        ? segmentedIdleText
                                         : Colors.white,
                                     fontSize: data.sp(14).clamp(12.0, 14.0),
                                     fontWeight: FontWeight.w500,
@@ -126,7 +133,7 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                                   style: TextStyle(
                                     color: _showClosedProjects
                                         ? Colors.white
-                                        : const Color(0xFF0A0A0A),
+                                        : segmentedIdleText,
                                     fontSize: data.sp(14).clamp(12.0, 14.0),
                                     fontWeight: FontWeight.w500,
                                   ),
@@ -161,7 +168,7 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                                       '${kDebugMode ? authSnap.error : ''}',
                                       textAlign: TextAlign.center,
                                       style: TextStyle(
-                                        color: const Color(0xFF8C95A3),
+                                        color: mutedText,
                                         fontSize: data.sp(14).clamp(12.0, 14.0),
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -201,10 +208,10 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                                     ),
                                 child: Center(
                                   child: Text(
-                                    'Sign in to see projects you posted to the Marketplace.',
-                                    textAlign: TextAlign.center,
-                                    style: TextStyle(
-                                      color: const Color(0xFF8C95A3),
+                                  'Sign in to see projects you posted to the Marketplace.',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                      color: mutedText,
                                       fontSize: data.sp(14).clamp(12.0, 14.0),
                                       fontWeight: FontWeight.w500,
                                     ),

@@ -193,6 +193,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final args = RouteArgs.fromContext(context);
     final flowKind = RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
     final isMainGateFlow = flowKind == 'mainGate';
@@ -203,9 +204,11 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     return ResponsivePage(
       designWidth: HomeOwnerSafetyGrillsDimensionsPage._designWidth,
       designHeight: HomeOwnerSafetyGrillsDimensionsPage._designHeight,
-      backgroundColor: HomeOwnerMintSheetColors.mintBackground,
-      statusBarBackgroundColor: HomeOwnerMintSheetColors.mintBackground,
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: HomeOwnerMintSheetColors.mintBackgroundOf(context),
+      statusBarBackgroundColor: HomeOwnerMintSheetColors.mintBackgroundOf(
+        context,
+      ),
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
         _pageData = data;
@@ -231,7 +234,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                   displayLabel,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: Colors.black,
+                    color: isDark ? AppColors.darkText : Colors.black,
                     fontWeight: FontWeight.w600,
                     fontSize: data.sp(40).clamp(28.0, 40.0),
                     shadows: const [
@@ -248,7 +251,9 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                   dimensionsTitle,
                   textAlign: TextAlign.center,
                   style: TextStyle(
-                    color: const Color(0xFF646464),
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF646464),
                     fontWeight: FontWeight.w500,
                     fontSize: data.sp(16).clamp(14.0, 16.0),
                     shadows: const [
@@ -264,6 +269,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                 _buildDimensionsCard(
                   data,
                   dimensionsTitle,
+                  isDark: isDark,
                   isMainGateFlow: isMainGateFlow,
                   isCeilingsFlow: isCeilingsFlow,
                 ),
@@ -279,6 +285,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   }
 
   Widget _buildTopBar(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       width: double.infinity,
       height: data.sy(32).clamp(30.0, 36.0),
@@ -291,13 +298,15 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               width: data.sr(27).clamp(24.0, 27.0),
               height: data.sr(27).clamp(24.0, 27.0),
               decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFF090909)),
+                border: Border.all(
+                  color: isDark ? AppColors.darkText : const Color(0xFF090909),
+                ),
                 borderRadius: BorderRadius.circular(data.sr(10)),
               ),
               child: Icon(
                 Icons.arrow_back_ios_new_rounded,
                 size: data.sr(13).clamp(11.0, 13.0),
-                color: const Color(0xFF090909),
+                color: isDark ? AppColors.darkText : const Color(0xFF090909),
               ),
             ),
           ),
@@ -309,6 +318,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   Widget _buildDimensionsCard(
     ResponsivePageData data,
     String dimensionsTitle, {
+    required bool isDark,
     required bool isMainGateFlow,
     required bool isCeilingsFlow,
   }) {
@@ -321,7 +331,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         data.sy(28),
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(data.sr(25)),
       ),
       child: Column(
@@ -330,7 +340,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
           Text(
             dimensionsTitle,
             style: TextStyle(
-              color: const Color(0xFF4A5565),
+              color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
               fontSize: data.sp(16).clamp(14.0, 16.0),
               fontWeight: FontWeight.w500,
               height: 1.2,
@@ -398,16 +408,23 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   }
 
   Widget _buildMainGateDropdownPlaceholder(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     // Matches `home_owner_aluminum_panels_details_page` underlined dropdown theme.
     final dropdownTheme = Theme.of(context).copyWith(
-      canvasColor: Colors.white,
-      highlightColor: const Color(0xFFEFF4F1),
+      canvasColor: isDark ? AppColors.darkSurface : Colors.white,
+      highlightColor: isDark
+          ? AppColors.darkSurfaceElevated
+          : const Color(0xFFEFF4F1),
       splashColor: Colors.transparent,
-      hoverColor: const Color(0xFFF5F7F6),
-      focusColor: const Color(0xFFEFF4F1),
+      hoverColor: isDark
+          ? AppColors.darkSurfaceElevated
+          : const Color(0xFFF5F7F6),
+      focusColor: isDark
+          ? AppColors.darkSurfaceElevated
+          : const Color(0xFFEFF4F1),
     );
     final fieldStyle = TextStyle(
-      color: const Color(0xFF646464),
+      color: isDark ? AppColors.darkMutedText : const Color(0xFF646464),
       fontSize: data.sp(14).clamp(13.0, 14.0),
       fontWeight: FontWeight.w400,
     );
@@ -418,7 +435,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         Text(
           'Pillar Option',
           style: TextStyle(
-            color: const Color(0xFF252B42),
+            color: isDark ? AppColors.darkText : const Color(0xFF252B42),
             fontSize: data.sp(16).clamp(14.0, 16.0),
             fontWeight: FontWeight.w700,
           ),
@@ -429,8 +446,14 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
           child: Container(
             width: double.infinity,
             padding: EdgeInsets.only(bottom: data.sy(6)),
-            decoration: const BoxDecoration(
-              border: Border(bottom: BorderSide(color: Color(0xFFD7D7D7))),
+            decoration: BoxDecoration(
+              border: Border(
+                bottom: BorderSide(
+                  color: isDark
+                      ? AppColors.darkBorder
+                      : const Color(0xFFD7D7D7),
+                ),
+              ),
             ),
             child: Theme(
               data: dropdownTheme,
@@ -440,16 +463,20 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                   value: _selectedPillarOption,
                   hint: Text(
                     'Select pillar option',
-                    style: fieldStyle.copyWith(color: const Color(0xFF9CA3AF)),
+                    style: fieldStyle.copyWith(
+                      color: isDark
+                          ? AppColors.darkMutedText
+                          : const Color(0xFF9CA3AF),
+                    ),
                   ),
                   borderRadius: BorderRadius.circular(data.sr(12)),
                   icon: Icon(
                     Icons.keyboard_arrow_down_rounded,
-                    color: const Color(0xFF090909),
+                    color: isDark ? AppColors.darkText : const Color(0xFF090909),
                     size: data.sr(18).clamp(16.0, 18.0),
                   ),
                   style: fieldStyle,
-                  dropdownColor: Colors.white,
+                  dropdownColor: isDark ? AppColors.darkSurface : Colors.white,
                   items: _pillarOptions
                       .map(
                         (option) => DropdownMenuItem<String>(
@@ -471,13 +498,14 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   }
 
   Widget _buildEstimateNameSection(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Estimate Name',
           style: TextStyle(
-            color: const Color(0xFF1F1F39),
+            color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
             fontSize: data.sp(12).clamp(11.0, 12.0),
             fontWeight: FontWeight.w600,
           ),
@@ -486,9 +514,11 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         Container(
           height: data.sy(49).clamp(46.0, 50.0),
           decoration: BoxDecoration(
-            color: const Color(0xFFFFFFFF),
+            color: isDark ? AppColors.darkSurface : const Color(0xFFFFFFFF),
             borderRadius: BorderRadius.circular(data.sr(14)),
-            border: Border.all(color: const Color(0xFFD7D7D7)),
+            border: Border.all(
+              color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+            ),
           ),
           child: Row(
             children: [
@@ -498,17 +528,19 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               Expanded(
                 child: TextField(
                   controller: _estimateNameController,
-                  decoration: const InputDecoration(
+                  decoration: InputDecoration(
                     hintText: 'Enter name..',
                     hintStyle: TextStyle(
-                      color: Color(0xFF646464),
+                      color: isDark
+                          ? AppColors.darkMutedText
+                          : Color(0xFF646464),
                       fontSize: 14,
                     ),
                     border: InputBorder.none,
                     isCollapsed: true,
                   ),
                   style: TextStyle(
-                    color: const Color(0xFF1F1F39),
+                    color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
                     fontSize: data.sp(14).clamp(13.0, 14.0),
                     fontWeight: FontWeight.w400,
                   ),
@@ -533,6 +565,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
   }
 
   Widget _buildFolderIconPicker(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final buttonSize = data.sr(32).clamp(30.0, 32.0);
     return InkWell(
       key: _folderIconButtonKey,
@@ -542,7 +575,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         width: buttonSize,
         height: buttonSize,
         decoration: BoxDecoration(
-          color: const Color(0xFFF0F5F3),
+          color: isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF0F5F3),
           borderRadius: BorderRadius.circular(data.sr(10)),
         ),
         child: Center(
@@ -791,6 +824,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
     required String label,
     required TextEditingController controller,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final focusNode = controller == _lengthController
         ? _lengthFocusNode
         : controller == _heightController
@@ -802,7 +836,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         Text(
           label,
           style: TextStyle(
-            color: const Color(0xFF1F1F39),
+            color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
             fontSize: data.sp(12).clamp(11.0, 12.0),
             fontWeight: FontWeight.w600,
             height: 1.4,
@@ -822,11 +856,15 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(data.sr(14)),
-                borderSide: const BorderSide(color: Color(0xFFD7D7D7)),
+                borderSide: BorderSide(
+                  color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+                ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(data.sr(14)),
-                borderSide: const BorderSide(color: Color(0xFFD7D7D7)),
+                borderSide: BorderSide(
+                  color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(data.sr(14)),
@@ -834,7 +872,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               ),
             ),
             style: TextStyle(
-              color: const Color(0xFF646464),
+              color: isDark ? AppColors.darkText : const Color(0xFF646464),
               fontSize: data.sp(14).clamp(13.0, 14.0),
               fontWeight: FontWeight.w400,
               height: 1.7,

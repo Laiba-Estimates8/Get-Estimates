@@ -173,11 +173,13 @@ class _HomeOwnerExteriorPlotSizesPageState
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final routeBackdrop = HomeOwnerMintSheetColors.mintBackgroundOf(context);
     return ResponsivePage(
       designWidth: HomeOwnerExteriorPlotSizesPage._designWidth,
       designHeight: HomeOwnerExteriorPlotSizesPage._designHeight,
-      backgroundColor: HomeOwnerMintSheetColors.mintBackground,
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: routeBackdrop,
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         _customPlotLinkRecognizer.onTap = () {
           _showCustomPlotSizeSheet(context, data);
@@ -186,13 +188,13 @@ class _HomeOwnerExteriorPlotSizesPageState
         final titleStyle = TextStyle(
           fontWeight: FontWeight.w700,
           fontSize: data.sp(15).clamp(13.0, 15.0),
-          color: _noteHeading,
+          color: isDark ? AppColors.darkText : _noteHeading,
           height: 1.35,
         );
         final bodyStyle = TextStyle(
           fontWeight: FontWeight.w400,
           fontSize: data.sp(13).clamp(11.0, 13.0),
-          color: _noteBody,
+          color: isDark ? AppColors.darkMutedText : _noteBody,
           height: 1.45,
         );
         final linkStyle = bodyStyle.copyWith(
@@ -201,7 +203,7 @@ class _HomeOwnerExteriorPlotSizesPageState
         );
 
         return HomeOwnerStackedRouteWithBottomChrome(
-          backdrop: HomeOwnerMintSheetColors.mintBackground,
+          backdrop: routeBackdrop,
           main: HomeOwnerMintSheetBody(
             data: data,
             sheetBottomPadding: 20,
@@ -241,9 +243,11 @@ class _HomeOwnerExteriorPlotSizesPageState
                   width: double.infinity,
                   padding: EdgeInsets.all(data.sx(20)),
                   decoration: BoxDecoration(
-                    color: _noteFill,
+                    color: isDark ? AppColors.darkSurface : _noteFill,
                     borderRadius: BorderRadius.circular(data.sr(14)),
-                    border: Border.all(color: _noteBorder),
+                    border: Border.all(
+                      color: isDark ? AppColors.darkBorder : _noteBorder,
+                    ),
                   ),
                   child: Text.rich(
                     TextSpan(
@@ -297,6 +301,7 @@ class _PlotRowCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(data.sr(8)),
@@ -307,11 +312,15 @@ class _PlotRowCard extends StatelessWidget {
           vertical: data.sy(18),
         ),
         decoration: BoxDecoration(
-          color: selected ? null : Colors.white,
+          color: selected
+              ? null
+              : (isDark
+                    ? AppColors.darkSurface
+                    : HomeOwnerMintSheetColors.sheetCard),
           gradient: selected ? AppColors.primaryGrGradient : null,
           borderRadius: BorderRadius.circular(data.sr(8)),
           border: Border.all(
-            color: HomeOwnerMintSheetColors.innerCardBorder,
+            color: HomeOwnerMintSheetColors.innerCardBorderOf(context),
             width: 1,
           ),
           boxShadow: const [
@@ -330,7 +339,9 @@ class _PlotRowCard extends StatelessWidget {
               decoration: BoxDecoration(
                 color: selected
                     ? Colors.white.withValues(alpha: 0.2)
-                    : const Color(0xFFE8EEEC),
+                    : (isDark
+                          ? AppColors.darkSurfaceElevated
+                          : const Color(0xFFF0F5F3)),
                 shape: BoxShape.circle,
               ),
               alignment: Alignment.center,
@@ -352,7 +363,9 @@ class _PlotRowCard extends StatelessWidget {
                 style: TextStyle(
                   fontSize: data.sp(16).clamp(14.0, 16.0),
                   fontWeight: FontWeight.w600,
-                  color: selected ? Colors.white : const Color(0xFF334155),
+                  color: selected
+                      ? Colors.white
+                      : (isDark ? AppColors.darkText : AppColors.text),
                 ),
               ),
             ),

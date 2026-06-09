@@ -22,6 +22,12 @@ class AppColors {
   static const mutedText = Color(0xFF5F7380);
   static const border = Color(0xFFDCE7EE);
   static const success = Color(0xFF2E7D63);
+  static const darkBackground = Color(0xFF000000);
+  static const darkSurface = Color(0xFF3C3C3C);
+  static const darkSurfaceElevated = Color(0xFF3C3C3C);
+  static const darkText = Color(0xFFF4F7F5);
+  static const darkMutedText = Color(0xFFB7C8BF);
+  static const darkBorder = Color(0xFF4A4A4A);
 
   /// Green “Estimated Price” / primary summary panels (main gate, grills, etc.).
   static const List<BoxShadow> summaryPrimaryCardShadow = [

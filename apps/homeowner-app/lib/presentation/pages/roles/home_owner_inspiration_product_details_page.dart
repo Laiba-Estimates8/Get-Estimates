@@ -768,16 +768,18 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ResponsivePage(
       designWidth: _kInspProductDetailsDesignW,
       designHeight: _kInspProductDetailsDesignH,
-      backgroundColor: const Color(0xFFF0F5F3),
+      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.white,
       builder: (context, data) {
         if (_vm == null) {
-          return const Scaffold(
+          return Scaffold(
+            backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
             body: Center(
-              child: CircularProgressIndicator(color: Color(0xFF4B8F6F)),
+              child: const CircularProgressIndicator(color: Color(0xFF4B8F6F)),
             ),
           );
         }
@@ -881,7 +883,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                       vertical: data.sy(10),
                     ),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: isDark ? AppColors.darkSurface : Colors.white,
                       borderRadius: BorderRadius.circular(data.sr(16)),
                       boxShadow: AppColors.summaryPrimaryCardShadow,
                     ),
@@ -1130,6 +1132,7 @@ class _HomeOwnerInspirationProductDetailsPageState
     ResponsivePageData data, {
     required double expandedDescriptionViewportHeight,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
       margin: EdgeInsets.only(top: data.sy(16)),
@@ -1140,7 +1143,7 @@ class _HomeOwnerInspirationProductDetailsPageState
         data.sy(16),
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(data.sr(18)),
       ),
       child: Column(
@@ -1153,7 +1156,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                 child: Text(
                   w.title,
                   style: TextStyle(
-                    color: const Color(0xFF22141E),
+                    color: isDark ? AppColors.darkText : const Color(0xFF22141E),
                     fontSize: data.sp(20).clamp(16.0, 20.0),
                     fontWeight: FontWeight.w700,
                   ),
@@ -1178,7 +1181,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                       : Icons.favorite_border_rounded,
                   color: DesignWishlist.instance.isSaved(w.designId)
                       ? const Color(0xFFE74C5B)
-                      : const Color(0xFFD7D7D7),
+                      : (isDark ? AppColors.darkMutedText : const Color(0xFFD7D7D7)),
                   size: data.sr(24),
                 ),
               ),
@@ -1213,8 +1216,8 @@ class _HomeOwnerInspirationProductDetailsPageState
               final hasDesc = desc.isNotEmpty;
               final textStyle = TextStyle(
                 color: hasDesc
-                    ? const Color(0xFF22141E)
-                    : const Color(0xFF9CA3AF),
+                    ? (isDark ? AppColors.darkText : const Color(0xFF22141E))
+                    : (isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF)),
                 fontSize: data.sp(14).clamp(12.0, 14.0),
                 height: 1.4,
                 fontWeight: FontWeight.w500,
@@ -1256,7 +1259,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                       child: Text(
                         _isReadMoreExpanded ? 'Read Less' : 'Read More',
                         style: TextStyle(
-                          color: const Color(0xFF4A5565),
+                          color: isDark ? AppColors.darkMutedText : const Color(0xFF4A5565),
                           fontSize: data.sp(14).clamp(12.0, 14.0),
                           fontWeight: FontWeight.w700,
                         ),
@@ -1723,7 +1726,9 @@ class _HomeOwnerInspirationProductDetailsPageState
       maxLines: 1,
       softWrap: false,
       style: TextStyle(
-        color: const Color(0xFF22141E),
+        color: Theme.of(context).brightness == Brightness.dark
+            ? AppColors.darkText
+            : const Color(0xFF22141E),
         fontSize: data.sp(14).clamp(12.0, 14.0),
         fontWeight: FontWeight.w700,
       ),
@@ -2010,16 +2015,17 @@ class _TagChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
-        color: const Color(0xFFF0F5F3),
+        color: isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF0F5F3),
         borderRadius: BorderRadius.circular(20),
       ),
       child: Text(
         label,
-        style: const TextStyle(
-          color: Color(0xFF646464),
+        style: TextStyle(
+          color: isDark ? AppColors.darkMutedText : const Color(0xFF646464),
           fontSize: 10,
           fontWeight: FontWeight.w500,
         ),

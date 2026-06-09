@@ -60,6 +60,8 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
         return 'hr';
       case 'financeaccounts':
         return 'finance';
+      case 'technologydevelopment':
+        return 'technologydevelopment';
       case 'admin':
       case 'operationsmanager':
       case 'superadmin':

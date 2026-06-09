@@ -74,149 +74,149 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
 
   @override
   Widget build(BuildContext context) {
+    final dark = HomeOwnerMintSheetColors.isDark(context);
+    final pageBackground = HomeOwnerMintSheetColors.mintBackgroundOf(context);
+    final iconTint = dark ? Colors.white : Colors.black;
     return ResponsivePage(
       designWidth: HomeOwnerLetsCalculateDoorsGatePage._designWidth,
       designHeight: HomeOwnerLetsCalculateDoorsGatePage._designHeight,
-      backgroundColor: HomeOwnerMintSheetColors.mintBackground,
+      backgroundColor: pageBackground,
       builder: (context, data) {
         return HomeOwnerFullBleedRouteBody(
-          backdrop: HomeOwnerMintSheetColors.mintBackground,
+          backdrop: pageBackground,
           child: HomeOwnerMintSheetBody(
-          data: data,
-          // Match inspiration gallery mint sheet inset.
-          sheetHorizontalPadding: 16,
-          sheetTopPadding: 16,
-          sheetBottomPadding: 20,
-          header: HomeOwnerMintMessagesHeaderRow(
             data: data,
-            title: 'Doors & Gate',
-            onBack: () => Navigator.of(context).maybePop(),
-          ),
-          sheetChild: LayoutBuilder(
-            builder: (context, constraints) {
-              return SingleChildScrollView(
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      for (int i = 0; i < _items.length; i++) ...[
-                        HomeOwnerAbstractMintOptionCard(
-                          data: data,
-                          designWidth: _buttonDesignWidth,
-                          designHeight: _buttonDesignHeight,
-                          backgroundAnimation: _bgMotion,
-                          tileIndex: i,
-                          selected: i == _selectedIndex,
-                          iconOffset: Offset.zero,
-                          iconScale: i == 0
-                              ? _mainGateIconScale
-                              : (i == 2 ? _roomDoorIconScale : 1.0),
-                          onTap: () {
-                            if (i == 0) {
-                              Navigator.of(context).pushNamed(
-                                AppRouter.homeOwnerInspirationGallery,
-                                arguments: const {
-                                  'flowKind': 'mainGate',
-                                  'flowLabel': 'Main Gate',
-                                  'materialType': 'UPVC',
-                                },
-                              );
-                              return;
-                            }
-                            if (i == 1) {
-                              Navigator.of(context).pushNamed(
-                                AppRouter.homeOwnerInspirationGallery,
-                                arguments: const {
-                                  'flowKind': 'entranceDoor',
-                                  'flowLabel': 'Entrance Door',
-                                  'materialType': 'UPVC',
-                                },
-                              );
-                              return;
-                            }
-                            if (i == 2) {
-                              Navigator.of(context).pushNamed(
-                                AppRouter.homeOwnerInspirationGallery,
-                                arguments: const {
-                                  'flowKind': 'roomDoor',
-                                  'flowLabel': 'Room Door',
-                                  'materialType': 'UPVC',
-                                },
-                              );
-                              return;
-                            }
-                            setState(() => _selectedIndex = i);
-                          },
-                          label: _items[i].label,
-                          iconBuilder:
-                              (context, {
-                                required side,
-                                required selected,
-                                required maxSide,
-                              }) {
-                            final item = _items[i];
-                            if (item.useFallbackOnly) {
-                              return Icon(
-                                item.fallbackIcon,
-                                color: selected
-                                    ? Colors.white
-                                    : Colors.black,
-                                size: side * 0.72,
-                              );
-                            }
-                            if (item.pngAsset != null) {
-                              return Image.asset(
-                                item.pngAsset!,
-                                fit: BoxFit.contain,
-                                color: item.preserveSvgColors
-                                    ? null
-                                    : (selected
-                                        ? Colors.white
-                                        : Colors.black),
-                                colorBlendMode: item.preserveSvgColors
-                                    ? null
-                                    : BlendMode.srcIn,
-                                errorBuilder: (context, error, stackTrace) {
-                                  if (item.disableSvgFallback) {
-                                    return Icon(
-                                      item.fallbackIcon,
-                                      color: selected
-                                          ? Colors.white
-                                          : Colors.black,
-                                      size: side * 0.72,
+            // Match inspiration gallery mint sheet inset.
+            sheetHorizontalPadding: 16,
+            sheetTopPadding: 16,
+            sheetBottomPadding: 20,
+            header: HomeOwnerMintMessagesHeaderRow(
+              data: data,
+              title: 'Doors & Gate',
+              onBack: () => Navigator.of(context).maybePop(),
+            ),
+            sheetChild: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        for (int i = 0; i < _items.length; i++) ...[
+                          HomeOwnerAbstractMintOptionCard(
+                            data: data,
+                            designWidth: _buttonDesignWidth,
+                            designHeight: _buttonDesignHeight,
+                            backgroundAnimation: _bgMotion,
+                            tileIndex: i,
+                            selected: i == _selectedIndex,
+                            iconOffset: Offset.zero,
+                            iconScale: i == 0
+                                ? _mainGateIconScale
+                                : (i == 2 ? _roomDoorIconScale : 1.0),
+                            onTap: () {
+                              if (i == 0) {
+                                Navigator.of(context).pushNamed(
+                                  AppRouter.homeOwnerInspirationGallery,
+                                  arguments: const {
+                                    'flowKind': 'mainGate',
+                                    'flowLabel': 'Main Gate',
+                                    'materialType': 'UPVC',
+                                  },
+                                );
+                                return;
+                              }
+                              if (i == 1) {
+                                Navigator.of(context).pushNamed(
+                                  AppRouter.homeOwnerInspirationGallery,
+                                  arguments: const {
+                                    'flowKind': 'entranceDoor',
+                                    'flowLabel': 'Entrance Door',
+                                    'materialType': 'UPVC',
+                                  },
+                                );
+                                return;
+                              }
+                              if (i == 2) {
+                                Navigator.of(context).pushNamed(
+                                  AppRouter.homeOwnerInspirationGallery,
+                                  arguments: const {
+                                    'flowKind': 'roomDoor',
+                                    'flowLabel': 'Room Door',
+                                    'materialType': 'UPVC',
+                                  },
+                                );
+                                return;
+                              }
+                              setState(() => _selectedIndex = i);
+                            },
+                            label: _items[i].label,
+                            iconBuilder:
+                                (context, {
+                                  required side,
+                                  required selected,
+                                  required maxSide,
+                                }) {
+                              final item = _items[i];
+                              final currentIconTint = selected
+                                  ? Colors.white
+                                  : iconTint;
+                              if (item.useFallbackOnly) {
+                                return Icon(
+                                  item.fallbackIcon,
+                                  color: currentIconTint,
+                                  size: side * 0.72,
+                                );
+                              }
+                              if (item.pngAsset != null) {
+                                return Image.asset(
+                                  item.pngAsset!,
+                                  fit: BoxFit.contain,
+                                  color: item.preserveSvgColors
+                                      ? null
+                                      : currentIconTint,
+                                  colorBlendMode: item.preserveSvgColors
+                                      ? null
+                                      : BlendMode.srcIn,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    if (item.disableSvgFallback) {
+                                      return Icon(
+                                        item.fallbackIcon,
+                                        color: currentIconTint,
+                                        size: side * 0.72,
+                                      );
+                                    }
+                                    return homeOwnerMintTileEmbeddedSvg(
+                                      asset: item.svgAsset,
+                                      side: side,
+                                      selected: selected,
+                                      preserveSvgColors: item.preserveSvgColors,
+                                      fallbackIcon: item.fallbackIcon,
                                     );
-                                  }
-                                  return homeOwnerMintTileEmbeddedSvg(
-                                    asset: item.svgAsset,
-                                    side: side,
-                                    selected: selected,
-                                    preserveSvgColors: item.preserveSvgColors,
-                                    fallbackIcon: item.fallbackIcon,
-                                  );
-                                },
+                                  },
+                                );
+                              }
+                              return homeOwnerMintTileEmbeddedSvg(
+                                asset: item.svgAsset,
+                                side: side,
+                                selected: selected,
+                                preserveSvgColors: item.preserveSvgColors,
+                                fallbackIcon: item.fallbackIcon,
                               );
-                            }
-                            return homeOwnerMintTileEmbeddedSvg(
-                              asset: item.svgAsset,
-                              side: side,
-                              selected: selected,
-                              preserveSvgColors: item.preserveSvgColors,
-                              fallbackIcon: item.fallbackIcon,
-                            );
-                          },
-                        ),
-                        if (i != _items.length - 1)
-                          SizedBox(height: data.sy(14)),
+                            },
+                          ),
+                          if (i != _items.length - 1)
+                            SizedBox(height: data.sy(14)),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
-                ),
-              );
-            },
+                );
+              },
+            ),
           ),
-        ),
         );
       },
     );

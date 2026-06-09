@@ -152,12 +152,19 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
   Widget build(BuildContext context) {
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     final headerIcon = Icons.support_agent_rounded;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final background = isDark
+        ? AppColors.darkBackground
+        : const Color(0xFFF0F5F3);
+    final mutedText = isDark
+        ? AppColors.darkMutedText
+        : const Color(0xFF797C7B);
 
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: background,
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: true,
       builder: (context, data) {
         if (uid.isEmpty) {
@@ -172,7 +179,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                       'Sign in to contact support.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
-                        color: const Color(0xFF8C95A3),
+                        color: mutedText,
                         fontSize: data.sp(14).clamp(12.0, 14.0),
                       ),
                     ),
@@ -227,6 +234,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     String title,
     IconData headerIcon,
   ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -235,9 +243,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
         data.sx(20),
         data.sy(10),
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        boxShadow: const [
           BoxShadow(
             color: Color(0x1F000000),
             blurRadius: 12,
@@ -253,10 +261,10 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
             child: SizedBox(
               width: data.sr(20),
               height: data.sr(20),
-              child: Icon(
-                Icons.arrow_back_rounded,
-                size: data.sr(20),
-                color: const Color(0xFF323232),
+                child: Icon(
+                  Icons.arrow_back_rounded,
+                  size: data.sr(20),
+                  color: isDark ? AppColors.darkText : const Color(0xFF323232),
               ),
             ),
           ),
@@ -281,7 +289,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(
-                color: const Color(0xFF4A5565),
+                color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
                 fontSize: data.sp(16).clamp(15.0, 16.0),
                 fontWeight: FontWeight.w600,
               ),
@@ -297,6 +305,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     required String message,
     required String time,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -320,7 +329,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
               Text(
                 'Support',
                 style: TextStyle(
-                  color: const Color(0xFF646464),
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF646464),
                   fontSize: data.sp(14).clamp(13.0, 14.0),
                   fontWeight: FontWeight.w500,
                 ),
@@ -332,7 +343,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                   vertical: data.sy(10),
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: isDark ? AppColors.darkSurface : Colors.white,
                   border: Border.all(color: AppColors.primaryGrStart),
                   borderRadius: BorderRadius.only(
                     topRight: Radius.circular(data.sr(20)),
@@ -343,7 +354,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                 child: Text(
                   message,
                   style: TextStyle(
-                    color: const Color(0xFF646464),
+                    color: isDark ? AppColors.darkText : const Color(0xFF646464),
                     fontSize: data.sp(12).clamp(11.0, 12.0),
                     fontWeight: FontWeight.w500,
                   ),
@@ -354,7 +365,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                 Text(
                   time,
                   style: TextStyle(
-                    color: const Color(0xFF797C7B),
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF797C7B),
                     fontSize: data.sp(10).clamp(9.0, 10.0),
                     fontWeight: FontWeight.w500,
                   ),
@@ -368,6 +381,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
   }
 
   Widget _rightBubble(ResponsivePageData data, String text, String time) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Align(
       alignment: Alignment.centerRight,
       child: Column(
@@ -379,7 +393,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
               vertical: data.sy(10),
             ),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: isDark ? AppColors.darkSurfaceElevated : Colors.white,
               borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(data.sr(20)),
                 bottomLeft: Radius.circular(data.sr(20)),
@@ -389,7 +403,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
             child: Text(
               text,
               style: TextStyle(
-                color: const Color(0xFF646464),
+                color: isDark ? AppColors.darkText : const Color(0xFF646464),
                 fontSize: data.sp(12).clamp(11.0, 12.0),
                 fontWeight: FontWeight.w500,
               ),
@@ -400,7 +414,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
             Text(
               time,
               style: TextStyle(
-                color: const Color(0xFF797C7B),
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFF797C7B),
                 fontSize: data.sp(10).clamp(9.0, 10.0),
                 fontWeight: FontWeight.w500,
               ),
@@ -412,6 +428,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
   }
 
   Widget _buildComposer(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -420,9 +437,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
         data.sx(20),
         data.bottomOffset + data.sy(12),
       ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        boxShadow: const [
           BoxShadow(
             color: Color(0x1A224630),
             blurRadius: 8,
@@ -434,9 +451,11 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
         height: data.sy(40).clamp(38.0, 42.0),
         padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
         decoration: BoxDecoration(
-          color: const Color(0xFFF8F8F8),
+          color: isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF8F8F8),
           borderRadius: BorderRadius.circular(data.sr(24)),
-          border: Border.all(color: const Color(0xFFE6E6E6)),
+          border: Border.all(
+            color: isDark ? AppColors.darkBorder : const Color(0xFFE6E6E6),
+          ),
         ),
         child: Row(
           children: [
@@ -446,7 +465,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _send(),
                 style: TextStyle(
-                  color: const Color(0xFF646464),
+                  color: isDark ? AppColors.darkText : const Color(0xFF646464),
                   fontSize: data.sp(11).clamp(10.0, 12.0),
                   fontWeight: FontWeight.w500,
                 ),
@@ -455,7 +474,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                   border: InputBorder.none,
                   hintText: 'Write your message',
                   hintStyle: TextStyle(
-                    color: const Color(0xFF797C7B),
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF797C7B),
                     fontSize: data.sp(10).clamp(10.0, 11.0),
                     fontWeight: FontWeight.w500,
                   ),
@@ -471,7 +492,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                     Icons.send_outlined,
                     color: hasInput
                         ? AppColors.primaryGrStart
-                        : const Color(0xFF797C7B),
+                        : (isDark
+                              ? AppColors.darkMutedText
+                              : const Color(0xFF797C7B)),
                     size: data.sr(20),
                   ),
                 );

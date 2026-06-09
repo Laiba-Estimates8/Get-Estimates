@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -24,16 +25,20 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
       statusBarForegroundColor: Colors.white,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
-        ),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkBackground : null,
+        gradient: isDark
+            ? null
+            : const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+              ),
       ),
       builder: (context, data) {
         final topBlockTop = data.sy(152).clamp(110.0, 165.0);
@@ -91,6 +96,12 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                 ),
               ),
             ),
+            if (isDark)
+              const Positioned.fill(
+                child: IgnorePointer(
+                  child: ColoredBox(color: Color(0x42000000)),
+                ),
+              ),
             Positioned(
               top: topBlockTop,
               left: data.sx(32),
@@ -158,8 +169,12 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                   data.sy(20),
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: const Color(0xFFD7D7D7)),
+                  color: isDark ? AppColors.darkSurface : Colors.white,
+                  border: Border.all(
+                    color: isDark
+                        ? AppColors.darkBorder
+                        : const Color(0xFFD7D7D7),
+                  ),
                   borderRadius: BorderRadius.circular(data.sy(25)),
                 ),
                 child: LayoutBuilder(
@@ -245,6 +260,7 @@ class _ResetPhoneField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       width: double.infinity,
       height: data.sy(63).clamp(56.0, 63.0),
@@ -254,7 +270,7 @@ class _ResetPhoneField extends StatelessWidget {
           Text(
             'Phone number',
             style: TextStyle(
-              color: const Color(0xFF1F1F39),
+              color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
               fontWeight: FontWeight.w600,
               fontSize: data.sy(12).clamp(10.0, 12.0),
               height: 16 / 12,
@@ -266,13 +282,15 @@ class _ResetPhoneField extends StatelessWidget {
               Icon(
                 Icons.phone_iphone_outlined,
                 size: data.sy(16).clamp(12.0, 16.0),
-                color: const Color(0xFFA2A8B7),
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFFA2A8B7),
               ),
               SizedBox(width: data.sx(10)),
               Text(
                 '+92',
                 style: TextStyle(
-                  color: const Color(0xFF646464),
+                  color: isDark ? AppColors.darkText : const Color(0xFF646464),
                   fontWeight: FontWeight.w500,
                   fontSize: data.sy(14).clamp(12.0, 14.0),
                   height: 24 / 14,
@@ -281,14 +299,18 @@ class _ResetPhoneField extends StatelessWidget {
               SizedBox(width: data.sx(8)),
               Icon(
                 Icons.keyboard_arrow_down,
-                color: const Color(0xFF8C93A1),
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFF8C93A1),
                 size: data.sy(16).clamp(12.0, 16.0),
               ),
               SizedBox(width: data.sx(8)),
               Container(
                 width: 1,
                 height: data.sy(18),
-                color: const Color(0xFFD7D7D7),
+                color: isDark
+                    ? AppColors.darkBorder
+                    : const Color(0xFFD7D7D7),
               ),
               SizedBox(width: data.sx(10)),
               Expanded(
@@ -300,7 +322,9 @@ class _ResetPhoneField extends StatelessWidget {
                     formatter,
                   ],
                   style: TextStyle(
-                    color: const Color(0xFF646464),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF646464),
                     fontWeight: FontWeight.w400,
                     fontSize: data.sy(14).clamp(12.0, 14.0),
                     height: 24 / 14,
@@ -309,7 +333,9 @@ class _ResetPhoneField extends StatelessWidget {
                     isDense: true,
                     hintText: '300-0000-000',
                     hintStyle: TextStyle(
-                      color: const Color(0xFF646464),
+                      color: isDark
+                          ? AppColors.darkMutedText
+                          : const Color(0xFF646464),
                       fontWeight: FontWeight.w400,
                       fontSize: data.sy(14).clamp(12.0, 14.0),
                       height: 24 / 14,
@@ -324,7 +350,11 @@ class _ResetPhoneField extends StatelessWidget {
             ],
           ),
           const Spacer(),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFD7D7D7)),
+          Divider(
+            height: 1,
+            thickness: 1,
+            color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+          ),
         ],
       ),
     );

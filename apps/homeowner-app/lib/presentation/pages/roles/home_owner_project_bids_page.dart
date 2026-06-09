@@ -91,11 +91,12 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
         final bidProjectId =
@@ -143,13 +144,14 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
     ResponsivePageData data,
     String? bidProjectId,
   ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     if (bidProjectId == null || bidProjectId.isEmpty) {
       return Center(
         child: Text(
           'Open a project from My Projects to view bids.',
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: const Color(0xFF8C95A3),
+            color: isDark ? AppColors.darkMutedText : const Color(0xFF8C95A3),
             fontSize: data.sp(14).clamp(12.0, 14.0),
             fontWeight: FontWeight.w500,
           ),
@@ -164,7 +166,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
           'Sign in to view bids on your marketplace listings.',
           textAlign: TextAlign.center,
           style: TextStyle(
-            color: const Color(0xFF8C95A3),
+            color: isDark ? AppColors.darkMutedText : const Color(0xFF8C95A3),
             fontSize: data.sp(14).clamp(12.0, 14.0),
             fontWeight: FontWeight.w500,
           ),
@@ -204,7 +206,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
               'This listing could not be found.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: const Color(0xFF8C95A3),
+                color: isDark ? AppColors.darkMutedText : const Color(0xFF8C95A3),
                 fontSize: data.sp(14).clamp(12.0, 14.0),
                 fontWeight: FontWeight.w500,
               ),
@@ -219,7 +221,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
               'You do not have access to this project.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: const Color(0xFF8C95A3),
+                color: isDark ? AppColors.darkMutedText : const Color(0xFF8C95A3),
                 fontSize: data.sp(14).clamp(12.0, 14.0),
                 fontWeight: FontWeight.w500,
               ),
@@ -259,17 +261,17 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildReceivedBidsHeader(data, 0),
+                      _buildReceivedBidsHeader(context, data, 0),
                       SizedBox(height: data.sy(12)),
                       Text(
                         'Could not load bids.\n${rSnap.error}',
                         style: TextStyle(
-                          color: const Color(0xFF8C95A3),
+                          color: isDark ? AppColors.darkMutedText : const Color(0xFF8C95A3),
                           fontSize: data.sp(13).clamp(12.0, 13.0),
                         ),
                       ),
                       SizedBox(height: data.sy(16)),
-                      _buildNoteCard(data),
+                      _buildNoteCard(context, data),
                     ],
                   );
                 }
@@ -278,7 +280,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                   return Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      _buildReceivedBidsHeader(data, 0),
+                      _buildReceivedBidsHeader(context, data, 0),
                       SizedBox(height: data.sy(24)),
                       const Center(
                         child: CircularProgressIndicator(
@@ -286,7 +288,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                         ),
                       ),
                       SizedBox(height: data.sy(16)),
-                      _buildNoteCard(data),
+                      _buildNoteCard(context, data),
                     ],
                   );
                 }
@@ -306,7 +308,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                 return Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    _buildReceivedBidsHeader(data, n),
+                    _buildReceivedBidsHeader(context, data, n),
                     SizedBox(height: data.sy(12)),
                     if (n == 0)
                       Padding(
@@ -316,7 +318,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                           'on your listing, they will appear here.',
                           textAlign: TextAlign.left,
                           style: TextStyle(
-                            color: const Color(0xFF8C95A3),
+                            color: isDark ? AppColors.darkMutedText : const Color(0xFF8C95A3),
                             fontSize: data.sp(14).clamp(12.0, 14.0),
                             fontWeight: FontWeight.w500,
                             height: 1.35,
@@ -338,7 +340,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                         ],
                       ],
                     SizedBox(height: data.sy(16)),
-                    _buildNoteCard(data),
+                    _buildNoteCard(context, data),
                   ],
                 );
               },
@@ -357,14 +359,19 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
     );
   }
 
-  Widget _buildReceivedBidsHeader(ResponsivePageData data, int responseCount) {
+  Widget _buildReceivedBidsHeader(
+    BuildContext context,
+    ResponsivePageData data,
+    int responseCount,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final label = responseCount == 1 ? '1 bid' : '$responseCount bids';
     return Row(
       children: [
         Text(
           'Received Bids',
           style: TextStyle(
-            color: const Color(0xFF101828),
+            color: isDark ? AppColors.darkText : const Color(0xFF101828),
             fontSize: data.sp(20).clamp(18.0, 20.0),
             fontWeight: FontWeight.w400,
           ),
@@ -376,13 +383,15 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
             vertical: data.sy(2),
           ),
           decoration: BoxDecoration(
-            color: const Color(0x1A7A8391),
+            color: isDark
+                ? AppColors.darkSurfaceElevated
+                : const Color(0x1A7A8391),
             borderRadius: BorderRadius.circular(data.sr(8)),
           ),
           child: Text(
             label,
             style: TextStyle(
-              color: const Color(0xFF4A5565),
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF4A5565),
               fontSize: data.sp(12).clamp(11.0, 12.0),
               fontWeight: FontWeight.w500,
             ),
@@ -399,6 +408,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
     String acceptedResponseId,
     _BidData bid,
   ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final isThisAccepted =
         acceptedResponseId.isNotEmpty && acceptedResponseId == bid.responseDocId;
     final anyAccepted = acceptedResponseId.isNotEmpty;
@@ -406,10 +416,12 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.all(data.sx(20)),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(data.sr(14)),
         border: Border.all(
-          color: Colors.black.withValues(alpha: 0.1),
+          color: isDark
+              ? AppColors.darkBorder
+              : Colors.black.withValues(alpha: 0.1),
           width: 0.7,
         ),
       ),
@@ -428,7 +440,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                           child: Text(
                             bid.bidderName,
                             style: TextStyle(
-                              color: const Color(0xFF101828),
+                              color: isDark ? AppColors.darkText : const Color(0xFF101828),
                               fontSize: data.sp(16).clamp(14.0, 16.0),
                               fontWeight: FontWeight.w600,
                             ),
@@ -448,7 +460,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                     Text(
                       bid.companyName,
                       style: TextStyle(
-                        color: const Color(0xFF4A5565),
+                        color: isDark ? AppColors.darkMutedText : const Color(0xFF4A5565),
                         fontSize: data.sp(14).clamp(12.0, 14.0),
                         fontWeight: FontWeight.w400,
                       ),
@@ -512,7 +524,9 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
             width: double.infinity,
             padding: EdgeInsets.all(data.sx(16)),
             decoration: BoxDecoration(
-              color: const Color(0xFFF9FAFB),
+              color: isDark
+                  ? AppColors.darkSurfaceElevated
+                  : const Color(0xFFF9FAFB),
               borderRadius: BorderRadius.circular(data.sr(10)),
             ),
             child: Column(
@@ -521,6 +535,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                   children: [
                     Expanded(
                       child: _miniMetric(
+                        context,
                         data,
                         label: 'Your Budget',
                         value: bid.yourBudget,
@@ -530,6 +545,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                     SizedBox(width: data.sx(16)),
                     Expanded(
                       child: _miniMetric(
+                        context,
                         data,
                         label: 'Quoted Price',
                         value: bid.quotedPrice,
@@ -539,14 +555,21 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                   ],
                 ),
                 SizedBox(height: data.sy(10)),
-                Divider(height: 1, color: Colors.black.withValues(alpha: 0.1)),
+                Divider(
+                  height: 1,
+                  color: isDark
+                      ? AppColors.darkBorder
+                      : Colors.black.withValues(alpha: 0.1),
+                ),
                 SizedBox(height: data.sy(10)),
                 Row(
                   children: [
                     Text(
                       'Difference:',
                       style: TextStyle(
-                        color: const Color(0xFF4A5565),
+                        color: isDark
+                            ? AppColors.darkMutedText
+                            : const Color(0xFF4A5565),
                         fontSize: data.sp(14).clamp(12.0, 14.0),
                         fontWeight: FontWeight.w400,
                       ),
@@ -569,7 +592,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
           Text(
             'Proposal:',
             style: TextStyle(
-              color: const Color(0xFF4A5565),
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF4A5565),
               fontSize: data.sp(14).clamp(12.0, 14.0),
               fontWeight: FontWeight.w400,
             ),
@@ -579,15 +602,17 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
             width: double.infinity,
             padding: EdgeInsets.all(data.sx(13)),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: isDark ? AppColors.darkSurfaceElevated : Colors.white,
               borderRadius: BorderRadius.circular(data.sr(10)),
-              border: Border.all(color: const Color(0xFFF3F4F6)),
+              border: Border.all(
+                color: isDark ? AppColors.darkBorder : const Color(0xFFF3F4F6),
+              ),
             ),
             child: Text(
               bid.proposal,
               textAlign: TextAlign.justify,
               style: TextStyle(
-                color: const Color(0xFF364153),
+                color: isDark ? AppColors.darkText : const Color(0xFF364153),
                 fontSize: data.sp(13).clamp(12.0, 13.0),
                 fontWeight: FontWeight.w400,
                 height: 1.45,
@@ -598,7 +623,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
           Text(
             bid.submittedText,
             style: TextStyle(
-              color: const Color(0xFF6A7282),
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
               fontSize: data.sp(12).clamp(11.0, 12.0),
               fontWeight: FontWeight.w400,
             ),
@@ -708,18 +733,20 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
   }
 
   Widget _miniMetric(
+    BuildContext context,
     ResponsivePageData data, {
     required String label,
     required String value,
     required Color valueColor,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
           style: TextStyle(
-            color: const Color(0xFF6A7282),
+            color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
             fontSize: data.sp(12).clamp(11.0, 12.0),
             fontWeight: FontWeight.w400,
           ),
@@ -736,12 +763,13 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
     );
   }
 
-  Widget _buildNoteCard(ResponsivePageData data) {
+  Widget _buildNoteCard(BuildContext context, ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(data.sx(24)),
       decoration: BoxDecoration(
-        color: const Color(0xFFEFF6FF),
+        color: isDark ? AppColors.darkSurface : const Color(0xFFEFF6FF),
         borderRadius: BorderRadius.circular(data.sr(14)),
         border: Border.all(color: const Color(0xFF4C8F70), width: 0.7),
       ),
