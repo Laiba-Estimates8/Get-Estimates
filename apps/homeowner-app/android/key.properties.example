@@ -1,6 +1,0 @@
-# Copy to key.properties (gitignored) and fill in after creating upload-keystore.jks.
-# PKCS12 keystores use the same password for store and key.
-storePassword=YOUR_STORE_PASSWORD
-keyPassword=YOUR_STORE_PASSWORD
-keyAlias=upload
-storeFile=/absolute/path/to/apps/homeowner-app/android/upload-keystore.jks

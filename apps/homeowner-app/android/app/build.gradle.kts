@@ -22,13 +22,6 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(keystorePropertiesFile.inputStream())
 }
 
-val agpMajor = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.substringBefore('.').toInt()
-
-if (agpMajor < 9) {
-   apply(plugin = "org.jetbrains.kotlin.android")
-}
-
-
 android {
     namespace = "app.getestimates.hw"
     compileSdk = flutter.compileSdkVersion
