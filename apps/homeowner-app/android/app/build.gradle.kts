@@ -22,6 +22,13 @@ if (keystorePropertiesFile.exists()) {
     keystoreProperties.load(keystorePropertiesFile.inputStream())
 }
 
+val agpMajor = com.android.Version.ANDROID_GRADLE_PLUGIN_VERSION.substringBefore('.').toInt()
+
+if (agpMajor < 9) {
+   apply(plugin = "org.jetbrains.kotlin.android")
+}
+
+
 android {
     namespace = "app.getestimates.hw"
     compileSdk = flutter.compileSdkVersion
@@ -90,8 +97,10 @@ android {
 }
 
 kotlin {
+    project.extensions.configure(org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension::class.java) {
     compilerOptions {
         jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
+    }
     }
 }
 
