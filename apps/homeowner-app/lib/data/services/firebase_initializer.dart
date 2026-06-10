@@ -46,33 +46,49 @@ Future<void> _firebaseInitializeWithRetry() async {
   }
 }
 
+// Future<void> _activateAppCheck() async {
+//   try {
+//     // Debug mode: skip App Check on first launch (avoids blocking on missing debug token).
+//     // App Check will self-activate on later screens that need it. This allows the app to
+//     // launch and test auth flows without waiting for Firebase Console debug token registration.
+//     // if (kDebugMode) {
+//     //   debugPrint('[FirebaseInitializer] App Check skipped in debug mode (will lazy-init).');
+//     //   return;
+//     // }
+
+//     await FirebaseAppCheck.instance.activate(
+//       // Release/profile: Play Integrity (Android) and App Attest + Device Check (iOS).
+//       providerAndroid: const AndroidPlayIntegrityProvider(),
+//       providerApple: const AppleAppAttestWithDeviceCheckFallbackProvider(),
+//     );
+//     debugPrint('[FirebaseInitializer] App Check activated (release mode).');
+//   } catch (e, st) {
+//     debugPrint('[FirebaseInitializer] App Check activation failed: $e');
+//     debugPrintStack(stackTrace: st);
+//     if (!kDebugMode) {
+//       await FirebaseCrashlytics.instance.recordError(
+//         e,
+//         st,
+//         fatal: false,
+//         reason: 'FirebaseAppCheck.activate failed',
+//       );
+//     }
+//   }
+// }
+
 Future<void> _activateAppCheck() async {
   try {
-    // Debug mode: skip App Check on first launch (avoids blocking on missing debug token).
-    // App Check will self-activate on later screens that need it. This allows the app to
-    // launch and test auth flows without waiting for Firebase Console debug token registration.
-    if (kDebugMode) {
-      debugPrint('[FirebaseInitializer] App Check skipped in debug mode (will lazy-init).');
-      return;
-    }
-
     await FirebaseAppCheck.instance.activate(
-      // Release/profile: Play Integrity (Android) and App Attest + Device Check (iOS).
-      providerAndroid: const AndroidPlayIntegrityProvider(),
-      providerApple: const AppleAppAttestWithDeviceCheckFallbackProvider(),
+      androidProvider: kDebugMode
+          ? AndroidProvider.debug
+          : AndroidProvider.playIntegrity,
+      appleProvider: AppleProvider.deviceCheck,
     );
-    debugPrint('[FirebaseInitializer] App Check activated (release mode).');
+
+    debugPrint('[FirebaseInitializer] App Check activated.');
   } catch (e, st) {
     debugPrint('[FirebaseInitializer] App Check activation failed: $e');
     debugPrintStack(stackTrace: st);
-    if (!kDebugMode) {
-      await FirebaseCrashlytics.instance.recordError(
-        e,
-        st,
-        fatal: false,
-        reason: 'FirebaseAppCheck.activate failed',
-      );
-    }
   }
 }
 
