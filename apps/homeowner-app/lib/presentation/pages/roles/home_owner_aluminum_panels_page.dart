@@ -3,6 +3,7 @@ import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/estimate_folder_icon_anchor_menu.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/home_owner_progress_chrome_footer.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_next_button.dart';
 import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart';
@@ -112,11 +113,13 @@ class _HomeOwnerAluminumPanelsPageState
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ResponsivePage(
       designWidth: HomeOwnerAluminumPanelsPage._designWidth,
       designHeight: HomeOwnerAluminumPanelsPage._designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: HomeOwnerMintSheetColors.mintBackgroundOf(context),
+      statusBarBackgroundColor: HomeOwnerMintSheetColors.mintBackgroundOf(context),
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         final totalFooterHeight = data.homeOwnerBottomNavOuterHeight;
         final heroHeight = data.sy(308).clamp(280.0, 320.0);
@@ -191,6 +194,7 @@ class _HomeOwnerAluminumPanelsPageState
   }
 
   Widget _buildHero(ResponsivePageData data) {
+    final bgColor = HomeOwnerMintSheetColors.mintBackgroundOf(context);
     final heroHeight = data.sy(308).clamp(280.0, 320.0);
     return SizedBox(
       height: heroHeight,
@@ -198,19 +202,19 @@ class _HomeOwnerAluminumPanelsPageState
       child: Stack(
         fit: StackFit.expand,
         children: [
-          const Positioned.fill(child: ColoredBox(color: Color(0xFFF0F5F3))),
+          Positioned.fill(child: ColoredBox(color: bgColor)),
           Positioned(
             left: 0,
             right: 0,
             bottom: 0,
             height: heroHeight * 0.38,
             child: Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 gradient: LinearGradient(
                   begin: Alignment.topCenter,
                   end: Alignment.bottomCenter,
-                  colors: [Color(0x00F0F5F3), Color(0xFFF0F5F3)],
-                  stops: [0.0, 1.0],
+                  colors: [bgColor.withValues(alpha: 0.0), bgColor],
+                  stops: const [0.0, 1.0],
                 ),
               ),
             ),
@@ -221,15 +225,17 @@ class _HomeOwnerAluminumPanelsPageState
   }
 
   Widget _buildTopBar(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return HomeOwnerBackTitleHeaderRow(
       data: data,
       title: 'Aluminum Panels',
-      foregroundColor: const Color(0xFF090909),
+      foregroundColor: isDark ? AppColors.darkText : const Color(0xFF090909),
       onBack: () => Navigator.of(context).pop(),
     );
   }
 
   Widget _buildDimensionsCard(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
@@ -239,7 +245,7 @@ class _HomeOwnerAluminumPanelsPageState
         data.sy(28),
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(data.sr(25)),
       ),
       child: Column(
@@ -248,7 +254,7 @@ class _HomeOwnerAluminumPanelsPageState
           Text(
             'Number of Opening Panels',
             style: TextStyle(
-              color: const Color(0xFF4A5565),
+              color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
               fontSize: data.sp(16).clamp(14.0, 16.0),
               fontWeight: FontWeight.w500,
             ),
@@ -257,7 +263,7 @@ class _HomeOwnerAluminumPanelsPageState
           Text(
             'Number of Opening Panels',
             style: TextStyle(
-              color: const Color(0xFF1F1F39),
+              color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
               fontSize: data.sp(12).clamp(11.0, 12.0),
               fontWeight: FontWeight.w600,
             ),
@@ -275,7 +281,7 @@ class _HomeOwnerAluminumPanelsPageState
               Text(
                 '$_panelCount',
                 style: TextStyle(
-                  color: const Color(0xFF0A0A0A),
+                  color: isDark ? AppColors.darkText : const Color(0xFF0A0A0A),
                   fontSize: data.sp(30).clamp(24.0, 30.0),
                   fontWeight: FontWeight.w500,
                 ),
@@ -292,7 +298,7 @@ class _HomeOwnerAluminumPanelsPageState
           Text(
             'Wardrobe Dimensions',
             style: TextStyle(
-              color: const Color(0xFF4A5565),
+              color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
               fontSize: data.sp(16).clamp(14.0, 16.0),
               fontWeight: FontWeight.w500,
             ),
@@ -321,6 +327,7 @@ class _HomeOwnerAluminumPanelsPageState
     required IconData icon,
     required VoidCallback onTap,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(data.sr(8)),
@@ -328,13 +335,15 @@ class _HomeOwnerAluminumPanelsPageState
         width: data.sr(36).clamp(34.0, 36.0),
         height: data.sr(36).clamp(34.0, 36.0),
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: isDark ? AppColors.darkSurfaceElevated : Colors.white,
           borderRadius: BorderRadius.circular(data.sr(8)),
-          border: Border.all(color: const Color(0xFFD7D7D7)),
+          border: Border.all(
+            color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+          ),
         ),
         child: Icon(
           icon,
-          color: const Color(0xFF0A0A0A),
+          color: isDark ? AppColors.darkText : const Color(0xFF0A0A0A),
           size: data.sr(16).clamp(14.0, 16.0),
         ),
       ),
@@ -342,13 +351,14 @@ class _HomeOwnerAluminumPanelsPageState
   }
 
   Widget _buildEstimateNameSection(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Estimate Name',
           style: TextStyle(
-            color: const Color(0xFF1F1F39),
+            color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
             fontSize: data.sp(12).clamp(11.0, 12.0),
             fontWeight: FontWeight.w600,
             height: 1.4,
@@ -358,9 +368,11 @@ class _HomeOwnerAluminumPanelsPageState
         Container(
           height: data.sy(49).clamp(46.0, 50.0),
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: isDark ? AppColors.darkSurface : Colors.white,
             borderRadius: BorderRadius.circular(data.sr(14)),
-            border: Border.all(color: const Color(0xFFD7D7D7)),
+            border: Border.all(
+              color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+            ),
           ),
           child: Row(
             children: [
@@ -373,7 +385,7 @@ class _HomeOwnerAluminumPanelsPageState
                   decoration: InputDecoration(
                     hintText: 'Enter name..',
                     hintStyle: TextStyle(
-                      color: const Color(0xFF646464),
+                      color: isDark ? AppColors.darkMutedText : const Color(0xFF646464),
                       fontSize: data.sp(14).clamp(13.0, 14.0),
                       fontWeight: FontWeight.w400,
                     ),
@@ -381,7 +393,7 @@ class _HomeOwnerAluminumPanelsPageState
                     isDense: true,
                   ),
                   style: TextStyle(
-                    color: const Color(0xFF646464),
+                    color: isDark ? AppColors.darkText : const Color(0xFF646464),
                     fontSize: data.sp(14).clamp(13.0, 14.0),
                     fontWeight: FontWeight.w400,
                   ),
@@ -405,6 +417,7 @@ class _HomeOwnerAluminumPanelsPageState
   }
 
   Widget _buildFolderIconPicker(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final buttonSize = data.sr(40).clamp(36.0, 40.0);
     return InkWell(
       key: _folderIconButtonKey,
@@ -414,7 +427,7 @@ class _HomeOwnerAluminumPanelsPageState
         width: buttonSize,
         height: buttonSize,
         decoration: BoxDecoration(
-          color: const Color(0xFFF0F5F3),
+          color: isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF0F5F3),
           borderRadius: BorderRadius.circular(data.sr(10)),
         ),
         child: Center(
@@ -434,6 +447,7 @@ class _HomeOwnerAluminumPanelsPageState
     required TextEditingController controller,
     String? hintText,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final focusNode = controller == _lengthController
         ? _lengthFocusNode
         : controller == _heightController
@@ -445,7 +459,7 @@ class _HomeOwnerAluminumPanelsPageState
         Text(
           label,
           style: TextStyle(
-            color: const Color(0xFF1F1F39),
+            color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
             fontSize: data.sp(12).clamp(11.0, 12.0),
             fontWeight: FontWeight.w600,
             height: 1.4,
@@ -464,18 +478,22 @@ class _HomeOwnerAluminumPanelsPageState
             decoration: InputDecoration(
               hintText: hintText,
               hintStyle: TextStyle(
-                color: const Color(0xFF9CA3AF),
+                color: isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF),
                 fontSize: data.sp(14).clamp(13.0, 14.0),
                 fontWeight: FontWeight.w400,
               ),
               contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(data.sr(14)),
-                borderSide: const BorderSide(color: Color(0xFFD7D7D7)),
+                borderSide: BorderSide(
+                  color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+                ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(data.sr(14)),
-                borderSide: const BorderSide(color: Color(0xFFD7D7D7)),
+                borderSide: BorderSide(
+                  color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+                ),
               ),
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(data.sr(14)),
@@ -483,7 +501,7 @@ class _HomeOwnerAluminumPanelsPageState
               ),
             ),
             style: TextStyle(
-              color: const Color(0xFF646464),
+              color: isDark ? AppColors.darkText : const Color(0xFF646464),
               fontSize: data.sp(14).clamp(13.0, 14.0),
               fontWeight: FontWeight.w400,
               height: 1.7,

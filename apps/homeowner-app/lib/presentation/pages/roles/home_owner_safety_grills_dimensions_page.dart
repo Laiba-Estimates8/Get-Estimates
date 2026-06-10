@@ -216,7 +216,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         // flows so the strip under [HomeOwnerProgressChromeFooter] stays the app mint
         // (not the platform default grey).
         return HomeOwnerStackedRouteWithBottomChrome(
-          backdrop: HomeOwnerMintSheetColors.mintBackground,
+          backdrop: HomeOwnerMintSheetColors.mintBackgroundOf(context),
           main: SingleChildScrollView(
             padding:
                 EdgeInsets.fromLTRB(
@@ -472,7 +472,9 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                   borderRadius: BorderRadius.circular(data.sr(12)),
                   icon: Icon(
                     Icons.keyboard_arrow_down_rounded,
-                    color: isDark ? AppColors.darkText : const Color(0xFF090909),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF090909),
                     size: data.sr(18).clamp(16.0, 18.0),
                   ),
                   style: fieldStyle,
@@ -540,7 +542,9 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                     isCollapsed: true,
                   ),
                   style: TextStyle(
-                    color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF1F1F39),
                     fontSize: data.sp(14).clamp(13.0, 14.0),
                     fontWeight: FontWeight.w400,
                   ),
@@ -575,7 +579,9 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         width: buttonSize,
         height: buttonSize,
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF0F5F3),
+          color: isDark
+              ? AppColors.darkSurfaceElevated
+              : const Color(0xFFF0F5F3),
           borderRadius: BorderRadius.circular(data.sr(10)),
         ),
         child: Center(
@@ -857,13 +863,17 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(data.sr(14)),
                 borderSide: BorderSide(
-                  color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+                  color: isDark
+                      ? AppColors.darkBorder
+                      : const Color(0xFFD7D7D7),
                 ),
               ),
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(data.sr(14)),
                 borderSide: BorderSide(
-                  color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
+                  color: isDark
+                      ? AppColors.darkBorder
+                      : const Color(0xFFD7D7D7),
                 ),
               ),
               focusedBorder: OutlineInputBorder(
@@ -914,12 +924,16 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                 'height': _heightController.text.trim(),
                 if (RouteArgs.string(args, 'description')?.trim().isNotEmpty ==
                     true)
-                  'productDescription':
-                      RouteArgs.string(args, 'description')!.trim(),
+                  'productDescription': RouteArgs.string(
+                    args,
+                    'description',
+                  )!.trim(),
                 if (RouteArgs.string(args, 'designId')?.trim().isNotEmpty ==
                     true)
-                  'inspirationDesignId':
-                      RouteArgs.string(args, 'designId')!.trim(),
+                  'inspirationDesignId': RouteArgs.string(
+                    args,
+                    'designId',
+                  )!.trim(),
                 if (_selectedPillarOption != null)
                   'pillarOption': _selectedPillarOption,
                 'previewImageAsset': RouteArgs.string(

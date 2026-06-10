@@ -61,9 +61,8 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   static const _fallbackPreviewImageAsset = 'assets/images/frame_12.png';
   static final _pkrNumberFormat = NumberFormat.decimalPattern();
 
-  static const _savedEditBg = Color(0xFFFFFFFF);
-  static const _savedEditBorder = Color(0xFFE0E0E0);
-  static const _savedEditFg = Color(0xFF000000);
+  static const _savedEditBorderLight = Color(0xFFE0E0E0);
+  static const _savedEditBorderDark = Color(0xFF4A4A4A);
   static const _savedDeleteBg = Color(0xFFD81B43);
   static const _savedDeleteFg = Color(0xFFFFFFFF);
 
@@ -164,11 +163,12 @@ class _HomeOwnerAluminumPanelsSummaryPageState
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ResponsivePage(
       designWidth: HomeOwnerAluminumPanelsSummaryPage._designWidth,
       designHeight: HomeOwnerAluminumPanelsSummaryPage._designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         return Stack(
           children: [
@@ -215,6 +215,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   }
 
   Widget _buildPanelTabs(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Align(
       alignment: Alignment.center,
       child: SingleChildScrollView(
@@ -237,12 +238,16 @@ class _HomeOwnerAluminumPanelsSummaryPageState
                         : null,
                     color: _selectedPanelIndex == i
                         ? null
-                        : Colors.white.withValues(alpha: 0.72),
+                        : isDark
+                            ? AppColors.darkSurface.withValues(alpha: 0.85)
+                            : Colors.white.withValues(alpha: 0.72),
                     borderRadius: BorderRadius.circular(data.sr(14)),
                     border: Border.all(
                       color: _selectedPanelIndex == i
                           ? Colors.transparent
-                          : Colors.white.withValues(alpha: 0.6),
+                          : isDark
+                              ? AppColors.darkBorder
+                              : Colors.white.withValues(alpha: 0.6),
                     ),
                     boxShadow: const [
                       BoxShadow(
@@ -258,7 +263,9 @@ class _HomeOwnerAluminumPanelsSummaryPageState
                       style: TextStyle(
                         color: _selectedPanelIndex == i
                             ? Colors.white
-                            : const Color(0xFF4A5565),
+                            : isDark
+                                ? AppColors.darkText
+                                : const Color(0xFF4A5565),
                         fontWeight: FontWeight.w500,
                         fontSize: data.sp(12).clamp(11.0, 12.0),
                       ),
@@ -274,10 +281,11 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   }
 
   Widget _buildTopBar(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return HomeOwnerBackTitleHeaderRow(
       data: data,
       title: 'Aluminum Panels',
-      foregroundColor: const Color(0xFF090909),
+      foregroundColor: isDark ? AppColors.darkText : const Color(0xFF090909),
       onBack: () => Navigator.of(context).pop(),
     );
   }
@@ -575,6 +583,11 @@ class _HomeOwnerAluminumPanelsSummaryPageState
   }
 
   Widget _buildBottomActions(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final savedEditBg = isDark ? AppColors.darkSurface : const Color(0xFFFFFFFF);
+    final savedEditBorder = isDark ? _savedEditBorderDark : _savedEditBorderLight;
+    final savedEditFg = isDark ? AppColors.darkText : const Color(0xFF000000);
+    final downloadBg = isDark ? AppColors.darkSurface : Colors.white;
     if (widget.viewingSavedEstimate) {
       final pillR = data.sr(18).clamp(16.0, 22.0);
       final actionH = data.sy(50).clamp(46.0, 54.0);
@@ -587,9 +600,9 @@ class _HomeOwnerAluminumPanelsSummaryPageState
                   data,
                   height: actionH,
                   borderRadius: pillR,
-                  backgroundColor: _savedEditBg,
-                  border: Border.all(color: _savedEditBorder, width: 1),
-                  foregroundColor: _savedEditFg,
+                  backgroundColor: savedEditBg,
+                  border: Border.all(color: savedEditBorder, width: 1),
+                  foregroundColor: savedEditFg,
                   icon: Icons.edit_outlined,
                   label: 'Edit',
                   onTap: _editSavedEstimate,
@@ -618,7 +631,7 @@ class _HomeOwnerAluminumPanelsSummaryPageState
                   data,
                   height: actionH,
                   borderRadius: pillR,
-                  backgroundColor: Colors.white,
+                  backgroundColor: downloadBg,
                   border: Border.all(color: const Color(0xFF4C8F70), width: 1),
                   foregroundColor: const Color(0xFF4C8F70),
                   icon: Icons.download_rounded,
@@ -816,11 +829,12 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     required String label,
     required VoidCallback onTap,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       height: data.sy(46).clamp(42.0, 46.0),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: isDark ? AppColors.darkSurface : Colors.white,
           borderRadius: BorderRadius.circular(data.sr(12)),
           border: Border.all(color: const Color(0xFF4C8F70)),
         ),
@@ -864,13 +878,14 @@ class _HomeOwnerAluminumPanelsSummaryPageState
     required String label,
     required VoidCallback onTap,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     final size = data.sy(46).clamp(42.0, 46.0);
     return SizedBox(
       width: data.sx(96).clamp(86.0, 102.0),
       height: size,
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: isDark ? AppColors.darkSurface : Colors.white,
           borderRadius: BorderRadius.circular(data.sr(12)),
           border: Border.all(color: const Color(0xFF4C8F70)),
         ),
