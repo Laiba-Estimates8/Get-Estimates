@@ -13,6 +13,7 @@ Future<void> showEstimateFolderIconAnchorMenu({
 }) async {
   final buttonContext = anchorKey.currentContext;
   if (buttonContext == null) return;
+  final isDark = Theme.of(context).brightness == Brightness.dark;
 
   final buttonRenderObject = buttonContext.findRenderObject();
   final overlayRenderObject = Overlay.of(context).context.findRenderObject();
@@ -88,12 +89,20 @@ Future<void> showEstimateFolderIconAnchorMenu({
                         data.sy(10),
                       ),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: isDark
+                            ? AppColors.darkSurface
+                            : Colors.white,
                         borderRadius: BorderRadius.circular(data.sr(14)),
-                        border: Border.all(color: const Color(0xFFE5E7EB)),
-                        boxShadow: const [
+                        border: Border.all(
+                          color: isDark
+                              ? AppColors.darkBorder
+                              : const Color(0xFFE5E7EB),
+                        ),
+                        boxShadow: [
                           BoxShadow(
-                            color: Color(0x22000000),
+                            color: isDark
+                                ? const Color(0x40000000)
+                                : const Color(0x22000000),
                             blurRadius: 14,
                             offset: Offset(0, 5),
                           ),
@@ -106,7 +115,9 @@ Future<void> showEstimateFolderIconAnchorMenu({
                           Text(
                             'Estimate list icon',
                             style: TextStyle(
-                              color: const Color(0xFF1F1F39),
+                              color: isDark
+                                  ? AppColors.darkText
+                                  : const Color(0xFF1F1F39),
                               fontSize: data.sp(13).clamp(12.0, 14.0),
                               fontWeight: FontWeight.w600,
                             ),
@@ -115,7 +126,9 @@ Future<void> showEstimateFolderIconAnchorMenu({
                           Text(
                             'Shown next to this estimate in My Estimates',
                             style: TextStyle(
-                              color: const Color(0xFF6B7280),
+                              color: isDark
+                                  ? AppColors.darkMutedText
+                                  : const Color(0xFF6B7280),
                               fontSize: data.sp(11).clamp(10.0, 12.0),
                               height: 1.25,
                             ),
@@ -149,14 +162,20 @@ Future<void> showEstimateFolderIconAnchorMenu({
                                     padding: EdgeInsets.all(data.sr(4)),
                                     decoration: BoxDecoration(
                                       color: selected
-                                          ? const Color(0xFFE8EEEB)
-                                          : const Color(0xFFF9FAFB),
+                                          ? (isDark
+                                              ? AppColors.darkSurfaceElevated
+                                              : const Color(0xFFE8EEEB))
+                                          : (isDark
+                                              ? AppColors.darkSurface
+                                              : const Color(0xFFF9FAFB)),
                                       borderRadius:
                                           BorderRadius.circular(data.sr(10)),
                                       border: Border.all(
                                         color: selected
                                             ? AppColors.primaryGrStart
-                                            : const Color(0xFFE5E7EB),
+                                            : (isDark
+                                                ? AppColors.darkBorder
+                                                : const Color(0xFFE5E7EB)),
                                         width: selected ? 1.5 : 1,
                                       ),
                                     ),
