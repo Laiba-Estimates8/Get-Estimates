@@ -1,5 +1,6 @@
 plugins {
     id 'com.android.library'
+    id 'org.jetbrains.kotlin.android'
 }
 
 group 'io.flutter.plugins.firebase.appcheck'
@@ -8,73 +9,62 @@ version '1.0-SNAPSHOT'
 apply from: file("local-config.gradle")
 
 rootProject.allprojects {
-  repositories {
-    google()
-    mavenCentral()
-  }
+    repositories {
+        google()
+        mavenCentral()
+    }
 }
 
 def firebaseCoreProject = findProject(':firebase_core')
 if (firebaseCoreProject == null) {
-  throw new GradleException('Could not find the firebase_core FlutterFire plugin, have you added it as a dependency in your pubspec?')
-} else if (!firebaseCoreProject.properties['FirebaseSDKVersion']) {
-  throw new GradleException('A newer version of the firebase_core FlutterFire plugin is required, please update your firebase_core pubspec dependency.')
+    throw new GradleException('Could not find firebase_core.')
 }
 
 def getRootProjectExtOrCoreProperty(name, firebaseCoreProject) {
-  if (!rootProject.ext.has('FlutterFire')) return firebaseCoreProject.properties[name]
-  if (!rootProject.ext.get('FlutterFire')[name]) return firebaseCoreProject.properties[name]
-  return rootProject.ext.get('FlutterFire').get(name)
+    if (!rootProject.ext.has('FlutterFire')) return firebaseCoreProject.properties[name]
+    if (!rootProject.ext.get('FlutterFire')[name]) return firebaseCoreProject.properties[name]
+    return rootProject.ext.get('FlutterFire').get(name)
 }
 
 android {
-  if (project.android.hasProperty("namespace")) {
-    namespace 'io.flutter.plugins.firebase.appcheck'
-  }
+    if (project.android.hasProperty("namespace")) {
+        namespace "io.flutter.plugins.firebase.appcheck"
+    }
 
-  compileSdkVersion project.ext.compileSdk
+    compileSdkVersion project.ext.compileSdk
 
-  defaultConfig {
-    minSdkVersion project.ext.minSdk
-    testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
-  }
+    defaultConfig {
+        minSdkVersion project.ext.minSdk
+        testInstrumentationRunner "androidx.test.runner.AndroidJUnitRunner"
+    }
 
-  compileOptions {
-    sourceCompatibility project.ext.javaVersion
-    targetCompatibility project.ext.javaVersion
-  }
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
 
-  sourceSets {
-    main.java.srcDirs += "src/main/kotlin"
-    test.java.srcDirs += "src/test/kotlin"
-  }
+    kotlinOptions {
+        jvmTarget = "17"
+    }
 
-  buildFeatures {
-    buildConfig true
-  }
+    sourceSets {
+        main.java.srcDirs += "src/main/kotlin"
+        test.java.srcDirs += "src/test/kotlin"
+    }
 
-  lintOptions {
-    disable 'InvalidPackage'
-  }
+    buildFeatures {
+        buildConfig true
+    }
 
-  dependencies {
+    lintOptions {
+        disable 'InvalidPackage'
+    }
+}
+
+dependencies {
     api firebaseCoreProject
     implementation platform("com.google.firebase:firebase-bom:${getRootProjectExtOrCoreProperty("FirebaseSDKVersion", firebaseCoreProject)}")
-    implementation 'com.google.firebase:firebase-appcheck-debug'
-    implementation 'com.google.firebase:firebase-appcheck-playintegrity'
-    implementation 'androidx.annotation:annotation:1.7.0'
-  }
+    implementation "com.google.firebase:firebase-appcheck-debug"
+    implementation "com.google.firebase:firebase-appcheck-playintegrity"
+    implementation "androidx.annotation:annotation:1.7.0"
 }
-
-plugins.withId("org.jetbrains.kotlin.android") {
-  kotlin {
-    compilerOptions {
-      jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.fromTarget(project.ext.javaVersion.toString())
-    }
-  }
-}
-
-apply from: file("./user-agent.gradle")cd E:\Get-Estimates\apps\homeowner-app\android
-findstr /s /i "kotlin.android" build.gradle* settings.gradle*
-cd ..
-flutter build apk --debug

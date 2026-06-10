@@ -86,32 +86,6 @@ dev_dependencies:
   # rules and activating additional ones.
   flutter_lints: ^6.0.0
 
-dependency_overrides:
-  audioplayers_android:
-    path: ../../packages/built_in_kotlin_patches/audioplayers_android-5.2.1
-  camera_android_camerax:
-    path: ../../packages/built_in_kotlin_patches/camera_android_camerax-0.7.2+1
-  firebase_analytics:
-    path: ../../packages/built_in_kotlin_patches/firebase_analytics-12.4.2
-  firebase_app_check:
-    path: ../../packages/built_in_kotlin_patches/firebase_app_check-0.4.4+2
-  firebase_storage:
-    path: ../../packages/built_in_kotlin_patches/firebase_storage-13.4.2
-  flutter_image_compress_common:
-    path: ../../packages/built_in_kotlin_patches/flutter_image_compress_common-1.0.6
-  google_sign_in_android:
-    path: ../../packages/built_in_kotlin_patches/google_sign_in_android-7.2.13
-  image_picker_android:
-    path: ../../packages/built_in_kotlin_patches/image_picker_android-0.8.13+19
-  local_auth_android:
-    path: ../../packages/built_in_kotlin_patches/local_auth_android-2.0.8
-  package_info_plus:
-    path: ../../packages/built_in_kotlin_patches/package_info_plus-10.1.0
-  shared_preferences_android:
-    path: ../../packages/built_in_kotlin_patches/shared_preferences_android-2.4.25
-  sign_in_with_apple:
-    path: ../../packages/built_in_kotlin_patches/sign_in_with_apple-8.1.0
-
 # For information on the generic Dart part of this file, see the
 # following page: https://dart.dev/tools/pub/pubspec
 
