@@ -28,9 +28,10 @@ linter:
 analyzer:
   exclude:
     - "node_modules/**"
-    # Vendored plugin demos/tests live under packages/ar_flutter_plugin_2/analysis_options.yaml too.
-    - "packages/ar_flutter_plugin_2/examples/**"
-    - "packages/ar_flutter_plugin_2/test/**"
+    # Nested Flutter apps and vendored packages have their own pubspecs and
+    # analyzer contexts; analyzing them from the root app produces false errors.
+    - "apps/**"
+    - "packages/**"
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options
