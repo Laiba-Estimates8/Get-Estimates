@@ -21,6 +21,10 @@ class FabricatorBottomNav extends StatelessWidget {
     this.useViewPaddingBottomInset = false,
   });
 
+  // Legacy callers still reserve scroll space using a static height value.
+  // Use the max content height so the page never under-reserves space.
+  static const double height = kFabricatorNavBarContentHeightMax;
+
   final ResponsivePageData data;
   final FabricatorNavTab activeTab;
   final bool includeBottomInset;
@@ -88,16 +92,18 @@ class FabricatorBottomNav extends StatelessWidget {
                             active:
                                 !disableActiveState &&
                                 activeTab == FabricatorNavTab.home,
-                            onTap: () => Navigator.of(
-                              context,
-                            ).pushReplacementNamed(AppRouter.fabricatorInterface),
+                            onTap: () =>
+                                Navigator.of(context).pushReplacementNamed(
+                                  AppRouter.fabricatorInterface,
+                                ),
                             data: data,
                           ),
                         ),
                         Expanded(
                           child: ValueListenableBuilder<bool>(
-                            valueListenable:
-                                SavedEstimatesStore.instance.estimatesGlowListenable,
+                            valueListenable: SavedEstimatesStore
+                                .instance
+                                .estimatesGlowListenable,
                             builder: (context, showGlow, _) {
                               return _BottomNavItem(
                                 label: 'Saved',
@@ -109,7 +115,8 @@ class FabricatorBottomNav extends StatelessWidget {
                                 showGlow:
                                     showGlow &&
                                     (disableActiveState ||
-                                        activeTab != FabricatorNavTab.estimates),
+                                        activeTab !=
+                                            FabricatorNavTab.estimates),
                                 onTap: () {
                                   SavedEstimatesStore.instance.clearGlow();
                                   Navigator.of(context).pushReplacementNamed(
@@ -128,8 +135,8 @@ class FabricatorBottomNav extends StatelessWidget {
                             active:
                                 !disableActiveState &&
                                 activeTab == FabricatorNavTab.bids,
-                            onTap: () => Navigator.of(context)
-                                .pushReplacementNamed(
+                            onTap: () =>
+                                Navigator.of(context).pushReplacementNamed(
                                   AppRouter.fabricatorProjectBids,
                                 ),
                             data: data,
@@ -137,8 +144,9 @@ class FabricatorBottomNav extends StatelessWidget {
                         ),
                         Expanded(
                           child: ValueListenableBuilder<bool>(
-                            valueListenable:
-                                SavedProjectsStore.instance.projectsGlowListenable,
+                            valueListenable: SavedProjectsStore
+                                .instance
+                                .projectsGlowListenable,
                             builder: (context, showGlow, _) {
                               return _BottomNavItem(
                                 label: 'Projects',
@@ -171,13 +179,15 @@ class FabricatorBottomNav extends StatelessWidget {
                                 !disableActiveState &&
                                 activeTab == FabricatorNavTab.profile,
                             onTap: () {
-                              final prev = ModalRoute.of(context)?.settings.name;
+                              final prev = ModalRoute.of(
+                                context,
+                              )?.settings.name;
                               final returnTo =
                                   (prev != null &&
-                                          prev.isNotEmpty &&
-                                          prev != AppRouter.fabricatorProfile)
-                                      ? prev
-                                      : AppRouter.fabricatorInterface;
+                                      prev.isNotEmpty &&
+                                      prev != AppRouter.fabricatorProfile)
+                                  ? prev
+                                  : AppRouter.fabricatorInterface;
                               Navigator.of(context).pushReplacementNamed(
                                 AppRouter.fabricatorProfile,
                                 arguments: {
@@ -257,13 +267,13 @@ class _BottomNavItem extends StatelessWidget {
                   width: side,
                   height: side,
                   child: SvgPicture.asset(
-                          svgAsset,
-                          fit: BoxFit.contain,
-                          colorFilter: ColorFilter.mode(
-                            active ? AppColors.primaryGrStart : inactive,
-                            BlendMode.srcIn,
-                          ),
-                        ),
+                    svgAsset,
+                    fit: BoxFit.contain,
+                    colorFilter: ColorFilter.mode(
+                      active ? AppColors.primaryGrStart : inactive,
+                      BlendMode.srcIn,
+                    ),
+                  ),
                 ),
                 SizedBox(height: data.sy(3).clamp(2.0, 4.0)),
                 Text(

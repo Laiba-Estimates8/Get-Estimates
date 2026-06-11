@@ -49,10 +49,9 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     await FirebaseAuth.instance.signOut();
     await LocalStorageService.instance.setIsLoggedIn(false);
     if (!mounted) return;
-    Navigator.of(context).pushNamedAndRemoveUntil(
-      AppRouter.loginSignupOne,
-      (route) => false,
-    );
+    Navigator.of(
+      context,
+    ).pushNamedAndRemoveUntil(AppRouter.loginSignupOne, (route) => false);
   }
 
   Future<void> _scheduleAccountDeletionAndSignOut() async {
@@ -61,14 +60,11 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
 
     final scheduledFor = DateTime.now().add(const Duration(days: 7));
     try {
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
-        {
-          'accountDeletionRequestedAt': FieldValue.serverTimestamp(),
-          'accountDeletionScheduledFor': Timestamp.fromDate(scheduledFor),
-          'accountStatus': 'pending_deletion',
-        },
-        SetOptions(merge: true),
-      );
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        'accountDeletionRequestedAt': FieldValue.serverTimestamp(),
+        'accountDeletionScheduledFor': Timestamp.fromDate(scheduledFor),
+        'accountStatus': 'pending_deletion',
+      }, SetOptions(merge: true));
     } catch (_) {
       if (!mounted) return;
       await AppMessagePopup.show(
@@ -203,7 +199,6 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                 child: FabricatorBottomNav(
                   data: data,
                   activeTab: FabricatorNavTab.profile,
-                  useViewPaddingBottomInset: true,
                 ),
               ),
             ],
@@ -232,9 +227,9 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     return StreamBuilder<DocumentSnapshot>(
       stream: FirebaseAuth.instance.currentUser != null
           ? FirebaseFirestore.instance
-              .collection('users')
-              .doc(FirebaseAuth.instance.currentUser!.uid)
-              .snapshots()
+                .collection('users')
+                .doc(FirebaseAuth.instance.currentUser!.uid)
+                .snapshots()
           : null,
       builder: (context, snapshot) {
         var name = 'User';
@@ -244,16 +239,20 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
           final userData = snapshot.data!.data() as Map<String, dynamic>?;
           if (userData != null) {
             final fullName =
-                userData['fullName'] ?? userData['name'] ?? userData['firstName'];
+                userData['fullName'] ??
+                userData['name'] ??
+                userData['firstName'];
             name = fullName?.toString().trim() ?? '';
-            phoneNumber = userData['phoneNumber'] ??
+            phoneNumber =
+                userData['phoneNumber'] ??
                 userData['phone'] ??
                 FirebaseAuth.instance.currentUser?.phoneNumber ??
                 '+00 000 0000000';
           }
         }
         if (name.isEmpty) {
-          final displayName = FirebaseAuth.instance.currentUser?.displayName?.trim();
+          final displayName = FirebaseAuth.instance.currentUser?.displayName
+              ?.trim();
           if (displayName != null && displayName.isNotEmpty) name = displayName;
         }
         if (name.isEmpty) name = 'User';
@@ -265,9 +264,13 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
         var initials = '';
         final parts = name.trim().split(RegExp(r'\s+'));
         if (parts.isNotEmpty) {
-          initials += parts.first.isNotEmpty ? parts.first[0].toUpperCase() : '';
+          initials += parts.first.isNotEmpty
+              ? parts.first[0].toUpperCase()
+              : '';
           if (parts.length > 1) {
-            initials += parts.last.isNotEmpty ? parts.last[0].toUpperCase() : '';
+            initials += parts.last.isNotEmpty
+                ? parts.last[0].toUpperCase()
+                : '';
           }
         }
         if (initials.isEmpty) initials = 'U';
@@ -340,9 +343,9 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                     ),
                   ),
                   InkWell(
-                    onTap: () => Navigator.of(context).pushNamed(
-                      AppRouter.fabricatorEditProfile,
-                    ),
+                    onTap: () => Navigator.of(
+                      context,
+                    ).pushNamed(AppRouter.fabricatorEditProfile),
                     borderRadius: BorderRadius.circular(data.sr(8)),
                     child: Padding(
                       padding: EdgeInsets.all(data.sr(2)),
@@ -451,7 +454,8 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             title: 'FAQ',
             subtitle: 'Frequently asked questions',
             trailing: Icons.chevron_right,
-            onTap: () => Navigator.of(context).pushNamed(AppRouter.fabricatorHelp),
+            onTap: () =>
+                Navigator.of(context).pushNamed(AppRouter.fabricatorHelp),
           ),
           Divider(color: dividerColor, height: data.sy(14)),
           _rowItem(
@@ -522,7 +526,11 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     );
   }
 
-  Widget _cardTitle(BuildContext context, ResponsivePageData data, String title) {
+  Widget _cardTitle(
+    BuildContext context,
+    ResponsivePageData data,
+    String title,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Text(
       title,
@@ -768,8 +776,8 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                   color: isSelected
                       ? Colors.white.withValues(alpha: 0.84)
                       : (isDark
-                          ? AppColors.darkMutedText
-                          : const Color(0xFF6B7280)),
+                            ? AppColors.darkMutedText
+                            : const Color(0xFF6B7280)),
                   fontSize: data.sp(10).clamp(9.0, 10.5),
                   fontWeight: FontWeight.w500,
                 ),
