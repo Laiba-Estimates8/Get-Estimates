@@ -1,106 +1,215 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/app_footer_version_label.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/theme/app_theme_controller.dart';
+import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-class FabricatorProfilePage extends StatelessWidget {
+class FabricatorProfilePage extends StatefulWidget {
   const FabricatorProfilePage({super.key});
 
+  @override
+  State<FabricatorProfilePage> createState() => _FabricatorProfilePageState();
+}
+
+class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
+  Future<void> _confirmLogout() async {
+    final confirmed = await AppMessagePopup.confirm(
+      context,
+      title: 'Are you sure?',
+      message: 'Are you sure you want to log out of your account?',
+      confirmLabel: 'Logout',
+    );
+    if (!confirmed || !mounted) return;
+    await _performLogout();
+  }
+
+  Future<void> _confirmDeleteAccount() async {
+    final confirmed = await AppMessagePopup.confirm(
+      context,
+      title: 'Are you sure?',
+      message: 'Account will be deleted in 7 days if not login again.',
+      confirmLabel: 'Delete Account',
+      isDestructive: true,
+    );
+    if (!confirmed || !mounted) return;
+    await _scheduleAccountDeletionAndSignOut();
+  }
+
+  Future<void> _performLogout() async {
+    await FirebaseAuth.instance.signOut();
+    await LocalStorageService.instance.setIsLoggedIn(false);
+    if (!mounted) return;
+    Navigator.of(context).pushNamedAndRemoveUntil(
+      AppRouter.loginSignupOne,
+      (route) => false,
+    );
+  }
+
+  Future<void> _scheduleAccountDeletionAndSignOut() async {
+    final user = FirebaseAuth.instance.currentUser;
+    if (user == null) return;
+
+    final scheduledFor = DateTime.now().add(const Duration(days: 7));
+    try {
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
+        {
+          'accountDeletionRequestedAt': FieldValue.serverTimestamp(),
+          'accountDeletionScheduledFor': Timestamp.fromDate(scheduledFor),
+          'accountStatus': 'pending_deletion',
+        },
+        SetOptions(merge: true),
+      );
+    } catch (_) {
+      if (!mounted) return;
+      await AppMessagePopup.show(
+        context,
+        message: 'Could not schedule account deletion. Please try again.',
+        isError: true,
+      );
+      return;
+    }
+
+    await _performLogout();
+  }
+
+  void _onProfileBackPressed(BuildContext context) {
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+      return;
+    }
+    final args = ModalRoute.of(context)?.settings.arguments;
+    String? popRoute;
+    if (args is Map) {
+      final route = args[AppRouter.fabricatorProfilePopRouteKey];
+      if (route is String &&
+          route.isNotEmpty &&
+          route != AppRouter.fabricatorProfile) {
+        popRoute = route;
+      }
+    }
+    if (popRoute != null) {
+      nav.pushReplacementNamed(popRoute);
+      return;
+    }
+    nav.pushReplacementNamed(AppRouter.fabricatorInterface);
+  }
+
   @override
   Widget build(BuildContext context) {
-    return ResponsivePage(
-      designWidth: _designWidth,
-      designHeight: _designHeight,
-      statusBarForegroundColor: Colors.white,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+    final canPop = Navigator.of(context).canPop();
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final dividerColor = isDark
+        ? AppColors.darkBorder.withValues(alpha: 0.9)
+        : const Color.fromRGBO(255, 255, 255, 0.7);
+    final textColor = isDark ? AppColors.darkText : Colors.black;
+    final profileGradient = isDark
+        ? const [Color(0xFF1F4535), Color(0xFF163227)]
+        : const [Color(0xFF4C8F70), Color(0xFF3A7057)];
+    return PopScope(
+      canPop: canPop,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _onProfileBackPressed(context);
+      },
+      child: ResponsivePage(
+        designWidth: _designWidth,
+        designHeight: _designHeight,
+        statusBarForegroundColor: Colors.white,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+            colors: profileGradient,
+          ),
         ),
-      ),
-      builder: (context, data) {
-        final now = DateTime.now();
-        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
-        return Stack(
-          children: [
-            Positioned(
-              top: data.sy(-8),
-              left: 0,
-              child: Container(
-                width: data.width,
-                height: data.sy(445),
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    stops: [0.1105, 1],
-                    colors: [
-                      Color.fromRGBO(0, 0, 0, 0.5),
-                      Color.fromRGBO(0, 0, 0, 0),
-                    ],
+        builder: (context, data) {
+          final now = DateTime.now();
+          return Stack(
+            children: [
+              Positioned(
+                top: data.sy(-8),
+                left: 0,
+                child: Container(
+                  width: data.width,
+                  height: data.sy(445),
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      stops: [0.1105, 1],
+                      colors: [
+                        Color.fromRGBO(0, 0, 0, 0.5),
+                        Color.fromRGBO(0, 0, 0, 0),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(16),
-                data.sy(59),
-                data.sx(16),
-                bottomNavHeight + data.sy(20),
-              ),
-              child: Column(
-                children: [
-                  _buildTopBar(context, data),
-                  SizedBox(height: data.sy(36)),
-                  _buildProfileCard(context, data),
-                  SizedBox(height: data.sy(24)),
-                  _buildSettingsCard(data),
-                  SizedBox(height: data.sy(24)),
-                  _buildHelpCard(context, data),
-                  SizedBox(height: data.sy(24)),
-                  _buildAccountCard(context, data),
-                  SizedBox(height: data.sy(60)),
-                  Text(
-                    AppFooterVersionLabel.line(now),
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                      fontWeight: FontWeight.w400,
+              SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  data.sx(16),
+                  data.sy(59),
+                  data.sx(16),
+                  data.fabricatorBottomNavOuterHeight + data.sy(20),
+                ),
+                child: Column(
+                  children: [
+                    _buildTopBar(context, data),
+                    SizedBox(height: data.sy(36)),
+                    _buildProfileCard(context, data),
+                    SizedBox(height: data.sy(24)),
+                    _buildThemeCard(context, data),
+                    SizedBox(height: data.sy(24)),
+                    _buildHelpCard(context, data, dividerColor),
+                    SizedBox(height: data.sy(24)),
+                    _buildAccountCard(context, data, textColor),
+                    SizedBox(height: data.sy(60)),
+                    Text(
+                      AppFooterVersionLabel.line(now),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
-                  ),
-                  Text(
-                    '© ${now.year} Get Estimates',
-                    textAlign: TextAlign.center,
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(14).clamp(12.0, 14.0),
-                      fontWeight: FontWeight.w400,
+                    Text(
+                      '© ${now.year} Get Estimates',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w400,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: FabricatorBottomNav(
-                data: data,
-                activeTab: FabricatorNavTab.profile,
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: FabricatorBottomNav(
+                  data: data,
+                  activeTab: FabricatorNavTab.profile,
+                  useViewPaddingBottomInset: true,
+                ),
               ),
-            ),
-          ],
-        );
-      },
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -109,120 +218,178 @@ class FabricatorProfilePage extends StatelessWidget {
       data: data,
       title: 'Profile Settings',
       foregroundColor: Colors.white,
-      onBack: () => Navigator.of(context).maybePop(),
+      onBack: () => _onProfileBackPressed(context),
     );
   }
 
   Widget _buildProfileCard(BuildContext context, ResponsivePageData data) {
-    return _glassCard(
-      data: data,
-      padding: EdgeInsets.all(data.sx(16).clamp(12.0, 18.0)),
-      child: Column(
-        children: [
-          Row(
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardColor = isDark
+        ? AppColors.darkSurface.withValues(alpha: 0.92)
+        : const Color.fromRGBO(255, 255, 255, 0.85);
+    final textColor = isDark ? AppColors.darkText : Colors.black;
+    return StreamBuilder<DocumentSnapshot>(
+      stream: FirebaseAuth.instance.currentUser != null
+          ? FirebaseFirestore.instance
+              .collection('users')
+              .doc(FirebaseAuth.instance.currentUser!.uid)
+              .snapshots()
+          : null,
+      builder: (context, snapshot) {
+        var name = 'User';
+        var phoneNumber = '+00 000 0000000';
+
+        if (snapshot.hasData && snapshot.data!.exists) {
+          final userData = snapshot.data!.data() as Map<String, dynamic>?;
+          if (userData != null) {
+            final fullName =
+                userData['fullName'] ?? userData['name'] ?? userData['firstName'];
+            name = fullName?.toString().trim() ?? '';
+            phoneNumber = userData['phoneNumber'] ??
+                userData['phone'] ??
+                FirebaseAuth.instance.currentUser?.phoneNumber ??
+                '+00 000 0000000';
+          }
+        }
+        if (name.isEmpty) {
+          final displayName = FirebaseAuth.instance.currentUser?.displayName?.trim();
+          if (displayName != null && displayName.isNotEmpty) name = displayName;
+        }
+        if (name.isEmpty) name = 'User';
+        if (phoneNumber == '+00 000 0000000' &&
+            FirebaseAuth.instance.currentUser?.phoneNumber != null) {
+          phoneNumber = FirebaseAuth.instance.currentUser!.phoneNumber!;
+        }
+
+        var initials = '';
+        final parts = name.trim().split(RegExp(r'\s+'));
+        if (parts.isNotEmpty) {
+          initials += parts.first.isNotEmpty ? parts.first[0].toUpperCase() : '';
+          if (parts.length > 1) {
+            initials += parts.last.isNotEmpty ? parts.last[0].toUpperCase() : '';
+          }
+        }
+        if (initials.isEmpty) initials = 'U';
+
+        return _glassCard(
+          data: data,
+          color: cardColor,
+          padding: EdgeInsets.all(data.sx(16).clamp(12.0, 18.0)),
+          child: Column(
             children: [
-              Container(
-                width: data.sr(58).clamp(52.0, 60.0),
-                height: data.sr(58).clamp(52.0, 60.0),
-                decoration: const BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: LinearGradient(
-                    begin: Alignment.centerLeft,
-                    end: Alignment.centerRight,
-                    colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
-                  ),
-                ),
-                child: Center(
-                  child: Text(
-                    'JD',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: data.sp(20).clamp(16.0, 20.0),
-                      fontWeight: FontWeight.w400,
-                    ),
-                  ),
-                ),
-              ),
-              SizedBox(width: data.sx(16)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'John Doe',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: Colors.black,
-                        fontSize: data.sp(18).clamp(16.0, 20.0),
-                        fontWeight: FontWeight.w600,
+              Row(
+                children: [
+                  Container(
+                    width: data.sr(58).clamp(52.0, 60.0),
+                    height: data.sr(58).clamp(52.0, 60.0),
+                    decoration: const BoxDecoration(
+                      shape: BoxShape.circle,
+                      gradient: LinearGradient(
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                        colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
                       ),
                     ),
-                    SizedBox(height: data.sy(4)),
-                    Container(
-                      padding: EdgeInsets.symmetric(
-                        horizontal: data.sx(12),
-                        vertical: data.sy(4),
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: AppColors.primaryGrGradient,
-                        borderRadius: BorderRadius.circular(data.sr(8)),
-                      ),
+                    child: Center(
                       child: Text(
-                        'Fabricator',
+                        initials,
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: data.sp(12).clamp(10.0, 12.0),
-                          fontWeight: FontWeight.w500,
+                          fontSize: data.sp(20).clamp(16.0, 20.0),
+                          fontWeight: FontWeight.w400,
                         ),
                       ),
                     ),
-                  ],
-                ),
-              ),
-              InkWell(
-                onTap: () => Navigator.of(
-                  context,
-                ).pushNamed(AppRouter.fabricatorEditProfile),
-                borderRadius: BorderRadius.circular(data.sr(8)),
-                child: Padding(
-                  padding: EdgeInsets.all(data.sr(2)),
-                  child: Icon(
-                    Icons.edit_outlined,
-                    color: Colors.black,
-                    size: data.sr(18),
                   ),
-                ),
+                  SizedBox(width: data.sx(16)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          name,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: data.sp(18).clamp(16.0, 20.0),
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                        SizedBox(height: data.sy(4)),
+                        Container(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: data.sx(12),
+                            vertical: data.sy(4),
+                          ),
+                          decoration: BoxDecoration(
+                            gradient: AppColors.primaryGrGradient,
+                            borderRadius: BorderRadius.circular(data.sr(8)),
+                          ),
+                          child: Text(
+                            'Fabricator',
+                            style: TextStyle(
+                              color: Colors.white,
+                              fontSize: data.sp(12).clamp(10.0, 12.0),
+                              fontWeight: FontWeight.w500,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  InkWell(
+                    onTap: () => Navigator.of(context).pushNamed(
+                      AppRouter.fabricatorEditProfile,
+                    ),
+                    borderRadius: BorderRadius.circular(data.sr(8)),
+                    child: Padding(
+                      padding: EdgeInsets.all(data.sr(2)),
+                      child: Icon(
+                        Icons.edit_outlined,
+                        color: textColor,
+                        size: data.sr(18),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              SizedBox(height: data.sy(16)),
+              Row(
+                children: [
+                  Icon(
+                    Icons.phone_outlined,
+                    color: textColor,
+                    size: data.sr(16),
+                  ),
+                  SizedBox(width: data.sx(12)),
+                  Text(
+                    phoneNumber,
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ],
               ),
             ],
           ),
-          SizedBox(height: data.sy(16)),
-          Row(
-            children: [
-              Icon(
-                Icons.phone_outlined,
-                color: Colors.black,
-                size: data.sr(16),
-              ),
-              SizedBox(width: data.sx(12)),
-              Text(
-                '+92 300 1234567',
-                style: TextStyle(
-                  color: Colors.black,
-                  fontSize: data.sp(14).clamp(12.0, 14.0),
-                  fontWeight: FontWeight.w400,
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
+        );
+      },
     );
   }
 
-  Widget _buildSettingsCard(ResponsivePageData data) {
+  Widget _buildThemeCard(BuildContext context, ResponsivePageData data) {
+    final theme = Theme.of(context);
+    final isDark = theme.brightness == Brightness.dark;
+    final cardColor = isDark
+        ? AppColors.darkSurface.withValues(alpha: 0.92)
+        : const Color.fromRGBO(255, 255, 255, 0.85);
     return _glassCard(
       data: data,
+      color: cardColor,
       padding: EdgeInsets.fromLTRB(
         data.sx(20),
         data.sy(24),
@@ -232,23 +399,40 @@ class FabricatorProfilePage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _cardTitle(data, 'Settings'),
+          _cardTitle(context, data, 'Theme Preference'),
+          SizedBox(height: data.sy(6)),
+          Text(
+            'Choose how the app looks across all screens.',
+            style: TextStyle(
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
+              fontSize: data.sp(12).clamp(11.0, 12.0),
+              fontWeight: FontWeight.w400,
+            ),
+          ),
           SizedBox(height: data.sy(16)),
-          _rowItem(
-            data: data,
-            icon: Icons.language,
-            title: 'Language',
-            subtitle: 'English',
-            trailing: Icons.chevron_right,
+          ValueListenableBuilder<ThemeMode>(
+            valueListenable: AppThemeController.instance.themeModeNotifier,
+            builder: (context, themeMode, child) {
+              return _themeModeSelector(context, data, themeMode);
+            },
           ),
         ],
       ),
     );
   }
 
-  Widget _buildHelpCard(BuildContext context, ResponsivePageData data) {
+  Widget _buildHelpCard(
+    BuildContext context,
+    ResponsivePageData data,
+    Color dividerColor,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark
+        ? AppColors.darkSurface.withValues(alpha: 0.92)
+        : const Color.fromRGBO(255, 255, 255, 0.85);
     return _glassCard(
       data: data,
+      color: cardColor,
       padding: EdgeInsets.fromLTRB(
         data.sx(20),
         data.sy(24),
@@ -258,22 +442,20 @@ class FabricatorProfilePage extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _cardTitle(data, 'Help & Support'),
+          _cardTitle(context, data, 'Help & Support'),
           SizedBox(height: data.sy(16)),
           _rowItem(
+            context: context,
             data: data,
             icon: Icons.help_outline,
             title: 'FAQ',
             subtitle: 'Frequently asked questions',
             trailing: Icons.chevron_right,
-            onTap: () =>
-                Navigator.of(context).pushNamed(AppRouter.fabricatorHelp),
+            onTap: () => Navigator.of(context).pushNamed(AppRouter.fabricatorHelp),
           ),
-          Divider(
-            color: Color.fromRGBO(255, 255, 255, 0.7),
-            height: data.sy(14),
-          ),
+          Divider(color: dividerColor, height: data.sy(14)),
           _rowItem(
+            context: context,
             data: data,
             icon: Icons.chat_bubble_outline,
             title: 'Contact Support',
@@ -287,9 +469,18 @@ class FabricatorProfilePage extends StatelessWidget {
     );
   }
 
-  Widget _buildAccountCard(BuildContext context, ResponsivePageData data) {
+  Widget _buildAccountCard(
+    BuildContext context,
+    ResponsivePageData data,
+    Color textColor,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark
+        ? AppColors.darkSurface.withValues(alpha: 0.92)
+        : const Color.fromRGBO(255, 255, 255, 0.85);
     return _glassCard(
       data: data,
+      color: cardColor,
       radius: data.sr(18),
       padding: EdgeInsets.zero,
       child: Column(
@@ -298,16 +489,15 @@ class FabricatorProfilePage extends StatelessWidget {
             data: data,
             icon: Icons.logout,
             label: 'Logout',
-            labelColor: Colors.black,
-            onTap: () => Navigator.of(
-              context,
-            ).pushNamedAndRemoveUntil(AppRouter.splash, (route) => false),
+            labelColor: textColor,
+            onTap: _confirmLogout,
           ),
           _simpleActionRow(
             data: data,
             icon: Icons.delete_outline,
             label: 'Delete Account',
             labelColor: Colors.red,
+            onTap: _confirmDeleteAccount,
           ),
         ],
       ),
@@ -317,6 +507,7 @@ class FabricatorProfilePage extends StatelessWidget {
   Widget _glassCard({
     required ResponsivePageData data,
     required Widget child,
+    required Color color,
     EdgeInsetsGeometry? padding,
     double? radius,
   }) {
@@ -324,18 +515,19 @@ class FabricatorProfilePage extends StatelessWidget {
       width: double.infinity,
       padding: padding,
       decoration: BoxDecoration(
-        color: Color.fromRGBO(255, 255, 255, 0.85),
+        color: color,
         borderRadius: BorderRadius.circular(radius ?? data.sr(25)),
       ),
       child: child,
     );
   }
 
-  Widget _cardTitle(ResponsivePageData data, String title) {
+  Widget _cardTitle(BuildContext context, ResponsivePageData data, String title) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Text(
       title,
       style: TextStyle(
-        color: Colors.black,
+        color: isDark ? AppColors.darkText : Colors.black,
         fontSize: data.sp(16).clamp(14.0, 16.0),
         fontWeight: FontWeight.w500,
       ),
@@ -343,13 +535,17 @@ class FabricatorProfilePage extends StatelessWidget {
   }
 
   Widget _rowItem({
+    required BuildContext context,
     required ResponsivePageData data,
     required IconData icon,
     required String title,
     required String subtitle,
-    required IconData trailing,
+    IconData? trailing,
+    Widget? trailingWidget,
     VoidCallback? onTap,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final color = isDark ? AppColors.darkText : Colors.black;
     return SizedBox(
       height: data.sy(72).clamp(66.0, 74.0),
       child: InkWell(
@@ -357,7 +553,7 @@ class FabricatorProfilePage extends StatelessWidget {
         borderRadius: BorderRadius.circular(data.sr(10)),
         child: Row(
           children: [
-            Icon(icon, color: Colors.black, size: data.sr(16)),
+            Icon(icon, color: color, size: data.sr(16)),
             SizedBox(width: data.sx(12)),
             Expanded(
               child: Column(
@@ -367,7 +563,7 @@ class FabricatorProfilePage extends StatelessWidget {
                   Text(
                     title,
                     style: TextStyle(
-                      color: Colors.black,
+                      color: color,
                       fontSize: data.sp(14).clamp(12.0, 14.0),
                       fontWeight: FontWeight.w500,
                     ),
@@ -375,7 +571,7 @@ class FabricatorProfilePage extends StatelessWidget {
                   Text(
                     subtitle,
                     style: TextStyle(
-                      color: Colors.black,
+                      color: color,
                       fontSize: data.sp(14).clamp(12.0, 14.0),
                       fontWeight: FontWeight.w500,
                     ),
@@ -383,7 +579,9 @@ class FabricatorProfilePage extends StatelessWidget {
                 ],
               ),
             ),
-            Icon(trailing, color: Colors.black, size: data.sr(18)),
+            if (trailing != null && trailingWidget == null)
+              Icon(trailing, color: color, size: data.sr(18)),
+            ?trailingWidget,
           ],
         ),
       ),
@@ -413,6 +611,166 @@ class FabricatorProfilePage extends StatelessWidget {
                 style: TextStyle(
                   color: labelColor,
                   fontSize: data.sp(14).clamp(12.0, 14.0),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _themeModeSelector(
+    BuildContext context,
+    ResponsivePageData data,
+    ThemeMode selectedMode,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final shellColor = isDark
+        ? const Color(0xFF2F2F2F)
+        : const Color(0xFFEAF0ED);
+    final shellBorder = isDark ? AppColors.darkBorder : AppColors.border;
+    final selectedIndex = switch (selectedMode) {
+      ThemeMode.light => 0,
+      ThemeMode.dark => 1,
+      ThemeMode.system => 2,
+    };
+
+    return Container(
+      padding: EdgeInsets.all(data.sr(6)),
+      decoration: BoxDecoration(
+        color: shellColor,
+        borderRadius: BorderRadius.circular(data.sr(22)),
+        border: Border.all(color: shellBorder.withValues(alpha: 0.9)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final itemWidth = (constraints.maxWidth - data.sx(12)) / 3;
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                left: selectedIndex * itemWidth,
+                top: 0,
+                child: Container(
+                  width: itemWidth,
+                  height: data.sy(72).clamp(66.0, 78.0),
+                  decoration: BoxDecoration(
+                    gradient: AppColors.primaryGrGradient,
+                    borderRadius: BorderRadius.circular(data.sr(18)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x22000000),
+                        blurRadius: 16,
+                        offset: Offset(0, 6),
+                        spreadRadius: -4,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _themeChip(
+                      context: context,
+                      data: data,
+                      label: 'Light',
+                      subtitle: 'Bright',
+                      icon: Icons.light_mode_rounded,
+                      mode: ThemeMode.light,
+                      selectedMode: selectedMode,
+                    ),
+                  ),
+                  SizedBox(width: data.sx(6)),
+                  Expanded(
+                    child: _themeChip(
+                      context: context,
+                      data: data,
+                      label: 'Dark',
+                      subtitle: 'Night',
+                      icon: Icons.dark_mode_rounded,
+                      mode: ThemeMode.dark,
+                      selectedMode: selectedMode,
+                    ),
+                  ),
+                  SizedBox(width: data.sx(6)),
+                  Expanded(
+                    child: _themeChip(
+                      context: context,
+                      data: data,
+                      label: 'Auto',
+                      subtitle: 'Device',
+                      icon: Icons.brightness_auto_rounded,
+                      mode: ThemeMode.system,
+                      selectedMode: selectedMode,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _themeChip({
+    required BuildContext context,
+    required ResponsivePageData data,
+    required String label,
+    required String subtitle,
+    required IconData icon,
+    required ThemeMode mode,
+    required ThemeMode selectedMode,
+  }) {
+    final isSelected = selectedMode == mode;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return InkWell(
+      borderRadius: BorderRadius.circular(data.sr(18)),
+      onTap: () => AppThemeController.instance.setThemeMode(mode),
+      child: SizedBox(
+        height: data.sy(72).clamp(66.0, 78.0),
+        child: AnimatedScale(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          scale: isSelected ? 1 : 0.985,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                color: isSelected
+                    ? Colors.white
+                    : (isDark ? AppColors.darkText : const Color(0xFF253238)),
+                size: data.sr(18).clamp(16.0, 18.0),
+              ),
+              SizedBox(height: data.sy(6)),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: isSelected
+                      ? Colors.white
+                      : (isDark ? AppColors.darkText : const Color(0xFF111827)),
+                  fontSize: data.sp(13).clamp(12.0, 14.0),
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.1,
+                ),
+              ),
+              SizedBox(height: data.sy(2)),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: isSelected
+                      ? Colors.white.withValues(alpha: 0.84)
+                      : (isDark
+                          ? AppColors.darkMutedText
+                          : const Color(0xFF6B7280)),
+                  fontSize: data.sp(10).clamp(9.0, 10.5),
                   fontWeight: FontWeight.w500,
                 ),
               ),

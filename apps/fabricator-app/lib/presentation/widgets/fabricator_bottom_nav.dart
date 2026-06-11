@@ -170,9 +170,22 @@ class FabricatorBottomNav extends StatelessWidget {
                             active:
                                 !disableActiveState &&
                                 activeTab == FabricatorNavTab.profile,
-                            onTap: () => Navigator.of(
-                              context,
-                            ).pushReplacementNamed(AppRouter.fabricatorProfile),
+                            onTap: () {
+                              final prev = ModalRoute.of(context)?.settings.name;
+                              final returnTo =
+                                  (prev != null &&
+                                          prev.isNotEmpty &&
+                                          prev != AppRouter.fabricatorProfile)
+                                      ? prev
+                                      : AppRouter.fabricatorInterface;
+                              Navigator.of(context).pushReplacementNamed(
+                                AppRouter.fabricatorProfile,
+                                arguments: {
+                                  AppRouter.fabricatorProfilePopRouteKey:
+                                      returnTo,
+                                },
+                              );
+                            },
                             data: data,
                           ),
                         ),

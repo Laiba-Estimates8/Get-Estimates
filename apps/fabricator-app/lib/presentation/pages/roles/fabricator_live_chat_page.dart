@@ -1,6 +1,13 @@
+import 'dart:async';
+
+import 'package:app/core/fabricator/fabricator_support_thread.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:intl/intl.dart';
 
 class FabricatorLiveChatPage extends StatefulWidget {
   const FabricatorLiveChatPage({super.key});
@@ -12,8 +19,16 @@ class FabricatorLiveChatPage extends StatefulWidget {
 class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+
   late final TextEditingController _messageController;
   late final ValueNotifier<bool> _hasInputNotifier;
+
+  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _messagesSub;
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> _messages = [];
+  bool _primed = false;
+
+  String _threadId = '';
+  String _chatTitle = 'Support';
 
   @override
   void initState() {
@@ -21,6 +36,44 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
     _messageController = TextEditingController();
     _hasInputNotifier = ValueNotifier<bool>(false);
     _messageController.addListener(_onMessageChanged);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_threadId.isNotEmpty) return;
+    final routeArgs = ModalRoute.of(context)?.settings.arguments;
+    var mode = 'support';
+    if (routeArgs is Map) {
+      final routeMode = routeArgs['mode']?.toString().trim();
+      if (routeMode != null && routeMode.isNotEmpty) mode = routeMode;
+      final routeTitle = routeArgs['title']?.toString().trim();
+      if (routeTitle != null && routeTitle.isNotEmpty) _chatTitle = routeTitle;
+    }
+    if (mode != 'support') _chatTitle = 'Support';
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || uid.isEmpty) return;
+    _threadId = fabricatorSupportThreadDocId(uid);
+    unawaited(fabricatorEnsureSupportThread(uid));
+    _attachMessagesListener();
+  }
+
+  void _attachMessagesListener() {
+    if (_threadId.isEmpty) return;
+    final query = FirebaseFirestore.instance
+        .collection('support_threads')
+        .doc(_threadId)
+        .collection('messages')
+        .orderBy('createdAt', descending: false);
+
+    _messagesSub = query.snapshots().listen((snap) {
+      if (!_primed) {
+        _primed = true;
+        setState(() => _messages = snap.docs);
+        return;
+      }
+      setState(() => _messages = snap.docs);
+    });
   }
 
   void _onMessageChanged() {
@@ -32,214 +85,285 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
 
   @override
   void dispose() {
+    _messagesSub?.cancel();
     _messageController.removeListener(_onMessageChanged);
     _messageController.dispose();
     _hasInputNotifier.dispose();
     super.dispose();
   }
 
+  Future<void> _send() async {
+    final text = _messageController.text.trim();
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (text.isEmpty || uid == null || uid.isEmpty || _threadId.isEmpty) return;
+
+    _messageController.clear();
+    _hasInputNotifier.value = false;
+    setState(() {});
+
+    final threadRef =
+        FirebaseFirestore.instance.collection('support_threads').doc(_threadId);
+    final msgRef = threadRef.collection('messages').doc();
+    final batch = FirebaseFirestore.instance.batch();
+    batch.set(msgRef, {
+      'senderId': uid,
+      'text': text,
+      'createdAt': FieldValue.serverTimestamp(),
+    });
+    batch.set(
+      threadRef,
+      {
+        'lastMessage': text.length > 200 ? '${text.substring(0, 200)}…' : text,
+        'updatedAt': FieldValue.serverTimestamp(),
+        'requesterRole': 'fabricator',
+      },
+      SetOptions(merge: true),
+    );
+    try {
+      await batch.commit();
+    } catch (error) {
+      if (!mounted) return;
+      await AppMessagePopup.show(
+        context,
+        message: 'Could not send: $error',
+        isError: true,
+      );
+    }
+  }
+
+  String _timeLabel(dynamic createdAt) {
+    if (createdAt is! Timestamp) return '';
+    return DateFormat.jm().format(createdAt.toDate().toLocal());
+  }
+
   @override
   Widget build(BuildContext context) {
+    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final headerIcon = Icons.support_agent_rounded;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final background =
+        isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3);
+    final mutedText =
+        isDark ? AppColors.darkMutedText : const Color(0xFF797C7B);
+
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: background,
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
+        if (uid.isEmpty) {
+          return Column(
+            children: [
+              _buildHeader(context, data, _chatTitle, headerIcon),
+              Expanded(
+                child: Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(data.sx(24)),
+                    child: Text(
+                      'Sign in to contact support.',
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: mutedText,
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+          );
+        }
+
         return Column(
           children: [
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.fromLTRB(
-                data.sx(20),
-                data.topOffset + data.sy(34),
-                data.sx(20),
-                data.sy(10),
-              ),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: Color(0x1F000000),
-                    blurRadius: 12,
-                    offset: Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: Row(
-                children: [
-                  IconButton(
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(
-                      Icons.arrow_back,
-                      color: Color(0xFF323232),
-                    ),
-                  ),
-                  Container(
-                    width: data.sr(40).clamp(36.0, 42.0),
-                    height: data.sr(40).clamp(36.0, 42.0),
-                    decoration: BoxDecoration(
-                      border: Border.all(color: const Color(0xFF4A5565)),
-                      shape: BoxShape.circle,
-                    ),
-                    child: Icon(
-                      Icons.support_agent_rounded,
-                      color: Color(0xFF4F9672),
-                      size: data.sr(20).clamp(18.0, 20.0),
-                    ),
-                  ),
-                  SizedBox(width: data.sx(12)),
-                  Text(
-                    'Support',
-                    style: TextStyle(
-                      color: const Color(0xFF4A5565),
-                      fontSize: data.sp(24).clamp(18.0, 24.0),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _buildHeader(context, data, _chatTitle, headerIcon),
             Expanded(
-              child: Padding(
+              child: ListView.builder(
                 padding: EdgeInsets.fromLTRB(
                   data.sx(20),
                   data.sy(16),
                   data.sx(20),
-                  0,
+                  data.sy(12),
                 ),
-                child: ListView(
-                  children: [
-                    Center(
-                      child: Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: data.sx(10),
-                          vertical: data.sy(4),
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.centerLeft,
-                            end: Alignment.centerRight,
-                            colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+                itemCount: _messages.length,
+                itemBuilder: (context, index) {
+                  final doc = _messages[index];
+                  final message = doc.data();
+                  final senderId = (message['senderId'] ?? '').toString();
+                  final text = (message['text'] ?? '').toString();
+                  final isMe = senderId == uid;
+                  return Padding(
+                    padding: EdgeInsets.only(bottom: data.sy(16)),
+                    child: isMe
+                        ? _rightBubble(data, text, _timeLabel(message['createdAt']))
+                        : _leftSupportBubble(
+                            data,
+                            message: text,
+                            time: _timeLabel(message['createdAt']),
                           ),
-                          borderRadius: BorderRadius.circular(data.sr(8)),
-                        ),
-                        child: Text(
-                          'Today',
-                          style: TextStyle(
-                            color: Colors.white,
-                            fontSize: data.sp(12).clamp(11.0, 12.0),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: data.sy(18)),
-                    _rightBubble(data, 'Hello! Jhon abraham', '09:25 AM'),
-                    SizedBox(height: data.sy(26)),
-                    _leftSupportBubble(
-                      data,
-                      'Hello ! Nazrul How are you?',
-                      '09:25 AM',
-                    ),
-                    SizedBox(height: data.sy(14)),
-                    _rightBubble(data, 'I am good', '09:25 AM'),
-                    SizedBox(height: data.sy(26)),
-                    _leftSupportBubble(
-                      data,
-                      'Have a great working week!!',
-                      null,
-                    ),
-                    SizedBox(height: data.sy(8)),
-                    Padding(
-                      padding: EdgeInsets.only(left: data.sx(62)),
-                      child: _leftSmallBubble(
-                        data,
-                        'Hope you like it',
-                        '09:25 AM',
-                      ),
-                    ),
-                    SizedBox(height: data.sy(22)),
-                    _rightBubble(data, 'You did your job well!', '09:25 AM'),
-                  ],
-                ),
+                  );
+                },
               ),
             ),
-            Container(
-              width: double.infinity,
-              padding: EdgeInsets.fromLTRB(
-                data.sx(20),
-                data.sy(14),
-                data.sx(20),
-                data.bottomOffset + data.sy(12),
-              ),
-              decoration: const BoxDecoration(
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: Color(0x1A224630),
-                    blurRadius: 8,
-                    offset: Offset(0, -3),
-                  ),
-                ],
-              ),
-              child: Container(
-                height: data.sy(40).clamp(38.0, 42.0),
-                padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
-                decoration: BoxDecoration(
-                  color: const Color(0xFFF8F8F8),
-                  borderRadius: BorderRadius.circular(data.sr(24)),
-                  border: Border.all(color: const Color(0xFFE6E6E6)),
-                ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: TextField(
-                        controller: _messageController,
-                        style: TextStyle(
-                          color: const Color(0xFF646464),
-                          fontSize: data.sp(11).clamp(10.0, 12.0),
-                          fontWeight: FontWeight.w500,
-                        ),
-                        decoration: InputDecoration(
-                          isDense: true,
-                          border: InputBorder.none,
-                          hintText: 'Write your message',
-                          hintStyle: TextStyle(
-                            color: const Color(0xFF797C7B),
-                            fontSize: data.sp(10).clamp(10.0, 11.0),
-                            fontWeight: FontWeight.w500,
-                          ),
-                        ),
-                      ),
-                    ),
-                    ValueListenableBuilder<bool>(
-                      valueListenable: _hasInputNotifier,
-                      builder: (context, hasInput, _) {
-                        return Icon(
-                          Icons.send_outlined,
-                          color: hasInput
-                              ? AppColors.primaryGrStart
-                              : const Color(0xFF797C7B),
-                          size: data.sr(20),
-                        );
-                      },
-                    ),
-                  ],
-                ),
-              ),
-            ),
+            _buildComposer(data),
           ],
         );
       },
     );
   }
 
-  Widget _leftSupportBubble(
+  Widget _buildHeader(
+    BuildContext context,
     ResponsivePageData data,
-    String text,
-    String? time,
+    String title,
+    IconData headerIcon,
   ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        data.sx(20),
+        data.sy(59) + 3,
+        data.sx(20),
+        data.sy(10),
+      ),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1F000000),
+            blurRadius: 12,
+            offset: Offset(0, 4),
+          ),
+        ],
+      ),
+      child: Row(
+        children: [
+          InkWell(
+            onTap: () => Navigator.of(context).maybePop(),
+            borderRadius: BorderRadius.circular(data.sr(12)),
+            child: Container(
+              width: data.sr(36).clamp(34.0, 38.0),
+              height: data.sr(36).clamp(34.0, 38.0),
+              alignment: Alignment.center,
+              child: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                color: isDark ? AppColors.darkText : const Color(0xFF323232),
+                size: data.sr(16),
+              ),
+            ),
+          ),
+          Container(
+            width: data.sr(40).clamp(36.0, 42.0),
+            height: data.sr(40).clamp(36.0, 42.0),
+            decoration: BoxDecoration(
+              border: Border.all(
+                color: isDark ? AppColors.darkBorder : const Color(0xFF4A5565),
+              ),
+              shape: BoxShape.circle,
+            ),
+            child: Icon(
+              headerIcon,
+              color: AppColors.primaryGrStart,
+              size: data.sr(20).clamp(18.0, 20.0),
+            ),
+          ),
+          SizedBox(width: data.sx(12)),
+          Text(
+            title,
+            style: TextStyle(
+              color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
+              fontSize: data.sp(24).clamp(18.0, 24.0),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildComposer(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      width: double.infinity,
+      padding: EdgeInsets.fromLTRB(
+        data.sx(20),
+        data.sy(14),
+        data.sx(20),
+        data.bottomOffset + data.sy(12),
+      ),
+      decoration: BoxDecoration(
+        color: isDark ? AppColors.darkSurface : Colors.white,
+        boxShadow: const [
+          BoxShadow(
+            color: Color(0x1A224630),
+            blurRadius: 8,
+            offset: Offset(0, -3),
+          ),
+        ],
+      ),
+      child: Container(
+        height: data.sy(40).clamp(38.0, 42.0),
+        padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
+        decoration: BoxDecoration(
+          color: isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF8F8F8),
+          borderRadius: BorderRadius.circular(data.sr(24)),
+          border: Border.all(
+            color: isDark ? AppColors.darkBorder : const Color(0xFFE6E6E6),
+          ),
+        ),
+        child: Row(
+          children: [
+            Expanded(
+              child: TextField(
+                controller: _messageController,
+                style: TextStyle(
+                  color: isDark ? AppColors.darkText : const Color(0xFF646464),
+                  fontSize: data.sp(11).clamp(10.0, 12.0),
+                  fontWeight: FontWeight.w500,
+                ),
+                decoration: InputDecoration(
+                  isDense: true,
+                  border: InputBorder.none,
+                  hintText: 'Write your message',
+                  hintStyle: TextStyle(
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF797C7B),
+                    fontSize: data.sp(10).clamp(10.0, 11.0),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ),
+            ),
+            ValueListenableBuilder<bool>(
+              valueListenable: _hasInputNotifier,
+              builder: (context, hasInput, _) {
+                return IconButton(
+                  onPressed: hasInput ? _send : null,
+                  icon: Icon(
+                    Icons.send_outlined,
+                    color: hasInput
+                        ? AppColors.primaryGrStart
+                        : const Color(0xFF797C7B),
+                    size: data.sr(20),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _leftSupportBubble(
+    ResponsivePageData data, {
+    required String message,
+    required String time,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -263,7 +387,7 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
               Text(
                 'Support',
                 style: TextStyle(
-                  color: const Color(0xFF646464),
+                  color: isDark ? AppColors.darkMutedText : const Color(0xFF646464),
                   fontSize: data.sp(14).clamp(13.0, 14.0),
                   fontWeight: FontWeight.w500,
                 ),
@@ -275,7 +399,7 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
                   vertical: data.sy(10),
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: isDark ? AppColors.darkSurface : Colors.white,
                   border: Border.all(color: AppColors.primaryGrStart),
                   borderRadius: BorderRadius.only(
                     topRight: Radius.circular(data.sr(20)),
@@ -284,22 +408,24 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
                   ),
                 ),
                 child: Text(
-                  text,
+                  message,
                   style: TextStyle(
-                    color: const Color(0xFF646464),
+                    color: isDark ? AppColors.darkText : const Color(0xFF646464),
                     fontSize: data.sp(12).clamp(11.0, 12.0),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
-              if (time != null) ...[
+              if (time.isNotEmpty) ...[
                 SizedBox(height: data.sy(6)),
                 Padding(
                   padding: EdgeInsets.only(left: data.sx(90)),
                   child: Text(
                     time,
                     style: TextStyle(
-                      color: const Color(0xFF797C7B),
+                      color: isDark
+                          ? AppColors.darkMutedText
+                          : const Color(0xFF797C7B),
                       fontSize: data.sp(10).clamp(9.0, 10.0),
                       fontWeight: FontWeight.w500,
                     ),
@@ -313,62 +439,21 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
     );
   }
 
-  Widget _leftSmallBubble(ResponsivePageData data, String text, String time) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Container(
-          padding: EdgeInsets.symmetric(
-            horizontal: data.sx(12),
-            vertical: data.sy(10),
-          ),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            border: Border.all(color: AppColors.primaryGrStart),
-            borderRadius: BorderRadius.only(
-              topRight: Radius.circular(data.sr(20)),
-              bottomLeft: Radius.circular(data.sr(20)),
-              bottomRight: Radius.circular(data.sr(20)),
-            ),
-          ),
-          child: Text(
-            text,
-            style: TextStyle(
-              color: const Color(0xFF646464),
-              fontSize: data.sp(12).clamp(11.0, 12.0),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-        SizedBox(height: data.sy(6)),
-        Padding(
-          padding: EdgeInsets.only(left: data.sx(70)),
-          child: Text(
-            time,
-            style: TextStyle(
-              color: const Color(0xFF797C7B),
-              fontSize: data.sp(10).clamp(9.0, 10.0),
-              fontWeight: FontWeight.w500,
-            ),
-          ),
-        ),
-      ],
-    );
-  }
-
   Widget _rightBubble(ResponsivePageData data, String text, String time) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Align(
       alignment: Alignment.centerRight,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           Container(
+            constraints: BoxConstraints(maxWidth: data.width * 0.72),
             padding: EdgeInsets.symmetric(
               horizontal: data.sx(12),
               vertical: data.sy(10),
             ),
             decoration: BoxDecoration(
-              color: Colors.white,
+              gradient: AppColors.primaryGrGradient,
               borderRadius: BorderRadius.only(
                 topLeft: Radius.circular(data.sr(20)),
                 bottomLeft: Radius.circular(data.sr(20)),
@@ -378,21 +463,25 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
             child: Text(
               text,
               style: TextStyle(
-                color: const Color(0xFF646464),
+                color: Colors.white,
                 fontSize: data.sp(12).clamp(11.0, 12.0),
                 fontWeight: FontWeight.w500,
               ),
             ),
           ),
-          SizedBox(height: data.sy(6)),
-          Text(
-            time,
-            style: TextStyle(
-              color: const Color(0xFF797C7B),
-              fontSize: data.sp(10).clamp(9.0, 10.0),
-              fontWeight: FontWeight.w500,
+          if (time.isNotEmpty) ...[
+            SizedBox(height: data.sy(6)),
+            Text(
+              time,
+              style: TextStyle(
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFF797C7B),
+                fontSize: data.sp(10).clamp(9.0, 10.0),
+                fontWeight: FontWeight.w500,
+              ),
             ),
-          ),
+          ],
         ],
       ),
     );

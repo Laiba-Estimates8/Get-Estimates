@@ -31,7 +31,7 @@ Future<double> resolveFirestorePreviewAspectRatio(
     try {
       final resolved =
           await _resolveIntrinsicAspectRatio(trimmed, fallbackUri: fallback);
-      final ratio = _closestPreviewAspectRatio(
+      final ratio = _normalizedPreviewAspectRatio(
         resolved ?? kLandscapePreviewAspectRatio,
       );
       _previewAspectRatioCache[cacheKey] = ratio;
@@ -45,22 +45,14 @@ Future<double> resolveFirestorePreviewAspectRatio(
   return future;
 }
 
-double _closestPreviewAspectRatio(double sourceAspectRatio) {
-  final candidates = <double>[
-    kLandscapePreviewAspectRatio,
-    kSquarePreviewAspectRatio,
-    kPortraitPreviewAspectRatio,
-  ];
-  var best = candidates.first;
-  var bestDelta = (sourceAspectRatio - best).abs();
-  for (final candidate in candidates.skip(1)) {
-    final delta = (sourceAspectRatio - candidate).abs();
-    if (delta < bestDelta) {
-      best = candidate;
-      bestDelta = delta;
-    }
+double _normalizedPreviewAspectRatio(double sourceAspectRatio) {
+  if (!sourceAspectRatio.isFinite || sourceAspectRatio <= 0) {
+    return kLandscapePreviewAspectRatio;
   }
-  return best;
+
+  // Preserve the source image ratio so masonry tiles don't stretch or squash
+  // uploads, but clamp extreme panoramas/tall banners to keep the feed usable.
+  return sourceAspectRatio.clamp(0.6, 1.8);
 }
 
 Future<double?> _resolveIntrinsicAspectRatio(
