@@ -64,41 +64,43 @@ class _FabricatorMainGateEstimatePageState
       backgroundColor: const Color(0xFFF5F5F5),
       statusBarForegroundColor: Colors.white,
       builder: (context, data) {
-        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
-        return Stack(
-          children: [
-            Positioned.fill(child: _buildHeroBackground(data)),
-            SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(16),
-                data.sy(59),
-                data.sx(16),
-                bottomNavHeight + data.sy(20),
+        return FabricatorStackedRouteWithBottomChrome(
+          backdrop: const Color(0xFFF5F5F5),
+          main: Stack(
+            children: [
+              Positioned.fill(child: _buildHeroBackground(data)),
+              SingleChildScrollView(
+                padding: EdgeInsets.fromLTRB(
+                  data.sx(16),
+                  data.sy(59),
+                  data.sx(16),
+                  0,
+                ).add(
+                  FabricatorStackedNavLayout.scrollBottomOnly(
+                    context,
+                    data,
+                  ),
+                ).add(EdgeInsets.only(bottom: data.sy(20))),
+                child: Column(
+                  children: [
+                    _buildTopBar(data),
+                    SizedBox(height: data.sy(98)),
+                    _buildDesignPreviewCard(data),
+                    SizedBox(height: data.sy(18)),
+                    _buildPriceCard(data, areaSqft, total),
+                    SizedBox(height: data.sy(16)),
+                    _buildBottomActions(data),
+                  ],
+                ),
               ),
-              child: Column(
-                children: [
-                  _buildTopBar(data),
-                  SizedBox(height: data.sy(98)),
-                  _buildDesignPreviewCard(data),
-                  SizedBox(height: data.sy(18)),
-                  _buildPriceCard(data, areaSqft, total),
-                  SizedBox(height: data.sy(16)),
-                  _buildBottomActions(data),
-                ],
-              ),
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: FabricatorBottomNav(
-                data: data,
-                activeTab: FabricatorNavTab.home,
-                includeBottomInset: false,
-                disableActiveState: true,
-              ),
-            ),
-          ],
+            ],
+          ),
+          bottom: FabricatorBottomNav(
+            data: data,
+            activeTab: FabricatorNavTab.home,
+            useViewPaddingBottomInset: true,
+            disableActiveState: true,
+          ),
         );
       },
     );

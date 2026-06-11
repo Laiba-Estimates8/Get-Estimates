@@ -33,105 +33,103 @@ class FabricatorProjectBidsPage extends StatelessWidget {
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
-        return Stack(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(16),
-                data.sy(59),
-                data.sx(16),
-                bottomNavHeight + data.sy(12),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _buildTopBar(context, data),
-                  SizedBox(height: data.sy(14)),
-                  _buildSearchBar(data),
-                  SizedBox(height: data.sy(20)),
-                  Expanded(
-                    child: StreamBuilder<List<FabricatorOpenBidListing>>(
-                      stream: FabricatorBidProjectsRepository.instance
-                          .watchOpenBidListings(),
-                      builder: (context, snap) {
-                        if (snap.hasError) {
-                          return Center(
-                            child: Text(
-                              'Could not load listings.\n${snap.error}',
-                              textAlign: TextAlign.center,
-                              style: TextStyle(
-                                color: const Color(0xFF6A7282),
-                                fontSize: data.sp(14).clamp(13.0, 14.0),
-                              ),
+        return FabricatorStackedRouteWithBottomChrome(
+          backdrop: const Color(0xFFF0F5F3),
+          main: Padding(
+            padding: EdgeInsets.fromLTRB(
+              data.sx(16),
+              data.sy(59),
+              data.sx(16),
+              0,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildTopBar(context, data),
+                SizedBox(height: data.sy(14)),
+                _buildSearchBar(data),
+                SizedBox(height: data.sy(20)),
+                Expanded(
+                  child: StreamBuilder<List<FabricatorOpenBidListing>>(
+                    stream: FabricatorBidProjectsRepository.instance
+                        .watchOpenBidListings(),
+                    builder: (context, snap) {
+                      if (snap.hasError) {
+                        return Center(
+                          child: Text(
+                            'Could not load listings.\n${snap.error}',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              color: const Color(0xFF6A7282),
+                              fontSize: data.sp(14).clamp(13.0, 14.0),
                             ),
-                          );
-                        }
-                        if (snap.connectionState == ConnectionState.waiting &&
-                            !snap.hasData) {
-                          return const Center(
-                            child: CircularProgressIndicator(),
-                          );
-                        }
-                        final listings = snap.data ?? const [];
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              '${listings.length} estimates available for bidding',
-                              style: TextStyle(
-                                color: const Color(0xFF4A5565),
-                                fontSize: data.sp(24).clamp(14.0, 14.0),
-                                fontWeight: FontWeight.w400,
-                                height: 20 / 14,
-                              ),
-                            ),
-                            SizedBox(height: data.sy(14)),
-                            Expanded(
-                              child: listings.isEmpty
-                                  ? Center(
-                                      child: Text(
-                                        'No estimates available for bidding',
-                                        textAlign: TextAlign.center,
-                                        style: TextStyle(
-                                          color: const Color(0xFF6A7282),
-                                          fontSize: data
-                                              .sp(14)
-                                              .clamp(13.0, 14.0),
-                                        ),
-                                      ),
-                                    )
-                                  : ListView.separated(
-                                      physics: const ClampingScrollPhysics(),
-                                      itemCount: listings.length,
-                                      separatorBuilder: (_, index) =>
-                                          SizedBox(height: data.sy(14)),
-                                      itemBuilder: (context, index) {
-                                        return _BiddableEstimateCard(
-                                          data: data,
-                                          listing: listings[index],
-                                        );
-                                      },
-                                    ),
-                            ),
-                          ],
+                          ),
                         );
-                      },
-                    ),
+                      }
+                      if (snap.connectionState == ConnectionState.waiting &&
+                          !snap.hasData) {
+                        return const Center(
+                          child: CircularProgressIndicator(),
+                        );
+                      }
+                      final listings = snap.data ?? const [];
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${listings.length} estimates available for bidding',
+                            style: TextStyle(
+                              color: const Color(0xFF4A5565),
+                              fontSize: data.sp(24).clamp(14.0, 14.0),
+                              fontWeight: FontWeight.w400,
+                              height: 20 / 14,
+                            ),
+                          ),
+                          SizedBox(height: data.sy(14)),
+                          Expanded(
+                            child: listings.isEmpty
+                                ? Center(
+                                    child: Text(
+                                      'No estimates available for bidding',
+                                      textAlign: TextAlign.center,
+                                      style: TextStyle(
+                                        color: const Color(0xFF6A7282),
+                                        fontSize: data
+                                            .sp(14)
+                                            .clamp(13.0, 14.0),
+                                      ),
+                                    ),
+                                  )
+                                : ListView.separated(
+                                    physics: const ClampingScrollPhysics(),
+                                    padding:
+                                        FabricatorStackedNavLayout.scrollBottomOnly(
+                                      context,
+                                      data,
+                                    ).add(EdgeInsets.only(bottom: data.sy(12))),
+                                    itemCount: listings.length,
+                                    separatorBuilder: (_, index) =>
+                                        SizedBox(height: data.sy(14)),
+                                    itemBuilder: (context, index) {
+                                      return _BiddableEstimateCard(
+                                        data: data,
+                                        listing: listings[index],
+                                      );
+                                    },
+                                  ),
+                          ),
+                        ],
+                      );
+                    },
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: FabricatorBottomNav(
-                data: data,
-                activeTab: FabricatorNavTab.bids,
-              ),
-            ),
-          ],
+          ),
+          bottom: FabricatorBottomNav(
+            data: data,
+            activeTab: FabricatorNavTab.bids,
+          ),
         );
       },
     );

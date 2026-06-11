@@ -404,7 +404,16 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _cardTitle(context, data, 'Theme'),
+          _cardTitle(context, data, 'Theme Preference'),
+          SizedBox(height: data.sy(6)),
+          Text(
+            'Choose how the app looks across all screens.',
+            style: TextStyle(
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
+              fontSize: data.sp(12).clamp(11.0, 12.0),
+              fontWeight: FontWeight.w400,
+            ),
+          ),
           SizedBox(height: data.sy(16)),
           ValueListenableBuilder<ThemeMode>(
             valueListenable: AppThemeController.instance.themeModeNotifier,
@@ -627,48 +636,93 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     ThemeMode selectedMode,
   ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final borderColor = isDark ? AppColors.darkBorder : AppColors.border;
-    final idleColor = isDark
-        ? AppColors.darkSurfaceElevated.withValues(alpha: 0.9)
-        : Colors.white.withValues(alpha: 0.72);
-    return Row(
-      children: [
-        Expanded(
-          child: _themeChip(
-            context: context,
-            data: data,
-            label: 'Light',
-            mode: ThemeMode.light,
-            selectedMode: selectedMode,
-            idleColor: idleColor,
-            borderColor: borderColor,
-          ),
-        ),
-        SizedBox(width: data.sx(10)),
-        Expanded(
-          child: _themeChip(
-            context: context,
-            data: data,
-            label: 'Dark',
-            mode: ThemeMode.dark,
-            selectedMode: selectedMode,
-            idleColor: idleColor,
-            borderColor: borderColor,
-          ),
-        ),
-        SizedBox(width: data.sx(10)),
-        Expanded(
-          child: _themeChip(
-            context: context,
-            data: data,
-            label: 'Auto',
-            mode: ThemeMode.system,
-            selectedMode: selectedMode,
-            idleColor: idleColor,
-            borderColor: borderColor,
-          ),
-        ),
-      ],
+    final shellColor = isDark
+        ? const Color(0xFF2F2F2F)
+        : const Color(0xFFEAF0ED);
+    final shellBorder = isDark ? AppColors.darkBorder : AppColors.border;
+    final selectedIndex = switch (selectedMode) {
+      ThemeMode.light => 0,
+      ThemeMode.dark => 1,
+      ThemeMode.system => 2,
+    };
+
+    return Container(
+      padding: EdgeInsets.all(data.sr(6)),
+      decoration: BoxDecoration(
+        color: shellColor,
+        borderRadius: BorderRadius.circular(data.sr(22)),
+        border: Border.all(color: shellBorder.withValues(alpha: 0.9)),
+      ),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final itemWidth = (constraints.maxWidth - data.sx(12)) / 3;
+          return Stack(
+            children: [
+              AnimatedPositioned(
+                duration: const Duration(milliseconds: 220),
+                curve: Curves.easeOutCubic,
+                left: selectedIndex * itemWidth,
+                top: 0,
+                child: Container(
+                  width: itemWidth,
+                  height: data.sy(72).clamp(66.0, 78.0),
+                  decoration: BoxDecoration(
+                    gradient: AppColors.primaryGrGradient,
+                    borderRadius: BorderRadius.circular(data.sr(18)),
+                    boxShadow: const [
+                      BoxShadow(
+                        color: Color(0x22000000),
+                        blurRadius: 16,
+                        offset: Offset(0, 6),
+                        spreadRadius: -4,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Row(
+                children: [
+                  Expanded(
+                    child: _themeChip(
+                      context: context,
+                      data: data,
+                      label: 'Light',
+                      subtitle: 'Bright',
+                      icon: Icons.light_mode_rounded,
+                      mode: ThemeMode.light,
+                      selectedMode: selectedMode,
+                    ),
+                  ),
+                  SizedBox(width: data.sx(6)),
+                  Expanded(
+                    child: _themeChip(
+                      context: context,
+                      data: data,
+                      label: 'Dark',
+                      subtitle: 'Night',
+                      icon: Icons.dark_mode_rounded,
+                      mode: ThemeMode.dark,
+                      selectedMode: selectedMode,
+                    ),
+                  ),
+                  SizedBox(width: data.sx(6)),
+                  Expanded(
+                    child: _themeChip(
+                      context: context,
+                      data: data,
+                      label: 'Auto',
+                      subtitle: 'Device',
+                      icon: Icons.brightness_auto_rounded,
+                      mode: ThemeMode.system,
+                      selectedMode: selectedMode,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -676,42 +730,60 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
     required BuildContext context,
     required ResponsivePageData data,
     required String label,
+    required String subtitle,
+    required IconData icon,
     required ThemeMode mode,
     required ThemeMode selectedMode,
-    required Color idleColor,
-    required Color borderColor,
   }) {
     final isSelected = selectedMode == mode;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return InkWell(
-      borderRadius: BorderRadius.circular(data.sr(14)),
+      borderRadius: BorderRadius.circular(data.sr(18)),
       onTap: () => AppThemeController.instance.setThemeMode(mode),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        curve: Curves.easeOutCubic,
-        padding: EdgeInsets.symmetric(
-          vertical: data.sy(12).clamp(10.0, 14.0),
-          horizontal: data.sx(8),
-        ),
-        decoration: BoxDecoration(
-          gradient: isSelected ? AppColors.primaryGrGradient : null,
-          color: isSelected ? null : idleColor,
-          borderRadius: BorderRadius.circular(data.sr(14)),
-          border: Border.all(
-            color: isSelected
-                ? Colors.transparent
-                : borderColor.withValues(alpha: isDark ? 0.75 : 1),
-          ),
-        ),
-        child: Text(
-          label,
-          textAlign: TextAlign.center,
-          style: TextStyle(
-            color: isSelected
-                ? Colors.white
-                : (isDark ? AppColors.darkText : Colors.black),
-            fontSize: data.sp(13).clamp(12.0, 14.0),
-            fontWeight: FontWeight.w600,
+      child: SizedBox(
+        height: data.sy(72).clamp(66.0, 78.0),
+        child: AnimatedScale(
+          duration: const Duration(milliseconds: 180),
+          curve: Curves.easeOutCubic,
+          scale: isSelected ? 1 : 0.985,
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                icon,
+                color: isSelected
+                    ? Colors.white
+                    : (isDark ? AppColors.darkText : const Color(0xFF253238)),
+                size: data.sr(18).clamp(16.0, 18.0),
+              ),
+              SizedBox(height: data.sy(6)),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: isSelected
+                      ? Colors.white
+                      : (isDark ? AppColors.darkText : const Color(0xFF111827)),
+                  fontSize: data.sp(13).clamp(12.0, 14.0),
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.1,
+                ),
+              ),
+              SizedBox(height: data.sy(2)),
+              Text(
+                subtitle,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  color: isSelected
+                      ? Colors.white.withValues(alpha: 0.84)
+                      : (isDark
+                          ? AppColors.darkMutedText
+                          : const Color(0xFF6B7280)),
+                  fontSize: data.sp(10).clamp(9.0, 10.5),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ],
           ),
         ),
       ),

@@ -16,35 +16,67 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
-  int _expandedIndex = 1;
+  int _expandedIndex = -1;
 
   static const List<_FaqItem> _faqItems = [
-    _FaqItem('How does TaskRabbit work?'),
     _FaqItem(
-      'What factors affect the price?',
-      answer: 'Our taskers use a timer to track their time on the job.',
+      'What is Get Estimates?',
+      answer:
+          'Get Estimates is a home construction app that gives instant cost estimates for windows, ceilings, gates, wardrobe panels, railings, and more — while connecting you with verified local vendors.',
     ),
-    _FaqItem('What if something goes wrong?'),
-    _FaqItem('How do I leave feedback?'),
-    _FaqItem('How do I download my bill?'),
-    _FaqItem('How to choose a different tasker?'),
+    _FaqItem(
+      'Is Get Estimates free for homeowners?',
+      answer:
+          'Yes, completely free. You can create estimates, explore designs, save projects, and receive vendor bids without any charges.',
+    ),
+    _FaqItem(
+      'Which categories support instant estimates?',
+      answer:
+          'You can get instant estimates for:\n\n'
+          '• Windows\n'
+          '• Main Gates\n'
+          '• Railings & Grills\n'
+          '• Wardrobe Aluminum Panels\n'
+          '• Ceilings',
+    ),
+    _FaqItem(
+      'Why do some categories not show estimates?',
+      answer:
+          'Some sections are for inspiration only. You can explore and save designs, but estimates are not available for categories like entrance doors, kitchen wardrobes, furniture, and room designs.',
+    ),
+    _FaqItem(
+      'Are app estimates final prices?',
+      answer:
+          'No. Estimates are market-based approximations. Final pricing depends on site conditions and the vendor\'s official quotation.',
+    ),
+    _FaqItem(
+      'How can I hire a vendor?',
+      answer:
+          'After creating an estimate, post it to the marketplace. Verified vendors will send bids, and you can compare prices, ratings, and previous work before hiring.',
+    ),
   ];
 
   @override
   Widget build(BuildContext context) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
       statusBarForegroundColor: Colors.white,
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
-        ),
+      decoration: BoxDecoration(
+        gradient: isDark
+            ? const LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0xFF0F1914), Color(0xFF1B5A40)],
+              )
+            : const LinearGradient(
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+                colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+              ),
       ),
       builder: (context, data) {
-        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -73,7 +105,7 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
                   data.sx(16),
                   data.sy(59),
                   data.sx(16),
-                  bottomNavHeight + data.sy(28),
+                  data.fabricatorBottomNavOuterHeight + data.sy(28),
                 ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -81,15 +113,15 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
                     _buildTopBar(context, data),
                     SizedBox(height: data.sy(28)),
                     InkWell(
-                      onTap: () => Navigator.of(
-                        context,
-                      ).pushNamed(AppRouter.fabricatorLiveChat),
+                      onTap: () => Navigator.of(context).pushNamed(
+                        AppRouter.fabricatorLiveChat,
+                      ),
                       borderRadius: BorderRadius.circular(data.sr(14)),
                       child: Container(
                         width: double.infinity,
                         height: data.sy(50).clamp(46.0, 52.0),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: isDark ? AppColors.darkSurface : Colors.white,
                           borderRadius: BorderRadius.circular(data.sr(14)),
                         ),
                         child: Center(
@@ -146,7 +178,9 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
                               isExpanded ? data.sy(16) : data.sy(15),
                             ),
                             decoration: BoxDecoration(
-                              color: Color.fromRGBO(255, 255, 255, 0.85),
+                              color: isDark
+                                  ? AppColors.darkSurface
+                                  : const Color.fromRGBO(255, 255, 255, 0.85),
                               borderRadius: BorderRadius.circular(data.sr(14)),
                             ),
                             child: Column(
@@ -158,7 +192,9 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
                                       child: Text(
                                         item.title,
                                         style: TextStyle(
-                                          color: Colors.black,
+                                          color: isDark
+                                              ? AppColors.darkText
+                                              : Colors.black,
                                           fontWeight: FontWeight.w600,
                                           fontSize: data
                                               .sp(14)
@@ -170,7 +206,9 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
                                       isExpanded
                                           ? Icons.keyboard_arrow_up_rounded
                                           : Icons.keyboard_arrow_down_rounded,
-                                      color: Colors.black,
+                                      color: isDark
+                                          ? AppColors.darkText
+                                          : Colors.black,
                                       size: data.sr(22),
                                     ),
                                   ],
@@ -184,7 +222,9 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
                                     child: Text(
                                       item.answer!,
                                       style: TextStyle(
-                                        color: Colors.black,
+                                        color: isDark
+                                            ? AppColors.darkMutedText
+                                            : Colors.black,
                                         fontWeight: FontWeight.w400,
                                         fontSize: data.sp(14).clamp(12.0, 14.0),
                                         height: 1.6,
@@ -209,6 +249,7 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
               child: FabricatorBottomNav(
                 data: data,
                 activeTab: FabricatorNavTab.profile,
+                useViewPaddingBottomInset: true,
               ),
             ),
           ],

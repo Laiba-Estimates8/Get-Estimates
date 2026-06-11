@@ -54,40 +54,38 @@ class _FabricatorAluminumPanelsSummaryPageState
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
-        return Stack(
-          children: [
-            SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(16),
-                data.sy(59),
-                data.sx(16),
-                bottomNavHeight + data.sy(20),
+        return FabricatorStackedRouteWithBottomChrome(
+          backdrop: const Color(0xFFF0F5F3),
+          main: SingleChildScrollView(
+            padding: EdgeInsets.fromLTRB(
+              data.sx(16),
+              data.sy(59),
+              data.sx(16),
+              0,
+            ).add(
+              FabricatorStackedNavLayout.scrollBottomOnly(
+                context,
+                data,
               ),
-              child: Column(
-                children: [
-                  _buildTopBar(data),
-                  SizedBox(height: data.sy(24)),
-                  _buildDesignPreviewCard(data),
-                  SizedBox(height: data.sy(18)),
-                  _buildPriceCard(data, area, total),
-                  SizedBox(height: data.sy(16)),
-                  _buildBottomActions(data),
-                ],
-              ),
+            ).add(EdgeInsets.only(bottom: data.sy(20))),
+            child: Column(
+              children: [
+                _buildTopBar(data),
+                SizedBox(height: data.sy(24)),
+                _buildDesignPreviewCard(data),
+                SizedBox(height: data.sy(18)),
+                _buildPriceCard(data, area, total),
+                SizedBox(height: data.sy(16)),
+                _buildBottomActions(data),
+              ],
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: FabricatorBottomNav(
-                data: data,
-                activeTab: FabricatorNavTab.home,
-                includeBottomInset: false,
-                disableActiveState: true,
-              ),
-            ),
-          ],
+          ),
+          bottom: FabricatorBottomNav(
+            data: data,
+            activeTab: FabricatorNavTab.home,
+            useViewPaddingBottomInset: true,
+            disableActiveState: true,
+          ),
         );
       },
     );

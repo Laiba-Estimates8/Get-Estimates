@@ -32,192 +32,45 @@ class FabricatorInterfacePage extends StatelessWidget {
       statusBarForegroundColor: Colors.white,
       builder: (context, data) {
         final isTablet = data.width >= 700;
-        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
         final contentHorizontalPadding = isTablet
             ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
-            : data.sx(24).clamp(16.0, 32.0).toDouble();
-
-        final topInset = MediaQuery.viewPaddingOf(context).top;
-        final bgImageHeight = data.sy(380).clamp(320.0, 420.0);
-
-        // Top-bar metrics (shared between fixed bar and hero padding)
-        final topBarHeight = data.sr(44).clamp(40.0, 48.0);
-        final topBarTopPad = topInset + data.sy(10).clamp(8.0, 14.0);
-
-        // ── Tray top: pulled up vs before (was bgImageHeight - sy(24))
-        // Now sits closer to the hero text — roughly 55–60% of bg height.
-        final trayTop = (bgImageHeight * 0.58).clamp(
-          topBarTopPad + topBarHeight + data.sy(80),
-          bgImageHeight - data.sy(8),
-        );
-
+            : data.sx(32).clamp(20.0, 32.0).toDouble();
+        final estimatorWidth = (data.width - (contentHorizontalPadding * 2))
+            .clamp(260.0, 980.0)
+            .toDouble();
         return Stack(
           children: [
-            // ── 1. Fixed Background Image & Overlay ──────────────────
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              height: bgImageHeight,
-              child: Stack(
-                fit: StackFit.expand,
+            SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                0,
+                0,
+                0,
+                bottomNavHeight + data.sy(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Image.asset(
-                    'assets/images/fabricator_header_bg.png',
-                    fit: BoxFit.cover,
-                  ),
-                  Container(
-                    decoration: const BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          Color(0x99000000),
-                          Color(0x40000000),
-                          Color(0x33000000),
-                        ],
-                        stops: [0.0, 0.42, 1.0],
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-
-            // ── 2. Hero Text (sits on top of bg, below top-bar) ───────
-            Positioned(
-              left: 0,
-              right: 0,
-              top: topBarTopPad + topBarHeight + data.sy(4),
-              bottom: data.height - trayTop,
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: contentHorizontalPadding,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisAlignment: MainAxisAlignment.start,
-                  children: [
-                    SizedBox(height: data.sy(14).clamp(10.0, 18.0)),
-                    _FabricatorHeroTypoSequence(
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: data.sp(26).clamp(22.0, 32.0),
-                        height: 1.15,
-                        shadows: const [
-                          Shadow(
-                            color: Color(0x66000000),
-                            blurRadius: 16,
-                            offset: Offset(0, 4),
-                          ),
-                        ],
-                      ),
-                    ),
-                    SizedBox(height: data.sy(8)),
-                    // Center(
-                    //   child: Icon(
-                    //     Icons.keyboard_arrow_up_rounded,
-                    //     color: Colors.white,
-                    //     size: data.sr(32).clamp(28.0, 36.0),
-                    //   ),
-                    // ),
-                  ],
-                ),
-              ),
-            ),
-
-            // ── 3. Fixed White Tray (does NOT scroll with page) ───────
-            Positioned(
-              left: 0,
-              right: 0,
-              top: trayTop,
-              bottom: 0,
-              child: Container(
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(data.sr(24)),
-                  ),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x18000000),
-                      blurRadius: 16,
-                      offset: Offset(0, -4),
-                    ),
-                  ],
-                ),
-                child: ClipRRect(
-                  borderRadius: BorderRadius.vertical(
-                    top: Radius.circular(data.sr(24)),
-                  ),
-                  child: SingleChildScrollView(
-                    physics: const ClampingScrollPhysics(),
+                  _HeroSection(data: data),
+                  Padding(
                     padding: EdgeInsets.fromLTRB(
+                      contentHorizontalPadding,
                       0,
-                      data.sy(32).clamp(24.0, 40.0),
+                      contentHorizontalPadding,
                       0,
-                      bottomNavHeight + data.sy(24),
                     ),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Action Buttons
-                        Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: contentHorizontalPadding,
+                        Align(
+                          alignment: Alignment.center,
+                          child: SizedBox(
+                            width: estimatorWidth,
+                            child: _EstimatorCard(
+                              data: data,
+                              isTablet: isTablet,
+                            ),
                           ),
-                          child: Column(
-                            children: [
-                              _HeroActionButton(
-                                data: data,
-                                height: isTablet
-                                    ? data.sy(52).clamp(46.0, 58.0)
-                                    : data.sy(44).clamp(40.0, 48.0),
-                                label: 'Bid on Estimates',
-                                icon: Icons.gavel_rounded,
-                                textColor: const Color(0xFF4E8F70),
-                                usePrimaryGradientForeground: true,
-                                backgroundColor: Colors.white,
-                                borderColor: const Color(0xFFD7DDD9),
-                                onTap: () {
-                                  Navigator.of(context)
-                                      .pushNamed(AppRouter.fabricatorEstimates);
-                                },
-                              ),
-                              SizedBox(height: data.sy(8).clamp(6.0, 10.0)),
-                              _HeroActionButton(
-                                data: data,
-                                height: isTablet
-                                    ? data.sy(52).clamp(46.0, 58.0)
-                                    : data.sy(44).clamp(40.0, 48.0),
-                                label: "Let's Calculate",
-                                icon: Icons.calculate_outlined,
-                                textColor: Colors.white,
-                                backgroundColor: const Color(0xFF4E8F70),
-                                usePrimaryGradientBackground: true,
-                                borderColor: Colors.transparent,
-                                onTap: () {
-                                  showDialog<void>(
-                                    context: context,
-                                    barrierDismissible: true,
-                                    barrierColor: Colors.transparent,
-                                    builder: (dialogContext) =>
-                                        const _ComingSoonDialog(),
-                                  );
-                                },
-                              ),
-                            ],
-                          ),
-                        ),
-                        SizedBox(height: data.sy(24).clamp(20.0, 32.0)),
-
-                        // Estimator Card
-                        Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: contentHorizontalPadding,
-                          ),
-                          child: _EstimatorCard(data: data, isTablet: isTablet),
                         ),
                         SizedBox(height: data.sy(16).clamp(12.0, 18.0)),
 
@@ -369,27 +222,9 @@ class FabricatorInterfacePage extends StatelessWidget {
                       ],
                     ),
                   ),
-                ),
+                ],
               ),
             ),
-
-            // ── 4. Fixed TopBar Overlay ───────────────────────────────
-            Positioned(
-              left: 0,
-              right: 0,
-              top: 0,
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  contentHorizontalPadding,
-                  topBarTopPad,
-                  contentHorizontalPadding,
-                  0,
-                ),
-                child: _HeroTopBar(data: data),
-              ),
-            ),
-
-            // ── 5. Bottom Nav ─────────────────────────────────────────
             Positioned(
               left: 0,
               right: 0,

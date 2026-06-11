@@ -159,7 +159,7 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
                 0,
                 data.sy(59),
                 0,
-                bottomNavHeight + data.sy(16),
+                0,
               ),
               child: Column(
                 children: [
@@ -304,6 +304,7 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
                               : _DesignsGrid(
                                   data: data,
                                   items: filteredDesigns,
+                                  bottomInset: bottomNavHeight + data.sy(10),
                                 ))
                         : (filteredEstimates.isEmpty
                               ? _EmptySearchState(data: data)
@@ -313,7 +314,7 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
                                     data.sx(16),
                                     data.sy(2),
                                     data.sx(16),
-                                    data.sy(10),
+                                    bottomNavHeight + data.sy(10),
                                   ),
                                   itemCount: filteredEstimates.length,
                                   separatorBuilder: (_, _) =>
@@ -377,10 +378,15 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
 }
 
 class _DesignsGrid extends StatelessWidget {
-  const _DesignsGrid({required this.data, required this.items});
+  const _DesignsGrid({
+    required this.data,
+    required this.items,
+    required this.bottomInset,
+  });
 
   final ResponsivePageData data;
   final List<_DesignData> items;
+  final double bottomInset;
 
   @override
   Widget build(BuildContext context) {
@@ -399,7 +405,7 @@ class _DesignsGrid extends StatelessWidget {
         data.sx(16),
         data.sy(4),
         data.sx(16),
-        data.sy(10),
+        bottomInset,
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

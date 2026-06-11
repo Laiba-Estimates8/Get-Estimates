@@ -59,4 +59,92 @@ class AppTheme {
       ),
     );
   }
+
+  static ThemeData get darkTheme {
+    final darkScheme = ColorScheme.fromSeed(
+      seedColor: AppColors.primaryGrStart,
+      brightness: Brightness.dark,
+    ).copyWith(
+      surface: AppColors.darkSurface,
+      surfaceContainerHighest: AppColors.darkSurfaceElevated,
+      outline: AppColors.darkBorder,
+      onSurface: AppColors.darkText,
+      onSurfaceVariant: AppColors.darkMutedText,
+    );
+
+    final base = ThemeData(
+      useMaterial3: true,
+      colorScheme: darkScheme,
+      fontFamily: 'Poppins',
+    );
+
+    final appTextTheme = base.textTheme;
+
+    return base.copyWith(
+      scaffoldBackgroundColor: AppColors.darkBackground,
+      canvasColor: AppColors.darkBackground,
+      dialogTheme: const DialogThemeData(
+        backgroundColor: AppColors.darkSurface,
+      ),
+      appBarTheme: const AppBarTheme(
+        backgroundColor: AppColors.darkBackground,
+        foregroundColor: AppColors.darkText,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+      ),
+      cardTheme: CardThemeData(
+        color: AppColors.darkSurface,
+        elevation: 0,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(16),
+          side: const BorderSide(color: AppColors.darkBorder),
+        ),
+      ),
+      textTheme: appTextTheme.copyWith(
+        headlineMedium: appTextTheme.headlineMedium?.copyWith(
+          color: AppColors.darkText,
+          fontWeight: FontWeight.w700,
+        ),
+        titleLarge: appTextTheme.titleLarge?.copyWith(
+          color: AppColors.darkText,
+          fontWeight: FontWeight.w700,
+        ),
+        bodyLarge: appTextTheme.bodyLarge?.copyWith(color: AppColors.darkText),
+        bodyMedium: appTextTheme.bodyMedium?.copyWith(
+          color: AppColors.darkMutedText,
+        ),
+      ),
+      dividerColor: AppColors.darkBorder,
+      inputDecorationTheme: InputDecorationTheme(
+        filled: true,
+        fillColor: AppColors.darkSurface,
+        hintStyle: const TextStyle(color: AppColors.darkMutedText),
+        border: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: AppColors.darkBorder),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: AppColors.darkBorder),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: const BorderSide(color: AppColors.primaryGrStart),
+        ),
+      ),
+      elevatedButtonTheme: ElevatedButtonThemeData(
+        style: ElevatedButton.styleFrom(
+          elevation: 0,
+          backgroundColor: AppColors.primaryGrStart,
+          foregroundColor: Colors.white,
+          minimumSize: const Size(double.infinity, 48),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(12),
+          ),
+          textStyle: const TextStyle(fontWeight: FontWeight.w600, fontSize: 16),
+        ),
+      ),
+    );
+  }
 }

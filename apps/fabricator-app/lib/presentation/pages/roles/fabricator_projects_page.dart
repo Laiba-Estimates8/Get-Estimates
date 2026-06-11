@@ -54,7 +54,6 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
         return StreamBuilder<List<FabricatorProjectCardData>>(
           stream: FabricatorBidProjectsRepository.instance.watchMyBidProjectCards(),
           builder: (context, fsSnap) {
@@ -70,20 +69,20 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                   submittedFromBid,
                   firestoreBids,
                 ).where((p) => _matchesFilter(p, _filter)).toList();
-                return Stack(
-              children: [
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    data.sx(16),
-                    data.sy(59),
-                    data.sx(16),
-                    bottomNavHeight + data.sy(12),
-                  ),
-                  child: Column(
-                    children: [
-                      _buildTopBar(context, data),
-                      SizedBox(height: data.sy(18)),
-                      Container(
+                return FabricatorStackedRouteWithBottomChrome(
+                  backdrop: const Color(0xFFF0F5F3),
+                  main: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      data.sx(16),
+                      data.sy(59),
+                      data.sx(16),
+                      0,
+                    ),
+                    child: Column(
+                      children: [
+                        _buildTopBar(context, data),
+                        SizedBox(height: data.sy(18)),
+                        Container(
                         decoration: BoxDecoration(
                           color: const Color(0xFFE8E8E8),
                           borderRadius: BorderRadius.circular(data.sr(14)),
@@ -211,60 +210,60 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                         ),
                       ),
                       SizedBox(height: data.sy(12)),
-                      Expanded(
-                        child: ListView.separated(
-                          physics: const ClampingScrollPhysics(),
-                          itemCount: projects.length,
-                          separatorBuilder: (_, index) =>
-                              SizedBox(height: data.sy(14)),
-                          itemBuilder: (context, index) {
-                            final item = projects[index];
-                            final showChat =
-                                _filter == _FabricatorProjectFilter.accepted ||
-                                _filter == _FabricatorProjectFilter.pending;
-                            return FabricatorMyProjectCard(
-                              data: data,
-                              item: item,
-                              statusLabel: _filter.label,
-                              showChat: showChat,
-                              onCustomerAcceptedBid:
-                                  _filter == _FabricatorProjectFilter.pending &&
-                                      FabricatorSubmittedBidsStore.isOpenBidListing(
-                                        item.designId,
-                                      )
-                                  ? () => FabricatorSubmittedBidsStore.instance
-                                        .onCustomerAcceptedBid(item.designId)
-                                  : null,
-                              onChatTap: showChat
-                                  ? () {
-                                      final name = item.customerName?.trim();
-                                      openFabricatorBidVendorChat(
-                                        context,
-                                        bidProjectId: item.designId,
-                                        peerTitle: (name != null && name.isNotEmpty)
-                                            ? name
-                                            : item.title,
-                                      );
-                                    }
-                                  : null,
-                            );
-                          },
+                        Expanded(
+                          child: ListView.separated(
+                            physics: const ClampingScrollPhysics(),
+                            padding: FabricatorStackedNavLayout.scrollBottomOnly(
+                              context,
+                              data,
+                            ).add(EdgeInsets.only(bottom: data.sy(12))),
+                            itemCount: projects.length,
+                            separatorBuilder: (_, index) =>
+                                SizedBox(height: data.sy(14)),
+                            itemBuilder: (context, index) {
+                              final item = projects[index];
+                              final showChat =
+                                  _filter == _FabricatorProjectFilter.accepted ||
+                                  _filter == _FabricatorProjectFilter.pending;
+                              return FabricatorMyProjectCard(
+                                data: data,
+                                item: item,
+                                statusLabel: _filter.label,
+                                showChat: showChat,
+                                onCustomerAcceptedBid:
+                                    _filter ==
+                                                _FabricatorProjectFilter.pending &&
+                                            FabricatorSubmittedBidsStore
+                                                .isOpenBidListing(item.designId)
+                                        ? () => FabricatorSubmittedBidsStore
+                                            .instance
+                                            .onCustomerAcceptedBid(item.designId)
+                                        : null,
+                                onChatTap: showChat
+                                    ? () {
+                                        final name = item.customerName?.trim();
+                                        openFabricatorBidVendorChat(
+                                          context,
+                                          bidProjectId: item.designId,
+                                          peerTitle:
+                                              (name != null && name.isNotEmpty)
+                                              ? name
+                                              : item.title,
+                                        );
+                                      }
+                                    : null,
+                              );
+                            },
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: FabricatorBottomNav(
+                  bottom: FabricatorBottomNav(
                     data: data,
                     activeTab: FabricatorNavTab.projects,
                   ),
-                ),
-              ],
-            );
+                );
           },
         );
           },

@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
 import 'package:app/core/images/firestore_image_uri_resolver.dart';
+import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -31,7 +32,7 @@ Future<double> resolveFirestorePreviewAspectRatio(
     try {
       final resolved =
           await _resolveIntrinsicAspectRatio(trimmed, fallbackUri: fallback);
-      final ratio = _closestPreviewAspectRatio(
+      final ratio = _normalizedPreviewAspectRatio(
         resolved ?? kLandscapePreviewAspectRatio,
       );
       _previewAspectRatioCache[cacheKey] = ratio;
@@ -45,35 +46,41 @@ Future<double> resolveFirestorePreviewAspectRatio(
   return future;
 }
 
-double _closestPreviewAspectRatio(double sourceAspectRatio) {
-  final candidates = <double>[
-    kLandscapePreviewAspectRatio,
-    kSquarePreviewAspectRatio,
-    kPortraitPreviewAspectRatio,
-  ];
-  var best = candidates.first;
-  var bestDelta = (sourceAspectRatio - best).abs();
-  for (final candidate in candidates.skip(1)) {
-    final delta = (sourceAspectRatio - candidate).abs();
-    if (delta < bestDelta) {
-      best = candidate;
-      bestDelta = delta;
-    }
+double _normalizedPreviewAspectRatio(double sourceAspectRatio) {
+  if (!sourceAspectRatio.isFinite || sourceAspectRatio <= 0) {
+    return kLandscapePreviewAspectRatio;
   }
-  return best;
+
+  // Preserve the source image ratio so masonry tiles don't stretch or squash
+  // uploads, but clamp extreme panoramas/tall banners to keep the feed usable.
+  return sourceAspectRatio.clamp(0.6, 1.8);
 }
 
 Future<double?> _resolveIntrinsicAspectRatio(
   String uri, {
   String? fallbackUri,
 }) async {
+  final fallback = fallbackUri?.trim() ?? '';
+  final shouldPreferFallback =
+      fallback.isNotEmpty &&
+      fallback != uri.trim() &&
+      isFirestoreResizedThumbnailUri(uri);
+  if (shouldPreferFallback) {
+    final fallbackProvider = await _resolveImageProvider(fallback);
+    if (fallbackProvider != null) {
+      final fallbackRatio = await _resolveAspectRatioFromProvider(
+        fallbackProvider,
+      );
+      if (fallbackRatio != null && fallbackRatio > 0) return fallbackRatio;
+    }
+  }
+
   final provider = await _resolveImageProvider(uri);
   if (provider != null) {
     final ratio = await _resolveAspectRatioFromProvider(provider);
     if (ratio != null && ratio > 0) return ratio;
   }
 
-  final fallback = fallbackUri?.trim() ?? '';
   if (fallback.isNotEmpty && fallback != uri.trim()) {
     final fallbackProvider = await _resolveImageProvider(fallback);
     if (fallbackProvider == null) return null;
