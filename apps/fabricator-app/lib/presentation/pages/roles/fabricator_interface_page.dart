@@ -34,37 +34,34 @@ class FabricatorInterfacePage extends StatelessWidget {
       statusBarForegroundColor: Colors.white,
       builder: (context, data) {
         final isTablet = data.width >= 700;
-        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
         final contentHorizontalPadding = isTablet
             ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
             : data.sx(32).clamp(20.0, 32.0).toDouble();
         final estimatorWidth = (data.width - (contentHorizontalPadding * 2))
             .clamp(260.0, 980.0)
             .toDouble();
-        return Stack(
-          children: [
-            SingleChildScrollView(
-              physics: const ClampingScrollPhysics(),
-              padding: EdgeInsets.fromLTRB(
-                0,
-                0,
-                0,
-                bottomNavHeight + data.sy(16),
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  _HeroSection(data: data),
-                  Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      contentHorizontalPadding,
-                      0,
-                      contentHorizontalPadding,
-                      0,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
+        return FabricatorStackedRouteWithBottomChrome(
+          backdrop: const Color(0xFFF2F4F3),
+          main: SingleChildScrollView(
+            physics: const ClampingScrollPhysics(),
+            padding: FabricatorStackedNavLayout.scrollBottomOnly(
+              context,
+              data,
+            ).add(EdgeInsets.only(bottom: data.sy(16))),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _HeroSection(data: data),
+                Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    contentHorizontalPadding,
+                    0,
+                    contentHorizontalPadding,
+                    0,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                         Align(
                           alignment: Alignment.center,
                           child: SizedBox(
@@ -209,22 +206,16 @@ class FabricatorInterfacePage extends StatelessWidget {
                             );
                           },
                         ),
-                      ],
-                    ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: FabricatorBottomNav(
-                data: data,
-                activeTab: FabricatorNavTab.home,
-              ),
-            ),
-          ],
+          ),
+          bottom: FabricatorBottomNav(
+            data: data,
+            activeTab: FabricatorNavTab.home,
+          ),
         );
       },
     );

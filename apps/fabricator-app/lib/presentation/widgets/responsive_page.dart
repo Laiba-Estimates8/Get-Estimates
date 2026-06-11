@@ -41,6 +41,21 @@ class ResponsivePageData {
   double get fabricatorBottomNavOuterHeight =>
       fabricatorNavBarContentHeight(sy) + pinnedChromeBottomInset;
 
+  /// Bottom inset used by floating stacked-route fabricator chrome, matching the
+  /// homeowner shell pattern so the route body paints under the nav instead of
+  /// reserving an opaque block behind it.
+  double fabricatorNavOverlayHeight(BuildContext context) {
+    final viewBottom = MediaQuery.viewPaddingOf(context).bottom;
+    final paddingBottom = MediaQuery.paddingOf(context).bottom;
+    final gestureBottom = MediaQuery.systemGestureInsetsOf(context).bottom;
+    final reportedBottom = math.max(
+      math.max(viewBottom, paddingBottom),
+      gestureBottom,
+    );
+    final safeBottom = reportedBottom > 0.5 ? reportedBottom : bottomOffset;
+    return fabricatorNavBarContentHeight(sy) + safeBottom;
+  }
+
   /// Backward-compatible alias used by older fabricator flow pages copied from the
   /// homeowner sizing model.
   double get homeOwnerBottomNavOuterHeight => fabricatorBottomNavOuterHeight;
@@ -179,20 +194,33 @@ class ResponsivePage extends StatelessWidget {
         return AnnotatedRegion<SystemUiOverlayStyle>(
           value: overlayStyle,
           child: Scaffold(
-            backgroundColor: backgroundColor,
+            extendBody: true,
+            backgroundColor: Colors.transparent,
             body: SizedBox.expand(
-              child: Stack(
-                children: [
-                  Container(
-                    decoration: decoration,
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        top: bodyTopPadding,
-                        bottom: 0,
+              child: Material(
+                color: Colors.transparent,
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (decoration != null || backgroundColor != null)
+                      Positioned.fill(
+                        child: Container(
+                          decoration: decoration,
+                          color: decoration == null
+                              ? (backgroundColor ??
+                                  Theme.of(context).scaffoldBackgroundColor)
+                              : null,
+                        ),
                       ),
-                      child: builder(context, data),
+                    Positioned.fill(
+                      child: Padding(
+                        padding: EdgeInsets.only(
+                          top: bodyTopPadding,
+                          bottom: 0,
+                        ),
+                        child: builder(context, data),
+                      ),
                     ),
-                  ),
                   if (shouldShowMockStatusBar)
                     Positioned(
                       top: 0,
@@ -205,7 +233,8 @@ class ResponsivePage extends StatelessWidget {
                         foregroundColor: resolvedForeground,
                       ),
                     ),
-                ],
+                  ],
+                ),
               ),
             ),
           ),
@@ -252,6 +281,74 @@ class _GlobalStatusBar extends StatelessWidget {
             Icon(Icons.battery_full, color: foregroundColor, size: 16),
           ],
         ),
+      ),
+    );
+  }
+}
+
+class FabricatorFullBleedRouteBody extends StatelessWidget {
+  const FabricatorFullBleedRouteBody({
+    super.key,
+    required this.backdrop,
+    required this.child,
+  });
+
+  final Color backdrop;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      fit: StackFit.expand,
+      clipBehavior: Clip.none,
+      children: [
+        Positioned.fill(child: ColoredBox(color: backdrop)),
+        child,
+      ],
+    );
+  }
+}
+
+class FabricatorStackedNavLayout {
+  FabricatorStackedNavLayout._();
+
+  static EdgeInsets scrollBottomOnly(
+    BuildContext context,
+    ResponsivePageData data,
+  ) => EdgeInsets.only(bottom: data.fabricatorNavOverlayHeight(context));
+}
+
+class FabricatorStackedRouteWithBottomChrome extends StatelessWidget {
+  const FabricatorStackedRouteWithBottomChrome({
+    super.key,
+    required this.backdrop,
+    required this.main,
+    required this.bottom,
+  });
+
+  final Color backdrop;
+  final Widget main;
+  final Widget bottom;
+
+  @override
+  Widget build(BuildContext context) {
+    return FabricatorFullBleedRouteBody(
+      backdrop: backdrop,
+      child: Stack(
+        clipBehavior: Clip.none,
+        fit: StackFit.expand,
+        children: [
+          Positioned.fill(child: main),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Material(
+              type: MaterialType.transparency,
+              child: bottom,
+            ),
+          ),
+        ],
       ),
     );
   }

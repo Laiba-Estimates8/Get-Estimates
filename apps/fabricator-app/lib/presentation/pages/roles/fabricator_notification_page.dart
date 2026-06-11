@@ -57,43 +57,40 @@ class FabricatorNotificationPage extends StatelessWidget {
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
-        return Stack(
-          children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(
-                data.sx(16),
-                data.sy(59),
-                data.sx(16),
-                bottomNavHeight + data.sy(14),
-              ),
-              child: Column(
-                children: [
-                  _buildTopBar(context, data),
-                  SizedBox(height: data.sy(30)),
-                  Expanded(
-                    child: ListView.separated(
-                      physics: const ClampingScrollPhysics(),
-                      itemCount: _items.length,
-                      separatorBuilder: (_, _) => SizedBox(height: data.sy(20)),
-                      itemBuilder: (context, index) =>
-                          _NotificationCard(data: data, item: _items[index]),
-                    ),
+        return FabricatorStackedRouteWithBottomChrome(
+          backdrop: const Color(0xFFF0F5F3),
+          main: Padding(
+            padding: EdgeInsets.fromLTRB(
+              data.sx(16),
+              data.sy(59),
+              data.sx(16),
+              0,
+            ),
+            child: Column(
+              children: [
+                _buildTopBar(context, data),
+                SizedBox(height: data.sy(30)),
+                Expanded(
+                  child: ListView.separated(
+                    physics: const ClampingScrollPhysics(),
+                    padding: FabricatorStackedNavLayout.scrollBottomOnly(
+                      context,
+                      data,
+                    ).add(EdgeInsets.only(bottom: data.sy(14))),
+                    itemCount: _items.length,
+                    separatorBuilder: (_, _) => SizedBox(height: data.sy(20)),
+                    itemBuilder: (context, index) =>
+                        _NotificationCard(data: data, item: _items[index]),
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: FabricatorBottomNav(
-                data: data,
-                activeTab: FabricatorNavTab.home,
-                disableActiveState: true,
-              ),
-            ),
-          ],
+          ),
+          bottom: FabricatorBottomNav(
+            data: data,
+            activeTab: FabricatorNavTab.home,
+            disableActiveState: true,
+          ),
         );
       },
     );
