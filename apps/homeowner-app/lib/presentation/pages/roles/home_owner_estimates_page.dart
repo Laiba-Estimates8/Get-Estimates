@@ -284,6 +284,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
+        final shellNavPad = data.homeOwnerShellNavOverlayHeight(context);
         final cardSurface = isDark ? AppColors.darkSurface : Colors.white;
         final elevatedSurface = isDark
             ? AppColors.darkSurfaceElevated
@@ -347,7 +348,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                 0,
                 data.sy(59),
                 0,
-                data.homeOwnerShellNavOverlayHeight(context),
+                0,
               ),
               child: Column(
                 children: [
@@ -448,11 +449,19 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                     ? 'No saved assets yet'
                                     : 'No matching results',
                               )
-                            : _AssetsGrid(data: data, items: filteredAssets),
+                            : _AssetsGrid(
+                                data: data,
+                                items: filteredAssets,
+                                bottomInset: shellNavPad,
+                              ),
                       _EstimatesPrimaryTab.designs =>
                         filteredDesigns.isEmpty
                             ? _EmptyState(data: data)
-                            : _DesignsGrid(data: data, items: filteredDesigns),
+                            : _DesignsGrid(
+                                data: data,
+                                items: filteredDesigns,
+                                bottomInset: shellNavPad,
+                              ),
                       _EstimatesPrimaryTab.estimates => StreamBuilder<User?>(
                         stream: FirebaseAuth.instance.authStateChanges(),
                         initialData: FirebaseAuth.instance.currentUser,
@@ -549,7 +558,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                     data.sx(16),
                                     data.sy(2),
                                     data.sx(16),
-                                    data.sy(10) + data.sr(28),
+                                    shellNavPad + data.sy(10),
                                   ),
                                   itemCount: filtered.length,
                                   separatorBuilder: (_, _) =>
@@ -743,7 +752,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                   data.sx(16),
                                   data.sy(2),
                                   data.sx(16),
-                                  data.sy(10) + data.sr(28),
+                                  shellNavPad + data.sy(10),
                                 ),
                                 itemCount: filtered.length,
                                 separatorBuilder: (_, _) =>
@@ -815,10 +824,15 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
 }
 
 class _DesignsGrid extends StatelessWidget {
-  const _DesignsGrid({required this.data, required this.items});
+  const _DesignsGrid({
+    required this.data,
+    required this.items,
+    required this.bottomInset,
+  });
 
   final ResponsivePageData data;
   final List<_DesignData> items;
+  final double bottomInset;
 
   @override
   Widget build(BuildContext context) {
@@ -838,7 +852,7 @@ class _DesignsGrid extends StatelessWidget {
         data.sx(16),
         data.sy(4),
         data.sx(16),
-        data.sy(10) + data.sr(28),
+        bottomInset + data.sy(10),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -881,10 +895,15 @@ class _DesignsGrid extends StatelessWidget {
 }
 
 class _AssetsGrid extends StatelessWidget {
-  const _AssetsGrid({required this.data, required this.items});
+  const _AssetsGrid({
+    required this.data,
+    required this.items,
+    required this.bottomInset,
+  });
 
   final ResponsivePageData data;
   final List<_AssetData> items;
+  final double bottomInset;
 
   @override
   Widget build(BuildContext context) {
@@ -904,7 +923,7 @@ class _AssetsGrid extends StatelessWidget {
         data.sx(16),
         data.sy(4),
         data.sx(16),
-        data.sy(10) + data.sr(28),
+        bottomInset + data.sy(10),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,

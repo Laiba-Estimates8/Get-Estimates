@@ -7,7 +7,7 @@ class AppThemeController {
   static final AppThemeController instance = AppThemeController._();
 
   final ValueNotifier<ThemeMode> themeModeNotifier = ValueNotifier(
-    ThemeMode.system,
+    ThemeMode.light,
   );
 
   Future<void> ensureInitialized() async {
