@@ -14,7 +14,7 @@ Register each row in **Firebase Console → Project settings → Your apps → A
 | # | Certificate | Used when | SHA-1 | SHA-256 | Firebase status |
 |---|-------------|-----------|-------|---------|-----------------|
 | 1 | **Upload key** (`android/upload-keystore.jks`, alias `upload`) | `flutter build apk/aab --release` with `android/key.properties`; sideloaded release APKs | `BE:20:04:7F:E5:8E:73:3B:76:88:AF:81:5E:37:2B:4D:CF:C7:22:C9` | `C7:7F:20:0C:1F:01:B9:6A:26:A4:CA:DF:C9:DD:91:04:39:4A:32:DE:93:7F:AD:00:50:4B:95:80:C9:54:95:00` | ✅ Registered |
-| 2 | **Debug key** (`~/.android/debug.keystore`, alias `androiddebugkey`) | `flutter run` on a physical device/emulator (debug build) | `E5:1B:86:40:CC:04:CD:E8:B7:0A:2A:D8:64:6F:17:90:D4:FF:E8:E3` | `36:8D:4E:06:71:7A:23:F4:F8:AD:3E:18:73:47:CA:DE:4A:34:D1:F4:FB:A7:48:7F:FB:46:D4:55:6E:CC:19:1D` | ✅ Registered |
+| 2 | Debug key (`~/.android/debug.keystore`, alias `androiddebugkey`) | `flutter run` on a physical device/emulator (debug build) | `17:3E:7F:F3:40:54:2C:F2:85:9E:AA:B7:8E:D8:67:D9:C4:6D:DB:58` | `71:4A:66:5E:8D:F7:12:55:78:CF:23:D6:48:4A:48:05:89:25:EC:43:DB:DB:C6:E7:92:0D:08:64:86:75:BD:2A` | ⏳ Add to Firebase |
 | 3 | **Play App Signing key** (Google-managed; no local keystore) | Play internal / closed / open testing and production installs from Play Store | `C4:6D:64:92:E7:36:A4:30:01:80:B0:C5:A5:1E:64:87:DA:8D:31:29` | `72:F0:F3:CA:E3:42:2E:D0:05:57:E9:1F:88:D7:12:38:7C:0C:74:64:7C:AC:10:8C:F3:DC:60:6C:B7:67:35:19` | ⏳ Add SHA-1 + SHA-256 to Firebase |
 
 **Play Console sources:** App signing key certificate + Digital Asset Links JSON (same SHA-256).
@@ -29,7 +29,7 @@ Register each row in **Firebase Console → Project settings → Your apps → A
 4. Confirm these appear (SHA-1 and SHA-256 each count as one line; Firebase may show both):
 
    - [x] Upload key — SHA-256 `C7:7F:20:0C:...:95:00`
-   - [x] Debug key — SHA-256 `36:8D:4E:06:...:19:1D`
+   - [ ] Debug key — SHA-256 `71:4A:66:5E:...:BD:2A`
    - [ ] Play App Signing — SHA-1 `C4:6D:64:92:...:31:29` and SHA-256 `72:F0:F3:CA:...:35:19`
 
 5. After adding Play fingerprints, wait **5–10 minutes** before retesting phone OTP on a Play-installed build.

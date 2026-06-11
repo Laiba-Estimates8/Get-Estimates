@@ -165,7 +165,7 @@ class FirebaseInitializer {
       try {
         await FirebaseAuth.instance.setSettings(
           appVerificationDisabledForTesting: false,
-          forceRecaptchaFlow: kDebugMode,
+          forceRecaptchaFlow: false,
         );
       } catch (e, st) {
         debugPrint('FirebaseAuth.setSettings failed: $e');

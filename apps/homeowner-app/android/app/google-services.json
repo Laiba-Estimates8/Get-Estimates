@@ -50,6 +50,30 @@
       },
       "oauth_client": [
         {
+          "client_id": "420021739984-qp1jfe6c5tsfhkajkvtiv22vu7s21v9g.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.getestimates.hw",
+            "certificate_hash": "7b84f83ec2058d00d5262edbd2ea5cecbfe0caae"
+          }
+        },
+        {
+          "client_id": "420021739984-t7fgoe2iuq29jt4hkcp49ggcd7l28h7k.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.getestimates.hw",
+            "certificate_hash": "173e7ff340542cf2859eaab78ed867d9c46ddb58"
+          }
+        },
+        {
+          "client_id": "420021739984-u9m6bq6rpgp4flln1v63tsmeao5l63jo.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.getestimates.hw",
+            "certificate_hash": "b170af2f7e13f363d4ca01602212f1e22dd5237c"
+          }
+        },
+        {
           "client_id": "420021739984-5cofivn9g9u3pi03n9nf6jj963sh2vs8.apps.googleusercontent.com",
           "client_type": 3
         }
