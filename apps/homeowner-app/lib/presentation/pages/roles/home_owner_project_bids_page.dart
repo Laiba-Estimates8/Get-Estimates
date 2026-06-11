@@ -5,6 +5,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_estimate_price_card.dart';
+import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -80,13 +81,6 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
-  /// Match [HomeOwnerBottomNav] outer height (nav strip + system bottom inset).
-  /// Using this for the content stack avoids a tall empty band above the bar
-  /// that [stackedHomeOwnerNavShellBottomPad] adds for scroll padding on shell tabs.
-  static double _navOverlayHeight(BuildContext context, ResponsivePageData data) {
-    return data.homeOwnerShellNavOverlayHeight(context);
-  }
-
   static final _pkrFmt = NumberFormat('#,##0', 'en_PK');
 
   @override
@@ -101,39 +95,32 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
       builder: (context, data) {
         final bidProjectId =
             RouteArgs.string(RouteArgs.fromContext(context), 'bidProjectId');
-        return Stack(
-          children: [
-            Positioned(
-              left: data.sx(16),
-              right: data.sx(16),
-              top: data.sy(59),
-              bottom: _navOverlayHeight(context, data),
-              child: Column(
-                children: [
-                  _buildTopBar(context, data),
-                  SizedBox(height: data.sy(16)),
-                  Expanded(
-                    child: _buildBody(context, data, bidProjectId),
-                  ),
-                ],
-              ),
+        return HomeOwnerStackedRouteWithBottomChrome(
+          backdrop: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
+          main: Padding(
+            padding: EdgeInsets.fromLTRB(
+              data.sx(16),
+              data.sy(59),
+              data.sx(16),
+              0,
             ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: Material(
-                type: MaterialType.transparency,
-                child: HomeOwnerBottomNav(
-                  data: data,
-                  activeTab: HomeOwnerNavTab.projects,
-                  useViewPaddingBottomInset: true,
-                  onTabSelected: (i) =>
-                      HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+            child: Column(
+              children: [
+                _buildTopBar(context, data),
+                SizedBox(height: data.sy(16)),
+                Expanded(
+                  child: _buildBody(context, data, bidProjectId),
                 ),
-              ),
+              ],
             ),
-          ],
+          ),
+          bottom: HomeOwnerBottomNav(
+            data: data,
+            activeTab: HomeOwnerNavTab.projects,
+            useViewPaddingBottomInset: true,
+            onTabSelected: (i) =>
+                HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+          ),
         );
       },
     );
@@ -239,7 +226,10 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
 
         return ListView(
           physics: const ClampingScrollPhysics(),
-          padding: EdgeInsets.only(bottom: data.sy(20)),
+          padding: HomeOwnerStackedNavLayout.scrollBottomOnly(
+            context,
+            data,
+          ).add(EdgeInsets.only(bottom: data.sy(20))),
           children: [
             HomeOwnerMarketplaceEstimatePriceCard(
               data: data,

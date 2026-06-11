@@ -3,6 +3,7 @@ import 'dart:typed_data';
 
 import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
 import 'package:app/core/images/firestore_image_uri_resolver.dart';
+import 'package:app/core/images/firestore_image_uris.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
@@ -59,13 +60,27 @@ Future<double?> _resolveIntrinsicAspectRatio(
   String uri, {
   String? fallbackUri,
 }) async {
+  final fallback = fallbackUri?.trim() ?? '';
+  final shouldPreferFallback =
+      fallback.isNotEmpty &&
+      fallback != uri.trim() &&
+      isFirestoreResizedThumbnailUri(uri);
+  if (shouldPreferFallback) {
+    final fallbackProvider = await _resolveImageProvider(fallback);
+    if (fallbackProvider != null) {
+      final fallbackRatio = await _resolveAspectRatioFromProvider(
+        fallbackProvider,
+      );
+      if (fallbackRatio != null && fallbackRatio > 0) return fallbackRatio;
+    }
+  }
+
   final provider = await _resolveImageProvider(uri);
   if (provider != null) {
     final ratio = await _resolveAspectRatioFromProvider(provider);
     if (ratio != null && ratio > 0) return ratio;
   }
 
-  final fallback = fallbackUri?.trim() ?? '';
   if (fallback.isNotEmpty && fallback != uri.trim()) {
     final fallbackProvider = await _resolveImageProvider(fallback);
     if (fallbackProvider == null) return null;
