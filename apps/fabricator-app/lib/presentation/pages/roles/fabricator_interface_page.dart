@@ -46,7 +46,7 @@ class FabricatorInterfacePage extends StatelessWidget {
                 0,
                 0,
                 0,
-                bottomNavHeight + data.sy(16),
+                FabricatorBottomNav.height + data.sy(16),
               ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
