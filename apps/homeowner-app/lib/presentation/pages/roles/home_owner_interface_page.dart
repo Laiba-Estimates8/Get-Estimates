@@ -1097,7 +1097,7 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                         onChanged: (value) {
                                           if (value == null) return;
                                           setModalState(
-                                            () => selectedType = value,
+                                            () => selecAtedType = value,
                                           );
                                         },
                                         borderRadius: BorderRadius.circular(
