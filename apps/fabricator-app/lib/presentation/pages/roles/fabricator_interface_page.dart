@@ -1,14 +1,12 @@
 import 'dart:async';
 import 'dart:math';
 import 'dart:ui';
-
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
 import 'package:app/core/fabricator/fabricator_bid_projects_repository.dart';
 import 'package:app/core/fabricator/inspiration_gallery_active_query.dart';
 import 'package:app/core/fabricator/inspiration_repository.dart';
 import 'package:app/core/fabricator/fabricator_submitted_bids_store.dart';
-import 'package:app/core/fabricator/fabricator_category_map.dart';
 import 'package:app/core/fabricator/fabricator_project_feed.dart';
 import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
@@ -18,13 +16,13 @@ import 'package:app/presentation/widgets/fabricator_my_project_card.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 class FabricatorInterfacePage extends StatelessWidget {
   const FabricatorInterfacePage({super.key});
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+
   @override
   Widget build(BuildContext context) {
     return ResponsivePage(
@@ -40,28 +38,30 @@ class FabricatorInterfacePage extends StatelessWidget {
         final estimatorWidth = (data.width - (contentHorizontalPadding * 2))
             .clamp(260.0, 980.0)
             .toDouble();
-        return FabricatorStackedRouteWithBottomChrome(
-          backdrop: const Color(0xFFF2F4F3),
-          main: SingleChildScrollView(
-            physics: const ClampingScrollPhysics(),
-            padding: FabricatorStackedNavLayout.scrollBottomOnly(
-              context,
-              data,
-            ).add(EdgeInsets.only(bottom: data.sy(16))),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _HeroSection(data: data),
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    contentHorizontalPadding,
-                    0,
-                    contentHorizontalPadding,
-                    0,
-                  ),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+        return Stack(
+          children: [
+            SingleChildScrollView(
+              physics: const ClampingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                0,
+                0,
+                0,
+                FabricatorBottomNav.height + data.sy(16),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _HeroSection(data: data),
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      contentHorizontalPadding,
+                      0,
+                      contentHorizontalPadding,
+                      0,
+                    ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
                         Align(
                           alignment: Alignment.center,
                           child: SizedBox(
@@ -73,154 +73,177 @@ class FabricatorInterfacePage extends StatelessWidget {
                           ),
                         ),
                         SizedBox(height: data.sy(16).clamp(12.0, 18.0)),
-                        Align(
-                          alignment: Alignment.center,
-                          child: SizedBox(
-                            width: estimatorWidth,
-                            child: _InspirationGalleryCard(
-                              data: data,
-                              isTablet: isTablet,
-                            ),
+
+                        // Inspiration Gallery
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: contentHorizontalPadding,
+                          ),
+                          child: _InspirationGalleryCard(
+                            data: data,
+                            isTablet: isTablet,
                           ),
                         ),
                         SizedBox(height: data.sy(16).clamp(12.0, 18.0)),
-                        StreamBuilder<List<FabricatorProjectCardData>>(
-                          stream: FabricatorBidProjectsRepository.instance
-                              .watchMyBidProjectCards(),
-                          builder: (context, fsSnap) {
-                            final firestoreBids =
-                                fsSnap.data ?? const <FabricatorProjectCardData>[];
-                            return ValueListenableBuilder<
-                              List<FabricatorProjectCardData>
-                            >(
-                              valueListenable: FabricatorSubmittedBidsStore
-                                  .instance
-                                  .projectsListenable,
-                              builder: (context, submittedFromBid, _) {
-                                return ValueListenableBuilder<
-                                  List<SavedProjectEntry>
-                                >(
-                                  valueListenable: SavedProjectsStore
-                                      .instance
-                                      .projectsListenable,
-                                  builder: (context, savedProjects, _) {
-                                    final mergedProjects =
-                                        buildFabricatorProjectFeed(
-                                      savedProjects,
-                                      submittedFromBid,
-                                      firestoreBids,
-                                    );
-                                final allActiveProjects = mergedProjects
-                                    .where(isFabricatorProjectActive)
-                                    .toList();
-                                final activeProjects = allActiveProjects
-                                    .take(4)
-                                    .toList();
 
-                                return Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Row(
-                                      children: [
-                                        Text(
-                                          'My Projects',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w600,
-                                            fontSize: data
-                                                .sp(18)
-                                                .clamp(14.0, 18.0),
-                                            color: const Color(0xFF101010),
+                        // Active Projects
+                        Padding(
+                          padding: EdgeInsets.symmetric(
+                            horizontal: contentHorizontalPadding,
+                          ),
+                          child: StreamBuilder<List<FabricatorProjectCardData>>(
+                            stream: FabricatorBidProjectsRepository.instance
+                                .watchMyBidProjectCards(),
+                            builder: (context, fsSnap) {
+                              final firestoreBids = fsSnap.data ??
+                                  const <FabricatorProjectCardData>[];
+                              return ValueListenableBuilder<
+                                List<FabricatorProjectCardData>
+                              >(
+                                valueListenable: FabricatorSubmittedBidsStore
+                                    .instance
+                                    .projectsListenable,
+                                builder: (context, submittedFromBid, _) {
+                                  return ValueListenableBuilder<
+                                    List<SavedProjectEntry>
+                                  >(
+                                    valueListenable: SavedProjectsStore
+                                        .instance
+                                        .projectsListenable,
+                                    builder: (context, savedProjects, _) {
+                                      final mergedProjects =
+                                          buildFabricatorProjectFeed(
+                                        savedProjects,
+                                        submittedFromBid,
+                                        firestoreBids,
+                                      );
+                                      final allActiveProjects = mergedProjects
+                                          .where(isFabricatorProjectActive)
+                                          .toList();
+                                      final activeProjects = allActiveProjects
+                                          .take(4)
+                                          .toList();
+
+                                      return Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        children: [
+                                          Row(
+                                            children: [
+                                              Text(
+                                                'My Projects',
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w600,
+                                                  fontSize: data
+                                                      .sp(18)
+                                                      .clamp(14.0, 18.0),
+                                                  color:
+                                                      const Color(0xFF101010),
+                                                ),
+                                              ),
+                                              const Spacer(),
+                                              Text(
+                                                '${allActiveProjects.length} Active',
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w400,
+                                                  fontSize: data
+                                                      .sp(11)
+                                                      .clamp(9.0, 11.0),
+                                                  color:
+                                                      const Color(0xFF6B6B6B),
+                                                ),
+                                              ),
+                                            ],
                                           ),
-                                        ),
-                                        const Spacer(),
-                                        Text(
-                                          '${allActiveProjects.length} Active',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w400,
-                                            fontSize: data
-                                                .sp(11)
-                                                .clamp(9.0, 11.0),
-                                            color: const Color(0xFF6B6B6B),
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                    SizedBox(height: data.sy(8)),
-                                    if (activeProjects.isEmpty)
-                                      Padding(
-                                        padding: EdgeInsets.only(
-                                          top: data.sy(4),
-                                          bottom: data.sy(4),
-                                        ),
-                                        child: Text(
-                                          'No Active Projects',
-                                          style: TextStyle(
-                                            fontWeight: FontWeight.w400,
-                                            fontSize: data
-                                                .sp(14)
-                                                .clamp(12.0, 14.0),
-                                            color: const Color(0xFF6B6B6B),
-                                          ),
-                                        ),
-                                      )
-                                    else
-                                      ListView.separated(
-                                        shrinkWrap: true,
-                                        physics:
-                                            const NeverScrollableScrollPhysics(),
-                                        itemCount: activeProjects.length,
-                                        separatorBuilder: (context, index) =>
-                                            SizedBox(
-                                              height: data
-                                                  .sy(10)
-                                                  .clamp(8.0, 14.0),
+                                          SizedBox(height: data.sy(8)),
+                                          if (activeProjects.isEmpty)
+                                            Padding(
+                                              padding: EdgeInsets.only(
+                                                top: data.sy(4),
+                                                bottom: data.sy(4),
+                                              ),
+                                              child: Text(
+                                                'No Active Projects',
+                                                style: TextStyle(
+                                                  fontWeight: FontWeight.w400,
+                                                  fontSize: data
+                                                      .sp(14)
+                                                      .clamp(12.0, 14.0),
+                                                  color:
+                                                      const Color(0xFF6B6B6B),
+                                                ),
+                                              ),
+                                            )
+                                          else
+                                            ListView.separated(
+                                              shrinkWrap: true,
+                                              physics:
+                                                  const NeverScrollableScrollPhysics(),
+                                              itemCount: activeProjects.length,
+                                              separatorBuilder:
+                                                  (context, index) => SizedBox(
+                                                height: data
+                                                    .sy(10)
+                                                    .clamp(8.0, 14.0),
+                                              ),
+                                              itemBuilder: (context, index) {
+                                                final item =
+                                                    activeProjects[index];
+                                                return FabricatorMyProjectCard(
+                                                  data: data,
+                                                  item: item,
+                                                  statusLabel: 'Active',
+                                                  showChat: true,
+                                                  compact: true,
+                                                  onChatTap: () =>
+                                                      openFabricatorBidVendorChat(
+                                                    context,
+                                                    bidProjectId: item.designId,
+                                                    peerTitle: (item.customerName !=
+                                                                null &&
+                                                            item.customerName!
+                                                                .trim()
+                                                                .isNotEmpty)
+                                                        ? item.customerName!
+                                                        : item.title,
+                                                  ),
+                                                );
+                                              },
                                             ),
-                                        itemBuilder: (context, index) {
-                                          final item = activeProjects[index];
-                                          return FabricatorMyProjectCard(
-                                            data: data,
-                                            item: item,
-                                            statusLabel: 'Active',
-                                            showChat: true,
-                                            compact: true,
-                                            onChatTap: () =>
-                                                openFabricatorBidVendorChat(
-                                              context,
-                                              bidProjectId: item.designId,
-                                              peerTitle:
-                                                  (item.customerName != null &&
-                                                      item.customerName!
-                                                          .trim()
-                                                          .isNotEmpty)
-                                                  ? item.customerName!
-                                                  : item.title,
-                                            ),
-                                          );
-                                        },
-                                      ),
-                                  ],
-                                );
-                                  },
-                                );
-                              },
-                            );
-                          },
+                                        ],
+                                      );
+                                    },
+                                  );
+                                },
+                              );
+                            },
+                          ),
                         ),
-                    ],
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          bottom: FabricatorBottomNav(
-            data: data,
-            activeTab: FabricatorNavTab.home,
-          ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: FabricatorBottomNav(
+                data: data,
+                activeTab: FabricatorNavTab.home,
+              ),
+            ),
+          ],
         );
       },
     );
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// showVettingPopup
+// ─────────────────────────────────────────────────────────────────────────────
 
 void showVettingPopup(BuildContext context, ResponsivePageData data) {
   final siteAddressController = TextEditingController();
@@ -340,10 +363,11 @@ void showVettingPopup(BuildContext context, ResponsivePageData data) {
                                     contentPadding: EdgeInsets.only(
                                       bottom: data.sy(10),
                                     ),
-                                    hintText: 'What’s your site address?',
+                                    hintText: 'What\u2019s your site address?',
                                     hintStyle: TextStyle(
                                       color: const Color(0xFF9CA3AF),
-                                      fontSize: data.sp(12.2).clamp(11.0, 13.0),
+                                      fontSize:
+                                          data.sp(12.2).clamp(11.0, 13.0),
                                       fontWeight: FontWeight.w400,
                                     ),
                                     enabledBorder: const UnderlineInputBorder(
@@ -376,36 +400,31 @@ void showVettingPopup(BuildContext context, ResponsivePageData data) {
                                       child: DropdownButtonFormField<String>(
                                         initialValue: selectedType,
                                         autofocus: false,
-                                        items:
-                                            [
-                                                  'Main Gate',
-                                                  'Windows',
-                                                  'Railings & Grills',
-                                                  'Wardrobe & Panels',
-                                                ]
-                                                .map(
-                                                  (label) =>
-                                                      DropdownMenuItem<String>(
-                                                        value: label,
-                                                        child: Text(
-                                                          label,
-                                                          style: TextStyle(
-                                                            color: const Color(
-                                                              0xFF646464,
-                                                            ),
-                                                            fontSize: data
-                                                                .sp(14)
-                                                                .clamp(
-                                                                  13.0,
-                                                                  14.0,
-                                                                ),
-                                                            fontWeight:
-                                                                FontWeight.w400,
-                                                          ),
-                                                        ),
-                                                      ),
-                                                )
-                                                .toList(),
+                                        items: [
+                                          'Main Gate',
+                                          'Windows',
+                                          'Railings & Grills',
+                                          'Wardrobe & Panels',
+                                        ]
+                                            .map(
+                                              (label) =>
+                                                  DropdownMenuItem<String>(
+                                                value: label,
+                                                child: Text(
+                                                  label,
+                                                  style: TextStyle(
+                                                    color: const Color(
+                                                      0xFF646464,
+                                                    ),
+                                                    fontSize: data
+                                                        .sp(14)
+                                                        .clamp(13.0, 14.0),
+                                                    fontWeight: FontWeight.w400,
+                                                  ),
+                                                ),
+                                              ),
+                                            )
+                                            .toList(),
                                         onChanged: (value) {
                                           if (value == null) return;
                                           setModalState(
@@ -416,14 +435,12 @@ void showVettingPopup(BuildContext context, ResponsivePageData data) {
                                           data.sr(14),
                                         ),
                                         dropdownColor: Colors.white,
-                                        menuMaxHeight: data
-                                            .sy(240)
-                                            .clamp(180.0, 260.0),
+                                        menuMaxHeight:
+                                            data.sy(240).clamp(180.0, 260.0),
                                         style: TextStyle(
                                           color: const Color(0xFF646464),
-                                          fontSize: data
-                                              .sp(14)
-                                              .clamp(13.0, 14.0),
+                                          fontSize:
+                                              data.sp(14).clamp(13.0, 14.0),
                                           fontWeight: FontWeight.w400,
                                         ),
                                         decoration: InputDecoration(
@@ -459,10 +476,10 @@ void showVettingPopup(BuildContext context, ResponsivePageData data) {
                                             ),
                                           ),
                                         ),
-                                        icon: const Icon(
-                                          Icons.keyboard_arrow_down_rounded,
-                                          color: Colors.black,
-                                        ),
+                                        // icon: const Icon(
+                                        //   Icons.keyboard_arrow_down_rounded,
+                                        //   color: Colors.white,
+                                        // ),
                                       ),
                                     );
                                   },
@@ -505,7 +522,8 @@ void showVettingPopup(BuildContext context, ResponsivePageData data) {
                                           'Anything you want to say to our team',
                                       hintStyle: TextStyle(
                                         color: const Color(0xFF9CA3AF),
-                                        fontSize: data.sp(12).clamp(11.0, 12.0),
+                                        fontSize:
+                                            data.sp(12).clamp(11.0, 12.0),
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
@@ -563,229 +581,166 @@ void showVettingPopup(BuildContext context, ResponsivePageData data) {
   ).whenComplete(allowDropdownInteraction.dispose);
 }
 
-class _HeroSection extends StatelessWidget {
-  const _HeroSection({required this.data});
+// ─────────────────────────────────────────────────────────────────────────────
+// _FabricatorHeroTypoSequence
+// ─────────────────────────────────────────────────────────────────────────────
 
-  final ResponsivePageData data;
+class _FabricatorHeroTypoSequence extends StatefulWidget {
+  const _FabricatorHeroTypoSequence({required this.style});
+  final TextStyle style;
+
+  @override
+  State<_FabricatorHeroTypoSequence> createState() =>
+      _FabricatorHeroTypoSequenceState();
+}
+
+class _FabricatorHeroTypoSequenceState
+    extends State<_FabricatorHeroTypoSequence>
+    with SingleTickerProviderStateMixin {
+  static const _charStepMs = 38;
+  static const _pauseMs = 1200;
+  static const _waveMs = 800;
+  static const _emoji = '🔨';
+
+  static const _line1 = 'No. 1 Platform for your designs';
+  static const _line2 = 'Bid, Build & Deliver';
+  static const _line3 = 'Turn Estimates into Projects';
+
+  late final AnimationController _controller;
+  late final int _line1Chars;
+  late final int _line2Chars;
+  late final int _line3Chars;
+  late final int _cycleMs;
+
+  @override
+  void initState() {
+    super.initState();
+    _line1Chars = _line1.length;
+    _line2Chars = _line2.length;
+    _line3Chars = _line3.length;
+    _cycleMs =
+        (_line1Chars * _charStepMs) +
+        _pauseMs +
+        (_line2Chars * _charStepMs) +
+        _waveMs +
+        _pauseMs +
+        (_line3Chars * _charStepMs) +
+        _pauseMs;
+    _controller = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: _cycleMs),
+    )..repeat();
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  String _prefix(String src, int count) =>
+      src.substring(0, count.clamp(0, src.length));
 
   @override
   Widget build(BuildContext context) {
-    final isTablet = data.width >= 700;
-    final contentHorizontalPadding = isTablet
-        ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
-        : data.sx(32).clamp(20.0, 32.0).toDouble();
-    final ctaTop = data.sy(196).clamp(182.0, 212.0);
-    final ctaWidth = (data.width - (contentHorizontalPadding * 2))
-        .clamp(260.0, 980.0)
-        .toDouble();
-    final ctaButtonHeight = isTablet
-        ? data.sy(52).clamp(46.0, 58.0)
-        : data.sy(44).clamp(40.0, 48.0);
-    final ctaGap = data.sy(8).clamp(6.0, 10.0);
-    final ctaBlockHeight = (ctaButtonHeight * 2) + ctaGap;
-    final heroHeight = ctaTop + ctaBlockHeight + data.sy(20).clamp(12.0, 24.0);
-    final topInset = MediaQuery.viewPaddingOf(context).top;
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        final ms = (_controller.value * _cycleMs).round();
 
-    return SizedBox(
-      height: heroHeight,
-      child: Stack(
-        children: [
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            height: isTablet
-                ? data.sy(168).clamp(146.0, 202.0)
-                : data.sy(126).clamp(108.0, 140.0),
-            child: Container(
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [
-                    Color(0x00F2F4F3),
-                    Color(0xBFF2F4F3),
-                    Color(0xFFF2F4F3),
-                  ],
-                  stops: [0.0, 0.72, 1.0],
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: 0,
-            height: data.sy(286).clamp(252.0, 298.0),
-            child: Stack(
-              fit: StackFit.expand,
+        final line1End = _line1Chars * _charStepMs;
+        final pause1End = line1End + _pauseMs;
+        final line2End = pause1End + (_line2Chars * _charStepMs);
+        final waveEnd = line2End + _waveMs;
+        final pause2End = waveEnd + _pauseMs;
+
+        if (ms <= line1End) {
+          final visible = (ms / _charStepMs).ceil().clamp(0, _line1Chars);
+          return Text(
+            _prefix(_line1, visible),
+            maxLines: 2,
+            softWrap: true,
+            style: widget.style,
+          );
+        }
+
+        if (ms <= pause1End) {
+          return Text(
+            _line1,
+            maxLines: 2,
+            softWrap: true,
+            style: widget.style,
+          );
+        }
+
+        if (ms <= waveEnd) {
+          final elapsed = ms - pause1End;
+          final typeEnd = _line2Chars * _charStepMs;
+          final visible = (elapsed / _charStepMs).ceil().clamp(0, _line2Chars);
+          final typed = _prefix(_line2, visible);
+          final emojiVisible = visible >= _line2Chars;
+          final waveProgress = !emojiVisible
+              ? 0.0
+              : ((elapsed - typeEnd) / _waveMs).clamp(0.0, 1.0);
+          final waveAngle = emojiVisible
+              ? (0.32 *
+                      sin(waveProgress * 2.5 * pi) *
+                      (1.0 - waveProgress * 0.4))
+                  .clamp(-0.32, 0.32)
+              : 0.0;
+
+          return RichText(
+            text: TextSpan(
+              style: widget.style,
               children: [
-                Image.asset(
-                  'assets/images/fabricator_header_bg.png',
-                  fit: BoxFit.cover,
-                ),
-                Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [
-                        Color(0x8A000000),
-                        Color(0x5A000000),
-                        Color(0x26000000),
-                      ],
-                      stops: [0.0, 0.42, 1.0],
+                TextSpan(text: typed),
+                if (emojiVisible) ...[
+                  const TextSpan(text: ' '),
+                  WidgetSpan(
+                    alignment: PlaceholderAlignment.middle,
+                    child: Transform.rotate(
+                      angle: waveAngle,
+                      child: Text(_emoji, style: widget.style),
                     ),
                   ),
-                ),
-                Container(
-                  decoration: const BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.bottomCenter,
-                      end: Alignment.topCenter,
-                      colors: [
-                        Color(0xF2000000),
-                        Color(0x99000000),
-                        Color(0x00000000),
-                      ],
-                      stops: [0.0, 0.46, 1.0],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: SizedBox(
-                    height: isTablet
-                        ? data.sy(134).clamp(116.0, 156.0)
-                        : data.sy(96).clamp(84.0, 112.0),
-                    child: Image.asset(
-                      'assets/images/home_owner_banner_back_gradient.png',
-                      fit: BoxFit.fill,
-                    ),
-                  ),
+                ],
+              ],
+            ),
+          );
+        }
+
+        if (ms <= pause2End) {
+          return RichText(
+            text: TextSpan(
+              style: widget.style,
+              children: [
+                TextSpan(text: _line2),
+                const TextSpan(text: ' '),
+                WidgetSpan(
+                  alignment: PlaceholderAlignment.middle,
+                  child: Text(_emoji, style: widget.style),
                 ),
               ],
             ),
-          ),
-          Positioned(
-            left: data.sx(16).clamp(12.0, 22.0),
-            right: data.sx(16).clamp(12.0, 22.0),
-            top: topInset + data.sy(10).clamp(8.0, 14.0),
-            child: _HeroTopBar(data: data),
-          ),
-          Positioned(
-            left: data.sx(21).clamp(14.0, 24.0),
-            right: data.sx(32).clamp(20.0, 36.0),
-            top: topInset + data.sy(84).clamp(72.0, 98.0),
-            child: Text(
-              'No. 1 Platform for your designs',
-              maxLines: 2,
-              style: TextStyle(
-                color: Colors.white,
-                fontWeight: FontWeight.w800,
-                fontSize: data.sp(24).clamp(20.0, 30.0),
-                height: 1.08,
-                shadows: const [
-                  Shadow(
-                    color: Color(0x33000000),
-                    blurRadius: 12,
-                    offset: Offset(0, 4),
-                  ),
-                ],
-              ),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: topInset + data.sy(182).clamp(160.0, 198.0),
-            child: Center(
-              child: Icon(
-                Icons.keyboard_arrow_down_rounded,
-                color: Colors.white,
-                size: data.sr(28).clamp(24.0, 30.0),
-              ),
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            top: ctaTop,
-            child: SizedBox(
-              height: isTablet
-                  ? data.sy(166).clamp(142.0, 190.0)
-                  : data.sy(132).clamp(112.0, 150.0),
-              child: DecoratedBox(
-                decoration: const BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [
-                      Color(0x28000000),
-                      Color(0x52000000),
-                      Color(0x82F2F4F3),
-                      Color(0xFFF2F4F3),
-                    ],
-                    stops: [0.0, 0.36, 0.78, 1.0],
-                  ),
-                ),
-              ),
-            ),
-          ),
-          Positioned(
-            left: (data.width - ctaWidth) / 2,
-            top: ctaTop,
-            child: SizedBox(
-              width: ctaWidth,
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  _HeroActionButton(
-                    data: data,
-                    height: ctaButtonHeight,
-                    label: 'Bid on Estimates',
-                    icon: Icons.gavel_rounded,
-                    textColor: const Color(0xFF4E8F70),
-                    usePrimaryGradientForeground: true,
-                    backgroundColor: Colors.white,
-                    borderColor: const Color(0xFFD7DDD9),
-                    onTap: () {
-                      Navigator.of(
-                        context,
-                      ).pushNamed(AppRouter.fabricatorEstimates);
-                    },
-                  ),
-                  SizedBox(height: ctaGap),
-                  _HeroActionButton(
-                    data: data,
-                    height: ctaButtonHeight,
-                    label: "Let's Calculate",
-                    icon: Icons.calculate_outlined,
-                    textColor: Colors.white,
-                    backgroundColor: const Color(0xFF4E8F70),
-                    usePrimaryGradientBackground: true,
-                    borderColor: Colors.transparent,
-                    onTap: () {
-                      showDialog<void>(
-                        context: context,
-                        barrierDismissible: true,
-                        barrierColor: Colors.transparent,
-                        builder: (dialogContext) =>
-                            const _ComingSoonDialog(),
-                      );
-                    },
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ],
-      ),
+          );
+        }
+
+        final elapsed3 = ms - pause2End;
+        final visible3 = (elapsed3 / _charStepMs).ceil().clamp(0, _line3Chars);
+        return Text(
+          _prefix(_line3, visible3),
+          maxLines: 2,
+          softWrap: true,
+          style: widget.style,
+        );
+      },
     );
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _HeroTopBar
+// ─────────────────────────────────────────────────────────────────────────────
 
 class _HeroTopBar extends StatelessWidget {
   const _HeroTopBar({required this.data});
@@ -798,8 +753,9 @@ class _HeroTopBar extends StatelessWidget {
       children: [
         _HeroAvatarChip(
           data: data,
-          initials: 'BU',
-          onTap: () => Navigator.of(context).pushNamed(AppRouter.fabricatorProfile),
+          initials: 'SU',
+          onTap: () =>
+              Navigator.of(context).pushNamed(AppRouter.fabricatorProfile),
         ),
         SizedBox(width: data.sx(10).clamp(8.0, 12.0)),
         Expanded(child: _HeroSearchChip(data: data)),
@@ -807,18 +763,24 @@ class _HeroTopBar extends StatelessWidget {
         _HeroIconChip(
           data: data,
           icon: Icons.chat_bubble_rounded,
-          onTap: () => Navigator.of(context).pushNamed(AppRouter.fabricatorLiveChat),
+          onTap: () =>
+              Navigator.of(context).pushNamed(AppRouter.fabricatorLiveChat),
         ),
         SizedBox(width: data.sx(8).clamp(6.0, 10.0)),
         _HeroIconChip(
           data: data,
           icon: Icons.notifications_rounded,
-          onTap: () => Navigator.of(context).pushNamed(AppRouter.fabricatorNotification),
+          onTap: () =>
+              Navigator.of(context).pushNamed(AppRouter.fabricatorNotification),
         ),
       ],
     );
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _HeroAvatarChip
+// ─────────────────────────────────────────────────────────────────────────────
 
 class _HeroAvatarChip extends StatelessWidget {
   const _HeroAvatarChip({
@@ -833,7 +795,7 @@ class _HeroAvatarChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final side = data.sr(40).clamp(36.0, 44.0);
+    final side = data.sr(44).clamp(40.0, 48.0);
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(side / 2),
@@ -842,7 +804,7 @@ class _HeroAvatarChip extends StatelessWidget {
         height: side,
         alignment: Alignment.center,
         decoration: const BoxDecoration(
-          gradient: AppColors.primaryGrGradient,
+          color: Color(0xFF5C9E76),
           shape: BoxShape.circle,
         ),
         child: Text(
@@ -850,13 +812,17 @@ class _HeroAvatarChip extends StatelessWidget {
           style: TextStyle(
             color: Colors.white,
             fontWeight: FontWeight.w700,
-            fontSize: data.sp(12).clamp(11.0, 13.0),
+            fontSize: data.sp(14).clamp(13.0, 15.0),
           ),
         ),
       ),
     );
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _HeroSearchChip
+// ─────────────────────────────────────────────────────────────────────────────
 
 class _HeroSearchChip extends StatelessWidget {
   const _HeroSearchChip({required this.data});
@@ -882,22 +848,21 @@ class _HeroSearchChip extends StatelessWidget {
         height: data.sy(44).clamp(40.0, 48.0),
         padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
         decoration: BoxDecoration(
-          color: const Color(0xCC232323),
+          color: Colors.white,
           borderRadius: BorderRadius.circular(data.sr(22)),
-          border: Border.all(color: const Color(0x33FFFFFF)),
         ),
         child: Row(
           children: [
             Icon(
               Icons.search_rounded,
-              color: const Color(0xFFB8B8B8),
+              color: const Color(0xFF5F6B65),
               size: data.sr(20).clamp(18.0, 22.0),
             ),
             SizedBox(width: data.sx(10)),
             Text(
               'Search',
               style: TextStyle(
-                color: const Color(0xFFCECECE),
+                color: const Color(0xFF8A938E),
                 fontSize: data.sp(14).clamp(13.0, 15.0),
                 fontWeight: FontWeight.w500,
               ),
@@ -908,6 +873,10 @@ class _HeroSearchChip extends StatelessWidget {
     );
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _HeroIconChip
+// ─────────────────────────────────────────────────────────────────────────────
 
 class _HeroIconChip extends StatelessWidget {
   const _HeroIconChip({
@@ -922,21 +891,20 @@ class _HeroIconChip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final side = data.sr(40).clamp(36.0, 44.0);
+    final side = data.sr(44).clamp(40.0, 48.0);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(data.sr(14)),
+      borderRadius: BorderRadius.circular(side / 2),
       child: Container(
         width: side,
         height: side,
-        decoration: BoxDecoration(
-          color: const Color(0xCC232323),
-          borderRadius: BorderRadius.circular(data.sr(14)),
-          border: Border.all(color: const Color(0x33FFFFFF)),
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          shape: BoxShape.circle,
         ),
         child: Icon(
           icon,
-          color: Colors.white,
+          color: const Color(0xFF232323),
           size: data.sr(20).clamp(18.0, 22.0),
         ),
       ),
@@ -944,10 +912,15 @@ class _HeroIconChip extends StatelessWidget {
   }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// _ComingSoonDialog
+// ─────────────────────────────────────────────────────────────────────────────
+
 class _ComingSoonDialog extends StatelessWidget {
   const _ComingSoonDialog({
     this.title = 'Coming soon',
-    this.message = 'Let\'s Calculate is not available in the fabricator app yet.',
+    this.message =
+        'Let\'s Calculate is not available in the fabricator app yet.',
   });
 
   final String title;
@@ -1062,74 +1035,9 @@ class _ComingSoonDialog extends StatelessWidget {
   }
 }
 
-class _QuickTabs extends StatefulWidget {
-  const _QuickTabs({required this.data, required this.onChanged});
-
-  final ResponsivePageData data;
-  final Future<void> Function(int?) onChanged;
-
-  @override
-  State<_QuickTabs> createState() => _QuickTabsState();
-}
-
-class _QuickTabsState extends State<_QuickTabs> {
-  int? _selectedIndex;
-
-  @override
-  Widget build(BuildContext context) {
-    final data = widget.data;
-    final isTablet = data.width >= 700;
-    final tabGap = data.sx(8).clamp(6.0, 10.0);
-    final tabsData = FabricatorCategoryMap.mainCategories;
-    final tabs = List.generate(tabsData.length, (index) {
-      final item = tabsData[index];
-      return _TabChip(
-        data: data,
-        label: item.label,
-        svgAsset: item.svgAsset ?? '',
-        pngAsset: item.pngAsset,
-        selected: _selectedIndex == index,
-        onTap: () async {
-          setState(() => _selectedIndex = index);
-          await widget.onChanged(_selectedIndex);
-          if (!mounted) return;
-          setState(() => _selectedIndex = null);
-        },
-      );
-    });
-
-    if (isTablet) {
-      return SizedBox(
-        height: data.sy(106).clamp(96.0, 120.0),
-        child: Center(
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: List.generate(tabs.length, (index) {
-              return Padding(
-                padding: EdgeInsets.only(
-                  right: index == tabs.length - 1 ? 0 : tabGap,
-                ),
-                child: tabs[index],
-              );
-            }),
-          ),
-        ),
-      );
-    }
-
-    return SizedBox(
-      height: data.sy(102).clamp(94.0, 114.0),
-      child: ListView.separated(
-        padding: EdgeInsets.zero,
-        scrollDirection: Axis.horizontal,
-        physics: const ClampingScrollPhysics(),
-        itemCount: tabsData.length,
-        separatorBuilder: (context, index) => const SizedBox.shrink(),
-        itemBuilder: (context, index) => tabs[index],
-      ),
-    );
-  }
-}
+// ─────────────────────────────────────────────────────────────────────────────
+// _DelayedTypingGreeting
+// ─────────────────────────────────────────────────────────────────────────────
 
 class _DelayedTypingGreeting extends StatefulWidget {
   const _DelayedTypingGreeting({required this.text, required this.style});
@@ -1198,6 +1106,10 @@ class _DelayedTypingGreetingState extends State<_DelayedTypingGreeting> {
     return Text(visibleText, maxLines: 1, style: widget.style);
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _HeroActionButton
+// ─────────────────────────────────────────────────────────────────────────────
 
 class _HeroActionButton extends StatelessWidget {
   const _HeroActionButton({
@@ -1302,101 +1214,9 @@ class _HeroActionButton extends StatelessWidget {
   }
 }
 
-class _TabChip extends StatelessWidget {
-  const _TabChip({
-    required this.data,
-    required this.label,
-    required this.svgAsset,
-    this.pngAsset,
-    required this.onTap,
-    this.selected = false,
-  });
-
-  final ResponsivePageData data;
-  final String label;
-  final String svgAsset;
-  final String? pngAsset;
-  final VoidCallback onTap;
-  final bool selected;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      width: data.sx(98).clamp(92.0, 106.0),
-      child: Column(
-        children: [
-          InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(data.sr(12)),
-            child: Container(
-              width: data.sx(83).clamp(83.0, 83.0),
-              height: data.sy(60).clamp(60.0, 60.0),
-              decoration: BoxDecoration(
-                color: selected ? null : Colors.white,
-                gradient: selected ? AppColors.primaryGrGradient : null,
-                borderRadius: BorderRadius.circular(data.sr(12)),
-                border: Border.all(color: const Color(0xFFE0E3E1)),
-              ),
-              child: Center(
-                child: SizedBox(
-                  width: data.sr(34).clamp(28.0, 34.0),
-                  height: data.sr(34).clamp(28.0, 34.0),
-                  child: pngAsset != null
-                      ? Image.asset(
-                          pngAsset!,
-                          fit: BoxFit.contain,
-                          color: selected
-                              ? Colors.white
-                              : const Color(0xFF4B8F6F),
-                          colorBlendMode: BlendMode.srcIn,
-                          errorBuilder: (context, error, stackTrace) {
-                            return SvgPicture.asset(
-                              svgAsset,
-                              fit: BoxFit.contain,
-                              colorFilter: ColorFilter.mode(
-                                selected
-                                    ? Colors.white
-                                    : const Color(0xFF4B8F6F),
-                                BlendMode.srcIn,
-                              ),
-                            );
-                          },
-                        )
-                      : SvgPicture.asset(
-                          svgAsset,
-                          fit: BoxFit.contain,
-                          colorFilter: ColorFilter.mode(
-                            selected ? Colors.white : const Color(0xFF4B8F6F),
-                            BlendMode.srcIn,
-                          ),
-                        ),
-                ),
-              ),
-            ),
-          ),
-          SizedBox(height: data.sy(6)),
-          SizedBox(
-            height: data.sy(28).clamp(24.0, 32.0),
-            child: Center(
-              child: Text(
-                label,
-                maxLines: 2,
-                softWrap: true,
-                overflow: TextOverflow.visible,
-                style: TextStyle(
-                  color: const Color(0xFF202020),
-                  fontSize: data.sp(10).clamp(9.0, 11.0),
-                  fontWeight: FontWeight.w500,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
+// ─────────────────────────────────────────────────────────────────────────────
+// _EstimatorCard
+// ─────────────────────────────────────────────────────────────────────────────
 
 class _EstimatorCard extends StatefulWidget {
   const _EstimatorCard({required this.data, required this.isTablet});
@@ -1561,6 +1381,10 @@ class _EstimatorCardState extends State<_EstimatorCard>
   }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// _CelebrationSparkle
+// ─────────────────────────────────────────────────────────────────────────────
+
 class _CelebrationSparkle extends StatelessWidget {
   const _CelebrationSparkle({
     required this.alignment,
@@ -1594,6 +1418,10 @@ class _CelebrationSparkle extends StatelessWidget {
   }
 }
 
+// ─────────────────────────────────────────────────────────────────────────────
+// _InspirationGalleryCard
+// ─────────────────────────────────────────────────────────────────────────────
+
 class _InspirationGalleryCard extends StatefulWidget {
   const _InspirationGalleryCard({
     required this.data,
@@ -1604,7 +1432,8 @@ class _InspirationGalleryCard extends StatefulWidget {
   final bool isTablet;
 
   @override
-  State<_InspirationGalleryCard> createState() => _InspirationGalleryCardState();
+  State<_InspirationGalleryCard> createState() =>
+      _InspirationGalleryCardState();
 }
 
 class _InspirationGalleryCardState extends State<_InspirationGalleryCard> {
@@ -1782,7 +1611,8 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard> {
                           borderRadius: BorderRadius.circular(data.sr(20)),
                           border: Border.all(color: const Color(0xFFE5E7EB)),
                         ),
-                        padding: EdgeInsets.symmetric(horizontal: data.sx(24)),
+                        padding:
+                            EdgeInsets.symmetric(horizontal: data.sx(24)),
                         child: Column(
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
@@ -1815,36 +1645,35 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard> {
                           ],
                         ),
                       )
-                : ClipRRect(
-                    borderRadius: BorderRadius.circular(data.sr(20)),
-                    child: PageView.builder(
-                      controller: _pageController,
-                      physics: const ClampingScrollPhysics(),
-                      itemCount: _virtualItemCount,
-                      onPageChanged: (index) {
-                        _currentIndex = index;
-                        _configureAutoSlide();
-                      },
-                      itemBuilder: (context, index) {
-                        if (_slides.isEmpty) {
-                          return const SizedBox.shrink();
-                        }
-                        return _CarouselCardItem(
-                          data: data,
-                          imageAsset: _slides[index % _slides.length],
-                          isNetwork: _loadedFromGallery,
-                          cardWidth: cardWidth,
-                          cardHeight: carouselH,
-                        );
-                      },
-                    ),
-                  ),
+                    : ClipRRect(
+                        borderRadius: BorderRadius.circular(data.sr(20)),
+                        child: PageView.builder(
+                          controller: _pageController,
+                          physics: const ClampingScrollPhysics(),
+                          itemCount: _virtualItemCount,
+                          onPageChanged: (index) {
+                            _currentIndex = index;
+                            _configureAutoSlide();
+                          },
+                          itemBuilder: (context, index) {
+                            if (_slides.isEmpty) {
+                              return const SizedBox.shrink();
+                            }
+                            return _CarouselCardItem(
+                              data: data,
+                              imageAsset: _slides[index % _slides.length],
+                              isNetwork: _loadedFromGallery,
+                              cardWidth: cardWidth,
+                              cardHeight: carouselH,
+                            );
+                          },
+                        ),
+                      ),
           ),
           SizedBox(height: gapBelowCarousel),
           InkWell(
-            onTap: () => Navigator.of(
-              context,
-            ).pushNamed(AppRouter.fabricatorInspirationGallery),
+            onTap: () => Navigator.of(context)
+                .pushNamed(AppRouter.fabricatorInspirationGallery),
             borderRadius: BorderRadius.circular(data.sr(10)),
             child: Container(
               height: buttonH,
@@ -1885,6 +1714,10 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard> {
     );
   }
 }
+
+// ─────────────────────────────────────────────────────────────────────────────
+// _CarouselCardItem
+// ─────────────────────────────────────────────────────────────────────────────
 
 class _CarouselCardItem extends StatelessWidget {
   const _CarouselCardItem({
