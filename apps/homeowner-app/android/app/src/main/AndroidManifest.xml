@@ -12,7 +12,7 @@
     <!-- Android 15+ / 16 KB page devices: load JNI from the APK without extracting so aligned .so can be mmap'd.
          Pair with AGP jniLibs non-legacy packaging in app/build.gradle.kts. -->
     <application
-        android:label="@string/app_name"
+        android:label="Get Estimates"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher"
         android:extractNativeLibs="false">
