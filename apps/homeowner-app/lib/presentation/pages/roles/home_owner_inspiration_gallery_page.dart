@@ -1765,6 +1765,8 @@ class _HomeOwnerInspirationGalleryPageState
     final galleryShowsEmptyPlaceholder =
         !_loading && filteredItems.isEmpty && _error.isEmpty;
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    const darkHeaderBackground = Color(0xFF000000);
+    const darkHeaderSurface = Color(0xFF3C3C3C);
     final pageBackground = isDark
         ? AppColors.darkBackground
         : const Color(0xFFF0F5F3);
@@ -1790,7 +1792,7 @@ class _HomeOwnerInspirationGalleryPageState
                   children: [
                       ColoredBox(
                         color: isDark
-                            ? AppColors.darkSurface
+                            ? darkHeaderBackground
                             : const Color(0xFFF0F5F3),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1907,7 +1909,7 @@ class _HomeOwnerInspirationGalleryPageState
                                       color: selected
                                           ? null
                                           : (isDark
-                                                ? AppColors.darkSurfaceElevated
+                                                ? darkHeaderSurface
                                                 : Colors.white),
                                       borderRadius: BorderRadius.circular(
                                         data.sr(20),
@@ -2117,10 +2119,11 @@ class _HomeOwnerInspirationGalleryPageState
 
   Widget _buildSearchBar(BuildContext context, ResponsivePageData data) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    const darkHeaderSurface = Color(0xFF3C3C3C);
     return Container(
       height: data.sy(49).clamp(46.0, 52.0),
       decoration: BoxDecoration(
-        color: isDark ? Colors.black : Colors.white,
+        color: isDark ? darkHeaderSurface : Colors.white,
         borderRadius: BorderRadius.circular(data.sr(41)),
         border: Border.all(
           color: isDark ? Colors.transparent : const Color(0xFFD7D7D7),

@@ -658,6 +658,7 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final darkCardInset = const Color(0xFF2F2F2F);
     final d = doc.data() ?? {};
     final title = (d['projectTitle'] ?? 'Project').toString();
     final detail = _detailLineFromBidProject(d);
@@ -692,7 +693,7 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                 height: data.sr(48),
                 decoration: BoxDecoration(
                   color: isDark
-                      ? AppColors.darkSurfaceElevated
+                      ? darkCardInset
                       : const Color(0xFFF0F5F3),
                   borderRadius: BorderRadius.circular(data.sr(10)),
                 ),
@@ -764,7 +765,7 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
             ),
             decoration: BoxDecoration(
               color: isDark
-                  ? AppColors.darkSurfaceElevated
+                  ? darkCardInset
                   : const Color(0xFFF4F5F7),
               borderRadius: BorderRadius.circular(data.sr(10)),
             ),
