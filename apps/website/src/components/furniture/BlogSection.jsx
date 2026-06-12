@@ -16,7 +16,7 @@ export function BlogSection() {
             <h2 id="est-furn-blog-title" className="est-furn-blog__title">
               Latest Blog
             </h2>
-            <a href="#blog" className="est-furn-blog__all">
+            <a href="/blog" className="est-furn-blog__all">
               View all blog post
               <img src={a.blogChevron} alt="" width={23} height={22} />
             </a>

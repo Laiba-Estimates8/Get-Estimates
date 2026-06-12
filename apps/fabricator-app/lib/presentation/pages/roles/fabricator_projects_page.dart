@@ -70,7 +70,6 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                   submittedFromBid,
                   firestoreBids,
                 ).where((p) => _matchesFilter(p, _filter)).toList();
-                final hasProjects = projects.isNotEmpty;
                 return FabricatorStackedRouteWithBottomChrome(
                   backdrop: AppColors.pageBackground(context),
                   main: Padding(
@@ -81,7 +80,6 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                       0,
                     ),
                     child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildTopBar(context, data),
                         SizedBox(height: data.sy(18)),
@@ -120,7 +118,7 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                                       style: TextStyle(
                                         color:
                                             _filter ==
-                                                _FabricatorProjectFilter
+                                            _FabricatorProjectFilter
                                                     .accepted
                                             ? Colors.white
                                             : AppColors.textFor(context),
@@ -159,7 +157,7 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                                       style: TextStyle(
                                         color:
                                             _filter ==
-                                                _FabricatorProjectFilter.pending
+                                            _FabricatorProjectFilter.pending
                                             ? Colors.white
                                             : AppColors.textFor(context),
                                         fontSize: data.sp(14).clamp(12.0, 14.0),
@@ -197,7 +195,7 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                                       style: TextStyle(
                                         color:
                                             _filter ==
-                                                _FabricatorProjectFilter
+                                            _FabricatorProjectFilter
                                                     .rejected
                                             ? Colors.white
                                             : AppColors.textFor(context),
@@ -212,10 +210,9 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                           ],
                         ),
                       ),
-                      SizedBox(height: data.sy(14)),
+                      SizedBox(height: data.sy(12)),
                         Expanded(
-                          child: hasProjects
-                              ? ListView.separated(
+                          child: ListView.separated(
                             physics: const ClampingScrollPhysics(),
                             padding: FabricatorStackedNavLayout.scrollBottomOnly(
                               context,
@@ -258,11 +255,7 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                                     : null,
                               );
                             },
-                          )
-                              : _ProjectsEmptyState(
-                                  data: data,
-                                  filter: _filter,
-                                ),
+                          ),
                         ),
                       ],
                     ),
@@ -285,12 +278,13 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
       data: data,
       title: 'My Projects',
       onBack: () {
+        if (Navigator.of(context).canPop()) {
+          Navigator.of(context).pop();
+          return;
+        }
         Navigator.of(
           context,
-        ).pushNamedAndRemoveUntil(
-          AppRouter.fabricatorInterface,
-          (route) => false,
-        );
+        ).pushReplacementNamed(AppRouter.fabricatorInterface);
       },
     );
   }
@@ -329,90 +323,5 @@ extension on _FabricatorProjectFilter {
       case _FabricatorProjectFilter.rejected:
         return 'Rejected';
     }
-  }
-}
-
-class _ProjectsEmptyState extends StatelessWidget {
-  const _ProjectsEmptyState({
-    required this.data,
-    required this.filter,
-  });
-
-  final ResponsivePageData data;
-  final _FabricatorProjectFilter filter;
-
-  @override
-  Widget build(BuildContext context) {
-    final title = switch (filter) {
-      _FabricatorProjectFilter.accepted => 'No active projects yet',
-      _FabricatorProjectFilter.pending => 'No pending projects yet',
-      _FabricatorProjectFilter.rejected => 'No closed projects yet',
-    };
-    final body = switch (filter) {
-      _FabricatorProjectFilter.accepted =>
-        'Accepted jobs and ongoing customer work will appear here once your bids are approved.',
-      _FabricatorProjectFilter.pending =>
-        'Projects under customer review will appear here with the same premium card layout as your live bids.',
-      _FabricatorProjectFilter.rejected =>
-        'Closed or rejected work records will appear here for easy tracking.',
-    };
-    return Center(
-      child: Container(
-        width: double.infinity,
-        padding: EdgeInsets.all(data.sr(22)),
-        decoration: BoxDecoration(
-          color: AppColors.surfaceFor(context),
-          borderRadius: BorderRadius.circular(data.sr(18)),
-          border: Border.all(color: AppColors.borderFor(context), width: 0.8),
-          boxShadow: [
-            BoxShadow(
-              color: AppColors.isDark(context)
-                  ? const Color(0x14000000)
-                  : const Color(0x0A0F172A),
-              blurRadius: 16,
-              offset: const Offset(0, 8),
-            ),
-          ],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              width: data.sr(54),
-              height: data.sr(54),
-              decoration: BoxDecoration(
-                gradient: AppColors.primaryGrGradient,
-                borderRadius: BorderRadius.circular(data.sr(16)),
-              ),
-              child: Icon(
-                Icons.inventory_2_outlined,
-                color: Colors.white,
-                size: data.sr(28),
-              ),
-            ),
-            SizedBox(height: data.sy(14)),
-            Text(
-              title,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.textFor(context),
-                fontSize: data.sp(18).clamp(16.0, 18.0),
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            SizedBox(height: data.sy(8)),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.mutedFor(context),
-                fontSize: data.sp(13).clamp(12.0, 13.0),
-                fontWeight: FontWeight.w400,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
   }
 }

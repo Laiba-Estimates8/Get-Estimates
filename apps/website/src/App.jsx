@@ -1,5 +1,5 @@
-import { EstimatesLandingChrome } from "./components/estimates/EstimatesLandingChrome";
+import { AppRouter } from "./components/AppRouter";
 
 export default function App() {
-  return <EstimatesLandingChrome />;
+  return <AppRouter />;
 }

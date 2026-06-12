@@ -1,0 +1,162 @@
+export function PrivacyPolicy() {
+  return (
+    <div className="legal-page">
+      <div className="legal-page__container">
+        <div className="legal-page__header">
+          <h1 className="legal-page__title">Privacy Policy</h1>
+          <p className="legal-page__subtitle">
+            Last updated: June 12, 2026
+          </p>
+        </div>
+
+        <div className="legal-page__content">
+          <section className="legal-section">
+            <h2 className="legal-section__title">1. Introduction</h2>
+            <p>
+              Get Estimates ("we," "our," or "us") is committed to protecting your privacy. 
+              This Privacy Policy explains how we collect, use, disclose, and safeguard your 
+              information when you visit our website or use our services.
+            </p>
+          </section>
+
+          <section className="legal-section">
+            <h2 className="legal-section__title">2. Information We Collect</h2>
+            
+            <h3 className="legal-subsection__title">2.1 Personal Information</h3>
+            <p>We may collect personal information that you provide directly to us, including:</p>
+            <ul className="legal-list">
+              <li>Name and contact information (email, phone number, address)</li>
+              <li>Project details and design preferences</li>
+              <li>Budget and timeline information</li>
+              <li>Communication preferences</li>
+              <li>Payment information (processed securely through third-party providers)</li>
+            </ul>
+
+            <h3 className="legal-subsection__title">2.2 Automatically Collected Information</h3>
+            <p>We automatically collect certain information when you visit our website:</p>
+            <ul className="legal-list">
+              <li>Browser type and version</li>
+              <li>Device information and operating system</li>
+              <li>IP address and location data</li>
+              <li>Website usage patterns and analytics</li>
+              <li>Cookies and similar tracking technologies</li>
+            </ul>
+          </section>
+
+          <section className="legal-section">
+            <h2 className="legal-section__title">3. How We Use Your Information</h2>
+            <p>We use the information we collect to:</p>
+            <ul className="legal-list">
+              <li>Provide and improve our furniture and design services</li>
+              <li>Process your requests and communicate with you</li>
+              <li>Send you updates, promotions, and marketing materials (with consent)</li>
+              <li>Analyze website usage and improve user experience</li>
+              <li>Comply with legal obligations and protect our rights</li>
+              <li>Prevent fraud and ensure security</li>
+            </ul>
+          </section>
+
+          <section className="legal-section">
+            <h2 className="legal-section__title">4. Information Sharing and Disclosure</h2>
+            <p>We may share your information with:</p>
+            <ul className="legal-list">
+              <li><strong>Service Providers:</strong> Third-party companies that help us operate our business</li>
+              <li><strong>Design Partners:</strong> Professional designers working on your project (with consent)</li>
+              <li><strong>Delivery Partners:</strong> Companies handling furniture delivery and installation</li>
+              <li><strong>Legal Requirements:</strong> When required by law or to protect our rights</li>
+              <li><strong>Business Transfers:</strong> In connection with mergers, acquisitions, or asset sales</li>
+            </ul>
+            <p><strong>We never sell your personal information to third parties.</strong></p>
+          </section>
+
+          <section className="legal-section">
+            <h2 className="legal-section__title">5. Data Security</h2>
+            <p>
+              We implement appropriate security measures to protect your personal information against 
+              unauthorized access, alteration, disclosure, or destruction. This includes:
+            </p>
+            <ul className="legal-list">
+              <li>SSL encryption for data transmission</li>
+              <li>Secure servers and data storage</li>
+              <li>Regular security audits and updates</li>
+              <li>Employee training on data protection</li>
+              <li>Limited access to personal information</li>
+            </ul>
+          </section>
+
+          <section className="legal-section">
+            <h2 className="legal-section__title">6. Your Rights and Choices</h2>
+            <p>You have the right to:</p>
+            <ul className="legal-list">
+              <li><strong>Access:</strong> Request copies of your personal information</li>
+              <li><strong>Update:</strong> Correct or update your personal information</li>
+              <li><strong>Delete:</strong> Request deletion of your personal information</li>
+              <li><strong>Opt-out:</strong> Unsubscribe from marketing communications</li>
+              <li><strong>Portability:</strong> Request transfer of your data to another service</li>
+              <li><strong>Object:</strong> Object to certain processing of your information</li>
+            </ul>
+            <p>
+              To exercise these rights, contact us at <a href="mailto:privacy@getestimates.com">privacy@getestimates.com</a>
+            </p>
+          </section>
+
+          <section className="legal-section">
+            <h2 className="legal-section__title">7. Cookies and Tracking</h2>
+            <p>
+              We use cookies and similar tracking technologies to enhance your experience. 
+              You can control cookie settings through your browser preferences. Some cookies 
+              are essential for website functionality, while others help us improve our services.
+            </p>
+          </section>
+
+          <section className="legal-section">
+            <h2 className="legal-section__title">8. Third-Party Links</h2>
+            <p>
+              Our website may contain links to third-party websites. We are not responsible 
+              for the privacy practices of these sites. Please review their privacy policies 
+              before providing any personal information.
+            </p>
+          </section>
+
+          <section className="legal-section">
+            <h2 className="legal-section__title">9. Children's Privacy</h2>
+            <p>
+              Our services are not intended for children under 13 years of age. We do not 
+              knowingly collect personal information from children under 13. If you believe 
+              we have collected such information, please contact us immediately.
+            </p>
+          </section>
+
+          <section className="legal-section">
+            <h2 className="legal-section__title">10. International Users</h2>
+            <p>
+              If you access our services from outside the United States, your information 
+              may be transferred to and processed in the United States. By using our services, 
+              you consent to such transfer and processing.
+            </p>
+          </section>
+
+          <section className="legal-section">
+            <h2 className="legal-section__title">11. Updates to This Policy</h2>
+            <p>
+              We may update this Privacy Policy periodically to reflect changes in our practices 
+              or legal requirements. We will notify you of significant changes by posting the 
+              updated policy on our website with a new effective date.
+            </p>
+          </section>
+
+          <section className="legal-section">
+            <h2 className="legal-section__title">12. Contact Information</h2>
+            <p>If you have questions about this Privacy Policy, please contact us:</p>
+            <div className="legal-contact">
+              <p><strong>Get Estimates</strong></p>
+              <p>Email: <a href="mailto:privacy@getestimates.com">privacy@getestimates.com</a></p>
+              <p>Phone: <a href="tel:+15551234567">+1 (555) 123-4567</a></p>
+              <p>Address: 123 Design Avenue, New York, NY 10001</p>
+            </div>
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}
