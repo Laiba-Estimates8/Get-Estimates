@@ -110,11 +110,12 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: AppColors.pageBackground(context),
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         final bottomNavHeight = data.fabricatorBottomNavOuterHeight;
         final normalizedQuery = _searchQuery.trim().toLowerCase();
@@ -172,7 +173,7 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
                     padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
                     child: Container(
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE8E8E8),
+                        color: AppColors.softSurfaceFor(context),
                         borderRadius: BorderRadius.circular(data.sr(14)),
                       ),
                       padding: EdgeInsets.all(data.sr(3)),
@@ -200,7 +201,7 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
                                     'My Estimates',
                                     style: TextStyle(
                                       color: _showDesigns
-                                          ? const Color(0xFF0A0A0A)
+                                          ? AppColors.textFor(context)
                                           : Colors.white,
                                       fontSize: data.sp(14).clamp(12.0, 14.0),
                                       fontWeight: FontWeight.w500,
@@ -233,7 +234,7 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
                                     style: TextStyle(
                                       color: _showDesigns
                                           ? Colors.white
-                                          : const Color(0xFF0A0A0A),
+                                          : AppColors.textFor(context),
                                       fontSize: data.sp(14).clamp(12.0, 14.0),
                                       fontWeight: FontWeight.w500,
                                     ),
@@ -252,16 +253,16 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
                     child: Container(
                       height: data.sy(49).clamp(46.0, 52.0),
                       decoration: BoxDecoration(
-                        color: Colors.white,
+                        color: AppColors.surfaceFor(context),
                         borderRadius: BorderRadius.circular(data.sr(41)),
-                        border: Border.all(color: const Color(0xFFD7D7D7)),
+                        border: Border.all(color: AppColors.borderFor(context)),
                       ),
                       padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
                       child: Row(
                         children: [
                           Icon(
                             Icons.search_rounded,
-                            color: const Color(0xFF9CA3AF),
+                            color: AppColors.mutedFor(context),
                             size: data.sr(20),
                           ),
                           SizedBox(width: data.sx(6)),
@@ -273,7 +274,7 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
                               decoration: InputDecoration(
                                 hintText: 'Search Estimates...',
                                 hintStyle: TextStyle(
-                                  color: const Color(0xFF9CA3AF),
+                                  color: AppColors.mutedFor(context),
                                   fontSize: data.sp(14).clamp(12.0, 14.0),
                                   fontWeight: FontWeight.w400,
                                 ),
@@ -281,7 +282,7 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
                                 isDense: true,
                               ),
                               style: TextStyle(
-                                color: const Color(0xFF3E3E3E),
+                                color: AppColors.textFor(context),
                                 fontSize: data.sp(14).clamp(12.0, 14.0),
                                 fontWeight: FontWeight.w400,
                               ),
@@ -289,7 +290,7 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
                           ),
                           Icon(
                             Icons.tune_rounded,
-                            color: const Color(0xFF8C95A3),
+                            color: AppColors.mutedFor(context),
                             size: data.sr(18),
                           ),
                         ],
@@ -462,7 +463,7 @@ class _EmptySearchState extends StatelessWidget {
       child: Text(
         'No matching results',
         style: TextStyle(
-          color: const Color(0xFF8C95A3),
+          color: AppColors.mutedFor(context),
           fontSize: data.sp(14).clamp(12.0, 14.0),
           fontWeight: FontWeight.w500,
         ),
@@ -532,9 +533,9 @@ class _EstimateCard extends StatelessWidget {
     return Container(
       padding: EdgeInsets.all(data.sr(13)),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceFor(context),
         borderRadius: BorderRadius.circular(data.sr(14)),
-        border: Border.all(color: const Color(0xFFE5E7EB)),
+        border: Border.all(color: AppColors.borderFor(context)),
       ),
       child: Row(
         children: [
@@ -542,7 +543,7 @@ class _EstimateCard extends StatelessWidget {
             width: data.sr(48),
             height: data.sr(48),
             decoration: BoxDecoration(
-              color: const Color(0xFFF0F5F3),
+              color: AppColors.elevatedSurfaceFor(context),
               borderRadius: BorderRadius.circular(data.sr(10)),
             ),
             child: Icon(
@@ -560,8 +561,8 @@ class _EstimateCard extends StatelessWidget {
                   item.title,
                   style: TextStyle(
                     color: item.isPrimaryTitle
-                        ? Colors.black
-                        : const Color(0xFF4A5565),
+                        ? AppColors.textFor(context)
+                        : AppColors.textFor(context),
                     fontSize: data.sp(14).clamp(12.0, 14.0),
                     fontWeight: FontWeight.w600,
                   ),
@@ -570,7 +571,7 @@ class _EstimateCard extends StatelessWidget {
                 Text(
                   item.dateText,
                   style: TextStyle(
-                    color: const Color(0xFF6A7282),
+                    color: AppColors.mutedFor(context),
                     fontSize: data.sp(10).clamp(9.0, 10.0),
                     fontWeight: FontWeight.w400,
                   ),

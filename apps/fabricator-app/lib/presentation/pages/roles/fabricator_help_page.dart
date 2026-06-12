@@ -115,6 +115,10 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
                     InkWell(
                       onTap: () => Navigator.of(context).pushNamed(
                         AppRouter.fabricatorLiveChat,
+                        arguments: {
+                          AppRouter.fabricatorPopRouteKey:
+                              AppRouter.fabricatorHelp,
+                        },
                       ),
                       borderRadius: BorderRadius.circular(data.sr(14)),
                       child: Container(
@@ -249,7 +253,6 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
               child: FabricatorBottomNav(
                 data: data,
                 activeTab: FabricatorNavTab.profile,
-                useViewPaddingBottomInset: true,
               ),
             ),
           ],
@@ -263,7 +266,22 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
       data: data,
       title: 'Help',
       foregroundColor: Colors.white,
-      onBack: () => Navigator.of(context).maybePop(),
+      onBack: () {
+        final args = ModalRoute.of(context)?.settings.arguments;
+        String? popRoute;
+        if (args is Map) {
+          final route = args[AppRouter.fabricatorPopRouteKey];
+          if (route is String && route.isNotEmpty) {
+            popRoute = route;
+          }
+        }
+        final nav = Navigator.of(context);
+        if (nav.canPop()) {
+          nav.pop();
+          return;
+        }
+        nav.pushReplacementNamed(popRoute ?? AppRouter.fabricatorProfile);
+      },
     );
   }
 }

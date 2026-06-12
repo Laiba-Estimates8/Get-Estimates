@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -28,6 +29,16 @@ class LoginSignupPageOne extends StatelessWidget {
       designHeight: _designHeight,
       statusBarForegroundColor: Colors.white,
       builder: (context, data) {
+        final isDark = AppColors.isDark(context);
+        final cardColor = isDark
+            ? AppColors.darkSurfaceElevated.withValues(alpha: 0.96)
+            : const Color(0xFFF0F5F3);
+        final cardBorder = AppColors.borderFor(context);
+        final titleColor = AppColors.textFor(context);
+        final secondaryColor = AppColors.mutedFor(context);
+        final secondaryButtonFill = isDark
+            ? AppColors.darkSurface
+            : const Color(0xFFF7F7F7);
         final cardHeight = data.sy(390).clamp(280.0, 410.0);
         final minTop = data.sy(290);
         final maxTop = math.max(
@@ -89,12 +100,14 @@ class LoginSignupPageOne extends StatelessWidget {
                   data.sy(20),
                 ),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF0F5F3),
+                  color: cardColor,
                   borderRadius: BorderRadius.circular(data.sy(16)),
-                  border: Border.all(color: const Color(0xFFECEBF0), width: 1),
-                  boxShadow: const [
+                  border: Border.all(color: cardBorder, width: 1),
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x0D000000),
+                      color: isDark
+                          ? const Color(0x22000000)
+                          : const Color(0x0D000000),
                       blurRadius: 10,
                       offset: Offset(0, 1),
                     ),
@@ -117,7 +130,7 @@ class LoginSignupPageOne extends StatelessWidget {
                                 fontWeight: FontWeight.w700,
                                 fontSize: data.sy(30).clamp(18.0, 30.0),
                                 height: 1.15,
-                                color: const Color(0xFF252233),
+                                color: titleColor,
                               ),
                             ),
                             SizedBox(height: data.sy(4).clamp(2.0, 6.0)),
@@ -126,7 +139,7 @@ class LoginSignupPageOne extends StatelessWidget {
                               style: TextStyle(
                                 fontWeight: FontWeight.w400,
                                 fontSize: data.sy(14).clamp(11.0, 16.0),
-                                color: const Color(0xFF7B7B86),
+                                color: secondaryColor,
                               ),
                             ),
                             SizedBox(height: data.sy(12).clamp(8.0, 16.0)),
@@ -188,10 +201,8 @@ class LoginSignupPageOne extends StatelessWidget {
                                   );
                                 },
                                 style: OutlinedButton.styleFrom(
-                                  backgroundColor: const Color(0xFFF7F7F7),
-                                  side: const BorderSide(
-                                    color: Color(0xFFD2D2DA),
-                                  ),
+                                  backgroundColor: secondaryButtonFill,
+                                  side: BorderSide(color: cardBorder),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(
                                       data.sy(25),
@@ -201,7 +212,7 @@ class LoginSignupPageOne extends StatelessWidget {
                                 child: Text(
                                   'Sign In',
                                   style: TextStyle(
-                                    color: const Color(0xFF252233),
+                                    color: titleColor,
                                     fontWeight: FontWeight.w500,
                                     fontSize: data.sy(16).clamp(14.0, 18.0),
                                   ),
@@ -212,12 +223,12 @@ class LoginSignupPageOne extends StatelessWidget {
                             Center(
                               child: Text(
                                 'Or continue with',
-                                style: TextStyle(
-                                  fontWeight: FontWeight.w400,
-                                  fontSize: data.sy(14).clamp(10.0, 14.0),
-                                  color: const Color(0xFF7B7B86),
-                                ),
+                              style: TextStyle(
+                                fontWeight: FontWeight.w400,
+                                fontSize: data.sy(14).clamp(10.0, 14.0),
+                                color: secondaryColor,
                               ),
+                            ),
                             ),
                             SizedBox(height: data.sy(10).clamp(8.0, 12.0)),
                             Row(
@@ -258,29 +269,29 @@ class LoginSignupPageOne extends StatelessWidget {
                               child: Text.rich(
                                 TextSpan(
                                   style: TextStyle(
-                                    color: const Color(0xFF7B7B86),
+                                    color: secondaryColor,
                                     fontWeight: FontWeight.w400,
                                     fontSize: data.sy(12).clamp(9.5, 12.5),
                                     height: 1.25,
                                   ),
-                                  children: const [
-                                    TextSpan(
+                                  children: [
+                                    const TextSpan(
                                       text:
                                           'By tapping continue with Apple, Facebook, Google, you agree with our ',
                                     ),
                                     TextSpan(
                                       text: 'Terms Conditions',
                                       style: TextStyle(
-                                        color: Color(0xFF252233),
+                                        color: titleColor,
                                         decoration: TextDecoration.underline,
                                         fontWeight: FontWeight.w500,
                                       ),
                                     ),
-                                    TextSpan(text: ' and '),
+                                    const TextSpan(text: ' and '),
                                     TextSpan(
                                       text: 'Privacy Policy',
                                       style: TextStyle(
-                                        color: Color(0xFF252233),
+                                        color: titleColor,
                                         decoration: TextDecoration.underline,
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -315,14 +326,17 @@ class _SocialButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return Expanded(
       child: SizedBox(
         height: data.sy(40),
         child: OutlinedButton(
           onPressed: () {},
           style: OutlinedButton.styleFrom(
-            backgroundColor: const Color(0xFFF7F7F7),
-            side: const BorderSide(color: Color(0xFFD2D2DA)),
+            backgroundColor: isDark
+                ? AppColors.darkSurface
+                : const Color(0xFFF7F7F7),
+            side: BorderSide(color: AppColors.borderFor(context)),
             shape: RoundedRectangleBorder(
               borderRadius: BorderRadius.circular(data.sy(20)),
             ),

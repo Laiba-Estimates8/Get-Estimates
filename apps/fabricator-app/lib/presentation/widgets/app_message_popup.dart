@@ -54,7 +54,7 @@ bool _popupIsDark(BuildContext context) =>
     Theme.of(context).brightness == Brightness.dark;
 
 Color _popupBackground(BuildContext context) =>
-    _popupIsDark(context) ? const Color(0xFF3C3C3C) : Colors.white;
+    _popupIsDark(context) ? AppColors.darkSurface : Colors.white;
 
 Color _popupText(BuildContext context) =>
     _popupIsDark(context) ? Colors.white : AppColors.text;
@@ -102,6 +102,11 @@ class _MessagePopupDialog extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: _popupBackground(context),
                   borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: _popupIsDark(context)
+                        ? AppColors.darkBorder
+                        : AppColors.border,
+                  ),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x40000000),
@@ -226,6 +231,11 @@ class _ConfirmPopupDialog extends StatelessWidget {
                 decoration: BoxDecoration(
                   color: _popupBackground(context),
                   borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: _popupIsDark(context)
+                        ? AppColors.darkBorder
+                        : AppColors.border,
+                  ),
                   boxShadow: const [
                     BoxShadow(
                       color: Color(0x40000000),

@@ -27,14 +27,15 @@ class FabricatorProjectBidsPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: AppColors.pageBackground(context),
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         return FabricatorStackedRouteWithBottomChrome(
-          backdrop: const Color(0xFFF0F5F3),
+          backdrop: AppColors.pageBackground(context),
           main: Padding(
             padding: EdgeInsets.fromLTRB(
               data.sx(16),
@@ -47,7 +48,7 @@ class FabricatorProjectBidsPage extends StatelessWidget {
               children: [
                 _buildTopBar(context, data),
                 SizedBox(height: data.sy(14)),
-                _buildSearchBar(data),
+                _buildSearchBar(context, data),
                 SizedBox(height: data.sy(20)),
                 Expanded(
                   child: StreamBuilder<List<FabricatorOpenBidListing>>(
@@ -60,7 +61,7 @@ class FabricatorProjectBidsPage extends StatelessWidget {
                             'Could not load listings.\n${snap.error}',
                             textAlign: TextAlign.center,
                             style: TextStyle(
-                              color: const Color(0xFF6A7282),
+                              color: AppColors.mutedFor(context),
                               fontSize: data.sp(14).clamp(13.0, 14.0),
                             ),
                           ),
@@ -79,7 +80,7 @@ class FabricatorProjectBidsPage extends StatelessWidget {
                           Text(
                             '${listings.length} estimates available for bidding',
                             style: TextStyle(
-                              color: const Color(0xFF4A5565),
+                              color: AppColors.mutedFor(context),
                               fontSize: data.sp(24).clamp(14.0, 14.0),
                               fontWeight: FontWeight.w400,
                               height: 20 / 14,
@@ -88,18 +89,7 @@ class FabricatorProjectBidsPage extends StatelessWidget {
                           SizedBox(height: data.sy(14)),
                           Expanded(
                             child: listings.isEmpty
-                                ? Center(
-                                    child: Text(
-                                      'No estimates available for bidding',
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        color: const Color(0xFF6A7282),
-                                        fontSize: data
-                                            .sp(14)
-                                            .clamp(13.0, 14.0),
-                                      ),
-                                    ),
-                                  )
+                                ? _BidsEmptyState(data: data)
                                 : ListView.separated(
                                     physics: const ClampingScrollPhysics(),
                                     padding:
@@ -147,28 +137,28 @@ class FabricatorProjectBidsPage extends StatelessWidget {
     );
   }
 
-  Widget _buildSearchBar(ResponsivePageData data) {
+  Widget _buildSearchBar(BuildContext context, ResponsivePageData data) {
     return Container(
       height: data.sy(49).clamp(47.0, 51.0),
       padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceFor(context),
         borderRadius: BorderRadius.circular(data.sr(41)),
-        border: Border.all(color: const Color(0xFFD7D7D7)),
+        border: Border.all(color: AppColors.borderFor(context)),
       ),
       child: Row(
         children: [
           Icon(
             Icons.search_rounded,
             size: data.sr(20).clamp(18.0, 20.0),
-            color: const Color(0xFF9CA3AF),
+            color: AppColors.mutedFor(context),
           ),
           SizedBox(width: data.sx(6)),
           Expanded(
             child: Text(
               'Search estimates...',
               style: TextStyle(
-                color: const Color(0xFF9CA3AF),
+                color: AppColors.mutedFor(context),
                 fontSize: data.sp(14).clamp(13.0, 14.0),
                 fontWeight: FontWeight.w400,
               ),
@@ -177,9 +167,77 @@ class FabricatorProjectBidsPage extends StatelessWidget {
           Icon(
             Icons.tune_rounded,
             size: data.sr(20).clamp(18.0, 20.0),
-            color: const Color(0xFF9CA3AF),
+            color: AppColors.mutedFor(context),
           ),
         ],
+      ),
+    );
+  }
+}
+
+class _BidsEmptyState extends StatelessWidget {
+  const _BidsEmptyState({required this.data});
+
+  final ResponsivePageData data;
+
+  @override
+  Widget build(BuildContext context) {
+    return Center(
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.all(data.sr(22)),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceFor(context),
+          borderRadius: BorderRadius.circular(data.sr(18)),
+          border: Border.all(color: AppColors.borderFor(context), width: 0.8),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.isDark(context)
+                  ? const Color(0x14000000)
+                  : const Color(0x0A0F172A),
+              blurRadius: 16,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: data.sr(54),
+              height: data.sr(54),
+              decoration: BoxDecoration(
+                gradient: AppColors.primaryGrGradient,
+                borderRadius: BorderRadius.circular(data.sr(16)),
+              ),
+              child: Icon(
+                Icons.gavel_rounded,
+                color: Colors.white,
+                size: data.sr(28),
+              ),
+            ),
+            SizedBox(height: data.sy(14)),
+            Text(
+              'No estimates available for bidding',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.textFor(context),
+                fontSize: data.sp(18).clamp(16.0, 18.0),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            SizedBox(height: data.sy(8)),
+            Text(
+              'Fresh customer estimate requests will appear here with the same premium card style as your projects screen.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.mutedFor(context),
+                fontSize: data.sp(13).clamp(12.0, 13.0),
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -193,13 +251,17 @@ class _BiddableEstimateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final secondaryText = AppColors.mutedFor(context);
+    final bodyText = AppColors.isDark(context)
+        ? AppColors.darkText
+        : const Color(0xFF364153);
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(data.sr(16)),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceFor(context),
         borderRadius: BorderRadius.circular(data.sr(14)),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 0.7),
+        border: Border.all(color: AppColors.borderFor(context), width: 0.7),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -214,7 +276,7 @@ class _BiddableEstimateCard extends StatelessWidget {
                     Text(
                       listing.title,
                       style: TextStyle(
-                        color: const Color(0xFF4A5565),
+                        color: AppColors.textFor(context),
                         fontSize: data.sp(16).clamp(15.0, 16.0),
                         fontWeight: FontWeight.w600,
                         height: 24 / 16,
@@ -224,7 +286,7 @@ class _BiddableEstimateCard extends StatelessWidget {
                     Text(
                       listing.customerName,
                       style: TextStyle(
-                        color: const Color(0xFF4A5565),
+                        color: AppColors.textFor(context),
                         fontSize: data.sp(14).clamp(13.0, 14.0),
                         fontWeight: FontWeight.w400,
                         height: 20 / 14,
@@ -270,13 +332,13 @@ class _BiddableEstimateCard extends StatelessWidget {
                     Icon(
                       Icons.inventory_2_outlined,
                       size: data.sr(16),
-                      color: const Color(0xFF6B7280),
+                      color: secondaryText,
                     ),
                     SizedBox(width: data.sx(8)),
                     Text(
                       listing.windowsText,
                       style: TextStyle(
-                        color: const Color(0xFF364153),
+                        color: bodyText,
                         fontSize: data.sp(14).clamp(13.0, 14.0),
                         fontWeight: FontWeight.w400,
                       ),
@@ -290,13 +352,13 @@ class _BiddableEstimateCard extends StatelessWidget {
                     Icon(
                       Icons.straighten_rounded,
                       size: data.sr(16),
-                      color: const Color(0xFF6B7280),
+                      color: secondaryText,
                     ),
                     SizedBox(width: data.sx(8)),
                     Text(
                       listing.sizeText,
                       style: TextStyle(
-                        color: const Color(0xFF364153),
+                        color: bodyText,
                         fontSize: data.sp(14).clamp(13.0, 14.0),
                         fontWeight: FontWeight.w400,
                       ),
@@ -320,7 +382,13 @@ class _BiddableEstimateCard extends StatelessWidget {
             ),
           ),
           SizedBox(height: data.sy(10)),
-          Divider(height: 1, color: const Color(0xFFF3F4F6), thickness: 0.8),
+          Divider(
+            height: 1,
+            color: AppColors.isDark(context)
+                ? AppColors.darkBorder
+                : const Color(0xFFF3F4F6),
+            thickness: 0.8,
+          ),
           SizedBox(height: data.sy(10)),
           Row(
             children: [
@@ -331,7 +399,7 @@ class _BiddableEstimateCard extends StatelessWidget {
                     Text(
                       'Customer Budget',
                       style: TextStyle(
-                        color: const Color(0xFF6A7282),
+                        color: secondaryText,
                         fontSize: data.sp(12).clamp(11.0, 12.0),
                         fontWeight: FontWeight.w400,
                       ),
@@ -356,13 +424,13 @@ class _BiddableEstimateCard extends StatelessWidget {
                       Icon(
                         Icons.access_time_rounded,
                         size: data.sr(12),
-                        color: const Color(0xFF6A7282),
+                        color: secondaryText,
                       ),
                       SizedBox(width: data.sx(4)),
                       Text(
                         listing.postedAgoText,
                         style: TextStyle(
-                          color: const Color(0xFF6A7282),
+                          color: secondaryText,
                           fontSize: data.sp(12).clamp(11.0, 12.0),
                           fontWeight: FontWeight.w400,
                         ),

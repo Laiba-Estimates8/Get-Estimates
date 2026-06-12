@@ -33,7 +33,7 @@ class FabricatorInterfacePage extends StatelessWidget {
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF2F4F3),
+      backgroundColor: AppColors.pageBackgroundAlt(context),
       statusBarForegroundColor: Colors.white,
       builder: (context, data) {
         final isTablet = data.width >= 700;
@@ -330,7 +330,7 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
             child: RepaintBoundary(
               child: Container(
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surfaceFor(context),
                   borderRadius: BorderRadius.only(
                     bottomLeft: Radius.circular(trayBottomRadius),
                     bottomRight: Radius.circular(trayBottomRadius),
@@ -562,7 +562,7 @@ class _HeaderWhiteCurtain extends StatelessWidget {
   Widget build(BuildContext context) {
     return Container(
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceFor(context),
         borderRadius: BorderRadius.vertical(top: Radius.circular(radius)),
       ),
     );
@@ -637,7 +637,7 @@ class _HeroStaticBackground extends StatelessWidget {
     final wPx = (data.width * dpr).round();
     final hPx = (heroHeight * dpr).round();
     return ColoredBox(
-      color: const Color(0xFFF0F5F3),
+      color: AppColors.pageBackground(context),
       child: Stack(
         fit: StackFit.expand,
         children: [
@@ -735,7 +735,13 @@ class _HeroTopIconsWithScrollState extends State<_HeroTopIconsWithScroll> {
                   alpha: 1.0,
                   onOpenProfile: () => Navigator.of(
                     context,
-                  ).pushNamed(AppRouter.fabricatorProfile),
+                  ).pushNamed(
+                    AppRouter.fabricatorProfile,
+                    arguments: {
+                      AppRouter.fabricatorProfilePopRouteKey:
+                          AppRouter.fabricatorInterface,
+                    },
+                  ),
                 ),
                 SizedBox(width: gap),
               ],
@@ -841,16 +847,31 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
   Widget build(BuildContext context) {
     final data = widget.data;
     final alpha = widget.alpha;
+    final isDark = AppColors.isDark(context);
     final h = data.sr(38).clamp(34.0, 42.0);
     final r = data.sr(19).clamp(14.0, 22.0);
     final hPad = data.sx(10).clamp(8.0, 14.0);
     final iconSz = data.sr(20).clamp(18.0, 22.0);
     final fillColor = _applyScrollAlpha(
-      const Color.fromRGBO(255, 255, 255, 0.94),
+      isDark
+          ? AppColors.darkSurfaceElevated.withValues(alpha: 0.96)
+          : const Color.fromRGBO(255, 255, 255, 0.94),
       alpha,
     );
     final strokeColor = _applyScrollAlpha(
-      Colors.white.withValues(alpha: 0.65),
+      (isDark ? AppColors.darkBorder : Colors.white.withValues(alpha: 0.65)),
+      alpha,
+    );
+    final iconColor = _applyScrollAlpha(
+      isDark ? AppColors.darkMutedText : const Color(0xFF5C5C5C),
+      alpha,
+    );
+    final textColor = _applyScrollAlpha(
+      isDark ? AppColors.darkText : const Color(0xFF2E2D2D),
+      alpha,
+    );
+    final hintColor = _applyScrollAlpha(
+      isDark ? AppColors.darkMutedText : const Color(0xFF7A7A7A),
       alpha,
     );
 
@@ -881,7 +902,7 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
                   child: Icon(
                     Icons.search_rounded,
                     size: iconSz,
-                    color: _applyScrollAlpha(const Color(0xFF5C5C5C), alpha),
+                    color: iconColor,
                   ),
                 ),
                 SizedBox(width: data.sx(6).clamp(4.0, 10.0)),
@@ -892,20 +913,21 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
                     textInputAction: TextInputAction.search,
                     onSubmitted: (_) => _submitSearch(),
                     style: TextStyle(
-                      color: _applyScrollAlpha(const Color(0xFF2E2D2D), alpha),
+                      color: textColor,
                       fontSize: data.sp(13).clamp(12.0, 14.0),
                       fontWeight: FontWeight.w500,
                     ),
                     decoration: InputDecoration(
                       border: InputBorder.none,
+                      filled: false,
+                      fillColor: Colors.transparent,
+                      focusColor: Colors.transparent,
+                      hoverColor: Colors.transparent,
                       isDense: true,
                       contentPadding: EdgeInsets.zero,
                       hintText: 'Search',
                       hintStyle: TextStyle(
-                        color: _applyScrollAlpha(
-                          const Color(0xFF7A7A7A),
-                          alpha,
-                        ),
+                        color: hintColor,
                         fontSize: data.sp(13).clamp(12.0, 14.0),
                         fontWeight: FontWeight.w500,
                       ),
@@ -919,7 +941,7 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
                     child: Icon(
                       Icons.close_rounded,
                       size: data.sr(18).clamp(16.0, 20.0),
-                      color: const Color(0xFF6B7280),
+                      color: iconColor,
                     ),
                   ),
               ],
@@ -1369,7 +1391,7 @@ class _ActiveProjectsSection extends StatelessWidget {
                           style: TextStyle(
                             fontWeight: FontWeight.w600,
                             fontSize: data.sp(18).clamp(14.0, 18.0),
-                            color: const Color(0xFF101010),
+                          color: AppColors.textFor(context),
                           ),
                         ),
                         const Spacer(),
@@ -1378,7 +1400,7 @@ class _ActiveProjectsSection extends StatelessWidget {
                           style: TextStyle(
                             fontWeight: FontWeight.w400,
                             fontSize: data.sp(11).clamp(9.0, 11.0),
-                            color: const Color(0xFF6B6B6B),
+                            color: AppColors.mutedFor(context),
                           ),
                         ),
                       ],
@@ -1395,7 +1417,7 @@ class _ActiveProjectsSection extends StatelessWidget {
                           style: TextStyle(
                             fontWeight: FontWeight.w400,
                             fontSize: data.sp(14).clamp(12.0, 14.0),
-                            color: const Color(0xFF6B6B6B),
+                            color: AppColors.mutedFor(context),
                           ),
                         ),
                       )
@@ -1655,7 +1677,7 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
                     width: double.infinity,
                     height: carouselH,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFF2F4F3),
+                      color: AppColors.pageBackgroundAlt(context),
                       borderRadius: BorderRadius.circular(data.sr(20)),
                     ),
                   )
@@ -1664,9 +1686,9 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
                     width: double.infinity,
                     height: carouselH,
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surfaceFor(context),
                       borderRadius: BorderRadius.circular(data.sr(20)),
-                      border: Border.all(color: const Color(0xFFE5E7EB)),
+                      border: Border.all(color: AppColors.borderFor(context)),
                     ),
                     padding: EdgeInsets.symmetric(horizontal: data.sx(24)),
                     child: Column(
@@ -1675,14 +1697,14 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
                         Icon(
                           Icons.photo_library_outlined,
                           size: data.sr(34).clamp(28.0, 36.0),
-                          color: const Color(0xFFB6C1BB),
+                          color: AppColors.mutedFor(context),
                         ),
                         SizedBox(height: data.sy(10)),
                         Text(
                           'No inspiration images yet',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: const Color(0xFF5F6B65),
+                            color: AppColors.textFor(context),
                             fontWeight: FontWeight.w600,
                             fontSize: data.sp(15).clamp(13.0, 15.0),
                           ),
@@ -1692,7 +1714,7 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
                           'Only storage images from the gallery will appear here.',
                           textAlign: TextAlign.center,
                           style: TextStyle(
-                            color: const Color(0xFF95A39D),
+                            color: AppColors.mutedFor(context),
                             fontWeight: FontWeight.w400,
                             fontSize: data.sp(12).clamp(10.0, 12.0),
                             height: 1.4,
@@ -1852,30 +1874,52 @@ class _HeaderIcons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final actionFill = _applyScrollAlpha(
+      isDark ? AppColors.darkSurfaceElevated : Colors.white,
+      alpha,
+    );
+    final actionIcon = _applyScrollAlpha(
+      isDark ? AppColors.darkText : const Color(0xFF2E2D2D),
+      alpha,
+    );
+    final actionBorder = _applyScrollAlpha(
+      isDark ? AppColors.darkBorder : Colors.white.withValues(alpha: 0.7),
+      alpha,
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         InkWell(
-          onTap: () =>
-              Navigator.of(context).pushNamed(AppRouter.fabricatorLiveChat),
+          onTap: () => Navigator.of(context).pushNamed(
+            AppRouter.fabricatorLiveChat,
+            arguments: {
+              AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorInterface,
+            },
+          ),
           borderRadius: BorderRadius.circular(data.sr(24)),
           child: Container(
             padding: EdgeInsets.all(data.sr(6)),
             decoration: BoxDecoration(
-              color: _applyScrollAlpha(Colors.white, alpha),
+              color: actionFill,
               shape: BoxShape.circle,
+              border: Border.all(color: actionBorder),
             ),
             child: Icon(
               Icons.chat_bubble_rounded,
-              color: _applyScrollAlpha(const Color(0xFF2E2D2D), alpha),
+              color: actionIcon,
               size: data.sr(20).clamp(18.0, 22.0),
             ),
           ),
         ),
         SizedBox(width: data.sx(10)),
         InkWell(
-          onTap: () =>
-              Navigator.of(context).pushNamed(AppRouter.fabricatorNotification),
+          onTap: () => Navigator.of(context).pushNamed(
+            AppRouter.fabricatorNotification,
+            arguments: {
+              AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorInterface,
+            },
+          ),
           borderRadius: BorderRadius.circular(data.sr(24)),
           child: Container(
             padding: EdgeInsets.all(data.sr(6)),
@@ -1885,8 +1929,11 @@ class _HeaderIcons extends StatelessWidget {
                   : null,
               color: hasUnreadNotifications
                   ? null
-                  : _applyScrollAlpha(Colors.white, alpha),
+                  : actionFill,
               shape: BoxShape.circle,
+              border: hasUnreadNotifications
+                  ? null
+                  : Border.all(color: actionBorder),
             ),
             child: Stack(
               clipBehavior: Clip.none,
@@ -1895,7 +1942,7 @@ class _HeaderIcons extends StatelessWidget {
                   Icons.notifications,
                   color: hasUnreadNotifications
                       ? _applyScrollAlpha(Colors.white, alpha)
-                      : _applyScrollAlpha(const Color(0xFF2E2D2D), alpha),
+                      : actionIcon,
                   size: data.sr(20).clamp(18.0, 22.0),
                 ),
                 if (hasUnreadNotifications)

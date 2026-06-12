@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_support_thread.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
@@ -29,6 +30,7 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
 
   String _threadId = '';
   String _chatTitle = 'Support';
+  String? _popRoute;
 
   @override
   void initState() {
@@ -49,6 +51,12 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
       if (routeMode != null && routeMode.isNotEmpty) mode = routeMode;
       final routeTitle = routeArgs['title']?.toString().trim();
       if (routeTitle != null && routeTitle.isNotEmpty) _chatTitle = routeTitle;
+      final routePop = routeArgs[AppRouter.fabricatorPopRouteKey]
+          ?.toString()
+          .trim();
+      if (routePop != null && routePop.isNotEmpty) {
+        _popRoute = routePop;
+      }
     }
     if (mode != 'support') _chatTitle = 'Support';
     final uid = FirebaseAuth.instance.currentUser?.uid;
@@ -241,7 +249,14 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
       child: Row(
         children: [
           InkWell(
-            onTap: () => Navigator.of(context).maybePop(),
+            onTap: () {
+              final nav = Navigator.of(context);
+              if (nav.canPop()) {
+                nav.pop();
+                return;
+              }
+              nav.pushReplacementNamed(_popRoute ?? AppRouter.fabricatorProfile);
+            },
             borderRadius: BorderRadius.circular(data.sr(12)),
             child: Container(
               width: data.sr(36).clamp(34.0, 38.0),

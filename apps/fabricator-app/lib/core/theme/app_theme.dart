@@ -118,7 +118,7 @@ class AppTheme {
       dividerColor: AppColors.darkBorder,
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
-        fillColor: AppColors.darkSurface,
+        fillColor: AppColors.darkSurfaceElevated,
         hintStyle: const TextStyle(color: AppColors.darkMutedText),
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),

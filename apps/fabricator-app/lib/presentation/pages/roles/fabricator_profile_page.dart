@@ -454,8 +454,12 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             title: 'FAQ',
             subtitle: 'Frequently asked questions',
             trailing: Icons.chevron_right,
-            onTap: () =>
-                Navigator.of(context).pushNamed(AppRouter.fabricatorHelp),
+            onTap: () => Navigator.of(context).pushNamed(
+              AppRouter.fabricatorHelp,
+              arguments: {
+                AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
+              },
+            ),
           ),
           Divider(color: dividerColor, height: data.sy(14)),
           _rowItem(
@@ -465,8 +469,12 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             title: 'Contact Support',
             subtitle: 'Get help from our team',
             trailing: Icons.chevron_right,
-            onTap: () =>
-                Navigator.of(context).pushNamed(AppRouter.fabricatorLiveChat),
+            onTap: () => Navigator.of(context).pushNamed(
+              AppRouter.fabricatorLiveChat,
+              arguments: {
+                AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
+              },
+            ),
           ),
         ],
       ),

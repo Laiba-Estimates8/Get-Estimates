@@ -45,11 +45,12 @@ class _FabricatorLetsCalculatePageState
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return ResponsivePage(
       designWidth: FabricatorLetsCalculatePage._designWidth,
       designHeight: FabricatorLetsCalculatePage._designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: AppColors.pageBackground(context),
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         return Stack(
           children: [
@@ -69,13 +70,14 @@ class _FabricatorLetsCalculatePageState
                           width: data.sr(27).clamp(24.0, 27.0),
                           height: data.sr(27).clamp(24.0, 27.0),
                           decoration: BoxDecoration(
-                            border: Border.all(color: Colors.black),
+                            color: AppColors.surfaceFor(context),
+                            border: Border.all(color: AppColors.borderFor(context)),
                             borderRadius: BorderRadius.circular(data.sr(10)),
                           ),
                           child: Icon(
                             Icons.arrow_back_ios_new_rounded,
                             size: data.sr(13).clamp(11.0, 13.0),
-                            color: Colors.black,
+                            color: AppColors.textFor(context),
                           ),
                         ),
                       ),
@@ -86,7 +88,7 @@ class _FabricatorLetsCalculatePageState
                       style: TextStyle(
                         fontWeight: FontWeight.w600,
                         fontSize: data.sp(40).clamp(26.0, 40.0),
-                        color: Colors.black,
+                        color: AppColors.textFor(context),
                       ),
                     ),
                     SizedBox(height: data.sy(8)),
@@ -95,7 +97,7 @@ class _FabricatorLetsCalculatePageState
                       style: TextStyle(
                         fontWeight: FontWeight.w500,
                         fontSize: data.sp(16).clamp(13.0, 16.0),
-                        color: const Color(0xFF646464),
+                        color: AppColors.mutedFor(context),
                       ),
                     ),
                     SizedBox(height: data.sy(24)),
@@ -157,6 +159,7 @@ class _NeedEstimateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return Align(
       child: SizedBox(
         width: data.sx(269).clamp(240.0, 269.0),
@@ -169,12 +172,24 @@ class _NeedEstimateCard extends StatelessWidget {
               vertical: data.sy(16),
             ),
             decoration: BoxDecoration(
-              color: selected ? null : Colors.white,
+              color: selected ? null : AppColors.surfaceFor(context),
               gradient: selected ? AppColors.primaryGrGradient : null,
-              borderRadius: BorderRadius.circular(data.sr(8)),
-              border: selected
-                  ? Border.all(color: Colors.white, width: 2)
-                  : null,
+              borderRadius: BorderRadius.circular(data.sr(14)),
+              border: Border.all(
+                color: selected
+                    ? (isDark ? AppColors.darkText : Colors.white)
+                    : AppColors.borderFor(context),
+                width: selected ? 1.4 : 0.9,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: isDark
+                      ? const Color(0x14000000)
+                      : const Color(0x12000000),
+                  blurRadius: 12,
+                  offset: const Offset(0, 6),
+                ),
+              ],
             ),
             child: Column(
               children: [
@@ -193,19 +208,23 @@ class _NeedEstimateCard extends StatelessWidget {
                               errorBuilder: (context, error, stackTrace) {
                                 return SvgPicture.asset(
                                   item.svgAsset,
-                                  fit: BoxFit.contain,
-                                  colorFilter: ColorFilter.mode(
-                                    selected ? Colors.white : Colors.black,
-                                    BlendMode.srcIn,
-                                  ),
-                                );
+                              fit: BoxFit.contain,
+                              colorFilter: ColorFilter.mode(
+                                selected
+                                    ? Colors.white
+                                    : AppColors.textFor(context),
+                                BlendMode.srcIn,
+                              ),
+                            );
                               },
                             )
                           : SvgPicture.asset(
                               item.svgAsset,
                               fit: BoxFit.contain,
                               colorFilter: ColorFilter.mode(
-                                selected ? Colors.white : Colors.black,
+                                selected
+                                    ? Colors.white
+                                    : AppColors.textFor(context),
                                 BlendMode.srcIn,
                               ),
                             ),
@@ -221,7 +240,7 @@ class _NeedEstimateCard extends StatelessWidget {
                     fontSize: data.sp(14).clamp(12.0, 14.0),
                     color: selected
                         ? const Color(0xFFE6E6E6)
-                        : const Color(0xFF161A1D),
+                        : AppColors.textFor(context),
                   ),
                 ),
               ],

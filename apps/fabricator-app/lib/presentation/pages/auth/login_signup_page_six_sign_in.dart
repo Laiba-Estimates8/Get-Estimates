@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -48,6 +49,13 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
         ),
       ),
       builder: (context, data) {
+        final isDark = AppColors.isDark(context);
+        final cardColor = isDark
+            ? AppColors.darkSurfaceElevated.withValues(alpha: 0.97)
+            : Colors.white;
+        final cardBorder = AppColors.borderFor(context);
+        final titleColor = AppColors.textFor(context);
+        final secondaryColor = AppColors.mutedFor(context);
         final canLogin = _hasAcceptedTerms;
         final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
         // Move content up by the full keyboard height so the sign-in card stays visible.
@@ -182,8 +190,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                   data.sy(15),
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
-                  border: Border.all(color: const Color(0xFFD7D7D7)),
+                  color: cardColor,
+                  border: Border.all(color: cardBorder),
                   borderRadius: BorderRadius.circular(data.sy(25)),
                 ),
                 child: LayoutBuilder(
@@ -199,7 +207,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                 Text.rich(
                                   TextSpan(
                                     style: TextStyle(
-                                      color: const Color(0xFF999999),
+                                      color: secondaryColor,
                                       fontWeight: FontWeight.w400,
                                       fontSize: data.sy(14).clamp(11.0, 14.0),
                                       height: 24 / 14,
@@ -226,8 +234,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                           },
                                           child: Text(
                                             'Sign Up',
-                                            style: TextStyle(
-                                              color: const Color(0xFF2F7C5C),
+                                          style: TextStyle(
+                                            color: const Color(0xFF2F7C5C),
                                               fontWeight: FontWeight.w500,
                                               fontSize: data
                                                   .sy(14)
@@ -291,7 +299,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                       child: Text.rich(
                                         TextSpan(
                                           style: TextStyle(
-                                            color: const Color(0xFF090A0A),
+                                            color: titleColor,
                                             fontWeight: FontWeight.w400,
                                             fontSize: data
                                                 .sy(12)
@@ -427,6 +435,7 @@ class _MiniToggle extends StatelessWidget {
     final height = data.sy(16).clamp(14.0, 16.0);
     final knob = data.sy(11).clamp(9.0, 11.0);
     final pad = (height - knob) / 2;
+    final isDark = AppColors.isDark(context);
 
     return GestureDetector(
       onTap: () => onChanged(!isChecked),
@@ -436,7 +445,7 @@ class _MiniToggle extends StatelessWidget {
         height: height,
         padding: EdgeInsets.symmetric(horizontal: pad),
         decoration: BoxDecoration(
-          color: const Color(0x1A7A8391),
+          color: isDark ? const Color(0x332A3932) : const Color(0x1A7A8391),
           borderRadius: BorderRadius.circular(height / 2),
         ),
         child: Align(
@@ -445,7 +454,7 @@ class _MiniToggle extends StatelessWidget {
             width: knob,
             height: knob,
             decoration: BoxDecoration(
-              color: const Color(0xFF3F8566),
+              color: AppColors.primaryGrStart,
               borderRadius: BorderRadius.circular(knob / 2),
             ),
           ),
@@ -494,59 +503,81 @@ class _SignInInputField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return SizedBox(
-      width: data.sx(311),
-      height: data.sy(63).clamp(56.0, 72.0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            label,
-            style: TextStyle(
-              color: const Color(0xFF1F1F39),
-              fontWeight: FontWeight.w600,
-              fontSize: data.sy(12).clamp(10.0, 12.0),
-              height: 16 / 12,
-            ),
+    final isDark = AppColors.isDark(context);
+    final titleColor = AppColors.textFor(context);
+    final fieldColor = isDark ? AppColors.darkText : const Color(0xFF646464);
+    final hintColor = AppColors.mutedFor(context);
+    final iconColor = isDark
+        ? AppColors.darkMutedText
+        : const Color(0xFFA2A8B7);
+    final dividerColor = AppColors.borderFor(context);
+    final surfaceColor = isDark
+        ? AppColors.darkSurface.withValues(alpha: 0.92)
+        : const Color(0xFFF7FAF8);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: titleColor,
+            fontWeight: FontWeight.w600,
+            fontSize: data.sy(12).clamp(10.0, 12.0),
+            height: 16 / 12,
           ),
-          SizedBox(height: data.sy(8)),
-          Row(
+        ),
+        SizedBox(height: data.sy(8)),
+        Container(
+          height: data.sy(46).clamp(44.0, 50.0),
+          padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
+          decoration: BoxDecoration(
+            color: surfaceColor,
+            borderRadius: BorderRadius.circular(data.sr(12)),
+            border: Border.all(color: dividerColor),
+          ),
+          child: Row(
             children: [
               if (prefixText != null) ...[
                 Text(
                   prefixText!,
                   style: TextStyle(
-                    color: const Color(0xFF646464),
+                    color: fieldColor,
                     fontWeight: FontWeight.w500,
                     fontSize: data.sy(14).clamp(12.0, 14.0),
-                    height: 24 / 14,
                   ),
                 ),
-                SizedBox(width: data.sx(8)),
+                SizedBox(width: data.sx(4)),
                 Icon(
                   Icons.keyboard_arrow_down,
-                  color: const Color(0xFF8C93A1),
+                  color: hintColor,
                   size: data.sy(16).clamp(12.0, 16.0),
                 ),
                 SizedBox(width: data.sx(8)),
                 Container(
                   width: 1,
                   height: data.sy(18),
-                  color: const Color(0xFFD7D7D7),
+                  color: dividerColor,
                 ),
-              ] else if (prefixSvg != null)
+                SizedBox(width: data.sx(10)),
+              ] else if (prefixSvg != null) ...[
                 SizedBox(
                   width: data.sy(16).clamp(12.0, 16.0),
                   height: data.sy(16).clamp(12.0, 16.0),
-                  child: SvgPicture.string(prefixSvg!, fit: BoxFit.contain),
-                )
-              else if (prefixIcon != null)
+                  child: SvgPicture.string(
+                    prefixSvg!,
+                    fit: BoxFit.contain,
+                    colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),
+                  ),
+                ),
+                SizedBox(width: data.sx(10)),
+              ] else if (prefixIcon != null) ...[
                 Icon(
                   prefixIcon,
                   size: data.sy(16).clamp(12.0, 16.0),
-                  color: const Color(0xFFA2A8B7),
+                  color: iconColor,
                 ),
-              SizedBox(width: data.sx(10)),
+                SizedBox(width: data.sx(10)),
+              ],
               Expanded(
                 child: TextField(
                   controller: controller,
@@ -554,20 +585,21 @@ class _SignInInputField extends StatelessWidget {
                   inputFormatters: inputFormatters,
                   obscureText: obscureText,
                   obscuringCharacter: obscuringCharacter,
+                  cursorColor: AppColors.primaryGrStart,
                   style: TextStyle(
-                    color: const Color(0xFF646464),
-                    fontWeight: FontWeight.w400,
+                    color: fieldColor,
+                    fontWeight: FontWeight.w500,
                     fontSize: data.sy(14).clamp(12.0, 14.0),
-                    height: 24 / 14,
                   ),
                   decoration: InputDecoration(
                     isDense: true,
+                    filled: false,
+                    fillColor: Colors.transparent,
                     hintText: hint.isEmpty ? null : hint,
                     hintStyle: TextStyle(
-                      color: const Color(0xFF646464),
+                      color: hintColor,
                       fontWeight: FontWeight.w400,
                       fontSize: data.sy(14).clamp(12.0, 14.0),
-                      height: 24 / 14,
                     ),
                     border: InputBorder.none,
                     enabledBorder: InputBorder.none,
@@ -580,22 +612,20 @@ class _SignInInputField extends StatelessWidget {
                 IconButton(
                   onPressed: onSuffixTap,
                   style: IconButton.styleFrom(
-                    padding: EdgeInsets.all(data.sx(8)),
-                    minimumSize: const Size(44, 44),
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(32, 32),
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
                   icon: Icon(
                     suffixIcon,
-                    color: const Color(0xFFA2A8B7),
-                    size: data.sy(22).clamp(18.0, 22.0),
+                    color: iconColor,
+                    size: data.sy(20).clamp(18.0, 20.0),
                   ),
                 ),
             ],
           ),
-          const Spacer(),
-          const Divider(height: 1, thickness: 1, color: Color(0xFFD7D7D7)),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

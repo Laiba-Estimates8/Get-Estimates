@@ -54,6 +54,7 @@ class FabricatorBottomNav extends StatelessWidget {
     final bottomInset = _resolveBottomInset(context);
     final horizontal = data.sx(20).clamp(16.0, 32.0);
     final barRadius = data.sr(28).clamp(22.0, 34.0);
+    final navColor = isDark ? AppColors.darkSurfaceElevated : Colors.white;
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -61,12 +62,12 @@ class FabricatorBottomNav extends StatelessWidget {
           padding: EdgeInsets.only(left: horizontal, right: horizontal),
           child: DecoratedBox(
             decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurfaceElevated : Colors.white,
+              color: navColor,
               borderRadius: BorderRadius.all(Radius.circular(barRadius)),
               boxShadow: [
                 BoxShadow(
                   color: isDark
-                      ? const Color(0x33000000)
+                      ? const Color(0x22000000)
                       : const Color(0x140F172A),
                   blurRadius: 16,
                   offset: const Offset(0, 4),
@@ -235,8 +236,9 @@ class _BottomNavItem extends StatelessWidget {
   Widget build(BuildContext context) {
     final side = fabricatorNavIconSide(data.sr);
     final labelSize = data.sy(8).clamp(6.0, 9.0);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final inactive = isDark ? AppColors.darkMutedText : const Color(0xFF9A9A9A);
+    final inactive = Theme.of(context).brightness == Brightness.dark
+        ? AppColors.darkMutedText
+        : const Color(0xFF9A9A9A);
     return Semantics(
       button: true,
       label: label,

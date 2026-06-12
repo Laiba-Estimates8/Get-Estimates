@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -51,14 +52,15 @@ class FabricatorNotificationPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: AppColors.pageBackground(context),
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         return FabricatorStackedRouteWithBottomChrome(
-          backdrop: const Color(0xFFF0F5F3),
+          backdrop: AppColors.pageBackground(context),
           main: Padding(
             padding: EdgeInsets.fromLTRB(
               data.sx(16),
@@ -101,13 +103,21 @@ class FabricatorNotificationPage extends StatelessWidget {
       data: data,
       title: 'Notification',
       onBack: () {
+        final args = ModalRoute.of(context)?.settings.arguments;
+        String? popRoute;
+        if (args is Map) {
+          final route = args[AppRouter.fabricatorPopRouteKey];
+          if (route is String && route.isNotEmpty) {
+            popRoute = route;
+          }
+        }
         if (Navigator.of(context).canPop()) {
           Navigator.of(context).pop();
           return;
         }
         Navigator.of(
           context,
-        ).pushReplacementNamed(AppRouter.fabricatorInterface);
+        ).pushReplacementNamed(popRoute ?? AppRouter.fabricatorInterface);
       },
     );
   }
@@ -121,12 +131,18 @@ class _NotificationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return Container(
       height: data.sy(100).clamp(92.0, 108.0),
       padding: EdgeInsets.symmetric(horizontal: data.sx(14)),
       decoration: BoxDecoration(
-        color: Color.fromRGBO(255, 255, 255, 0.7),
+        color: isDark
+            ? AppColors.darkSurface.withValues(alpha: 0.92)
+            : const Color.fromRGBO(255, 255, 255, 0.7),
         borderRadius: BorderRadius.circular(data.sr(20)),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : Colors.transparent,
+        ),
       ),
       child: Row(
         children: [
@@ -154,7 +170,7 @@ class _NotificationCard extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.w600,
                     fontSize: data.sp(14).clamp(12.0, 14.0),
-                    color: const Color(0xFF1F1F39),
+                    color: AppColors.textFor(context),
                     height: 1.2,
                   ),
                 ),
@@ -164,7 +180,7 @@ class _NotificationCard extends StatelessWidget {
                   style: TextStyle(
                     fontWeight: FontWeight.w400,
                     fontSize: data.sp(12).clamp(10.0, 12.0),
-                    color: const Color(0xFFA9A9A9),
+                    color: AppColors.mutedFor(context),
                   ),
                 ),
               ],

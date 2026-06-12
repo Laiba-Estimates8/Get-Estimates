@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -90,6 +91,13 @@ class _LoginSignupPageThreeSignUpFormState
         ),
       ),
       builder: (context, data) {
+        final isDark = AppColors.isDark(context);
+        final cardColor = isDark
+            ? AppColors.darkSurfaceElevated.withValues(alpha: 0.97)
+            : Colors.white;
+        final cardBorder = AppColors.borderFor(context);
+        final titleColor = AppColors.textFor(context);
+        final secondaryColor = AppColors.mutedFor(context);
         final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
         final keyboardShift = (keyboardInset * 0.5).clamp(0.0, data.sy(180));
         final topBlockTop = (data.sy(89) - (keyboardShift * 0.4)).clamp(
@@ -211,9 +219,9 @@ class _LoginSignupPageThreeSignUpFormState
                   data.sy(6).clamp(4.0, 8.0),
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: cardColor,
                   borderRadius: BorderRadius.circular(data.sy(25)),
-                  border: Border.all(color: const Color(0xFFD7D7D7)),
+                  border: Border.all(color: cardBorder),
                 ),
                 child: LayoutBuilder(
                   builder: (context, constraints) {
@@ -233,7 +241,7 @@ class _LoginSignupPageThreeSignUpFormState
                                       Text(
                                         'Already have an account? ',
                                         style: TextStyle(
-                                          color: const Color(0xFF9C9C9C),
+                                          color: secondaryColor,
                                           fontWeight: FontWeight.w400,
                                           fontSize: data
                                               .sy(11)
@@ -337,7 +345,7 @@ class _LoginSignupPageThreeSignUpFormState
                                       child: Text.rich(
                                         TextSpan(
                                           style: TextStyle(
-                                            color: const Color(0xFF2C2C2C),
+                                            color: titleColor,
                                             fontWeight: FontWeight.w400,
                                             fontSize: data
                                                 .sy(12)
@@ -462,29 +470,47 @@ class _PasswordInputField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final titleColor = AppColors.textFor(context);
+    final fieldColor = isDark ? AppColors.darkText : const Color(0xFF6B6B6B);
+    final hintColor = AppColors.mutedFor(context);
+    final iconColor = isDark
+        ? AppColors.darkMutedText
+        : const Color(0xFFA2A8B7);
+    final dividerColor = AppColors.borderFor(context);
+    final surfaceColor = isDark
+        ? AppColors.darkSurface.withValues(alpha: 0.92)
+        : const Color(0xFFF7FAF8);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           label,
           style: TextStyle(
-            color: const Color(0xFF252233),
+            color: titleColor,
             fontWeight: FontWeight.w600,
             fontSize: data.sy(11).clamp(10.0, 11.5),
           ),
         ),
         SizedBox(height: data.sy(4)),
         Container(
-          padding: EdgeInsets.only(bottom: data.sy(5)),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Color(0xFFD7D7D7))),
+          height: data.sy(46).clamp(44.0, 50.0),
+          padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
+          decoration: BoxDecoration(
+            color: surfaceColor,
+            border: Border.all(color: dividerColor),
+            borderRadius: BorderRadius.circular(data.sr(12)),
           ),
           child: Row(
             children: [
               SizedBox(
                 width: data.sy(16).clamp(12.0, 16.0),
                 height: data.sy(16).clamp(12.0, 16.0),
-                child: SvgPicture.string(_passwordSvg, fit: BoxFit.contain),
+                child: SvgPicture.string(
+                  _passwordSvg,
+                  fit: BoxFit.contain,
+                  colorFilter: ColorFilter.mode(iconColor, BlendMode.srcIn),
+                ),
               ),
               SizedBox(width: data.sx(10)),
               Expanded(
@@ -493,16 +519,18 @@ class _PasswordInputField extends StatelessWidget {
                   obscureText: obscureText,
                   obscuringCharacter: '*',
                   onChanged: onChanged,
+                  cursorColor: AppColors.primaryGrStart,
                   style: TextStyle(
-                    color: const Color(0xFF6B6B6B),
-                    fontWeight: FontWeight.w400,
+                    color: fieldColor,
+                    fontWeight: FontWeight.w500,
                     fontSize: data.sy(12).clamp(11.0, 12.5),
                   ),
                   decoration: InputDecoration(
                     isDense: true,
+                    filled: false,
                     hintText: hintText,
                     hintStyle: TextStyle(
-                      color: const Color(0xFF6B6B6B),
+                      color: hintColor,
                       fontWeight: FontWeight.w400,
                       fontSize: data.sy(12).clamp(11.0, 12.5),
                     ),
@@ -519,7 +547,7 @@ class _PasswordInputField extends StatelessWidget {
                   obscureText
                       ? Icons.remove_red_eye_outlined
                       : Icons.visibility_off_outlined,
-                  color: const Color(0xFFA2A8B7),
+                  color: iconColor,
                   size: data.sy(16).clamp(12.0, 16.0),
                 ),
               ),
@@ -539,28 +567,41 @@ class _NameInputField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final titleColor = AppColors.textFor(context);
+    final fieldColor = isDark ? AppColors.darkText : const Color(0xFF6B6B6B);
+    final hintColor = AppColors.mutedFor(context);
+    final iconColor = isDark
+        ? AppColors.darkMutedText
+        : const Color(0xFFA2A8B7);
+    final dividerColor = AppColors.borderFor(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'Your name',
           style: TextStyle(
-            color: const Color(0xFF252233),
+            color: titleColor,
             fontWeight: FontWeight.w600,
             fontSize: data.sy(11).clamp(10.0, 11.5),
           ),
         ),
         SizedBox(height: data.sy(4)),
         Container(
-          padding: EdgeInsets.only(bottom: data.sy(2)),
-          decoration: const BoxDecoration(
-            border: Border(bottom: BorderSide(color: Color(0xFFD7D7D7))),
+          height: data.sy(46).clamp(44.0, 50.0),
+          padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
+          decoration: BoxDecoration(
+            color: isDark
+                ? AppColors.darkSurface.withValues(alpha: 0.92)
+                : const Color(0xFFF7FAF8),
+            border: Border.all(color: dividerColor),
+            borderRadius: BorderRadius.circular(data.sr(12)),
           ),
           child: Row(
             children: [
               Icon(
                 Icons.person_outline,
-                color: const Color(0xFFA2A8B7),
+                color: iconColor,
                 size: data.sy(16).clamp(12.0, 16.0),
               ),
               SizedBox(width: data.sx(10)),
@@ -569,16 +610,18 @@ class _NameInputField extends StatelessWidget {
                   controller: controller,
                   textCapitalization: TextCapitalization.words,
                   keyboardType: TextInputType.name,
+                  cursorColor: AppColors.primaryGrStart,
                   style: TextStyle(
-                    color: const Color(0xFF6B6B6B),
-                    fontWeight: FontWeight.w400,
+                    color: fieldColor,
+                    fontWeight: FontWeight.w500,
                     fontSize: data.sy(12).clamp(11.0, 12.5),
                   ),
                   decoration: InputDecoration(
                     isDense: true,
+                    filled: false,
                     hintText: 'Enter your full name',
                     hintStyle: TextStyle(
-                      color: const Color(0xFFC8C8C8),
+                      color: hintColor,
                       fontWeight: FontWeight.w400,
                       fontSize: data.sy(12).clamp(11.0, 12.5),
                     ),
@@ -624,7 +667,9 @@ class _TermsToggle extends StatelessWidget {
         height: height,
         padding: EdgeInsets.symmetric(horizontal: horizontalPadding),
         decoration: BoxDecoration(
-          color: const Color(0xFFECEDEE),
+          color: AppColors.isDark(context)
+              ? const Color(0x332A3932)
+              : const Color(0xFFECEDEE),
           borderRadius: BorderRadius.circular(height / 2),
         ),
         child: Align(
@@ -636,8 +681,10 @@ class _TermsToggle extends StatelessWidget {
             height: knobSize,
             decoration: BoxDecoration(
               color: isChecked
-                  ? const Color(0xFF3F8566)
-                  : const Color(0xFFC6CCD0),
+                  ? AppColors.primaryGrStart
+                  : (AppColors.isDark(context)
+                        ? AppColors.darkMutedText.withValues(alpha: 0.45)
+                        : const Color(0xFFC6CCD0)),
               borderRadius: BorderRadius.circular(knobSize / 2),
             ),
           ),
@@ -662,13 +709,24 @@ class _CityDropdownField extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final titleColor = AppColors.textFor(context);
+    final fieldColor = isDark ? AppColors.darkText : const Color(0xFF6B6B6B);
+    final hintColor = AppColors.mutedFor(context);
+    final iconColor = isDark
+        ? AppColors.darkMutedText
+        : const Color(0xFFA2A8B7);
+    final dividerColor = AppColors.borderFor(context);
+    final surfaceColor = isDark
+        ? AppColors.darkSurface.withValues(alpha: 0.92)
+        : const Color(0xFFF7FAF8);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
           'City',
           style: TextStyle(
-            color: const Color(0xFF252233),
+            color: titleColor,
             fontWeight: FontWeight.w600,
             fontSize: data.sy(11).clamp(10.0, 11.5),
           ),
@@ -680,44 +738,52 @@ class _CityDropdownField extends StatelessWidget {
           isDense: true,
           menuMaxHeight: data.sy(240).clamp(180.0, 280.0),
           borderRadius: BorderRadius.circular(data.sy(12).clamp(10.0, 12.0)),
-          dropdownColor: Colors.white,
+          dropdownColor: isDark ? AppColors.darkSurfaceElevated : Colors.white,
           icon: Icon(
             Icons.keyboard_arrow_down_rounded,
-            color: Colors.black,
+            color: titleColor,
             size: data.sy(16).clamp(12.0, 16.0),
           ),
           hint: Text(
             'Enter your city',
             style: TextStyle(
-              color: const Color(0xFF9CA3AF),
+              color: hintColor,
               fontWeight: FontWeight.w400,
               fontSize: data.sy(12).clamp(11.0, 12.5),
             ),
           ),
           style: TextStyle(
-            color: const Color(0xFF6B6B6B),
-            fontWeight: FontWeight.w400,
+            color: fieldColor,
+            fontWeight: FontWeight.w500,
             fontSize: data.sy(12).clamp(11.0, 12.5),
           ),
           decoration: InputDecoration(
             isDense: true,
             contentPadding: EdgeInsets.symmetric(
-              horizontal: data.sx(0),
-              vertical: data.sy(10),
+              horizontal: data.sx(12),
+              vertical: data.sy(12),
             ),
+            filled: true,
+            fillColor: surfaceColor,
             prefixIcon: Icon(
               Icons.location_city_outlined,
-              color: const Color(0xFFA2A8B7),
+              color: iconColor,
               size: data.sy(16).clamp(12.0, 16.0),
             ),
-            border: const UnderlineInputBorder(
-              borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(data.sr(12)),
+              borderSide: BorderSide(color: dividerColor),
             ),
-            enabledBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(data.sr(12)),
+              borderSide: BorderSide(color: dividerColor),
             ),
-            focusedBorder: const UnderlineInputBorder(
-              borderSide: BorderSide(color: Color(0xFFD7D7D7)),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(data.sr(12)),
+              borderSide: BorderSide(
+                color: AppColors.primaryGrStart,
+                width: 1.2,
+              ),
             ),
           ),
           items: cities
@@ -727,7 +793,7 @@ class _CityDropdownField extends StatelessWidget {
                   child: Text(
                     city,
                     style: TextStyle(
-                      color: const Color(0xFF6B6B6B),
+                      color: fieldColor,
                       fontWeight: FontWeight.w400,
                       fontSize: data.sy(12).clamp(11.0, 12.5),
                     ),

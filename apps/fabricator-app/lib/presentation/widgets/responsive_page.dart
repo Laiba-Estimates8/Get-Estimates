@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:app/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
@@ -116,6 +117,18 @@ class ResponsivePage extends StatelessWidget {
   final Color? statusBarBackgroundColor;
   final Color? statusBarForegroundColor;
 
+  bool _shouldUseDarkScaffoldBackground(BuildContext context) {
+    if (Theme.of(context).brightness != Brightness.dark) return false;
+    if (backgroundColor == null) return false;
+    const adaptiveLightBackgroundValues = <int>{
+      0xFFF0F5F3,
+      0xFFF2F4F3,
+      0xFFF4F8FB,
+      0xFFF5F5F5,
+    };
+    return adaptiveLightBackgroundValues.contains(backgroundColor!.toARGB32());
+  }
+
   Color _resolveTopStatusBarColor(BuildContext context) {
     if (statusBarBackgroundColor != null) return statusBarBackgroundColor!;
     if (decoration is BoxDecoration) {
@@ -207,8 +220,12 @@ class ResponsivePage extends StatelessWidget {
                         child: Container(
                           decoration: decoration,
                           color: decoration == null
-                              ? (backgroundColor ??
-                                  Theme.of(context).scaffoldBackgroundColor)
+                              ? (_shouldUseDarkScaffoldBackground(context)
+                                    ? AppColors.darkBackground
+                                    : (backgroundColor ??
+                                          Theme.of(
+                                            context,
+                                          ).scaffoldBackgroundColor))
                               : null,
                         ),
                       ),

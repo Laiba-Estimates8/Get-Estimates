@@ -34,6 +34,13 @@ class FabricatorMyProjectCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
+    final surface = AppColors.surfaceFor(context);
+    final border = AppColors.borderFor(context);
+    final primaryText = isDark ? AppColors.darkText : const Color(0xFF4A5565);
+    final secondaryText = isDark ? AppColors.darkMutedText : const Color(0xFF6A7282);
+    final bodyText = isDark ? AppColors.darkText : const Color(0xFF364153);
+    final divider = isDark ? AppColors.darkBorder : const Color(0xFFF3F4F6);
     final pad = compact ? data.sr(12) : data.sr(16);
     final titleSize = compact
         ? data.sp(14).clamp(13.0, 15.0)
@@ -55,9 +62,9 @@ class FabricatorMyProjectCard extends StatelessWidget {
       width: double.infinity,
       padding: EdgeInsets.all(pad),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: surface,
         borderRadius: BorderRadius.circular(data.sr(14)),
-        border: Border.all(color: const Color(0xFFE5E7EB), width: 0.7),
+        border: Border.all(color: border, width: 0.7),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -72,7 +79,7 @@ class FabricatorMyProjectCard extends StatelessWidget {
                     Text(
                       item.title,
                       style: TextStyle(
-                        color: const Color(0xFF4A5565),
+                        color: primaryText,
                         fontSize: titleSize,
                         fontWeight: FontWeight.w600,
                         height: 24 / 16,
@@ -82,7 +89,7 @@ class FabricatorMyProjectCard extends StatelessWidget {
                     Text(
                       customerLine,
                       style: TextStyle(
-                        color: const Color(0xFF4A5565),
+                        color: primaryText,
                         fontSize: customerSize,
                         fontWeight: FontWeight.w400,
                         height: 20 / 14,
@@ -121,14 +128,14 @@ class FabricatorMyProjectCard extends StatelessWidget {
                     Icon(
                       Icons.inventory_2_outlined,
                       size: data.sr(compact ? 14 : 16),
-                      color: const Color(0xFF6B7280),
+                      color: secondaryText,
                     ),
                     SizedBox(width: data.sx(8)),
                     Flexible(
                       child: Text(
                         item.windowsText,
                         style: TextStyle(
-                          color: const Color(0xFF364153),
+                          color: bodyText,
                           fontSize: data.sp(14).clamp(12.0, 14.0),
                           fontWeight: FontWeight.w400,
                         ),
@@ -144,14 +151,14 @@ class FabricatorMyProjectCard extends StatelessWidget {
                     Icon(
                       Icons.straighten_rounded,
                       size: data.sr(compact ? 14 : 16),
-                      color: const Color(0xFF6B7280),
+                      color: secondaryText,
                     ),
                     SizedBox(width: data.sx(8)),
                     Flexible(
                       child: Text(
                         item.sizeText,
                         style: TextStyle(
-                          color: const Color(0xFF364153),
+                          color: bodyText,
                           fontSize: data.sp(14).clamp(12.0, 14.0),
                           fontWeight: FontWeight.w400,
                         ),
@@ -183,14 +190,14 @@ class FabricatorMyProjectCard extends StatelessWidget {
             Text(
               item.estimatesText,
               style: TextStyle(
-                color: const Color(0xFF6A7282),
+                color: secondaryText,
                 fontSize: data.sp(12).clamp(11.0, 12.0),
                 fontWeight: FontWeight.w400,
               ),
             ),
           ],
           SizedBox(height: data.sy(10)),
-          Divider(height: 1, color: const Color(0xFFF3F4F6), thickness: 0.8),
+          Divider(height: 1, color: divider, thickness: 0.8),
           SizedBox(height: data.sy(10)),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,
@@ -202,7 +209,7 @@ class FabricatorMyProjectCard extends StatelessWidget {
                     Text(
                       'Customer Budget',
                       style: TextStyle(
-                        color: const Color(0xFF6A7282),
+                        color: secondaryText,
                         fontSize: data.sp(12).clamp(11.0, 12.0),
                         fontWeight: FontWeight.w400,
                       ),
@@ -227,13 +234,13 @@ class FabricatorMyProjectCard extends StatelessWidget {
                       Icon(
                         Icons.access_time_rounded,
                         size: data.sr(12),
-                        color: const Color(0xFF6A7282),
+                        color: secondaryText,
                       ),
                       SizedBox(width: data.sx(4)),
                       Text(
                         item.postedAgoText ?? item.dateText,
                         style: TextStyle(
-                          color: const Color(0xFF6A7282),
+                          color: secondaryText,
                           fontSize: data.sp(12).clamp(11.0, 12.0),
                           fontWeight: FontWeight.w400,
                         ),
@@ -323,7 +330,7 @@ class FabricatorMyProjectCard extends StatelessWidget {
                 child: Text(
                   'Customer accepted bid',
                   style: TextStyle(
-                    color: const Color(0xFF6A7282),
+                    color: secondaryText,
                     fontSize: data.sp(12).clamp(11.0, 12.0),
                     fontWeight: FontWeight.w500,
                     decoration: TextDecoration.underline,

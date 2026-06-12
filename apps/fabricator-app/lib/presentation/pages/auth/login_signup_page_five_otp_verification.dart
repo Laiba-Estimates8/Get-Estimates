@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -101,6 +102,23 @@ class _LoginSignupPageFiveOtpVerificationState
         ),
       ),
       builder: (context, data) {
+        final isDark = AppColors.isDark(context);
+        final titleColor = Colors.white;
+        final subtitleColor = isDark
+            ? AppColors.darkText.withValues(alpha: 0.9)
+            : const Color(0xFFF4F6F5);
+        final otpFill = isDark
+            ? AppColors.darkSurfaceElevated.withValues(alpha: 0.9)
+            : Colors.white.withValues(alpha: 0.16);
+        final otpBorderFilled = isDark
+            ? AppColors.primaryGrStart
+            : const Color(0xFFCFD6D2);
+        final otpBorderIdle = isDark
+            ? AppColors.darkBorder
+            : const Color(0xFFE5E8EC);
+        final otpTextColor = isDark ? AppColors.darkText : const Color(0xFF3D444F);
+        final buttonFill = isDark ? AppColors.darkSurfaceElevated : Colors.white;
+        final buttonText = isDark ? AppColors.darkText : const Color(0xFF1F242C);
         final canConfirm = _otpControllers.every(
           (controller) => controller.text.isNotEmpty,
         );
@@ -167,7 +185,7 @@ class _LoginSignupPageFiveOtpVerificationState
                           Text(
                             'Verify Your PIN',
                             style: TextStyle(
-                              color: Colors.white,
+                              color: titleColor,
                               fontWeight: FontWeight.w600,
                               fontSize: data.sp(28).clamp(20.0, 28.0),
                             ),
@@ -176,7 +194,7 @@ class _LoginSignupPageFiveOtpVerificationState
                           Text(
                             'Please enter the verification code sent to\nyour phone number',
                             style: TextStyle(
-                              color: const Color(0xFFF4F6F5),
+                              color: subtitleColor,
                               fontWeight: FontWeight.w400,
                               fontSize: data.sp(12).clamp(10.0, 12.0),
                               height: 1.3,
@@ -198,20 +216,32 @@ class _LoginSignupPageFiveOtpVerificationState
                                     height: otpBoxSize,
                                     child: Container(
                                       decoration: BoxDecoration(
-                                        color: Colors.white.withValues(
-                                          alpha: 0.1,
-                                        ),
+                                        color: otpFill,
                                         borderRadius: BorderRadius.circular(
-                                          data.sr(8),
+                                          data.sr(14),
                                         ),
                                         border: Border.all(
                                           color:
                                               _otpControllers[index]
                                                   .text
                                                   .isNotEmpty
-                                              ? const Color(0xFFCFD6D2)
-                                              : const Color(0xFFE5E8EC),
+                                              ? otpBorderFilled
+                                              : otpBorderIdle,
+                                          width: _otpControllers[index]
+                                                  .text
+                                                  .isNotEmpty
+                                              ? 1.3
+                                              : 1,
                                         ),
+                                        boxShadow: [
+                                          BoxShadow(
+                                            color: Colors.black.withValues(
+                                              alpha: isDark ? 0.18 : 0.08,
+                                            ),
+                                            blurRadius: 12,
+                                            offset: const Offset(0, 6),
+                                          ),
+                                        ],
                                       ),
                                       alignment: Alignment.center,
                                       child: TextField(
@@ -229,8 +259,9 @@ class _LoginSignupPageFiveOtpVerificationState
                                         ],
                                         onChanged: (value) =>
                                             _onOtpChanged(index, value),
+                                        cursorColor: AppColors.primaryGrStart,
                                         style: TextStyle(
-                                          color: const Color(0xFF3D444F),
+                                          color: otpTextColor,
                                           fontWeight: FontWeight.w600,
                                           fontSize: data
                                               .sp(20)
@@ -238,6 +269,7 @@ class _LoginSignupPageFiveOtpVerificationState
                                         ),
                                         decoration: const InputDecoration(
                                           isCollapsed: true,
+                                          filled: false,
                                           border: InputBorder.none,
                                         ),
                                       ),
@@ -254,7 +286,7 @@ class _LoginSignupPageFiveOtpVerificationState
                                 ? Text(
                                     'Expired after ${_secondsRemaining}s',
                                     style: TextStyle(
-                                      color: const Color(0xFFE8ECEA),
+                                      color: subtitleColor,
                                       fontWeight: FontWeight.w400,
                                       fontSize: data.sp(9).clamp(8.0, 9.0),
                                     ),
@@ -294,8 +326,8 @@ class _LoginSignupPageFiveOtpVerificationState
                       child: DecoratedBox(
                         decoration: BoxDecoration(
                           color: canConfirm
-                              ? Colors.white
-                              : Colors.white.withValues(alpha: 0.7),
+                              ? buttonFill
+                              : buttonFill.withValues(alpha: 0.7),
                           borderRadius: BorderRadius.circular(data.sr(8)),
                         ),
                         child: Material(
@@ -323,7 +355,7 @@ class _LoginSignupPageFiveOtpVerificationState
                               child: Text(
                                 'Confirm',
                                 style: TextStyle(
-                                  color: const Color(0xFF1F242C),
+                                  color: buttonText,
                                   fontWeight: FontWeight.w600,
                                   fontSize: data.sp(14).clamp(12.0, 14.0),
                                 ),

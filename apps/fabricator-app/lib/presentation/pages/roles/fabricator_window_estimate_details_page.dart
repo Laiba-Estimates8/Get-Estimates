@@ -215,11 +215,12 @@ class _FabricatorWindowEstimateDetailsPageState
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: AppColors.pageBackground(context),
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         final footerHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
@@ -779,7 +780,7 @@ class _FabricatorWindowEstimateDetailsPageState
     return Text(
       text,
       style: TextStyle(
-        color: const Color(0xFF4A5565),
+        color: AppColors.textFor(context),
         fontSize: data.sp(16).clamp(14.0, 16.0),
         fontWeight: FontWeight.w500,
       ),
@@ -790,7 +791,7 @@ class _FabricatorWindowEstimateDetailsPageState
     return Text(
       text,
       style: TextStyle(
-        color: const Color(0xFF1F1F39),
+        color: AppColors.textFor(context),
         fontSize: data.sp(12).clamp(11.0, 12.0),
         fontWeight: FontWeight.w600,
       ),
@@ -802,29 +803,35 @@ class _FabricatorWindowEstimateDetailsPageState
     TextEditingController controller,
     String hint,
   ) {
+    final isDark = AppColors.isDark(context);
     return SizedBox(
       height: data.sy(49).clamp(46.0, 50.0),
       child: TextField(
         controller: controller,
+        cursorColor: AppColors.primaryGrStart,
         style: TextStyle(
-          color: const Color(0xFF646464),
+          color: AppColors.textFor(context),
           fontSize: data.sp(14).clamp(13.0, 14.0),
-          fontWeight: FontWeight.w400,
+          fontWeight: FontWeight.w500,
         ),
         decoration: InputDecoration(
+          filled: true,
+          fillColor: isDark
+              ? AppColors.darkSurfaceElevated
+              : AppColors.surfaceFor(context),
           hintText: hint,
           hintStyle: TextStyle(
-            color: const Color(0xFF646464),
+            color: AppColors.mutedFor(context),
             fontSize: data.sp(14).clamp(13.0, 14.0),
           ),
           contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
           enabledBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(data.sr(14)),
-            borderSide: const BorderSide(color: Color(0xFFD7D7D7)),
+            borderSide: BorderSide(color: AppColors.borderFor(context)),
           ),
           focusedBorder: OutlineInputBorder(
             borderRadius: BorderRadius.circular(data.sr(14)),
-            borderSide: const BorderSide(color: Color(0xFF4A5565)),
+            borderSide: const BorderSide(color: Color(0xFF4C8F70)),
           ),
         ),
       ),
@@ -837,12 +844,13 @@ class _FabricatorWindowEstimateDetailsPageState
     List<String> options,
     ValueChanged<String?> onChanged,
   ) {
+    final isDark = AppColors.isDark(context);
     final dropdownTheme = Theme.of(context).copyWith(
-      canvasColor: Colors.white,
-      highlightColor: const Color(0xFFEFF4F1),
+      canvasColor: isDark ? AppColors.darkSurfaceElevated : Colors.white,
+      highlightColor: isDark ? const Color(0x332A3932) : const Color(0xFFEFF4F1),
       splashColor: Colors.transparent,
-      hoverColor: const Color(0xFFF5F7F6),
-      focusColor: const Color(0xFFEFF4F1),
+      hoverColor: isDark ? const Color(0x221D2823) : const Color(0xFFF5F7F6),
+      focusColor: isDark ? const Color(0x332A3932) : const Color(0xFFEFF4F1),
     );
     return Theme(
       data: dropdownTheme,
@@ -856,23 +864,27 @@ class _FabricatorWindowEstimateDetailsPageState
           },
           icon: const Icon(
             Icons.keyboard_arrow_down_rounded,
-            color: Color(0xFF1F1F39),
+            color: Color(0xFF4C8F70),
           ),
           borderRadius: BorderRadius.circular(data.sr(12)),
-          dropdownColor: Colors.white,
+          dropdownColor: isDark ? AppColors.darkSurfaceElevated : Colors.white,
           style: TextStyle(
-            color: const Color(0xFF646464),
+            color: AppColors.textFor(context),
             fontSize: data.sp(14).clamp(13.0, 14.0),
           ),
           decoration: InputDecoration(
             contentPadding: EdgeInsets.symmetric(horizontal: data.sx(23)),
+            filled: true,
+            fillColor: isDark
+                ? AppColors.darkSurfaceElevated
+                : AppColors.surfaceFor(context),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(data.sr(14)),
-              borderSide: const BorderSide(color: Color(0xFF4A5565)),
+              borderSide: BorderSide(color: AppColors.borderFor(context)),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(data.sr(14)),
-              borderSide: const BorderSide(color: Color(0xFF4A5565)),
+              borderSide: const BorderSide(color: Color(0xFF4C8F70)),
             ),
           ),
           items: options
@@ -903,10 +915,12 @@ class _FabricatorWindowEstimateDetailsPageState
       child: Container(
         height: data.sy(100).clamp(94.0, 104.0),
         decoration: BoxDecoration(
-          color: selected ? const Color(0xFFF0F5F3) : Colors.white,
+          color: selected
+              ? AppColors.elevatedSurfaceFor(context)
+              : AppColors.surfaceFor(context),
           borderRadius: BorderRadius.circular(data.sr(12)),
           border: Border.all(
-            color: selected ? const Color(0xFF4C8F70) : const Color(0xFFD7D7D7),
+            color: selected ? const Color(0xFF4C8F70) : AppColors.borderFor(context),
           ),
         ),
         child: Column(
@@ -923,21 +937,21 @@ class _FabricatorWindowEstimateDetailsPageState
                 ),
                 placeholderBuilder: (_) => Icon(
                   fallbackIcon,
-                  color: const Color(0xFF4A5565),
+                  color: AppColors.textFor(context),
                   size: data.sr(32),
                 ),
               )
             else
               Icon(
                 fallbackIcon,
-                color: const Color(0xFF4A5565),
+                color: AppColors.textFor(context),
                 size: data.sr(32),
               ),
             SizedBox(height: data.sy(8)),
             Text(
               label,
               style: TextStyle(
-                color: const Color(0xFF4A5565),
+                color: AppColors.textFor(context),
                 fontSize: data.sp(13).clamp(12.0, 13.0),
                 fontWeight: FontWeight.w500,
               ),
@@ -1187,9 +1201,9 @@ class _SectionCard extends StatelessWidget {
         data.sy(28),
       ),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surfaceFor(context),
         borderRadius: borderRadius ?? BorderRadius.circular(data.sr(25)),
-        border: Border.all(color: const Color(0xFFD7D7D7)),
+        border: Border.all(color: AppColors.borderFor(context)),
       ),
       child: child,
     );

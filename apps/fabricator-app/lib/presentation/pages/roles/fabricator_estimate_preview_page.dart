@@ -45,11 +45,12 @@ class _FabricatorEstimatePreviewPageState
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: AppColors.pageBackground(context),
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         final footerHeight = data.sy(64).clamp(58.0, 68.0);
         return Stack(
@@ -92,6 +93,7 @@ class _FabricatorEstimatePreviewPageState
   }
 
   Widget _buildTopBar(ResponsivePageData data) {
+    final headingColor = AppColors.textFor(context);
     return SizedBox(
       height: data.sy(32).clamp(30.0, 36.0),
       child: Row(
@@ -103,13 +105,14 @@ class _FabricatorEstimatePreviewPageState
               width: data.sr(27).clamp(24.0, 27.0),
               height: data.sr(27).clamp(24.0, 27.0),
               decoration: BoxDecoration(
-                border: Border.all(color: const Color(0xFF090909)),
+                color: AppColors.surfaceFor(context),
+                border: Border.all(color: AppColors.borderFor(context)),
                 borderRadius: BorderRadius.circular(data.sr(10)),
               ),
               child: Icon(
                 Icons.arrow_back_ios_new_rounded,
                 size: data.sr(13).clamp(11.0, 13.0),
-                color: const Color(0xFF090909),
+                color: headingColor,
               ),
             ),
           ),
@@ -126,7 +129,7 @@ class _FabricatorEstimatePreviewPageState
                   softWrap: false,
                   textAlign: TextAlign.right,
                   style: TextStyle(
-                    color: const Color(0xFF090909),
+                    color: headingColor,
                     fontSize: data.sp(28).clamp(22.0, 28.0),
                     fontWeight: FontWeight.w600,
                     height: 24 / 28,
@@ -171,6 +174,7 @@ class _FabricatorEstimatePreviewPageState
     required int index,
     required bool selected,
   }) {
+    final isDark = AppColors.isDark(context);
     return SizedBox(
       width: data.sx(95.33).clamp(92.0, 102.0),
       child: InkWell(
@@ -179,16 +183,20 @@ class _FabricatorEstimatePreviewPageState
         child: Container(
           decoration: BoxDecoration(
             gradient: selected ? AppColors.primaryGrGradient : null,
-            color: selected ? null : Colors.white.withValues(alpha: 0.72),
+            color: selected
+                ? null
+                : (isDark
+                      ? AppColors.darkSurfaceElevated
+                      : Colors.white.withValues(alpha: 0.72)),
             borderRadius: BorderRadius.circular(data.sr(14)),
             border: Border.all(
               color: selected
                   ? Colors.transparent
-                  : Colors.white.withValues(alpha: 0.6),
+                  : AppColors.borderFor(context),
             ),
-            boxShadow: const [
+            boxShadow: [
               BoxShadow(
-                color: Color(0x12000000),
+                color: isDark ? const Color(0x14000000) : const Color(0x12000000),
                 blurRadius: 4,
                 offset: Offset(0, 2),
               ),
@@ -203,7 +211,7 @@ class _FabricatorEstimatePreviewPageState
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.center,
                 style: TextStyle(
-                  color: selected ? Colors.white : const Color(0xFF4A5565),
+                  color: selected ? Colors.white : AppColors.textFor(context),
                   fontSize: data.sp(12).clamp(11.0, 12.0),
                   fontWeight: FontWeight.w500,
                 ),
@@ -216,6 +224,7 @@ class _FabricatorEstimatePreviewPageState
   }
 
   Widget _buildAddWindowTab(ResponsivePageData data) {
+    final isDark = AppColors.isDark(context);
     return SizedBox(
       width: data.sx(95.33).clamp(92.0, 102.0),
       child: InkWell(
@@ -232,12 +241,14 @@ class _FabricatorEstimatePreviewPageState
         borderRadius: BorderRadius.circular(data.sr(14)),
         child: Container(
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.72),
+            color: isDark
+                ? AppColors.darkSurfaceElevated
+                : Colors.white.withValues(alpha: 0.72),
             borderRadius: BorderRadius.circular(data.sr(14)),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.6)),
-            boxShadow: const [
+            border: Border.all(color: AppColors.borderFor(context)),
+            boxShadow: [
               BoxShadow(
-                color: Color(0x12000000),
+                color: isDark ? const Color(0x14000000) : const Color(0x12000000),
                 blurRadius: 4,
                 offset: Offset(0, 2),
               ),
@@ -263,7 +274,7 @@ class _FabricatorEstimatePreviewPageState
               Text(
                 'Window ${_windowNames.length + 1}',
                 style: TextStyle(
-                  color: const Color(0xFF4A5565),
+                  color: AppColors.textFor(context),
                   fontSize: data.sp(12).clamp(11.0, 12.0),
                   fontWeight: FontWeight.w500,
                 ),
@@ -281,9 +292,9 @@ class _FabricatorEstimatePreviewPageState
     return Container(
       width: double.infinity,
       decoration: BoxDecoration(
-        color: const Color(0xFFF0F5F3),
+        color: AppColors.elevatedSurfaceFor(context),
         borderRadius: BorderRadius.circular(data.sr(25)),
-        border: Border.all(color: const Color(0xFF4C8F70)),
+        border: Border.all(color: AppColors.borderFor(context)),
       ),
       padding: EdgeInsets.fromLTRB(
         data.sx(21),
@@ -297,7 +308,7 @@ class _FabricatorEstimatePreviewPageState
           Text(
             selectedWindowName,
             style: TextStyle(
-              color: const Color(0xFF4A5565),
+              color: AppColors.textFor(context),
               fontSize: data.sp(16).clamp(14.0, 16.0),
               fontWeight: FontWeight.w500,
             ),
@@ -314,7 +325,7 @@ class _FabricatorEstimatePreviewPageState
               Text(
                 'Your Design Preview',
                 style: TextStyle(
-                  color: const Color(0xFF4A5565),
+                  color: AppColors.textFor(context),
                   fontSize: data.sp(16).clamp(14.0, 16.0),
                   fontWeight: FontWeight.w500,
                 ),
@@ -325,7 +336,7 @@ class _FabricatorEstimatePreviewPageState
           Text(
             'You Choose UPVC Type',
             style: TextStyle(
-              color: const Color(0xFF4A5565),
+              color: AppColors.textFor(context),
               fontSize: data.sp(12).clamp(11.0, 12.0),
               fontWeight: FontWeight.w500,
             ),
@@ -334,7 +345,7 @@ class _FabricatorEstimatePreviewPageState
           Text(
             'This will be a design picture selected from\ninspiration gallery.',
             style: TextStyle(
-              color: const Color(0xFF646464),
+              color: AppColors.mutedFor(context),
               fontSize: data.sp(12).clamp(11.0, 12.0),
               fontWeight: FontWeight.w400,
             ),
@@ -478,7 +489,7 @@ class _FabricatorEstimatePreviewPageState
           data,
           icon: Icons.edit_outlined,
           label: 'Edit Estimate',
-          labelColor: const Color(0xFF1F1F39),
+          labelColor: AppColors.textFor(context),
           onTap: _onEditEstimate,
         ),
         SizedBox(height: data.sy(12)),
@@ -505,9 +516,9 @@ class _FabricatorEstimatePreviewPageState
       height: data.sy(46).clamp(42.0, 46.0),
       child: DecoratedBox(
         decoration: BoxDecoration(
-          color: Colors.white,
+          color: AppColors.surfaceFor(context),
           borderRadius: BorderRadius.circular(data.sr(12)),
-          border: Border.all(color: const Color(0xFFD7D7D7)),
+          border: Border.all(color: AppColors.borderFor(context)),
         ),
         child: InkWell(
           borderRadius: BorderRadius.circular(data.sr(12)),

@@ -1,4 +1,5 @@
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:app/core/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
@@ -43,6 +44,22 @@ class _LoginSignupPageFourPhoneNumberState
         ),
       ),
       builder: (context, data) {
+        final isDark = AppColors.isDark(context);
+        final cardColor = isDark
+            ? AppColors.darkSurfaceElevated.withValues(alpha: 0.96)
+            : Colors.white;
+        final shadowColor = isDark
+            ? const Color(0x33000000)
+            : const Color(0x66000000);
+        final titleColor = AppColors.textFor(context);
+        final fieldColor = isDark
+            ? AppColors.darkText
+            : const Color(0xFF303D57);
+        final secondaryColor = AppColors.mutedFor(context);
+        final borderColor = AppColors.borderFor(context);
+        final fieldSurface = isDark
+            ? AppColors.darkSurface.withValues(alpha: 0.92)
+            : const Color(0xFFF7FAF8);
         final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
         final defaultCardTop = data.sy(327);
         final adjustedCardTop = (defaultCardTop - (keyboardInset * 0.7)).clamp(
@@ -87,11 +104,11 @@ class _LoginSignupPageFourPhoneNumberState
                   data.sy(10),
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: cardColor,
                   borderRadius: BorderRadius.circular(data.sr(12)),
-                  boxShadow: const [
+                  boxShadow: [
                     BoxShadow(
-                      color: Color(0x66000000),
+                      color: shadowColor,
                       blurRadius: 35,
                       offset: Offset(0, -10),
                     ),
@@ -104,7 +121,7 @@ class _LoginSignupPageFourPhoneNumberState
                     Text(
                       'Hey $fullName 👋',
                       style: TextStyle(
-                        color: const Color(0xFF9EA1AB),
+                        color: secondaryColor,
                         fontWeight: FontWeight.w400,
                         fontSize: data.sp(13).clamp(10.0, 13.0),
                       ),
@@ -113,7 +130,7 @@ class _LoginSignupPageFourPhoneNumberState
                     Text(
                       'Verification to access',
                       style: TextStyle(
-                        color: const Color(0xFF4A4A4A),
+                        color: titleColor,
                         fontWeight: FontWeight.w600,
                         fontSize: data.sp(22).clamp(16.0, 22.0),
                         height: 1.12,
@@ -123,17 +140,18 @@ class _LoginSignupPageFourPhoneNumberState
                     Text(
                       'Phone number',
                       style: TextStyle(
-                        color: const Color(0xFF303D57),
+                        color: titleColor,
                         fontWeight: FontWeight.w600,
                         fontSize: data.sp(16).clamp(12.0, 16.0),
                       ),
                     ),
                     SizedBox(height: data.sy(8)),
                     Container(
-                      height: data.sy(42).clamp(38.0, 42.0),
+                      height: data.sy(46).clamp(42.0, 48.0),
                       decoration: BoxDecoration(
-                        border: Border.all(color: const Color(0xFFCDD2DB)),
-                        borderRadius: BorderRadius.circular(data.sr(8)),
+                        color: fieldSurface,
+                        border: Border.all(color: borderColor),
+                        borderRadius: BorderRadius.circular(data.sr(12)),
                       ),
                       child: Row(
                         children: [
@@ -142,7 +160,7 @@ class _LoginSignupPageFourPhoneNumberState
                             child: Text(
                               '+92',
                               style: TextStyle(
-                                color: const Color(0xFF303D57),
+                                color: fieldColor,
                                 fontWeight: FontWeight.w500,
                                 fontSize: data.sp(15).clamp(11.0, 15.0),
                               ),
@@ -150,13 +168,13 @@ class _LoginSignupPageFourPhoneNumberState
                           ),
                           Icon(
                             Icons.keyboard_arrow_down,
-                            color: const Color(0xFF8C93A1),
+                            color: secondaryColor,
                             size: data.sr(18).clamp(14.0, 18.0),
                           ),
                           Container(
                             width: 1,
                             height: data.sy(20),
-                            color: const Color(0xFFE4E7EC),
+                            color: borderColor,
                             margin: EdgeInsets.symmetric(
                               horizontal: data.sx(8),
                             ),
@@ -170,18 +188,20 @@ class _LoginSignupPageFourPhoneNumberState
                                 FilteringTextInputFormatter.digitsOnly,
                                 _phoneFormatter,
                               ],
+                              cursorColor: AppColors.primaryGrStart,
                               style: TextStyle(
-                                color: const Color(0xFF303D57),
-                                fontWeight: FontWeight.w400,
+                                color: fieldColor,
+                                fontWeight: FontWeight.w500,
                                 fontSize: data.sp(15).clamp(11.0, 15.0),
                                 height: 1.0,
                               ),
                               decoration: InputDecoration(
                                 isDense: true,
                                 isCollapsed: true,
+                                filled: false,
                                 hintText: '000-0000-000',
                                 hintStyle: TextStyle(
-                                  color: const Color(0xFFC1C6D1),
+                                  color: secondaryColor,
                                   fontWeight: FontWeight.w400,
                                   fontSize: data.sp(15).clamp(11.0, 15.0),
                                   height: 1.0,
@@ -213,7 +233,7 @@ class _LoginSignupPageFourPhoneNumberState
                               });
                             },
                             activeColor: const Color(0xFF4C8F70),
-                            side: const BorderSide(color: Color(0xFFD1D6DF)),
+                            side: BorderSide(color: borderColor),
                             shape: RoundedRectangleBorder(
                               borderRadius: BorderRadius.circular(4),
                             ),
@@ -225,7 +245,7 @@ class _LoginSignupPageFourPhoneNumberState
                         Text(
                           'Agree with Privacy Policy',
                           style: TextStyle(
-                            color: const Color(0xFFA9AFBB),
+                            color: secondaryColor,
                             fontWeight: FontWeight.w400,
                             fontSize: data.sp(12).clamp(10.0, 12.0),
                           ),
@@ -274,7 +294,7 @@ class _LoginSignupPageFourPhoneNumberState
                       child: Text.rich(
                         TextSpan(
                           style: TextStyle(
-                            color: const Color(0xFFA0A5AE),
+                            color: secondaryColor,
                             fontWeight: FontWeight.w400,
                             fontSize: data.sp(11).clamp(9.0, 11.0),
                           ),

@@ -48,11 +48,12 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
 
   @override
   Widget build(BuildContext context) {
+    final isDark = AppColors.isDark(context);
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
+      backgroundColor: AppColors.pageBackground(context),
+      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         return StreamBuilder<List<FabricatorProjectCardData>>(
           stream: FabricatorBidProjectsRepository.instance.watchMyBidProjectCards(),
@@ -69,8 +70,9 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                   submittedFromBid,
                   firestoreBids,
                 ).where((p) => _matchesFilter(p, _filter)).toList();
+                final hasProjects = projects.isNotEmpty;
                 return FabricatorStackedRouteWithBottomChrome(
-                  backdrop: const Color(0xFFF0F5F3),
+                  backdrop: AppColors.pageBackground(context),
                   main: Padding(
                     padding: EdgeInsets.fromLTRB(
                       data.sx(16),
@@ -79,12 +81,13 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                       0,
                     ),
                     child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         _buildTopBar(context, data),
                         SizedBox(height: data.sy(18)),
                         Container(
                         decoration: BoxDecoration(
-                          color: const Color(0xFFE8E8E8),
+                          color: AppColors.softSurfaceFor(context),
                           borderRadius: BorderRadius.circular(data.sr(14)),
                         ),
                         padding: EdgeInsets.all(data.sr(3)),
@@ -120,7 +123,7 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                                                 _FabricatorProjectFilter
                                                     .accepted
                                             ? Colors.white
-                                            : const Color(0xFF0A0A0A),
+                                            : AppColors.textFor(context),
                                         fontSize: data.sp(14).clamp(12.0, 14.0),
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -158,7 +161,7 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                                             _filter ==
                                                 _FabricatorProjectFilter.pending
                                             ? Colors.white
-                                            : const Color(0xFF0A0A0A),
+                                            : AppColors.textFor(context),
                                         fontSize: data.sp(14).clamp(12.0, 14.0),
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -197,7 +200,7 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                                                 _FabricatorProjectFilter
                                                     .rejected
                                             ? Colors.white
-                                            : const Color(0xFF0A0A0A),
+                                            : AppColors.textFor(context),
                                         fontSize: data.sp(14).clamp(12.0, 14.0),
                                         fontWeight: FontWeight.w500,
                                       ),
@@ -209,9 +212,10 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                           ],
                         ),
                       ),
-                      SizedBox(height: data.sy(12)),
+                      SizedBox(height: data.sy(14)),
                         Expanded(
-                          child: ListView.separated(
+                          child: hasProjects
+                              ? ListView.separated(
                             physics: const ClampingScrollPhysics(),
                             padding: FabricatorStackedNavLayout.scrollBottomOnly(
                               context,
@@ -254,7 +258,11 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
                                     : null,
                               );
                             },
-                          ),
+                          )
+                              : _ProjectsEmptyState(
+                                  data: data,
+                                  filter: _filter,
+                                ),
                         ),
                       ],
                     ),
@@ -277,13 +285,12 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
       data: data,
       title: 'My Projects',
       onBack: () {
-        if (Navigator.of(context).canPop()) {
-          Navigator.of(context).pop();
-          return;
-        }
         Navigator.of(
           context,
-        ).pushReplacementNamed(AppRouter.fabricatorInterface);
+        ).pushNamedAndRemoveUntil(
+          AppRouter.fabricatorInterface,
+          (route) => false,
+        );
       },
     );
   }
@@ -322,5 +329,90 @@ extension on _FabricatorProjectFilter {
       case _FabricatorProjectFilter.rejected:
         return 'Rejected';
     }
+  }
+}
+
+class _ProjectsEmptyState extends StatelessWidget {
+  const _ProjectsEmptyState({
+    required this.data,
+    required this.filter,
+  });
+
+  final ResponsivePageData data;
+  final _FabricatorProjectFilter filter;
+
+  @override
+  Widget build(BuildContext context) {
+    final title = switch (filter) {
+      _FabricatorProjectFilter.accepted => 'No active projects yet',
+      _FabricatorProjectFilter.pending => 'No pending projects yet',
+      _FabricatorProjectFilter.rejected => 'No closed projects yet',
+    };
+    final body = switch (filter) {
+      _FabricatorProjectFilter.accepted =>
+        'Accepted jobs and ongoing customer work will appear here once your bids are approved.',
+      _FabricatorProjectFilter.pending =>
+        'Projects under customer review will appear here with the same premium card layout as your live bids.',
+      _FabricatorProjectFilter.rejected =>
+        'Closed or rejected work records will appear here for easy tracking.',
+    };
+    return Center(
+      child: Container(
+        width: double.infinity,
+        padding: EdgeInsets.all(data.sr(22)),
+        decoration: BoxDecoration(
+          color: AppColors.surfaceFor(context),
+          borderRadius: BorderRadius.circular(data.sr(18)),
+          border: Border.all(color: AppColors.borderFor(context), width: 0.8),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.isDark(context)
+                  ? const Color(0x14000000)
+                  : const Color(0x0A0F172A),
+              blurRadius: 16,
+              offset: const Offset(0, 8),
+            ),
+          ],
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: data.sr(54),
+              height: data.sr(54),
+              decoration: BoxDecoration(
+                gradient: AppColors.primaryGrGradient,
+                borderRadius: BorderRadius.circular(data.sr(16)),
+              ),
+              child: Icon(
+                Icons.inventory_2_outlined,
+                color: Colors.white,
+                size: data.sr(28),
+              ),
+            ),
+            SizedBox(height: data.sy(14)),
+            Text(
+              title,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.textFor(context),
+                fontSize: data.sp(18).clamp(16.0, 18.0),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+            SizedBox(height: data.sy(8)),
+            Text(
+              body,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: AppColors.mutedFor(context),
+                fontSize: data.sp(13).clamp(12.0, 13.0),
+                fontWeight: FontWeight.w400,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 }
