@@ -169,6 +169,7 @@ class _NeedEstimateCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final isTablet = data.width >= 700;
     final iconSide = data.sr(48).clamp(42.0, 48.0);
     final iconPx = (iconSide * MediaQuery.devicePixelRatioOf(context))
         .round()
@@ -178,14 +179,16 @@ class _NeedEstimateCard extends StatelessWidget {
         : (selected ? item.pngAssetTintedWhite : item.pngAssetTintedBlack);
     return Align(
       child: SizedBox(
-        width: data.sx(269).clamp(240.0, 269.0),
+        width: (isTablet ? data.width * 0.3 : data.sx(269)).clamp(220.0, 300.0),
         child: InkWell(
           onTap: onTap,
           borderRadius: BorderRadius.circular(data.sr(8)),
           child: Container(
             padding: EdgeInsets.symmetric(
-              horizontal: data.sx(16),
-              vertical: data.sy(16),
+              horizontal: isTablet
+                  ? (data.width * 0.018).clamp(14.0, 20.0)
+                  : homeOwnerTabletInset(data),
+              vertical: isTablet ? data.sy(12).clamp(10.0, 14.0) : data.sy(16),
             ),
             decoration: BoxDecoration(
               color: selected ? null : Colors.white,
@@ -255,7 +258,9 @@ class _NeedEstimateCard extends StatelessWidget {
                   textAlign: TextAlign.center,
                   style: TextStyle(
                     fontWeight: FontWeight.w500,
-                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                    fontSize: isTablet
+                        ? data.sp(13).clamp(12.0, 13.0)
+                        : data.sp(14).clamp(12.0, 14.0),
                     color: selected
                         ? const Color(0xFFE6E6E6)
                         : const Color(0xFF161A1D),

@@ -167,6 +167,11 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: true,
       builder: (context, data) {
+        final contentWidth = (data.width * 0.92).clamp(320.0, 860.0);
+        final horizontalInset = ((data.width - contentWidth) / 2).clamp(
+          16.0,
+          72.0,
+        );
         if (uid.isEmpty) {
           return Column(
             children: [
@@ -196,9 +201,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
             Expanded(
               child: ListView.builder(
                 padding: EdgeInsets.fromLTRB(
-                  data.sx(20),
+                  horizontalInset,
                   data.sy(16),
-                  data.sx(20),
+                  horizontalInset,
                   data.sy(12),
                 ),
                 itemCount: _messages.length,

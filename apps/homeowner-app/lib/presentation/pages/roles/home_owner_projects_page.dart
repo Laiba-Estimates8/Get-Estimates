@@ -48,6 +48,11 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
+        final contentWidth = (data.width * 0.92).clamp(320.0, 860.0);
+        final horizontalInset = ((data.width - contentWidth) / 2).clamp(
+          16.0,
+          72.0,
+        );
         // [HomeOwnerFullBleedRouteBody] keeps the bottom inset the same mint as
         // the home tab (avoids a grey band under the shell [HomeOwnerBottomNav]).
         return HomeOwnerFullBleedRouteBody(
@@ -59,9 +64,9 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
               Positioned.fill(
                 child: Padding(
               padding: EdgeInsets.fromLTRB(
-                data.sx(16),
+                horizontalInset,
                 data.sy(59),
-                data.sx(16),
+                horizontalInset,
                     0,
               ),
               child: Column(

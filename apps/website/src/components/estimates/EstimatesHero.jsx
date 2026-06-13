@@ -1,13 +1,5 @@
 const HERO_VIDEO = "/hero-video.mp4";
 
-const TRUST_LOGOS = [
-  { icon: "🏠", name: "Home Design" },
-  { icon: "✨", name: "Premium Quality" },
-  { icon: "📐", name: "Custom Fit" },
-  { icon: "🚚", name: "White Glove" },
-  { icon: "💎", name: "Luxury Finishes" },
-];
-
 export function EstimatesHero() {
   return (
     <section className="est-hero" id="hero" aria-label="Hero">
@@ -52,28 +44,6 @@ export function EstimatesHero() {
               Get it on Google Play
             </a>
           </div>
-
-          {/* Trust Section */}
-          <div className="est-hero__trust">
-            <p className="est-hero__trust-label">Trusted by homeowners nationwide</p>
-            <div className="est-hero__trust-logos">
-              {TRUST_LOGOS.map((item) => (
-                <div key={item.name} className="est-hero__trust-logo">
-                  <span className="est-hero__trust-logo-icon" aria-hidden="true">{item.icon}</span>
-                  {item.name}
-                </div>
-              ))}
-            </div>
-          </div>
-        </div>
-
-        {/* Right side logo */}
-        <div className="est-hero__logo">
-          <img 
-            src="/murad-furnihome-logo.png" 
-            alt="Murad Furnihome" 
-            className="est-hero__logo-img"
-          />
         </div>
       </div>
 

@@ -334,6 +334,8 @@ class _LoginSignupPageFiveOtpVerificationState
       builder: (context, data) {
         final bottomSafeInset = data.bottomOffset;
         final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+        final contentWidth = (data.width * 0.88).clamp(300.0, 520.0);
+        final horizontalInset = (data.width - contentWidth) / 2;
         final otpBoxSize = data.sr(48).clamp(40.0, 54.0);
         final buttonHeight = data.sy(44).clamp(38.0, 44.0);
         const buttonBottomGap = 10.0;
@@ -361,9 +363,9 @@ class _LoginSignupPageFiveOtpVerificationState
                       ),
                     Padding(
                       padding: EdgeInsets.fromLTRB(
-                        data.sx(16),
+                        horizontalInset,
                         data.sy(12) + contentTopInset,
-                        data.sx(16),
+                        horizontalInset,
                         0,
                       ),
                       child: Column(
@@ -601,8 +603,8 @@ class _LoginSignupPageFiveOtpVerificationState
 
                     // Confirm button — floats above keyboard; background stays fixed
                     Positioned(
-                      left: data.sx(16),
-                      right: data.sx(16),
+                      left: horizontalInset,
+                      right: horizontalInset,
                       bottom: confirmBottom,
                       child: SizedBox(
                         width: double.infinity,

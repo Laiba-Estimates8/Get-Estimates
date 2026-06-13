@@ -220,9 +220,9 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
           main: SingleChildScrollView(
             padding:
                 EdgeInsets.fromLTRB(
-                  data.sx(16),
+                  homeOwnerTabletInset(data),
                   data.sy(59),
-                  data.sx(16),
+                  homeOwnerTabletInset(data),
                   data.sy(24),
                 ) +
                 HomeOwnerStackedNavLayout.scrollBottomOnly(context, data),

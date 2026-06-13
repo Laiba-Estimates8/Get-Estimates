@@ -77,6 +77,11 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
               ),
       ),
       builder: (context, data) {
+        final contentWidth = (data.width * 0.9).clamp(320.0, 760.0);
+        final horizontalInset = ((data.width - contentWidth) / 2).clamp(
+          16.0,
+          72.0,
+        );
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -102,9 +107,9 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
             Positioned.fill(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
-                  data.sx(16),
+                  horizontalInset,
                   data.sy(59),
-                  data.sx(16),
+                  horizontalInset,
                   data.homeOwnerShellNavOverlayHeight(context),
                 ),
                 child: Column(

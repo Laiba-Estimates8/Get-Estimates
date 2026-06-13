@@ -164,6 +164,11 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
+        final contentWidth = (data.width * 0.92).clamp(320.0, 860.0);
+        final horizontalInset = ((data.width - contentWidth) / 2).clamp(
+          16.0,
+          72.0,
+        );
         // Match [HomeOwnerStackedRouteWithBottomChrome]: [ColoredBox] behind
         // the whole stack + [Material] on nav, like [HomeOwnerMainShell].
         return HomeOwnerFullBleedRouteBody(
@@ -190,9 +195,9 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                         syncedUser == null) {
                       return Padding(
                         padding: EdgeInsets.fromLTRB(
-                          data.sx(16),
+                          horizontalInset,
                           data.sy(59),
-                          data.sx(16),
+                          horizontalInset,
                           0,
                         ),
                         child: Column(
@@ -222,9 +227,9 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                       }
                       return Padding(
                         padding: EdgeInsets.fromLTRB(
-                          data.sx(16),
+                          horizontalInset,
                           data.sy(59),
-                          data.sx(16),
+                          horizontalInset,
                           0,
                         ),
                         child: Column(
@@ -342,9 +347,9 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
 
                         return Padding(
               padding: EdgeInsets.fromLTRB(
-                data.sx(16),
+                homeOwnerTabletInset(data),
                 data.sy(59),
-                data.sx(16),
+                homeOwnerTabletInset(data),
                             0,
               ),
               child: Column(

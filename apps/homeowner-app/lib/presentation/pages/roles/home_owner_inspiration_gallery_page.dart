@@ -7,7 +7,6 @@ import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
-import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
@@ -1799,7 +1798,7 @@ class _HomeOwnerInspirationGalleryPageState
                       SizedBox(height: data.sy(59)),
                       Padding(
                         padding: EdgeInsets.symmetric(
-                          horizontal: data.sx(16),
+                          horizontal: homeOwnerTabletInset(data),
                         ),
                         child: _buildHeader(context, data),
                       ),
@@ -1898,7 +1897,7 @@ class _HomeOwnerInspirationGalleryPageState
                                   ),
                                   child: Container(
                                     padding: EdgeInsets.symmetric(
-                                      horizontal: data.sx(16),
+                                      horizontal: homeOwnerTabletInset(data),
                                     ),
                                     decoration: BoxDecoration(
                                       gradient: selected
@@ -2025,34 +2024,52 @@ class _HomeOwnerInspirationGalleryPageState
                                   ),
                                 ),
                               )
-                            : MasonryGridView.builder(
-                                physics: const ClampingScrollPhysics(),
-                                padding: scrollNavPad.add(
-                                  EdgeInsets.only(
-                                    bottom: data.sy(8),
-                                    left: data.sx(8),
-                                    right: data.sx(8),
-                                  ),
-                                ),
-                                gridDelegate:
-                                    const SliverSimpleGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                ),
-                                mainAxisSpacing: data.sy(12),
-                                crossAxisSpacing: data.sx(12),
-                                itemCount: filteredItems.length,
-                                itemBuilder: (context, index) {
-                                  final item = filteredItems[index];
-                                  return RepaintBoundary(
-                                    child: _GalleryCard(
-                                      data: data,
-                                      item: item,
-                                      isLiked: DesignWishlist.instance.isSaved(
-                                        item.id,
+                            : LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final gridColumns = constraints.maxWidth >= 1180
+                                      ? 4
+                                      : constraints.maxWidth >= 760
+                                      ? 3
+                                      : 2;
+                                  final horizontalGridPadding = data.sx(8);
+                                  final crossAxisSpacing = data.sx(12);
+                                  final tileWidth =
+                                      (constraints.maxWidth -
+                                              (horizontalGridPadding * 2) -
+                                              (crossAxisSpacing *
+                                                  (gridColumns - 1))) /
+                                          gridColumns;
+                                  return MasonryGridView.builder(
+                                    physics: const ClampingScrollPhysics(),
+                                    padding: scrollNavPad.add(
+                                      EdgeInsets.only(
+                                        bottom: data.sy(8),
+                                        left: horizontalGridPadding,
+                                        right: horizontalGridPadding,
                                       ),
-                                      onTap: () => _onTapGalleryItem(item),
-                                      onToggleLike: () => _onToggleLike(item),
                                     ),
+                                    gridDelegate:
+                                        SliverSimpleGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: gridColumns,
+                                    ),
+                                    mainAxisSpacing: data.sy(12),
+                                    crossAxisSpacing: crossAxisSpacing,
+                                    itemCount: filteredItems.length,
+                                    itemBuilder: (context, index) {
+                                      final item = filteredItems[index];
+                                      return RepaintBoundary(
+                                        child: _GalleryCard(
+                                          data: data,
+                                          item: item,
+                                          tileWidth: tileWidth,
+                                          isLiked: DesignWishlist.instance.isSaved(
+                                            item.id,
+                                          ),
+                                          onTap: () => _onTapGalleryItem(item),
+                                          onToggleLike: () => _onToggleLike(item),
+                                        ),
+                                      );
+                                    },
                                   );
                                 },
                               ),
@@ -2222,6 +2239,7 @@ class _GalleryCard extends StatelessWidget {
   const _GalleryCard({
     required this.data,
     required this.item,
+    required this.tileWidth,
     required this.isLiked,
     required this.onTap,
     required this.onToggleLike,
@@ -2229,6 +2247,7 @@ class _GalleryCard extends StatelessWidget {
 
   final ResponsivePageData data;
   final _GalleryItemData item;
+  final double tileWidth;
   final bool isLiked;
   final VoidCallback onTap;
   final VoidCallback onToggleLike;
@@ -2236,10 +2255,14 @@ class _GalleryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    // Cap decode size to the fixed masonry tile dimensions.
-    final screenW = MediaQuery.sizeOf(context).width;
-    final totalHorizontalPadding = data.sx(8) * 2 + data.sx(12);
-    final tileWidth = ((screenW - totalHorizontalPadding) / 2).ceil();
+    final primaryGalleryUri = item.galleryImageUrls
+        .map((uri) => uri.trim())
+        .firstWhere((uri) => uri.isNotEmpty, orElse: () => '');
+    final preferredImageUri = primaryGalleryUri.isNotEmpty
+        ? primaryGalleryUri
+        : (item.fallbackImageUrl ?? '').trim().isNotEmpty
+        ? item.fallbackImageUrl
+        : item.imageUrl;
     final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context)).round();
     final memCacheHeight = (memPx / _kGalleryCardAspectRatio).round();
 
@@ -2257,12 +2280,11 @@ class _GalleryCard extends StatelessWidget {
           child: Stack(
             fit: StackFit.expand,
             children: [
-              if ((item.imageUrl ?? '').trim().isNotEmpty)
+              if ((preferredImageUri ?? '').trim().isNotEmpty)
                 Positioned.fill(
                   child: LayoutBuilder(
                     builder: (context, constraints) => FirestoreImage(
-                      uri: item.imageUrl,
-                      fallbackUri: item.fallbackImageUrl,
+                      uri: preferredImageUri,
                       fit: BoxFit.cover,
                       width: constraints.maxWidth,
                       height: constraints.maxHeight,

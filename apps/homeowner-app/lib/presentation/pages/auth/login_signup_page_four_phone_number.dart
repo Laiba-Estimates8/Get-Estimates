@@ -209,6 +209,10 @@ class _LoginSignupPageFourPhoneNumberState
       ),
       builder: (context, data) {
         final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
+        final logoWidth = (data.width * 0.92).clamp(320.0, 700.0);
+        final logoLeft = (data.width - logoWidth) / 2;
+        final cardWidth = (data.width * 0.88).clamp(320.0, 560.0);
+        final cardLeft = (data.width - cardWidth) / 2;
         final defaultCardTop = data.sy(327);
         final adjustedCardTop = (defaultCardTop - (keyboardInset * 0.7)).clamp(
           data.sy(120),
@@ -233,9 +237,9 @@ class _LoginSignupPageFourPhoneNumberState
               ),
               Positioned(
                 top: data.sy(64),
-                left: data.sx(-10),
+                left: logoLeft,
                 child: SizedBox(
-                  width: data.sx(394),
+                  width: logoWidth,
                   height: data.sy(263),
                   child: Image.asset(
                     'assets/images/young_logo_bg.png',
@@ -253,9 +257,9 @@ class _LoginSignupPageFourPhoneNumberState
                 duration: const Duration(milliseconds: 220),
                 curve: Curves.easeOutCubic,
                 top: adjustedCardTop,
-                left: data.sx(16),
+                left: cardLeft,
                 child: Container(
-                  width: data.sx(343),
+                  width: cardWidth,
                   padding: EdgeInsets.fromLTRB(
                     data.sx(16),
                     data.sy(16),

@@ -289,108 +289,121 @@ class HomeOwnerAbstractMintOptionCard extends StatelessWidget {
     final unselectedLabelColor = dark
         ? AppColors.darkText
         : const Color(0xFF3D342B);
-    return AspectRatio(
-      aspectRatio: designWidth / designHeight,
-      child: Material(
-        color: Colors.transparent,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(radius),
-          side: BorderSide(
-            color: selected
-                ? Colors.white
-                : HomeOwnerMintSheetColors.innerCardBorderOf(context),
-            width: selected ? 2 : 1,
-          ),
-        ),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(radius),
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              Positioned.fill(
-                child: HomeOwnerAbstractAnimatedTileBackground(
-                  animation: backgroundAnimation,
-                  phase: tileIndex * 2 * math.pi / 3,
-                ),
+    final isTablet = data.width >= 700;
+    final cardWidth = isTablet
+        ? (data.width * 0.58).clamp(320.0, 560.0)
+        : double.infinity;
+    final effectiveIconScale = isTablet ? iconScale * 0.9 : iconScale;
+    return Align(
+      alignment: Alignment.center,
+      child: SizedBox(
+        width: cardWidth,
+        child: AspectRatio(
+          aspectRatio: designWidth / designHeight,
+          child: Material(
+            color: Colors.transparent,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(radius),
+              side: BorderSide(
+                color: selected
+                    ? Colors.white
+                    : HomeOwnerMintSheetColors.innerCardBorderOf(context),
+                width: selected ? 2 : 1,
               ),
-              if (selected)
-                Positioned.fill(
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: AppColors.primaryGrGradient,
+            ),
+            clipBehavior: Clip.antiAlias,
+            child: InkWell(
+              onTap: onTap,
+              borderRadius: BorderRadius.circular(radius),
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  Positioned.fill(
+                    child: HomeOwnerAbstractAnimatedTileBackground(
+                      animation: backgroundAnimation,
+                      phase: tileIndex * 2 * math.pi / 3,
                     ),
                   ),
-                ),
-              Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: data.sx(14),
-                  vertical: data.sy(8),
-                ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Expanded(
-                      child: Center(
-                        child: LayoutBuilder(
-                          builder: (context, c) {
-                            // Favor large artwork: more of the tile height, higher ceiling.
-                            final maxSide =
-                                data.sr(220).clamp(175.0, 248.0);
-                            final side = (c.maxHeight * 0.94)
-                                .clamp(88.0, maxSide);
-                            final built = iconBuilder(
-                              context,
-                              side: side,
-                              selected: selected,
-                              maxSide: maxSide,
-                            );
-                            return Transform.translate(
-                              offset: iconOffset,
-                              child: Transform.scale(
-                                scale: iconScale,
-                                alignment: Alignment.center,
-                                child: SizedBox(
-                                  width: side,
-                                  height: side,
-                                  child: built,
-                                ),
-                              ),
-                            );
-                          },
+                  if (selected)
+                    Positioned.fill(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: AppColors.primaryGrGradient,
                         ),
                       ),
                     ),
-                    Text(
-                      label,
-                      textAlign: TextAlign.center,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.w500,
-                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                        color: selected
-                            ? const Color(0xFFE6E6E6)
-                            : unselectedLabelColor,
-                        shadows: selected
-                            ? null
-                            : [
-                                Shadow(
-                                  color: (dark
-                                          ? Colors.black
-                                          : const Color(0x1A000000))
-                                      .withValues(alpha: dark ? 0.28 : 0.10),
-                                  blurRadius: 2,
-                                  offset: Offset(0, 0.5),
-                                ),
-                              ],
-                      ),
+                  Padding(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: isTablet ? data.sx(12) : data.sx(14),
+                      vertical: isTablet ? data.sy(6) : data.sy(8),
                     ),
-                  ],
-                ),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Expanded(
+                          child: Center(
+                            child: LayoutBuilder(
+                              builder: (context, c) {
+                                final maxSide = isTablet
+                                    ? data.sr(180).clamp(132.0, 190.0)
+                                    : data.sr(220).clamp(175.0, 248.0);
+                                final side = (c.maxHeight * (isTablet ? 0.84 : 0.94))
+                                    .clamp(isTablet ? 72.0 : 88.0, maxSide);
+                                final built = iconBuilder(
+                                  context,
+                                  side: side,
+                                  selected: selected,
+                                  maxSide: maxSide,
+                                );
+                                return Transform.translate(
+                                  offset: iconOffset,
+                                  child: Transform.scale(
+                                    scale: effectiveIconScale,
+                                    alignment: Alignment.center,
+                                    child: SizedBox(
+                                      width: side,
+                                      height: side,
+                                      child: built,
+                                    ),
+                                  ),
+                                );
+                              },
+                            ),
+                          ),
+                        ),
+                        Text(
+                          label,
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontWeight: FontWeight.w500,
+                            fontSize: isTablet
+                                ? data.sp(13).clamp(12.0, 13.0)
+                                : data.sp(14).clamp(12.0, 14.0),
+                            color: selected
+                                ? const Color(0xFFE6E6E6)
+                                : unselectedLabelColor,
+                            shadows: selected
+                                ? null
+                                : [
+                                    Shadow(
+                                      color: (dark
+                                              ? Colors.black
+                                              : const Color(0x1A000000))
+                                          .withValues(alpha: dark ? 0.28 : 0.10),
+                                      blurRadius: 2,
+                                      offset: Offset(0, 0.5),
+                                    ),
+                                  ],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
               ),
-            ],
+            ),
           ),
         ),
       ),

@@ -200,9 +200,9 @@ class _HomeOwnerMainGateEstimatePageState
           children: [
             SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
-                data.sx(16),
+                homeOwnerTabletInset(data),
                 data.sy(59),
-                data.sx(16),
+                homeOwnerTabletInset(data),
                 data.homeOwnerShellNavOverlayHeight(context),
               ),
               child: Column(

@@ -140,6 +140,10 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
         final canLogin = _hasAcceptedTerms && !_isLoading;
         final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
         final navBarHeight = MediaQuery.viewPaddingOf(context).bottom;
+        final headerWidth = (data.width * 0.8).clamp(280.0, 460.0);
+        final headerLeft = (data.width - headerWidth) / 2;
+        final cardWidth = (data.width * 0.9).clamp(320.0, 560.0);
+        final cardLeft = (data.width - cardWidth) / 2;
         // Move content up by the full keyboard height so the sign-in card stays visible.
         final keyboardShift = keyboardInset;
         final topBlockTop = (data.sy(89) - (keyboardShift * 0.55)).clamp(
@@ -237,9 +241,9 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                 duration: const Duration(milliseconds: 180),
                 curve: Curves.easeOutCubic,
                 top: topBlockTop,
-                left: data.sx(32),
+                left: headerLeft,
                 child: SizedBox(
-                  width: data.sx(311),
+                  width: headerWidth,
                   child: Column(
                     children: [
                       SizedBox(
@@ -294,9 +298,9 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                 duration: const Duration(milliseconds: 180),
                 curve: Curves.easeOutCubic,
                 top: cardTop,
-                left: data.sx(10),
+                left: cardLeft,
                 child: Container(
-                  width: data.sx(353),
+                  width: cardWidth,
                   height: cardHeight,
                   padding: EdgeInsets.fromLTRB(
                     data.sx(21),
@@ -729,7 +733,7 @@ class _SignInInputField extends StatelessWidget {
         ? AppColors.darkBorder
         : const Color(0xFFD7D7D7);
     return SizedBox(
-      width: data.sx(311),
+      width: double.infinity,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.start,

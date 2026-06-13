@@ -1,6 +1,8 @@
 import { useState, useEffect } from "react";
 import { EstimatesLandingChrome } from "./estimates/EstimatesLandingChrome";
 import { BlogPage } from "./blog/BlogPage";
+import { InspirationGalleryPage } from "./inspiration/InspirationGalleryPage";
+import { InspirationProductDetailsPage } from "./inspiration/InspirationProductDetailsPage";
 import { PrivacyPolicy } from "./legal/PrivacyPolicy";
 import { TermsConditions } from "./legal/TermsConditions";
 
@@ -90,6 +92,12 @@ export function AppRouter() {
 
     case '/blog':
       return <BlogPage />;
+
+    case '/inspiration-gallery':
+      return <InspirationGalleryPage />;
+
+    case '/inspiration-gallery/details':
+      return <InspirationProductDetailsPage />;
     
     default:
       return <EstimatesLandingChrome />;

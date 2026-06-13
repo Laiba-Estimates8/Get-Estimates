@@ -2058,9 +2058,9 @@ class _PlaceOrderBar extends StatelessWidget {
     final safeBottom = _checkoutSafeBottom(data);
     return Container(
       padding: EdgeInsets.fromLTRB(
-        data.sx(16),
+        homeOwnerTabletInset(data),
         data.sy(12),
-        data.sx(16),
+        homeOwnerTabletInset(data),
         data.sy(12) + safeBottom,
       ),
       decoration: const BoxDecoration(

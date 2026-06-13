@@ -263,9 +263,9 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                 children: [
                   Padding(
                     padding: EdgeInsets.fromLTRB(
-                      data.sx(16),
+                      homeOwnerTabletInset(data),
                       data.sy(59) + 3,
-                      data.sx(16),
+                      homeOwnerTabletInset(data),
                       0,
                     ),
                     child: HomeOwnerMintMessagesHeaderRow(
@@ -296,9 +296,9 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
                       child: ListView.separated(
                         physics: const ClampingScrollPhysics(),
                         padding: EdgeInsets.fromLTRB(
-                          data.sx(16),
+                          homeOwnerTabletInset(data),
                           data.sy(16),
-                          data.sx(16),
+                          homeOwnerTabletInset(data),
                           data.homeOwnerShellNavOverlayHeight(context),
                         ),
                         itemCount: children.length,

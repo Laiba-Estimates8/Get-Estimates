@@ -150,9 +150,9 @@ class _HomeOwnerAluminumPanelsPageState
                 children: [
                   Padding(
                     padding: EdgeInsets.fromLTRB(
-                      data.sx(16),
+                      homeOwnerTabletInset(data),
                       topBarTop,
-                      data.sx(16),
+                      homeOwnerTabletInset(data),
                       0,
                     ),
                     child: _buildTopBar(data),

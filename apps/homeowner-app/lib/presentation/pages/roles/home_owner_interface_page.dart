@@ -186,8 +186,12 @@ class HomeOwnerInterfacePage extends StatelessWidget {
         resizeToAvoidBottomInset: false,
         builder: (context, data) {
           final isTablet = data.width >= 700;
+          final contentMaxWidth = (data.width * (isTablet ? 0.9 : 1.0)).clamp(
+            320.0,
+            920.0,
+          );
           final contentHorizontalPadding = isTablet
-              ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
+              ? ((data.width - contentMaxWidth) / 2).clamp(24.0, 72.0).toDouble()
               : data.sx(32).clamp(20.0, 32.0).toDouble();
           final expandedHeight = data.sy(286).clamp(252.0, 298.0);
           // Shorter collapsed hero so scrolling can bring the white tray closer to hero copy.
@@ -2169,6 +2173,14 @@ class _HomeInspirationCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final primaryGalleryUri = item.galleryImageUrls
+        .map((uri) => uri.trim())
+        .firstWhere((uri) => uri.isNotEmpty, orElse: () => '');
+    final preferredImageUri = primaryGalleryUri.isNotEmpty
+        ? primaryGalleryUri
+        : item.fallbackImageUrl.trim().isNotEmpty
+        ? item.fallbackImageUrl
+        : item.imageUrl;
     return GestureDetector(
       onTap: () {
         onBeforeNavigate();
@@ -2186,7 +2198,7 @@ class _HomeInspirationCard extends StatelessWidget {
           fit: StackFit.expand,
           children: [
             FirestoreImage(
-              uri: item.imageUrl,
+              uri: preferredImageUri,
               fit: BoxFit.cover,
               fadeInDuration: Duration.zero,
               placeholder: ColoredBox(
@@ -2660,8 +2672,9 @@ class _QuickTabs extends StatelessWidget {
   Widget build(BuildContext context) {
     final tabGap = data.sx(6).clamp(4.0, 8.0);
     final rowGap = data.sy(8).clamp(6.0, 10.0);
-    final tabsData = HomeOwnerCategoryMap.mainCategories;
-    final extraRowTabs = <({HomeOwnerCategoryItem item, int index})>[
+    final tabsData = <({HomeOwnerCategoryItem item, int index})>[
+      for (var i = 0; i < HomeOwnerCategoryMap.mainCategories.length; i++)
+        (item: HomeOwnerCategoryMap.mainCategories[i], index: i),
       (item: HomeOwnerCategoryMap.homeThirdRowArchitecture, index: 6),
       (item: HomeOwnerCategoryMap.homeThirdRowFurnishing, index: 7),
       (item: HomeOwnerCategoryMap.homeThirdRowMarbleTiles, index: 8),
@@ -2670,24 +2683,32 @@ class _QuickTabs extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxW = constraints.maxWidth;
-        final cellSide = (maxW - 2 * tabGap) / 3;
+        final columns = maxW >= 1100
+            ? 5
+            : maxW >= 760
+            ? 4
+            : 3;
+        final availableWidth = maxW - ((columns - 1) * tabGap);
+        final cellWidth = (availableWidth / columns).clamp(92.0, 180.0);
+        final tileAspectRatio = maxW >= 760 ? 0.96 : 1.0;
 
         Widget chip(
-          HomeOwnerCategoryItem item, {
-          required int index,
+          ({HomeOwnerCategoryItem item, int index}) entry, {
           String keySuffix = '',
         }) {
+          final item = entry.item;
           final showIcon =
               (item.svgAsset != null && item.svgAsset!.isNotEmpty) ||
               item.pngAsset != null;
-          return Expanded(
+          return SizedBox(
+            width: cellWidth,
             child: RepaintBoundary(
               key: ValueKey<String>('quick_tab_${item.id}$keySuffix'),
               child: AspectRatio(
-                aspectRatio: 1,
+                aspectRatio: tileAspectRatio,
                 child: _TabChip(
                   data: data,
-                  cellSide: cellSide,
+                  cellSide: cellWidth,
                   categoryId: item.id,
                   label: item.label,
                   svgAsset: item.svgAsset ?? '',
@@ -2696,7 +2717,7 @@ class _QuickTabs extends StatelessWidget {
                   tabIconScale: item.tabIconScale,
                   showIcon: showIcon,
                   onTap: () async {
-                    await onChanged(index);
+                    await onChanged(entry.index);
                   },
                 ),
               ),
@@ -2704,53 +2725,13 @@ class _QuickTabs extends StatelessWidget {
           );
         }
 
-        return Column(
-          mainAxisSize: MainAxisSize.min,
+        return Wrap(
+          alignment: WrapAlignment.center,
+          spacing: tabGap,
+          runSpacing: rowGap,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                chip(tabsData[0], index: 0),
-                SizedBox(width: tabGap),
-                chip(tabsData[1], index: 1),
-                SizedBox(width: tabGap),
-                chip(tabsData[2], index: 2),
-              ],
-            ),
-            SizedBox(height: rowGap),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                chip(tabsData[3], index: 3),
-                SizedBox(width: tabGap),
-                chip(tabsData[4], index: 4),
-                SizedBox(width: tabGap),
-                chip(tabsData[5], index: 5),
-              ],
-            ),
-            SizedBox(height: rowGap),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                chip(
-                  extraRowTabs[0].item,
-                  index: extraRowTabs[0].index,
-                  keySuffix: '_extra_0',
-                ),
-                SizedBox(width: tabGap),
-                chip(
-                  extraRowTabs[1].item,
-                  index: extraRowTabs[1].index,
-                  keySuffix: '_extra_1',
-                ),
-                SizedBox(width: tabGap),
-                chip(
-                  extraRowTabs[2].item,
-                  index: extraRowTabs[2].index,
-                  keySuffix: '_extra_2',
-                ),
-              ],
-            ),
+            for (var i = 0; i < tabsData.length; i++)
+              chip(tabsData[i], keySuffix: '_$i'),
           ],
         );
       },
@@ -2893,9 +2874,6 @@ Widget _tabChipSvg({
 /// Extra scale for Ceilings artwork only (legacy sparse art); new asset uses tabIconScale instead.
 const double _kCeilingsTabIconPaintBoost = 1.0;
 
-/// Doors & Gate artwork is wide/landscape in the viewBox; stretch Y so it matches other tiles.
-const double _kDoorsGateTabIconVerticalStretch = 1.16;
-
 class _TabChip extends StatelessWidget {
   const _TabChip({
     required this.data,
@@ -2953,16 +2931,11 @@ class _TabChip extends StatelessWidget {
     final ceilingsPaintBoost = categoryId == 'ceilings'
         ? _kCeilingsTabIconPaintBoost
         : 1.0;
-    final tabIconStretchY = categoryId == 'doors_gate'
-        ? _kDoorsGateTabIconVerticalStretch
-        : categoryId == 'home_third_furnishing'
-            ? 1.12
-            : 1.0;
     final dpr = MediaQuery.of(context).devicePixelRatio;
     final iconPx = (iconInnerSize * dpr).round().clamp(64, 768);
     Widget tabIconGraphic() {
       if (!showIcon) return const SizedBox.shrink();
-      final raw = pngAsset != null
+      return pngAsset != null
           ? Image.asset(
               pngAsset!,
               fit: BoxFit.contain,
@@ -2985,12 +2958,6 @@ class _TabChip extends StatelessWidget {
               preserveSvgColors: preserveSvgColors,
               side: iconInnerSize,
             );
-      if (tabIconStretchY == 1.0) return raw;
-      return Transform(
-        alignment: Alignment.center,
-        transform: Matrix4.diagonal3Values(1.0, tabIconStretchY, 1.0),
-        child: raw,
-      );
     }
 
     final iconGraphicStack = SizedBox(
@@ -3244,16 +3211,12 @@ class _EstimatorCardState extends State<_EstimatorCard>
             );
           })
           .map((entry) {
-            // FIX: prefer thumbnailUrl (~25 KB) for carousel slides instead
-            // of the full-size imageUrl (~300 KB–2 MB) so first paint over
-            // mobile data isn't blocked on megabyte-scale downloads.
             final data = entry.value;
             final galleryUris = collectFirestoreImageUris(data);
-            final hero = InspirationRepository.heroAndFallbackForGalleryTile(
-              data,
-              galleryUris,
-            );
-            return hero.displayUri;
+            if (galleryUris.isNotEmpty) {
+              return galleryUris.first.trim();
+            }
+            return resolveFirestoreImageUri(data)?.trim() ?? '';
           })
           .where((url) => url.isNotEmpty)
           .toSet()

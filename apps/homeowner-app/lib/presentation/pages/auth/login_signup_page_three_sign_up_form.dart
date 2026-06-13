@@ -111,6 +111,10 @@ class _LoginSignupPageThreeSignUpFormState
       builder: (context, data) {
         final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
         final keyboardShift = (keyboardInset * 0.5).clamp(0.0, data.sy(180));
+        final headerWidth = (data.width * 0.78).clamp(280.0, 460.0);
+        final headerLeft = (data.width - headerWidth) / 2;
+        final formWidth = (data.width * 0.9).clamp(320.0, 560.0);
+        final formLeft = (data.width - formWidth) / 2;
         final topBlockTop = (data.sy(89) - (keyboardShift * 0.4)).clamp(
           16.0,
           110.0,
@@ -210,9 +214,9 @@ class _LoginSignupPageThreeSignUpFormState
                 duration: const Duration(milliseconds: 180),
                 curve: Curves.easeOutCubic,
                 top: topBlockTop,
-                left: data.sx(32),
+                left: headerLeft,
                 child: SizedBox(
-                  width: data.sx(311),
+                  width: headerWidth,
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     children: [
@@ -252,9 +256,9 @@ class _LoginSignupPageThreeSignUpFormState
                 duration: const Duration(milliseconds: 180),
                 curve: Curves.easeOutCubic,
                 top: formTop,
-                left: data.sx(10),
+                left: formLeft,
                 child: Container(
-                  width: data.sx(353),
+                  width: formWidth,
                   height: formHeight,
                   padding: EdgeInsets.fromLTRB(
                     data.sx(21),

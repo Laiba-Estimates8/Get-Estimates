@@ -31,7 +31,7 @@ const double _kInspProductDetailsDesignW = 375.0;
 const double _kInspProductDetailsDesignH = 812.0;
 
 /// Matches [_buildHero] carousel height (`data.sy(380).clamp(320, 390)`).
-const double _kHeroCarouselLogicalHeight = 380.0;
+const double _kHeroCarouselLogicalHeight = 430.0;
 const Duration _kFirestoreProductFetchTimeout = Duration(seconds: 30);
 
 /// Warm every slide URI (product galleries are typically under 20 images).
@@ -386,7 +386,7 @@ class _HomeOwnerInspirationProductDetailsPageState
   }
 
   double _heroCarouselLogicalHeight(ResponsivePageData data) =>
-      data.sy(_kHeroCarouselLogicalHeight).clamp(320.0, 390.0);
+      data.sy(_kHeroCarouselLogicalHeight).clamp(360.0, 500.0);
 
   /// Detail pages always prefer the original uploaded image.
   ({String displayUri, String fallbackUri}) _displayAndFallbackForProductImage({
@@ -921,6 +921,7 @@ class _HomeOwnerInspirationProductDetailsPageState
 
   Widget _buildHero(BuildContext context, ResponsivePageData data) {
     final carouselLogicalH = _heroCarouselLogicalHeight(data);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return SizedBox(
       width: double.infinity,
       height: carouselLogicalH,
@@ -958,19 +959,24 @@ class _HomeOwnerInspirationProductDetailsPageState
                       (carouselLogicalH * MediaQuery.devicePixelRatioOf(context))
                           .round();
                   final slideFallback = slide?.fallbackUri?.trim() ?? '';
-                  Widget tile = HomeOwnerSummaryImageTile(
-                    uri: _galleryImages[index],
-                    fallbackUri: slideFallback.isNotEmpty
-                        ? slideFallback
-                        : (index == 0 && w.fallbackImageUrl.isNotEmpty
-                            ? w.fallbackImageUrl
-                            : null),
-                    fit: BoxFit.cover,
-                    width: double.infinity,
-                    height: double.infinity,
-                    memCacheWidth: memPx,
-                    memCacheHeight: memPx,
-                    fallbackAsset: 'assets/images/frame_12.png',
+                  Widget tile = ColoredBox(
+                    color: isDark ? AppColors.darkSurface : const Color(0xFFF0F5F3),
+                    child: Center(
+                      child: HomeOwnerSummaryImageTile(
+                        uri: _galleryImages[index],
+                        fallbackUri: slideFallback.isNotEmpty
+                            ? slideFallback
+                            : (index == 0 && w.fallbackImageUrl.isNotEmpty
+                                ? w.fallbackImageUrl
+                                : null),
+                        fit: BoxFit.contain,
+                        width: double.infinity,
+                        height: double.infinity,
+                        memCacheWidth: memPx,
+                        memCacheHeight: memPx,
+                        fallbackAsset: 'assets/images/frame_12.png',
+                      ),
+                    ),
                   );
                   if (slide != null &&
                       _blurLayoutSlide(slide)) {
@@ -1058,8 +1064,8 @@ class _HomeOwnerInspirationProductDetailsPageState
           ),
           Positioned(
             top: data.sy(59),
-            left: data.sx(16),
-            right: data.sx(16),
+            left: homeOwnerTabletInset(data),
+            right: homeOwnerTabletInset(data),
             child: HomeOwnerBackTitleHeaderRow(
               data: data,
               title: '',
@@ -1137,9 +1143,9 @@ class _HomeOwnerInspirationProductDetailsPageState
       width: double.infinity,
       margin: EdgeInsets.only(top: data.sy(16)),
       padding: EdgeInsets.fromLTRB(
-        data.sx(16),
+        homeOwnerTabletInset(data),
         data.sy(20),
-        data.sx(16),
+        homeOwnerTabletInset(data),
         data.sy(16),
       ),
       decoration: BoxDecoration(

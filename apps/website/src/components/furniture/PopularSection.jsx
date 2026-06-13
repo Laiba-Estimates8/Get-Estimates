@@ -16,10 +16,28 @@ const CATEGORY_IMAGES = [
   { src: "/cat-misc.png", label: "Miscellaneous" },
 ];
 
+const CATEGORY_ROUTE_MAP = {
+  "Living Room Furniture": "living-room-furniture",
+  "Bedroom Furniture": "bedroom-furniture",
+  "Dining Room Furniture": "dining-room-furniture",
+  "Office Furniture": "office-furniture",
+  "Outdoor Furniture": "outdoor-furniture",
+  "Entryway Furniture": "entryway-furniture",
+  "Vintage Furniture": "vintage-furniture",
+  "Home Décor": "home-decor",
+  "Accessories": "accessories",
+  "Kids’ Furniture": "kids-furniture",
+  "Accent Furniture": "accent-furniture",
+  "Miscellaneous": "miscellaneous",
+};
+
 /** Slide in from the left viewport edge (use vw so offset is not limited by element width). */
 export function PopularSection() {
   const [outerRef, progress, slideUnit] = useScrollRevealProgress();
   const tx = -(1 - progress) * 100;
+
+  const getCategoryHref = (name) =>
+    `/inspiration-gallery?category=${CATEGORY_ROUTE_MAP[name] ?? "living-room-furniture"}`;
 
   return (
     <div ref={outerRef} className="est-cats-outer">
@@ -32,7 +50,10 @@ export function PopularSection() {
                 Popular Categories
               </h2>
             </div>
-            <a href="#popular" className="est-cats__all">
+            <a
+              href="/inspiration-gallery"
+              className="est-cats__all"
+            >
               View all collections <span aria-hidden="true">→</span>
             </a>
           </div>
@@ -41,7 +62,11 @@ export function PopularSection() {
               const image = CATEGORY_IMAGES[index % CATEGORY_IMAGES.length];
 
               return (
-                <a key={c.name} href="#popular" className="est-cat">
+                <a
+                  key={c.name}
+                  href={getCategoryHref(c.name)}
+                  className="est-cat"
+                >
                   <div className="est-cat__media" aria-hidden="true">
                     <div
                       className="est-cat__photo"
