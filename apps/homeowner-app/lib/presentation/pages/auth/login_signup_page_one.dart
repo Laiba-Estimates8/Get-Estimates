@@ -134,6 +134,8 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
       builder: (context, data) {
         final navBarHeight = MediaQuery.viewPaddingOf(context).bottom;
         final bottomSpacing = math.max(navBarHeight + 12.0, 24.0);
+        final cardWidth = (data.width * 0.88).clamp(320.0, 560.0);
+        final cardLeft = (data.width - cardWidth) / 2;
         final cardHeight = data.sy(390).clamp(280.0, 410.0);
         final minTop = data.sy(290);
         final maxTop = math.max(
@@ -190,9 +192,9 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
               ),
             Positioned(
               top: cardTop,
-              left: data.sx(16),
+              left: cardLeft,
               child: Container(
-                width: data.sx(343),
+                width: cardWidth,
                 height: cardHeight,
                 padding: EdgeInsets.fromLTRB(
                   data.sx(16),

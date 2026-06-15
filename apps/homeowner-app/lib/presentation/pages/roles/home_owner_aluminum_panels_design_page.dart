@@ -105,9 +105,9 @@ class _HomeOwnerAluminumPanelsDesignPageState
             ),
             SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
-                data.sx(16),
+                homeOwnerTabletInset(data),
                 data.sy(59),
-                data.sx(16),
+                homeOwnerTabletInset(data),
                 totalFooterHeight + data.sy(20),
               ),
               child: Column(

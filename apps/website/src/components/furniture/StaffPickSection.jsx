@@ -1,4 +1,3 @@
-import { estimatesAssets as a } from "../../figma/assets";
 import { STAFF_PICK } from "../../data/furnitureDemo";
 
 export function StaffPickSection() {
@@ -14,16 +13,18 @@ export function StaffPickSection() {
               <div className="est-furn-staff__cards">
                 {STAFF_PICK.map((s) => (
                   <article key={s.title} className="est-furn-staff-card">
-                    <div className="est-furn-staff-card__img">
+                    <div
+                      className="est-furn-staff-card__img"
+                      style={{
+                        backgroundImage: `linear-gradient(180deg, rgba(15,17,16,.06) 0%, rgba(15,17,16,.76) 100%), url(${s.image})`,
+                      }}
+                    >
                       <h3 className="est-furn-staff-card__title">{s.title}</h3>
                     </div>
                   </article>
                 ))}
               </div>
             </div>
-            <button type="button" className="est-furn-staff__chev" aria-label="Next">
-              <img src={a.staffChevron} alt="" width={40} height={40} className="est-furn-staff__chev-icon" />
-            </button>
           </div>
         </div>
       </section>

@@ -35,6 +35,8 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
           'You can get instant estimates for:\n\n'
           '• Windows\n'
           '• Main Gates\n'
+          '• Entrance Doors\n'
+          '• Room Doors\n'
           '• Railings & Grills\n'
           '• Wardrobe Aluminum Panels\n'
           '• Ceilings',
@@ -42,7 +44,7 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
     _FaqItem(
       'Why do some categories not show estimates?',
       answer:
-          'Some sections are for inspiration only. You can explore and save designs, but estimates are not available for categories like entrance doors, kitchen wardrobes, furniture, and room designs.',
+          'Some sections are for inspiration only. You can explore and save designs, but estimates are not available for categories like kitchen wardrobes, furniture, and room designs.',
     ),
     _FaqItem(
       'Are app estimates final prices?',
@@ -77,6 +79,11 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
               ),
       ),
       builder: (context, data) {
+        final contentWidth = (data.width * 0.9).clamp(320.0, 760.0);
+        final horizontalInset = ((data.width - contentWidth) / 2).clamp(
+          16.0,
+          72.0,
+        );
         return Stack(
           fit: StackFit.expand,
           children: [
@@ -102,9 +109,9 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
             Positioned.fill(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
-                  data.sx(16),
+                  horizontalInset,
                   data.sy(59),
-                  data.sx(16),
+                  horizontalInset,
                   data.homeOwnerShellNavOverlayHeight(context),
                 ),
                 child: Column(

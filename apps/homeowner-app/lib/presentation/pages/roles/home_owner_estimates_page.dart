@@ -284,6 +284,11 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
+        final contentWidth = (data.width * 0.92).clamp(320.0, 860.0);
+        final horizontalInset = ((data.width - contentWidth) / 2).clamp(
+          16.0,
+          72.0,
+        );
         final shellNavPad = data.homeOwnerShellNavOverlayHeight(context);
         final cardSurface = isDark ? AppColors.darkSurface : Colors.white;
         final elevatedSurface = isDark
@@ -353,12 +358,12 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
               child: Column(
                 children: [
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
+                    padding: EdgeInsets.symmetric(horizontal: horizontalInset),
                     child: _buildTopBar(context, data),
                   ),
                   SizedBox(height: data.sy(16)),
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
+                    padding: EdgeInsets.symmetric(horizontal: horizontalInset),
                     child: Container(
                       decoration: BoxDecoration(
                         color: elevatedSurface,
@@ -388,7 +393,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                   ),
                   SizedBox(height: data.sy(10)),
                   Padding(
-                    padding: EdgeInsets.symmetric(horizontal: data.sx(16)),
+                    padding: EdgeInsets.symmetric(horizontal: horizontalInset),
                     child: Container(
                       height: data.sy(49).clamp(46.0, 52.0),
                       decoration: BoxDecoration(
@@ -555,9 +560,9 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                   physics: const ClampingScrollPhysics(),
                                   clipBehavior: Clip.hardEdge,
                                   padding: EdgeInsets.fromLTRB(
-                                    data.sx(16),
+                                    homeOwnerTabletInset(data),
                                     data.sy(2),
-                                    data.sx(16),
+                                    homeOwnerTabletInset(data),
                                     shellNavPad + data.sy(10),
                                   ),
                                   itemCount: filtered.length,
@@ -749,9 +754,9 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                 physics: const ClampingScrollPhysics(),
                                 clipBehavior: Clip.hardEdge,
                                 padding: EdgeInsets.fromLTRB(
-                                  data.sx(16),
+                                  homeOwnerTabletInset(data),
                                   data.sy(2),
-                                  data.sx(16),
+                                  homeOwnerTabletInset(data),
                                   shellNavPad + data.sy(10),
                                 ),
                                 itemCount: filtered.length,
@@ -849,9 +854,9 @@ class _DesignsGrid extends StatelessWidget {
       physics: const ClampingScrollPhysics(),
       clipBehavior: Clip.none,
       padding: EdgeInsets.fromLTRB(
-        data.sx(16),
+        homeOwnerTabletInset(data),
         data.sy(4),
-        data.sx(16),
+        homeOwnerTabletInset(data),
         bottomInset + data.sy(10),
       ),
       child: Row(
@@ -920,9 +925,9 @@ class _AssetsGrid extends StatelessWidget {
       physics: const ClampingScrollPhysics(),
       clipBehavior: Clip.none,
       padding: EdgeInsets.fromLTRB(
-        data.sx(16),
+        homeOwnerTabletInset(data),
         data.sy(4),
-        data.sx(16),
+        homeOwnerTabletInset(data),
         bottomInset + data.sy(10),
       ),
       child: Row(

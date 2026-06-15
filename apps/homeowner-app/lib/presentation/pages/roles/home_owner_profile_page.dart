@@ -147,6 +147,11 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
           ),
         ),
         builder: (context, data) {
+          final contentWidth = (data.width * 0.9).clamp(320.0, 760.0);
+          final horizontalInset = ((data.width - contentWidth) / 2).clamp(
+            16.0,
+            72.0,
+          );
           final now = DateTime.now();
           final footerVersionLabel = AppFooterVersionLabel.line(now);
           return Stack(
@@ -172,9 +177,9 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
               ),
               SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
-                  data.sx(16),
+                  horizontalInset,
                   data.sy(59),
-                  data.sx(16),
+                  horizontalInset,
                   data.homeOwnerShellNavOverlayHeight(context),
                 ),
                 child: Column(

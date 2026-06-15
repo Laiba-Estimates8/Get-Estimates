@@ -63,6 +63,10 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
       builder: (context, data) {
         final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
         final keyboardShift = (keyboardInset * 0.35).clamp(0.0, data.sy(120));
+        final headerWidth = (data.width * 0.8).clamp(280.0, 460.0);
+        final headerLeft = (data.width - headerWidth) / 2;
+        final cardWidth = (data.width * 0.84).clamp(300.0, 520.0);
+        final cardLeft = (data.width - cardWidth) / 2;
         final topBlockTop = (data.sy(152) - (keyboardShift * 0.25)).clamp(
           84.0,
           165.0,
@@ -122,9 +126,9 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOutCubic,
               top: topBlockTop,
-              left: data.sx(32),
+              left: headerLeft,
               child: SizedBox(
-                width: data.sx(311),
+                width: headerWidth,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -163,9 +167,9 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
               duration: const Duration(milliseconds: 180),
               curve: Curves.easeOutCubic,
               top: cardTop,
-              left: data.sx(32),
+              left: cardLeft,
               child: Container(
-                width: data.sx(310),
+                width: cardWidth,
                 height: cardHeight,
                 padding: EdgeInsets.fromLTRB(
                   data.sx(20),

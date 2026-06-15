@@ -53,19 +53,36 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
       ),
       builder: (context, data) {
         final l10n = AppLocalizations.of(context);
+        final screenWidth = data.width;
+        final screenHeight = data.height;
+
+        // Background effect image - cover or fill proportional to screen size
+        final bgWidth = screenWidth * 1.73;
+        final bgHeight = screenHeight * 1.03;
+        final bgLeft = (screenWidth - bgWidth) / 2;
+        final bgTop = -screenHeight * 0.034;
+
+        // Hero Image - centered horizontally, sized proportionally
+        final heroWidth = (screenWidth * 0.76).clamp(240.0, 480.0);
+        final heroHeight = (screenHeight * 0.45).clamp(200.0, 420.0);
+        final heroLeft = (screenWidth - heroWidth) / 2;
+        final heroTop = screenHeight * 0.11;
+
+        // Content Card (Title + Description + Indicators) Width
+        final contentWidth = (screenWidth * 0.84).clamp(300.0, 600.0);
+        final contentLeft = (screenWidth - contentWidth) / 2;
+
         return Stack(
           children: [
             Positioned(
-              top: data.sy(-28),
-              left: data.sx(-190),
-              child: SizedBox(
-                width: data.sx(649),
-                height: data.sy(840),
-                child: IgnorePointer(
-                  child: Image.asset(
-                    'assets/images/onboarding_page_2_bg_effect.png',
-                    fit: BoxFit.fill,
-                  ),
+              top: bgTop,
+              left: bgLeft,
+              width: bgWidth,
+              height: bgHeight,
+              child: IgnorePointer(
+                child: Image.asset(
+                  'assets/images/onboarding_page_2_bg_effect.png',
+                  fit: BoxFit.fill,
                 ),
               ),
             ),
@@ -78,37 +95,35 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                 ),
               ),
             Positioned(
-              top: data.sy(86),
-              left: data.sx(45),
-              child: SizedBox(
-                width: data.sx(285),
-                height: data.sy(370),
-                child: Image.asset(
-                  'assets/images/onboarding_page_2_hero.png',
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) {
-                    return Container(
-                      decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(data.sr(16)),
-                        color: Colors.white.withValues(alpha: 0.15),
-                      ),
-                      alignment: Alignment.center,
-                      child: Icon(
-                        Icons.person_outline_rounded,
-                        size: data.sr(120).clamp(72.0, 140.0),
-                        color: Colors.white.withValues(alpha: 0.9),
-                      ),
-                    );
-                  },
-                ),
+              top: heroTop,
+              left: heroLeft,
+              width: heroWidth,
+              height: heroHeight,
+              child: Image.asset(
+                'assets/images/onboarding_page_2_hero.png',
+                fit: BoxFit.contain,
+                errorBuilder: (context, error, stackTrace) {
+                  return Container(
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular((screenHeight * 0.02).clamp(12.0, 20.0)),
+                      color: Colors.white.withValues(alpha: 0.15),
+                    ),
+                    alignment: Alignment.center,
+                    child: Icon(
+                      Icons.person_outline_rounded,
+                      size: (screenHeight * 0.15).clamp(72.0, 140.0),
+                      color: Colors.white.withValues(alpha: 0.9),
+                    ),
+                  );
+                },
               ),
             ),
             Positioned(
-              top: data.sy(54),
-              left: data.sx(297),
+              top: screenHeight * 0.066,
+              right: screenWidth * 0.08,
               child: SizedBox(
-                width: data.sx(60),
-                height: data.sy(32),
+                width: (screenWidth * 0.16).clamp(50.0, 80.0),
+                height: (screenHeight * 0.04).clamp(28.0, 40.0),
                 child: TextButton(
                   onPressed: () async {
                     debugPrint(
@@ -128,7 +143,7 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                     padding: EdgeInsets.zero,
                     foregroundColor: Colors.white,
                     textStyle: TextStyle(
-                      fontSize: data.sp(18).clamp(12.0, 18.0),
+                      fontSize: (screenHeight * 0.022).clamp(12.0, 18.0),
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -136,60 +151,59 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                 ),
               ),
             ),
+            // Text Content (Title & Description grouped in a Column for responsiveness)
             Positioned(
-              top: data.sy(450),
-              left: data.sx(32),
-              child: SizedBox(
-                width: data.sx(311),
-                child: Text(
-                  l10n.pageTwoTitle,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w600,
-                    fontSize: data.sp(19).clamp(15.0, 21.0),
-                    height: 1.28,
-                    color: Colors.white,
+              top: screenHeight * 0.58,
+              left: contentLeft,
+              width: contentWidth,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    l10n.pageTwoTitle,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w600,
+                      fontSize: (screenHeight * 0.024).clamp(16.0, 24.0),
+                      height: 1.28,
+                      color: Colors.white,
+                    ),
                   ),
-                ),
+                  SizedBox(height: screenHeight * 0.015),
+                  Text(
+                    l10n.pageTwoDescription,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w400,
+                      fontSize: (screenHeight * 0.016).clamp(12.0, 16.0),
+                      height: 1.4,
+                      color: const Color(0xFFE6E6E6),
+                    ),
+                  ),
+                ],
               ),
             ),
+            // Page Indicators
             Positioned(
-              top: data.sy(510),
-              left: data.sx(32),
+              top: screenHeight * 0.78,
+              left: contentLeft,
               child: SizedBox(
-                width: data.sx(311),
-                child: Text(
-                  l10n.pageTwoDescription,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w400,
-                    fontSize: data.sp(13).clamp(11.0, 14.0),
-                    height: 1.4,
-                    color: const Color(0xFFE6E6E6),
-                  ),
-                ),
-              ),
-            ),
-            Positioned(
-              top: data.sy(632),
-              left: data.sx(32),
-              child: SizedBox(
-                width: data.sx(47),
-                height: data.sy(5),
+                height: screenHeight * 0.006,
                 child: Row(
                   children: [
                     Container(
-                      width: data.sx(26),
-                      height: data.sy(5),
+                      width: (screenWidth * 0.07).clamp(18.0, 36.0),
+                      height: screenHeight * 0.006,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(data.sr(999)),
+                        borderRadius: BorderRadius.circular(999),
                         color: Colors.white,
                       ),
                     ),
-                    SizedBox(width: data.sx(10)),
+                    SizedBox(width: (screenWidth * 0.026).clamp(6.0, 12.0)),
                     Container(
-                      width: data.sx(11),
-                      height: data.sy(5),
+                      width: (screenWidth * 0.03).clamp(8.0, 16.0),
+                      height: screenHeight * 0.006,
                       decoration: BoxDecoration(
-                        borderRadius: BorderRadius.circular(data.sr(999)),
+                        borderRadius: BorderRadius.circular(999),
                         color: Colors.white.withValues(alpha: 0.72),
                       ),
                     ),
@@ -197,42 +211,37 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                 ),
               ),
             ),
+            // Next Button
             Positioned(
-              top: data.sy(704),
-              left: data.sx(32),
-              child: SizedBox(
-                width: data.sx(311),
-                height: data.sy(50),
-                child: ElevatedButton(
-                  onPressed: () {
-                    debugPrint(
-                      '[STARTUP_FLOW] OnboardingPageTwo Next -> '
-                      'pushReplacementNamed(${AppRouter.onboardingThree})',
-                    );
-                    Navigator.of(context).pushReplacementNamed(
-                      AppRouter.onboardingThree,
-                    );
-                  },
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: isDark
-                        ? Colors.white
-                        : Colors.white,
-                    foregroundColor: isDark
-                        ? Colors.black
-                        : const Color(0xFF2D6B52),
-                    elevation: 0,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(
-                        data.sr(14).clamp(10.0, 16.0),
-                      ),
+              bottom: screenHeight * 0.06,
+              left: contentLeft,
+              width: contentWidth,
+              height: (screenHeight * 0.062).clamp(48.0, 56.0),
+              child: ElevatedButton(
+                onPressed: () {
+                  debugPrint(
+                    '[STARTUP_FLOW] OnboardingPageTwo Next -> '
+                    'pushReplacementNamed(${AppRouter.onboardingThree})',
+                  );
+                  Navigator.of(context).pushReplacementNamed(
+                    AppRouter.onboardingThree,
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: Colors.white,
+                  foregroundColor: const Color(0xFF2D6B52),
+                  elevation: 0,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(
+                      (screenHeight * 0.017).clamp(10.0, 16.0),
                     ),
                   ),
-                  child: Text(
-                    l10n.next,
-                    style: TextStyle(
-                      fontWeight: FontWeight.w600,
-                      fontSize: data.sp(16).clamp(14.0, 17.0),
-                    ),
+                ),
+                child: Text(
+                  l10n.next,
+                  style: TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: (screenHeight * 0.02).clamp(14.0, 18.0),
                   ),
                 ),
               ),

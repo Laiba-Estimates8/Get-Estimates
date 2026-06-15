@@ -79,14 +79,20 @@ class HomeOwnerMintSheetBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final radius = data.sr(24).clamp(18.0, 28.0);
     final sheetColor = HomeOwnerMintSheetColors.sheetCardOf(context);
+    final resolvedHeaderHorizontalPadding = headerHorizontalPadding == 16
+        ? homeOwnerTabletInset(data)
+        : data.sx(headerHorizontalPadding);
+    final resolvedSheetHorizontalPadding = sheetHorizontalPadding == 16
+        ? homeOwnerTabletInset(data)
+        : data.sx(sheetHorizontalPadding);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Padding(
           padding: EdgeInsets.fromLTRB(
-            data.sx(headerHorizontalPadding),
+            resolvedHeaderHorizontalPadding,
             data.sy(topPadding),
-            data.sx(headerHorizontalPadding),
+            resolvedHeaderHorizontalPadding,
             0,
           ),
           child: header,
@@ -103,9 +109,9 @@ class HomeOwnerMintSheetBody extends StatelessWidget {
             clipBehavior: Clip.antiAlias,
             child: Padding(
               padding: EdgeInsets.fromLTRB(
-                data.sx(sheetHorizontalPadding),
+                resolvedSheetHorizontalPadding,
                 data.sy(sheetTopPadding),
-                data.sx(sheetHorizontalPadding),
+                resolvedSheetHorizontalPadding,
                 data.sy(sheetBottomPadding),
               ),
               child: sheetChild,

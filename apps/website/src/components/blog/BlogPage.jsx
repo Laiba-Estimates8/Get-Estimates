@@ -1,0 +1,334 @@
+import { useEffect, useState } from "react";
+import { FOOTER } from "../../data/furnitureDemo";
+
+const FEATURED_STORY = {
+  badge: "Editor's pick",
+  image: "/hero-living-room.png",
+  tag: "Living room",
+  title: "How to build a calm, elevated living room with just a few thoughtful pieces",
+  excerpt:
+    "A practical guide to layering scale, texture, and storage so the room feels intentional without losing the relaxed, livable energy of home.",
+  meta: "6 min read",
+};
+
+const STORIES = [
+  {
+    topic: "Living room",
+    image: "/cat-living-room.png",
+    tag: "Living room",
+    title: "The sofa styling checklist that makes a room feel complete",
+    excerpt:
+      "Use scale, textiles, and lighting together so the centerpiece of the home feels finished from every angle.",
+    meta: "5 min read",
+    featured: true,
+  },
+  {
+    topic: "Bedroom",
+    image: "/cat-bedroom.png",
+    tag: "Bedroom",
+    title: "How to make a bedroom feel expensive without overfilling it",
+    excerpt: "Pick a quiet palette, keep the furniture low and balanced, and let the textiles do the softening.",
+    meta: "4 min read",
+  },
+  {
+    topic: "Dining room",
+    image: "/cat-dining-room.png",
+    tag: "Dining room",
+    title: "Dining room lighting rules that instantly make the space feel polished",
+    excerpt: "A few practical spacing rules can make even a simple table setup look styled and welcoming.",
+    meta: "3 min read",
+  },
+  {
+    topic: "Office",
+    image: "/cat-office.png",
+    tag: "Office",
+    title: "Designing a small home office that stays focused and comfortable",
+    excerpt: "Choose a desk, chair, and storage rhythm that keeps the room productive but still relaxed.",
+    meta: "4 min read",
+  },
+  {
+    topic: "Outdoor",
+    image: "/cat-outdoor.png",
+    tag: "Outdoor",
+    title: "Outdoor furniture that can handle real life and still look refined",
+    excerpt: "The best outdoor setups balance durability, maintenance, and a softer residential feel.",
+    meta: "5 min read",
+  },
+  {
+    topic: "Entryway",
+    image: "/cat-entryway.png",
+    tag: "Entryway",
+    title: "A calmer entryway starts with storage, light, and one strong focal point",
+    excerpt: "A console, a mirror, and the right accents can make the whole home feel more organized.",
+    meta: "3 min read",
+  },
+];
+
+export function BlogPage() {
+  const [scrolled, setScrolled] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
+
+  useEffect(() => {
+    document.title = "Blog | Get Estimates";
+    window.scrollTo(0, 0);
+
+    const onScroll = () => {
+      setScrolled(window.scrollY > 96);
+    };
+
+    onScroll();
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const visibleStories = STORIES.filter((story) => {
+    if (!normalizedQuery) {
+      return true;
+    }
+
+    return [story.title, story.topic, story.tag, story.excerpt].some((value) =>
+      value.toLowerCase().includes(normalizedQuery),
+    );
+  });
+
+  return (
+    <div className="estimates-page blog-page">
+      <header className={`est-nav blog-page__nav${scrolled ? " est-nav--scrolled" : ""}`} aria-label="Blog navigation">
+        <div className="est-nav__inner blog-page__nav-inner">
+          <a href="/" className="est-nav__logo" aria-label="Back to home">
+            <img src="/murad-furnihome-logo.png" alt="Murad Furnihome" width={156} height={40} />
+          </a>
+
+          <nav className="blog-page__nav-links" aria-label="Primary">
+            <a href="/" className="est-nav__link">
+              Home
+            </a>
+            <a href="/blog" className="est-nav__link est-nav__link--active" aria-current="page">
+              Blog
+            </a>
+            <a href="#featured" className="est-nav__link">
+              Featured
+            </a>
+            <a href="#stories" className="est-nav__link">
+              Stories
+            </a>
+            <a href="#contact" className="est-nav__link">
+              Contact
+            </a>
+          </nav>
+
+          <div className="blog-page__nav-actions">
+            <a href="#contact" className="est-nav__pill est-nav__pill--ghost">
+              Contact sales
+            </a>
+            <a href="#stories" className="est-nav__pill est-nav__pill--solid">
+              Get started
+            </a>
+          </div>
+        </div>
+      </header>
+
+      <main className="blog-page__main">
+        <section className="blog-page__subheader" aria-label="Blog search">
+          <div className="blog-page__subheader-inner">
+            <div className="blog-page__subheader-copy">
+              <p className="blog-page__subheader-kicker">Quick search</p>
+              <p className="blog-page__subheader-text">Find blog text and cost estimation ideas faster.</p>
+            </div>
+            <label className="blog-page__searchbar" aria-label="Search blog stories">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M10.5 4a6.5 6.5 0 1 0 4.06 11.58l4.43 4.43 1.41-1.41-4.43-4.43A6.5 6.5 0 0 0 10.5 4Zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z"
+                  fill="currentColor"
+                />
+              </svg>
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search blog text and cost estimation"
+              />
+            </label>
+          </div>
+        </section>
+
+        <section className="blog-page__banner" id="featured">
+          <div className="blog-page__banner-inner">
+            <div className="blog-page__banner-copy">
+              <p className="blog-page__banner-kicker">{FEATURED_STORY.badge}</p>
+              <h2 className="blog-page__banner-title">{FEATURED_STORY.title}</h2>
+              <p className="blog-page__banner-text">{FEATURED_STORY.excerpt}</p>
+              <div className="blog-page__banner-actions">
+                <a href="#stories" className="blog-page__cta blog-page__cta--solid">
+                  Browse stories
+                </a>
+                <a href="#contact" className="blog-page__cta blog-page__cta--ghost">
+                  Contact sales
+                </a>
+              </div>
+            </div>
+            <div className="blog-page__banner-card">
+              <div className="blog-page__banner-media">
+                <img src={FEATURED_STORY.image} alt={FEATURED_STORY.title} />
+              </div>
+              <div className="blog-page__banner-meta">
+                <span>{FEATURED_STORY.tag}</span>
+                <span>{FEATURED_STORY.meta}</span>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section className="blog-page__stories" id="stories">
+          <div className="blog-page__stories-inner">
+            <div className="blog-page__section-head">
+              <p className="blog-page__section-kicker">Latest reads</p>
+              <h2 className="blog-page__section-title">Fresh ideas for every corner of the home</h2>
+              <p className="blog-page__section-sub">
+                {visibleStories.length} {visibleStories.length === 1 ? "story" : "stories"} ready to explore.
+              </p>
+            </div>
+
+            {visibleStories.length ? (
+              <div className="blog-page__grid">
+                {visibleStories.map((story) => (
+                  <article
+                    key={story.title}
+                    className={`blog-page__card${story.featured ? " blog-page__card--featured" : ""}`}
+                  >
+                    <div className="blog-page__card-media">
+                      <img src={story.image} alt={story.title} />
+                    </div>
+                    <div className="blog-page__card-body">
+                      <p className="blog-page__card-tag">{story.tag}</p>
+                      <h3 className="blog-page__card-title">{story.title}</h3>
+                      <p className="blog-page__card-excerpt">{story.excerpt}</p>
+                      <div className="blog-page__card-foot">
+                        <span className="blog-page__card-meta">{story.meta}</span>
+                        <span className="blog-page__card-link">Read more</span>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="blog-page__empty">
+                <p>No stories matched your search. Try a room name like Bedroom or Outdoor.</p>
+              </div>
+            )}
+          </div>
+        </section>
+
+        <footer className="est-furn-footer blog-page__footer" id="contact">
+          <div className="est-furn-footer__inner">
+            <div className="est-furn-footer__brand">
+              <div className="est-furn-footer__logo">
+                <img src="/murad-furnihome-logo.png" alt="Murad Furnihome" className="est-furn-footer__logo-img" />
+              </div>
+              <p className="est-furn-footer__tagline">
+                Elegant furniture, clear estimates, and white-glove delivery for rooms that feel thoughtfully finished.
+              </p>
+              <div className="est-furn-footer__social">
+                <a
+                  href="https://www.facebook.com/getestimates.pk/"
+                  aria-label="Facebook"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M22 12.06C22 6.5 17.52 2 12 2S2 6.5 2 12.06c0 5 3.66 9.15 8.44 9.94v-7.03H7.9v-2.91h2.54V9.85c0-2.52 1.49-3.91 3.78-3.91 1.1 0 2.24.2 2.24.2v2.47h-1.26c-1.24 0-1.63.78-1.63 1.57v1.88h2.78l-.44 2.91h-2.34V22c4.78-.79 8.44-4.94 8.44-9.94z" />
+                  </svg>
+                </a>
+                <a href="https://x.com/getestimates" aria-label="X" target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M18.24 2.25h3.31l-7.23 8.26 8.5 11.24h-6.65l-5.21-6.82-5.97 6.82H1.68l7.73-8.84L1.25 2.25h6.82l4.71 6.23 5.46-6.23zm-1.16 17.52h1.83L7.01 4.13H5.04l12.04 15.64z" />
+                  </svg>
+                </a>
+                <a
+                  href="https://www.instagram.com/getestimates.pk/"
+                  aria-label="Instagram"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 2.16c3.2 0 3.58.01 4.85.07 1.17.05 1.8.25 2.23.41.56.22.96.48 1.38.9.42.42.68.82.9 1.38.16.42.36 1.06.41 2.23.06 1.27.07 1.65.07 4.85s-.01 3.58-.07 4.85c-.05 1.17-.25 1.8-.41 2.23-.22.56-.48.96-.9 1.38-.42.42-.82.68-1.38.9-.42.16-1.06.36-2.23.41-1.27.06-1.65.07-4.85.07s-3.58-.01-4.85-.07c-1.17-.05-1.8-.25-2.23-.41a3.72 3.72 0 01-1.38-.9 3.72 3.72 0 01-.9-1.38c-.16-.42-.36-1.06-.41-2.23-.06-1.27-.07-1.65-.07-4.85s.01-3.58.07-4.85c.05-1.17.25-1.8.41-2.23.22-.56.48-.96.9-1.38.42-.42.82-.68 1.38-.9.42-.16 1.06-.36 2.23-.41C8.42 2.17 8.8 2.16 12 2.16zm0 3.68a6.16 6.16 0 100 12.32 6.16 6.16 0 000-12.32zm0 10.16a4 4 0 110-8 4 4 0 010 8zm6.41-10.4a1.44 1.44 0 11-2.88 0 1.44 1.44 0 012.88 0z" />
+                  </svg>
+                </a>
+              </div>
+            </div>
+
+            <div className="est-furn-footer__cols">
+              <div className="est-furn-footer__col">
+                <h3 className="est-furn-footer__h">Collections</h3>
+                <p className="est-furn-footer__text">{FOOTER.collections}</p>
+              </div>
+              <div className="est-furn-footer__col">
+                <h3 className="est-furn-footer__h">Top selling</h3>
+                <p className="est-furn-footer__text">{FOOTER.topSelling}</p>
+              </div>
+              <div className="est-furn-footer__col">
+                <h3 className="est-furn-footer__h">Quick links</h3>
+                <p className="est-furn-footer__text">{FOOTER.quickLinks}</p>
+              </div>
+              <div className="est-furn-footer__col">
+                <h3 className="est-furn-footer__h">Support</h3>
+                <p className="est-furn-footer__text">{FOOTER.support}</p>
+              </div>
+            </div>
+
+            <div className="est-furn-footer__rule" />
+            <div className="est-furn-footer__bottom blog-page__footer-bottom">
+              <div className="blog-page__footer-copy">
+                <p className="est-furn-footer__copy">{FOOTER.copyright}</p>
+                <div className="blog-page__footer-links">
+                  <a href="/privacy-policy" className="blog-page__footer-link">
+                    Privacy Policy
+                  </a>
+                  <a href="/terms-conditions" className="blog-page__footer-link">
+                    Terms & Conditions
+                  </a>
+                </div>
+              </div>
+              <div className="est-furn-footer__social est-furn-footer__social--row">
+                <a href="https://www.tiktok.com/@getestimates" aria-label="TikTok" target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M16.6 5.82a4.28 4.28 0 01-1.05-2.82h-3.2v12.7a2.59 2.59 0 01-2.58 2.5 2.59 2.59 0 01-2.59-2.58A2.59 2.59 0 019.77 13c.27 0 .54.04.79.12V9.85a5.8 5.8 0 00-.79-.05A5.79 5.79 0 004 15.62a5.79 5.79 0 005.77 5.78 5.79 5.79 0 005.78-5.78V9.01a7.45 7.45 0 004.35 1.39V7.2a4.3 4.3 0 01-3.3-1.38z" />
+                  </svg>
+                </a>
+                <a href="https://www.google.com/search?q=get+estimates" aria-label="Google" target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M21.35 11.1H12v3.83h5.35c-.23 1.4-.96 2.58-2.04 3.37v2.8h3.3c1.93-1.78 3.04-4.4 3.04-7.51 0-.7-.06-1.37-.18-2.02z" />
+                    <path d="M12 22c2.76 0 5.07-.92 6.76-2.49l-3.3-2.56c-.92.62-2.1.98-3.46.98-2.66 0-4.92-1.8-5.73-4.22H2.86v2.65A10 10 0 0012 22z" />
+                    <path d="M6.27 13.71a6.01 6.01 0 010-3.82V7.24H2.86a10 10 0 000 9.12l3.41-2.65z" />
+                    <path d="M12 5.96c1.5 0 2.85.52 3.91 1.53l2.93-2.93C17.06 2.92 14.75 2 12 2A10 10 0 002.86 7.24l3.41 2.65C7.08 7.76 9.34 5.96 12 5.96z" />
+                  </svg>
+                </a>
+                <a href="mailto:safi.operationskhirki@gmail.com" aria-label="Email" target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M22 6.2c0-1.21-.99-2.2-2.2-2.2H4.2C2.99 4 2 4.99 2 6.2v11.6C2 19.01 2.99 20 4.2 20h15.6c1.21 0 2.2-.99 2.2-2.2V6.2zM19.8 6L12 11.42 4.2 6h15.6zM4 18V8.04l8 5.57 8-5.57V18H4z" />
+                  </svg>
+                </a>
+                <a href="https://discord.gg/getestimates" aria-label="Discord" target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M19.54 5.34A16.1 16.1 0 0015.5 4.1l-.2.4a13.5 13.5 0 014 2.03 13.6 13.6 0 00-11.6 0 13.5 13.5 0 014-2.03l-.2-.4A16.1 16.1 0 004.46 5.34C2.04 8.93 1.39 12.43 1.71 15.88A16.25 16.25 0 006.66 18.4l.4-.55a9.7 9.7 0 01-1.86-.9c.16-.11.3-.23.45-.34a11.6 11.6 0 009.9 0c.15.12.29.23.45.34-.6.36-1.22.66-1.87.9l.4.55a16.2 16.2 0 004.96-2.52c.38-4-.66-7.46-2.74-10.54zM8.5 14c-.78 0-1.42-.72-1.42-1.6 0-.88.63-1.6 1.42-1.6.79 0 1.43.72 1.42 1.6 0 .88-.64 1.6-1.42 1.6zm7 0c-.78 0-1.42-.72-1.42-1.6 0-.88.63-1.6 1.42-1.6.79 0 1.43.72 1.42 1.6 0 .88-.63 1.6-1.42 1.6z" />
+                  </svg>
+                </a>
+                <a href="https://www.youtube.com/@getestimates" aria-label="YouTube" target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M23.5 6.5a3 3 0 00-2.1-2.12C19.55 3.9 12 3.9 12 3.9s-7.55 0-9.4.48A3 3 0 00.5 6.5C0 8.36 0 12 0 12s0 3.64.5 5.5a3 3 0 002.1 2.12c1.85.48 9.4.48 9.4.48s7.55 0 9.4-.48a3 3 0 002.1-2.12C24 15.64 24 12 24 12s0-3.64-.5-5.5zM9.6 15.57V8.43L15.8 12l-6.2 3.57z" />
+                  </svg>
+                </a>
+                <a href="https://www.linkedin.com/company/getestimates" aria-label="LinkedIn" target="_blank" rel="noopener noreferrer">
+                  <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M20.45 20.45h-3.56v-5.57c0-1.33-.02-3.04-1.85-3.04-1.85 0-2.13 1.45-2.13 2.94v5.67H9.35V9h3.42v1.56h.05c.48-.9 1.64-1.85 3.37-1.85 3.6 0 4.27 2.37 4.27 5.46v6.28zM5.34 7.43a2.07 2.07 0 110-4.14 2.07 2.07 0 010 4.14zm1.78 13.02H3.55V9h3.57v11.45zM22.22 0H1.77C.79 0 0 .77 0 1.73v20.54C0 23.22.79 24 1.77 24h20.45c.98 0 1.78-.78 1.78-1.73V1.73C24 .77 23.2 0 22.22 0z" />
+                  </svg>
+                </a>
+              </div>
+            </div>
+          </div>
+        </footer>
+      </main>
+    </div>
+  );
+}

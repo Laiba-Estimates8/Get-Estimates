@@ -150,9 +150,9 @@ class _HomeOwnerAluminumPanelsPageState
                 children: [
                   Padding(
                     padding: EdgeInsets.fromLTRB(
-                      data.sx(16),
+                      homeOwnerTabletInset(data),
                       topBarTop,
-                      data.sx(16),
+                      homeOwnerTabletInset(data),
                       0,
                     ),
                     child: _buildTopBar(data),
@@ -382,6 +382,7 @@ class _HomeOwnerAluminumPanelsPageState
               Expanded(
                 child: TextField(
                   controller: _estimateNameController,
+                  scrollPadding: EdgeInsets.zero,
                   decoration: InputDecoration(
                     hintText: 'Enter name..',
                     hintStyle: TextStyle(
@@ -471,6 +472,7 @@ class _HomeOwnerAluminumPanelsPageState
           child: TextField(
             controller: controller,
             focusNode: focusNode,
+            scrollPadding: EdgeInsets.zero,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: <TextInputFormatter>[
               FeetTextInputFormatter(allowEmpty: true),

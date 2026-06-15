@@ -7,7 +7,6 @@ import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
-import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
@@ -1051,6 +1050,7 @@ class _HomeOwnerInspirationGalleryPageState
             description: e.description,
             galleryImageUrls: e.galleryImageUrls,
             productId: e.productId,
+            fallbackImageUrl: (e.fallbackImageUrl ?? '').trim(),
           ),
     ]);
 
@@ -1520,6 +1520,8 @@ class _HomeOwnerInspirationGalleryPageState
         RouteArgs.string(args, 'wardrobeSubCategoryId') ?? '';
     final isSafetyGrillsFlow = flowKind == 'safetyGrills';
     final isMainGateFlow = flowKind == 'mainGate';
+    final isEntranceDoorFlow = flowKind == 'entranceDoor';
+    final isRoomDoorFlow = flowKind == 'roomDoor';
     final isCeilingsFlow = flowKind == 'ceilings';
     final materialType = RouteArgs.string(args, 'materialType') ?? '';
     final windowTypeIdArg = RouteArgs.string(args, 'windowTypeId') ?? '';
@@ -1539,8 +1541,6 @@ class _HomeOwnerInspirationGalleryPageState
             exteriorPlotId.isEmpty &&
             ceilingRoomIdArg.isEmpty &&
             flowLabel.isEmpty) ||
-        flowKind == 'entranceDoor' ||
-        flowKind == 'roomDoor' ||
         flowKind == 'kitchenWardrobe' ||
         flowKind == 'clothingWardrobe' ||
         flowKind == 'spaceDesigner';
@@ -1560,6 +1560,8 @@ class _HomeOwnerInspirationGalleryPageState
         'materialType': materialType,
         'isSafetyGrillsFlow': isSafetyGrillsFlow,
         'isMainGateFlow': isMainGateFlow,
+        'isEntranceDoorFlow': isEntranceDoorFlow,
+        'isRoomDoorFlow': isRoomDoorFlow,
         'isCeilingsFlow': isCeilingsFlow,
         'flowKind': flowKind,
         'flowLabel': flowLabel,
@@ -1801,7 +1803,7 @@ class _HomeOwnerInspirationGalleryPageState
                       SizedBox(height: data.sy(59)),
                       Padding(
                         padding: EdgeInsets.symmetric(
-                          horizontal: data.sx(16),
+                          horizontal: homeOwnerTabletInset(data),
                         ),
                         child: _buildHeader(context, data),
                       ),
@@ -1900,7 +1902,7 @@ class _HomeOwnerInspirationGalleryPageState
                                   ),
                                   child: Container(
                                     padding: EdgeInsets.symmetric(
-                                      horizontal: data.sx(16),
+                                      horizontal: homeOwnerTabletInset(data),
                                     ),
                                     decoration: BoxDecoration(
                                       gradient: selected
@@ -2027,34 +2029,52 @@ class _HomeOwnerInspirationGalleryPageState
                                   ),
                                 ),
                               )
-                            : MasonryGridView.builder(
-                                physics: const ClampingScrollPhysics(),
-                                padding: scrollNavPad.add(
-                                  EdgeInsets.only(
-                                    bottom: data.sy(8),
-                                    left: data.sx(8),
-                                    right: data.sx(8),
-                                  ),
-                                ),
-                                gridDelegate:
-                                    const SliverSimpleGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: 2,
-                                ),
-                                mainAxisSpacing: data.sy(12),
-                                crossAxisSpacing: data.sx(12),
-                                itemCount: filteredItems.length,
-                                itemBuilder: (context, index) {
-                                  final item = filteredItems[index];
-                                  return RepaintBoundary(
-                                    child: _GalleryCard(
-                                      data: data,
-                                      item: item,
-                                      isLiked: DesignWishlist.instance.isSaved(
-                                        item.id,
+                            : LayoutBuilder(
+                                builder: (context, constraints) {
+                                  final gridColumns = constraints.maxWidth >= 1180
+                                      ? 4
+                                      : constraints.maxWidth >= 760
+                                      ? 3
+                                      : 2;
+                                  final horizontalGridPadding = data.sx(8);
+                                  final crossAxisSpacing = data.sx(12);
+                                  final tileWidth =
+                                      (constraints.maxWidth -
+                                              (horizontalGridPadding * 2) -
+                                              (crossAxisSpacing *
+                                                  (gridColumns - 1))) /
+                                          gridColumns;
+                                  return MasonryGridView.builder(
+                                    physics: const ClampingScrollPhysics(),
+                                    padding: scrollNavPad.add(
+                                      EdgeInsets.only(
+                                        bottom: data.sy(8),
+                                        left: horizontalGridPadding,
+                                        right: horizontalGridPadding,
                                       ),
-                                      onTap: () => _onTapGalleryItem(item),
-                                      onToggleLike: () => _onToggleLike(item),
                                     ),
+                                    gridDelegate:
+                                        SliverSimpleGridDelegateWithFixedCrossAxisCount(
+                                      crossAxisCount: gridColumns,
+                                    ),
+                                    mainAxisSpacing: data.sy(12),
+                                    crossAxisSpacing: crossAxisSpacing,
+                                    itemCount: filteredItems.length,
+                                    itemBuilder: (context, index) {
+                                      final item = filteredItems[index];
+                                      return RepaintBoundary(
+                                        child: _GalleryCard(
+                                          data: data,
+                                          item: item,
+                                          tileWidth: tileWidth,
+                                          isLiked: DesignWishlist.instance.isSaved(
+                                            item.id,
+                                          ),
+                                          onTap: () => _onTapGalleryItem(item),
+                                          onToggleLike: () => _onToggleLike(item),
+                                        ),
+                                      );
+                                    },
                                   );
                                 },
                               ),
@@ -2220,9 +2240,12 @@ class _HomeOwnerInspirationGalleryPageState
 }
 
 class _GalleryCard extends StatelessWidget {
+  static const _kGalleryCardAspectRatio = 4 / 5;
+
   const _GalleryCard({
     required this.data,
     required this.item,
+    required this.tileWidth,
     required this.isLiked,
     required this.onTap,
     required this.onToggleLike,
@@ -2230,6 +2253,7 @@ class _GalleryCard extends StatelessWidget {
 
   final ResponsivePageData data;
   final _GalleryItemData item;
+  final double tileWidth;
   final bool isLiked;
   final VoidCallback onTap;
   final VoidCallback onToggleLike;
@@ -2237,92 +2261,81 @@ class _GalleryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    // FIX 2: cap decode size to masonry tile dimensions (~half screen, 1:1).
-    final screenW = MediaQuery.sizeOf(context).width;
-    final totalHorizontalPadding = data.sx(8) * 2 + data.sx(12);
-    final tileWidth =
-        ((screenW - totalHorizontalPadding) / 2).ceil();
-    final memPx =
-        (tileWidth * MediaQuery.devicePixelRatioOf(context)).round();
+    final primaryGalleryUri = item.galleryImageUrls
+        .map((uri) => uri.trim())
+        .firstWhere((uri) => uri.isNotEmpty, orElse: () => '');
+    final preferredImageUri = primaryGalleryUri.isNotEmpty
+        ? primaryGalleryUri
+        : (item.fallbackImageUrl ?? '').trim().isNotEmpty
+        ? item.fallbackImageUrl
+        : item.imageUrl;
+    final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context)).round();
+    final memCacheHeight = (memPx / _kGalleryCardAspectRatio).round();
 
     return InkWell(
       onTap: onTap,
       borderRadius: BorderRadius.circular(data.sr(12)),
-      child: FutureBuilder<double>(
-        future: resolveFirestorePreviewAspectRatio(
-          item.imageUrl ?? '',
-          fallbackUri: item.fallbackImageUrl,
+      child: AspectRatio(
+        aspectRatio: _kGalleryCardAspectRatio,
+        child: Container(
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurface : Colors.white,
+            borderRadius: BorderRadius.circular(data.sr(12)),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              if ((preferredImageUri ?? '').trim().isNotEmpty)
+                Positioned.fill(
+                  child: LayoutBuilder(
+                    builder: (context, constraints) => FirestoreImage(
+                      uri: preferredImageUri,
+                      fit: BoxFit.cover,
+                      width: constraints.maxWidth,
+                      height: constraints.maxHeight,
+                      memCacheWidth: memPx,
+                      memCacheHeight: memCacheHeight,
+                      fadeInDuration: Duration.zero,
+                      placeholder: ColoredBox(
+                        color: isDark
+                            ? AppColors.darkSurfaceElevated
+                            : const Color(0xFFE5E7EB),
+                      ),
+                    ),
+                  ),
+                )
+              else
+                ColoredBox(
+                  color: isDark
+                      ? AppColors.darkSurfaceElevated
+                      : const Color(0xFFE5E7EB),
+                ),
+              const DecoratedBox(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [Color(0x0022141E), Color(0x6B22141E)],
+                    stops: [0.7, 1.0],
+                  ),
+                ),
+              ),
+              Positioned(
+                top: data.sy(6),
+                right: data.sx(6),
+                child: InkWell(
+                  onTap: onToggleLike,
+                  child: Icon(
+                    isLiked ? Icons.favorite : Icons.favorite_border_rounded,
+                    color: isLiked ? const Color(0xFFE74C5B) : Colors.white,
+                    size: data.sr(24).clamp(20.0, 24.0),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
-        initialData: kLandscapePreviewAspectRatio,
-        builder: (context, snapshot) {
-          final previewAspectRatio =
-              snapshot.data ?? kLandscapePreviewAspectRatio;
-          return AspectRatio(
-            aspectRatio: previewAspectRatio,
-            child: Container(
-              decoration: BoxDecoration(
-                color: isDark ? AppColors.darkSurface : Colors.white,
-                borderRadius: BorderRadius.circular(data.sr(12)),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if ((item.imageUrl ?? '').trim().isNotEmpty)
-                    Positioned.fill(
-                      child: LayoutBuilder(
-                        builder: (context, constraints) => FirestoreImage(
-                          uri: item.imageUrl,
-                          fallbackUri: item.fallbackImageUrl,
-                          fit: BoxFit.cover,
-                          width: constraints.maxWidth,
-                          height: constraints.maxHeight,
-                          memCacheWidth: memPx,
-                          memCacheHeight:
-                              (memPx / previewAspectRatio).round(),
-                          fadeInDuration: Duration.zero,
-                          placeholder: ColoredBox(
-                            color: isDark
-                                ? AppColors.darkSurfaceElevated
-                                : const Color(0xFFE5E7EB),
-                          ),
-                        ),
-                      ),
-                    )
-                  else
-                    ColoredBox(
-                      color: isDark
-                          ? AppColors.darkSurfaceElevated
-                          : const Color(0xFFE5E7EB),
-                    ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x0022141E), Color(0x6B22141E)],
-                        stops: [0.7, 1.0],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: data.sy(6),
-                    right: data.sx(6),
-                    child: InkWell(
-                      onTap: onToggleLike,
-                      child: Icon(
-                        isLiked ? Icons.favorite : Icons.favorite_border_rounded,
-                        color:
-                            isLiked ? const Color(0xFFE74C5B) : Colors.white,
-                        size: data.sr(24).clamp(20.0, 24.0),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          );
-        },
       ),
     );
   }

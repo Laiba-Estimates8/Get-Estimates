@@ -41,6 +41,10 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
               ),
       ),
       builder: (context, data) {
+        final headerWidth = (data.width * 0.8).clamp(280.0, 460.0);
+        final headerLeft = (data.width - headerWidth) / 2;
+        final cardWidth = (data.width * 0.84).clamp(300.0, 520.0);
+        final cardLeft = (data.width - cardWidth) / 2;
         final topBlockTop = data.sy(152).clamp(110.0, 165.0);
         final topBlockHeight = data.sy(190).clamp(150.0, 205.0);
         final desiredCardHeight = data.sy(207).clamp(180.0, 220.0);
@@ -104,9 +108,9 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
               ),
             Positioned(
               top: topBlockTop,
-              left: data.sx(32),
+              left: headerLeft,
               child: SizedBox(
-                width: data.sx(311),
+                width: headerWidth,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -158,9 +162,9 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
             ),
             Positioned(
               top: cardTop,
-              left: data.sx(29),
+              left: cardLeft,
               child: Container(
-                width: data.sx(317),
+                width: cardWidth,
                 height: cardHeight,
                 padding: EdgeInsets.fromLTRB(
                   data.sx(20),

@@ -144,9 +144,9 @@ class _HomeOwnerWindowMeshMeasurePageState
           children: [
             SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
-                data.sx(16),
+                homeOwnerTabletInset(data),
                 data.sy(18) + MediaQuery.paddingOf(context).top,
-                data.sx(16),
+                homeOwnerTabletInset(data),
                 data.homeOwnerShellNavOverlayHeight(context) + data.sy(24),
               ),
               child: Column(
@@ -312,6 +312,7 @@ class _HomeOwnerWindowMeshMeasurePageState
         SizedBox(height: data.sy(6)),
         TextField(
           controller: controller,
+          scrollPadding: EdgeInsets.zero,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
             filled: true,

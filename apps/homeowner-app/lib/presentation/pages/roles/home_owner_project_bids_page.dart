@@ -93,15 +93,20 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
+        final contentWidth = (data.width * 0.92).clamp(320.0, 860.0);
+        final horizontalInset = ((data.width - contentWidth) / 2).clamp(
+          16.0,
+          72.0,
+        );
         final bidProjectId =
             RouteArgs.string(RouteArgs.fromContext(context), 'bidProjectId');
         return HomeOwnerStackedRouteWithBottomChrome(
           backdrop: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
           main: Padding(
             padding: EdgeInsets.fromLTRB(
-              data.sx(16),
+              horizontalInset,
               data.sy(59),
-              data.sx(16),
+              horizontalInset,
               0,
             ),
             child: Column(

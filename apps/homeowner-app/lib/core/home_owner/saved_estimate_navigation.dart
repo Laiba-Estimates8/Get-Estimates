@@ -11,6 +11,9 @@ String savedEstimateDetailRoute(Map<String, dynamic> doc) {
   if (type.contains('ceiling')) {
     return AppRouter.homeOwnerCeilingsEstimate;
   }
+  if (type.contains('entrance door') || type.contains('room door')) {
+    return AppRouter.homeOwnerSafetyGrillsEstimate;
+  }
   if (type.contains('safety') || type.contains('grills')) {
     return AppRouter.homeOwnerSafetyGrillsEstimate;
   }
@@ -79,6 +82,28 @@ Map<String, dynamic> savedEstimateDetailArguments(Map<String, dynamic> doc) {
         'materialPricePerSqft': doc['materialPricePerSqft'],
       if ((doc['ceilingRoomId'] ?? '').toString().trim().isNotEmpty)
         'ceilingRoomId': doc['ceilingRoomId'].toString().trim(),
+    };
+  }
+  if (type.contains('entrance door') || type.contains('room door')) {
+    final preview = (doc['previewImageAsset'] ?? '').toString().trim();
+    final pid = (doc['productId'] ?? '').toString().trim();
+    return {
+      'estimateName': doc['title'] ?? 'Door Estimate',
+      'length': doc['lengthText'] ?? '0',
+      'height': doc['heightText'] ?? '0',
+      'flowLabel': doc['type'],
+      if (type.contains('entrance door')) 'flowKind': 'entranceDoor',
+      if (type.contains('room door')) 'flowKind': 'roomDoor',
+      if (doc['designId'] != null) 'estimateDesignId': doc['designId'],
+      'folderIconId': EstimateFolderIcons.resolvedIdFromFirestoreMap(
+        Map<String, dynamic>.from(doc),
+      ),
+      if (preview.isNotEmpty) 'previewImageAsset': preview,
+      if (doc['previewImageAssets'] is List)
+        'previewImageAssets': doc['previewImageAssets'],
+      if (pid.isNotEmpty) 'productId': pid,
+      if (doc['materialPricePerSqft'] != null)
+        'materialPricePerSqft': doc['materialPricePerSqft'],
     };
   }
   if (type.contains('safety') || type.contains('grills')) {

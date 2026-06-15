@@ -175,9 +175,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
             Positioned.fill(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
-                  data.sx(16),
+                  homeOwnerTabletInset(data),
                   data.sy(59),
-                  data.sx(16),
+                  homeOwnerTabletInset(data),
                   data.homeOwnerShellNavOverlayHeight(context),
                 ),
                 child: Column(
@@ -712,9 +712,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
                 showOuterFrame: false,
               ),
               Positioned(
-                left: data.sx(16),
+                left: homeOwnerTabletInset(data),
                 top: data.sy(14),
-                right: data.sx(16),
+                right: homeOwnerTabletInset(data),
                 child: Text(
                   selectedWindowName,
                   maxLines: 2,
@@ -1093,9 +1093,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
-        data.sx(16),
+        homeOwnerTabletInset(data),
         data.sy(14),
-        data.sx(16),
+        homeOwnerTabletInset(data),
         data.sy(14),
       ),
       decoration: BoxDecoration(

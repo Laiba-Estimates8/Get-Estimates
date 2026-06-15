@@ -100,18 +100,19 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
                 return SingleChildScrollView(
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: constraints.maxHeight),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (int i = 0; i < _items.length; i++) ...[
-                          HomeOwnerAbstractMintOptionCard(
+                    child: Builder(
+                      builder: (context) {
+                        final isTablet = data.width >= 700;
+                        final cards = <Widget>[
+                          for (int i = 0; i < _items.length; i++)
+                            HomeOwnerAbstractMintOptionCard(
                             data: data,
                             designWidth: _buttonDesignWidth,
                             designHeight: _buttonDesignHeight,
                             backgroundAnimation: _bgMotion,
                             tileIndex: i,
                             selected: i == _selectedIndex,
+                            inRow: isTablet,
                             iconOffset: Offset.zero,
                             iconScale: i == 0
                                 ? _mainGateIconScale
@@ -207,10 +208,31 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
                               );
                             },
                           ),
-                          if (i != _items.length - 1)
-                            SizedBox(height: data.sy(14)),
-                        ],
-                      ],
+                        ];
+                        if (isTablet) {
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              for (int i = 0; i < cards.length; i++) ...[
+                                Expanded(child: cards[i]),
+                                if (i != cards.length - 1)
+                                  SizedBox(width: data.sx(12)),
+                              ],
+                            ],
+                          );
+                        }
+                        return Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (int i = 0; i < cards.length; i++) ...[
+                              cards[i],
+                              if (i != cards.length - 1)
+                                SizedBox(height: data.sy(14)),
+                            ],
+                          ],
+                        );
+                      },
                     ),
                   ),
                 );

@@ -10,6 +10,24 @@ import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
 typedef ResponsivePageBuilder =
     Widget Function(BuildContext context, ResponsivePageData data);
 
+double homeOwnerTabletInset(
+  ResponsivePageData data, {
+  double phoneInset = 16,
+  double tabletWidthFactor = 0.9,
+  double minInset = 16,
+  double maxInset = 72,
+  double maxContentWidth = 860,
+}) {
+  if (data.width < 700) {
+    return data.sx(phoneInset).clamp(minInset, maxInset).toDouble();
+  }
+  final contentWidth = (data.width * tabletWidthFactor).clamp(
+    320.0,
+    maxContentWidth,
+  );
+  return ((data.width - contentWidth) / 2).clamp(minInset, maxInset).toDouble();
+}
+
 class ResponsivePageData {
   const ResponsivePageData({
     required this.width,

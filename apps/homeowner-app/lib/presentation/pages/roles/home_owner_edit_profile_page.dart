@@ -351,9 +351,9 @@ class _HomeOwnerEditProfilePageState extends State<HomeOwnerEditProfilePage> {
             ),
             SingleChildScrollView(
               padding: EdgeInsets.fromLTRB(
-                data.sx(16),
+                homeOwnerTabletInset(data),
                 data.sy(59),
-                data.sx(16),
+                homeOwnerTabletInset(data),
                 isKeyboardOpen
                     ? keyboardInset + data.sy(24)
                     : data.homeOwnerShellNavOverlayHeight(context) + data.sy(88),

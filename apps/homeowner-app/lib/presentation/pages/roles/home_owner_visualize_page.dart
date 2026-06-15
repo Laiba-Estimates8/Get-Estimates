@@ -113,9 +113,9 @@ class _HomeOwnerWindowEstimatePageState
             Positioned.fill(
               child: SingleChildScrollView(
                 padding: EdgeInsets.fromLTRB(
-                  data.sx(16),
+                  homeOwnerTabletInset(data),
                   data.sy(59),
-                  data.sx(16),
+                  homeOwnerTabletInset(data),
                   data.stackedProgressChromeContentBottomPad(context),
                 ),
                 child: Column(
@@ -475,6 +475,7 @@ class _HomeOwnerWindowEstimatePageState
               Expanded(
                 child: TextField(
                   controller: _estimateNameController,
+                  scrollPadding: EdgeInsets.zero,
                   decoration: InputDecoration(
                     hintText: 'Enter name..',
                     hintStyle: TextStyle(

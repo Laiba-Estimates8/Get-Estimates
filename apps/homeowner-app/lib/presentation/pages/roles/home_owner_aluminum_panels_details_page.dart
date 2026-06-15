@@ -213,9 +213,9 @@ class _HomeOwnerAluminumPanelsDetailsPageState
                 children: [
                   Padding(
                     padding: EdgeInsets.fromLTRB(
-                      data.sx(16),
+                      homeOwnerTabletInset(data),
                       topBarTop,
-                      data.sx(16),
+                      homeOwnerTabletInset(data),
                       0,
                     ),
                     child: _buildTopBar(data),
@@ -437,9 +437,9 @@ class _HomeOwnerAluminumPanelsDetailsPageState
     return Container(
       width: double.infinity,
       padding: EdgeInsets.fromLTRB(
-        data.sx(16),
+        homeOwnerTabletInset(data),
         data.sy(24),
-        data.sx(16),
+        homeOwnerTabletInset(data),
         data.sy(22),
       ),
       decoration: BoxDecoration(

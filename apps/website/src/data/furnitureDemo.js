@@ -137,9 +137,167 @@ export const BATHROOM = [
 ];
 
 export const STAFF_PICK = [
-  { title: "Console Tables" },
-  { title: "Throw Pillows & Blankets" },
-  { title: "Lamps, Chandeliers" },
+  { title: "Console Tables", image: "/cat-entryway.png" },
+  { title: "Throw Pillows & Blankets", image: "/cat-home-decor.png" },
+  { title: "Lamps, Chandeliers", image: "/cat-accent.png" },
+];
+
+export const INSPIRATION_FILTERS = [
+  "All",
+  "Modern",
+  "Minimal",
+  "Warm wood",
+  "Luxury",
+  "Compact",
+  "Family home",
+  "Outdoor",
+];
+
+export const INSPIRATION_GALLERY = [
+  {
+    id: "living-curve-sofa",
+    title: "Curved sofa living room with soft oak layering",
+    tag: "Modern",
+    tags: ["Modern", "Minimal", "Warm wood"],
+    categoryId: "living-room-furniture",
+    categoryLabel: "Living Room Furniture",
+    description:
+      "A calm lounge composition with rounded seating, pale wood, and low contrast styling.",
+    image: "/cat-living-room.png",
+    height: "tall",
+  },
+  {
+    id: "bedroom-hotel-suite",
+    title: "Hotel-suite bedroom with tailored walnut storage",
+    tag: "Luxury",
+    tags: ["Luxury", "Warm wood"],
+    categoryId: "bedroom-furniture",
+    categoryLabel: "Bedroom Furniture",
+    description:
+      "Balanced symmetry, upholstered textures, and concealed storage give the room a polished finish.",
+    image: "/cat-bedroom.png",
+    height: "medium",
+  },
+  {
+    id: "dining-hosting-table",
+    title: "Hosting-ready dining room with sculpted silhouettes",
+    tag: "Modern",
+    tags: ["Modern", "Family home"],
+    categoryId: "dining-room-furniture",
+    categoryLabel: "Dining Room Furniture",
+    description:
+      "A warm dining setup with curved chairs, matte ceramics, and room to gather comfortably.",
+    image: "/cat-dining-room.png",
+    height: "medium",
+  },
+  {
+    id: "office-focus-studio",
+    title: "Focused home office with hidden storage and warm light",
+    tag: "Minimal",
+    tags: ["Minimal", "Compact"],
+    categoryId: "office-furniture",
+    categoryLabel: "Office Furniture",
+    description:
+      "A work zone that stays visually quiet through integrated shelving and a grounded palette.",
+    image: "/cat-office.png",
+    height: "short",
+  },
+  {
+    id: "outdoor-evening-patio",
+    title: "Patio lounge arranged for slow evenings outside",
+    tag: "Outdoor",
+    tags: ["Outdoor", "Luxury"],
+    categoryId: "outdoor-furniture",
+    categoryLabel: "Outdoor Furniture",
+    description:
+      "Weather-ready pieces, layered planting, and soft ambient lighting create an effortless retreat.",
+    image: "/cat-outdoor.png",
+    height: "tall",
+  },
+  {
+    id: "entryway-console-dropzone",
+    title: "Entryway drop zone with mirror, bench, and closed storage",
+    tag: "Compact",
+    tags: ["Compact", "Family home"],
+    categoryId: "entryway-furniture",
+    categoryLabel: "Entryway Furniture",
+    description:
+      "A narrow but hardworking setup that keeps shoes, bags, and clutter from taking over the door.",
+    image: "/cat-entryway.png",
+    height: "short",
+  },
+  {
+    id: "vintage-reading-corner",
+    title: "Vintage corner with collected wood tones and aged texture",
+    tag: "Warm wood",
+    tags: ["Warm wood", "Luxury"],
+    categoryId: "vintage-furniture",
+    categoryLabel: "Vintage Furniture",
+    description:
+      "A layered composition of heritage finishes, tactile upholstery, and statement accent forms.",
+    image: "/cat-vintage.png",
+    height: "medium",
+  },
+  {
+    id: "decor-shelf-story",
+    title: "Decor-led shelving that finishes a room without clutter",
+    tag: "Minimal",
+    tags: ["Minimal", "Modern"],
+    categoryId: "home-decor",
+    categoryLabel: "Home Decor",
+    description:
+      "Books, ceramics, art, and lighting are styled with enough rhythm to feel curated, not crowded.",
+    image: "/cat-home-decor.png",
+    height: "short",
+  },
+  {
+    id: "accessories-coffee-table",
+    title: "Coffee table accessories with boutique restraint",
+    tag: "Modern",
+    tags: ["Modern", "Compact"],
+    categoryId: "accessories",
+    categoryLabel: "Accessories",
+    description:
+      "Trays, books, and vessels are grouped with just enough contrast to add interest and calm.",
+    image: "/cat-accessories.png",
+    height: "short",
+  },
+  {
+    id: "kids-soft-play-room",
+    title: "Kids room that stays playful, soft, and easy to reset",
+    tag: "Family home",
+    tags: ["Family home", "Compact"],
+    categoryId: "kids-furniture",
+    categoryLabel: "Kids Furniture",
+    description:
+      "Rounded silhouettes, open bins, and durable finishes make the room flexible for everyday use.",
+    image: "/cat-kids.png",
+    height: "medium",
+  },
+  {
+    id: "accent-chair-moment",
+    title: "Accent chair moment that changes the room on its own",
+    tag: "Luxury",
+    tags: ["Luxury", "Modern"],
+    categoryId: "accent-furniture",
+    categoryLabel: "Accent Furniture",
+    description:
+      "A single sculptural piece becomes the visual anchor through proportion, material, and placement.",
+    image: "/cat-accent.png",
+    height: "medium",
+  },
+  {
+    id: "flex-space-solution",
+    title: "Flexible nook solved with compact pieces and layered light",
+    tag: "Compact",
+    tags: ["Compact", "Minimal"],
+    categoryId: "miscellaneous",
+    categoryLabel: "Miscellaneous",
+    description:
+      "For those in-between corners, modular storage and soft lighting create a usable, finished zone.",
+    image: "/cat-misc.png",
+    height: "short",
+  },
 ];
 
 export const TESTIMONIALS = [
@@ -167,12 +325,14 @@ export const BLOG_POSTS = [
   {
     tag: "Style, trending",
     title: "Living Room Inspiration: 10 Stunning Sofa Styles to Transform Your Space",
+    image: "/cat-living-room.png",
     cta: "Learn more",
     featured: true,
   },
   {
     tag: "Home Decor",
     title: "How to Choose the Perfect Dining Table for Your Home",
+    image: "/cat-dining-room.png",
     featured: false,
   },
 ];
