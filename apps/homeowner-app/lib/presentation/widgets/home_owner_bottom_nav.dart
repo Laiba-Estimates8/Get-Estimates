@@ -95,12 +95,14 @@ class HomeOwnerBottomNav extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final navHeight = homeOwnerNavBarContentHeight(data.sy);
     final bottomInset = _resolveBottomInset(context);
-    final isTablet = data.width >= 500;
+    final isTablet = data.width >= 700;
     // Inset from screen sides + fully rounded (not edge-to-edge full width).
     final targetBarWidth = isTablet
-        ? (data.width * 0.6).clamp(360.0, 620.0)
+        ? (data.width * 0.42).clamp(300.0, 460.0)
         : data.width - (data.sx(20).clamp(16.0, 32.0) * 2);
-    final horizontal = ((data.width - targetBarWidth) / 2).clamp(16.0, 120.0);
+    // No upper cap on tablet so the bar can actually shrink to [targetBarWidth]
+    // (~half width) instead of being held near full width by a clamped inset.
+    final horizontal = math.max(16.0, (data.width - targetBarWidth) / 2);
     final barRadius = data.sr(28).clamp(22.0, 34.0);
     // System gesture inset: reserve space only — no extra opaque fill. The app shell
     // and [SystemUiOverlayStyle] (transparent nav) let content show through edge-to-edge.

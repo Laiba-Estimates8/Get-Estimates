@@ -1050,6 +1050,7 @@ class _HomeOwnerInspirationGalleryPageState
             description: e.description,
             galleryImageUrls: e.galleryImageUrls,
             productId: e.productId,
+            fallbackImageUrl: (e.fallbackImageUrl ?? '').trim(),
           ),
     ]);
 

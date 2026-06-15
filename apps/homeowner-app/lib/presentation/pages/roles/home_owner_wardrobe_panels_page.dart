@@ -137,18 +137,19 @@ class _HomeOwnerWardrobePanelsPageState extends State<HomeOwnerWardrobePanelsPag
                     constraints: BoxConstraints(
                       minHeight: constraints.maxHeight,
                     ),
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        for (int i = 0; i < _items.length; i++) ...[
-                          HomeOwnerAbstractMintOptionCard(
+                    child: Builder(
+                      builder: (context) {
+                        final isTablet = data.width >= 700;
+                        final cards = <Widget>[
+                          for (int i = 0; i < _items.length; i++)
+                            HomeOwnerAbstractMintOptionCard(
                             data: data,
                             designWidth: _buttonDesignWidth,
                             designHeight: _buttonDesignHeight,
                             backgroundAnimation: _bgMotion,
                             tileIndex: i,
                             selected: i == _selectedIndex,
+                            inRow: isTablet,
                             onTap: () => _handleItemTap(i),
                             label: _items[i].label,
                             iconBuilder: (context, {
@@ -166,10 +167,31 @@ class _HomeOwnerWardrobePanelsPageState extends State<HomeOwnerWardrobePanelsPag
                               );
                             },
                           ),
-                          if (i != _items.length - 1)
-                            SizedBox(height: data.sy(14)),
-                        ],
-                      ],
+                        ];
+                        if (isTablet) {
+                          return Row(
+                            crossAxisAlignment: CrossAxisAlignment.center,
+                            children: [
+                              for (int i = 0; i < cards.length; i++) ...[
+                                Expanded(child: cards[i]),
+                                if (i != cards.length - 1)
+                                  SizedBox(width: data.sx(12)),
+                              ],
+                            ],
+                          );
+                        }
+                        return Column(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            for (int i = 0; i < cards.length; i++) ...[
+                              cards[i],
+                              if (i != cards.length - 1)
+                                SizedBox(height: data.sy(14)),
+                            ],
+                          ],
+                        );
+                      },
                     ),
                   ),
                 );

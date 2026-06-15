@@ -2683,14 +2683,15 @@ class _QuickTabs extends StatelessWidget {
     return LayoutBuilder(
       builder: (context, constraints) {
         final maxW = constraints.maxWidth;
+        final isTablet = maxW >= 760;
         final columns = maxW >= 1100
             ? 5
-            : maxW >= 760
-            ? 4
+            : isTablet
+            ? 5
             : 3;
         final availableWidth = maxW - ((columns - 1) * tabGap);
         final cellWidth = (availableWidth / columns).clamp(92.0, 180.0);
-        final tileAspectRatio = maxW >= 760 ? 0.96 : 1.0;
+        final tileAspectRatio = isTablet ? 0.96 : 1.0;
 
         Widget chip(
           ({HomeOwnerCategoryItem item, int index}) entry, {
@@ -2722,6 +2723,35 @@ class _QuickTabs extends StatelessWidget {
                 ),
               ),
             ),
+          );
+        }
+
+        if (isTablet) {
+          final firstRow = tabsData.take(5).toList(growable: false);
+          final secondRow = tabsData.skip(5).toList(growable: false);
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < firstRow.length; i++) ...[
+                    chip(firstRow[i], keySuffix: '_$i'),
+                    if (i != firstRow.length - 1) SizedBox(width: tabGap),
+                  ],
+                ],
+              ),
+              SizedBox(height: rowGap),
+              Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  for (var i = 0; i < secondRow.length; i++) ...[
+                    chip(secondRow[i], keySuffix: '_${i + 5}'),
+                    if (i != secondRow.length - 1) SizedBox(width: tabGap),
+                  ],
+                ],
+              ),
+            ],
           );
         }
 
@@ -3213,10 +3243,11 @@ class _EstimatorCardState extends State<_EstimatorCard>
           .map((entry) {
             final data = entry.value;
             final galleryUris = collectFirestoreImageUris(data);
-            if (galleryUris.isNotEmpty) {
-              return galleryUris.first.trim();
-            }
-            return resolveFirestoreImageUri(data)?.trim() ?? '';
+            final hero = InspirationRepository.heroAndFallbackForGalleryTile(
+              data,
+              galleryUris,
+            );
+            return hero.displayUri.trim();
           })
           .where((url) => url.isNotEmpty)
           .toSet()

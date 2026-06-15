@@ -69,8 +69,8 @@ export function InspirationProductDetailsPage() {
       ? product.imageUrls
       : displayItem?.galleryImageUrls?.length > 0
       ? displayItem.galleryImageUrls
-      : displayItem?.image
-      ? [displayItem.image]
+      : displayItem?.imageUrl
+      ? [displayItem.imageUrl]
       : [];
   const detailTags = [...new Set([
     displayItem?.categoryLabel,

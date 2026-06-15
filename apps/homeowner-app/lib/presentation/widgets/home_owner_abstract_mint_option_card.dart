@@ -268,6 +268,10 @@ class HomeOwnerAbstractMintOptionCard extends StatelessWidget {
     this.iconOffset = Offset.zero,
     /// >1.0 enlarges artwork when the SVG’s viewBox has lots of padding (e.g. wide or narrow compositions).
     this.iconScale = 1.0,
+    /// When true the card fills the width given by its parent (e.g. an
+    /// [Expanded] inside a tablet [Row]) instead of clamping to a centered
+    /// fraction of the screen width.
+    this.inRow = false,
   });
 
   final ResponsivePageData data;
@@ -281,6 +285,7 @@ class HomeOwnerAbstractMintOptionCard extends StatelessWidget {
   final HomeOwnerAbstractMintIconBuilder iconBuilder;
   final Offset iconOffset;
   final double iconScale;
+  final bool inRow;
 
   @override
   Widget build(BuildContext context) {
@@ -290,9 +295,11 @@ class HomeOwnerAbstractMintOptionCard extends StatelessWidget {
         ? AppColors.darkText
         : const Color(0xFF3D342B);
     final isTablet = data.width >= 700;
-    final cardWidth = isTablet
-        ? (data.width * 0.58).clamp(320.0, 560.0)
-        : double.infinity;
+    final cardWidth = inRow
+        ? double.infinity
+        : isTablet
+            ? (data.width * 0.58).clamp(320.0, 560.0)
+            : double.infinity;
     final effectiveIconScale = isTablet ? iconScale * 0.9 : iconScale;
     return Align(
       alignment: Alignment.center,
