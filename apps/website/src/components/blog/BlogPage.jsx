@@ -1,6 +1,5 @@
 import { useEffect, useState } from "react";
 import { FOOTER } from "../../data/furnitureDemo";
-import { NewsletterSection } from "../furniture/NewsletterSection";
 
 const FEATURED_STORY = {
   badge: "Editor's pick",
@@ -67,6 +66,7 @@ const STORIES = [
 
 export function BlogPage() {
   const [scrolled, setScrolled] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
 
   useEffect(() => {
     document.title = "Blog | Get Estimates";
@@ -81,7 +81,16 @@ export function BlogPage() {
     return () => window.removeEventListener("scroll", onScroll);
   }, []);
 
-  const visibleStories = STORIES;
+  const normalizedQuery = searchQuery.trim().toLowerCase();
+  const visibleStories = STORIES.filter((story) => {
+    if (!normalizedQuery) {
+      return true;
+    }
+
+    return [story.title, story.topic, story.tag, story.excerpt].some((value) =>
+      value.toLowerCase().includes(normalizedQuery),
+    );
+  });
 
   return (
     <div className="estimates-page blog-page">
@@ -95,14 +104,14 @@ export function BlogPage() {
             <a href="/" className="est-nav__link">
               Home
             </a>
+            <a href="/blog" className="est-nav__link est-nav__link--active" aria-current="page">
+              Blog
+            </a>
             <a href="#featured" className="est-nav__link">
-              About
+              Featured
             </a>
             <a href="#stories" className="est-nav__link">
-              Features
-            </a>
-            <a href="#stories" className="est-nav__link">
-              Catalogue
+              Stories
             </a>
             <a href="#contact" className="est-nav__link">
               Contact
@@ -121,44 +130,53 @@ export function BlogPage() {
       </header>
 
       <main className="blog-page__main">
-        <section className="est-hero blog-page__hero" id="featured">
-          <div className="blog-page__hero-media" aria-hidden="true">
-            <video
-              className="blog-page__hero-video"
-              src="/hero-video.mp4"
-              autoPlay
-              muted
-              loop
-              playsInline
-              preload="auto"
-            />
-            <div className="blog-page__hero-overlay" />
+        <section className="blog-page__subheader" aria-label="Blog search">
+          <div className="blog-page__subheader-inner">
+            <div className="blog-page__subheader-copy">
+              <p className="blog-page__subheader-kicker">Quick search</p>
+              <p className="blog-page__subheader-text">Find blog text and cost estimation ideas faster.</p>
+            </div>
+            <label className="blog-page__searchbar" aria-label="Search blog stories">
+              <svg viewBox="0 0 24 24" aria-hidden="true">
+                <path
+                  d="M10.5 4a6.5 6.5 0 1 0 4.06 11.58l4.43 4.43 1.41-1.41-4.43-4.43A6.5 6.5 0 0 0 10.5 4Zm0 2a4.5 4.5 0 1 1 0 9 4.5 4.5 0 0 1 0-9Z"
+                  fill="currentColor"
+                />
+              </svg>
+              <input
+                type="search"
+                value={searchQuery}
+                onChange={(event) => setSearchQuery(event.target.value)}
+                placeholder="Search blog text and cost estimation"
+              />
+            </label>
           </div>
+        </section>
 
-          <div className="est-hero__container blog-page__hero-container">
-            <div className="est-hero__content blog-page__hero-copy">
-              <h1 className="est-hero__title blog-page__title" data-text="Design stories for every home">
-                Design stories for every home
-              </h1>
-              <p className="est-hero__sub blog-page__lead">
-                Explore room-by-room inspiration, styling advice, and buying guides that feel
-                just as polished as the home page.
-              </p>
-
-              <div className="est-hero__cta-row blog-page__cta-row">
-                <a href="#stories" className="est-hero__btn est-hero__btn--primary">
+        <section className="blog-page__banner" id="featured">
+          <div className="blog-page__banner-inner">
+            <div className="blog-page__banner-copy">
+              <p className="blog-page__banner-kicker">{FEATURED_STORY.badge}</p>
+              <h2 className="blog-page__banner-title">{FEATURED_STORY.title}</h2>
+              <p className="blog-page__banner-text">{FEATURED_STORY.excerpt}</p>
+              <div className="blog-page__banner-actions">
+                <a href="#stories" className="blog-page__cta blog-page__cta--solid">
                   Browse stories
                 </a>
-                <a href="#newsletter" className="est-hero__btn est-hero__btn--ghost">
-                  Join newsletter
+                <a href="#contact" className="blog-page__cta blog-page__cta--ghost">
+                  Contact sales
                 </a>
               </div>
             </div>
-          </div>
-
-          <div className="est-hero__scroll" aria-hidden="true">
-            <div className="est-hero__scroll-line" />
-            <span>Scroll</span>
+            <div className="blog-page__banner-card">
+              <div className="blog-page__banner-media">
+                <img src={FEATURED_STORY.image} alt={FEATURED_STORY.title} />
+              </div>
+              <div className="blog-page__banner-meta">
+                <span>{FEATURED_STORY.tag}</span>
+                <span>{FEATURED_STORY.meta}</span>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -172,31 +190,35 @@ export function BlogPage() {
               </p>
             </div>
 
-            <div className="blog-page__grid">
-              {visibleStories.map((story) => (
-                <article
-                  key={story.title}
-                  className={`blog-page__card${story.featured ? " blog-page__card--featured" : ""}`}
-                >
-                  <div className="blog-page__card-media">
-                    <img src={story.image} alt={story.title} />
-                  </div>
-                  <div className="blog-page__card-body">
-                    <p className="blog-page__card-tag">{story.tag}</p>
-                    <h3 className="blog-page__card-title">{story.title}</h3>
-                    <p className="blog-page__card-excerpt">{story.excerpt}</p>
-                    <div className="blog-page__card-foot">
-                      <span className="blog-page__card-meta">{story.meta}</span>
-                      <span className="blog-page__card-link">Read more</span>
+            {visibleStories.length ? (
+              <div className="blog-page__grid">
+                {visibleStories.map((story) => (
+                  <article
+                    key={story.title}
+                    className={`blog-page__card${story.featured ? " blog-page__card--featured" : ""}`}
+                  >
+                    <div className="blog-page__card-media">
+                      <img src={story.image} alt={story.title} />
                     </div>
-                  </div>
-                </article>
-              ))}
-            </div>
+                    <div className="blog-page__card-body">
+                      <p className="blog-page__card-tag">{story.tag}</p>
+                      <h3 className="blog-page__card-title">{story.title}</h3>
+                      <p className="blog-page__card-excerpt">{story.excerpt}</p>
+                      <div className="blog-page__card-foot">
+                        <span className="blog-page__card-meta">{story.meta}</span>
+                        <span className="blog-page__card-link">Read more</span>
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+            ) : (
+              <div className="blog-page__empty">
+                <p>No stories matched your search. Try a room name like Bedroom or Outdoor.</p>
+              </div>
+            )}
           </div>
         </section>
-
-        <NewsletterSection />
 
         <footer className="est-furn-footer blog-page__footer" id="contact">
           <div className="est-furn-footer__inner">

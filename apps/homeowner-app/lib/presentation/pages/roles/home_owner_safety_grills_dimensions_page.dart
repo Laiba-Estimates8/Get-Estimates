@@ -22,6 +22,12 @@ String _dimensionsFlowDisplayLabel(Map<String, dynamic> args) {
   if (flowKind == 'mainGate') {
     return RouteArgs.string(args, 'flowLabel') ?? 'Main Gate';
   }
+  if (flowKind == 'entranceDoor') {
+    return RouteArgs.string(args, 'flowLabel') ?? 'Entrance Door';
+  }
+  if (flowKind == 'roomDoor') {
+    return RouteArgs.string(args, 'flowLabel') ?? 'Room Door';
+  }
   if (flowKind == 'ceilings') {
     final room = RouteArgs.string(args, 'flowLabel')?.trim() ?? '';
     return room.isNotEmpty ? '$room · Ceilings' : 'Ceilings';
@@ -218,14 +224,14 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         return HomeOwnerStackedRouteWithBottomChrome(
           backdrop: HomeOwnerMintSheetColors.mintBackgroundOf(context),
           main: SingleChildScrollView(
-            padding:
-                EdgeInsets.fromLTRB(
-                  homeOwnerTabletInset(data),
-                  data.sy(59),
-                  homeOwnerTabletInset(data),
-                  data.sy(24),
-                ) +
-                HomeOwnerStackedNavLayout.scrollBottomOnly(context, data),
+            padding: EdgeInsets.fromLTRB(
+              homeOwnerTabletInset(data),
+              data.sy(59),
+              homeOwnerTabletInset(data),
+              data.sy(24) +
+                  HomeOwnerStackedNavLayout.scrollBottomOnly(context, data)
+                      .bottom,
+            ),
             child: Column(
               children: [
                 _buildTopBar(data),
@@ -530,6 +536,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               Expanded(
                 child: TextField(
                   controller: _estimateNameController,
+                  scrollPadding: EdgeInsets.zero,
                   decoration: InputDecoration(
                     hintText: 'Enter name..',
                     hintStyle: TextStyle(
@@ -732,6 +739,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                                 height: data.sy(98).clamp(90.0, 102.0),
                                 child: TextField(
                                   controller: _consultationNoteController,
+                                  scrollPadding: EdgeInsets.zero,
                                   maxLines: null,
                                   expands: true,
                                   style: TextStyle(
@@ -854,6 +862,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
           child: TextField(
             controller: controller,
             focusNode: focusNode,
+            scrollPadding: EdgeInsets.zero,
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: const <TextInputFormatter>[
               FeetTextInputFormatter(),
@@ -913,6 +922,8 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                   RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
               final isMainGate = flowKind == 'mainGate';
               final isCeilings = flowKind == 'ceilings';
+              final isDoorFlow =
+                  flowKind == 'entranceDoor' || flowKind == 'roomDoor';
               final productId = RouteArgs.string(args, 'productId');
               final existingDesignId = RouteArgs.string(
                 args,
@@ -961,6 +972,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                     args,
                     'ceilingRoomId',
                   )!.trim(),
+                if (isDoorFlow) 'flowKind': flowKind,
                 'folderIconId': _selectedFolderIconId,
                 if (productId != null && productId.isNotEmpty)
                   'productId': productId,

@@ -30,6 +30,7 @@ class HomeOwnerSafetyGrillsEstimatePage extends StatefulWidget {
     this.heightText = '0',
     this.previewImageAsset,
     this.previewImageAssets,
+    this.flowKind,
     this.flowLabel,
     this.materialPricePerSqft,
     this.productId,
@@ -50,6 +51,7 @@ class HomeOwnerSafetyGrillsEstimatePage extends StatefulWidget {
   final String heightText;
   final String? previewImageAsset;
   final List<String>? previewImageAssets;
+  final String? flowKind;
   final String? flowLabel;
 
   /// From admin product upload (PKR / sq. ft.); estimate uses this instead of
@@ -576,12 +578,15 @@ class _HomeOwnerSafetyGrillsEstimatePageState
 
   void _editSavedEstimate() {
     if (!_ensureRateReadyForActions()) return;
+    final flowKind = widget.flowKind?.trim();
     final flowLabel = widget.flowLabel ?? 'Railings & Grills';
     final preview = widget.previewImageAsset?.trim();
     Navigator.of(context).pushNamed(
       AppRouter.homeOwnerSafetyGrillsDimensions,
       arguments: <String, dynamic>{
-        'flowKind': 'safetyGrills',
+        'flowKind': (flowKind != null && flowKind.isNotEmpty)
+            ? flowKind
+            : 'safetyGrills',
         'flowLabel': flowLabel,
         if (preview != null && preview.isNotEmpty) 'previewImageAsset': preview,
         if (widget.productId != null && widget.productId!.trim().isNotEmpty)
@@ -786,6 +791,8 @@ class _HomeOwnerSafetyGrillsEstimatePageState
         'designId': _designId,
         'title': title,
         'type': flowLabel,
+        if (widget.flowKind != null && widget.flowKind!.trim().isNotEmpty)
+          'flowKind': widget.flowKind!.trim(),
         'lengthText': widget.lengthText,
         'heightText': widget.heightText,
         'total': total,

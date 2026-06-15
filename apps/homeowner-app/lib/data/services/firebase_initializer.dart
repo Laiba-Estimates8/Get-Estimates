@@ -79,10 +79,10 @@ Future<void> _firebaseInitializeWithRetry() async {
 Future<void> _activateAppCheck() async {
   try {
     await FirebaseAppCheck.instance.activate(
-      androidProvider: kDebugMode
-          ? AndroidProvider.debug
-          : AndroidProvider.playIntegrity,
-      appleProvider: AppleProvider.deviceCheck,
+      providerAndroid: kDebugMode
+          ? const AndroidDebugProvider()
+          : const AndroidPlayIntegrityProvider(),
+      providerApple: const AppleDeviceCheckProvider(),
     );
 
     debugPrint('[FirebaseInitializer] App Check activated.');

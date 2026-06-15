@@ -325,6 +325,7 @@ class AppRouter {
               args,
               'previewImageAssets',
             ),
+            flowKind: RouteArgs.string(args, 'flowKind'),
             flowLabel: RouteArgs.string(args, 'flowLabel'),
             materialPricePerSqft: RouteArgs.doubleValue(
               args,

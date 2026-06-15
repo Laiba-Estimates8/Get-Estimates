@@ -5,6 +5,7 @@ import { InspirationGalleryPage } from "./inspiration/InspirationGalleryPage";
 import { InspirationProductDetailsPage } from "./inspiration/InspirationProductDetailsPage";
 import { PrivacyPolicy } from "./legal/PrivacyPolicy";
 import { TermsConditions } from "./legal/TermsConditions";
+import { ChatWidget } from "./chat/ChatWidget";
 
 export function AppRouter() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
@@ -41,7 +42,8 @@ export function AppRouter() {
   }, []);
 
   // Render appropriate component based on route
-  switch (currentPath) {
+  const renderPage = () => {
+    switch (currentPath) {
     case '/privacy-policy':
       return (
         <div>
@@ -101,5 +103,13 @@ export function AppRouter() {
     
     default:
       return <EstimatesLandingChrome />;
-  }
+    }
+  };
+
+  return (
+    <>
+      {renderPage()}
+      <ChatWidget />
+    </>
+  );
 }

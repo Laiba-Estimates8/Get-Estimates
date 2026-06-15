@@ -55,6 +55,8 @@ class _InspirationProductDetailsViewModel {
     this.materialType = 'UPVC',
     this.isSafetyGrillsFlow = false,
     this.isMainGateFlow = false,
+    this.isEntranceDoorFlow = false,
+    this.isRoomDoorFlow = false,
     this.isCeilingsFlow = false,
     this.flowKind,
     this.flowLabel,
@@ -93,6 +95,8 @@ class _InspirationProductDetailsViewModel {
   final String materialType;
   final bool isSafetyGrillsFlow;
   final bool isMainGateFlow;
+  final bool isEntranceDoorFlow;
+  final bool isRoomDoorFlow;
   final bool isCeilingsFlow;
   final String? flowKind;
   final String? flowLabel;
@@ -162,6 +166,10 @@ class _InspirationProductDetailsViewModel {
       isSafetyGrillsFlow:
           RouteArgs.boolValue(args, 'isSafetyGrillsFlow') ?? false,
       isMainGateFlow: RouteArgs.boolValue(args, 'isMainGateFlow') ?? false,
+      isEntranceDoorFlow:
+          RouteArgs.boolValue(args, 'isEntranceDoorFlow') ?? false,
+      isRoomDoorFlow:
+          RouteArgs.boolValue(args, 'isRoomDoorFlow') ?? false,
       isCeilingsFlow: RouteArgs.boolValue(args, 'isCeilingsFlow') ?? false,
       flowKind: RouteArgs.string(args, 'flowKind'),
       flowLabel: RouteArgs.string(args, 'flowLabel'),
@@ -1624,7 +1632,17 @@ class _HomeOwnerInspirationProductDetailsPageState
       );
       return;
     }
-    if (w.isSafetyGrillsFlow || w.isMainGateFlow) {
+    if (w.isSafetyGrillsFlow ||
+        w.isMainGateFlow ||
+        w.isEntranceDoorFlow ||
+        w.isRoomDoorFlow) {
+      final nextFlowKind = w.isMainGateFlow
+          ? 'mainGate'
+          : w.isEntranceDoorFlow
+          ? 'entranceDoor'
+          : w.isRoomDoorFlow
+          ? 'roomDoor'
+          : 'safetyGrills';
       Navigator.of(context).pushNamed(
         AppRouter.homeOwnerSafetyGrillsDimensions,
         arguments: {
@@ -1634,7 +1652,7 @@ class _HomeOwnerInspirationProductDetailsPageState
           'previewImageAsset': w.previewImageUrl ?? w.previewImageAsset,
           if (w.previewImageAssets != null && w.previewImageAssets!.isNotEmpty)
             'previewImageAssets': w.previewImageAssets,
-          'flowKind': w.isMainGateFlow ? 'mainGate' : 'safetyGrills',
+          'flowKind': nextFlowKind,
           'flowLabel': w.flowLabel,
           if (w.railingsGrillsLine != null &&
               w.railingsGrillsLine!.trim().isNotEmpty)

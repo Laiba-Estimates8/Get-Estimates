@@ -312,6 +312,7 @@ class _HomeOwnerWindowMeshMeasurePageState
         SizedBox(height: data.sy(6)),
         TextField(
           controller: controller,
+          scrollPadding: EdgeInsets.zero,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
             filled: true,

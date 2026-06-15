@@ -50,6 +50,14 @@
       },
       "oauth_client": [
         {
+          "client_id": "420021739984-4h1etkbm2jb46qg1ea1qlpl92todv9fe.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "app.getestimates.hw",
+            "certificate_hash": "824f87ecdfd11c18635cafe4b42d56adadc977bf"
+          }
+        },
+        {
           "client_id": "420021739984-qp1jfe6c5tsfhkajkvtiv22vu7s21v9g.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {

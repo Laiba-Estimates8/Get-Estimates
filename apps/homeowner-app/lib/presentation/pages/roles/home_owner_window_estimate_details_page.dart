@@ -1409,13 +1409,14 @@ class _HomeOwnerWindowEstimateDetailsPageState
     return SizedBox(
       height: data.sy(49).clamp(46.0, 50.0),
       child: TextField(
-        controller: controller,
-        focusNode: controller == _widthController
-            ? _widthFocusNode
-            : controller == _heightController
-            ? _heightFocusNode
-            : null,
-        keyboardType:
+          controller: controller,
+          focusNode: controller == _widthController
+              ? _widthFocusNode
+              : controller == _heightController
+                  ? _heightFocusNode
+                  : null,
+          scrollPadding: EdgeInsets.zero,
+          keyboardType:
             controller == _widthController || controller == _heightController
             ? const TextInputType.numberWithOptions(decimal: true)
             : TextInputType.text,

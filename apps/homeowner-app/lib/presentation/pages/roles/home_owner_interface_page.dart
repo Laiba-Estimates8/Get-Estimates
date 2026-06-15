@@ -3762,12 +3762,17 @@ class _HeaderIcons extends StatelessWidget {
           child: Container(
             padding: EdgeInsets.all(data.sr(6)),
             decoration: BoxDecoration(
-              color: _applyScrollAlpha(
-                Theme.of(context).brightness == Brightness.dark
-                    ? AppColors.darkSurface
-                    : Colors.white,
-                alpha,
-              ),
+              gradient: hasUnreadNotifications
+                  ? AppColors.primaryGrGradient
+                  : null,
+              color: hasUnreadNotifications
+                  ? null
+                  : _applyScrollAlpha(
+                      Theme.of(context).brightness == Brightness.dark
+                          ? AppColors.darkSurface
+                          : Colors.white,
+                      alpha,
+                    ),
               shape: BoxShape.circle,
             ),
             child: Stack(

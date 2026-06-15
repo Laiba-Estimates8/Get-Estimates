@@ -101,6 +101,12 @@ export function ContactSection() {
                   key={method.id}
                   href={method.action}
                   className="contact-method"
+                  onClick={(event) => {
+                    if (method.id === "chat") {
+                      event.preventDefault();
+                      window.dispatchEvent(new Event("gechat:open"));
+                    }
+                  }}
                 >
                   <div className="contact-method__icon">
                     {method.icon}

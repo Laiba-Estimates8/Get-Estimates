@@ -1520,6 +1520,8 @@ class _HomeOwnerInspirationGalleryPageState
         RouteArgs.string(args, 'wardrobeSubCategoryId') ?? '';
     final isSafetyGrillsFlow = flowKind == 'safetyGrills';
     final isMainGateFlow = flowKind == 'mainGate';
+    final isEntranceDoorFlow = flowKind == 'entranceDoor';
+    final isRoomDoorFlow = flowKind == 'roomDoor';
     final isCeilingsFlow = flowKind == 'ceilings';
     final materialType = RouteArgs.string(args, 'materialType') ?? '';
     final windowTypeIdArg = RouteArgs.string(args, 'windowTypeId') ?? '';
@@ -1539,8 +1541,6 @@ class _HomeOwnerInspirationGalleryPageState
             exteriorPlotId.isEmpty &&
             ceilingRoomIdArg.isEmpty &&
             flowLabel.isEmpty) ||
-        flowKind == 'entranceDoor' ||
-        flowKind == 'roomDoor' ||
         flowKind == 'kitchenWardrobe' ||
         flowKind == 'clothingWardrobe' ||
         flowKind == 'spaceDesigner';
@@ -1560,6 +1560,8 @@ class _HomeOwnerInspirationGalleryPageState
         'materialType': materialType,
         'isSafetyGrillsFlow': isSafetyGrillsFlow,
         'isMainGateFlow': isMainGateFlow,
+        'isEntranceDoorFlow': isEntranceDoorFlow,
+        'isRoomDoorFlow': isRoomDoorFlow,
         'isCeilingsFlow': isCeilingsFlow,
         'flowKind': flowKind,
         'flowLabel': flowLabel,

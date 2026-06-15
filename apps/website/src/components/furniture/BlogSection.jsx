@@ -1,4 +1,3 @@
-import { estimatesAssets as a } from "../../figma/assets";
 import { BLOG_POSTS } from "../../data/furnitureDemo";
 import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 
@@ -18,23 +17,37 @@ export function BlogSection() {
             </h2>
             <a href="/blog" className="est-furn-blog__all">
               View all blog post
-              <img src={a.blogChevron} alt="" width={23} height={22} />
+              <svg viewBox="0 0 24 24" aria-hidden="true" className="est-furn-blog__all-icon">
+                <path
+                  d="M8.25 5.25a.75.75 0 0 0 0 1.5h5.69l-8.47 8.47a.75.75 0 1 0 1.06 1.06L15 7.81v5.69a.75.75 0 0 0 1.5 0V6a.75.75 0 0 0-.75-.75h-7.5Z"
+                  fill="currentColor"
+                />
+              </svg>
             </a>
           </div>
           <div className="est-furn-blog__cards">
             {BLOG_POSTS.map((post) => (
               <article key={post.title} className="est-furn-blog-card">
-                <div className="est-furn-blog-card__media" aria-hidden />
-                <p className="est-furn-blog-card__tag">{post.tag}</p>
-                <h3 className="est-furn-blog-card__headline">{post.title}</h3>
-                {post.cta ? (
-                  <div className="est-furn-blog-card__cta-wrap">
-                    <button type="button" className="est-furn-btn est-furn-btn--solid">
-                      {post.cta}
-                    </button>
-                    <img className="est-furn-blog-card__ptr" src={a.blogPointer} alt="" width={28} height={28} />
-                  </div>
-                ) : null}
+                <div className="est-furn-blog-card__media">
+                  {post.image ? <img src={post.image} alt={post.title} /> : null}
+                </div>
+                <div className="est-furn-blog-card__body">
+                  <p className="est-furn-blog-card__tag">{post.tag}</p>
+                  <h3 className="est-furn-blog-card__headline">{post.title}</h3>
+                  {post.cta ? (
+                    <div className="est-furn-blog-card__cta-wrap">
+                      <button type="button" className="est-furn-btn est-furn-btn--solid">
+                        {post.cta}
+                        <svg viewBox="0 0 24 24">
+                          <path
+                            d="M8.22 6.22a.75.75 0 0 1 1.06 0L15 11.94V8.25a.75.75 0 0 1 1.5 0v5.5a.75.75 0 0 1-.75.75h-5.5a.75.75 0 0 1 0-1.5h3.69L8.22 7.28a.75.75 0 0 1 0-1.06Z"
+                            fill="currentColor"
+                          />
+                        </svg>
+                      </button>
+                    </div>
+                  ) : null}
+                </div>
               </article>
             ))}
           </div>

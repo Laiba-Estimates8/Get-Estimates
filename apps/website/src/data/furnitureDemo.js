@@ -137,9 +137,9 @@ export const BATHROOM = [
 ];
 
 export const STAFF_PICK = [
-  { title: "Console Tables" },
-  { title: "Throw Pillows & Blankets" },
-  { title: "Lamps, Chandeliers" },
+  { title: "Console Tables", image: "/cat-entryway.png" },
+  { title: "Throw Pillows & Blankets", image: "/cat-home-decor.png" },
+  { title: "Lamps, Chandeliers", image: "/cat-accent.png" },
 ];
 
 export const INSPIRATION_FILTERS = [
@@ -325,12 +325,14 @@ export const BLOG_POSTS = [
   {
     tag: "Style, trending",
     title: "Living Room Inspiration: 10 Stunning Sofa Styles to Transform Your Space",
+    image: "/cat-living-room.png",
     cta: "Learn more",
     featured: true,
   },
   {
     tag: "Home Decor",
     title: "How to Choose the Perfect Dining Table for Your Home",
+    image: "/cat-dining-room.png",
     featured: false,
   },
 ];

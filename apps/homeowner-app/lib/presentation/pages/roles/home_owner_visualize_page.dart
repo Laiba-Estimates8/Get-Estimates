@@ -475,6 +475,7 @@ class _HomeOwnerWindowEstimatePageState
               Expanded(
                 child: TextField(
                   controller: _estimateNameController,
+                  scrollPadding: EdgeInsets.zero,
                   decoration: InputDecoration(
                     hintText: 'Enter name..',
                     hintStyle: TextStyle(
