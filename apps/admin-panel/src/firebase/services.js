@@ -2431,7 +2431,6 @@ export async function deleteInspirationGalleryItem(itemOrId, storagePath, option
         query(
           collection(db, INSPIRATION_GALLERY_COLLECTION),
           where("productId", "==", sourceDocId),
-          limit(5),
         ),
       );
       await Promise.all(

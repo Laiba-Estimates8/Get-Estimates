@@ -76,6 +76,11 @@ function galleryDeleteTargetForRow(row) {
   };
 }
 
+function bulkDeleteKeyForRow(row) {
+  const target = galleryDeleteTargetForRow(row);
+  return `${target.sourceCollection}:${target.sourceDocId}`;
+}
+
 /** Stable compare for blur-lock maps keyed by image URL */
 function inspirationArchLocksFingerprint(map) {
   return Object.entries(map || {})
@@ -1185,19 +1190,38 @@ function InspirationGalleryManagePage() {
       setBulkDeleteOpen(false);
       return;
     }
+    const uniqueRows = [];
+    const seenDeleteKeys = new Set();
+    for (const row of rows) {
+      const key = bulkDeleteKeyForRow(row);
+      if (seenDeleteKeys.has(key)) continue;
+      seenDeleteKeys.add(key);
+      uniqueRows.push(row);
+    }
     setSaving(true);
     setError("");
     setMessage("");
     let ok = 0;
     let fail = 0;
     try {
-      for (const row of rows) {
-        try {
-          const deleteTarget = galleryDeleteTargetForRow(row);
-          await deleteInspirationGalleryItem(row, row.storagePath, deleteTarget);
-          ok += 1;
-        } catch {
-          fail += 1;
+      const concurrency = 4;
+      for (let i = 0; i < uniqueRows.length; i += concurrency) {
+        const chunk = uniqueRows.slice(i, i + concurrency);
+        setMessage(
+          `Deleting ${Math.min(i + 1, uniqueRows.length)}-${Math.min(i + chunk.length, uniqueRows.length)} of ${uniqueRows.length}…`,
+        );
+        const results = await Promise.allSettled(
+          chunk.map(async (row) => {
+            const deleteTarget = galleryDeleteTargetForRow(row);
+            await deleteInspirationGalleryItem(row, row.storagePath, deleteTarget);
+          }),
+        );
+        for (const result of results) {
+          if (result.status === "fulfilled") {
+            ok += 1;
+          } else {
+            fail += 1;
+          }
         }
       }
       setBulkDeleteOpen(false);
