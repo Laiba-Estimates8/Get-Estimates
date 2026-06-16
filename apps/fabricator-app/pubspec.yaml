@@ -128,9 +128,9 @@ flutter:
 flutter_launcher_icons:
   android: true
   ios: true
-  image_path: assets/images/ls_page_3_logo.png
-  adaptive_icon_background: "#FFFFFF"
-  adaptive_icon_foreground: assets/images/ls_page_3_logo.png
+  image_path: assets/images/fabricator_app_icon.png
+  adaptive_icon_background: "#1D4B35"
+  adaptive_icon_foreground: assets/images/fabricator_app_icon.png
   remove_alpha_ios: true
 
 flutter_native_splash:
