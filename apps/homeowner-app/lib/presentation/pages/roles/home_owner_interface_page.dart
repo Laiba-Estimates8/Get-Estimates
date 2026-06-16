@@ -3213,7 +3213,8 @@ class _EstimatorCardState extends State<_EstimatorCard>
 
   Future<void> _loadRandomGallerySlides() async {
     try {
-      final docs = await fetchActiveInspirationGalleryDocuments();
+      final sources = await fetchActiveInspirationSources();
+      final docs = [...sources.galleryDocs, ...sources.productDocs];
 
       final urls = docs
           .map((doc) => MapEntry(doc, doc.data()))
@@ -3247,6 +3248,10 @@ class _EstimatorCardState extends State<_EstimatorCard>
               data,
               galleryUris,
             );
+            final fullSizeUri = hero.fallbackUri.trim();
+            if (fullSizeUri.isNotEmpty) {
+              return fullSizeUri;
+            }
             return hero.displayUri.trim();
           })
           .where((url) => url.isNotEmpty)
@@ -3537,25 +3542,51 @@ class _CarouselCardItem extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(data.sr(20)),
         ),
-        child: isNetwork
-            ? FirestoreImage(
-                uri: imageAsset,
-                fit: BoxFit.cover,
-                width: cardWidth,
-                height: cardHeight,
-                fadeInDuration: Duration.zero,
-                progressPlaceholder: _loadPlaceholder,
-                placeholder: _loadPlaceholder,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (isNetwork)
+              Positioned.fill(
+                child: FittedBox(
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.hardEdge,
+                  child: SizedBox(
+                    width: cardWidth,
+                    height: cardHeight,
+                    child: FirestoreImage(
+                      uri: imageAsset,
+                      fit: BoxFit.cover,
+                      fadeInDuration: Duration.zero,
+                      progressPlaceholder: _loadPlaceholder,
+                      placeholder: _loadPlaceholder,
+                    ),
+                  ),
+                ),
               )
-            : Image.asset(
-                imageAsset,
-                fit: BoxFit.cover,
-                filterQuality: FilterQuality.low,
-                isAntiAlias: false,
-                cacheWidth: wPx,
-                cacheHeight: hPx,
-                gaplessPlayback: true,
+            else
+              Positioned.fill(
+                child: FittedBox(
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.hardEdge,
+                  child: SizedBox(
+                    width: cardWidth,
+                    height: cardHeight,
+                    child: Image.asset(
+                      imageAsset,
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.low,
+                      isAntiAlias: false,
+                      cacheWidth: wPx,
+                      cacheHeight: hPx,
+                      gaplessPlayback: true,
+                    ),
+                  ),
+                ),
               ),
+          ],
+        ),
       ),
     );
   }
@@ -3685,138 +3716,146 @@ class _HeaderIcons extends StatelessWidget {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        // Chat Icon — primary green + red dot when a new inbound message arrives.
+        // Chat Icon — uses the shared scheme below.
         ListenableBuilder(
           listenable: HomeownerMessagingCenter.instance,
           builder: (context, _) {
-            final hasUnread =
-                HomeownerMessagingCenter.instance.chatHeaderUnread;
-            return InkWell(
+            return _headerCircleIcon(
+              context,
+              icon: Icons.chat_bubble_rounded,
+              hasUnread: HomeownerMessagingCenter.instance.chatHeaderUnread,
               onTap: () {
                 HomeownerMessagingCenter.instance.clearChatHeaderUnread();
                 Navigator.of(context).pushNamed(AppRouter.homeOwnerChatThreads);
               },
-              borderRadius: BorderRadius.circular(data.sr(24)),
-              child: Container(
-                padding: EdgeInsets.all(data.sr(6)),
-                decoration: BoxDecoration(
-                  gradient: hasUnread ? AppColors.primaryGrGradient : null,
-                  color: hasUnread
-                      ? null
-                      : _applyScrollAlpha(
-                          Theme.of(context).brightness == Brightness.dark
-                              ? AppColors.darkSurface
-                              : Colors.white,
-                          alpha,
-                        ),
-                  shape: BoxShape.circle,
-                ),
-                child: Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Icon(
-                      Icons.chat_bubble_rounded,
-                      color: hasUnread
-                          ? _applyScrollAlpha(Colors.white, alpha)
-                          : _applyScrollAlpha(
-                              Theme.of(context).brightness == Brightness.dark
-                                  ? AppColors.darkText
-                                  : const Color(0xFF2E2D2D),
-                              alpha,
-                            ),
-                      size: data.sr(20).clamp(18.0, 22.0),
-                    ),
-                    if (hasUnread)
-                      Positioned(
-                        right: -data.sr(2),
-                        top: -data.sr(2),
-                        child: Container(
-                          width: data.sr(7).clamp(5.0, 9.0),
-                          height: data.sr(7).clamp(5.0, 9.0),
-                          decoration: BoxDecoration(
-                            color: _applyScrollAlpha(Colors.red, alpha),
-                            shape: BoxShape.circle,
-                            border: Border.all(
-                              color: _applyScrollAlpha(
-                                Theme.of(context).brightness == Brightness.dark
-                                    ? AppColors.darkSurface
-                                    : Colors.white,
-                                alpha,
-                              ),
-                              width: 1.5,
-                            ),
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
             );
           },
         ),
         SizedBox(width: data.sx(10)),
-        InkWell(
+        // Notification Icon — always theme-reversed: white/black in light,
+        // black/white in dark, while keeping the unread dot.
+        _notificationCircleIcon(
+          context,
+          hasUnread: hasUnreadNotifications,
           onTap: () =>
               Navigator.of(context).pushNamed(AppRouter.homeOwnerNotification),
-          borderRadius: BorderRadius.circular(data.sr(24)),
-          child: Container(
-            padding: EdgeInsets.all(data.sr(6)),
-            decoration: BoxDecoration(
-              gradient: hasUnreadNotifications
-                  ? AppColors.primaryGrGradient
-                  : null,
-              color: hasUnreadNotifications
-                  ? null
-                  : _applyScrollAlpha(
-                      Theme.of(context).brightness == Brightness.dark
-                          ? AppColors.darkSurface
-                          : Colors.white,
-                      alpha,
-                    ),
-              shape: BoxShape.circle,
-            ),
-            child: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                Icon(
-                  Icons.notifications,
-                  color: hasUnreadNotifications
-                      ? _applyScrollAlpha(Colors.white, alpha)
-                      : _applyScrollAlpha(
-                          Theme.of(context).brightness == Brightness.dark
-                              ? AppColors.darkText
-                              : const Color(0xFF2E2D2D),
-                          alpha,
-                        ),
-                  size: data.sr(20).clamp(18.0, 22.0),
-                ),
-                if (hasUnreadNotifications)
-                  Positioned(
-                    right: 0,
-                    top: 0,
-                    child: Container(
-                      width: data.sr(7).clamp(5.0, 9.0),
-                      height: data.sr(7).clamp(5.0, 9.0),
-                      decoration: BoxDecoration(
-                        color: _applyScrollAlpha(Colors.red, alpha),
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: _applyScrollAlpha(
-                            Theme.of(context).brightness == Brightness.dark
-                                ? AppColors.darkSurface
-                                : Colors.white,
-                            alpha,
-                          ),
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
         ),
       ],
+    );
+  }
+
+  /// Circular header action shared by the chat and notification icons so both
+  /// always use the exact same color scheme: a neutral surface circle with a
+  /// dark glyph, switching to the primary green gradient + white glyph (with a
+  /// red unread dot) when [hasUnread] is true.
+  Widget _headerCircleIcon(
+    BuildContext context, {
+    required IconData icon,
+    required bool hasUnread,
+    required VoidCallback onTap,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceColor = _applyScrollAlpha(
+      isDark ? AppColors.darkSurface : Colors.white,
+      alpha,
+    );
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(data.sr(24)),
+      child: Container(
+        padding: EdgeInsets.all(data.sr(6)),
+        decoration: BoxDecoration(
+          gradient: hasUnread ? AppColors.primaryGrGradient : null,
+          color: hasUnread ? null : surfaceColor,
+          shape: BoxShape.circle,
+        ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Icon(
+              icon,
+              color: hasUnread
+                  ? _applyScrollAlpha(Colors.white, alpha)
+                  : _applyScrollAlpha(
+                      isDark ? AppColors.darkText : const Color(0xFF2E2D2D),
+                      alpha,
+                    ),
+              size: data.sr(20).clamp(18.0, 22.0),
+            ),
+            if (hasUnread)
+              Positioned(
+                right: -data.sr(2),
+                top: -data.sr(2),
+                child: Container(
+                  width: data.sr(7).clamp(5.0, 9.0),
+                  height: data.sr(7).clamp(5.0, 9.0),
+                  decoration: BoxDecoration(
+                    color: _applyScrollAlpha(Colors.red, alpha),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: surfaceColor,
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _notificationCircleIcon(
+    BuildContext context, {
+    required bool hasUnread,
+    required VoidCallback onTap,
+  }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final surfaceColor = _applyScrollAlpha(
+      isDark ? Colors.black : Colors.white,
+      alpha,
+    );
+    final iconColor = _applyScrollAlpha(
+      isDark ? Colors.white : Colors.black,
+      alpha,
+    );
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(data.sr(24)),
+      child: Container(
+        padding: EdgeInsets.all(data.sr(6)),
+        decoration: BoxDecoration(
+          color: surfaceColor,
+          shape: BoxShape.circle,
+        ),
+        child: Stack(
+          clipBehavior: Clip.none,
+          children: [
+            Icon(
+              Icons.notifications,
+              color: iconColor,
+              size: data.sr(22).clamp(20.0, 24.0),
+            ),
+            if (hasUnread)
+              Positioned(
+                right: -data.sr(2),
+                top: -data.sr(2),
+                child: Container(
+                  width: data.sr(7).clamp(5.0, 9.0),
+                  height: data.sr(7).clamp(5.0, 9.0),
+                  decoration: BoxDecoration(
+                    color: _applyScrollAlpha(Colors.red, alpha),
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: surfaceColor,
+                      width: 1.5,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
     );
   }
 }

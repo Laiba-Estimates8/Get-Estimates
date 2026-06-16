@@ -53,7 +53,8 @@ class FirestoreImagePrecache {
         onTimeout: () {},
       );
       if (FirebaseAuth.instance.currentUser == null) return;
-      final docs = await fetchActiveInspirationGalleryDocuments();
+      final sources = await fetchActiveInspirationSources();
+      final docs = [...sources.galleryDocs, ...sources.productDocs];
       final uris = <String>[];
       for (final doc in docs) {
         if (uris.length >= limit) break;

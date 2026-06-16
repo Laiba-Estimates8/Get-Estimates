@@ -61,8 +61,9 @@ class _InspirationProductDetailsViewModel {
     this.flowKind,
     this.flowLabel,
     this.railingsGrillsLine,
-    this.ceilingRoomId,]
+    this.ceilingRoomId,
     this.hideActionButtons = false,
+
     this.inspirationGalleryBackArguments = const <String, dynamic>{},
     this.homeownerEstimateName,
     this.folderIconId = EstimateFolderIcons.defaultId,
@@ -977,7 +978,7 @@ class _HomeOwnerInspirationProductDetailsPageState
                             : (index == 0 && w.fallbackImageUrl.isNotEmpty
                                 ? w.fallbackImageUrl
                                 : null),
-                        fit: BoxFit.contain,
+                        fit: BoxFit.cover,
                         width: double.infinity,
                         height: double.infinity,
                         memCacheWidth: memPx,
@@ -1096,14 +1097,14 @@ class _HomeOwnerInspirationProductDetailsPageState
             Positioned(
               left: 0,
               right: 0,
-              bottom: data.sy(12),
+              bottom: data.sy(8).clamp(6.0, 10.0),
               child: Row(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: List.generate(_galleryImages.length, (index) {
                   final active = index == _activeImageIndex;
                   return AnimatedContainer(
                     duration: const Duration(milliseconds: 180),
-                    margin: EdgeInsets.symmetric(horizontal: data.sx(3)),
+                    margin: EdgeInsets.symmetric(horizontal: data.sx(2)),
                     width: active ? data.sx(16).clamp(12.0, 16.0) : data.sx(6),
                     height: data.sy(6),
                     decoration: BoxDecoration(
@@ -1149,7 +1150,7 @@ class _HomeOwnerInspirationProductDetailsPageState
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
-      margin: EdgeInsets.only(top: data.sy(16)),
+      margin: EdgeInsets.only(top: data.sy(6).clamp(2.0, 8.0)),
       padding: EdgeInsets.fromLTRB(
         homeOwnerTabletInset(data),
         data.sy(20),

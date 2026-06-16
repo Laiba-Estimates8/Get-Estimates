@@ -1,3 +1,5 @@
+import { useEffect, useRef, useState } from "react";
+
 const FEATURE_ROWS = [
   {
     id: "browse",
@@ -54,20 +56,44 @@ const FEATURE_ROWS = [
 ];
 
 export function FeatureRowsSection() {
+  const sectionRef = useRef(null);
+  const [visibleRows, setVisibleRows] = useState([]);
+
+  useEffect(() => {
+    const root = sectionRef.current;
+    if (!root) return undefined;
+
+    const cards = Array.from(root.querySelectorAll("[data-reveal-row]"));
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        entries.forEach((entry) => {
+          if (!entry.isIntersecting) return;
+          const index = Number(entry.target.getAttribute("data-reveal-row"));
+          setVisibleRows((current) => (current.includes(index) ? current : [...current, index]));
+          observer.unobserve(entry.target);
+        });
+      },
+      { threshold: 0.2, rootMargin: "0px 0px -10% 0px" }
+    );
+
+    cards.forEach((card) => observer.observe(card));
+
+    return () => observer.disconnect();
+  }, []);
+
   return (
-    <section className="est-feats" id="features" aria-labelledby="est-feats-title">
+    <section ref={sectionRef} className="est-feats est-feats--rows" id="features" aria-labelledby="est-feats-title">
       <div className="est-feats__inner">
         {FEATURE_ROWS.map((feature, index) => (
           <article
             key={feature.id}
-            className={`est-feat${feature.flip ? " est-feat--flip" : ""}`}
+            data-reveal-row={index}
+            className={`est-feat${feature.flip ? " est-feat--flip" : ""}${visibleRows.includes(index) ? " is-visible" : ""}`}
           >
-            <div className="est-feat__copy">
+            <div className="est-feat__copy" style={{ transitionDelay: `${index * 90}ms` }}>
               <p className="est-feat__tag">{feature.tag}</p>
-              <h3
-                id={index === 0 ? "est-feats-title" : undefined}
-                className="est-feat__title"
-              >
+              <h3 id={index === 0 ? "est-feats-title" : undefined} className="est-feat__title">
                 {feature.title}
               </h3>
               <p className="est-feat__body">{feature.body}</p>
@@ -76,10 +102,18 @@ export function FeatureRowsSection() {
               </a>
             </div>
 
-            <div className={`est-feat__visual est-feat__visual--${feature.image}`} aria-hidden="true">
+            <div
+              className={`est-feat__visual est-feat__visual--${feature.image}`}
+              aria-hidden="true"
+              style={{ transitionDelay: `${index * 120 + 100}ms` }}
+            >
               <div className="est-feat__media" />
               {feature.chips.map((chip) => (
-                <div key={`${feature.id}-${chip.pos}`} className={`est-feat__chip est-feat__chip--${chip.pos}`}>
+                <div
+                  key={`${feature.id}-${chip.pos}`}
+                  className={`est-feat__chip est-feat__chip--${chip.pos}`}
+                  style={{ transitionDelay: `${index * 120 + 180}ms` }}
+                >
                   <div className="est-feat__chip-icon">{chip.icon}</div>
                   <div className="est-feat__chip-info">
                     <span className="est-feat__chip-label">{chip.label}</span>

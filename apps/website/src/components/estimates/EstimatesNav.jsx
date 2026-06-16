@@ -9,16 +9,38 @@ const LINKS = [
   { href: "#contact",  label: "Contact" },
 ];
 
-export function EstimatesNav() {
-  const [scrolled, setScrolled] = useState(false);
+function buildLinkHref(link, currentPath) {
+  if (link.isRoute) return link.href;
+  return currentPath === "/" ? link.href : `/${link.href}`;
+}
+
+function isLinkActive(link, currentPath) {
+  if (currentPath === "/blog") {
+    return link.isRoute && link.href === "/blog";
+  }
+
+  if (currentPath === "/inspiration-gallery" || currentPath === "/inspiration-gallery/details") {
+    return link.href === "#popular";
+  }
+
+  if (link.isRoute) {
+    return currentPath === link.href;
+  }
+
+  return link.href === "#hero";
+}
+
+export function EstimatesNav({ currentPath = "/" }) {
+  const isInnerPage = currentPath !== "/";
+  const [scrolled, setScrolled] = useState(isInnerPage);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   useEffect(() => {
-    const fn = () => setScrolled(window.scrollY > 120);
+    const fn = () => setScrolled(isInnerPage || window.scrollY > 120);
     fn();
     window.addEventListener("scroll", fn, { passive: true });
     return () => window.removeEventListener("scroll", fn);
-  }, []);
+  }, [isInnerPage]);
 
   const toggleMobileMenu = () => {
     setMobileMenuOpen(!mobileMenuOpen);
@@ -29,11 +51,25 @@ export function EstimatesNav() {
   };
 
   const handleLinkClick = (e, link) => {
-    if (link.isRoute) {
+    const nextHref = buildLinkHref(link, currentPath);
+
+    if (nextHref.startsWith("/")) {
       e.preventDefault();
-      window.history.pushState({}, '', link.href);
-      window.dispatchEvent(new PopStateEvent('popstate'));
-      window.scrollTo(0, 0);
+      window.history.pushState({}, "", nextHref);
+      window.dispatchEvent(new PopStateEvent("popstate"));
+      if (nextHref.includes("#")) {
+        requestAnimationFrame(() => {
+          const targetId = nextHref.split("#")[1];
+          const target = targetId ? document.getElementById(targetId) : null;
+          if (target) {
+            target.scrollIntoView({ behavior: "smooth", block: "start" });
+            return;
+          }
+          window.scrollTo(0, 0);
+        });
+      } else {
+        window.scrollTo(0, 0);
+      }
     }
     closeMobileMenu();
   };
@@ -45,7 +81,12 @@ export function EstimatesNav() {
     >
       <div className="est-nav__inner">
         {/* Logo */}
-        <a href="#hero" className="est-nav__logo" aria-label="Get Estimates – Home" onClick={closeMobileMenu}>
+        <a
+          href={currentPath === "/" ? "#hero" : "/"}
+          className="est-nav__logo"
+          aria-label="Get Estimates – Home"
+          onClick={currentPath === "/" ? closeMobileMenu : undefined}
+        >
           <img src="/murad-furnihome-logo.png" alt="Get Estimates" width={156} height={40} />
         </a>
 
@@ -54,8 +95,9 @@ export function EstimatesNav() {
           {LINKS.map((l) => (
             <a 
               key={l.label} 
-              href={l.href} 
-              className="est-nav__link"
+              href={buildLinkHref(l, currentPath)}
+              className={`est-nav__link${isLinkActive(l, currentPath) ? " est-nav__link--active" : ""}`}
+              aria-current={isLinkActive(l, currentPath) ? "page" : undefined}
               onClick={(e) => handleLinkClick(e, l)}
             >
               {l.label}
@@ -65,8 +107,12 @@ export function EstimatesNav() {
 
         {/* Desktop Right pills */}
         <div className="est-nav__actions">
-          <a href="#contact"  className="est-nav__pill est-nav__pill--ghost">Contact sales</a>
-          <a href="#get-started" className="est-nav__pill est-nav__pill--solid">Get started</a>
+          <a href={currentPath === "/" ? "#contact" : "/#contact"} className="est-nav__pill est-nav__pill--ghost">
+            Contact sales
+          </a>
+          <a href={currentPath === "/" ? "#get-started" : "/#get-started"} className="est-nav__pill est-nav__pill--solid">
+            Get started
+          </a>
         </div>
 
         {/* Mobile menu toggle */}
@@ -87,8 +133,8 @@ export function EstimatesNav() {
             {LINKS.map((l) => (
               <a 
                 key={l.label} 
-                href={l.href} 
-                className="est-nav__mobile-link"
+                href={buildLinkHref(l, currentPath)}
+                className={`est-nav__mobile-link${isLinkActive(l, currentPath) ? " est-nav__mobile-link--active" : ""}`}
                 onClick={(e) => handleLinkClick(e, l)}
               >
                 {l.label}
@@ -96,10 +142,18 @@ export function EstimatesNav() {
             ))}
           </div>
           <div className="est-nav__mobile-actions">
-            <a href="#contact" className="est-nav__mobile-btn est-nav__mobile-btn--ghost" onClick={closeMobileMenu}>
+            <a
+              href={currentPath === "/" ? "#contact" : "/#contact"}
+              className="est-nav__mobile-btn est-nav__mobile-btn--ghost"
+              onClick={closeMobileMenu}
+            >
               Contact sales
             </a>
-            <a href="#get-started" className="est-nav__mobile-btn est-nav__mobile-btn--solid" onClick={closeMobileMenu}>
+            <a
+              href={currentPath === "/" ? "#get-started" : "/#get-started"}
+              className="est-nav__mobile-btn est-nav__mobile-btn--solid"
+              onClick={closeMobileMenu}
+            >
               Get started
             </a>
           </div>

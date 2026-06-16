@@ -33,8 +33,16 @@ const CATEGORY_ROUTE_MAP = {
 
 /** Slide in from the left viewport edge (use vw so offset is not limited by element width). */
 export function PopularSection() {
-  const [outerRef, progress, slideUnit] = useScrollRevealProgress();
-  const tx = -(1 - progress) * 100;
+  const [outerRef, progress, slideUnit] = useScrollRevealProgress({
+    endLineRatio: 0.4,
+    easing: 0.34,
+  });
+  const tx = -(1 - progress) * 72;
+  const motionStyle = {
+    transform: `translateX(${tx}${slideUnit}) translateY(${(1 - progress) * 12}px) scale(${0.96 + progress * 0.04}) rotate(${-(1 - progress) * 0.45}deg)`,
+    opacity: 0.34 + progress * 0.66,
+    filter: `blur(${(1 - progress) * 3.5}px)`,
+  };
 
   const getCategoryHref = (name) =>
     `/inspiration-gallery?category=${CATEGORY_ROUTE_MAP[name] ?? "living-room-furniture"}`;
@@ -42,7 +50,7 @@ export function PopularSection() {
   return (
     <div ref={outerRef} className="est-cats-outer">
       <section className="est-cats" id="popular" aria-labelledby="est-furn-popular-title">
-        <div className="est-cats__inner" style={{ transform: `translateX(${tx}${slideUnit})` }}>
+        <div className="est-cats__inner" style={motionStyle}>
           <div className="est-cats__head">
             <div>
               <p className="est-ways__kicker">Curated collections</p>

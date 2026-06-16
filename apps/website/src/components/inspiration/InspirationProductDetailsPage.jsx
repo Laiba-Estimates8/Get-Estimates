@@ -4,6 +4,7 @@ import {
   fetchInspirationProductDetails,
   getFallbackInspirationGallery,
 } from "../../lib/inspirationGalleryApi";
+import { EstimatesNav } from "../estimates/EstimatesNav";
 
 const LIKED_STORAGE_KEY = "get-estimates-inspiration-likes";
 
@@ -62,6 +63,10 @@ export function InspirationProductDetailsPage() {
     window.localStorage.setItem(LIKED_STORAGE_KEY, JSON.stringify(likedIds));
   }, [likedIds]);
 
+  useEffect(() => {
+    setActiveImageIndex(0);
+  }, [itemId]);
+
   const fallbackItem = getFallbackInspirationGallery().find((entry) => entry.id === itemId) ?? null;
   const displayItem = item ?? fallbackItem;
   const images =
@@ -101,6 +106,8 @@ export function InspirationProductDetailsPage() {
 
   return (
     <div className="estimates-page inspiration-detail">
+      <EstimatesNav currentPath="/inspiration-gallery/details" />
+
       {loading && !displayItem ? (
         <div className="inspiration-page__loading" aria-label="Loading product details">
           <div className="inspiration-page__spinner" />
@@ -113,129 +120,140 @@ export function InspirationProductDetailsPage() {
         </div>
       ) : (
         <>
-          <section className="inspiration-detail__hero">
-            <div className="inspiration-detail__hero-inner">
-              <a href="/inspiration-gallery" className="inspiration-detail__back" aria-label="Back to inspiration gallery">
-                <span aria-hidden="true">←</span>
-              </a>
-              <button
-                type="button"
-                className={`inspiration-detail__like${liked ? " inspiration-detail__like--active" : ""}`}
-                onClick={toggleLike}
-                aria-label={liked ? "Remove from saved designs" : "Save design"}
-              >
-                {liked ? "♥" : "♡"}
-              </button>
+          <section className="inspiration-detail__main">
+            <div className="inspiration-detail__main-inner">
+              <div className="inspiration-detail__gallery-column">
+                <div className="inspiration-detail__gallery-toolbar">
+                  <a
+                    href="/inspiration-gallery"
+                    className="inspiration-detail__gallery-back"
+                    aria-label="Back to inspiration gallery"
+                  >
+                    <span aria-hidden="true">←</span>
+                    Back to gallery
+                  </a>
+                  <button
+                    type="button"
+                    className={`inspiration-detail__like${liked ? " inspiration-detail__like--active" : ""}`}
+                    onClick={toggleLike}
+                    aria-label={liked ? "Remove from saved designs" : "Save design"}
+                  >
+                    {liked ? "♥" : "♡"}
+                  </button>
+                </div>
 
-              <div className="inspiration-detail__hero-frame">
-                {images.length > 0 ? (
-                  <>
-                    <img
-                      src={images[activeImageIndex]}
-                      alt={displayItem.title}
-                      className="inspiration-detail__hero-image"
-                    />
-                    {images.length > 1 ? (
-                      <>
-                        <button
-                          type="button"
-                          className="inspiration-detail__nav inspiration-detail__nav--prev"
-                          onClick={() =>
-                            setActiveImageIndex((current) =>
-                              current === 0 ? images.length - 1 : current - 1,
-                            )
-                          }
-                          aria-label="Previous image"
-                        >
-                          ‹
-                        </button>
-                        <button
-                          type="button"
-                          className="inspiration-detail__nav inspiration-detail__nav--next"
-                          onClick={() =>
-                            setActiveImageIndex((current) =>
-                              current === images.length - 1 ? 0 : current + 1,
-                            )
-                          }
-                          aria-label="Next image"
-                        >
-                          ›
-                        </button>
-                      </>
-                    ) : null}
-                  </>
+                <div className="inspiration-detail__hero-frame">
+                  {images.length > 0 ? (
+                    <>
+                      <div className="inspiration-detail__hero-stage">
+                        <img
+                          src={images[activeImageIndex]}
+                          alt={displayItem.title}
+                          className="inspiration-detail__hero-image"
+                        />
+                        <div className="inspiration-detail__hero-watermark" aria-hidden="true">
+                          <img src="/murad-furnihome-logo.png" alt="" />
+                        </div>
+                      </div>
+
+                      {images.length > 1 ? (
+                        <>
+                          <button
+                            type="button"
+                            className="inspiration-detail__nav inspiration-detail__nav--prev"
+                            onClick={() =>
+                              setActiveImageIndex((current) =>
+                                current === 0 ? images.length - 1 : current - 1,
+                              )
+                            }
+                            aria-label="Previous image"
+                          >
+                            ‹
+                          </button>
+                          <button
+                            type="button"
+                            className="inspiration-detail__nav inspiration-detail__nav--next"
+                            onClick={() =>
+                              setActiveImageIndex((current) =>
+                                current === images.length - 1 ? 0 : current + 1,
+                              )
+                            }
+                            aria-label="Next image"
+                          >
+                            ›
+                          </button>
+                        </>
+                      ) : null}
+                    </>
+                  ) : null}
+                </div>
+
+                {images.length > 1 ? (
+                  <div className="inspiration-detail__thumbs" aria-label="Product image thumbnails">
+                    {images.map((image, index) => (
+                      <button
+                        key={`${image}-${index}`}
+                        type="button"
+                        className={`inspiration-detail__thumb${
+                          index === activeImageIndex ? " inspiration-detail__thumb--active" : ""
+                        }`}
+                        onClick={() => setActiveImageIndex(index)}
+                        aria-label={`Show image ${index + 1}`}
+                      >
+                        <img src={image} alt="" />
+                        <span className="inspiration-detail__thumb-watermark" aria-hidden="true">
+                          <img src="/murad-furnihome-logo.png" alt="" />
+                        </span>
+                      </button>
+                    ))}
+                  </div>
                 ) : null}
               </div>
 
-              {images.length > 1 ? (
-                <div className="inspiration-detail__dots" aria-label="Image gallery">
-                  {images.map((image, index) => (
-                    <button
-                      key={`${image}-${index}`}
-                      type="button"
-                      className={`inspiration-detail__dot${index === activeImageIndex ? " inspiration-detail__dot--active" : ""}`}
-                      onClick={() => setActiveImageIndex(index)}
-                      aria-label={`Show image ${index + 1}`}
-                    />
-                  ))}
-                </div>
-              ) : null}
-            </div>
-          </section>
+              <aside className="inspiration-detail__content-column">
+                <div className="inspiration-detail__card">
+                  <div className="inspiration-detail__head">
+                    <div className="inspiration-detail__title-wrap">
+                      <p className="inspiration-detail__eyebrow">Product details</p>
+                      <h1 className="inspiration-detail__title">{displayItem.title}</h1>
+                      {source === "firebase" ? (
+                        <p className="inspiration-detail__meta">Live product details</p>
+                      ) : null}
+                    </div>
+                    <div className="inspiration-detail__price-wrap">
+                      {(product?.price || product?.materialPricePerSqft) && (
+                        <p className="inspiration-detail__price">
+                          {product?.price
+                            ? `PKR ${Number(product.price).toLocaleString()}`
+                            : `PKR ${Number(product.materialPricePerSqft).toLocaleString()}/sq ft`}
+                        </p>
+                      )}
+                    </div>
+                  </div>
 
-          <section className="inspiration-detail__body">
-            <div className="inspiration-detail__card">
-              <div className="inspiration-detail__head">
-                <div className="inspiration-detail__title-wrap">
-                  <h1 className="inspiration-detail__title">{displayItem.title}</h1>
-                  {source === "firebase" ? (
-                    <p className="inspiration-detail__meta">Live product details</p>
+                  <div className="inspiration-detail__tags">
+                    {detailTags.slice(0, 6).map((tag, index) => (
+                      <span
+                        key={tag}
+                        className={`inspiration-detail__tag${index === 0 ? " inspiration-detail__tag--primary" : ""}`}
+                      >
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+
+                  <p className="inspiration-detail__description">{shownDescription}</p>
+                  {shouldCollapse ? (
+                    <button
+                      type="button"
+                      className="inspiration-detail__readmore"
+                      onClick={() => setExpanded((current) => !current)}
+                    >
+                      {expanded ? "Read Less" : "Read More"}
+                    </button>
                   ) : null}
                 </div>
-                <div className="inspiration-detail__price-wrap">
-                  {(product?.price || product?.materialPricePerSqft) && (
-                    <p className="inspiration-detail__price">
-                      {product?.price
-                        ? `PKR ${Number(product.price).toLocaleString()}`
-                        : `PKR ${Number(product.materialPricePerSqft).toLocaleString()}/sq ft`}
-                    </p>
-                  )}
-                </div>
-              </div>
-
-              <div className="inspiration-detail__tags">
-                {detailTags.slice(0, 6).map((tag, index) => (
-                  <span
-                    key={tag}
-                    className={`inspiration-detail__tag${index === 0 ? " inspiration-detail__tag--primary" : ""}`}
-                  >
-                    {tag}
-                  </span>
-                ))}
-              </div>
-
-              <p className="inspiration-detail__description">{shownDescription}</p>
-              {shouldCollapse ? (
-                <button
-                  type="button"
-                  className="inspiration-detail__readmore"
-                  onClick={() => setExpanded((current) => !current)}
-                >
-                  {expanded ? "Read Less" : "Read More"}
-                </button>
-              ) : null}
-            </div>
-
-            <div className="inspiration-detail__actions">
-              <a href="/inspiration-gallery" className="inspiration-detail__btn inspiration-detail__btn--ghost">
-                More Designs
-              </a>
-              <a href="#footer" className="inspiration-detail__btn inspiration-detail__btn--solid">
-                Select Design
-              </a>
-              <button type="button" className="inspiration-detail__btn inspiration-detail__btn--solid inspiration-detail__btn--secondary">
-                Apply On Wall
-              </button>
+              </aside>
             </div>
           </section>
 

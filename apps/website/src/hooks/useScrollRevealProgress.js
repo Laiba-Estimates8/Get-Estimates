@@ -5,12 +5,15 @@ const NARROW_SLIDE_MQ = "(max-width: 1024px)";
 
 /**
  * Returns [ref, progress, slideUnit].
- * - progress: 0→1 from scroll position
- * - slideUnit: "vw" on wide screens (Figma-style), "%" on narrow (mobile/tablet) for reliable in-view animation
+ * - progress: eased 0→1 based on scroll position
+ * - slideUnit: "vw" on wide screens (Figma-style), "%" on narrow (mobile/tablet)
  */
-export function useScrollRevealProgress() {
+export function useScrollRevealProgress(options = {}) {
+  const { endLineRatio = 0.22, easing = 0.26 } = options;
   const ref = useRef(null);
-  const rafRef = useRef(0);
+  const frameRef = useRef(0);
+  const targetProgressRef = useRef(0);
+  const progressRef = useRef(0);
   const [progress, setProgress] = useState(0);
   const [slideUnit, setSlideUnit] = useState(
     () => (typeof window !== "undefined" && window.matchMedia(NARROW_SLIDE_MQ).matches ? "%" : "vw"),
@@ -22,45 +25,70 @@ export function useScrollRevealProgress() {
     sync();
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
+  }, [easing]);
+
+  const tick = useCallback(() => {
+    frameRef.current = 0;
+
+    const next = targetProgressRef.current;
+    const current = progressRef.current;
+    const delta = next - current;
+
+    if (Math.abs(delta) < 0.001) {
+      progressRef.current = next;
+      setProgress(next);
+      return;
+    }
+
+    const eased = current + delta * easing;
+    progressRef.current = eased;
+    setProgress(eased);
+
+    frameRef.current = requestAnimationFrame(tick);
   }, []);
 
   const compute = useCallback(() => {
-    rafRef.current = 0;
     const el = ref.current;
     if (!el) return;
 
     if (typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      targetProgressRef.current = 1;
+      progressRef.current = 1;
       setProgress(1);
       return;
     }
 
     const rect = el.getBoundingClientRect();
     const vh = window.innerHeight;
-    const endLine = vh * 0.22;
+    const endLine = vh * endLineRatio;
     const denom = vh - endLine;
     if (denom <= 0) {
+      targetProgressRef.current = 1;
+      progressRef.current = 1;
       setProgress(1);
       return;
     }
 
     let p = (vh - rect.top) / denom;
     p = Math.min(1, Math.max(0, p));
-    setProgress(p);
-  }, []);
+    targetProgressRef.current = p;
+
+    if (!frameRef.current) {
+      frameRef.current = requestAnimationFrame(tick);
+    }
+  }, [endLineRatio, tick]);
 
   const schedule = useCallback(() => {
-    if (rafRef.current) return;
-    rafRef.current = requestAnimationFrame(compute);
+    if (frameRef.current) return;
+    frameRef.current = requestAnimationFrame(() => {
+      frameRef.current = 0;
+      compute();
+    });
   }, [compute]);
 
   useEffect(() => {
     const scrollOpts = { passive: true, capture: true };
-    const targets = [
-      window,
-      document,
-      document.documentElement,
-      document.body,
-    ].filter(Boolean);
+    const targets = [window, document, document.documentElement, document.body].filter(Boolean);
 
     const attach = () => {
       for (const t of targets) {
@@ -93,9 +121,9 @@ export function useScrollRevealProgress() {
     return () => {
       detach();
       window.removeEventListener("resize", schedule, { passive: true });
-      if (rafRef.current) {
-        cancelAnimationFrame(rafRef.current);
-        rafRef.current = 0;
+      if (frameRef.current) {
+        cancelAnimationFrame(frameRef.current);
+        frameRef.current = 0;
       }
     };
   }, [schedule]);
