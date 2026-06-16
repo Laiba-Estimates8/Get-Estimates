@@ -61,7 +61,7 @@ class _InspirationProductDetailsViewModel {
     this.flowKind,
     this.flowLabel,
     this.railingsGrillsLine,
-    this.ceilingRoomId,
+    this.ceilingRoomId,]
     this.hideActionButtons = false,
     this.inspirationGalleryBackArguments = const <String, dynamic>{},
     this.homeownerEstimateName,

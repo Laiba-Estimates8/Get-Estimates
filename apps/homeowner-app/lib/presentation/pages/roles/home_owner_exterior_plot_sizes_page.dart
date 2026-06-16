@@ -203,6 +203,7 @@ class _HomeOwnerExteriorPlotSizesPageState
         );
 
         return HomeOwnerStackedRouteWithBottomChrome(
+          data: data,
           backdrop: routeBackdrop,
           main: HomeOwnerMintSheetBody(
             data: data,

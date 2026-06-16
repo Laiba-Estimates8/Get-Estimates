@@ -274,6 +274,7 @@ class _HomeOwnerCeilingsPageState extends State<HomeOwnerCeilingsPage> {
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         return HomeOwnerStackedRouteWithBottomChrome(
+          data: data,
           backdrop: routeBackdrop,
           main: HomeOwnerMintSheetBody(
             data: data,

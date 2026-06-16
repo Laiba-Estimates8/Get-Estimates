@@ -101,6 +101,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
         final bidProjectId =
             RouteArgs.string(RouteArgs.fromContext(context), 'bidProjectId');
         return HomeOwnerStackedRouteWithBottomChrome(
+          data: data,
           backdrop: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
           main: Padding(
             padding: EdgeInsets.fromLTRB(

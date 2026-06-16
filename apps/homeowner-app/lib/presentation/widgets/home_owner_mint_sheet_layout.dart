@@ -159,7 +159,13 @@ class HomeOwnerStackedNavLayout {
     BuildContext context,
     ResponsivePageData data,
   ) =>
-      EdgeInsets.only(bottom: data.homeOwnerShellNavOverlayHeight(context));
+      EdgeInsets.only(
+        bottom:
+            data.homeOwnerShellNavOverlayHeight(context) +
+            (data.keyboardBottomInset > 0.5
+                ? data.keyboardBottomInset + data.sy(12)
+                : 0),
+      );
 }
 
 /// Full-bleed route with [Positioned.fill] main content and floating bottom
@@ -168,11 +174,13 @@ class HomeOwnerStackedNavLayout {
 class HomeOwnerStackedRouteWithBottomChrome extends StatelessWidget {
   const HomeOwnerStackedRouteWithBottomChrome({
     super.key,
+    required this.data,
     required this.backdrop,
     required this.main,
     required this.bottom,
   });
 
+  final ResponsivePageData data;
   final Color backdrop;
   final Widget main;
   final Widget bottom;
@@ -189,7 +197,9 @@ class HomeOwnerStackedRouteWithBottomChrome extends StatelessWidget {
           Positioned(
             left: 0,
             right: 0,
-            bottom: 0,
+            bottom: data.keyboardBottomInset > 0.5
+                ? data.keyboardBottomInset + data.sy(12)
+                : 0,
             child: Material(
               type: MaterialType.transparency,
               child: bottom,

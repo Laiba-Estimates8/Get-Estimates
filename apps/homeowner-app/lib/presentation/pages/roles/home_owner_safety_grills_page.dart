@@ -95,6 +95,7 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
       backgroundColor: backdropColor,
       builder: (context, data) {
         return HomeOwnerStackedRouteWithBottomChrome(
+          data: data,
           backdrop: backdropColor,
           main: HomeOwnerMintSheetBody(
             data: data,

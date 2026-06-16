@@ -21,6 +21,7 @@ class HomeOwnerHomeBrowsePlaceholderPage extends StatelessWidget {
       backgroundColor: HomeOwnerMintSheetColors.mintBackground,
       builder: (context, data) {
         return HomeOwnerStackedRouteWithBottomChrome(
+          data: data,
           backdrop: HomeOwnerMintSheetColors.mintBackground,
           main: HomeOwnerMintSheetBody(
             data: data,

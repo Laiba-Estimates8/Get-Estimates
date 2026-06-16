@@ -72,11 +72,13 @@ class ResponsivePageData {
   /// [HomeOwnerProgressChromeFooter] with default [useViewPaddingBottomInset] true
   /// (same total height as [HomeOwnerBottomNav] on stacked routes).
   double stackedProgressChromeContentBottomPad(BuildContext context) =>
-      homeOwnerShellNavOverlayHeight(context);
+      homeOwnerShellNavOverlayHeight(context) +
+      (keyboardBottomInset > 0.5 ? keyboardBottomInset + sy(12) : 0);
 
   /// Legacy API: previously added extra slack; now aliases [homeOwnerShellNavOverlayHeight].
   double stackedHomeOwnerNavShellBottomPad(BuildContext context) =>
-      homeOwnerShellNavOverlayHeight(context);
+      homeOwnerShellNavOverlayHeight(context) +
+      (keyboardBottomInset > 0.5 ? keyboardBottomInset + sy(12) : 0);
 
   /// Outer height of [HomeOwnerBottomNav] with [HomeOwnerBottomNav.useViewPaddingBottomInset]
   /// true (main shell + stacked dashboard routes). Matches the painted bar, not extra slack.

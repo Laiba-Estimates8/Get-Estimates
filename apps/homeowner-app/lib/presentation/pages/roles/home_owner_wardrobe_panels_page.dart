@@ -115,6 +115,7 @@ class _HomeOwnerWardrobePanelsPageState extends State<HomeOwnerWardrobePanelsPag
       backgroundColor: routeBackdrop,
       builder: (context, data) {
         return HomeOwnerStackedRouteWithBottomChrome(
+          data: data,
           backdrop: routeBackdrop,
           main: HomeOwnerMintSheetBody(
             data: data,

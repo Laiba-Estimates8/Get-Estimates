@@ -273,6 +273,7 @@ class _HomeOwnerSpaceDesignerPageState
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         return HomeOwnerStackedRouteWithBottomChrome(
+          data: data,
           backdrop: routeBackdrop,
           main: HomeOwnerMintSheetBody(
             data: data,

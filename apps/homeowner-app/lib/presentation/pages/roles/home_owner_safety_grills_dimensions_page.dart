@@ -222,6 +222,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         // flows so the strip under [HomeOwnerProgressChromeFooter] stays the app mint
         // (not the platform default grey).
         return HomeOwnerStackedRouteWithBottomChrome(
+          data: data,
           backdrop: HomeOwnerMintSheetColors.mintBackgroundOf(context),
           main: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
