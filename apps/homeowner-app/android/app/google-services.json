@@ -58,19 +58,11 @@
           }
         },
         {
-          "client_id": "420021739984-qp1jfe6c5tsfhkajkvtiv22vu7s21v9g.apps.googleusercontent.com",
+          "client_id": "420021739984-nke1d1d310r2kacpc0gch7g4snqemfd1.apps.googleusercontent.com",
           "client_type": 1,
           "android_info": {
             "package_name": "app.getestimates.hw",
-            "certificate_hash": "7b84f83ec2058d00d5262edbd2ea5cecbfe0caae"
-          }
-        },
-        {
-          "client_id": "420021739984-t7fgoe2iuq29jt4hkcp49ggcd7l28h7k.apps.googleusercontent.com",
-          "client_type": 1,
-          "android_info": {
-            "package_name": "app.getestimates.hw",
-            "certificate_hash": "173e7ff340542cf2859eaab78ed867d9c46ddb58"
+            "certificate_hash": "e51b8640cc04cde8b70a2ad8646f1790d4ffe8e3"
           }
         },
         {
