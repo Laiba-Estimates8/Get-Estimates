@@ -4249,7 +4249,8 @@
   position: relative;
   display: block;
   width: 100%;
-  min-height: inherit;
+  min-height: 0;
+  aspect-ratio: var(--inspiration-card-ratio, 1 / 1);
   border: 0;
   padding: 0;
   background: transparent;
@@ -4262,13 +4263,13 @@
   outline-offset: 3px;
 }
 .inspiration-page__card--tall {
-  min-height: 280px;
+  --inspiration-card-ratio: 4 / 5;
 }
 .inspiration-page__card--medium {
-  min-height: 252px;
+  --inspiration-card-ratio: 4 / 4;
 }
 .inspiration-page__card--short {
-  min-height: 224px;
+  --inspiration-card-ratio: 4 / 3;
 }
 .inspiration-page__card-media,
 .inspiration-page__card-overlay {
@@ -4281,7 +4282,7 @@
   border-radius: inherit;
 }
 .inspiration-page__card-overlay {
-  background: linear-gradient(180deg, rgba(16, 18, 17, 0) 0%, rgba(16, 18, 17, 0.08) 100%);
+  background: none;
 }
 .inspiration-page__empty {
   display: grid;
