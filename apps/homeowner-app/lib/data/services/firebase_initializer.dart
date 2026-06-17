@@ -2,7 +2,6 @@ import 'dart:async';
 import 'dart:developer' as developer;
 
 import 'package:app/firebase_options.dart';
-import 'package:app/data/services/home_owner_category_backend_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -243,12 +242,8 @@ class FirebaseInitializer {
       };
     }
 
-    // Seed centralized category/tags config for backend if not present yet.
-    try {
-      await HomeOwnerCategoryBackendService().seedDefaultsIfMissing();
-      await HomeOwnerCategoryBackendService().ensureAdminTagManagementBlock();
-    } catch (_) {
-      // Non-blocking: app should continue even if backend seed is denied/unavailable.
-    }
+    // Do not attempt to mutate admin-owned app_config documents from the
+    // homeowner client. Reads can fall back to local defaults when rules
+    // deny access, but writes should stay on admin/backend paths only.
   }
 }

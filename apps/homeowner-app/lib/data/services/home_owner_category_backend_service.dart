@@ -15,11 +15,20 @@ class HomeOwnerCategoryBackendService {
       _firestore.collection(_collection).doc(_document);
 
   Future<Map<String, dynamic>> fetchCategoryConfig() async {
-    final snapshot = await _docRef.get();
-    if (!snapshot.exists || snapshot.data() == null) {
-      return HomeOwnerCategoryMap.toBackendDocument();
+    try {
+      final snapshot = await _docRef.get();
+      if (!snapshot.exists || snapshot.data() == null) {
+        return HomeOwnerCategoryMap.toBackendDocument();
+      }
+      return snapshot.data()!;
+    } on FirebaseException catch (error) {
+      // Homeowner clients should keep working even if app_config is locked
+      // down to admin-only access in Firestore rules.
+      if (error.code == 'permission-denied') {
+        return HomeOwnerCategoryMap.toBackendDocument();
+      }
+      rethrow;
     }
-    return snapshot.data()!;
   }
 
   Future<void> seedDefaultsIfMissing() async {

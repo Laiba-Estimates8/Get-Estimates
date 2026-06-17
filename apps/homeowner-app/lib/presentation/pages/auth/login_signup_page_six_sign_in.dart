@@ -7,6 +7,7 @@ import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -24,6 +25,8 @@ class LoginSignupPageSixSignIn extends StatefulWidget {
 }
 
 class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
+  final AuthenticationRepository _authRepository =
+      AuthenticationRepository.instance;
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
@@ -57,9 +60,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
 
     setState(() => _isLoading = true);
     try {
-      final email = '92$_rawPhone@getestimates.app';
-      await FirebaseAuth.instance.signInWithEmailAndPassword(
-        email: email,
+      await _authRepository.signInWithPhonePassword(
+        tenDigitLocalPhone: _rawPhone,
         password: _passwordController.text,
       );
       if (!mounted) return;

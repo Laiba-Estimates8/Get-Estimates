@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/phone_auth_error_messages.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
-import 'package:app/core/auth/phone_signup_profile_sync.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -22,6 +22,8 @@ class LoginSignupPageFiveOtpVerification extends StatefulWidget {
 
 class _LoginSignupPageFiveOtpVerificationState
     extends State<LoginSignupPageFiveOtpVerification> {
+  final AuthenticationRepository _authRepository =
+      AuthenticationRepository.instance;
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
   static const _otpLength = 6;
@@ -134,36 +136,12 @@ class _LoginSignupPageFiveOtpVerificationState
   Future<void> _applyPhoneCredential(PhoneAuthCredential credential) async {
     final signupName = _resolvedSignupFullName();
     final nameArg = signupName.isNotEmpty ? signupName : null;
-
-    if (_isSocialSignupFlow) {
-      final user = FirebaseAuth.instance.currentUser;
-      if (user == null) {
-        throw FirebaseAuthException(
-          code: 'no-current-user',
-          message: 'Session expired.',
-        );
-      }
-      await user.linkWithCredential(credential);
-      final phone = _phoneNumber;
-      if (phone.isNotEmpty) {
-        final u = FirebaseAuth.instance.currentUser ?? user;
-        await mergeUserDocAfterPhoneSignIn(
-          user: u,
-          phoneNumber: phone,
-          fullNameFromSignup: nameArg,
-        );
-      }
-    } else {
-      await FirebaseAuth.instance.signInWithCredential(credential);
-      final user = FirebaseAuth.instance.currentUser;
-      if (user != null && _phoneNumber.isNotEmpty) {
-        await mergeUserDocAfterPhoneSignIn(
-          user: user,
-          phoneNumber: _phoneNumber,
-          fullNameFromSignup: nameArg,
-        );
-      }
-    }
+    await _authRepository.completePhoneVerification(
+      credential: credential,
+      phoneNumber: _phoneNumber,
+      fullNameFromSignup: nameArg,
+      linkCurrentUser: _isSocialSignupFlow,
+    );
   }
 
   // ─── Verify ─────────────────────────────────────────────────────────────────
@@ -186,7 +164,7 @@ class _LoginSignupPageFiveOtpVerificationState
     });
 
     try {
-      final credential = PhoneAuthProvider.credential(
+      final credential = _authRepository.createPhoneCredential(
         verificationId: verificationId,
         smsCode: otp,
       );
@@ -236,7 +214,7 @@ class _LoginSignupPageFiveOtpVerificationState
 
     try {
       logVerifyPhoneNumberRequest('login_signup_five_resend', phone);
-      await FirebaseAuth.instance.verifyPhoneNumber(
+      await _authRepository.verifyPhoneNumber(
         phoneNumber: phone,
         timeout: const Duration(seconds: 60),
         verificationCompleted: (PhoneAuthCredential credential) async {

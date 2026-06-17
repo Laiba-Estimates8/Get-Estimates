@@ -5,8 +5,8 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
-import 'package:app/core/auth/social_auth_service.dart';
 import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
@@ -24,6 +24,8 @@ class LoginSignupPageOne extends StatefulWidget {
 }
 
 class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
+  final AuthenticationRepository _authRepository =
+      AuthenticationRepository.instance;
   bool _isSocialLoading = false;
 
   @override
@@ -65,8 +67,8 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
     setState(() => _isSocialLoading = true);
     try {
       final result = provider == SocialAuthProvider.google
-          ? await SocialAuthService.instance.signInWithGoogle()
-          : await SocialAuthService.instance.signInWithApple();
+          ? await _authRepository.signInWithGoogle()
+          : await _authRepository.signInWithApple();
 
       if (result == null || !mounted) return;
 

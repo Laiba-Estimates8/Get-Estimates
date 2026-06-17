@@ -4,8 +4,8 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/phone_auth_error_messages.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
-import 'package:app/core/auth/phone_signup_profile_sync.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -23,6 +23,8 @@ class LoginSignupPageFourPhoneNumber extends StatefulWidget {
 
 class _LoginSignupPageFourPhoneNumberState
     extends State<LoginSignupPageFourPhoneNumber> {
+  final AuthenticationRepository _authRepository =
+      AuthenticationRepository.instance;
   final TextEditingController _phoneController = TextEditingController();
   final _phoneFormatter = _PakistanPhoneFormatter();
 
@@ -64,7 +66,7 @@ class _LoginSignupPageFourPhoneNumberState
 
     try {
       logVerifyPhoneNumberRequest('login_signup_four_get_otp', phoneNumber);
-      await FirebaseAuth.instance.verifyPhoneNumber(
+      await _authRepository.verifyPhoneNumber(
         phoneNumber: phoneNumber,
         timeout: const Duration(seconds: 60),
         verificationCompleted: (PhoneAuthCredential credential) async {
@@ -73,38 +75,13 @@ class _LoginSignupPageFourPhoneNumberState
           try {
             final signupName = SignUpFlow.instance.fullName?.trim() ?? '';
             final nameArg = signupName.isNotEmpty ? signupName : null;
-            if (_flowKind == 'social-signup') {
-              final user = FirebaseAuth.instance.currentUser;
-              if (user != null) {
-                await user.linkWithCredential(credential);
-                final u = FirebaseAuth.instance.currentUser ?? user;
-                await mergeUserDocAfterPhoneSignIn(
-                  user: u,
-                  phoneNumber: phoneNumber,
-                  fullNameFromSignup: nameArg,
-                );
-              } else {
-                await FirebaseAuth.instance.signInWithCredential(credential);
-                final u = FirebaseAuth.instance.currentUser;
-                if (u != null) {
-                  await mergeUserDocAfterPhoneSignIn(
-                    user: u,
-                    phoneNumber: phoneNumber,
-                    fullNameFromSignup: nameArg,
-                  );
-                }
-              }
-            } else {
-              await FirebaseAuth.instance.signInWithCredential(credential);
-              final u = FirebaseAuth.instance.currentUser;
-              if (u != null) {
-                await mergeUserDocAfterPhoneSignIn(
-                  user: u,
-                  phoneNumber: phoneNumber,
-                  fullNameFromSignup: nameArg,
-                );
-              }
-            }
+            await _authRepository.completePhoneVerification(
+              credential: credential,
+              phoneNumber: phoneNumber,
+              fullNameFromSignup: nameArg,
+              linkCurrentUser: _flowKind == 'social-signup',
+              fallbackToSignInIfCurrentUserMissing: true,
+            );
             if (!mounted) return;
             setState(() => _isLoading = false);
             await _navigateAfterAutoVerification();
