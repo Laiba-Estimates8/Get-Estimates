@@ -18,15 +18,6 @@ int _cmpUpdatedAtNewestFirst(
   return 0;
 }
 
-List<QueryDocumentSnapshot<Map<String, dynamic>>> _atMost200(
-  List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
-) {
-  if (docs.length > 200) {
-    return docs.sublist(0, 200);
-  }
-  return docs;
-}
-
 bool _isActiveForGallery(Map<String, dynamic> data) {
   final status = (data['status'] ?? '').toString().toLowerCase().trim();
   return status.isEmpty || status == 'active';
@@ -34,15 +25,22 @@ bool _isActiveForGallery(Map<String, dynamic> data) {
 
 const Duration _galleryDocsCacheTtl = Duration(minutes: 10);
 const Duration _firestoreGalleryFetchTimeout = Duration(seconds: 30);
+const int _fallbackBroadReadLimit = 2000;
 
 List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedGalleryDocs;
 DateTime? _cachedGalleryDocsAt;
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>? _galleryDocsInFlight;
+List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedProductDocs;
+DateTime? _cachedProductDocsAt;
+Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>? _productDocsInFlight;
 
 void invalidateActiveInspirationGalleryDocumentCache() {
   _cachedGalleryDocs = null;
   _cachedGalleryDocsAt = null;
   _galleryDocsInFlight = null;
+  _cachedProductDocs = null;
+  _cachedProductDocsAt = null;
+  _productDocsInFlight = null;
 }
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
@@ -93,7 +91,7 @@ _fetchActiveInspirationGalleryDocuments() async {
 
     if (docs.isEmpty) {
       final broad = await collection
-          .limit(400)
+          .limit(_fallbackBroadReadLimit)
           .get()
           .timeout(
             _firestoreGalleryFetchTimeout,
@@ -110,7 +108,7 @@ _fetchActiveInspirationGalleryDocuments() async {
     }
 
     docs.sort(_cmpUpdatedAtNewestFirst);
-    return _atMost200(docs);
+    return docs;
   } catch (e, st) {
     if (e is FirebaseException &&
         (e.code == 'permission-denied' || e.code == 'unauthenticated')) {
@@ -120,7 +118,7 @@ _fetchActiveInspirationGalleryDocuments() async {
       'inspiration_gallery: primary load failed; trying capped read. $e\n$st',
     );
     final broad = await collection
-        .limit(400)
+        .limit(_fallbackBroadReadLimit)
         .get()
         .timeout(
           _firestoreGalleryFetchTimeout,
@@ -132,8 +130,116 @@ _fetchActiveInspirationGalleryDocuments() async {
     if (kDebugMode) {
       debugPrint('inspiration_gallery: capped read count=${docs.length}');
     }
-    return _atMost200(docs);
+    return docs;
   }
+}
+
+Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+    fetchActiveInspirationProductDocuments({
+  bool forceRefresh = false,
+}) async {
+  if (!forceRefresh &&
+      _cachedProductDocs != null &&
+      _cachedProductDocsAt != null &&
+      DateTime.now().difference(_cachedProductDocsAt!) < _galleryDocsCacheTtl) {
+    return _cachedProductDocs!;
+  }
+
+  if (_productDocsInFlight != null) {
+    return _productDocsInFlight!;
+  }
+
+  _productDocsInFlight = _fetchActiveInspirationProductDocuments()
+      .then((docs) {
+        _cachedProductDocs = docs;
+        _cachedProductDocsAt = DateTime.now();
+        _productDocsInFlight = null;
+        return docs;
+      }).catchError((Object e) {
+        _productDocsInFlight = null;
+        throw e;
+      });
+
+  return _productDocsInFlight!;
+}
+
+Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+    _fetchActiveInspirationProductDocuments() async {
+  final collection = FirebaseFirestore.instance.collection('products');
+  try {
+    final snapshot = await collection
+        .where('status', isEqualTo: 'active')
+        .get()
+        .timeout(
+          _firestoreGalleryFetchTimeout,
+          onTimeout: () =>
+              throw TimeoutException('Firestore products fetch timed out'),
+        );
+    var docs = snapshot.docs.toList();
+    if (kDebugMode) {
+      debugPrint('products: status==active count=${docs.length}');
+    }
+
+    if (docs.isEmpty) {
+      final broad = await collection
+          .limit(_fallbackBroadReadLimit)
+          .get()
+          .timeout(
+            _firestoreGalleryFetchTimeout,
+            onTimeout: () => throw TimeoutException(
+              'Firestore products legacy fetch timed out',
+            ),
+          );
+      docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList();
+      if (kDebugMode) {
+        debugPrint(
+          'products: legacy cap scan (active/empty status) count=${docs.length}',
+        );
+      }
+    }
+
+    docs.sort(_cmpUpdatedAtNewestFirst);
+    return docs;
+  } catch (e, st) {
+    if (e is FirebaseException &&
+        (e.code == 'permission-denied' || e.code == 'unauthenticated')) {
+      rethrow;
+    }
+    debugPrint('products: primary load failed; trying capped read. $e\n$st');
+    final broad = await collection
+        .limit(_fallbackBroadReadLimit)
+        .get()
+        .timeout(
+          _firestoreGalleryFetchTimeout,
+          onTimeout: () =>
+              throw TimeoutException('Firestore products fallback fetch timed out'),
+        );
+    final docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList()
+      ..sort(_cmpUpdatedAtNewestFirst);
+    return docs;
+  }
+}
+
+typedef ActiveInspirationFirestoreSources =
+    ({
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> galleryDocs,
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> productDocs,
+    });
+
+Future<ActiveInspirationFirestoreSources> fetchActiveInspirationSources({
+  bool forceRefresh = false,
+}) async {
+  if (forceRefresh) {
+    invalidateActiveInspirationGalleryDocumentCache();
+  }
+
+  final galleryDocs = await fetchActiveInspirationGalleryDocuments(
+    forceRefresh: forceRefresh,
+  );
+  final productDocs = await fetchActiveInspirationProductDocuments(
+    forceRefresh: forceRefresh,
+  );
+  return (galleryDocs: galleryDocs, productDocs: productDocs);
 }
 
 List<T> interleaveInspirationGalleryByCategory<T>(

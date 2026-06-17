@@ -4,6 +4,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/saved_estimates_store.dart';
 import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/presentation/widgets/app_coming_soon_sheet.dart';
 import 'package:app/presentation/widgets/fabricator_nav_bar_metrics.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -120,8 +121,10 @@ class FabricatorBottomNav extends StatelessWidget {
                                             FabricatorNavTab.estimates),
                                 onTap: () {
                                   SavedEstimatesStore.instance.clearGlow();
-                                  Navigator.of(context).pushReplacementNamed(
-                                    AppRouter.fabricatorEstimates,
+                                  showComingSoonSheet(
+                                    context,
+                                    message:
+                                        'Saved items will be available for fabricator users in a future update.',
                                   );
                                 },
                                 data: data,

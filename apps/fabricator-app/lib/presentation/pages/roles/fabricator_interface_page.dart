@@ -16,6 +16,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/presentation/widgets/fabricator_my_project_card.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
+import 'package:app/presentation/widgets/app_coming_soon_sheet.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -360,9 +361,11 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
                             onBidsTap: () => Navigator.of(
                               context,
                             ).pushNamed(AppRouter.fabricatorProjectBids),
-                            onLetsCalculateTap: () => Navigator.of(
+                            onLetsCalculateTap: () => showComingSoonSheet(
                               context,
-                            ).pushNamed(AppRouter.fabricatorLetsCalculate),
+                              message:
+                                  'Let\'s Calculate is not available for fabricator users yet.',
+                            ),
                           ),
                         ),
                       ),
@@ -1549,7 +1552,8 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
 
   Future<void> _loadRandomGallerySlides() async {
     try {
-      final docs = await fetchActiveInspirationGalleryDocuments();
+      final sources = await fetchActiveInspirationSources();
+      final docs = [...sources.galleryDocs, ...sources.productDocs];
       final urls = docs
           .map((doc) => doc.data())
           .where((data) {
@@ -1595,7 +1599,21 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
               data,
               galleryUris,
             );
-            return hero.displayUri;
+            final originalUri = galleryUris
+                .map((uri) => uri.trim())
+                .firstWhere(
+                  (uri) =>
+                      uri.isNotEmpty && !isFirestoreResizedThumbnailUri(uri),
+                  orElse: () => '',
+                );
+            if (originalUri.isNotEmpty) {
+              return originalUri;
+            }
+            final fullSizeUri = hero.fallbackUri.trim();
+            if (fullSizeUri.isNotEmpty) {
+              return fullSizeUri;
+            }
+            return hero.displayUri.trim();
           })
           .where((url) => url.isNotEmpty)
           .toSet()
@@ -1810,11 +1828,13 @@ class _CarouselCardItem extends StatelessWidget {
   final double cardWidth;
   final double cardHeight;
 
+  static const _loadPlaceholder = ColoredBox(color: Color(0xFFF2F4F3));
+
   @override
   Widget build(BuildContext context) {
     final dpr = MediaQuery.devicePixelRatioOf(context);
-    final widthPx = (cardWidth * dpr).round().clamp(400, 2048);
-    final heightPx = (cardHeight * dpr).round().clamp(300, 2048);
+    final wPx = (cardWidth * dpr).round().clamp(400, 2048);
+    final hPx = (cardHeight * dpr).round().clamp(300, 2048);
 
     return Container(
       margin: EdgeInsets.zero,
@@ -1837,25 +1857,51 @@ class _CarouselCardItem extends StatelessWidget {
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(data.sr(20)),
         ),
-        child: isNetwork
-            ? FirestoreImage(
-                uri: imageAsset,
-                fit: BoxFit.cover,
-                width: cardWidth,
-                height: cardHeight,
-                memCacheWidth: widthPx,
-                memCacheHeight: heightPx,
-                fadeInDuration: Duration.zero,
-                placeholder: const ColoredBox(color: Color(0xFFF2F4F3)),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (isNetwork)
+              Positioned.fill(
+                child: FittedBox(
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.hardEdge,
+                  child: SizedBox(
+                    width: cardWidth,
+                    height: cardHeight,
+                    child: FirestoreImage(
+                      uri: imageAsset,
+                      fit: BoxFit.cover,
+                      fadeInDuration: Duration.zero,
+                      progressPlaceholder: _loadPlaceholder,
+                      placeholder: _loadPlaceholder,
+                    ),
+                  ),
+                ),
               )
-            : Image.asset(
-                imageAsset,
-                fit: BoxFit.cover,
-                filterQuality: FilterQuality.low,
-                cacheWidth: widthPx,
-                cacheHeight: heightPx,
-                gaplessPlayback: true,
+            else
+              Positioned.fill(
+                child: FittedBox(
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                  clipBehavior: Clip.hardEdge,
+                  child: SizedBox(
+                    width: cardWidth,
+                    height: cardHeight,
+                    child: Image.asset(
+                      imageAsset,
+                      fit: BoxFit.cover,
+                      filterQuality: FilterQuality.low,
+                      isAntiAlias: false,
+                      cacheWidth: wPx,
+                      cacheHeight: hPx,
+                      gaplessPlayback: true,
+                    ),
+                  ),
+                ),
               ),
+          ],
+        ),
       ),
     );
   }

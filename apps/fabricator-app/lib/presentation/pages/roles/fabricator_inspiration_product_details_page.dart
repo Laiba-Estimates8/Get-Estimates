@@ -145,6 +145,10 @@ class _FabricatorInspirationProductDetailsPageState
     if (w.galleryImageUrls.isNotEmpty) {
       return w.galleryImageUrls;
     }
+    final fallbackUrl = w.fallbackImageUrl.trim();
+    if (fallbackUrl.isNotEmpty) {
+      return [fallbackUrl];
+    }
     final url = w.previewImageUrl?.trim() ?? '';
     if (url.isNotEmpty) {
       return [url];

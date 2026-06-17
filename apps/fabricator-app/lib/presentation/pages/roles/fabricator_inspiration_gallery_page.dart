@@ -548,6 +548,7 @@ class _FabricatorInspirationGalleryPageState
             subCategory: product.subcategory,
             subCategoryId: product.subCategoryId,
             productId: product.productId,
+            initialAspectRatio: kPortraitPreviewAspectRatio,
           ),
         )
         .toList();
@@ -588,6 +589,7 @@ class _FabricatorInspirationGalleryPageState
         subCategory: (data['subCategory'] ?? '').toString().trim(),
         subCategoryId: (data['subCategoryId'] ?? '').toString().trim(),
         productId: (data['productId'] ?? '').toString().trim(),
+        initialAspectRatio: kPortraitPreviewAspectRatio,
       );
     }).whereType<_GalleryItemData>().where((item) {
       return !inspirationRowIsArchitectureCategory(
@@ -598,6 +600,63 @@ class _FabricatorInspirationGalleryPageState
         allTags: item.allTags,
       );
     }).toList();
+  }
+
+  List<_GalleryItemData> _buildProductGalleryItems(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    return docs
+        .map((doc) {
+          final data = doc.data();
+          final targetApps = _readStringList(data['targetApps']);
+          final visibleToFabricator = _isVisibleToFabricator(targetApps);
+          if (!visibleToFabricator) return null;
+
+          final title = (data['title'] ?? data['name'] ?? '').toString().trim();
+          final galleryImageUrls = collectFirestoreImageUris(data);
+          final hero = InspirationRepository.heroAndFallbackForGalleryTile(
+            data,
+            galleryImageUrls,
+          );
+          final imageUrl = hero.displayUri;
+          if (imageUrl.isEmpty) return null;
+
+          final allTags = _collectAllTags(data);
+          final category = (data['category'] ?? '').toString().trim();
+          final categoryId = (data['categoryId'] ?? '').toString().trim();
+          final subCategory = (data['subCategory'] ?? '').toString().trim();
+          final subCategoryId = (data['subCategoryId'] ?? '').toString().trim();
+          if (inspirationRowIsArchitectureCategory(
+            category: category,
+            categoryId: categoryId,
+            subCategory: subCategory,
+            subCategoryId: subCategoryId,
+            allTags: allTags,
+          )) {
+            return null;
+          }
+
+          final rawTags = _readStringList(data['tags']);
+          return _GalleryItemData(
+            id: 'product:${doc.id}',
+            title: title.isEmpty ? 'Product ${doc.id.substring(0, 6)}' : title,
+            tag: _extractPrimaryTag(data, allTags),
+            allTags: allTags,
+            displayTags: inspirationUserVisibleTags(rawTags),
+            description: (data['description'] ?? '').toString().trim(),
+            imageUrl: imageUrl,
+            fallbackImageUrl: hero.fallbackUri,
+            galleryImageUrls: galleryImageUrls,
+            category: category,
+            categoryId: categoryId,
+            subCategory: subCategory,
+            subCategoryId: subCategoryId,
+            productId: doc.id,
+            initialAspectRatio: kPortraitPreviewAspectRatio,
+          );
+        })
+        .whereType<_GalleryItemData>()
+        .toList();
   }
 
   void _applyLoadedItems(List<_GalleryItemData> mapped) {
@@ -751,9 +810,17 @@ class _FabricatorInspirationGalleryPageState
         _loading = true;
         _error = '';
       });
-      final galleryDocs = await fetchActiveInspirationGalleryDocuments();
+      final sources = await fetchActiveInspirationSources();
+      final galleryItems = _buildRawGalleryItems(sources.galleryDocs);
+      final seenProductIds = galleryItems
+          .map((item) => item.productId.trim())
+          .where((id) => id.isNotEmpty)
+          .toSet();
+      final productItems = _buildProductGalleryItems(
+        sources.productDocs,
+      ).where((item) => !seenProductIds.contains(item.productId)).toList();
       final rawMapped = interleaveInspirationGalleryByCategory(
-        _buildRawGalleryItems(galleryDocs),
+        <_GalleryItemData>[...galleryItems, ...productItems],
         (item) =>
             item.categoryId.trim().isNotEmpty ? item.categoryId : item.category,
       );
@@ -1436,10 +1503,17 @@ class _FabricatorInspirationGalleryPageState
                                 itemCount: filteredItems.length,
                                 itemBuilder: (context, index) {
                                   final item = filteredItems[index];
+                                  final screenWidth = MediaQuery.sizeOf(context).width;
+                                  final totalHorizontalPadding =
+                                      data.sx(8) * 2 + data.sx(12);
+                                  final tileWidth =
+                                      ((screenWidth - totalHorizontalPadding) / 2)
+                                          .ceilToDouble();
                                   return RepaintBoundary(
                                     child: _GalleryCard(
                                       data: data,
                                       item: item,
+                                      tileWidth: tileWidth,
                                       isLiked: DesignWishlist.instance.isSaved(item.id),
                                       onTap: () => _onTapGalleryItem(item),
                                       onToggleLike: () => _onToggleLike(item),
@@ -1645,6 +1719,7 @@ class _GalleryCard extends StatelessWidget {
   const _GalleryCard({
     required this.data,
     required this.item,
+    required this.tileWidth,
     required this.isLiked,
     required this.onTap,
     required this.onToggleLike,
@@ -1652,6 +1727,7 @@ class _GalleryCard extends StatelessWidget {
 
   final ResponsivePageData data;
   final _GalleryItemData item;
+  final double tileWidth;
   final bool isLiked;
   final VoidCallback onTap;
   final VoidCallback onToggleLike;
@@ -1659,26 +1735,35 @@ class _GalleryCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final screenWidth = MediaQuery.sizeOf(context).width;
-    final totalHorizontalPadding = data.sx(8) * 2 + data.sx(12);
-    final tileWidth = ((screenWidth - totalHorizontalPadding) / 2).ceil();
-    final memPx =
-        (tileWidth * MediaQuery.devicePixelRatioOf(context)).round();
+    final primaryGalleryUri = item.galleryImageUrls
+        .map((uri) => uri.trim())
+        .firstWhere((uri) => uri.isNotEmpty, orElse: () => '');
+    final fallbackUri = (item.fallbackImageUrl ?? '').trim();
+    final preferredImageUri = primaryGalleryUri.isNotEmpty
+        ? primaryGalleryUri
+        : fallbackUri.isNotEmpty
+        ? fallbackUri
+        : (item.imageUrl ?? '');
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(data.sr(12)),
-      child: FutureBuilder<double>(
-        future: resolveFirestorePreviewAspectRatio(
-          item.imageUrl ?? '',
-          fallbackUri: item.fallbackImageUrl,
-        ),
-        initialData: kLandscapePreviewAspectRatio,
-        builder: (context, snapshot) {
-          final previewAspectRatio =
-              snapshot.data ?? kLandscapePreviewAspectRatio;
-          return AspectRatio(
-            aspectRatio: previewAspectRatio,
+    return FutureBuilder<double>(
+      future: resolveFirestorePreviewAspectRatio(
+        preferredImageUri,
+        fallbackUri: fallbackUri,
+      ),
+      initialData: item.initialAspectRatio,
+      builder: (context, snapshot) {
+        final ratio = (snapshot.data ?? item.initialAspectRatio).clamp(
+          kPortraitPreviewAspectRatio,
+          kSquarePreviewAspectRatio,
+        );
+        final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context)).round();
+        final memCacheHeight = (memPx / ratio).round();
+
+        return InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(data.sr(12)),
+          child: AspectRatio(
+            aspectRatio: ratio,
             child: Container(
               decoration: BoxDecoration(
                 color: isDark ? AppColors.darkSurface : Colors.white,
@@ -1688,18 +1773,16 @@ class _GalleryCard extends StatelessWidget {
               child: Stack(
                 fit: StackFit.expand,
                 children: [
-                  if ((item.imageUrl ?? '').trim().isNotEmpty)
+                  if (preferredImageUri.trim().isNotEmpty)
                     Positioned.fill(
                       child: LayoutBuilder(
                         builder: (context, constraints) => FirestoreImage(
-                          uri: item.imageUrl!,
-                          fallbackUri: item.fallbackImageUrl,
+                          uri: preferredImageUri,
                           fit: BoxFit.cover,
                           width: constraints.maxWidth,
                           height: constraints.maxHeight,
                           memCacheWidth: memPx,
-                          memCacheHeight:
-                              (memPx / previewAspectRatio).round(),
+                          memCacheHeight: memCacheHeight,
                           fadeInDuration: Duration.zero,
                           placeholder: ColoredBox(
                             color: isDark
@@ -1732,8 +1815,7 @@ class _GalleryCard extends StatelessWidget {
                       onTap: onToggleLike,
                       child: Icon(
                         isLiked ? Icons.favorite : Icons.favorite_border_rounded,
-                        color:
-                            isLiked ? const Color(0xFFE74C5B) : Colors.white,
+                        color: isLiked ? const Color(0xFFE74C5B) : Colors.white,
                         size: data.sr(24).clamp(20.0, 24.0),
                       ),
                     ),
@@ -1741,9 +1823,9 @@ class _GalleryCard extends StatelessWidget {
                 ],
               ),
             ),
-          );
-        },
-      ),
+          ),
+        );
+      },
     );
   }
 }
@@ -1771,6 +1853,7 @@ class _GalleryItemData {
     this.fallbackImageUrl,
     this.galleryImageUrls = const [],
     this.productId = '',
+    this.initialAspectRatio = kPortraitPreviewAspectRatio,
   });
 
   final String id;
@@ -1787,4 +1870,5 @@ class _GalleryItemData {
   final String subCategory;
   final String subCategoryId;
   final String productId;
+  final double initialAspectRatio;
 }

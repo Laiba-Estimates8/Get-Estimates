@@ -3,6 +3,7 @@ import 'dart:async' show unawaited;
 import 'package:app/core/fabricator/inspiration_gallery_active_query.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 class InspirationProduct {
   const InspirationProduct({
@@ -133,42 +134,46 @@ class InspirationRepository {
   }
 
   static Future<void> refreshFromFirestore() async {
-    final galleryDocs = await fetchActiveInspirationGalleryDocuments();
-    final out = <InspirationProduct>[];
-    for (final doc in galleryDocs) {
-      final data = doc.data();
-      final targetApps = _readStringList(data['targetApps']);
-      final visibleToFabricator = _isVisibleToFabricator(targetApps);
-      if (!visibleToFabricator) {
-        continue;
-      }
+    Iterable<InspirationProduct> mapDocsToProducts(
+      Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs, {
+      required String Function(String docId) buildId,
+      required String Function(Map<String, dynamic> data, String docId)
+      buildProductId,
+      required String fallbackLabel,
+    }) sync* {
+      for (final doc in docs) {
+        final data = doc.data();
+        final targetApps = _readStringList(data['targetApps']);
+        final visibleToFabricator = _isVisibleToFabricator(targetApps);
+        if (!visibleToFabricator) continue;
 
-      final title = (data['title'] ?? '').toString().trim();
-      final galleryUris = collectFirestoreImageUris(data);
-      final hero = heroAndFallbackForGalleryTile(data, galleryUris);
-      final imageUrl = hero.displayUri;
-      if (imageUrl.isEmpty) continue;
-      final category = (data['category'] ?? '').toString().trim();
-      final subCategory = (data['subCategory'] ?? '').toString().trim();
-      final categoryId = (data['categoryId'] ?? '').toString().trim();
-      final subCategoryId = (data['subCategoryId'] ?? '').toString().trim();
-      final allTags = _mergeTagsForSearch(data);
-      final rawTags = _readStringList(data['tags']);
-      if (inspirationRowIsArchitectureCategory(
-        category: category,
-        categoryId: categoryId,
-        subCategory: subCategory,
-        subCategoryId: subCategoryId,
-        allTags: allTags,
-      )) {
-        continue;
-      }
+        final title =
+            (data['title'] ?? data['name'] ?? '').toString().trim();
+        final galleryUris = collectFirestoreImageUris(data);
+        final hero = heroAndFallbackForGalleryTile(data, galleryUris);
+        final imageUrl = hero.displayUri;
+        if (imageUrl.isEmpty) continue;
 
-      out.add(
-        InspirationProduct(
-          id: doc.id,
+        final category = (data['category'] ?? '').toString().trim();
+        final subCategory = (data['subCategory'] ?? '').toString().trim();
+        final categoryId = (data['categoryId'] ?? '').toString().trim();
+        final subCategoryId = (data['subCategoryId'] ?? '').toString().trim();
+        final allTags = _mergeTagsForSearch(data);
+        final rawTags = _readStringList(data['tags']);
+        if (inspirationRowIsArchitectureCategory(
+          category: category,
+          categoryId: categoryId,
+          subCategory: subCategory,
+          subCategoryId: subCategoryId,
+          allTags: allTags,
+        )) {
+          continue;
+        }
+
+        yield InspirationProduct(
+          id: buildId(doc.id),
           title: title.isEmpty
-              ? 'Design ${doc.id.length >= 6 ? doc.id.substring(0, 6) : doc.id}'
+              ? '$fallbackLabel ${doc.id.length >= 6 ? doc.id.substring(0, 6) : doc.id}'
               : title,
           imageUrl: imageUrl,
           category: category,
@@ -182,11 +187,30 @@ class InspirationRepository {
           displayTags: rawTags,
           description: (data['description'] ?? '').toString().trim(),
           galleryImageUrls: galleryUris,
-          productId: (data['productId'] ?? '').toString().trim(),
+          productId: buildProductId(data, doc.id),
           fallbackImageUrl: hero.fallbackUri,
-        ),
-      );
+        );
+      }
     }
+
+    final sources = await fetchActiveInspirationSources();
+    final galleryItems = mapDocsToProducts(
+      sources.galleryDocs,
+      buildId: (docId) => docId,
+      buildProductId: (data, _) => (data['productId'] ?? '').toString().trim(),
+      fallbackLabel: 'Design',
+    ).toList();
+    final seenProductIds = galleryItems
+        .map((item) => item.productId.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    final productItems = mapDocsToProducts(
+      sources.productDocs,
+      buildId: (docId) => 'product:$docId',
+      buildProductId: (_, docId) => docId,
+      fallbackLabel: 'Product',
+    ).where((item) => !seenProductIds.contains(item.productId)).toList();
+    final out = <InspirationProduct>[...galleryItems, ...productItems];
     _all = out;
     _lastLoadedAt = DateTime.now();
     if (out.isNotEmpty) {
