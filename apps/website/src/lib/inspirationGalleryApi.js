@@ -181,18 +181,6 @@ function isVisibleToWebsite(targetApps) {
   return targetApps.includes("website") || targetApps.includes("homeowner");
 }
 
-/// Architecture listings are only browsable via the dedicated Architecture flow,
-/// so they are excluded from the general inspiration gallery (mirrors
-/// `inspirationRowIsArchitectureCategory` in the homeowner app).
-function isArchitectureRow(item) {
-  if ((item.categoryId ?? "").toString().toLowerCase().trim() === "architecture") {
-    return true;
-  }
-  return (item.allTags ?? []).some(
-    (tag) => tag.toString().toLowerCase().trim().startsWith("exterior_plot:"),
-  );
-}
-
 function readDocUpdatedAtMs(doc) {
   const ts = doc?.fields?.updatedAt?.timestampValue;
   if (typeof ts === "string") {
@@ -439,8 +427,7 @@ async function loadInspirationGallery() {
 
   // 1. Fetch raw `inspiration_gallery` docs (status == active, legacy fallback).
   // 2. Sort newest-first by updatedAt and cap to 200 at the doc level.
-  // 3. Parse, then drop rows hidden from the website, architecture rows, and
-  //    docs with no resolvable image. productId is carried as metadata only —
+  // 3. Parse, then keep every row that has a resolvable image. productId is carried as metadata only —
   //    the gallery never fetches products/{id}.
   const rawDocs = sortAndCapGalleryDocs(
     await fetchActiveGalleryDocuments(projectId, apiKey),
@@ -449,9 +436,7 @@ async function loadInspirationGallery() {
   const visibleItems = rawDocs
     .map(mapFirestoreDocument)
     .filter(Boolean)
-    .filter((item) => isActiveForGallery(item))
-    .filter((item) => isVisibleToWebsite(item.targetApps))
-    .filter((item) => !isArchitectureRow(item));
+    .filter((item) => Boolean(item.imageUrl));
 
   const interleaved = interleaveByCategory(
     visibleItems,
@@ -510,9 +495,7 @@ export async function fetchInspirationProductDetails(itemId) {
   const galleryDoc = await galleryResponse.json();
   const item = mapFirestoreDocument(galleryDoc, 0) ?? fallback;
   if (
-    !item ||
-    !isActiveForGallery(item) ||
-    !isVisibleToWebsite(item.targetApps)
+    !item
   ) {
     return { item: null, product: null, source: "firebase" };
   }
