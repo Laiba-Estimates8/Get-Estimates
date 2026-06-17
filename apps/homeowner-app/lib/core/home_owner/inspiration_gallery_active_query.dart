@@ -18,44 +18,30 @@ int _cmpUpdatedAtNewestFirst(
   return 0;
 }
 
-List<QueryDocumentSnapshot<Map<String, dynamic>>> _atMost200(
-  List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
-) {
-  if (docs.length > 200) {
-    return docs.sublist(0, 200);
-  }
-  return docs;
-}
-
 /// True when this row should appear in the homeowner gallery (lowercase [status]).
 bool _isActiveForGallery(Map<String, dynamic> data) {
   final s = (data['status'] ?? '').toString().toLowerCase().trim();
   return s.isEmpty || s == 'active';
 }
 
-/// Shared loader for "active" [inspiration_gallery] rows used by the gallery page
-/// and the home carousel.
-///
-/// We intentionally **do not** use `orderBy('updatedAt')` on the server: in Firestore,
-/// a compound `where` + `orderBy` on another field can **exclude documents that are
-/// missing [updatedAt]**, which makes the UI look "empty" even when rows exist.
-/// Sorting is done in memory after a plain equality query on [status] (or a capped read).
-/// Per Firebase rules, [permission-denied] / [unauthenticated] rethrows — no second call.
-///
-/// **Field projection:** Flutter `Query` does not support `.select()` / field masks
-/// (offline cache consistency). Payload reduction would require a slim mirror
-/// collection or server-side API. See audit FIX 3.
 const Duration _galleryDocsCacheTtl = Duration(minutes: 10);
 const Duration _firestoreGalleryFetchTimeout = Duration(seconds: 30);
+const int _fallbackBroadReadLimit = 2000;
 
 List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedGalleryDocs;
 DateTime? _cachedGalleryDocsAt;
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>? _galleryDocsInFlight;
+List<QueryDocumentSnapshot<Map<String, dynamic>>>? _cachedProductDocs;
+DateTime? _cachedProductDocsAt;
+Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>? _productDocsInFlight;
 
 void invalidateActiveInspirationGalleryDocumentCache() {
   _cachedGalleryDocs = null;
   _cachedGalleryDocsAt = null;
   _galleryDocsInFlight = null;
+  _cachedProductDocs = null;
+  _cachedProductDocsAt = null;
+  _productDocsInFlight = null;
 }
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
@@ -91,7 +77,6 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
     _fetchActiveInspirationGalleryDocuments() async {
   final col = FirebaseFirestore.instance.collection('inspiration_gallery');
   try {
-    // Single-field `status` equality — includes every active doc, even if [updatedAt] is null.
     final snapshot = await col
         .where('status', isEqualTo: 'active')
         .get()
@@ -107,9 +92,8 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
     }
 
     if (docs.isEmpty) {
-      // Legacy rows: missing or differently-cased [status] (e.g. only older admin imports).
       final broad = await col
-          .limit(400)
+          .limit(_fallbackBroadReadLimit)
           .get()
           .timeout(
             _firestoreGalleryFetchTimeout,
@@ -117,18 +101,16 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
               'Firestore gallery legacy fetch timed out',
             ),
           );
-      docs = broad.docs
-          .where(
-            (d) => _isActiveForGallery(d.data()),
-          )
-          .toList();
+      docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList();
       if (kDebugMode) {
-        debugPrint('inspiration_gallery: legacy cap scan (active/empty status) count=${docs.length}');
+        debugPrint(
+          'inspiration_gallery: legacy cap scan (active/empty status) count=${docs.length}',
+        );
       }
     }
 
     docs.sort(_cmpUpdatedAtNewestFirst);
-    return _atMost200(docs);
+    return docs;
   } catch (e, st) {
     if (e is FirebaseException) {
       if (e.code == 'permission-denied' || e.code == 'unauthenticated') {
@@ -139,7 +121,7 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
       'inspiration_gallery: primary load failed; trying capped read. $e\n$st',
     );
     final broad = await col
-        .limit(400)
+        .limit(_fallbackBroadReadLimit)
         .get()
         .timeout(
           _firestoreGalleryFetchTimeout,
@@ -147,15 +129,124 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
             'Firestore gallery fallback fetch timed out',
           ),
         );
-    var docs = broad.docs
-        .where((d) => _isActiveForGallery(d.data()))
-        .toList();
-    docs.sort(_cmpUpdatedAtNewestFirst);
+    final docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList()
+      ..sort(_cmpUpdatedAtNewestFirst);
     if (kDebugMode) {
       debugPrint('inspiration_gallery: capped read count=${docs.length}');
     }
-    return _atMost200(docs);
+    return docs;
   }
+}
+
+Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+    fetchActiveInspirationProductDocuments({
+  bool forceRefresh = false,
+}) async {
+  if (!forceRefresh &&
+      _cachedProductDocs != null &&
+      _cachedProductDocsAt != null &&
+      DateTime.now().difference(_cachedProductDocsAt!) < _galleryDocsCacheTtl) {
+    return _cachedProductDocs!;
+  }
+
+  if (_productDocsInFlight != null) {
+    return _productDocsInFlight!;
+  }
+
+  _productDocsInFlight = _fetchActiveInspirationProductDocuments()
+      .then((docs) {
+    _cachedProductDocs = docs;
+    _cachedProductDocsAt = DateTime.now();
+    _productDocsInFlight = null;
+    return docs;
+  }).catchError((Object e) {
+    _productDocsInFlight = null;
+    throw e;
+  });
+
+  return _productDocsInFlight!;
+}
+
+Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
+    _fetchActiveInspirationProductDocuments() async {
+  final col = FirebaseFirestore.instance.collection('products');
+  try {
+    final snapshot = await col
+        .where('status', isEqualTo: 'active')
+        .get()
+        .timeout(
+          _firestoreGalleryFetchTimeout,
+          onTimeout: () => throw TimeoutException(
+            'Firestore products fetch timed out',
+          ),
+        );
+    var docs = snapshot.docs.toList();
+    if (kDebugMode) {
+      debugPrint('products: status==active count=${docs.length}');
+    }
+
+    if (docs.isEmpty) {
+      final broad = await col
+          .limit(_fallbackBroadReadLimit)
+          .get()
+          .timeout(
+            _firestoreGalleryFetchTimeout,
+            onTimeout: () => throw TimeoutException(
+              'Firestore products legacy fetch timed out',
+            ),
+          );
+      docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList();
+      if (kDebugMode) {
+        debugPrint(
+          'products: legacy cap scan (active/empty status) count=${docs.length}',
+        );
+      }
+    }
+
+    docs.sort(_cmpUpdatedAtNewestFirst);
+    return docs;
+  } catch (e, st) {
+    if (e is FirebaseException) {
+      if (e.code == 'permission-denied' || e.code == 'unauthenticated') {
+        rethrow;
+      }
+    }
+    debugPrint('products: primary load failed; trying capped read. $e\n$st');
+    final broad = await col
+        .limit(_fallbackBroadReadLimit)
+        .get()
+        .timeout(
+          _firestoreGalleryFetchTimeout,
+          onTimeout: () => throw TimeoutException(
+            'Firestore products fallback fetch timed out',
+          ),
+        );
+    final docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList()
+      ..sort(_cmpUpdatedAtNewestFirst);
+    return docs;
+  }
+}
+
+typedef ActiveInspirationFirestoreSources =
+    ({
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> galleryDocs,
+      List<QueryDocumentSnapshot<Map<String, dynamic>>> productDocs,
+    });
+
+Future<ActiveInspirationFirestoreSources> fetchActiveInspirationSources({
+  bool forceRefresh = false,
+}) async {
+  if (forceRefresh) {
+    invalidateActiveInspirationGalleryDocumentCache();
+  }
+
+  final galleryDocs = await fetchActiveInspirationGalleryDocuments(
+    forceRefresh: forceRefresh,
+  );
+  final productDocs = await fetchActiveInspirationProductDocuments(
+    forceRefresh: forceRefresh,
+  );
+  return (galleryDocs: galleryDocs, productDocs: productDocs);
 }
 
 /// Mixes gallery rows so the feed interleaves different categories instead of

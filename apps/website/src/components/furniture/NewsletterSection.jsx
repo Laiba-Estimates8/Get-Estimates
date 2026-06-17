@@ -4,11 +4,16 @@ import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 /** Green panel scroll-linked: slides in from left (vw). Observer on outer. */
 export function NewsletterSection() {
   const [outerRef, progress, slideUnit] = useScrollRevealProgress();
-  const tx = -(1 - progress) * 100;
+  const tx = -(1 - progress) * 120;
+  const motionStyle = {
+    transform: `translateX(${tx}${slideUnit}) translateY(${(1 - progress) * 18}px) scale(${0.94 + progress * 0.06}) rotate(${-(1 - progress) * 0.8}deg)`,
+    opacity: 0.2 + progress * 0.8,
+    filter: `blur(${(1 - progress) * 6}px)`,
+  };
 
   return (
     <div ref={outerRef} className="est-furn-news-outer">
-      <div className="est-furn-news-outer__shift" style={{ transform: `translateX(${tx}${slideUnit})` }}>
+      <div className="est-furn-news-outer__shift" style={motionStyle}>
       <section className="est-furn-news" id="newsletter" aria-labelledby="est-furn-news-title">
         <div className="est-furn-news__panel">
           <div className="est-furn-news__bg" aria-hidden />

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
+import 'package:app/core/services/home_owner_ai_chat_client.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -23,6 +24,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
 
   late final TextEditingController _messageController;
   late final ValueNotifier<bool> _hasInputNotifier;
+  final HomeOwnerAiChatClient _aiClient = HomeOwnerAiChatClient();
 
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _messagesSub;
   List<QueryDocumentSnapshot<Map<String, dynamic>>> _messages = [];
@@ -100,7 +102,66 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     _messageController.removeListener(_onMessageChanged);
     _messageController.dispose();
     _hasInputNotifier.dispose();
+    _aiClient.close();
     super.dispose();
+  }
+
+  List<HomeOwnerAiChatMessage> _historyForAi(String uid) {
+    return _messages
+        .map((doc) {
+          final data = doc.data();
+          final senderId = (data['senderId'] ?? '').toString();
+          final text = (data['text'] ?? '').toString().trim();
+          if (text.isEmpty) return null;
+          final role = senderId == uid ? 'user' : 'assistant';
+          return HomeOwnerAiChatMessage(role: role, content: text);
+        })
+        .whereType<HomeOwnerAiChatMessage>()
+        .toList();
+  }
+
+  Future<void> _sendAiReply({
+    required String uid,
+    required String userText,
+  }) async {
+    if (_threadId.isEmpty) return;
+    final threadRef =
+        FirebaseFirestore.instance.collection('support_threads').doc(_threadId);
+    try {
+      final reply = await _aiClient.sendMessage(
+        history: _historyForAi(uid),
+        userMessage: userText,
+      );
+      final msgRef = threadRef.collection('messages').doc();
+      final batch = FirebaseFirestore.instance.batch();
+      batch.set(msgRef, {
+        'senderId': 'support_ai',
+        'text': reply,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      batch.set(
+        threadRef,
+        {
+          'lastMessage': reply.length > 200
+              ? '${reply.substring(0, 200)}…'
+              : reply,
+          'updatedAt': FieldValue.serverTimestamp(),
+        },
+        SetOptions(merge: true),
+      );
+      await batch.commit();
+    } catch (e) {
+      final fallback =
+          e.toString().replaceFirst('Bad state: ', '').trim().isEmpty
+          ? 'Sorry, I am having trouble replying right now. Please try again in a moment.'
+          : e.toString().replaceFirst('Bad state: ', '').trim();
+      final msgRef = threadRef.collection('messages').doc();
+      await msgRef.set({
+        'senderId': 'support_ai',
+        'text': fallback,
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+    }
   }
 
   Future<void> _send() async {
@@ -132,6 +193,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     );
     try {
       await batch.commit();
+      unawaited(_sendAiReply(uid: uid, userText: text));
     } catch (e) {
       if (mounted) {
         await AppMessagePopup.show(

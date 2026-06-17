@@ -19,8 +19,8 @@
 /* ---------- Launcher ---------- */
 .gechat__launcher {
   position: relative;
-  width: 60px;
-  height: 60px;
+  width: 52px;
+  height: 52px;
   border: none;
   border-radius: 50%;
   background: linear-gradient(135deg, var(--gechat-primary), var(--gechat-primary-light));
@@ -28,26 +28,26 @@
   cursor: pointer;
   display: grid;
   place-items: center;
-  box-shadow: 0 10px 30px rgba(45, 106, 79, 0.4);
+  box-shadow: 0 8px 24px rgba(45, 106, 79, 0.34);
   transition: transform 0.18s ease, box-shadow 0.18s ease;
 }
 
 .gechat__launcher:hover {
   transform: translateY(-2px) scale(1.04);
-  box-shadow: 0 14px 36px rgba(45, 106, 79, 0.5);
+  box-shadow: 0 12px 28px rgba(45, 106, 79, 0.42);
 }
 
 .gechat__launcher--open {
   background: #1b1b1b;
-  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.32);
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.28);
 }
 
 .gechat__launcher-ping {
   position: absolute;
-  top: 4px;
-  right: 4px;
-  width: 13px;
-  height: 13px;
+  top: 3px;
+  right: 3px;
+  width: 11px;
+  height: 11px;
   border-radius: 50%;
   background: var(--gechat-accent);
   border: 2px solid #fff;

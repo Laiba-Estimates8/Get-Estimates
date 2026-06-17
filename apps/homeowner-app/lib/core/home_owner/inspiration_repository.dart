@@ -1,8 +1,10 @@
 import 'dart:async' show unawaited;
 
+import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/home_owner/inspiration_gallery_active_query.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
 
 /// Homeowner-facing inspiration row for search, routing, and gallery session cache.
 class InspirationProduct {
@@ -129,60 +131,168 @@ class InspirationRepository {
     }.toList();
   }
 
-  static Future<void> refreshFromFirestore() async {
-    final galleryDocs = await fetchActiveInspirationGalleryDocuments();
-    final out = <InspirationProduct>[];
-    for (final doc in galleryDocs) {
+  static String _slugifyFirestoreValue(String raw) {
+    return raw
+        .trim()
+        .toLowerCase()
+        .replaceAll('&', 'and')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'_+'), '_')
+        .replaceAll(RegExp(r'^_|_$'), '');
+  }
+
+  static String _normalizeCategoryId(Map<String, dynamic> data) {
+    final rawId = (data['categoryId'] ?? '').toString().trim();
+    final rawCategory = (data['category'] ?? '').toString().trim();
+    final id = _slugifyFirestoreValue(rawId);
+    final category = _slugifyFirestoreValue(rawCategory);
+
+    if (HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(id) ||
+        HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(category) ||
+        category == 'railings_and_grills') {
+      return HomeOwnerCategoryMap.railingsGrillsHubCategoryId;
+    }
+    if (id == 'wardrobe_and_panels' || category == 'wardrobe_and_panels') {
+      return 'wardrobe_panels';
+    }
+    if (id == 'doors_and_gate' || category == 'doors_and_gate') {
+      return 'doors_gate';
+    }
+    if (id == 'window') return 'windows';
+    if (category == 'window') return 'windows';
+    if (id.isNotEmpty) return id;
+    return category;
+  }
+
+  static String _normalizeSubCategoryId(
+    Map<String, dynamic> data,
+    String categoryId,
+  ) {
+    final rawId = (data['subCategoryId'] ?? '').toString().trim();
+    final rawSubCategory = (data['subCategory'] ?? '').toString().trim();
+    final id = _slugifyFirestoreValue(rawId);
+    final subCategory = _slugifyFirestoreValue(rawSubCategory);
+
+    if (categoryId == 'ceilings' || categoryId == 'space_designer') {
+      const roomMap = {
+        'kitchen': 'kitchen',
+        'living_room': 'living_room',
+        'livingroom': 'living_room',
+        'bedroom': 'bedroom',
+        'home_office': 'home_office',
+        'bathroom': 'bathroom',
+        'dining_room': 'dining_room',
+        'diningroom': 'dining_room',
+        'study_room': 'study_room',
+        'studyroom': 'study_room',
+        'restaurant': 'restaurant',
+        'gaming_room': 'gaming_room',
+        'gamingroom': 'gaming_room',
+        'office': 'office',
+        'attic': 'attic',
+        'toilet': 'toilet',
+      };
+      final room = id.isNotEmpty ? id : subCategory;
+      return roomMap[room] ?? room;
+    }
+
+    final value = id.isNotEmpty ? id : subCategory;
+    switch (value) {
+      case 'main_gate':
+      case 'entrance_door':
+      case 'room_door':
+      case 'sliding_window':
+      case 'open_hinged_window':
+      case 'fixed_window':
+      case 'kitchen_wardrobe':
+      case 'clothing_wardrobe':
+      case 'aluminum_panel':
+      case 'railings':
+      case 'safety_grills':
+        return value;
+      default:
+        return value;
+    }
+  }
+
+  static Iterable<InspirationProduct> _mapDocsToProducts(
+    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs, {
+    required bool skipArchitectureRows,
+    required String Function(String docId) buildId,
+    required String Function(Map<String, dynamic> data, String docId) buildProductId,
+    required String fallbackLabel,
+  }) sync* {
+    for (final doc in docs) {
       final data = doc.data();
       final targetApps = _readStringList(data['targetApps']);
       final visibleToHomeowner =
           targetApps.isEmpty || targetApps.contains('homeowner');
-      if (!visibleToHomeowner) {
-        continue;
-      }
+      if (!visibleToHomeowner) continue;
 
-      final title = (data['title'] ?? '').toString().trim();
+      final title = (data['title'] ?? data['name'] ?? '').toString().trim();
       final galleryUris = collectFirestoreImageUris(data);
       final hero = heroAndFallbackForGalleryTile(data, galleryUris);
       final imageUrl = hero.displayUri;
-      // Skip docs with no resolvable image — prevents permanent grey tiles
       if (imageUrl.isEmpty) continue;
+
       final category = (data['category'] ?? '').toString().trim();
       final subCategory = (data['subCategory'] ?? '').toString().trim();
-      final categoryId = (data['categoryId'] ?? '').toString().trim();
-      final subCategoryId = (data['subCategoryId'] ?? '').toString().trim();
+      final categoryId = _normalizeCategoryId(data);
+      final subCategoryId = _normalizeSubCategoryId(data, categoryId);
       final allTags = _mergeTagsForSearch(data);
       final rawTags = _readStringList(data['tags']);
-      if (inspirationRowIsArchitectureCategory(
-        categoryId: categoryId,
-        allTags: allTags,
-      )) {
+      if (skipArchitectureRows &&
+          inspirationRowIsArchitectureCategory(
+            categoryId: categoryId,
+            allTags: allTags,
+          )) {
         continue;
       }
 
-      out.add(
-        InspirationProduct(
-          id: doc.id,
-          title: title.isEmpty
-              ? 'Design ${doc.id.length >= 6 ? doc.id.substring(0, 6) : doc.id}'
-              : title,
-          imageUrl: imageUrl,
-          category: category,
-          subcategory: subCategory,
-          categoryId: categoryId,
-          subCategoryId: subCategoryId,
-          allTags: allTags,
-          tag: rawTags.isNotEmpty
-              ? rawTags.first
-              : (data['tag'] ?? '').toString().trim(),
-          displayTags: rawTags,
-          description: (data['description'] ?? '').toString().trim(),
-          galleryImageUrls: galleryUris,
-          productId: (data['productId'] ?? '').toString().trim(),
-          fallbackImageUrl: hero.fallbackUri,
-        ),
+      yield InspirationProduct(
+        id: buildId(doc.id),
+        title: title.isEmpty
+            ? '$fallbackLabel ${doc.id.length >= 6 ? doc.id.substring(0, 6) : doc.id}'
+            : title,
+        imageUrl: imageUrl,
+        category: category,
+        subcategory: subCategory,
+        categoryId: categoryId,
+        subCategoryId: subCategoryId,
+        allTags: allTags,
+        tag: rawTags.isNotEmpty
+            ? rawTags.first
+            : (data['tag'] ?? '').toString().trim(),
+        displayTags: rawTags,
+        description: (data['description'] ?? '').toString().trim(),
+        galleryImageUrls: galleryUris,
+        productId: buildProductId(data, doc.id),
+        fallbackImageUrl: hero.fallbackUri,
       );
     }
+  }
+
+  static Future<void> refreshFromFirestore() async {
+    final sources = await fetchActiveInspirationSources();
+    final galleryItems = _mapDocsToProducts(
+      sources.galleryDocs,
+      skipArchitectureRows: true,
+      buildId: (docId) => docId,
+      buildProductId: (data, _) => (data['productId'] ?? '').toString().trim(),
+      fallbackLabel: 'Design',
+    ).toList();
+    final seenProductIds = galleryItems
+        .map((item) => item.productId.trim())
+        .where((id) => id.isNotEmpty)
+        .toSet();
+    final productItems = _mapDocsToProducts(
+      sources.productDocs,
+      skipArchitectureRows: true,
+      buildId: (docId) => 'product:$docId',
+      buildProductId: (_, docId) => docId,
+      fallbackLabel: 'Product',
+    ).where((item) => !seenProductIds.contains(item.productId)).toList();
+    final out = <InspirationProduct>[...galleryItems, ...productItems];
     _all = out;
     _lastLoadedAt = DateTime.now();
     if (out.isNotEmpty) {

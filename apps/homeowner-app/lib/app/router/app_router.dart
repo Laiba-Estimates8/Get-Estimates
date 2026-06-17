@@ -42,6 +42,7 @@ import 'package:app/presentation/pages/roles/home_owner_notification_page.dart';
 import 'package:app/presentation/widgets/home_owner_main_shell.dart';
 import 'package:app/presentation/pages/roles/home_owner_edit_profile_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_help_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_ai_chat_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_live_chat_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_chat_threads_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_checkout_page.dart';
@@ -128,6 +129,7 @@ class AppRouter {
 
   static const homeOwnerEditProfile = '/role/home-owner/profile/edit';
   static const homeOwnerHelp = '/role/home-owner/help';
+  static const homeOwnerAiChat = '/role/home-owner/help/ai-chat';
   static const homeOwnerLiveChat = '/role/home-owner/help/live-chat';
   static const homeOwnerChatThreads = '/role/home-owner/messages';
   static const homeOwnerProjectBids = '/role/home-owner/projects/bids';
@@ -545,6 +547,11 @@ class AppRouter {
       case homeOwnerHelp:
         return _buildRoute(
           child: const HomeOwnerHelpPage(),
+          settings: settings,
+        );
+      case homeOwnerAiChat:
+        return _buildRoute(
+          child: const HomeOwnerAiChatPage(),
           settings: settings,
         );
       case homeOwnerLiveChat:

@@ -3,12 +3,20 @@ import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 
 /** Dark strip scroll-linked: slides in from right (vw). Observer on outer. */
 export function BlogSection() {
-  const [outerRef, progress, slideUnit] = useScrollRevealProgress();
-  const tx = (1 - progress) * 100;
+  const [outerRef, progress, slideUnit] = useScrollRevealProgress({
+    endLineRatio: 0.42,
+    easing: 0.36,
+  });
+  const tx = (1 - progress) * 70;
+  const motionStyle = {
+    transform: `translateX(${tx}${slideUnit}) translateY(${(1 - progress) * 12}px) scale(${0.96 + progress * 0.04}) rotate(${(1 - progress) * 0.45}deg)`,
+    opacity: 0.34 + progress * 0.66,
+    filter: `blur(${(1 - progress) * 3.5}px)`,
+  };
 
   return (
     <div ref={outerRef} className="est-furn-blog-outer">
-      <div className="est-furn-blog-outer__shift" style={{ transform: `translateX(${tx}${slideUnit})` }}>
+      <div className="est-furn-blog-outer__shift" style={motionStyle}>
       <section className="est-furn-blog" id="blog" aria-labelledby="est-furn-blog-title">
         <div className="est-furn-blog__inner">
           <div className="est-furn-blog__head">

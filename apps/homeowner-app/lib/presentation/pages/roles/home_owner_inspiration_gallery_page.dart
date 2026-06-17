@@ -7,6 +7,7 @@ import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
+import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
@@ -255,8 +256,8 @@ class _HomeOwnerInspirationGalleryPageState
       if (category.isNotEmpty) category,
       if (sub.isNotEmpty) sub,
     };
-    final catId = (data['categoryId'] ?? '').toString().trim();
-    final subId = (data['subCategoryId'] ?? '').toString().trim();
+    final catId = _normalizeCategoryId(data);
+    final subId = _normalizeSubCategoryId(data, catId);
     final materialId = (data['materialId'] ?? '').toString().trim();
     if (materialId.isNotEmpty) {
       merged.add(materialId);
@@ -282,6 +283,77 @@ class _HomeOwnerInspirationGalleryPageState
       merged.add('space_room:$subId');
     }
     return merged.toList();
+  }
+
+  String _slugifyFirestoreValue(String raw) {
+    return raw
+        .trim()
+        .toLowerCase()
+        .replaceAll('&', 'and')
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '_')
+        .replaceAll(RegExp(r'_+'), '_')
+        .replaceAll(RegExp(r'^_|_$'), '');
+  }
+
+  String _normalizeCategoryId(Map<String, dynamic> data) {
+    final rawId = (data['categoryId'] ?? '').toString().trim();
+    final rawCategory = (data['category'] ?? '').toString().trim();
+    final id = _slugifyFirestoreValue(rawId);
+    final category = _slugifyFirestoreValue(rawCategory);
+
+    if (HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(id) ||
+        HomeOwnerCategoryMap.isRailingsGrillsHubCategoryId(category) ||
+        category == 'railings_and_grills') {
+      return HomeOwnerCategoryMap.railingsGrillsHubCategoryId;
+    }
+    if (id == 'wardrobe_and_panels' || category == 'wardrobe_and_panels') {
+      return 'wardrobe_panels';
+    }
+    if (id == 'doors_and_gate' || category == 'doors_and_gate') {
+      return 'doors_gate';
+    }
+    if (id == 'window') return 'windows';
+    if (category == 'window') return 'windows';
+    if (id.isNotEmpty) return id;
+    return category;
+  }
+
+  String _normalizeSubCategoryId(Map<String, dynamic> data, String categoryId) {
+    final rawId = (data['subCategoryId'] ?? '').toString().trim();
+    final rawSubCategory = (data['subCategory'] ?? '').toString().trim();
+    final id = _slugifyFirestoreValue(rawId);
+    final subCategory = _slugifyFirestoreValue(rawSubCategory);
+
+    String normalizeDoorWindowWardrobe(String value) {
+      switch (value) {
+        case 'main_gate':
+        case 'entrance_door':
+        case 'room_door':
+        case 'sliding_window':
+        case 'open_hinged_window':
+        case 'fixed_window':
+        case 'kitchen_wardrobe':
+        case 'clothing_wardrobe':
+        case 'aluminum_panel':
+        case 'railings':
+        case 'safety_grills':
+          return value;
+      }
+      return value;
+    }
+
+    if (categoryId == 'ceilings' || categoryId == 'space_designer') {
+      final room = id.isNotEmpty ? id : subCategory;
+      for (final option in _kRoomGallerySubCategoryOptions) {
+        if (room == option.id || room == _slugifyFirestoreValue(option.label)) {
+          return option.id;
+        }
+      }
+      return room;
+    }
+
+    final value = id.isNotEmpty ? id : subCategory;
+    return normalizeDoorWindowWardrobe(value);
   }
 
   String _extractPrimaryTag(Map<String, dynamic> data, List<String> allTags) {
@@ -846,6 +918,8 @@ class _HomeOwnerInspirationGalleryPageState
           if (imageUrl.isEmpty) return null;
           final allTags = _collectAllTags(data);
           final rawTags = _readStringList(data['tags']);
+          final categoryId = _normalizeCategoryId(data);
+          final subCategoryId = _normalizeSubCategoryId(data, categoryId);
           return _GalleryItemData(
             id: doc.id,
             title: title.isEmpty ? 'Design ${doc.id.substring(0, 6)}' : title,
@@ -857,10 +931,62 @@ class _HomeOwnerInspirationGalleryPageState
             fallbackImageUrl: fallbackImageUrl,
             galleryImageUrls: galleryImageUrls,
             category: (data['category'] ?? '').toString().trim(),
-            categoryId: (data['categoryId'] ?? '').toString().trim(),
+            categoryId: categoryId,
             subCategory: (data['subCategory'] ?? '').toString().trim(),
-            subCategoryId: (data['subCategoryId'] ?? '').toString().trim(),
+            subCategoryId: subCategoryId,
             productId: (data['productId'] ?? '').toString().trim(),
+            initialAspectRatio: kPortraitPreviewAspectRatio,
+          );
+        })
+        .whereType<_GalleryItemData>()
+        .toList();
+  }
+
+  List<_GalleryItemData> _buildProductGalleryItems(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    return docs
+        .map((doc) {
+          final data = doc.data();
+          final targetApps = _readStringList(data['targetApps']);
+          final visibleToHomeowner =
+              targetApps.isEmpty || targetApps.contains('homeowner');
+          if (!visibleToHomeowner) return null;
+
+          final title = (data['title'] ?? data['name'] ?? '').toString().trim();
+          final galleryImageUrls = collectFirestoreImageUris(data);
+          final hero = InspirationRepository.heroAndFallbackForGalleryTile(
+            data,
+            galleryImageUrls,
+          );
+          final imageUrl = hero.displayUri;
+          if (imageUrl.isEmpty) return null;
+          final allTags = _collectAllTags(data);
+          final categoryId = _normalizeCategoryId(data);
+          final subCategoryId = _normalizeSubCategoryId(data, categoryId);
+          if (inspirationRowIsArchitectureCategory(
+            categoryId: categoryId,
+            allTags: allTags,
+          )) {
+            return null;
+          }
+          final rawTags = _readStringList(data['tags']);
+          return _GalleryItemData(
+            id: 'product:${doc.id}',
+            title: title.isEmpty ? 'Product ${doc.id.substring(0, 6)}' : title,
+            tag: _extractPrimaryTag(data, allTags),
+            allTags: allTags,
+            displayTags: inspirationUserVisibleTags(rawTags),
+            description: (data['description'] ?? '').toString().trim(),
+            imageUrl: imageUrl,
+            fallbackImageUrl: hero.fallbackUri,
+            galleryImageUrls: galleryImageUrls,
+            category: (data['category'] ?? '').toString().trim(),
+            categoryId: categoryId,
+            subCategory: (data['subCategory'] ?? '').toString().trim(),
+            subCategoryId: subCategoryId,
+            productId: doc.id,
+            initialAspectRatio: kPortraitPreviewAspectRatio,
           );
         })
         .whereType<_GalleryItemData>()
@@ -892,7 +1018,7 @@ class _HomeOwnerInspirationGalleryPageState
     final isAluminumPanelRoute = _routeFlowKind == 'aluminumPanel';
     final scopedAluminum = isAluminumPanelRoute;
 
-    final scoped =
+    final strictScoped =
         isSpaceDesigner &&
             (_routeFlowLabel.isNotEmpty || _routeSpaceRoomId.isNotEmpty)
         ? mapped
@@ -972,6 +1098,8 @@ class _HomeOwnerInspirationGalleryPageState
               )
               .toList()
         : pool;
+    final usedRouteFallback = strictScoped.isEmpty && pool.isNotEmpty;
+    final scoped = usedRouteFallback ? pool : strictScoped;
 
     final tagSet = <String>{};
     for (final item in scoped) {
@@ -1076,6 +1204,12 @@ class _HomeOwnerInspirationGalleryPageState
       _activeFilter = nextFilter;
       _loading = false;
 
+      if (usedRouteFallback) {
+        _filterCategoryId = '';
+        _filterSubCategoryId = '';
+        _filterSelectedTags.clear();
+      }
+
       if (_activeFilterCount == 0 &&
           (preset.categoryId.isNotEmpty ||
               preset.subCategoryId.isNotEmpty ||
@@ -1171,13 +1305,26 @@ class _HomeOwnerInspirationGalleryPageState
         _error = '';
       });
 
-      final galleryDocs = await fetchActiveInspirationGalleryDocuments();
+      final sources = await fetchActiveInspirationSources(
+        forceRefresh: forceRefresh,
+      );
+      final galleryDocs = sources.galleryDocs;
+      final productDocs = sources.productDocs;
       debugPrint(
         '[Gallery] Firestore fetch took ${sw.elapsedMilliseconds}ms, '
-        'docs=${galleryDocs.length}',
+        'galleryDocs=${galleryDocs.length}, productDocs=${productDocs.length}',
       );
+      final galleryMapped = _buildRawGalleryItems(galleryDocs);
+      final productMapped = _buildProductGalleryItems(productDocs);
+      final seenProductIds = galleryMapped
+          .map((e) => e.productId.trim())
+          .where((e) => e.isNotEmpty)
+          .toSet();
       final rawMapped = interleaveInspirationGalleryByCategory(
-        _buildRawGalleryItems(galleryDocs),
+        <_GalleryItemData>[
+          ...galleryMapped,
+          ...productMapped.where((e) => !seenProductIds.contains(e.productId)),
+        ],
         (item) =>
             item.categoryId.trim().isNotEmpty
                 ? item.categoryId
@@ -2240,8 +2387,6 @@ class _HomeOwnerInspirationGalleryPageState
 }
 
 class _GalleryCard extends StatelessWidget {
-  static const _kGalleryCardAspectRatio = 4 / 5;
-
   const _GalleryCard({
     required this.data,
     required this.item,
@@ -2269,74 +2414,89 @@ class _GalleryCard extends StatelessWidget {
         : (item.fallbackImageUrl ?? '').trim().isNotEmpty
         ? item.fallbackImageUrl
         : item.imageUrl;
-    final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context)).round();
-    final memCacheHeight = (memPx / _kGalleryCardAspectRatio).round();
+    final fallbackUri = (item.fallbackImageUrl ?? '').trim();
 
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(data.sr(12)),
-      child: AspectRatio(
-        aspectRatio: _kGalleryCardAspectRatio,
-        child: Container(
-          decoration: BoxDecoration(
-            color: isDark ? AppColors.darkSurface : Colors.white,
-            borderRadius: BorderRadius.circular(data.sr(12)),
-          ),
-          clipBehavior: Clip.antiAlias,
-          child: Stack(
-            fit: StackFit.expand,
-            children: [
-              if ((preferredImageUri ?? '').trim().isNotEmpty)
-                Positioned.fill(
-                  child: LayoutBuilder(
-                    builder: (context, constraints) => FirestoreImage(
-                      uri: preferredImageUri,
-                      fit: BoxFit.cover,
-                      width: constraints.maxWidth,
-                      height: constraints.maxHeight,
-                      memCacheWidth: memPx,
-                      memCacheHeight: memCacheHeight,
-                      fadeInDuration: Duration.zero,
-                      placeholder: ColoredBox(
-                        color: isDark
-                            ? AppColors.darkSurfaceElevated
-                            : const Color(0xFFE5E7EB),
+    return FutureBuilder<double>(
+      future: resolveFirestorePreviewAspectRatio(
+        preferredImageUri ?? '',
+        fallbackUri: fallbackUri,
+      ),
+      initialData: item.initialAspectRatio,
+      builder: (context, snapshot) {
+        final ratio = (snapshot.data ?? item.initialAspectRatio).clamp(
+          kPortraitPreviewAspectRatio,
+          kSquarePreviewAspectRatio,
+        );
+        final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context)).round();
+        final memCacheHeight = (memPx / ratio).round();
+
+        return InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(data.sr(12)),
+          child: AspectRatio(
+            aspectRatio: ratio,
+            child: Container(
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.darkSurface : Colors.white,
+                borderRadius: BorderRadius.circular(data.sr(12)),
+              ),
+              clipBehavior: Clip.antiAlias,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  if ((preferredImageUri ?? '').trim().isNotEmpty)
+                    Positioned.fill(
+                      child: LayoutBuilder(
+                        builder: (context, constraints) => FirestoreImage(
+                          uri: preferredImageUri,
+                          fit: BoxFit.cover,
+                          width: constraints.maxWidth,
+                          height: constraints.maxHeight,
+                          memCacheWidth: memPx,
+                          memCacheHeight: memCacheHeight,
+                          fadeInDuration: Duration.zero,
+                          placeholder: ColoredBox(
+                            color: isDark
+                                ? AppColors.darkSurfaceElevated
+                                : const Color(0xFFE5E7EB),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    ColoredBox(
+                      color: isDark
+                          ? AppColors.darkSurfaceElevated
+                          : const Color(0xFFE5E7EB),
+                    ),
+                  const DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [Color(0x0022141E), Color(0x6B22141E)],
+                        stops: [0.7, 1.0],
                       ),
                     ),
                   ),
-                )
-              else
-                ColoredBox(
-                  color: isDark
-                      ? AppColors.darkSurfaceElevated
-                      : const Color(0xFFE5E7EB),
-                ),
-              const DecoratedBox(
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    begin: Alignment.topCenter,
-                    end: Alignment.bottomCenter,
-                    colors: [Color(0x0022141E), Color(0x6B22141E)],
-                    stops: [0.7, 1.0],
+                  Positioned(
+                    top: data.sy(6),
+                    right: data.sx(6),
+                    child: InkWell(
+                      onTap: onToggleLike,
+                      child: Icon(
+                        isLiked ? Icons.favorite : Icons.favorite_border_rounded,
+                        color: isLiked ? const Color(0xFFE74C5B) : Colors.white,
+                        size: data.sr(24).clamp(20.0, 24.0),
+                      ),
+                    ),
                   ),
-                ),
+                ],
               ),
-              Positioned(
-                top: data.sy(6),
-                right: data.sx(6),
-                child: InkWell(
-                  onTap: onToggleLike,
-                  child: Icon(
-                    isLiked ? Icons.favorite : Icons.favorite_border_rounded,
-                    color: isLiked ? const Color(0xFFE74C5B) : Colors.white,
-                    size: data.sr(24).clamp(20.0, 24.0),
-                  ),
-                ),
-              ),
-            ],
+            ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
@@ -2363,6 +2523,7 @@ class _GalleryItemData {
     this.fallbackImageUrl,
     this.galleryImageUrls = const [],
     this.productId = '',
+    this.initialAspectRatio = kPortraitPreviewAspectRatio,
   });
 
   final String id;
@@ -2386,4 +2547,5 @@ class _GalleryItemData {
 
   /// Linked `products/{id}` when mirrored from admin upload.
   final String productId;
+  final double initialAspectRatio;
 }

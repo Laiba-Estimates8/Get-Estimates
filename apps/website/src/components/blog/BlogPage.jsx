@@ -1,7 +1,9 @@
 import { useEffect, useState } from "react";
 import { FOOTER } from "../../data/furnitureDemo";
+import { EstimatesNav } from "../estimates/EstimatesNav";
 
 const FEATURED_STORY = {
+  id: "featured-calm-living-room",
   badge: "Editor's pick",
   image: "/hero-living-room.png",
   tag: "Living room",
@@ -9,10 +11,16 @@ const FEATURED_STORY = {
   excerpt:
     "A practical guide to layering scale, texture, and storage so the room feels intentional without losing the relaxed, livable energy of home.",
   meta: "6 min read",
+  body: [
+    "A living room feels elevated when every piece earns its place. Start with one clear anchor such as a sofa that suits the scale of the room, then build around it with one or two shapes that soften the silhouette, like a rounded coffee table or a curved accent chair.",
+    "Texture is often what makes the room feel finished instead of staged. Mix woven upholstery, matte wood, soft rugs, and a small amount of stone or glass so the eye keeps moving without the palette becoming busy.",
+    "Storage should disappear into the design. Closed cabinetry, slim shelving, and baskets help the room stay calm while still supporting everyday use. When the practical elements look intentional, the whole room feels more expensive and more livable at the same time.",
+  ],
 };
 
 const STORIES = [
   {
+    id: "sofa-styling-checklist",
     topic: "Living room",
     image: "/cat-living-room.png",
     tag: "Living room",
@@ -21,65 +29,113 @@ const STORIES = [
       "Use scale, textiles, and lighting together so the centerpiece of the home feels finished from every angle.",
     meta: "5 min read",
     featured: true,
+    body: [
+      "The sofa is usually the visual anchor of the room, so the styling around it needs to support its scale instead of competing with it. Begin with a rug large enough to ground the seating area, then choose a coffee table that leaves enough breathing room for movement while still feeling connected to the sofa.",
+      "Pillows and throws work best when they bring contrast in texture rather than too many colors. A mix of boucle, linen, and soft woven patterns can make a neutral sofa feel layered without becoming busy.",
+      "Lighting completes the composition. Add a floor lamp or table lamp near one end of the sofa so the room feels usable in the evening, and make sure nearby side tables are proportionate to both the arm height and the surrounding seating.",
+    ],
   },
   {
+    id: "bedroom-feel-expensive",
     topic: "Bedroom",
     image: "/cat-bedroom.png",
     tag: "Bedroom",
     title: "How to make a bedroom feel expensive without overfilling it",
     excerpt: "Pick a quiet palette, keep the furniture low and balanced, and let the textiles do the softening.",
     meta: "4 min read",
+    body: [
+      "A more expensive-feeling bedroom usually starts with restraint. Keep the palette calm, repeat a few tones across the bed, curtains, and accent pieces, and avoid introducing too many small decorative objects at once.",
+      "Furniture should feel balanced from wall to wall. Matching nightstands are not always necessary, but similar visual weight on each side of the bed helps the room feel composed and intentional.",
+      "Soft goods do the heavy lifting. Layer a duvet, coverlet, pillows, and a textured throw so the bed looks full and inviting. When the textiles feel rich, the whole room feels more finished even with fewer pieces.",
+    ],
   },
   {
+    id: "dining-lighting-rules",
     topic: "Dining room",
     image: "/cat-dining-room.png",
     tag: "Dining room",
     title: "Dining room lighting rules that instantly make the space feel polished",
     excerpt: "A few practical spacing rules can make even a simple table setup look styled and welcoming.",
     meta: "3 min read",
+    body: [
+      "Dining rooms look polished when the light fixture feels properly scaled to the table. Aim for a fixture that visually fills the center of the table without overwhelming the chairs or sight lines around it.",
+      "Height matters as much as size. A pendant that hangs too high loses intimacy, while one that hangs too low interrupts conversation. Keeping the fixture low enough to create atmosphere but high enough to preserve visibility usually gives the best result.",
+      "Support the main light with softer secondary sources if the room feels flat. A nearby sconce, buffet lamp, or candlelight layer can make the dining space feel warmer and more complete in the evening.",
+    ],
   },
   {
+    id: "small-home-office-focus",
     topic: "Office",
     image: "/cat-office.png",
     tag: "Office",
     title: "Designing a small home office that stays focused and comfortable",
     excerpt: "Choose a desk, chair, and storage rhythm that keeps the room productive but still relaxed.",
     meta: "4 min read",
+    body: [
+      "Small home offices work best when the furniture supports one clear workflow. Start with a desk size that fits the essential tasks you do most often, then choose a chair that feels comfortable enough for long sessions without visually overpowering the room.",
+      "Storage should be close but calm. Open shelves can be beautiful, but they need editing. If the room starts to feel visually noisy, mix in drawers or closed cabinets so the backdrop stays settled.",
+      "Lighting and tone matter more than people expect. Natural light is ideal, but a focused task lamp and a warmer ambient source can make the office feel less sterile and easier to stay in throughout the day.",
+    ],
   },
   {
+    id: "outdoor-furniture-real-life",
     topic: "Outdoor",
     image: "/cat-outdoor.png",
     tag: "Outdoor",
     title: "Outdoor furniture that can handle real life and still look refined",
     excerpt: "The best outdoor setups balance durability, maintenance, and a softer residential feel.",
     meta: "5 min read",
+    body: [
+      "Outdoor furniture needs to survive weather, but it should still feel connected to the style of the home. Look for silhouettes and finishes that echo the interior so the transition between spaces feels intentional.",
+      "Materials matter most where wear is unavoidable. Powder-coated metal, performance fabric, and easy-care woods or composites can keep the setup looking strong without constant maintenance.",
+      "A refined outdoor space also needs softness. Layer in cushions, planters, lanterns, and a rug where practical so the area feels like a room rather than a row of durable pieces placed outside.",
+    ],
   },
   {
+    id: "entryway-storage-light-focal",
     topic: "Entryway",
     image: "/cat-entryway.png",
     tag: "Entryway",
     title: "A calmer entryway starts with storage, light, and one strong focal point",
     excerpt: "A console, a mirror, and the right accents can make the whole home feel more organized.",
     meta: "3 min read",
+    body: [
+      "The entryway sets the emotional tone of the home, so it should feel clear and intentional from the first glance. Begin with one practical piece such as a console or storage bench that handles keys, bags, or shoes without taking up too much depth.",
+      "Light helps the space feel welcoming. If natural light is limited, add a lamp or sconce so the area still has warmth in the morning and evening.",
+      "Finish with one focal point, like a mirror, artwork, or sculptural vase. The goal is not to decorate every surface, but to make the entry feel considered and easy to maintain.",
+    ],
   },
 ];
 
 export function BlogPage() {
-  const [scrolled, setScrolled] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
+  const [activeStory, setActiveStory] = useState(null);
+  const [commentsByStory, setCommentsByStory] = useState({});
+  const [commentForm, setCommentForm] = useState({ name: "", email: "", comment: "" });
 
   useEffect(() => {
     document.title = "Blog | Get Estimates";
     window.scrollTo(0, 0);
+  }, []);
 
-    const onScroll = () => {
-      setScrolled(window.scrollY > 96);
+  useEffect(() => {
+    if (!activeStory) return undefined;
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = "hidden";
+
+    const onKeyDown = (event) => {
+      if (event.key === "Escape") {
+        setActiveStory(null);
+      }
     };
 
-    onScroll();
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, []);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [activeStory]);
 
   const normalizedQuery = searchQuery.trim().toLowerCase();
   const visibleStories = STORIES.filter((story) => {
@@ -92,42 +148,46 @@ export function BlogPage() {
     );
   });
 
+  const openStoryModal = (story) => {
+    setActiveStory(story);
+    setCommentForm({ name: "", email: "", comment: "" });
+  };
+
+  const closeStoryModal = () => {
+    setActiveStory(null);
+  };
+
+  const handleCommentFieldChange = (event) => {
+    const { name, value } = event.target;
+    setCommentForm((current) => ({ ...current, [name]: value }));
+  };
+
+  const handleCommentSubmit = (event) => {
+    event.preventDefault();
+    if (!activeStory) return;
+
+    const payload = {
+      name: commentForm.name.trim(),
+      email: commentForm.email.trim(),
+      comment: commentForm.comment.trim(),
+      submittedAt: new Date().toLocaleDateString(),
+    };
+
+    if (!payload.name || !payload.email || !payload.comment) return;
+
+    setCommentsByStory((current) => ({
+      ...current,
+      [activeStory.id]: [...(current[activeStory.id] || []), payload],
+    }));
+
+    setCommentForm({ name: "", email: "", comment: "" });
+  };
+
+  const activeStoryComments = activeStory ? commentsByStory[activeStory.id] || [] : [];
+
   return (
     <div className="estimates-page blog-page">
-      <header className={`est-nav blog-page__nav${scrolled ? " est-nav--scrolled" : ""}`} aria-label="Blog navigation">
-        <div className="est-nav__inner blog-page__nav-inner">
-          <a href="/" className="est-nav__logo" aria-label="Back to home">
-            <img src="/murad-furnihome-logo.png" alt="Murad Furnihome" width={156} height={40} />
-          </a>
-
-          <nav className="blog-page__nav-links" aria-label="Primary">
-            <a href="/" className="est-nav__link">
-              Home
-            </a>
-            <a href="/blog" className="est-nav__link est-nav__link--active" aria-current="page">
-              Blog
-            </a>
-            <a href="#featured" className="est-nav__link">
-              Featured
-            </a>
-            <a href="#stories" className="est-nav__link">
-              Stories
-            </a>
-            <a href="#contact" className="est-nav__link">
-              Contact
-            </a>
-          </nav>
-
-          <div className="blog-page__nav-actions">
-            <a href="#contact" className="est-nav__pill est-nav__pill--ghost">
-              Contact sales
-            </a>
-            <a href="#stories" className="est-nav__pill est-nav__pill--solid">
-              Get started
-            </a>
-          </div>
-        </div>
-      </header>
+      <EstimatesNav currentPath="/blog" />
 
       <main className="blog-page__main">
         <section className="blog-page__subheader" aria-label="Blog search">
@@ -206,7 +266,9 @@ export function BlogPage() {
                       <p className="blog-page__card-excerpt">{story.excerpt}</p>
                       <div className="blog-page__card-foot">
                         <span className="blog-page__card-meta">{story.meta}</span>
-                        <span className="blog-page__card-link">Read more</span>
+                        <button type="button" className="blog-page__card-link" onClick={() => openStoryModal(story)}>
+                          Read more
+                        </button>
                       </div>
                     </div>
                   </article>
@@ -329,6 +391,108 @@ export function BlogPage() {
           </div>
         </footer>
       </main>
+
+      {activeStory ? (
+        <div className="blog-page__modal" role="presentation" onClick={closeStoryModal}>
+          <section
+            className="blog-page__modal-card"
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="blog-story-modal-title"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button type="button" className="blog-page__modal-close" onClick={closeStoryModal} aria-label="Close article">
+              ×
+            </button>
+
+            <div className="blog-page__modal-media">
+              <img src={activeStory.image} alt={activeStory.title} />
+            </div>
+
+            <div className="blog-page__modal-body">
+              <p className="blog-page__modal-tag">
+                {activeStory.tag} <span>{activeStory.meta}</span>
+              </p>
+              <h2 id="blog-story-modal-title" className="blog-page__modal-title">
+                {activeStory.title}
+              </h2>
+              <p className="blog-page__modal-excerpt">{activeStory.excerpt}</p>
+
+              <div className="blog-page__modal-copy">
+                {activeStory.body.map((paragraph) => (
+                  <p key={paragraph}>{paragraph}</p>
+                ))}
+              </div>
+
+              <div className="blog-page__comments">
+                <div className="blog-page__comments-head">
+                  <h3 className="blog-page__comments-title">Leave a comment</h3>
+                  <p className="blog-page__comments-sub">Share your thoughts or ask a question about this design idea.</p>
+                </div>
+
+                <form className="blog-page__comment-form" onSubmit={handleCommentSubmit}>
+                  <div className="blog-page__comment-grid">
+                    <label className="blog-page__field">
+                      <span>Name</span>
+                      <input
+                        type="text"
+                        name="name"
+                        value={commentForm.name}
+                        onChange={handleCommentFieldChange}
+                        placeholder="Your name"
+                        required
+                      />
+                    </label>
+                    <label className="blog-page__field">
+                      <span>Email</span>
+                      <input
+                        type="email"
+                        name="email"
+                        value={commentForm.email}
+                        onChange={handleCommentFieldChange}
+                        placeholder="you@example.com"
+                        required
+                      />
+                    </label>
+                  </div>
+
+                  <label className="blog-page__field">
+                    <span>Comment</span>
+                    <textarea
+                      name="comment"
+                      value={commentForm.comment}
+                      onChange={handleCommentFieldChange}
+                      placeholder="Write your comment here"
+                      rows={5}
+                      required
+                    />
+                  </label>
+
+                  <button type="submit" className="blog-page__comment-submit">
+                    Submit comment
+                  </button>
+                </form>
+
+                <div className="blog-page__comment-list">
+                  {activeStoryComments.length ? (
+                    activeStoryComments.map((entry) => (
+                      <article key={`${entry.email}-${entry.submittedAt}-${entry.comment}`} className="blog-page__comment-card">
+                        <div className="blog-page__comment-meta">
+                          <strong>{entry.name}</strong>
+                          <span>{entry.submittedAt}</span>
+                        </div>
+                        <p>{entry.comment}</p>
+                      </article>
+                    ))
+                  ) : (
+                    <p className="blog-page__comment-empty">No comments yet. Be the first to start the conversation.</p>
+                  )}
+                </div>
+              </div>
+            </div>
+          </section>
+        </div>
+      ) : null}
     </div>
   );
 }

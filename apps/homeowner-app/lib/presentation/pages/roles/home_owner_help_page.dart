@@ -122,6 +122,42 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                     InkWell(
                       onTap: () => Navigator.of(
                         context,
+                      ).pushNamed(AppRouter.homeOwnerAiChat),
+                      borderRadius: BorderRadius.circular(data.sr(14)),
+                      child: Container(
+                        width: double.infinity,
+                        height: data.sy(50).clamp(46.0, 52.0),
+                        decoration: BoxDecoration(
+                          color: isDark ? AppColors.darkSurface : Colors.white,
+                          borderRadius: BorderRadius.circular(data.sr(14)),
+                        ),
+                        child: Center(
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.smart_toy_outlined,
+                                color: AppColors.primaryGrStart,
+                                size: data.sr(16),
+                              ),
+                              SizedBox(width: data.sx(8)),
+                              Text(
+                                'AI assistant',
+                                style: TextStyle(
+                                  color: AppColors.primaryGrStart,
+                                  fontWeight: FontWeight.w600,
+                                  fontSize: data.sp(14).clamp(12.0, 14.0),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: data.sy(10)),
+                    InkWell(
+                      onTap: () => Navigator.of(
+                        context,
                       ).pushNamed(AppRouter.homeOwnerLiveChat),
                       borderRadius: BorderRadius.circular(data.sr(14)),
                       child: Container(
@@ -142,7 +178,7 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                               ),
                               SizedBox(width: data.sx(8)),
                               Text(
-                                'Live chat',
+                                'Live support chat',
                                 style: TextStyle(
                                   color: AppColors.primaryGrStart,
                                   fontWeight: FontWeight.w600,
