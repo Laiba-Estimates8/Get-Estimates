@@ -28,6 +28,17 @@ double homeOwnerTabletInset(
   return ((data.width - contentWidth) / 2).clamp(minInset, maxInset).toDouble();
 }
 
+double homeOwnerConstrainedContentWidth(
+  ResponsivePageData data, {
+  double phoneWidthFactor = 0.92,
+  double tabletWidthFactor = 0.9,
+  double minWidth = 320,
+  double maxWidth = 860,
+}) {
+  final factor = data.width < 700 ? phoneWidthFactor : tabletWidthFactor;
+  return (data.width * factor).clamp(minWidth, maxWidth).toDouble();
+}
+
 class ResponsivePageData {
   const ResponsivePageData({
     required this.width,

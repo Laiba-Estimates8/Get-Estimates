@@ -132,41 +132,114 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
       designHeight: _designHeight,
       statusBarForegroundColor: Colors.white,
       builder: (context, data) {
+        final useTabletPhotoFit = data.width >= 700;
+        final isTabletLandscape = useTabletPhotoFit && data.width > data.height;
+        final backgroundFit = BoxFit.cover;
+        final backgroundAlignment = Alignment.center;
+        final tabletHeroWidth = isTabletLandscape
+            ? math.min(data.width * 0.38, 360.0)
+            : math.min(data.width * 0.56, 440.0);
         final navBarHeight = MediaQuery.viewPaddingOf(context).bottom;
         final bottomSpacing = math.max(navBarHeight + 12.0, 24.0);
-        final cardWidth = (data.width * 0.88).clamp(320.0, 560.0);
+        final cardWidth = homeOwnerConstrainedContentWidth(
+          data,
+          phoneWidthFactor: 0.88,
+          tabletWidthFactor: 0.42,
+          minWidth: 320.0,
+          maxWidth: 390.0,
+        );
         final cardLeft = (data.width - cardWidth) / 2;
         final cardHeight = data.sy(390).clamp(280.0, 410.0);
-        final minTop = data.sy(290);
+        final minTop = useTabletPhotoFit
+            ? (isTabletLandscape ? data.height * 0.45 : data.height * 0.52)
+            : data.sy(290);
         final maxTop = math.max(
           minTop,
           data.height - data.topOffset - cardHeight - bottomSpacing,
         );
-        final cardTop = data.sy(429).clamp(minTop, maxTop);
+        final desiredCardTop = useTabletPhotoFit
+            ? (isTabletLandscape ? data.height * 0.47 : data.height * 0.56)
+            : data.sy(429);
+        final cardTop = desiredCardTop.clamp(minTop, maxTop);
 
         return Stack(
           children: [
-            Positioned.fill(
-              child: Image.asset(
-                'assets/images/ls_page_1_bg.png',
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Image.asset(
-                    'assets/images/ls_page_4_bg.png',
-                    fit: BoxFit.cover,
-                  );
-                },
+            if (useTabletPhotoFit)
+              Positioned.fill(
+                child: Image.asset(
+                  'assets/images/ls_page_4_bg.png',
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                ),
+              )
+            else
+              Positioned.fill(
+                child: Image.asset(
+                  'assets/images/ls_page_1_bg.png',
+                  fit: backgroundFit,
+                  alignment: backgroundAlignment,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Image.asset(
+                      'assets/images/ls_page_4_bg.png',
+                      fit: backgroundFit,
+                      alignment: backgroundAlignment,
+                    );
+                  },
+                ),
               ),
-            ),
-            Positioned.fill(
-              child: Image.asset(
-                'assets/images/ls_page_1_overlay.png',
-                fit: BoxFit.cover,
-                errorBuilder: (context, error, stackTrace) {
-                  return Container(color: Colors.black.withValues(alpha: 0.28));
-                },
+            if (useTabletPhotoFit)
+              Positioned.fill(
+                child: Image.asset(
+                  'assets/images/ls_page_1_overlay.png',
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                ),
+              )
+            else
+              Positioned.fill(
+                child: Image.asset(
+                  'assets/images/ls_page_1_overlay.png',
+                  fit: backgroundFit,
+                  alignment: backgroundAlignment,
+                  errorBuilder: (context, error, stackTrace) {
+                    return Container(color: Colors.black.withValues(alpha: 0.28));
+                  },
+                ),
               ),
-            ),
+            if (useTabletPhotoFit)
+              Positioned.fill(
+                child: IgnorePointer(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          Colors.white.withValues(alpha: 0.06),
+                          Colors.transparent,
+                          Colors.black.withValues(alpha: 0.16),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            if (useTabletPhotoFit)
+              Positioned(
+                top: data.topOffset + (isTabletLandscape ? data.sy(8) : data.sy(20)),
+                bottom: isTabletLandscape ? data.height * 0.22 : data.height * 0.26,
+                left: (data.width - tabletHeroWidth) / 2,
+                child: IgnorePointer(
+                  child: SizedBox(
+                    width: tabletHeroWidth,
+                    child: Image.asset(
+                      'assets/images/31923 1.png',
+                      fit: BoxFit.contain,
+                      alignment: Alignment.topCenter,
+                    ),
+                  ),
+                ),
+              ),
             Positioned.fill(
               child: IgnorePointer(
                 child: DecoratedBox(
@@ -177,7 +250,7 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                       stops: const [0.5558, 0.747],
                       colors: [
                         Colors.white.withValues(alpha: 0),
-                        Colors.black.withValues(alpha: 1),
+                        Colors.black.withValues(alpha: useTabletPhotoFit ? 0.34 : 1),
                       ],
                     ),
                   ),

@@ -120,6 +120,8 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
                     child: Builder(
                       builder: (context) {
                         final isTablet = data.width >= 700;
+                        final useHorizontalTabletLayout =
+                            isTablet && data.width > data.height;
                         final cards = <Widget>[
                           for (int i = 0; i < _items.length; i++)
                             RepaintBoundary(
@@ -130,7 +132,7 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
                               backgroundAnimation: _staticMintBackground,
                               tileIndex: i,
                               selected: i == _selectedIndex,
-                              inRow: isTablet,
+                              inRow: useHorizontalTabletLayout,
                               onTap: () => _onChoiceTap(i, args),
                               label: _items[i].label,
                               iconBuilder:
@@ -162,7 +164,7 @@ class _HomeOwnerSafetyGrillsPageState extends State<HomeOwnerSafetyGrillsPage> {
                             ),
                           ),
                         ];
-                        if (isTablet) {
+                        if (useHorizontalTabletLayout) {
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [

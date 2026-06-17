@@ -367,10 +367,17 @@ class HomeOwnerAbstractMintOptionCard extends StatelessWidget {
                                   child: Transform.scale(
                                     scale: effectiveIconScale,
                                     alignment: Alignment.center,
-                                    child: SizedBox(
-                                      width: side,
-                                      height: side,
-                                      child: built,
+                                    child: Center(
+                                      child: SizedBox.square(
+                                        dimension: side,
+                                        child: FittedBox(
+                                          fit: BoxFit.contain,
+                                          child: SizedBox.square(
+                                            dimension: side,
+                                            child: built,
+                                          ),
+                                        ),
+                                      ),
                                     ),
                                   ),
                                 );

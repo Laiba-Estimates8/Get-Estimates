@@ -141,6 +141,8 @@ class _HomeOwnerWardrobePanelsPageState extends State<HomeOwnerWardrobePanelsPag
                     child: Builder(
                       builder: (context) {
                         final isTablet = data.width >= 700;
+                        final useHorizontalTabletLayout =
+                            isTablet && data.width > data.height;
                         final cards = <Widget>[
                           for (int i = 0; i < _items.length; i++)
                             HomeOwnerAbstractMintOptionCard(
@@ -150,7 +152,7 @@ class _HomeOwnerWardrobePanelsPageState extends State<HomeOwnerWardrobePanelsPag
                             backgroundAnimation: _bgMotion,
                             tileIndex: i,
                             selected: i == _selectedIndex,
-                            inRow: isTablet,
+                            inRow: useHorizontalTabletLayout,
                             onTap: () => _handleItemTap(i),
                             label: _items[i].label,
                             iconBuilder: (context, {
@@ -169,7 +171,7 @@ class _HomeOwnerWardrobePanelsPageState extends State<HomeOwnerWardrobePanelsPag
                             },
                           ),
                         ];
-                        if (isTablet) {
+                        if (useHorizontalTabletLayout) {
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [

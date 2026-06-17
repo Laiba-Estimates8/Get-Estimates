@@ -138,14 +138,18 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
       ),
       builder: (context, data) {
         final canLogin = _hasAcceptedTerms && !_isLoading;
-        final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
         final navBarHeight = MediaQuery.viewPaddingOf(context).bottom;
         final headerWidth = (data.width * 0.8).clamp(280.0, 460.0);
         final headerLeft = (data.width - headerWidth) / 2;
-        final cardWidth = (data.width * 0.9).clamp(320.0, 560.0);
+        final cardWidth = homeOwnerConstrainedContentWidth(
+          data,
+          phoneWidthFactor: 0.9,
+          tabletWidthFactor: 0.56,
+          minWidth: 320.0,
+          maxWidth: 520.0,
+        );
         final cardLeft = (data.width - cardWidth) / 2;
-        // Move content up by the full keyboard height so the sign-in card stays visible.
-        final keyboardShift = keyboardInset;
+        final keyboardShift = 0.0;
         final topBlockTop = (data.sy(89) - (keyboardShift * 0.55)).clamp(
           8.0,
           98.0,

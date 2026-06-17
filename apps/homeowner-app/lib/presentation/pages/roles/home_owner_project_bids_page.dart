@@ -93,7 +93,13 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
-        final contentWidth = (data.width * 0.92).clamp(320.0, 860.0);
+        final contentWidth = homeOwnerConstrainedContentWidth(
+          data,
+          phoneWidthFactor: 0.92,
+          tabletWidthFactor: 0.58,
+          minWidth: 320.0,
+          maxWidth: 500.0,
+        );
         final horizontalInset = ((data.width - contentWidth) / 2).clamp(
           16.0,
           72.0,

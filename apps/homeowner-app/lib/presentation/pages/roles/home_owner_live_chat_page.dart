@@ -1,9 +1,11 @@
 import 'dart:async';
 
+import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/services/home_owner_ai_chat_client.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
+import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -21,6 +23,12 @@ class HomeOwnerLiveChatPage extends StatefulWidget {
 class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+  static const _starterPrompts = <String>[
+    'Estimate a main gate 12 x 8',
+    'Show me sofa designs',
+    'What ceiling design ideas do you have?',
+    'Check price for my inspiration design',
+  ];
 
   late final TextEditingController _messageController;
   late final ValueNotifier<bool> _hasInputNotifier;
@@ -29,6 +37,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _messagesSub;
   List<QueryDocumentSnapshot<Map<String, dynamic>>> _messages = [];
   bool _primed = false;
+  bool _awaitingAiReply = false;
 
   String _threadId = '';
   String _chatTitle = 'Support';
@@ -72,13 +81,22 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
         .orderBy('createdAt', descending: false);
 
     _messagesSub = q.snapshots().listen((snap) {
+      final currentUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      final hasFreshAssistantReply = snap.docs.isNotEmpty &&
+          (snap.docs.last.data()['senderId'] ?? '').toString() != currentUid;
       if (!_primed) {
         _primed = true;
-        setState(() => _messages = snap.docs);
+        setState(() {
+          _messages = snap.docs;
+          if (hasFreshAssistantReply) _awaitingAiReply = false;
+        });
         _scrollToBottom();
         return;
       }
-      setState(() => _messages = snap.docs);
+      setState(() {
+        _messages = snap.docs;
+        if (hasFreshAssistantReply) _awaitingAiReply = false;
+      });
       _scrollToBottom();
     });
   }
@@ -128,7 +146,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     final threadRef =
         FirebaseFirestore.instance.collection('support_threads').doc(_threadId);
     try {
-      final reply = await _aiClient.sendMessage(
+      final reply = await _aiClient.sendRichMessage(
         history: _historyForAi(uid),
         userMessage: userText,
       );
@@ -136,15 +154,19 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
       final batch = FirebaseFirestore.instance.batch();
       batch.set(msgRef, {
         'senderId': 'support_ai',
-        'text': reply,
+        'text': reply.text,
+        if (reply.designSuggestions.isNotEmpty)
+          'designSuggestions': reply.designSuggestions
+              .map((item) => item.toJson())
+              .toList(),
         'createdAt': FieldValue.serverTimestamp(),
       });
       batch.set(
         threadRef,
         {
-          'lastMessage': reply.length > 200
-              ? '${reply.substring(0, 200)}…'
-              : reply,
+          'lastMessage': reply.text.length > 200
+              ? '${reply.text.substring(0, 200)}…'
+              : reply.text,
           'updatedAt': FieldValue.serverTimestamp(),
         },
         SetOptions(merge: true),
@@ -165,7 +187,11 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
   }
 
   Future<void> _send() async {
-    final text = _messageController.text.trim();
+    await _sendText(_messageController.text);
+  }
+
+  Future<void> _sendText(String rawText) async {
+    final text = rawText.trim();
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (text.isEmpty || uid == null || uid.isEmpty || _threadId.isEmpty) {
       return;
@@ -193,6 +219,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     );
     try {
       await batch.commit();
+      if (mounted) {
+        setState(() => _awaitingAiReply = true);
+      }
       unawaited(_sendAiReply(uid: uid, userText: text));
     } catch (e) {
       if (mounted) {
@@ -208,6 +237,20 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
   String _timeLabel(dynamic createdAt) {
     if (createdAt is! Timestamp) return '';
     return DateFormat.jm().format(createdAt.toDate().toLocal());
+  }
+
+  List<_SupportDesignSuggestion> _designSuggestionsFromMessage(
+    Map<String, dynamic> message,
+  ) {
+    final raw = message['designSuggestions'];
+    if (raw is! List) return const <_SupportDesignSuggestion>[];
+    return raw
+        .whereType<Map>()
+        .map((item) => _SupportDesignSuggestion.fromMap(
+              Map<String, dynamic>.from(item),
+            ))
+        .where((item) => item.designId.trim().isNotEmpty)
+        .toList();
   }
 
   @override
@@ -261,31 +304,44 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
           children: [
             _buildHeader(context, data, _chatTitle, headerIcon),
             Expanded(
-              child: ListView.builder(
+              child: ListView(
                 padding: EdgeInsets.fromLTRB(
                   horizontalInset,
                   data.sy(16),
                   horizontalInset,
                   data.sy(12),
                 ),
-                itemCount: _messages.length,
-                itemBuilder: (context, i) {
-                  final doc = _messages[i];
-                  final m = doc.data();
-                  final senderId = (m['senderId'] ?? '').toString();
-                  final text = (m['text'] ?? '').toString();
-                  final isMe = senderId == uid;
-                  return Padding(
-                    padding: EdgeInsets.only(bottom: data.sy(16)),
-                    child: isMe
-                        ? _rightBubble(data, text, _timeLabel(m['createdAt']))
-                        : _leftSupportBubble(
-                            data,
-                            message: text,
-                            time: _timeLabel(m['createdAt']),
-                          ),
-                  );
-                },
+                children: [
+                  _buildIntroCard(data),
+                  SizedBox(height: data.sy(14)),
+                  if (_messages.isEmpty) _buildStarterPrompts(data),
+                  for (final doc in _messages) ...[
+                    Padding(
+                      padding: EdgeInsets.only(bottom: data.sy(16)),
+                      child: (() {
+                        final m = doc.data();
+                        final senderId = (m['senderId'] ?? '').toString();
+                        final text = (m['text'] ?? '').toString();
+                        final designSuggestions =
+                            _designSuggestionsFromMessage(m);
+                        final isMe = senderId == uid;
+                        return isMe
+                            ? _rightBubble(data, text, _timeLabel(m['createdAt']))
+                            : _leftSupportBubble(
+                                data,
+                                message: text,
+                                time: _timeLabel(m['createdAt']),
+                                designSuggestions: designSuggestions,
+                              );
+                      })(),
+                    ),
+                  ],
+                  if (_awaitingAiReply)
+                    Padding(
+                      padding: EdgeInsets.only(bottom: data.sy(16)),
+                      child: _typingBubble(data),
+                    ),
+                ],
               ),
             ),
             _buildComposer(data),
@@ -321,6 +377,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
         ],
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           InkWell(
             onTap: () => Navigator.of(context).maybePop(),
@@ -351,15 +408,33 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
           ),
           SizedBox(width: data.sx(12)),
           Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
-                fontSize: data.sp(16).clamp(15.0, 16.0),
-                fontWeight: FontWeight.w600,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isDark ? AppColors.darkText : const Color(0xFF23323A),
+                    fontSize: data.sp(16).clamp(15.0, 16.0),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+                SizedBox(height: data.sy(2)),
+                Text(
+                  'AI help for estimates, inspiration, pricing, and app guidance',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF6C7A74),
+                    fontSize: data.sp(11).clamp(10.0, 11.0),
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
@@ -367,10 +442,121 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     );
   }
 
+  Widget _buildIntroCard(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Container(
+      padding: EdgeInsets.all(data.sr(16)),
+      decoration: BoxDecoration(
+        gradient: isDark
+            ? null
+            : const LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: [Color(0xFFF9FCFA), Color(0xFFEAF4EF)],
+              ),
+        color: isDark ? AppColors.darkSurface : null,
+        borderRadius: BorderRadius.circular(data.sr(22)),
+        border: Border.all(
+          color: isDark ? AppColors.darkBorder : const Color(0xFFD8E7DE),
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Container(
+            padding: EdgeInsets.symmetric(
+              horizontal: data.sx(10),
+              vertical: data.sy(6),
+            ),
+            decoration: BoxDecoration(
+              color: isDark
+                  ? AppColors.darkSurfaceElevated
+                  : const Color(0xFFDDEDE3),
+              borderRadius: BorderRadius.circular(data.sr(999)),
+            ),
+            child: Text(
+              'Get Estimates Assistant',
+              style: TextStyle(
+                color: isDark ? AppColors.darkText : const Color(0xFF2A5B45),
+                fontSize: data.sp(11).clamp(10.0, 11.0),
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+          SizedBox(height: data.sy(10)),
+          Text(
+            'Ask about real PKR pricing, supported estimates, or inspiration gallery designs.',
+            style: TextStyle(
+              color: isDark ? AppColors.darkText : const Color(0xFF1E2D27),
+              fontSize: data.sp(15).clamp(14.0, 15.0),
+              fontWeight: FontWeight.w700,
+              height: 1.3,
+            ),
+          ),
+          SizedBox(height: data.sy(6)),
+          Text(
+            'I can check saved product prices, suggest matching gallery designs, and calculate main gate, ceiling, or grill estimates from dimensions.',
+            style: TextStyle(
+              color: isDark
+                  ? AppColors.darkMutedText
+                  : const Color(0xFF5F6F68),
+              fontSize: data.sp(12).clamp(11.0, 12.0),
+              fontWeight: FontWeight.w500,
+              height: 1.45,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildStarterPrompts(ResponsivePageData data) {
+    return Wrap(
+      spacing: data.sx(8),
+      runSpacing: data.sy(8),
+      children: [
+        for (final prompt in _starterPrompts)
+          InkWell(
+            onTap: () => _sendText(prompt),
+            borderRadius: BorderRadius.circular(data.sr(999)),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: data.sx(12),
+                vertical: data.sy(9),
+              ),
+              decoration: BoxDecoration(
+                color: Theme.of(context).brightness == Brightness.dark
+                    ? AppColors.darkSurface
+                    : Colors.white,
+                borderRadius: BorderRadius.circular(data.sr(999)),
+                border: Border.all(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppColors.darkBorder
+                      : const Color(0xFFD7E5DC),
+                ),
+              ),
+              child: Text(
+                prompt,
+                style: TextStyle(
+                  color: Theme.of(context).brightness == Brightness.dark
+                      ? AppColors.darkText
+                      : const Color(0xFF274337),
+                  fontSize: data.sp(12).clamp(11.0, 12.0),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
   Widget _leftSupportBubble(
     ResponsivePageData data, {
     required String message,
     required String time,
+    List<_SupportDesignSuggestion> designSuggestions =
+        const <_SupportDesignSuggestion>[],
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
@@ -389,7 +575,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
           ),
         ),
         SizedBox(width: data.sx(10)),
-        Expanded(
+        Flexible(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -404,26 +590,32 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                 ),
               ),
               SizedBox(height: data.sy(6)),
-              Container(
-                padding: EdgeInsets.symmetric(
-                  horizontal: data.sx(12),
-                  vertical: data.sy(10),
-                ),
-                decoration: BoxDecoration(
-                  color: isDark ? AppColors.darkSurface : Colors.white,
-                  border: Border.all(color: AppColors.primaryGrStart),
-                  borderRadius: BorderRadius.only(
-                    topRight: Radius.circular(data.sr(20)),
-                    bottomLeft: Radius.circular(data.sr(20)),
-                    bottomRight: Radius.circular(data.sr(20)),
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: data.width * 0.72),
+                child: Container(
+                  padding: EdgeInsets.symmetric(
+                    horizontal: data.sx(14),
+                    vertical: data.sy(12),
                   ),
-                ),
-                child: Text(
-                  message,
-                  style: TextStyle(
-                    color: isDark ? AppColors.darkText : const Color(0xFF646464),
-                    fontSize: data.sp(12).clamp(11.0, 12.0),
-                    fontWeight: FontWeight.w500,
+                  decoration: BoxDecoration(
+                    color: isDark
+                        ? AppColors.darkSurface
+                        : const Color(0xFFF8FCF9),
+                    border: Border.all(color: const Color(0xFFA9D1BC)),
+                    borderRadius: BorderRadius.only(
+                      topRight: Radius.circular(data.sr(22)),
+                      bottomLeft: Radius.circular(data.sr(22)),
+                      bottomRight: Radius.circular(data.sr(22)),
+                    ),
+                  ),
+                  child: Text(
+                    message,
+                    style: TextStyle(
+                      color: isDark ? AppColors.darkText : const Color(0xFF32433B),
+                      fontSize: data.sp(13).clamp(12.0, 13.0),
+                      fontWeight: FontWeight.w500,
+                      height: 1.5,
+                    ),
                   ),
                 ),
               ),
@@ -440,6 +632,10 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                   ),
                 ),
               ],
+              if (designSuggestions.isNotEmpty) ...[
+                SizedBox(height: data.sy(12)),
+                _designSuggestionStrip(data, designSuggestions),
+              ],
             ],
           ),
         ),
@@ -454,25 +650,30 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.end,
         children: [
-          Container(
-            padding: EdgeInsets.symmetric(
-              horizontal: data.sx(12),
-              vertical: data.sy(10),
-            ),
-            decoration: BoxDecoration(
-              color: isDark ? AppColors.darkSurfaceElevated : Colors.white,
-              borderRadius: BorderRadius.only(
-                topLeft: Radius.circular(data.sr(20)),
-                bottomLeft: Radius.circular(data.sr(20)),
-                bottomRight: Radius.circular(data.sr(20)),
+          ConstrainedBox(
+            constraints: BoxConstraints(maxWidth: data.width * 0.7),
+            child: Container(
+              padding: EdgeInsets.symmetric(
+                horizontal: data.sx(14),
+                vertical: data.sy(12),
               ),
-            ),
-            child: Text(
-              text,
-              style: TextStyle(
-                color: isDark ? AppColors.darkText : const Color(0xFF646464),
-                fontSize: data.sp(12).clamp(11.0, 12.0),
-                fontWeight: FontWeight.w500,
+              decoration: BoxDecoration(
+                gradient: isDark ? null : AppColors.primaryGrGradient,
+                color: isDark ? AppColors.darkSurfaceElevated : null,
+                borderRadius: BorderRadius.only(
+                  topLeft: Radius.circular(data.sr(22)),
+                  bottomLeft: Radius.circular(data.sr(22)),
+                  bottomRight: Radius.circular(data.sr(22)),
+                ),
+              ),
+              child: Text(
+                text,
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: data.sp(13).clamp(12.0, 13.0),
+                  fontWeight: FontWeight.w600,
+                  height: 1.45,
+                ),
               ),
             ),
           ),
@@ -515,11 +716,13 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
         ],
       ),
       child: Container(
-        height: data.sy(40).clamp(38.0, 42.0),
-        padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
+        padding: EdgeInsets.symmetric(
+          horizontal: data.sx(12),
+          vertical: data.sy(6),
+        ),
         decoration: BoxDecoration(
           color: isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF8F8F8),
-          borderRadius: BorderRadius.circular(data.sr(24)),
+          borderRadius: BorderRadius.circular(data.sr(26)),
           border: Border.all(
             color: isDark ? AppColors.darkBorder : const Color(0xFFE6E6E6),
           ),
@@ -529,40 +732,58 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
             Expanded(
               child: TextField(
                 controller: _messageController,
+                minLines: 1,
+                maxLines: 4,
                 textInputAction: TextInputAction.send,
                 onSubmitted: (_) => _send(),
                 style: TextStyle(
                   color: isDark ? AppColors.darkText : const Color(0xFF646464),
-                  fontSize: data.sp(11).clamp(10.0, 12.0),
+                  fontSize: data.sp(13).clamp(12.0, 13.0),
                   fontWeight: FontWeight.w500,
+                  height: 1.35,
                 ),
                 decoration: InputDecoration(
                   isDense: true,
                   border: InputBorder.none,
-                  hintText: 'Write your message',
+                  hintText: 'Ask about estimates, pricing, or designs',
                   hintStyle: TextStyle(
                     color: isDark
                         ? AppColors.darkMutedText
                         : const Color(0xFF797C7B),
-                    fontSize: data.sp(10).clamp(10.0, 11.0),
+                    fontSize: data.sp(12).clamp(11.0, 12.0),
                     fontWeight: FontWeight.w500,
                   ),
                 ),
               ),
             ),
+            SizedBox(width: data.sx(8)),
             ValueListenableBuilder<bool>(
               valueListenable: _hasInputNotifier,
               builder: (context, hasInput, _) {
                 return InkWell(
                   onTap: hasInput ? _send : null,
-                  child: Icon(
-                    Icons.send_outlined,
-                    color: hasInput
-                        ? AppColors.primaryGrStart
-                        : (isDark
-                              ? AppColors.darkMutedText
-                              : const Color(0xFF797C7B)),
-                    size: data.sr(20),
+                  borderRadius: BorderRadius.circular(data.sr(999)),
+                  child: Container(
+                    width: data.sr(38).clamp(36.0, 40.0),
+                    height: data.sr(38).clamp(36.0, 40.0),
+                    decoration: BoxDecoration(
+                      gradient: hasInput ? AppColors.primaryGrGradient : null,
+                      color: hasInput
+                          ? null
+                          : (isDark
+                                ? AppColors.darkSurface
+                                : const Color(0xFFE5E7EB)),
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.send_rounded,
+                      color: hasInput
+                          ? Colors.white
+                          : (isDark
+                                ? AppColors.darkMutedText
+                                : const Color(0xFF9CA3AF)),
+                      size: data.sr(18),
+                    ),
                   ),
                 );
               },
@@ -570,6 +791,232 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
           ],
         ),
       ),
+    );
+  }
+
+  Widget _typingBubble(ResponsivePageData data) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          width: data.sr(40),
+          height: data.sr(40),
+          decoration: BoxDecoration(
+            border: Border.all(color: const Color(0xFF4C8F70)),
+            shape: BoxShape.circle,
+          ),
+          child: const Icon(
+            Icons.support_agent_rounded,
+            color: Color(0xFF4F9672),
+          ),
+        ),
+        SizedBox(width: data.sx(10)),
+        Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: data.sx(14),
+            vertical: data.sy(12),
+          ),
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurface : const Color(0xFFF8FCF9),
+            borderRadius: BorderRadius.circular(data.sr(20)),
+            border: Border.all(color: const Color(0xFFD7E5DC)),
+          ),
+          child: Text(
+            'Checking pricing and designs…',
+            style: TextStyle(
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF5F6F68),
+              fontSize: data.sp(12).clamp(11.0, 12.0),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _designSuggestionStrip(
+    ResponsivePageData data,
+    List<_SupportDesignSuggestion> items,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    return SizedBox(
+      height: data.sy(198).clamp(180.0, 220.0),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        itemCount: items.length,
+        separatorBuilder: (_, __) => SizedBox(width: data.sx(10)),
+        itemBuilder: (context, index) {
+          final item = items[index];
+          final imageUrl = (item.imageUrl ?? '').trim();
+          final fallback = (item.fallbackImageUrl ?? '').trim();
+          final priceLabel = item.listedPricePkr != null && item.listedPricePkr! > 0
+              ? 'PKR ${item.listedPricePkr}'
+              : item.materialRatePerSqft != null && item.materialRatePerSqft! > 0
+                  ? 'PKR ${item.materialRatePerSqft!.round()} / sq ft'
+                  : '';
+          return InkWell(
+            onTap: () {
+              Navigator.of(context).pushNamed(
+                AppRouter.homeOwnerInspirationProductDetails,
+                arguments: {
+                  'designId': item.designId,
+                  if (item.productId != null) 'productId': item.productId,
+                  'title': item.title,
+                  if (imageUrl.isNotEmpty) 'previewImageUrl': imageUrl,
+                  if (fallback.isNotEmpty) 'fallbackImageUrl': fallback,
+                  if (item.galleryImageUrls.isNotEmpty)
+                    'galleryImageUrls': item.galleryImageUrls,
+                  if (item.description.trim().isNotEmpty)
+                    'description': item.description,
+                },
+              );
+            },
+            borderRadius: BorderRadius.circular(data.sr(18)),
+            child: Container(
+              width: data.sx(168).clamp(150.0, 180.0),
+              decoration: BoxDecoration(
+                color: isDark ? AppColors.darkSurface : Colors.white,
+                borderRadius: BorderRadius.circular(data.sr(18)),
+                border: Border.all(
+                  color: isDark ? AppColors.darkBorder : const Color(0xFFD7E5DC),
+                ),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  ClipRRect(
+                    borderRadius: BorderRadius.vertical(
+                      top: Radius.circular(data.sr(18)),
+                    ),
+                    child: SizedBox(
+                      height: data.sy(104).clamp(96.0, 116.0),
+                      width: double.infinity,
+                      child: imageUrl.isEmpty
+                          ? Container(
+                              color: isDark
+                                  ? AppColors.darkSurfaceElevated
+                                  : const Color(0xFFF1F5F3),
+                            )
+                          : FirestoreImage(
+                              uri: imageUrl,
+                              fit: BoxFit.cover,
+                              fallbackUri:
+                                  fallback.isEmpty ? null : fallback,
+                            ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Padding(
+                      padding: EdgeInsets.all(data.sr(10)),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            item.title,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: isDark
+                                  ? AppColors.darkText
+                                  : const Color(0xFF23323A),
+                              fontSize: data.sp(12).clamp(11.0, 12.0),
+                              fontWeight: FontWeight.w700,
+                              height: 1.25,
+                            ),
+                          ),
+                          SizedBox(height: data.sy(6)),
+                          Text(
+                            [item.category, item.subcategory]
+                                .where((e) => e.trim().isNotEmpty)
+                                .join(' · '),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              color: isDark
+                                  ? AppColors.darkMutedText
+                                  : const Color(0xFF6C7A74),
+                              fontSize: data.sp(10).clamp(9.0, 10.0),
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const Spacer(),
+                          if (priceLabel.isNotEmpty)
+                            Text(
+                              priceLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                color: AppColors.primaryGrStart,
+                                fontSize: data.sp(11).clamp(10.0, 11.0),
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
+    );
+  }
+}
+
+class _SupportDesignSuggestion {
+  const _SupportDesignSuggestion({
+    required this.designId,
+    required this.title,
+    required this.category,
+    required this.subcategory,
+    this.productId,
+    this.imageUrl,
+    this.fallbackImageUrl,
+    this.description = '',
+    this.galleryImageUrls = const <String>[],
+    this.listedPricePkr,
+    this.materialRatePerSqft,
+  });
+
+  final String designId;
+  final String title;
+  final String category;
+  final String subcategory;
+  final String? productId;
+  final String? imageUrl;
+  final String? fallbackImageUrl;
+  final String description;
+  final List<String> galleryImageUrls;
+  final int? listedPricePkr;
+  final double? materialRatePerSqft;
+
+  factory _SupportDesignSuggestion.fromMap(Map<String, dynamic> map) {
+    final gallery = (map['galleryImageUrls'] as List?)
+            ?.map((e) => e.toString())
+            .where((e) => e.trim().isNotEmpty)
+            .toList() ??
+        const <String>[];
+    return _SupportDesignSuggestion(
+      designId: (map['designId'] ?? '').toString(),
+      title: (map['title'] ?? '').toString(),
+      category: (map['category'] ?? '').toString(),
+      subcategory: (map['subcategory'] ?? '').toString(),
+      productId: (map['productId'] ?? '').toString().trim().isEmpty
+          ? null
+          : (map['productId'] ?? '').toString(),
+      imageUrl: (map['imageUrl'] ?? '').toString().trim().isEmpty
+          ? null
+          : (map['imageUrl'] ?? '').toString(),
+      fallbackImageUrl: (map['fallbackImageUrl'] ?? '').toString().trim().isEmpty
+          ? null
+          : (map['fallbackImageUrl'] ?? '').toString(),
+      description: (map['description'] ?? '').toString(),
+      galleryImageUrls: gallery,
+      listedPricePkr: (map['listedPricePkr'] as num?)?.round(),
+      materialRatePerSqft: (map['materialRatePerSqft'] as num?)?.toDouble(),
     );
   }
 }

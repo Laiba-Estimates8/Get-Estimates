@@ -43,7 +43,13 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
       builder: (context, data) {
         final headerWidth = (data.width * 0.8).clamp(280.0, 460.0);
         final headerLeft = (data.width - headerWidth) / 2;
-        final cardWidth = (data.width * 0.84).clamp(300.0, 520.0);
+        final cardWidth = homeOwnerConstrainedContentWidth(
+          data,
+          phoneWidthFactor: 0.84,
+          tabletWidthFactor: 0.54,
+          minWidth: 300.0,
+          maxWidth: 500.0,
+        );
         final cardLeft = (data.width - cardWidth) / 2;
         final topBlockTop = data.sy(152).clamp(110.0, 165.0);
         final topBlockHeight = data.sy(190).clamp(150.0, 205.0);
@@ -54,9 +60,7 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
           top: cardTopMin,
           minHeight: 165.0,
         );
-        final keyboardLift = data.keyboardBottomInset > 0
-            ? (data.keyboardBottomInset * 0.55).clamp(0.0, data.sy(140))
-            : 0.0;
+        final keyboardLift = 0.0;
         final cardTop = data.fitTop(
           preferredTop: data.sy(370) - keyboardLift,
           childHeight: cardHeight,

@@ -98,7 +98,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
     final isTablet = data.width >= 700;
     // Inset from screen sides + fully rounded (not edge-to-edge full width).
     final targetBarWidth = isTablet
-        ? (data.width * 0.42).clamp(300.0, 460.0)
+        ? math.min(360.0, data.width - 32.0)
         : data.width - (data.sx(20).clamp(16.0, 32.0) * 2);
     // No upper cap on tablet so the bar can actually shrink to [targetBarWidth]
     // (~half width) instead of being held near full width by a clamped inset.

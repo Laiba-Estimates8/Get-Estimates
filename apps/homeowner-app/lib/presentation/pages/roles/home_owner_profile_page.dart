@@ -147,7 +147,13 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
           ),
         ),
         builder: (context, data) {
-          final contentWidth = (data.width * 0.9).clamp(320.0, 760.0);
+          final contentWidth = homeOwnerConstrainedContentWidth(
+            data,
+            phoneWidthFactor: 0.9,
+            tabletWidthFactor: 0.78,
+            minWidth: 320.0,
+            maxWidth: 640.0,
+          );
           final horizontalInset = ((data.width - contentWidth) / 2).clamp(
             16.0,
             72.0,

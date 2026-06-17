@@ -12,18 +12,15 @@ export const FEATURED = {
 };
 
 export const POPULAR_CATEGORIES = [
-  { name: "Living Room Furniture", count: "(32)", variant: "default" },
-  { name: "Bedroom Furniture", count: "(49)", variant: "default" },
-  { name: "Dining Room Furniture", count: "(32)", variant: "default" },
-  { name: "Office Furniture", count: "(32)", variant: "dark" },
-  { name: "Outdoor Furniture", count: "(32)", variant: "default" },
-  { name: "Entryway Furniture", count: "(32)", variant: "default" },
-  { name: "Vintage Furniture", count: "(32)", variant: "border" },
-  { name: "Home Décor", count: "(32)", variant: "default" },
-  { name: "Accessories", count: "(32)", variant: "default" },
-  { name: "Kids’ Furniture", count: "(32)", variant: "default" },
-  { name: "Accent Furniture", count: "(32)", variant: "default" },
-  { name: "Miscellaneous", count: "(32)", variant: "default" },
+  { name: "Doors & Gate", count: "(32)", variant: "default" },
+  { name: "Windows", count: "(32)", variant: "default" },
+  { name: "Railings & Grills", count: "(32)", variant: "default" },
+  { name: "Wardrobe & Panels", count: "(32)", variant: "default" },
+  { name: "Space Designer", count: "(32)", variant: "default" },
+  { name: "Ceilings", count: "(32)", variant: "default" },
+  { name: "Architecture", count: "(32)", variant: "default" },
+  { name: "Furnishing", count: "(32)", variant: "default" },
+  { name: "Marble & Tiles", count: "(32)", variant: "default" },
 ];
 
 export const LIVING_PRODUCTS = [

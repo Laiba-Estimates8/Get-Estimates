@@ -1,34 +1,37 @@
 import { POPULAR_CATEGORIES } from "../../data/furnitureDemo";
 import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
+import architectureIcon from "../../assets/home_owner_architecture_icon@3x.png";
+import ceilingsIcon from "../../assets/home_owner_ceilings_icon@3x.png";
+import doorsGateIcon from "../../assets/home_owner_doors_gate_category_icon@3x.png";
+import furnishingIcon from "../../assets/home_owner_furnishing_icon@3x.png";
+import marbleTilesIcon from "../../assets/home_owner_marble_tiles_icon.svg";
+import railingsIcon from "../../assets/home_owner_safety_grills_icon@3x.png";
+import spaceDesignerIcon from "../../assets/home_owner_space_designer_icon@3x.png";
+import wardrobePanelsIcon from "../../assets/home_owner_wardrobes_panels_icon@3x.png";
+import windowsIcon from "../../assets/home_owner_windows_icon@3x.png";
 
-const CATEGORY_IMAGES = [
-  { src: "/cat-living-room.png", label: "Living room furniture" },
-  { src: "/cat-bedroom.png", label: "Bedroom furniture" },
-  { src: "/cat-dining-room.png", label: "Dining room furniture" },
-  { src: "/cat-office.png", label: "Office furniture" },
-  { src: "/cat-outdoor.png", label: "Outdoor furniture" },
-  { src: "/cat-entryway.png", label: "Entryway furniture" },
-  { src: "/cat-vintage.png", label: "Vintage furniture" },
-  { src: "/cat-home-decor.png", label: "Home decor" },
-  { src: "/cat-accessories.png", label: "Accessories" },
-  { src: "/cat-kids.png", label: "Kids furniture" },
-  { src: "/cat-accent.png", label: "Accent furniture" },
-  { src: "/cat-misc.png", label: "Miscellaneous" },
-];
+const CATEGORY_IMAGE_MAP = {
+  "Doors & Gate": doorsGateIcon,
+  Windows: windowsIcon,
+  "Railings & Grills": railingsIcon,
+  "Wardrobe & Panels": wardrobePanelsIcon,
+  "Space Designer": spaceDesignerIcon,
+  Ceilings: ceilingsIcon,
+  Architecture: architectureIcon,
+  Furnishing: furnishingIcon,
+  "Marble & Tiles": marbleTilesIcon,
+};
 
 const CATEGORY_ROUTE_MAP = {
-  "Living Room Furniture": "living-room-furniture",
-  "Bedroom Furniture": "bedroom-furniture",
-  "Dining Room Furniture": "dining-room-furniture",
-  "Office Furniture": "office-furniture",
-  "Outdoor Furniture": "outdoor-furniture",
-  "Entryway Furniture": "entryway-furniture",
-  "Vintage Furniture": "vintage-furniture",
-  "Home Décor": "home-decor",
-  "Accessories": "accessories",
-  "Kids’ Furniture": "kids-furniture",
-  "Accent Furniture": "accent-furniture",
-  "Miscellaneous": "miscellaneous",
+  "Doors & Gate": "doors_gate",
+  Windows: "windows",
+  "Railings & Grills": "railings_and_grills",
+  "Wardrobe & Panels": "wardrobe_panels",
+  "Space Designer": "space_designer",
+  Ceilings: "ceilings",
+  Architecture: "architecture",
+  Furnishing: "furnishing",
+  "Marble & Tiles": "marble_tiles",
 };
 
 /** Slide in from the left viewport edge (use vw so offset is not limited by element width). */
@@ -45,7 +48,7 @@ export function PopularSection() {
   };
 
   const getCategoryHref = (name) =>
-    `/inspiration-gallery?category=${CATEGORY_ROUTE_MAP[name] ?? "living-room-furniture"}`;
+    `/inspiration-gallery?category=${CATEGORY_ROUTE_MAP[name] ?? "doors_gate"}`;
 
   return (
     <div ref={outerRef} className="est-cats-outer">
@@ -66,8 +69,8 @@ export function PopularSection() {
             </a>
           </div>
           <div className="est-cats__grid">
-            {POPULAR_CATEGORIES.map((c, index) => {
-              const image = CATEGORY_IMAGES[index % CATEGORY_IMAGES.length];
+            {POPULAR_CATEGORIES.map((c) => {
+              const image = CATEGORY_IMAGE_MAP[c.name] ?? doorsGateIcon;
 
               return (
                 <a
@@ -76,15 +79,17 @@ export function PopularSection() {
                   className="est-cat"
                 >
                   <div className="est-cat__media" aria-hidden="true">
-                    <div
-                      className="est-cat__photo"
-                      style={{
-                        backgroundImage: `linear-gradient(180deg, rgba(15,18,16,.08) 0%, rgba(15,18,16,.34) 100%), url(${image.src})`,
-                      }}
-                    />
+                    <div className="est-cat__photo-shell">
+                      <img
+                        className="est-cat__photo"
+                        src={image}
+                        alt=""
+                        loading="lazy"
+                        draggable="false"
+                      />
+                    </div>
                   </div>
                   <span className="est-cat__name">{c.name}</span>
-                  <span className="est-cat__count">{c.count}</span>
                 </a>
               );
             })}
