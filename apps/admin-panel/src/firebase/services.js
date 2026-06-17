@@ -1612,32 +1612,22 @@ async function batchFetchFirestoreDocsById(collectionName, ids) {
 
 /**
  * List gallery documents for admin grid (newest first).
+ * Fast path defaults to `inspiration_gallery` only; enabling product merge is
+ * noticeably slower because it fetches and hydrates `products` as well.
  * @param {number} maxItems
+ * @param {{ includeProducts?: boolean }} [options]
  */
-export async function listInspirationGalleryItems(maxItems = 500) {
+export async function listInspirationGalleryItems(maxItems = 500, options = {}) {
   const cap = Math.min(Math.max(1, maxItems), 500);
+  const includeProducts = options?.includeProducts === true;
   const galleryQuery = query(
     collection(db, INSPIRATION_GALLERY_COLLECTION),
     orderBy("updatedAt", "desc"),
     limit(cap),
   );
-  const productsQuery = query(
-    collection(db, "products"),
-    orderBy("updatedAt", "desc"),
-    limit(cap),
-  );
+  const galleryRes = await getDocs(galleryQuery);
 
-  const [galleryRes, productsRes] = await Promise.allSettled([
-    getDocs(galleryQuery),
-    getDocs(productsQuery),
-  ]);
-
-  if (galleryRes.status === "rejected") {
-    throw galleryRes.reason;
-  }
-
-  const gallerySnap = galleryRes.value;
-  const productsSnap = productsRes.status === "fulfilled" ? productsRes.value : null;
+  const gallerySnap = galleryRes;
 
   const galleryItems = gallerySnap.docs.map((d) => {
     const data = d.data();
@@ -1658,6 +1648,7 @@ export async function listInspirationGalleryItems(maxItems = 500) {
       tags: Array.isArray(data.tags) ? data.tags : [],
       targetApps: Array.isArray(data.targetApps) ? data.targetApps : [],
       imageUrl: primaryImg,
+      thumbnailUrl: String(data.thumbnailUrl ?? primaryImg ?? "").trim(),
       galleryImageUrls,
       storagePath: data.storagePath ?? "",
       status: data.status ?? "active",
@@ -1677,8 +1668,18 @@ export async function listInspirationGalleryItems(maxItems = 500) {
     };
   });
 
-  const productItems = productsSnap
-    ? productsSnap.docs.map((d) => {
+  if (!includeProducts) {
+    return galleryItems;
+  }
+
+  const productsQuery = query(
+    collection(db, "products"),
+    orderBy("updatedAt", "desc"),
+    limit(cap),
+  );
+  const productsSnap = await getDocs(productsQuery);
+
+  const productItems = productsSnap.docs.map((d) => {
     const data = d.data();
     const updatedAtMs = typeof data.updatedAt?.toMillis === "function" ? data.updatedAt.toMillis() : 0;
     const tags = Array.isArray(data.tags) ? data.tags : [];
@@ -1699,6 +1700,7 @@ export async function listInspirationGalleryItems(maxItems = 500) {
       tags,
       targetApps: ["homeowner"],
       imageUrl: firstImage ?? "",
+      thumbnailUrl: String(data.thumbnailUrl ?? firstImage ?? "").trim(),
       galleryImageUrls,
       storagePath: firstStoragePath ?? "",
       status: data.status ?? "active",
@@ -1715,8 +1717,7 @@ export async function listInspirationGalleryItems(maxItems = 500) {
       sku: String(data.sku ?? "").trim(),
       updatedAtMs,
     };
-  })
-    : [];
+  });
 
   // De-dupe: products uploaded through admin are also mirrored into inspiration_gallery
   // with `productId` set. Prefer the inspiration_gallery document in that case.
@@ -1789,10 +1790,13 @@ export async function listInspirationGalleryItems(maxItems = 500) {
 
     const imageUrl =
       galleryImageUrls[0] ?? (typeof row.imageUrl === "string" ? row.imageUrl : "") ?? "";
+    const thumbnailUrl =
+      (typeof row.thumbnailUrl === "string" ? row.thumbnailUrl : "").trim() || imageUrl;
 
     return {
       ...row,
       imageUrl,
+      thumbnailUrl,
       galleryImageUrls,
       materialPricePerSqft,
       materialPricesByPillar,

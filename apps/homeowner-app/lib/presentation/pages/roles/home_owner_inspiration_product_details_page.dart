@@ -852,12 +852,21 @@ class _HomeOwnerInspirationProductDetailsPageState
           math.max(120.0, rawExpandedDescViewport),
           expandedHardCapPx,
         );
+        final useTabletShowcaseLayout =
+            data.width >= 900 && data.width > (data.height * 1.05);
+        final stickyFloaterWidth = useTabletShowcaseLayout
+            ? homeOwnerConstrainedContentWidth(
+                data,
+                tabletWidthFactor: 0.82,
+                maxWidth: 920,
+              )
+            : data.width - data.sx(16);
         return Stack(
           fit: StackFit.expand,
           children: [
             SingleChildScrollView(
               controller: _pageScrollController,
-              physics: const NeverScrollableScrollPhysics(),
+              physics: const BouncingScrollPhysics(),
               padding: EdgeInsets.only(
                 bottom:
                     stackedBottomInset +
@@ -868,25 +877,34 @@ class _HomeOwnerInspirationProductDetailsPageState
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  _buildHero(context, data),
-                  _buildDetailsCard(
-                    context,
-                    data,
-                    expandedDescriptionViewportHeight:
-                        expandedDescViewportHeight,
-                  ),
+                  if (useTabletShowcaseLayout)
+                    _buildTabletShowcaseLayout(
+                      context,
+                      data,
+                      expandedDescriptionViewportHeight:
+                          expandedDescViewportHeight,
+                    )
+                  else ...[
+                    _buildHero(context, data),
+                    _buildDetailsCard(
+                      context,
+                      data,
+                      expandedDescriptionViewportHeight:
+                          expandedDescViewportHeight,
+                    ),
+                  ],
                   SizedBox(height: responsiveNavSpacer),
                 ],
               ),
             ),
             if (showStickyFloater)
               Positioned(
-                left: data.sx(8),
-                right: data.sx(8),
+                left: (data.width - stickyFloaterWidth) / 2,
                 bottom: stackedBottomInset,
                 child: Material(
                   color: Colors.transparent,
                   child: Container(
+                    width: stickyFloaterWidth,
                     padding: EdgeInsets.symmetric(
                       horizontal: data.sx(12),
                       vertical: data.sy(10),
@@ -925,6 +943,74 @@ class _HomeOwnerInspirationProductDetailsPageState
           ],
         );
       },
+    );
+  }
+
+  Widget _buildTabletShowcaseLayout(
+    BuildContext context,
+    ResponsivePageData data, {
+    required double expandedDescriptionViewportHeight,
+  }) {
+    final contentWidth = homeOwnerConstrainedContentWidth(
+      data,
+      tabletWidthFactor: 0.78,
+      maxWidth: 900,
+    );
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        data.sx(22),
+        data.topOffset + data.sy(18),
+        data.sx(22),
+        0,
+      ),
+      child: Center(
+        child: SizedBox(
+          width: contentWidth,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              HomeOwnerBackTitleHeaderRow(
+                data: data,
+                title: '',
+                foregroundColor: const Color(0xFF22141E),
+                onBack: () {
+                  if (Navigator.of(context).canPop()) {
+                    Navigator.of(context).pop();
+                    return;
+                  }
+                  Navigator.of(context).pushReplacementNamed(
+                    AppRouter.homeOwnerInspirationGallery,
+                    arguments: w.inspirationGalleryBackArguments.isNotEmpty
+                        ? w.inspirationGalleryBackArguments
+                        : null,
+                  );
+                },
+              ),
+              SizedBox(height: data.sy(18)),
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 13,
+                    child: _buildTabletGalleryPanel(context, data),
+                  ),
+                  SizedBox(width: data.sx(18)),
+                  Expanded(
+                    flex: 8,
+                    child: _buildDetailsCard(
+                      context,
+                      data,
+                      expandedDescriptionViewportHeight:
+                          expandedDescriptionViewportHeight,
+                      useTabletShowcaseSpacing: true,
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 
@@ -1146,20 +1232,30 @@ class _HomeOwnerInspirationProductDetailsPageState
     BuildContext context,
     ResponsivePageData data, {
     required double expandedDescriptionViewportHeight,
+    bool useTabletShowcaseSpacing = false,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
-      margin: EdgeInsets.only(top: data.sy(6).clamp(2.0, 8.0)),
+      margin: EdgeInsets.only(
+        top: useTabletShowcaseSpacing ? 0 : data.sy(6).clamp(2.0, 8.0),
+      ),
       padding: EdgeInsets.fromLTRB(
-        homeOwnerTabletInset(data),
-        data.sy(20),
-        homeOwnerTabletInset(data),
-        data.sy(16),
+        useTabletShowcaseSpacing
+            ? data.sx(18).clamp(16.0, 24.0)
+            : homeOwnerTabletInset(data),
+        useTabletShowcaseSpacing ? data.sy(18) : data.sy(20),
+        useTabletShowcaseSpacing
+            ? data.sx(18).clamp(16.0, 24.0)
+            : homeOwnerTabletInset(data),
+        useTabletShowcaseSpacing ? data.sy(18) : data.sy(16),
       ),
       decoration: BoxDecoration(
         color: isDark ? AppColors.darkSurface : Colors.white,
         borderRadius: BorderRadius.circular(data.sr(18)),
+        boxShadow: useTabletShowcaseSpacing
+            ? AppColors.summaryPrimaryCardShadow
+            : null,
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1172,8 +1268,11 @@ class _HomeOwnerInspirationProductDetailsPageState
                   w.title,
                   style: TextStyle(
                     color: isDark ? AppColors.darkText : const Color(0xFF22141E),
-                    fontSize: data.sp(20).clamp(16.0, 20.0),
+                    fontSize: useTabletShowcaseSpacing
+                        ? data.sp(23).clamp(20.0, 28.0)
+                        : data.sp(20).clamp(16.0, 20.0),
                     fontWeight: FontWeight.w700,
+                    height: useTabletShowcaseSpacing ? 1.08 : null,
                   ),
                 ),
               ),
@@ -1287,6 +1386,210 @@ class _HomeOwnerInspirationProductDetailsPageState
           ),
         ],
       ),
+    );
+  }
+
+  Widget _buildTabletGalleryPanel(
+    BuildContext context,
+    ResponsivePageData data,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final stageHeight = (data.height * 0.66).clamp(420.0, 620.0);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Container(
+          height: stageHeight,
+          width: double.infinity,
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkSurface : Colors.white,
+            borderRadius: BorderRadius.circular(data.sr(18)),
+            boxShadow: AppColors.summaryPrimaryCardShadow,
+          ),
+          padding: EdgeInsets.all(data.sr(12)),
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(data.sr(14)),
+            child: GestureDetector(
+              onTap: _openFullScreenGallery,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  ColoredBox(
+                    color: isDark
+                        ? AppColors.darkSurface
+                        : const Color(0xFFF0F5F3),
+                    child: PageView.builder(
+                      controller: _imagePageController,
+                      itemCount: _galleryImages.isNotEmpty
+                          ? _galleryImages.length
+                          : 1,
+                      onPageChanged: (index) {
+                        setState(() {
+                          _activeImageIndex = index;
+                        });
+                        _precacheAroundActiveImage(
+                          centerIndex: index,
+                          logicalSize: stageHeight,
+                        );
+                      },
+                      itemBuilder: (context, index) {
+                        if (_galleryImages.isEmpty) {
+                          return const ColoredBox(color: Color(0xFFE5E7EB));
+                        }
+                        final slides = _effectiveGallerySlides;
+                        final slide = index < slides.length ? slides[index] : null;
+                        final memPx =
+                            (stageHeight *
+                                    MediaQuery.devicePixelRatioOf(context))
+                                .round();
+                        final slideFallback = slide?.fallbackUri?.trim() ?? '';
+                        Widget tile = HomeOwnerSummaryImageTile(
+                          uri: _galleryImages[index],
+                          fallbackUri: slideFallback.isNotEmpty
+                              ? slideFallback
+                              : (index == 0 && w.fallbackImageUrl.isNotEmpty
+                                  ? w.fallbackImageUrl
+                                  : null),
+                          fit: BoxFit.contain,
+                          width: double.infinity,
+                          height: double.infinity,
+                          memCacheWidth: memPx,
+                          memCacheHeight: memPx,
+                          fallbackAsset: 'assets/images/frame_12.png',
+                        );
+                        if (slide != null && _blurLayoutSlide(slide)) {
+                          tile = Stack(
+                            fit: StackFit.expand,
+                            children: [
+                              Positioned.fill(
+                                child: ImageFiltered(
+                                  imageFilter: ImageFilter.blur(
+                                    sigmaX: 22,
+                                    sigmaY: 22,
+                                  ),
+                                  child: tile,
+                                ),
+                              ),
+                              Center(
+                                child: Column(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Icon(
+                                      Icons.lock_rounded,
+                                      color: Colors.white.withValues(alpha: 0.95),
+                                      size: data.sr(40).clamp(32.0, 44.0),
+                                    ),
+                                    SizedBox(height: data.sy(8)),
+                                    Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        horizontal: data.sx(24),
+                                      ),
+                                      child: Text(
+                                        'Purchased layouts unlock here after checkout payment confirmation.',
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          color: Colors.white.withValues(
+                                            alpha: 0.95,
+                                          ),
+                                          fontSize: data.sp(13).clamp(12.0, 14.0),
+                                          fontWeight: FontWeight.w600,
+                                          height: 1.35,
+                                          shadows: const [
+                                            Shadow(
+                                              color: Colors.black54,
+                                              blurRadius: 8,
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          );
+                        }
+                        return tile;
+                      },
+                    ),
+                  ),
+                  Center(
+                    child: SizedBox(
+                      width: 120,
+                      height: 120,
+                      child: IgnorePointer(
+                        child: Opacity(
+                          opacity: 0.12,
+                          child: Image.asset(
+                            'assets/images/home_owner_pdf_watermark.png',
+                            fit: BoxFit.contain,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+        if (_galleryImages.length > 1) ...[
+          SizedBox(height: data.sy(12)),
+          SizedBox(
+            height: data.sy(82).clamp(68.0, 90.0),
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: _galleryImages.length,
+              separatorBuilder: (_, __) => SizedBox(width: data.sx(8)),
+              itemBuilder: (context, index) {
+                final active = index == _activeImageIndex;
+                final slides = _effectiveGallerySlides;
+                final slide = index < slides.length ? slides[index] : null;
+                final slideFallback = slide?.fallbackUri?.trim() ?? '';
+                return GestureDetector(
+                  onTap: () {
+                    _imagePageController.animateToPage(
+                      index,
+                      duration: const Duration(milliseconds: 240),
+                      curve: Curves.easeOutCubic,
+                    );
+                  },
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 180),
+                    width: data.sx(72).clamp(66.0, 86.0),
+                    padding: EdgeInsets.all(active ? 3 : 0),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(data.sr(14)),
+                      border: Border.all(
+                        color: active
+                            ? const Color(0xFF4B8F6F)
+                            : const Color(0xFFDCE5E0),
+                        width: active ? 2 : 1,
+                      ),
+                    ),
+                    child: ClipRRect(
+                      borderRadius: BorderRadius.circular(data.sr(11)),
+                      child: HomeOwnerSummaryImageTile(
+                        uri: _galleryImages[index],
+                        fallbackUri: slideFallback.isNotEmpty
+                            ? slideFallback
+                            : (index == 0 && w.fallbackImageUrl.isNotEmpty
+                                ? w.fallbackImageUrl
+                                : null),
+                        fit: BoxFit.cover,
+                        width: double.infinity,
+                        height: double.infinity,
+                        fallbackAsset: 'assets/images/frame_12.png',
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ],
+      ],
     );
   }
 

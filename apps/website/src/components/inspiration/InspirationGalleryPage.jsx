@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchInspirationGallery } from "../../lib/inspirationGalleryApi";
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
-const LIKED_STORAGE_KEY = "get-estimates-inspiration-likes";
+const GALLERY_SEARCH_EVENT = "get-estimates:gallery-search";
 const CATEGORY_OPTIONS = [
   { id: "doors_gate", label: "Doors & Gates" },
   { id: "windows", label: "Windows" },
@@ -27,18 +27,6 @@ const ROOM_GALLERY_FILTERS = [
   { id: "toilet", label: "Toilet" },
 ];
 
-function readLikedItems() {
-  if (typeof window === "undefined") return [];
-
-  try {
-    const raw = window.localStorage.getItem(LIKED_STORAGE_KEY);
-    const parsed = JSON.parse(raw ?? "[]");
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
 function normalizeFilterKey(value) {
   return value?.toString().trim().toLowerCase().replace(/[\s-]+/g, "_") ?? "";
 }
@@ -55,13 +43,17 @@ function humanizeLabel(value) {
     .replace(/\b\w/g, (match) => match.toUpperCase()) ?? "";
 }
 
+function readGallerySearchQuery() {
+  if (typeof window === "undefined") return "";
+  return new URLSearchParams(window.location.search).get("q") ?? "";
+}
+
 export function InspirationGalleryPage() {
   const [items, setItems] = useState([]);
   const [source, setSource] = useState("fallback");
   const [loading, setLoading] = useState(true);
   const [activeFilter, setActiveFilter] = useState("all");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [likedIds, setLikedIds] = useState(() => readLikedItems());
+  const [searchQuery, setSearchQuery] = useState(() => readGallerySearchQuery());
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
   const [filterCategoryId, setFilterCategoryId] = useState("");
   const [filterSubCategoryId, setFilterSubCategoryId] = useState("");
@@ -74,6 +66,19 @@ export function InspirationGalleryPage() {
   useEffect(() => {
     document.title = "Inspiration Gallery | Get Estimates";
     window.scrollTo(0, 0);
+  }, []);
+
+  useEffect(() => {
+    const syncSearchFromLocation = () => {
+      setSearchQuery(readGallerySearchQuery());
+    };
+
+    window.addEventListener("popstate", syncSearchFromLocation);
+    window.addEventListener(GALLERY_SEARCH_EVENT, syncSearchFromLocation);
+    return () => {
+      window.removeEventListener("popstate", syncSearchFromLocation);
+      window.removeEventListener(GALLERY_SEARCH_EVENT, syncSearchFromLocation);
+    };
   }, []);
 
   useEffect(() => {
@@ -103,8 +108,24 @@ export function InspirationGalleryPage() {
 
   useEffect(() => {
     if (typeof window === "undefined") return;
-    window.localStorage.setItem(LIKED_STORAGE_KEY, JSON.stringify(likedIds));
-  }, [likedIds]);
+
+    const url = new URL(window.location.href);
+    const nextQuery = searchQuery.trim();
+
+    if (nextQuery) {
+      url.searchParams.set("q", nextQuery);
+    } else {
+      url.searchParams.delete("q");
+    }
+
+    const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+
+    if (nextUrl !== currentUrl) {
+      window.history.replaceState(window.history.state, "", nextUrl);
+      window.dispatchEvent(new CustomEvent(GALLERY_SEARCH_EVENT));
+    }
+  }, [searchQuery]);
 
   useEffect(() => {
     if (!filterMenuOpen) return undefined;
@@ -272,12 +293,11 @@ export function InspirationGalleryPage() {
     setFilterMenuOpen(false);
   };
 
-  const toggleLike = (itemId) => {
-    setLikedIds((current) =>
-      current.includes(itemId)
-        ? current.filter((value) => value !== itemId)
-        : [...current, itemId],
-    );
+  const openDetails = (itemId) => {
+    const nextHref = `/inspiration-gallery/details?id=${encodeURIComponent(itemId)}`;
+    window.history.pushState({}, "", nextHref);
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    window.scrollTo(0, 0);
   };
 
   return (
@@ -470,37 +490,29 @@ export function InspirationGalleryPage() {
               ) : (
                 <div className="inspiration-page__grid">
                   {filteredItems.map((item) => {
-                    const liked = likedIds.includes(item.id);
-
                     return (
                       <article
                         key={item.id}
                         className={`inspiration-page__card inspiration-page__card--${item.height ?? "medium"}`}
                       >
-                        <a
-                          href={`/inspiration-gallery/details?id=${encodeURIComponent(item.id)}`}
+                        <button
+                          type="button"
+                          className="inspiration-page__card-hitarea"
                           aria-label={`Open ${item.title}`}
+                          onClick={() => openDetails(item.id)}
+                          onContextMenu={(event) => event.preventDefault()}
+                          onDragStart={(event) => event.preventDefault()}
                         >
-                          <button
-                            type="button"
-                            className={`inspiration-page__like${liked ? " inspiration-page__like--active" : ""}`}
-                            onClick={(event) => {
-                              event.preventDefault();
-                              toggleLike(item.id);
-                            }}
-                            aria-label={liked ? "Remove from saved designs" : "Save design"}
-                          >
-                            {liked ? "♥" : "♡"}
-                          </button>
-
                           <div
                             className="inspiration-page__card-media"
                             style={{
                               backgroundImage: `url(${item.imageUrl})`,
                             }}
+                            onContextMenu={(event) => event.preventDefault()}
+                            onDragStart={(event) => event.preventDefault()}
                           />
                           <div className="inspiration-page__card-overlay" />
-                        </a>
+                        </button>
                       </article>
                     );
                   })}

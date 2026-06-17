@@ -218,6 +218,11 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
         _pageData = data;
+        final contentWidth = homeOwnerConstrainedContentWidth(
+          data,
+          tabletWidthFactor: 0.76,
+          maxWidth: 820.0,
+        );
         // Same [Stack] + full-bleed backdrop as [HomeOwnerMainShell] / other mint
         // flows so the strip under [HomeOwnerProgressChromeFooter] stays the app mint
         // (not the platform default grey).
@@ -233,56 +238,61 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                   HomeOwnerStackedNavLayout.scrollBottomOnly(context, data)
                       .bottom,
             ),
-            child: Column(
-              children: [
-                _buildTopBar(data),
-                SizedBox(height: data.sy(37)),
-                Text(
-                  displayLabel,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: isDark ? AppColors.darkText : Colors.black,
-                    fontWeight: FontWeight.w600,
-                    fontSize: data.sp(40).clamp(28.0, 40.0),
-                    shadows: const [
-                      Shadow(
-                        color: Color(0x40000000),
-                        blurRadius: 4,
-                        offset: Offset(0, 2),
+            child: Center(
+              child: SizedBox(
+                width: contentWidth,
+                child: Column(
+                  children: [
+                    _buildTopBar(data),
+                    SizedBox(height: data.sy(37)),
+                    Text(
+                      displayLabel,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: isDark ? AppColors.darkText : Colors.black,
+                        fontWeight: FontWeight.w600,
+                        fontSize: data.sp(40).clamp(28.0, 40.0),
+                        shadows: const [
+                          Shadow(
+                            color: Color(0x40000000),
+                            blurRadius: 4,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
-                ),
-                SizedBox(height: data.sy(37)),
-                Text(
-                  dimensionsTitle,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: isDark
-                        ? AppColors.darkMutedText
-                        : const Color(0xFF646464),
-                    fontWeight: FontWeight.w500,
-                    fontSize: data.sp(16).clamp(14.0, 16.0),
-                    shadows: const [
-                      Shadow(
-                        color: Color(0x30000000),
-                        blurRadius: 4,
-                        offset: Offset(0, 2),
+                    ),
+                    SizedBox(height: data.sy(37)),
+                    Text(
+                      dimensionsTitle,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        color: isDark
+                            ? AppColors.darkMutedText
+                            : const Color(0xFF646464),
+                        fontWeight: FontWeight.w500,
+                        fontSize: data.sp(16).clamp(14.0, 16.0),
+                        shadows: const [
+                          Shadow(
+                            color: Color(0x30000000),
+                            blurRadius: 4,
+                            offset: Offset(0, 2),
+                          ),
+                        ],
                       ),
-                    ],
-                  ),
+                    ),
+                    SizedBox(height: data.sy(37)),
+                    _buildDimensionsCard(
+                      data,
+                      dimensionsTitle,
+                      isDark: isDark,
+                      isMainGateFlow: isMainGateFlow,
+                      isCeilingsFlow: isCeilingsFlow,
+                    ),
+                    SizedBox(height: data.sy(14)),
+                    _buildEstimateNameSection(data),
+                  ],
                 ),
-                SizedBox(height: data.sy(37)),
-                _buildDimensionsCard(
-                  data,
-                  dimensionsTitle,
-                  isDark: isDark,
-                  isMainGateFlow: isMainGateFlow,
-                  isCeilingsFlow: isCeilingsFlow,
-                ),
-                SizedBox(height: data.sy(14)),
-                _buildEstimateNameSection(data),
-              ],
+              ),
             ),
           ),
           bottom: _buildFooter(data, args, isMainGateFlow: isMainGateFlow),

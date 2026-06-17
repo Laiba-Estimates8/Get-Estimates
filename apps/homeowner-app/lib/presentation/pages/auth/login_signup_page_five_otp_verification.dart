@@ -302,25 +302,24 @@ class _LoginSignupPageFiveOtpVerificationState
       designHeight: _designHeight,
       resizeToAvoidBottomInset: false,
       statusBarForegroundColor: Colors.white,
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkBackground : null,
-        image: const DecorationImage(
-          image: AssetImage('assets/images/ls_page_4_bg.png'),
-          fit: BoxFit.cover,
-        ),
-      ),
+      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
       builder: (context, data) {
+        final useTabletPhotoFit = data.width >= 700;
+        final isTabletLandscape = useTabletPhotoFit && data.width > data.height;
         final bottomSafeInset = data.bottomOffset;
-        final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-        final contentWidth = (data.width * 0.88).clamp(300.0, 520.0);
+        final contentWidth = homeOwnerConstrainedContentWidth(
+          data,
+          phoneWidthFactor: 0.88,
+          tabletWidthFactor: 0.5,
+          minWidth: 300.0,
+          maxWidth: 460.0,
+        );
         final horizontalInset = (data.width - contentWidth) / 2;
         final otpBoxSize = data.sr(48).clamp(40.0, 54.0);
         final buttonHeight = data.sy(44).clamp(38.0, 44.0);
         const buttonBottomGap = 10.0;
         final contentTopInset = data.sy(34).clamp(24.0, 44.0);
-        final confirmBottom = keyboardInset > 0
-            ? keyboardInset + buttonBottomGap
-            : bottomSafeInset + buttonBottomGap;
+        final confirmBottom = bottomSafeInset + buttonBottomGap;
 
         return ListenableBuilder(
           listenable: _otpController,
@@ -333,6 +332,52 @@ class _LoginSignupPageFiveOtpVerificationState
               child: SizedBox.expand(
                 child: Stack(
                   children: [
+                    if (useTabletPhotoFit)
+                      Positioned.fill(
+                        child: Image.asset(
+                          'assets/images/ls_page_4_bg.png',
+                          fit: BoxFit.cover,
+                          alignment: Alignment.center,
+                        ),
+                      )
+                    else
+                      const Positioned.fill(
+                        child: ColoredBox(color: Color(0xFFF0F5F3)),
+                      ),
+                    Positioned.fill(
+                      child: Image.asset(
+                        useTabletPhotoFit
+                            ? 'assets/images/ls_page_1_overlay.png'
+                            : 'assets/images/ls_page_4_bg.png',
+                        fit: BoxFit.cover,
+                        alignment: Alignment.center,
+                      ),
+                    ),
+                    if (useTabletPhotoFit)
+                      Positioned(
+                        top: data.topOffset +
+                            (isTabletLandscape ? data.sy(10) : data.sy(20)),
+                        bottom: isTabletLandscape
+                            ? data.height * 0.34
+                            : data.height * 0.38,
+                        left: (data.width -
+                                (isTabletLandscape
+                                    ? (data.width * 0.34).clamp(240.0, 320.0)
+                                    : (data.width * 0.48).clamp(260.0, 360.0))) /
+                            2,
+                        child: IgnorePointer(
+                          child: SizedBox(
+                            width: isTabletLandscape
+                                ? (data.width * 0.34).clamp(240.0, 320.0)
+                                : (data.width * 0.48).clamp(260.0, 360.0),
+                            // child: Image.asset(
+                            //   'assets/images/young_logo_bg.png',
+                            //   fit: BoxFit.contain,
+                            //   alignment: Alignment.topCenter,
+                            // ),
+                          ),
+                        ),
+                      ),
                     if (isDark)
                       const Positioned.fill(
                         child: IgnorePointer(

@@ -103,6 +103,8 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
                     child: Builder(
                       builder: (context) {
                         final isTablet = data.width >= 700;
+                        final useHorizontalTabletLayout =
+                            isTablet && data.width > data.height;
                         final cards = <Widget>[
                           for (int i = 0; i < _items.length; i++)
                             HomeOwnerAbstractMintOptionCard(
@@ -209,7 +211,7 @@ class _HomeOwnerLetsCalculateDoorsGatePageState
                             },
                           ),
                         ];
-                        if (isTablet) {
+                        if (useHorizontalTabletLayout) {
                           return Row(
                             crossAxisAlignment: CrossAxisAlignment.center,
                             children: [

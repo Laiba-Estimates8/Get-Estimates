@@ -206,21 +206,40 @@ class _NeedEstimateCard extends StatelessWidget {
                 SizedBox(
                   height: data.sy(56).clamp(52.0, 56.0),
                   child: Center(
-                    child: SizedBox(
-                      width: iconSide,
-                      height: iconSide,
-                      child: RepaintBoundary(
-                        child: pngAsset != null
-                            ? Image.asset(
-                                pngAsset,
-                                fit: BoxFit.contain,
-                                filterQuality: FilterQuality.low,
-                                cacheWidth: iconPx,
-                                cacheHeight: iconPx,
-                                color: null,
-                                colorBlendMode: null,
-                                errorBuilder: (context, error, stackTrace) {
-                                  return EmbeddedSvgPicture.asset(
+                    child: SizedBox.square(
+                      dimension: iconSide,
+                      child: FittedBox(
+                        fit: BoxFit.contain,
+                        child: SizedBox.square(
+                          dimension: iconSide,
+                          child: RepaintBoundary(
+                            child: pngAsset != null
+                                ? Image.asset(
+                                    pngAsset,
+                                    fit: BoxFit.contain,
+                                    filterQuality: FilterQuality.low,
+                                    cacheWidth: iconPx,
+                                    cacheHeight: iconPx,
+                                    color: null,
+                                    colorBlendMode: null,
+                                    errorBuilder: (context, error, stackTrace) {
+                                      return EmbeddedSvgPicture.asset(
+                                        item.svgAsset,
+                                        width: iconSide,
+                                        height: iconSide,
+                                        fit: BoxFit.contain,
+                                        colorFilter: item.preserveSvgColors
+                                            ? null
+                                            : ColorFilter.mode(
+                                                selected
+                                                    ? Colors.white
+                                                    : Colors.black,
+                                                BlendMode.srcIn,
+                                              ),
+                                      );
+                                    },
+                                  )
+                                : EmbeddedSvgPicture.asset(
                                     item.svgAsset,
                                     width: iconSide,
                                     height: iconSide,
@@ -233,21 +252,9 @@ class _NeedEstimateCard extends StatelessWidget {
                                                 : Colors.black,
                                             BlendMode.srcIn,
                                           ),
-                                  );
-                                },
-                              )
-                            : EmbeddedSvgPicture.asset(
-                                item.svgAsset,
-                                width: iconSide,
-                                height: iconSide,
-                                fit: BoxFit.contain,
-                                colorFilter: item.preserveSvgColors
-                                    ? null
-                                    : ColorFilter.mode(
-                                        selected ? Colors.white : Colors.black,
-                                        BlendMode.srcIn,
-                                      ),
-                              ),
+                                  ),
+                          ),
+                        ),
                       ),
                     ),
                   ),

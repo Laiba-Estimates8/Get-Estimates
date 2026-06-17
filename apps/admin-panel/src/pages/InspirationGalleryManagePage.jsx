@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { startTransition, useCallback, useDeferredValue, useEffect, useMemo, useRef, useState } from "react";
 import { useOutletContext } from "react-router-dom";
 import {
   deleteInspirationGalleryItem,
@@ -559,6 +559,8 @@ function GalleryEditDraggableThumbnails({
 }
 
 function InspirationGalleryManagePage() {
+  const INITIAL_VISIBLE_GALLERY_ITEMS = 24;
+  const GALLERY_ITEMS_PER_BATCH = 24;
   const { userProfile } = useOutletContext() ?? {};
   const [items, setItems] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -595,6 +597,7 @@ function InspirationGalleryManagePage() {
   const [saving, setSaving] = useState(false);
   const [syncing, setSyncing] = useState(false);
   const [replacePreviewUrl, setReplacePreviewUrl] = useState("");
+  const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE_GALLERY_ITEMS);
   const [editForm, setEditForm] = useState({
     title: "",
     description: "",
@@ -614,7 +617,7 @@ function InspirationGalleryManagePage() {
     setLoading(true);
     setError("");
     try {
-      const list = await listInspirationGalleryItems(500);
+      const list = await listInspirationGalleryItems(500, { includeProducts: false });
       // MAG role users can only see their own uploads.
       const filteredList = isMagScopedRole(userProfile?.role)
         ? list.filter(
@@ -785,8 +788,9 @@ function InspirationGalleryManagePage() {
     setTagFilters((prev) => prev.filter((t) => tagOptions.includes(t)));
   }, [tagOptions]);
 
+  const deferredSearch = useDeferredValue(search);
   const filteredItems = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = deferredSearch.trim().toLowerCase();
     return items.filter((row) => {
       if (!rowMatchesGalleryCategoryFilter(row, categoryFilter)) return false;
       if (!rowMatchesGallerySubCategoryFilter(row, categoryFilter, subCategoryFilter, filterSubCategoryOptions))
@@ -804,7 +808,26 @@ function InspirationGalleryManagePage() {
       if (row.tag.toLowerCase().includes(q)) return true;
       return false;
     });
-  }, [items, search, categoryFilter, subCategoryFilter, filterSubCategoryOptions, tagFilters]);
+  }, [items, deferredSearch, categoryFilter, subCategoryFilter, filterSubCategoryOptions, tagFilters]);
+
+  useEffect(() => {
+    setVisibleCount(INITIAL_VISIBLE_GALLERY_ITEMS);
+  }, [deferredSearch, categoryFilter, subCategoryFilter, tagFilters, items.length]);
+
+  useEffect(() => {
+    if (filteredItems.length <= visibleCount) return undefined;
+    const timer = window.setTimeout(() => {
+      startTransition(() => {
+        setVisibleCount((prev) => Math.min(filteredItems.length, prev + GALLERY_ITEMS_PER_BATCH));
+      });
+    }, 120);
+    return () => window.clearTimeout(timer);
+  }, [filteredItems.length, visibleCount]);
+
+  const visibleItems = useMemo(
+    () => filteredItems.slice(0, visibleCount),
+    [filteredItems, visibleCount],
+  );
 
   const selectedRows = useMemo(() => {
     const chosen = Object.entries(selectedIds)
@@ -1475,7 +1498,7 @@ function InspirationGalleryManagePage() {
           </div>
         ) : null}
         <p className="muted small mt-3 text-right">
-          Showing {filteredItems.length} of {items.length} loaded
+          Showing {Math.min(visibleItems.length, filteredItems.length)} of {filteredItems.length} filtered · {items.length} loaded
           {loading ? " · Loading…" : ""}
         </p>
       </div>
@@ -1490,7 +1513,7 @@ function InspirationGalleryManagePage() {
           <p className="muted card m-0">No items match your filters.</p>
         ) : (
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 items-start">
-          {filteredItems.map((row) => (
+          {visibleItems.map((row, index) => (
             <article
               key={row.id}
               className="group overflow-hidden rounded-2xl border border-[var(--admin-border)] bg-white shadow-sm ring-1 ring-black/[0.04] transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:ring-[var(--admin-accent)]/15"
@@ -1529,10 +1552,12 @@ function InspirationGalleryManagePage() {
                 >
                   {(row.galleryImageUrls?.length > 0 || row.imageUrl) ? (
                     <img
-                      src={row.galleryImageUrls?.[0] || row.imageUrl}
+                      src={row.thumbnailUrl || row.galleryImageUrls?.[0] || row.imageUrl}
                       alt=""
                       className="block max-h-full max-w-full object-contain object-center"
-                      loading="lazy"
+                      loading={index < 8 ? "eager" : "lazy"}
+                      decoding="async"
+                      fetchPriority={index < 4 ? "high" : "auto"}
                     />
                   ) : (
                     <span className="text-sm text-[var(--admin-text-muted)]">No image</span>
@@ -1608,6 +1633,21 @@ function InspirationGalleryManagePage() {
           ))}
         </div>
         )}
+        {!loading && visibleItems.length < filteredItems.length ? (
+          <div className="mt-4 flex justify-center">
+            <button
+              type="button"
+              className="btn btn-outline px-4 py-2 text-sm"
+              onClick={() =>
+                startTransition(() => {
+                  setVisibleCount((prev) => Math.min(filteredItems.length, prev + GALLERY_ITEMS_PER_BATCH));
+                })
+              }
+            >
+              Load more
+            </button>
+          </div>
+        ) : null}
       </div>
 
       {editItem ? (

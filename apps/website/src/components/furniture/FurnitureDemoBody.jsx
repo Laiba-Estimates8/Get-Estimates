@@ -11,13 +11,13 @@ import { FOOTER, TESTIMONIALS } from "../../data/furnitureDemo";
 export function FurnitureDemoBody() {
   return (
     <>
+      <PopularSection />
+
       <WaysSection />
-      
+
       <FeatureRowsSection />
       
       <FeaturedSection />
-
-      <PopularSection />
 
       <StaffPickSection />
 

@@ -109,11 +109,16 @@ class _LoginSignupPageThreeSignUpFormState
               ),
       ),
       builder: (context, data) {
-        final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-        final keyboardShift = (keyboardInset * 0.5).clamp(0.0, data.sy(180));
+        final keyboardShift = 0.0;
         final headerWidth = (data.width * 0.78).clamp(280.0, 460.0);
         final headerLeft = (data.width - headerWidth) / 2;
-        final formWidth = (data.width * 0.9).clamp(320.0, 560.0);
+        final formWidth = homeOwnerConstrainedContentWidth(
+          data,
+          phoneWidthFactor: 0.9,
+          tabletWidthFactor: 0.56,
+          minWidth: 320.0,
+          maxWidth: 520.0,
+        );
         final formLeft = (data.width - formWidth) / 2;
         final topBlockTop = (data.sy(89) - (keyboardShift * 0.4)).clamp(
           16.0,

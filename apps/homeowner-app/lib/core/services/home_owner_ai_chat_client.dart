@@ -14,6 +14,16 @@ class HomeOwnerAiChatMessage {
   final String content;
 }
 
+class HomeOwnerAiChatReply {
+  const HomeOwnerAiChatReply({
+    required this.text,
+    this.designSuggestions = const <HomeOwnerAiDesignSuggestion>[],
+  });
+
+  final String text;
+  final List<HomeOwnerAiDesignSuggestion> designSuggestions;
+}
+
 class HomeOwnerAiChatClient {
   HomeOwnerAiChatClient({http.Client? httpClient})
     : _http = httpClient ?? http.Client();
@@ -24,6 +34,10 @@ class HomeOwnerAiChatClient {
       "I'm Get Estimates' furniture & home assistant, so I can only help with home design ideas, inspiration gallery items, estimates, delivery, and orders. Is there something about your space or a product I can help with?";
 
   static const List<String> _allowedKeywords = [
+    'sofa',
+    'couch',
+    'traditional',
+    'living',
     'window',
     'windows',
     'main gate',
@@ -89,6 +103,7 @@ Strict rules:
 - Never invent exact prices, stock, guarantees, or delivery dates if not known.
 - Never invent line-item furniture packages, bundles, or room estimates.
 - Never use USD, dollars,in pricing replies. Use PKR only.
+- When app pricing or inspiration-gallery data exists, prefer that concrete data over generic advice.
 - If a user asks for an estimate that is not fully supported by app pricing inputs, ask a short follow-up question or direct them to a supported estimate category instead of guessing.
 - Keep answers concise, warm, and practical.
 - When exact pricing is unclear, suggest creating an estimate or contacting support.
@@ -113,7 +128,7 @@ Strict rules:
         text.contains('budget');
   }
 
-  Future<String> sendMessage({
+  Future<HomeOwnerAiChatReply> sendRichMessage({
     required List<HomeOwnerAiChatMessage> history,
     required String userMessage,
   }) async {
@@ -122,11 +137,14 @@ Strict rules:
       userMessage: userMessage,
     );
     if (estimateResult.handled) {
-      return estimateResult.reply!;
+      return HomeOwnerAiChatReply(
+        text: estimateResult.reply ?? '',
+        designSuggestions: estimateResult.designSuggestions,
+      );
     }
 
     if (!_looksOnTopic(userMessage)) {
-      return _offTopicReply;
+      return const HomeOwnerAiChatReply(text: _offTopicReply);
     }
     if (!HomeOwnerAiChatConfig.isConfigured) {
       throw StateError(HomeOwnerAiChatConfig.missingKeyMessage);
@@ -182,15 +200,31 @@ Strict rules:
     }
     final content = (message['content'] ?? '').toString().trim();
     if (content.isEmpty) {
-      return 'Sorry, I could not generate a response right now. Please try again.';
+      return const HomeOwnerAiChatReply(
+        text: 'Sorry, I could not generate a response right now. Please try again.',
+      );
     }
     if (_looksEstimateRelated(userMessage) &&
         (content.contains('\$') ||
             content.toLowerCase().contains('usd') ||
             content.toLowerCase().contains('dollar'))) {
-      return 'I can only provide estimates in PKR for this app. For a real estimate, please send a supported category with dimensions in feet, like "main gate 12 x 8", "ceiling 12 x 10 living room", or "grill width 10 height 4".';
+      return const HomeOwnerAiChatReply(
+        text:
+            'I can only provide estimates in PKR for this app. For a real estimate, please send a supported category with dimensions in feet, like "main gate 12 x 8", "ceiling 12 x 10 living room", or "grill width 10 height 4".',
+      );
     }
-    return content;
+    return HomeOwnerAiChatReply(text: content);
+  }
+
+  Future<String> sendMessage({
+    required List<HomeOwnerAiChatMessage> history,
+    required String userMessage,
+  }) async {
+    final reply = await sendRichMessage(
+      history: history,
+      userMessage: userMessage,
+    );
+    return reply.text;
   }
 
   void close() => _http.close();

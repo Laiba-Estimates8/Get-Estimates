@@ -6,26 +6,11 @@ import {
 } from "../../lib/inspirationGalleryApi";
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
-const LIKED_STORAGE_KEY = "get-estimates-inspiration-likes";
-
-function readLikedItems() {
-  if (typeof window === "undefined") return [];
-
-  try {
-    const raw = window.localStorage.getItem(LIKED_STORAGE_KEY);
-    const parsed = JSON.parse(raw ?? "[]");
-    return Array.isArray(parsed) ? parsed : [];
-  } catch {
-    return [];
-  }
-}
-
 export function InspirationProductDetailsPage() {
   const [item, setItem] = useState(null);
   const [product, setProduct] = useState(null);
   const [loading, setLoading] = useState(true);
   const [activeImageIndex, setActiveImageIndex] = useState(0);
-  const [likedIds, setLikedIds] = useState(() => readLikedItems());
   const [expanded, setExpanded] = useState(false);
   const [source, setSource] = useState("fallback");
 
@@ -59,11 +44,6 @@ export function InspirationProductDetailsPage() {
   }, [itemId]);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
-    window.localStorage.setItem(LIKED_STORAGE_KEY, JSON.stringify(likedIds));
-  }, [likedIds]);
-
-  useEffect(() => {
     setActiveImageIndex(0);
   }, [itemId]);
 
@@ -93,15 +73,14 @@ export function InspirationProductDetailsPage() {
       ? detailDescription
       : `${detailDescription.slice(0, 220).trim()}...`;
 
-  const liked = displayItem ? likedIds.includes(displayItem.id) : false;
+  const goBackToGallery = () => {
+    window.history.pushState({}, "", "/inspiration-gallery");
+    window.dispatchEvent(new PopStateEvent("popstate"));
+    window.scrollTo(0, 0);
+  };
 
-  const toggleLike = () => {
-    if (!displayItem) return;
-    setLikedIds((current) =>
-      current.includes(displayItem.id)
-        ? current.filter((value) => value !== displayItem.id)
-        : [...current, displayItem.id],
-    );
+  const preventMediaActions = (event) => {
+    event.preventDefault();
   };
 
   return (
@@ -124,21 +103,14 @@ export function InspirationProductDetailsPage() {
             <div className="inspiration-detail__main-inner">
               <div className="inspiration-detail__gallery-column">
                 <div className="inspiration-detail__gallery-toolbar">
-                  <a
-                    href="/inspiration-gallery"
+                  <button
+                    type="button"
                     className="inspiration-detail__gallery-back"
                     aria-label="Back to inspiration gallery"
+                    onClick={goBackToGallery}
                   >
                     <span aria-hidden="true">←</span>
                     Back to gallery
-                  </a>
-                  <button
-                    type="button"
-                    className={`inspiration-detail__like${liked ? " inspiration-detail__like--active" : ""}`}
-                    onClick={toggleLike}
-                    aria-label={liked ? "Remove from saved designs" : "Save design"}
-                  >
-                    {liked ? "♥" : "♡"}
                   </button>
                 </div>
 
@@ -150,6 +122,9 @@ export function InspirationProductDetailsPage() {
                           src={images[activeImageIndex]}
                           alt={displayItem.title}
                           className="inspiration-detail__hero-image"
+                          draggable="false"
+                          onContextMenu={preventMediaActions}
+                          onDragStart={preventMediaActions}
                         />
                         <div className="inspiration-detail__hero-watermark" aria-hidden="true">
                           <img src="/murad-furnihome-logo.png" alt="" />
@@ -200,7 +175,13 @@ export function InspirationProductDetailsPage() {
                         onClick={() => setActiveImageIndex(index)}
                         aria-label={`Show image ${index + 1}`}
                       >
-                        <img src={image} alt="" />
+                        <img
+                          src={image}
+                          alt=""
+                          draggable="false"
+                          onContextMenu={preventMediaActions}
+                          onDragStart={preventMediaActions}
+                        />
                         <span className="inspiration-detail__thumb-watermark" aria-hidden="true">
                           <img src="/murad-furnihome-logo.png" alt="" />
                         </span>

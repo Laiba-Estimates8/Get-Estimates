@@ -177,24 +177,28 @@ class _LoginSignupPageFourPhoneNumberState
       designWidth: _designWidth,
       designHeight: _designHeight,
       statusBarForegroundColor: Colors.white,
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkBackground : null,
-        image: const DecorationImage(
-          image: AssetImage('assets/images/ls_page_4_bg.png'),
-          fit: BoxFit.cover,
-        ),
-      ),
+      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
       builder: (context, data) {
-        final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-        final logoWidth = (data.width * 0.92).clamp(320.0, 700.0);
+        final useTabletPhotoFit = data.width >= 700;
+        final isTabletLandscape = useTabletPhotoFit && data.width > data.height;
+        final logoWidth = (data.width *
+                (useTabletPhotoFit
+                    ? (isTabletLandscape ? 0.36 : 0.54)
+                    : 0.92))
+            .clamp(260.0, 460.0);
         final logoLeft = (data.width - logoWidth) / 2;
-        final cardWidth = (data.width * 0.88).clamp(320.0, 560.0);
-        final cardLeft = (data.width - cardWidth) / 2;
-        final defaultCardTop = data.sy(327);
-        final adjustedCardTop = (defaultCardTop - (keyboardInset * 0.7)).clamp(
-          data.sy(120),
-          defaultCardTop,
+        final cardWidth = homeOwnerConstrainedContentWidth(
+          data,
+          phoneWidthFactor: 0.88,
+          tabletWidthFactor: 0.48,
+          minWidth: 320.0,
+          maxWidth: 470.0,
         );
+        final cardLeft = (data.width - cardWidth) / 2;
+        final defaultCardTop = useTabletPhotoFit
+            ? (isTabletLandscape ? data.height * 0.42 : data.height * 0.46)
+            : data.sy(327);
+        final adjustedCardTop = defaultCardTop;
 
         return PopScope(
           canPop: false,
@@ -203,6 +207,27 @@ class _LoginSignupPageFourPhoneNumberState
           },
           child: Stack(
             children: [
+              if (useTabletPhotoFit)
+                Positioned.fill(
+                  child: Image.asset(
+                    'assets/images/ls_page_4_bg.png',
+                    fit: BoxFit.cover,
+                    alignment: Alignment.center,
+                  ),
+                )
+              else
+                const Positioned.fill(
+                  child: ColoredBox(color: Color(0xFFF0F5F3)),
+                ),
+              Positioned.fill(
+                child: Image.asset(
+                  useTabletPhotoFit
+                      ? 'assets/images/ls_page_1_overlay.png'
+                      : 'assets/images/ls_page_4_bg.png',
+                  fit: BoxFit.cover,
+                  alignment: Alignment.center,
+                ),
+              ),
               Positioned(
                 top: 0,
                 left: 0,
@@ -213,14 +238,20 @@ class _LoginSignupPageFourPhoneNumberState
                 ),
               ),
               Positioned(
-                top: data.sy(64),
+                top: useTabletPhotoFit
+                    ? data.topOffset +
+                        (isTabletLandscape ? data.sy(8) : data.sy(18))
+                    : data.sy(64),
                 left: logoLeft,
                 child: SizedBox(
                   width: logoWidth,
-                  height: data.sy(263),
+                  height: useTabletPhotoFit
+                      ? (isTabletLandscape ? data.height * 0.34 : data.height * 0.30)
+                      : data.sy(263),
                   child: Image.asset(
                     'assets/images/young_logo_bg.png',
-                    fit: BoxFit.cover,
+                    fit: BoxFit.contain,
+                    alignment: Alignment.topCenter,
                   ),
                 ),
               ),

@@ -10,6 +10,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+import 'dart:math' as math;
 
 class HomeOwnerProjectsPage extends StatefulWidget {
   const HomeOwnerProjectsPage({super.key});
@@ -48,11 +49,28 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
-        final contentWidth = (data.width * 0.92).clamp(320.0, 860.0);
-        final horizontalInset = ((data.width - contentWidth) / 2).clamp(
-          16.0,
-          72.0,
+        final isTabletLayout = data.width >= 900;
+        final contentWidth = homeOwnerConstrainedContentWidth(
+          data,
+          phoneWidthFactor: 0.92,
+          tabletWidthFactor: 0.64,
+          minWidth: 320.0,
+          maxWidth: 540.0,
         );
+        final tabletGridWidth = homeOwnerConstrainedContentWidth(
+          data,
+          tabletWidthFactor: 0.86,
+          minWidth: 700.0,
+          maxWidth: 980.0,
+        );
+        final effectiveContentWidth = isTabletLayout
+            ? tabletGridWidth
+            : contentWidth;
+        final effectiveHorizontalInset =
+            ((data.width - effectiveContentWidth) / 2).clamp(16.0, 72.0);
+        final toggleWidth = isTabletLayout
+            ? math.min(effectiveContentWidth, 420.0)
+            : effectiveContentWidth;
         // [HomeOwnerFullBleedRouteBody] keeps the bottom inset the same mint as
         // the home tab (avoids a grey band under the shell [HomeOwnerBottomNav]).
         return HomeOwnerFullBleedRouteBody(
@@ -64,90 +82,93 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
               Positioned.fill(
                 child: Padding(
               padding: EdgeInsets.fromLTRB(
-                horizontalInset,
+                effectiveHorizontalInset,
                 data.sy(59),
-                horizontalInset,
+                effectiveHorizontalInset,
                     0,
               ),
               child: Column(
                 children: [
                   _buildTopBar(context, data),
                   SizedBox(height: data.sy(18)),
-                  Container(
-                    decoration: BoxDecoration(
-                      color: segmentedBackground,
-                      borderRadius: BorderRadius.circular(data.sr(14)),
-                    ),
-                    padding: EdgeInsets.all(data.sr(3)),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: Container(
-                            height: data.sy(42).clamp(38.0, 44.0),
-                            decoration: BoxDecoration(
-                              gradient: _showClosedProjects
-                                  ? null
-                                  : AppColors.primaryGrGradient,
-                                  borderRadius: BorderRadius.circular(
-                                    data.sr(12),
-                                  ),
-                            ),
-                            child: InkWell(
-                                  borderRadius: BorderRadius.circular(
-                                    data.sr(12),
-                                  ),
-                                  onTap: () => setState(
-                                    () => _showClosedProjects = false,
-                                  ),
-                              child: Center(
-                                child: Text(
-                                  'Open Projects',
-                                  style: TextStyle(
-                                    color: _showClosedProjects
-                                        ? segmentedIdleText
-                                        : Colors.white,
-                                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                                    fontWeight: FontWeight.w500,
+                  SizedBox(
+                    width: toggleWidth,
+                    child: Container(
+                      decoration: BoxDecoration(
+                        color: segmentedBackground,
+                        borderRadius: BorderRadius.circular(data.sr(14)),
+                      ),
+                      padding: EdgeInsets.all(data.sr(3)),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              height: data.sy(42).clamp(38.0, 44.0),
+                              decoration: BoxDecoration(
+                                gradient: _showClosedProjects
+                                    ? null
+                                    : AppColors.primaryGrGradient,
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(12),
+                                ),
+                              ),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(12),
+                                ),
+                                onTap: () => setState(
+                                  () => _showClosedProjects = false,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    'Open Projects',
+                                    style: TextStyle(
+                                      color: _showClosedProjects
+                                          ? segmentedIdleText
+                                          : Colors.white,
+                                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                        Expanded(
-                          child: Container(
-                            height: data.sy(42).clamp(38.0, 44.0),
-                            decoration: BoxDecoration(
-                              gradient: _showClosedProjects
-                                  ? AppColors.primaryGrGradient
-                                  : null,
-                                  borderRadius: BorderRadius.circular(
-                                    data.sr(12),
-                                  ),
-                            ),
-                            child: InkWell(
-                                  borderRadius: BorderRadius.circular(
-                                    data.sr(12),
-                                  ),
-                                  onTap: () => setState(
-                                    () => _showClosedProjects = true,
-                                  ),
-                              child: Center(
-                                child: Text(
-                                  'Close Projects',
-                                  style: TextStyle(
-                                    color: _showClosedProjects
-                                        ? Colors.white
-                                        : segmentedIdleText,
-                                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                                    fontWeight: FontWeight.w500,
+                          Expanded(
+                            child: Container(
+                              height: data.sy(42).clamp(38.0, 44.0),
+                              decoration: BoxDecoration(
+                                gradient: _showClosedProjects
+                                    ? AppColors.primaryGrGradient
+                                    : null,
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(12),
+                                ),
+                              ),
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(12),
+                                ),
+                                onTap: () => setState(
+                                  () => _showClosedProjects = true,
+                                ),
+                                child: Center(
+                                  child: Text(
+                                    'Close Projects',
+                                    style: TextStyle(
+                                      color: _showClosedProjects
+                                          ? Colors.white
+                                          : segmentedIdleText,
+                                      fontSize: data.sp(14).clamp(12.0, 14.0),
+                                      fontWeight: FontWeight.w500,
+                                    ),
                                   ),
                                 ),
                               ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                   SizedBox(height: data.sy(12)),
@@ -368,22 +389,47 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                                     ),
                                   );
                                 }
+                                final bottomPad =
+                                    data.homeOwnerShellNavOverlayHeight(
+                                      context,
+                                    ) +
+                                    data.sy(8);
+                                if (isTabletLayout) {
+                                  return GridView.builder(
+                                    clipBehavior: Clip.hardEdge,
+                                    physics: const ClampingScrollPhysics(),
+                                    padding: EdgeInsets.only(bottom: bottomPad),
+                                    gridDelegate:
+                                        SliverGridDelegateWithFixedCrossAxisCount(
+                                          crossAxisCount: 2,
+                                          crossAxisSpacing: data.sx(16),
+                                          mainAxisSpacing: data.sy(16),
+                                          mainAxisExtent: data.sy(336).clamp(
+                                            320.0,
+                                            370.0,
+                                          ),
+                                        ),
+                                    itemCount: visible.length,
+                                    itemBuilder: (context, index) {
+                                      return HomeOwnerBidProjectSummaryCard(
+                                        data: data,
+                                        doc: visible[index],
+                                        showClosedTab: _showClosedProjects,
+                                        budgetFormatter: _pkrFmt,
+                                      );
+                                    },
+                                  );
+                                }
                                 return ListView.separated(
                                   clipBehavior: Clip.hardEdge,
-                      physics: const ClampingScrollPhysics(),
-                                  padding: EdgeInsets.only(
-                                    bottom:
-                                        data.homeOwnerShellNavOverlayHeight(
-                                          context,
-                                        ) +
-                                        data.sy(8),
-                                  ),
+                                  physics: const ClampingScrollPhysics(),
+                                  padding: EdgeInsets.only(bottom: bottomPad),
                                   itemCount: visible.length,
                                   separatorBuilder: (_, _) =>
                                       SizedBox(height: data.sy(14)),
-                      itemBuilder: (context, index) {
+                                  itemBuilder: (context, index) {
                                     return HomeOwnerBidProjectSummaryCard(
-                          data: data,
+                                      data: data,
                                       doc: visible[index],
                                       showClosedTab: _showClosedProjects,
                                       budgetFormatter: _pkrFmt,
