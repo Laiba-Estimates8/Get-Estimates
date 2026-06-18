@@ -35,11 +35,13 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final backdrop = isDark ? AppColors.darkBackground : AppColors.background;
+    final backdrop = isDark ? const Color(0xFF050505) : AppColors.background;
     final segmentedBackground = isDark
-        ? AppColors.darkSurfaceElevated
+        ? const Color(0xFF2F2F2F)
         : const Color(0xFFE8E8E8);
-    final segmentedIdleText = isDark ? AppColors.darkText : const Color(0xFF0A0A0A);
+    final segmentedIdleText = isDark
+        ? AppColors.darkText
+        : const Color(0xFF0A0A0A);
     final mutedText = isDark ? AppColors.darkMutedText : const Color(0xFF8C95A3);
     return ResponsivePage(
       designWidth: _designWidth,
@@ -90,13 +92,18 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
               child: Column(
                 children: [
                   _buildTopBar(context, data),
-                  SizedBox(height: data.sy(18)),
+                  SizedBox(height: data.sy(20)),
                   SizedBox(
                     width: toggleWidth,
                     child: Container(
                       decoration: BoxDecoration(
                         color: segmentedBackground,
                         borderRadius: BorderRadius.circular(data.sr(14)),
+                        border: Border.all(
+                          color: isDark
+                              ? const Color(0xFF343434)
+                              : const Color(0xFFE5E7EB),
+                        ),
                       ),
                       padding: EdgeInsets.all(data.sr(3)),
                       child: Row(
@@ -171,7 +178,7 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                       ),
                     ),
                   ),
-                  SizedBox(height: data.sy(12)),
+                  SizedBox(height: data.sy(16)),
                   Expanded(
                         child: StreamBuilder<User?>(
                           stream: FirebaseAuth.instance.authStateChanges(),

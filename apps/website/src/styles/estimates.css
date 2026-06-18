@@ -4120,46 +4120,48 @@
 }
 .inspiration-page__filters {
   display: block;
-  margin-bottom: 14px;
+  margin-bottom: 12px;
 }
 .inspiration-page__chip-row {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   overflow-x: auto;
   overflow-y: hidden;
-  padding: 14px 16px;
+  padding: 10px 14px;
   margin: 0;
   scrollbar-width: none;
   scroll-padding-inline: 16px;
-  border-radius: 28px;
-  background:
-    linear-gradient(135deg, rgba(255,255,255,.96) 0%, rgba(244,248,245,.92) 100%);
-  border: 1px solid rgba(107, 130, 114, 0.12);
-  box-shadow:
-    0 10px 30px rgba(40, 52, 46, 0.06),
-    inset 0 1px 0 rgba(255,255,255,.7);
+  border-radius: 18px;
+  background: #ffffff;
+  border: 1px solid rgba(107, 130, 114, 0.08);
+  box-shadow: 0 6px 16px rgba(40, 52, 46, 0.04);
 }
 .inspiration-page__chip-row::-webkit-scrollbar {
   display: none;
 }
 .inspiration-page__chip {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   flex: 0 0 auto;
+  flex-shrink: 0;
+  width: max-content;
+  max-width: none;
   min-height: 42px;
-  padding: 0 18px;
+  padding: 0 20px;
   border-radius: 999px;
-  border: 1px solid rgba(92, 108, 98, 0.12);
-  background:
-    linear-gradient(180deg, rgba(255,255,255,.98) 0%, rgba(247,249,248,.94) 100%);
-  color: #44514b;
+  border: 1px solid rgba(45, 106, 79, 0.32);
+  background: #ffffff;
+  color: #2f473d;
   font-size: 13px;
   font-weight: 600;
+  line-height: 1.2;
   letter-spacing: -.01em;
   white-space: nowrap;
-  box-shadow:
-    0 6px 18px rgba(28, 35, 31, 0.05),
-    inset 0 1px 0 rgba(255,255,255,.7);
+  overflow: visible;
+  box-shadow: none;
   transition:
     transform var(--t-fast),
     box-shadow var(--t-fast),
@@ -4168,33 +4170,26 @@
     background var(--t-fast);
 }
 .inspiration-page__chip:hover {
-  transform: translateY(-1px);
-  border-color: rgba(78, 143, 112, 0.2);
-  box-shadow:
-    0 10px 22px rgba(28, 35, 31, 0.08),
-    inset 0 1px 0 rgba(255,255,255,.8);
+  color: #214d3a;
+  border-color: rgba(45, 106, 79, 0.46);
+  background: rgba(82, 183, 136, 0.06);
 }
 .inspiration-page__chip--tag {
   min-width: 0;
 }
 .inspiration-page__chip--active-light {
-  display: inline-flex;
-  align-items: center;
-  background: linear-gradient(135deg, #52b788 0%, #2d6a4f 100%);
-  color: #ffffff;
-  border: 1px solid rgba(45,106,79,.92);
-  box-shadow:
-    0 12px 24px rgba(45, 106, 79, 0.24),
-    inset 0 1px 0 rgba(255,255,255,.16);
+  background: #2d6a4f !important;
+  color: #ffffff !important;
+  border: 1px solid #2d6a4f !important;
+  box-shadow: 0 8px 18px rgba(45, 106, 79, 0.14);
 }
 .inspiration-page__chip--active-light::before {
   content: none;
 }
 .inspiration-page__chip--active-light:hover {
-  border-color: rgba(45,106,79,.92);
-  box-shadow:
-    0 14px 28px rgba(45, 106, 79, 0.28),
-    inset 0 1px 0 rgba(255,255,255,.16);
+  border-color: #2d6a4f;
+  background: #2d6a4f;
+  box-shadow: 0 10px 20px rgba(45, 106, 79, 0.2);
 }
 .inspiration-page__status {
   margin: 12px 0 8px;

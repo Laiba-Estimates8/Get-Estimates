@@ -25,6 +25,13 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
   bool _hasAcceptedTerms = true;
 
   String _routeForSelectedRole() {
+    if (SignUpFlow.instance.selectedRole == UserRole.fabricator &&
+        SignUpFlow.instance.isAwaitingFabricatorApproval) {
+      return AppRouter.fabricatorApprovalPending;
+    }
+    if (SignUpFlow.instance.selectedRole == UserRole.fabricator) {
+      return AppRouter.fabricatorVerification;
+    }
     return AppRouter.fabricatorInterface;
   }
 
@@ -357,18 +364,15 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                             ),
                             child: Material(
                               color: Colors.transparent,
-                              child: InkWell(
-                                borderRadius: BorderRadius.circular(
+                                child: InkWell(
+                                  borderRadius: BorderRadius.circular(
                                   data.sy(14),
                                 ),
                                 onTap: canLogin
-                                    ? () {
-                                        Navigator.of(
-                                          context,
-                                        ).pushReplacementNamed(
-                                          _routeForSelectedRole(),
-                                        );
-                                      }
+                                    ? () => Navigator.of(context)
+                                          .pushReplacementNamed(
+                                            _routeForSelectedRole(),
+                                          )
                                     : null,
                                 child: Center(
                                   child: Text(

@@ -7,6 +7,8 @@ import 'package:app/presentation/pages/auth/login_signup_page_five_otp_verificat
 import 'package:app/presentation/pages/auth/login_signup_page_six_sign_in.dart';
 import 'package:app/presentation/pages/auth/reset_password_page.dart';
 import 'package:app/presentation/pages/auth/change_password_page.dart';
+import 'package:app/presentation/pages/auth/fabricator_verification_page.dart';
+import 'package:app/presentation/pages/auth/fabricator_approval_pending_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_interface_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_lets_calculate_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_lets_calculate_doors_gate_page.dart';
@@ -38,9 +40,10 @@ import 'package:app/presentation/pages/roles/fabricator_live_chat_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_bid_chat_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_project_bids_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_submit_bid_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_messages_page.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
-import 'package:flutter/foundation.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 class AppRouter {
@@ -54,6 +57,8 @@ class AppRouter {
   static const loginSignupSixSignIn = '/login-signup-6-sign-in';
   static const resetPassword = '/reset-password';
   static const changePassword = '/change-password';
+  static const fabricatorVerification = '/fabricator-verification';
+  static const fabricatorApprovalPending = '/fabricator-approval-pending';
   static const fabricatorInterface = '/role/fabricator';
   static const fabricatorLetsCalculate = '/role/fabricator/page-2';
   static const fabricatorLetsCalculateDoorsGate =
@@ -93,10 +98,14 @@ class AppRouter {
       '/role/fabricator/page-2-window-estimate-summary';
   static const fabricatorEstimatePreview = '/role/fabricator/estimates/preview';
   static const fabricatorNotification = '/role/fabricator/notification';
+  static const fabricatorNotifications = '/role/fabricator/notifications';
+  static const fabricatorMessages = '/role/fabricator/messages';
   static const fabricatorEstimates = '/role/fabricator/estimates';
   static const fabricatorProjects = '/role/fabricator/projects';
   static const fabricatorProfile = '/role/fabricator/profile';
   static const String fabricatorProfilePopRouteKey = 'profilePopRoute';
+  static const String fabricatorProfileUserIdKey = 'profileUserId';
+  static const String fabricatorProfileReadOnlyKey = 'profileReadOnly';
   static const String fabricatorPopRouteKey = 'fabricatorPopRoute';
   static const fabricatorEditProfile = '/role/fabricator/profile/edit';
   static const fabricatorHelp = '/role/fabricator/help';
@@ -110,6 +119,11 @@ class AppRouter {
   static const fabricatorWindowsEstimate = '/role/fabricator/windows-estimate';
   static const fabricatorSafetyGrillsHub = '/role/fabricator/safety-grills';
   static const fabricatorWardrobePanelsHub = '/role/fabricator/wardrobe-panels';
+  static final _fabricatorRouteAliases = <String, String>{
+    fabricatorWardrobePanelsHub: fabricatorWardrobePanels,
+    fabricatorSafetyGrillsHub: fabricatorSafetyGrills,
+    fabricatorNotifications: fabricatorNotification,
+  };
 
   /// Push: new page fades in. Pop: same animation in reverse (fades out).
   static const _transitionDuration = Duration(milliseconds: 280);
@@ -119,6 +133,11 @@ class AppRouter {
     if (value is num) return value.round();
     if (value is String) return int.tryParse(value.trim()) ?? fallback;
     return fallback;
+  }
+
+  static String _resolveFabricatorRouteName(String? routeName) {
+    if (routeName == null) return '';
+    return _fabricatorRouteAliases[routeName] ?? routeName;
   }
 
   static PageRouteBuilder<T> _buildRoute<T>({
@@ -152,10 +171,13 @@ class AppRouter {
   }
 
   static Route<dynamic> onGenerateRoute(RouteSettings settings) {
-    switch (settings.name) {
+    final routeName = _resolveFabricatorRouteName(settings.name);
+
+    switch (routeName) {
       case splash:
+        final isSignedInForSplash = FirebaseAuth.instance.currentUser != null;
         return _buildRoute(
-          child: kDebugMode
+          child: isSignedInForSplash
               ? const FabricatorInterfacePage()
               : const SplashPage(),
           settings: settings,
@@ -198,6 +220,16 @@ class AppRouter {
       case changePassword:
         return _buildRoute(
           child: const ChangePasswordPage(),
+          settings: settings,
+        );
+      case fabricatorVerification:
+        return _buildRoute(
+          child: const FabricatorVerificationPage(),
+          settings: settings,
+        );
+      case fabricatorApprovalPending:
+        return _buildRoute(
+          child: const FabricatorApprovalPendingPage(),
           settings: settings,
         );
       case fabricatorInterface:
@@ -359,6 +391,11 @@ class AppRouter {
       case fabricatorNotification:
         return _buildRoute(
           child: const FabricatorNotificationPage(),
+          settings: settings,
+        );
+      case fabricatorMessages:
+        return _buildRoute(
+          child: const FabricatorMessagesPage(),
           settings: settings,
         );
       case fabricatorEstimates:

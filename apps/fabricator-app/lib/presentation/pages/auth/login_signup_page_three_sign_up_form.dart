@@ -411,6 +411,12 @@ class _LoginSignupPageThreeSignUpFormState
                                         SignUpFlow.instance.setFullName(
                                           _fullNameController.text,
                                         );
+                                        SignUpFlow.instance.setCity(
+                                          _selectedCity,
+                                        );
+                                        SignUpFlow.instance.setPassword(
+                                          _passwordController.text,
+                                        );
                                         Navigator.of(
                                           context,
                                         ).pushReplacementNamed(

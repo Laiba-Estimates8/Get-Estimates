@@ -2,7 +2,9 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
+import 'package:app/app/router/app_router.dart';
 import 'package:app/core/navigation/route_args.dart';
+import 'package:app/core/fabricator/fabricator_access.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -124,6 +126,9 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
   @override
   Widget build(BuildContext context) {
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final mutedText = AppColors.isDark(context)
+        ? AppColors.darkMutedText
+        : const Color(0xFF6A6A6A);
 
     return ResponsivePage(
       designWidth: _designWidth,
@@ -131,86 +136,100 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
       builder: (context, data) {
-        if (_bidProjectId.isEmpty || _vendorId.isEmpty) {
-          return Column(
-            children: [
-              _buildHeader(context, data, 'Chat'),
-              Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(data.sx(24)),
-                    child: Text(
-                      'This conversation is not available.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: const Color(0xFF8C95A3),
-                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+        if (uid.isEmpty) {
+          return _buildBidChatAccessGate(
+            context: context,
+            data: data,
+            title: 'Sign in to access this chat.',
+            message: 'Sign in to see your message thread.',
+            mutedText: mutedText,
           );
         }
 
-        return Column(
-          children: [
-            _buildHeader(context, data, _peerTitle),
-            Expanded(
-              child: ListView.builder(
-                controller: _scroll,
-                padding: EdgeInsets.fromLTRB(
-                  data.sx(20),
-                  data.sy(20),
-                  data.sx(20),
-                  data.sy(10),
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance.collection('fabricators').doc(uid).snapshots(),
+          builder: (context, userSnap) {
+            if (userSnap.hasData &&
+                !isAllowedFabricatorUser(userSnap.data?.data())) {
+              return _buildBidChatAccessGate(
+                context: context,
+                data: data,
+                title: 'This conversation is not available.',
+                message:
+                    'This chat is available for Fabricator accounts only.',
+                mutedText: mutedText,
+              );
+            }
+
+        if (_bidProjectId.isEmpty || _vendorId.isEmpty) {
+              return _buildBidChatAccessGate(
+                context: context,
+                data: data,
+                title: 'This conversation is not available.',
+                message: 'This conversation is not available.',
+                mutedText: mutedText,
+              );
+            }
+
+            return Column(
+              children: [
+                _buildHeader(context, data, _peerTitle),
+                Expanded(
+                  child: ListView.builder(
+                    controller: _scroll,
+                    padding: EdgeInsets.fromLTRB(
+                      data.sx(20),
+                      data.sy(20),
+                      data.sx(20),
+                      data.sy(10),
+                    ),
+                    itemCount: _messages.length,
+                    itemBuilder: (context, i) {
+                      final doc = _messages[i];
+                      final m = doc.data();
+                      final senderId = (m['senderId'] ?? '').toString();
+                      final rawText = (m['text'] ?? '').toString();
+                      final b64 = (m['imageBase64'] ?? '').toString();
+                      final isImage =
+                          (m['messageType'] ?? '').toString() == _msgTypeImage &&
+                              b64.isNotEmpty;
+                      Uint8List? imageBytes;
+                      if (isImage) {
+                        try {
+                          imageBytes = base64Decode(b64);
+                        } catch (_) {}
+                      }
+                      final hideCaption = isImage &&
+                          rawText.trim() == _photoPlaceholder;
+                      final textForBubble = hideCaption ? '' : rawText;
+                      final isMe = senderId == uid;
+                      return Padding(
+                        padding: EdgeInsets.only(bottom: data.sy(20)),
+                        child: isMe
+                            ? _rightBubble(
+                                data,
+                                text: textForBubble.trim().isEmpty
+                                    ? null
+                                    : textForBubble,
+                                imageBytes: imageBytes,
+                                time: _timeLabel(m['createdAt']),
+                              )
+                            : _leftBubble(
+                                data,
+                                message: textForBubble,
+                                imageBytes: imageBytes,
+                                showAvatar: true,
+                                showName: true,
+                                time: _timeLabel(m['createdAt']),
+                              ),
+                      );
+                    },
+                  ),
                 ),
-                itemCount: _messages.length,
-                itemBuilder: (context, i) {
-                  final doc = _messages[i];
-                  final m = doc.data();
-                  final senderId = (m['senderId'] ?? '').toString();
-                  final rawText = (m['text'] ?? '').toString();
-                  final b64 = (m['imageBase64'] ?? '').toString();
-                  final isImage =
-                      (m['messageType'] ?? '').toString() == _msgTypeImage &&
-                          b64.isNotEmpty;
-                  Uint8List? imageBytes;
-                  if (isImage) {
-                    try {
-                      imageBytes = base64Decode(b64);
-                    } catch (_) {}
-                  }
-                  final hideCaption = isImage &&
-                      rawText.trim() == _photoPlaceholder;
-                  final textForBubble = hideCaption ? '' : rawText;
-                  final isMe = senderId == uid;
-                  return Padding(
-                    padding: EdgeInsets.only(bottom: data.sy(20)),
-                    child: isMe
-                        ? _rightBubble(
-                            data,
-                            text: textForBubble.trim().isEmpty
-                                ? null
-                                : textForBubble,
-                            imageBytes: imageBytes,
-                            time: _timeLabel(m['createdAt']),
-                          )
-                        : _leftBubble(
-                            data,
-                            message: textForBubble,
-                            imageBytes: imageBytes,
-                            showAvatar: true,
-                            showName: true,
-                            time: _timeLabel(m['createdAt']),
-                          ),
-                  );
-                },
-              ),
-            ),
-            _buildComposer(data),
-          ],
+                _buildComposer(data),
+              ],
+            );
+          },
         );
       },
     );
@@ -221,69 +240,7 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
     ResponsivePageData data,
     String title,
   ) {
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        data.sx(20),
-        data.topOffset + data.sy(34),
-        data.sx(20),
-        data.sy(10),
-      ),
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Color(0x1F000000),
-            blurRadius: 12,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          InkWell(
-            onTap: () => Navigator.of(context).maybePop(),
-            borderRadius: BorderRadius.circular(data.sr(12)),
-            child: SizedBox(
-              width: data.sr(20),
-              height: data.sr(20),
-              child: Icon(
-                Icons.arrow_back_rounded,
-                size: data.sr(20),
-                color: const Color(0xFF323232),
-              ),
-            ),
-          ),
-          SizedBox(width: data.sx(12)),
-          Container(
-            width: data.sr(44),
-            height: data.sr(44),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              border: Border.all(color: const Color(0xFF4A5565)),
-            ),
-            child: Icon(
-              Icons.person_rounded,
-              color: AppColors.primaryGrStart,
-              size: data.sr(24),
-            ),
-          ),
-          SizedBox(width: data.sx(12)),
-          Expanded(
-            child: Text(
-              title,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: const Color(0xFF4A5565),
-                fontSize: data.sp(16).clamp(15.0, 16.0),
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
+    return _buildBidChatHeader(context, data, title);
   }
 
   Widget _leftBubble(
@@ -523,4 +480,119 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
       ),
     );
   }
+}
+
+Widget _buildBidChatAccessGate({
+  required BuildContext context,
+  required ResponsivePageData data,
+  required String title,
+  required String message,
+  required Color mutedText,
+  String? fallbackRoute,
+}) {
+  return Column(
+    children: [
+      _buildBidChatHeader(
+        context,
+        data,
+        title,
+        fallbackRoute: fallbackRoute,
+      ),
+      Expanded(
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.all(data.sx(24)),
+            child: Text(
+              message,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: mutedText,
+                fontSize: data.sp(14).clamp(12.0, 14.0),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+Widget _buildBidChatHeader(
+  BuildContext context,
+  ResponsivePageData data,
+  String title, {
+  String? fallbackRoute,
+}) {
+  return Container(
+    width: double.infinity,
+    padding: EdgeInsets.fromLTRB(
+      data.sx(20),
+      data.topOffset + data.sy(34),
+      data.sx(20),
+      data.sy(10),
+    ),
+    decoration: const BoxDecoration(
+      color: Colors.white,
+      boxShadow: [
+        BoxShadow(
+          color: Color(0x1F000000),
+          blurRadius: 12,
+          offset: Offset(0, 4),
+        ),
+      ],
+    ),
+    child: Row(
+      children: [
+        InkWell(
+          onTap: () {
+            final nav = Navigator.of(context);
+            if (nav.canPop()) {
+              nav.pop();
+              return;
+            }
+            nav.pushReplacementNamed(
+              fallbackRoute ?? AppRouter.fabricatorMessages,
+            );
+          },
+          borderRadius: BorderRadius.circular(data.sr(12)),
+          child: SizedBox(
+            width: data.sr(20),
+            height: data.sr(20),
+            child: Icon(
+              Icons.arrow_back_rounded,
+              size: data.sr(20),
+              color: const Color(0xFF323232),
+            ),
+          ),
+        ),
+        SizedBox(width: data.sx(12)),
+        Container(
+          width: data.sr(44),
+          height: data.sr(44),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(color: const Color(0xFF4A5565)),
+          ),
+          child: Icon(
+            Icons.person_rounded,
+            color: AppColors.primaryGrStart,
+            size: data.sr(24),
+          ),
+        ),
+        SizedBox(width: data.sx(12)),
+        Expanded(
+          child: Text(
+            title,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: const Color(0xFF4A5565),
+              fontSize: data.sp(16).clamp(15.0, 16.0),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+        ),
+      ],
+    ),
+  );
 }

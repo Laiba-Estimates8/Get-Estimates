@@ -18,7 +18,7 @@ class _LoginSignupPageFiveOtpVerificationState
     extends State<LoginSignupPageFiveOtpVerification> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
-  static const _otpLength = 5;
+  static const _otpLength = 6;
   static const _initialResendSeconds = 30;
 
   late final List<TextEditingController> _otpControllers = List.generate(

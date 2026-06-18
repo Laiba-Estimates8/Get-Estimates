@@ -49,6 +49,7 @@ import 'package:app/presentation/pages/roles/home_owner_checkout_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_checkout_payment_proof_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_project_bids_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_bid_vendor_chat_page.dart';
+import 'package:app/presentation/pages/roles/home_owner_fabricator_profile_page.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/navigation/route_args.dart';
@@ -135,6 +136,8 @@ class AppRouter {
   static const homeOwnerProjectBids = '/role/home-owner/projects/bids';
   static const homeOwnerBidVendorChat =
       '/role/home-owner/projects/bids/vendor-chat';
+  static const homeOwnerFabricatorProfile =
+      '/role/home-owner/projects/bids/fabricator-profile';
   static const homeOwnerCheckout = '/role/home-owner/checkout';
   static const homeOwnerCheckoutPaymentProof =
       '/role/home-owner/checkout/payment-proof';
@@ -572,6 +575,11 @@ class AppRouter {
       case homeOwnerBidVendorChat:
         return _buildRoute(
           child: const HomeOwnerBidVendorChatPage(),
+          settings: settings,
+        );
+      case homeOwnerFabricatorProfile:
+        return _buildRoute(
+          child: const HomeOwnerFabricatorProfilePage(),
           settings: settings,
         );
       case homeOwnerCheckout:

@@ -267,14 +267,17 @@ class _LoginSignupPageFourPhoneNumberState
                         ),
                         child: Material(
                           color: Colors.transparent,
-                          child: InkWell(
-                            borderRadius: BorderRadius.circular(data.sr(6)),
-                            onTap: () {
-                              FocusScope.of(context).unfocus();
-                              Navigator.of(context).pushReplacementNamed(
-                                AppRouter.loginSignupFiveOtpVerification,
-                              );
-                            },
+                            child: InkWell(
+                              borderRadius: BorderRadius.circular(data.sr(6)),
+                              onTap: () {
+                                FocusScope.of(context).unfocus();
+                                SignUpFlow.instance.setPhoneNumber(
+                                  '+92 ${_phoneController.text.trim()}',
+                                );
+                                Navigator.of(context).pushReplacementNamed(
+                                  AppRouter.loginSignupFiveOtpVerification,
+                                );
+                              },
                             child: Center(
                               child: Text(
                                 'Get OTP',

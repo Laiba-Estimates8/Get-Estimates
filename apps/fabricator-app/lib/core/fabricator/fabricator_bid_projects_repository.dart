@@ -210,10 +210,16 @@ class FabricatorBidProjectsRepository {
   String _statusLabel(
     Map<String, dynamic> project,
     String myResponseDocId,
+    Map<String, dynamic> response,
   ) {
     final accepted = (project['acceptedResponseId'] ?? '').toString().trim();
+    final homeownerDecision =
+        (response['homeownerDecision'] ?? '').toString().trim().toLowerCase();
     if (accepted.isNotEmpty && accepted == myResponseDocId) {
       return 'Accepted';
+    }
+    if (homeownerDecision == 'rejected') {
+      return 'Rejected';
     }
     if (accepted.isNotEmpty && accepted != myResponseDocId) {
       return 'Rejected';
@@ -237,7 +243,7 @@ class FabricatorBidProjectsRepository {
       (project['estimatePayload'] as Map?)?.cast<String, dynamic>() ?? const {},
     );
 
-    final status = _statusLabel(project, responseDoc.id);
+    final status = _statusLabel(project, responseDoc.id, resp);
     final estimatesText =
         quote > 0 ? 'Your quote: ${_formatPkr(quote)}' : 'Bid submitted';
 

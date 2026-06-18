@@ -197,7 +197,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
     String vendorName = '';
     try {
       final snap = await FirebaseFirestore.instance
-          .collection('users')
+          .collection('fabricators')
           .doc(uid)
           .get();
       final data = snap.data() ?? const <String, dynamic>{};

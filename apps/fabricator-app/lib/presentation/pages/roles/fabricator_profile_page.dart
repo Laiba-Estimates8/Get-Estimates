@@ -60,7 +60,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
 
     final scheduledFor = DateTime.now().add(const Duration(days: 7));
     try {
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+      await FirebaseFirestore.instance.collection('fabricators').doc(user.uid).set({
         'accountDeletionRequestedAt': FieldValue.serverTimestamp(),
         'accountDeletionScheduledFor': Timestamp.fromDate(scheduledFor),
         'accountStatus': 'pending_deletion',
@@ -103,6 +103,13 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
 
   @override
   Widget build(BuildContext context) {
+    final routeArgs = ModalRoute.of(context)?.settings.arguments;
+    final argsMap = routeArgs is Map ? routeArgs : const <String, dynamic>{};
+    final profileUserId =
+        argsMap[AppRouter.fabricatorProfileUserIdKey]?.toString().trim() ?? '';
+    final isReadOnlyProfile =
+        argsMap[AppRouter.fabricatorProfileReadOnlyKey] == true ||
+        profileUserId.isNotEmpty;
     final canPop = Navigator.of(context).canPop();
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -161,15 +168,22 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                 ),
                 child: Column(
                   children: [
-                    _buildTopBar(context, data),
+                    _buildTopBar(context, data, isReadOnlyProfile),
                     SizedBox(height: data.sy(36)),
-                    _buildProfileCard(context, data),
-                    SizedBox(height: data.sy(24)),
-                    _buildThemeCard(context, data),
-                    SizedBox(height: data.sy(24)),
-                    _buildHelpCard(context, data, dividerColor),
-                    SizedBox(height: data.sy(24)),
-                    _buildAccountCard(context, data, textColor),
+                    _buildProfileCard(
+                      context,
+                      data,
+                      profileUserId: profileUserId,
+                      isReadOnlyProfile: isReadOnlyProfile,
+                    ),
+                    if (!isReadOnlyProfile) ...[
+                      SizedBox(height: data.sy(24)),
+                      _buildThemeCard(context, data),
+                      SizedBox(height: data.sy(24)),
+                      _buildHelpCard(context, data, dividerColor),
+                      SizedBox(height: data.sy(24)),
+                      _buildAccountCard(context, data, textColor),
+                    ],
                     SizedBox(height: data.sy(60)),
                     Text(
                       AppFooterVersionLabel.line(now),
@@ -196,10 +210,12 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                 left: 0,
                 right: 0,
                 bottom: 0,
-                child: FabricatorBottomNav(
-                  data: data,
-                  activeTab: FabricatorNavTab.profile,
-                ),
+                child: isReadOnlyProfile
+                    ? const SizedBox.shrink()
+                    : FabricatorBottomNav(
+                        data: data,
+                        activeTab: FabricatorNavTab.profile,
+                      ),
               ),
             ],
           );
@@ -208,32 +224,46 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     );
   }
 
-  Widget _buildTopBar(BuildContext context, ResponsivePageData data) {
+  Widget _buildTopBar(
+    BuildContext context,
+    ResponsivePageData data,
+    bool isReadOnlyProfile,
+  ) {
     return FabricatorBackTitleHeaderRow(
       data: data,
-      title: 'Profile Settings',
+      title: isReadOnlyProfile ? 'Fabricator Profile' : 'Profile Settings',
       foregroundColor: Colors.white,
       onBack: () => _onProfileBackPressed(context),
     );
   }
 
-  Widget _buildProfileCard(BuildContext context, ResponsivePageData data) {
+  Widget _buildProfileCard(
+    BuildContext context,
+    ResponsivePageData data, {
+    required String profileUserId,
+    required bool isReadOnlyProfile,
+  }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cardColor = isDark
         ? AppColors.darkSurface.withValues(alpha: 0.92)
         : const Color.fromRGBO(255, 255, 255, 0.85);
     final textColor = isDark ? AppColors.darkText : Colors.black;
+    final targetUserId = profileUserId.isNotEmpty
+        ? profileUserId
+        : FirebaseAuth.instance.currentUser?.uid ?? '';
     return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseAuth.instance.currentUser != null
+      stream: targetUserId.isNotEmpty
           ? FirebaseFirestore.instance
-                .collection('users')
-                .doc(FirebaseAuth.instance.currentUser!.uid)
+                .collection('fabricators')
+                .doc(targetUserId)
                 .snapshots()
           : null,
       builder: (context, snapshot) {
         var name = 'User';
         var phoneNumber = '+00 000 0000000';
+        var email = FirebaseAuth.instance.currentUser?.email ?? '';
+        var about = '';
 
         if (snapshot.hasData && snapshot.data!.exists) {
           final userData = snapshot.data!.data() as Map<String, dynamic>?;
@@ -248,6 +278,15 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                 userData['phone'] ??
                 FirebaseAuth.instance.currentUser?.phoneNumber ??
                 '+00 000 0000000';
+            email = (userData['email'] ?? userData['contactEmail'] ?? '')
+                .toString()
+                .trim();
+            about = (userData['about'] ??
+                    userData['bio'] ??
+                    userData['description'] ??
+                    '')
+                .toString()
+                .trim();
           }
         }
         if (name.isEmpty) {
@@ -259,6 +298,13 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
         if (phoneNumber == '+00 000 0000000' &&
             FirebaseAuth.instance.currentUser?.phoneNumber != null) {
           phoneNumber = FirebaseAuth.instance.currentUser!.phoneNumber!;
+        }
+        if (email.isEmpty) {
+          email = '${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '.').replaceAll(RegExp(r'^\.+|\.+$'), '')}@example.com';
+        }
+        if (about.isEmpty) {
+          about =
+              'Professional fabricator available for residential and commercial projects.';
         }
 
         var initials = '';
@@ -342,20 +388,21 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                       ],
                     ),
                   ),
-                  InkWell(
-                    onTap: () => Navigator.of(
-                      context,
-                    ).pushNamed(AppRouter.fabricatorEditProfile),
-                    borderRadius: BorderRadius.circular(data.sr(8)),
-                    child: Padding(
-                      padding: EdgeInsets.all(data.sr(2)),
-                      child: Icon(
-                        Icons.edit_outlined,
-                        color: textColor,
-                        size: data.sr(18),
+                  if (!isReadOnlyProfile)
+                    InkWell(
+                      onTap: () => Navigator.of(
+                        context,
+                      ).pushNamed(AppRouter.fabricatorEditProfile),
+                      borderRadius: BorderRadius.circular(data.sr(8)),
+                      child: Padding(
+                        padding: EdgeInsets.all(data.sr(2)),
+                        child: Icon(
+                          Icons.edit_outlined,
+                          color: textColor,
+                          size: data.sr(18),
+                        ),
                       ),
                     ),
-                  ),
                 ],
               ),
               SizedBox(height: data.sy(16)),
@@ -377,6 +424,51 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                   ),
                 ],
               ),
+              if (isReadOnlyProfile) ...[
+                SizedBox(height: data.sy(12)),
+                Row(
+                  children: [
+                    Icon(
+                      Icons.email_outlined,
+                      color: textColor,
+                      size: data.sr(16),
+                    ),
+                    SizedBox(width: data.sx(12)),
+                    Expanded(
+                      child: Text(
+                        email,
+                        style: TextStyle(
+                          color: textColor,
+                          fontSize: data.sp(14).clamp(12.0, 14.0),
+                          fontWeight: FontWeight.w400,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                SizedBox(height: data.sy(18)),
+                Align(
+                  alignment: Alignment.centerLeft,
+                  child: Text(
+                    'About',
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: data.sp(16).clamp(14.0, 16.0),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+                SizedBox(height: data.sy(8)),
+                Text(
+                  about,
+                  style: TextStyle(
+                    color: textColor,
+                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                    fontWeight: FontWeight.w400,
+                    height: 1.45,
+                  ),
+                ),
+              ],
             ],
           ),
         );
@@ -462,7 +554,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             ),
           ),
           Divider(color: dividerColor, height: data.sy(14)),
-          _rowItem(
+      _rowItem(
             context: context,
             data: data,
             icon: Icons.chat_bubble_outline,
@@ -471,6 +563,36 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             trailing: Icons.chevron_right,
             onTap: () => Navigator.of(context).pushNamed(
               AppRouter.fabricatorLiveChat,
+              arguments: {
+                AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
+              },
+            ),
+          ),
+          Divider(color: dividerColor, height: data.sy(14)),
+          _rowItem(
+            context: context,
+            data: data,
+            icon: Icons.mail_outline_rounded,
+            title: 'Messages',
+            subtitle: 'View support conversations',
+            trailing: Icons.chevron_right,
+            onTap: () => Navigator.of(context).pushNamed(
+              AppRouter.fabricatorMessages,
+              arguments: {
+                AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
+              },
+            ),
+          ),
+          Divider(color: dividerColor, height: data.sy(14)),
+          _rowItem(
+            context: context,
+            data: data,
+            icon: Icons.notifications_none_rounded,
+            title: 'Notifications',
+            subtitle: 'View all recent updates',
+            trailing: Icons.chevron_right,
+            onTap: () => Navigator.of(context).pushNamed(
+              AppRouter.fabricatorNotifications,
               arguments: {
                 AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
               },

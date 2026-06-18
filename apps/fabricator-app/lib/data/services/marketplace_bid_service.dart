@@ -23,7 +23,7 @@ class MarketplaceBidService {
     String homeownerPhone = '';
     if (uid.isNotEmpty) {
       try {
-        final snap = await _db.collection('users').doc(uid).get();
+        final snap = await _db.collection('fabricators').doc(uid).get();
         final data = snap.data() ?? const <String, dynamic>{};
         homeownerName = (data['fullName'] ?? data['name'] ?? '').toString();
         homeownerPhone = (data['phoneNumber'] ?? data['phone'] ?? '')

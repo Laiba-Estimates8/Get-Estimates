@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/fabricator/fabricator_access.dart';
 import 'package:app/core/fabricator/fabricator_support_thread.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
@@ -161,61 +162,67 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         if (uid.isEmpty) {
-          return Column(
-            children: [
-              _buildHeader(context, data, _chatTitle, headerIcon),
-              Expanded(
-                child: Center(
-                  child: Padding(
-                    padding: EdgeInsets.all(data.sx(24)),
-                    child: Text(
-                      'Sign in to contact support.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        color: mutedText,
-                        fontSize: data.sp(14).clamp(12.0, 14.0),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
+          return _buildLiveChatAccessGate(
+            context: context,
+            data: data,
+            headerTitle: 'Support',
+            title: 'Sign in to contact support.',
+            messageColor: mutedText,
+            headerIcon: Icons.support_agent_rounded,
+            popRoute: _popRoute,
           );
         }
 
-        return Column(
-          children: [
-            _buildHeader(context, data, _chatTitle, headerIcon),
-            Expanded(
-              child: ListView.builder(
-                padding: EdgeInsets.fromLTRB(
-                  data.sx(20),
-                  data.sy(16),
-                  data.sx(20),
-                  data.sy(12),
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance.collection('fabricators').doc(uid).snapshots(),
+          builder: (context, userSnap) {
+            if (userSnap.hasData && !isAllowedFabricatorUser(userSnap.data?.data())) {
+              return _buildLiveChatAccessGate(
+                context: context,
+                data: data,
+                headerTitle: 'Support',
+                title: 'This support chat is available for Fabricator accounts only.',
+                messageColor: mutedText,
+                headerIcon: Icons.support_agent_rounded,
+                popRoute: _popRoute,
+              );
+            }
+
+            return Column(
+              children: [
+                _buildHeader(context, data, _chatTitle, headerIcon),
+                Expanded(
+                  child: ListView.builder(
+                    padding: EdgeInsets.fromLTRB(
+                      data.sx(20),
+                      data.sy(16),
+                      data.sx(20),
+                      data.sy(12),
+                    ),
+                    itemCount: _messages.length,
+                    itemBuilder: (context, index) {
+                      final doc = _messages[index];
+                      final message = doc.data();
+                      final senderId = (message['senderId'] ?? '').toString();
+                      final text = (message['text'] ?? '').toString();
+                      final isMe = senderId == uid;
+                      return Padding(
+                        padding: EdgeInsets.only(bottom: data.sy(16)),
+                        child: isMe
+                            ? _rightBubble(data, text, _timeLabel(message['createdAt']))
+                            : _leftSupportBubble(
+                                data,
+                                message: text,
+                                time: _timeLabel(message['createdAt']),
+                              ),
+                      );
+                    },
+                  ),
                 ),
-                itemCount: _messages.length,
-                itemBuilder: (context, index) {
-                  final doc = _messages[index];
-                  final message = doc.data();
-                  final senderId = (message['senderId'] ?? '').toString();
-                  final text = (message['text'] ?? '').toString();
-                  final isMe = senderId == uid;
-                  return Padding(
-                    padding: EdgeInsets.only(bottom: data.sy(16)),
-                    child: isMe
-                        ? _rightBubble(data, text, _timeLabel(message['createdAt']))
-                        : _leftSupportBubble(
-                            data,
-                            message: text,
-                            time: _timeLabel(message['createdAt']),
-                          ),
-                  );
-                },
-              ),
-            ),
-            _buildComposer(data),
-          ],
+                _buildComposer(data),
+              ],
+            );
+          },
         );
       },
     );
@@ -227,74 +234,12 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
     String title,
     IconData headerIcon,
   ) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    return Container(
-      width: double.infinity,
-      padding: EdgeInsets.fromLTRB(
-        data.sx(20),
-        data.sy(59) + 3,
-        data.sx(20),
-        data.sy(10),
-      ),
-      decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x1F000000),
-            blurRadius: 12,
-            offset: Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          InkWell(
-            onTap: () {
-              final nav = Navigator.of(context);
-              if (nav.canPop()) {
-                nav.pop();
-                return;
-              }
-              nav.pushReplacementNamed(_popRoute ?? AppRouter.fabricatorProfile);
-            },
-            borderRadius: BorderRadius.circular(data.sr(12)),
-            child: Container(
-              width: data.sr(36).clamp(34.0, 38.0),
-              height: data.sr(36).clamp(34.0, 38.0),
-              alignment: Alignment.center,
-              child: Icon(
-                Icons.arrow_back_ios_new_rounded,
-                color: isDark ? AppColors.darkText : const Color(0xFF323232),
-                size: data.sr(16),
-              ),
-            ),
-          ),
-          Container(
-            width: data.sr(40).clamp(36.0, 42.0),
-            height: data.sr(40).clamp(36.0, 42.0),
-            decoration: BoxDecoration(
-              border: Border.all(
-                color: isDark ? AppColors.darkBorder : const Color(0xFF4A5565),
-              ),
-              shape: BoxShape.circle,
-            ),
-            child: Icon(
-              headerIcon,
-              color: AppColors.primaryGrStart,
-              size: data.sr(20).clamp(18.0, 20.0),
-            ),
-          ),
-          SizedBox(width: data.sx(12)),
-          Text(
-            title,
-            style: TextStyle(
-              color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
-              fontSize: data.sp(24).clamp(18.0, 24.0),
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-        ],
-      ),
+    return _buildLiveChatHeader(
+      context: context,
+      data: data,
+      title: title,
+      headerIcon: headerIcon,
+      popRoute: _popRoute,
     );
   }
 
@@ -501,4 +446,119 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
       ),
     );
   }
+}
+
+Widget _buildLiveChatAccessGate({
+  required BuildContext context,
+  required ResponsivePageData data,
+  required String headerTitle,
+  required String title,
+  required Color messageColor,
+  required IconData headerIcon,
+  String? popRoute,
+}) {
+  return Column(
+    children: [
+      _buildLiveChatHeader(
+        context: context,
+        data: data,
+        title: headerTitle,
+        headerIcon: headerIcon,
+        popRoute: popRoute,
+      ),
+      Expanded(
+        child: Center(
+          child: Padding(
+            padding: EdgeInsets.all(data.sx(24)),
+            child: Text(
+              title,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: messageColor,
+                fontSize: data.sp(14).clamp(12.0, 14.0),
+              ),
+            ),
+          ),
+        ),
+      ),
+    ],
+  );
+}
+
+Widget _buildLiveChatHeader({
+  required BuildContext context,
+  required ResponsivePageData data,
+  required String title,
+  required IconData headerIcon,
+  String? popRoute,
+}) {
+  final isDark = Theme.of(context).brightness == Brightness.dark;
+  return Container(
+    width: double.infinity,
+    padding: EdgeInsets.fromLTRB(
+      data.sx(20),
+      data.sy(59) + 3,
+      data.sx(20),
+      data.sy(10),
+    ),
+    decoration: BoxDecoration(
+      color: isDark ? AppColors.darkSurface : Colors.white,
+      boxShadow: const [
+        BoxShadow(
+          color: Color(0x1F000000),
+          blurRadius: 12,
+          offset: Offset(0, 4),
+        ),
+      ],
+    ),
+    child: Row(
+      children: [
+        InkWell(
+          onTap: () {
+            final nav = Navigator.of(context);
+            if (nav.canPop()) {
+              nav.pop();
+              return;
+            }
+            nav.pushReplacementNamed(popRoute ?? AppRouter.fabricatorProfile);
+          },
+          borderRadius: BorderRadius.circular(data.sr(12)),
+          child: Container(
+            width: data.sr(36).clamp(34.0, 38.0),
+            height: data.sr(36).clamp(34.0, 38.0),
+            alignment: Alignment.center,
+            child: Icon(
+              Icons.arrow_back_ios_new_rounded,
+              color: isDark ? AppColors.darkText : const Color(0xFF323232),
+              size: data.sr(16),
+            ),
+          ),
+        ),
+        Container(
+          width: data.sr(40).clamp(36.0, 42.0),
+          height: data.sr(40).clamp(36.0, 42.0),
+          decoration: BoxDecoration(
+            border: Border.all(
+              color: isDark ? AppColors.darkBorder : const Color(0xFF4A5565),
+            ),
+            shape: BoxShape.circle,
+          ),
+          child: Icon(
+            headerIcon,
+            color: AppColors.primaryGrStart,
+            size: data.sr(20).clamp(18.0, 20.0),
+          ),
+        ),
+        SizedBox(width: data.sx(12)),
+        Text(
+          title,
+          style: TextStyle(
+            color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
+            fontSize: data.sp(24).clamp(18.0, 24.0),
+            fontWeight: FontWeight.w600,
+          ),
+        ),
+      ],
+    ),
+  );
 }

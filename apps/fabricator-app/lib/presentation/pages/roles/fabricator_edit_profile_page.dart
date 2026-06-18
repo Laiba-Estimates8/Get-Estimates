@@ -97,7 +97,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
 
     try {
       final cached = await FirebaseFirestore.instance
-          .collection('users')
+          .collection('fabricators')
           .doc(user.uid)
           .get(const GetOptions(source: Source.cache));
       if (cached.exists) {
@@ -113,7 +113,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
 
     try {
       final doc = await FirebaseFirestore.instance
-          .collection('users')
+          .collection('fabricators')
           .doc(refreshed.uid)
           .get(const GetOptions(source: Source.server));
       _applyProfileFields(
@@ -218,7 +218,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
         } catch (_) {}
       }
 
-      await FirebaseFirestore.instance.collection('users').doc(activeUser.uid).set(
+      await FirebaseFirestore.instance.collection('fabricators').doc(activeUser.uid).set(
         {
           'fullName': name,
           'name': name,
@@ -395,6 +395,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
                                     label: 'Phone number',
                                     icon: Icons.phone_android_outlined,
                                     controller: _phoneController,
+                                    readOnly: true,
                                   ),
                                   if (_hasPasswordProvider) ...[
                                     SizedBox(height: data.sy(25)),
@@ -599,6 +600,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
     required IconData icon,
     required TextEditingController controller,
     bool obscureText = false,
+    bool readOnly = false,
     String? hintText,
     Widget? suffix,
   }) {
@@ -618,6 +620,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
         TextField(
           controller: controller,
           obscureText: obscureText,
+          readOnly: readOnly,
           textAlignVertical: TextAlignVertical.center,
           style: TextStyle(
             color: isDark ? AppColors.darkText : Colors.black,

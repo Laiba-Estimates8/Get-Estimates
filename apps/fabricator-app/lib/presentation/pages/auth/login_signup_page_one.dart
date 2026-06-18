@@ -169,7 +169,8 @@ class LoginSignupPageOne extends StatelessWidget {
                                       Navigator.of(
                                         context,
                                       ).pushReplacementNamed(
-                                        AppRouter.loginSignupThreeSignUpForm,
+                                        AppRouter
+                                            .loginSignupThreeSignUpForm,
                                       );
                                     },
                                     borderRadius: BorderRadius.circular(

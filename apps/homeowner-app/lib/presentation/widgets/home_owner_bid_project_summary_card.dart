@@ -659,9 +659,11 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final darkCardInset = const Color(0xFF2F2F2F);
+    final darkCard = const Color(0xFF3A3A3A);
     final d = doc.data() ?? {};
-    final title = (d['projectTitle'] ?? 'Project').toString();
+    final rawTitle = (d['projectTitle'] ?? '').toString().trim();
     final detail = _detailLineFromBidProject(d);
+    final title = rawTitle.isNotEmpty ? rawTitle : detail;
     final isOpen = isHomeOwnerBidProjectListingOpen(d);
     final statusLabel = showClosedTab ? 'Closed' : (isOpen ? 'Open' : 'Closed');
     final created = d['createdAt'] as Timestamp?;
@@ -673,11 +675,18 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
       clipBehavior: Clip.antiAlias,
       padding: EdgeInsets.all(data.sr(12)),
       decoration: BoxDecoration(
-        color: isDark ? AppColors.darkSurface : Colors.white,
+        color: isDark ? darkCard : Colors.white,
         borderRadius: BorderRadius.circular(data.sr(14)),
         border: Border.all(
-          color: isDark ? AppColors.darkBorder : const Color(0xFFE5E7EB),
+          color: isDark ? const Color(0xFF454545) : const Color(0xFFE5E7EB),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: isDark ? 0.22 : 0.06),
+            blurRadius: 14,
+            offset: const Offset(0, 6),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -707,7 +716,7 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                   title,
                   style: TextStyle(
                     color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
-                    fontSize: data.sp(14).clamp(12.0, 14.0),
+                    fontSize: data.sp(16).clamp(14.0, 16.0),
                     fontWeight: FontWeight.w600,
                   ),
                 ),
@@ -747,7 +756,9 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                   child: Text(
                     detail,
                     style: TextStyle(
-                      color: isDark ? AppColors.darkText : const Color(0xFF1F1F39),
+                      color: isDark
+                          ? AppColors.darkText
+                          : const Color(0xFF1F1F39),
                       fontSize: data.sp(12).clamp(10.0, 12.0),
                       fontWeight: FontWeight.w400,
                     ),
@@ -765,7 +776,7 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
             ),
             decoration: BoxDecoration(
               color: isDark
-                  ? darkCardInset
+                  ? const Color(0xFF2E2E2E)
                   : const Color(0xFFF4F5F7),
               borderRadius: BorderRadius.circular(data.sr(10)),
             ),
@@ -870,8 +881,8 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
                                 : 'View Bid',
                             style: TextStyle(
                               color: Colors.white,
-                              fontSize: data.sp(26).clamp(14.0, 16.0),
-                              fontWeight: FontWeight.w500,
+                              fontSize: data.sp(15).clamp(14.0, 15.0),
+                              fontWeight: FontWeight.w600,
                             ),
                           ),
                         ],
@@ -887,3 +898,4 @@ class HomeOwnerBidProjectSummaryCard extends StatelessWidget {
     );
   }
 }
+
