@@ -69,6 +69,13 @@ bool _messageImpliesBlockingFunction(String m) {
       x.contains('cloud function returned an error');
 }
 
+bool _messageImpliesMissingRecaptchaActivity(String m) {
+  final x = m.toLowerCase();
+  return x.contains('firebaseauthmissingactivityforrecaptchaexception') ||
+      x.contains('missingactivityforrecaptcha') ||
+      (x.contains('recaptcha') && x.contains('missing activity'));
+}
+
 /// After entering the OTP: keep tight codes mapped; funnel the rest through [friendlyPhoneAuthMessage].
 String friendlyPhoneOtpSubmitMessage(FirebaseAuthException e) {
   switch (e.code) {
@@ -119,6 +126,13 @@ String friendlyPhoneAuthMessage(String code, String? message) {
         'Play App Signing SHA-1 and SHA-256 in Firebase (not only the upload key), '
         'link Play Integrity in Play Console, and keep App Check on Monitoring until OTP works. '
         'Then wait a few minutes and try again.';
+  }
+
+  if (_messageImpliesMissingRecaptchaActivity(message ?? '')) {
+    return 'Phone verification could not open the Android reCAPTCHA verification flow. '
+        'This usually means the app launch activity or reCAPTCHA return intent was not available at runtime. '
+        'Reopen the app and try again. If the issue continues, verify that the Android app uses a live activity '
+        'for phone auth and that reCAPTCHA fallback is configured correctly in Firebase.';
   }
 
   if (_messageImpliesBlockingFunction(message ?? '')) {
