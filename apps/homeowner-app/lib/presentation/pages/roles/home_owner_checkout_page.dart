@@ -302,6 +302,7 @@ class _HomeOwnerCheckoutPageState extends State<HomeOwnerCheckoutPage> {
       designWidth: _designWidth,
       designHeight: _designHeight,
       backgroundColor: HomeOwnerMintSheetColors.mintBackground,
+      resizeToAvoidBottomInset: true,
       builder: (context, data) {
         return ListenableBuilder(
           listenable: SavedPaymentCardStore.instance.savedCardListenable,
@@ -1629,6 +1630,9 @@ class _CheckoutTextField extends StatelessWidget {
           padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
           child: TextField(
             controller: controller,
+            scrollPadding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+            ),
             keyboardType: keyboardType,
             inputFormatters: inputFormatters,
             obscureText: obscureText,

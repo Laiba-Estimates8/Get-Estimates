@@ -3787,7 +3787,8 @@ h1, h2, h3, h4, h5, h6 {
   .legal-page,
   .contact-section,
   .inspiration-page,
-  .inspiration-detail
+  .inspiration-detail,
+  .qr-portal-page
 ) :is(h1, h2, h3, h4, h5, h6) {
   font-kerning: normal;
   font-variant-ligatures: normal;

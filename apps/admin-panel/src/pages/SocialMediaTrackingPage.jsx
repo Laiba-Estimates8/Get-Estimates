@@ -18,7 +18,7 @@ import {
   uploadSocialReporterWeeklyPdf,
 } from "../firebase/services";
 import SuperAdminReporterMonitoring from "../components/SuperAdminReporterMonitoring";
-import { prettyDateFromKey, prettyMonthFromKey, toFriendlyError } from "../utils/format";
+import { formatDate, prettyDateFromKey, prettyMonthFromKey, toFriendlyError } from "../utils/format";
 
 const SOCIAL_DAILY_PLATFORM_LINKS_COLLECTION = "social_daily_platform_links";
 

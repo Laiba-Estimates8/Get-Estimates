@@ -107,6 +107,7 @@ class _HomeOwnerWindowEstimatePageState
           ? AppColors.darkBackground
           : const Color(0xFFF0F5F3),
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
+      resizeToAvoidBottomInset: true,
       builder: (context, data) {
         return Stack(
           children: [
@@ -475,7 +476,9 @@ class _HomeOwnerWindowEstimatePageState
               Expanded(
                 child: TextField(
                   controller: _estimateNameController,
-                  scrollPadding: EdgeInsets.zero,
+                  scrollPadding: EdgeInsets.only(
+                    bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+                  ),
                   decoration: InputDecoration(
                     hintText: 'Enter name..',
                     hintStyle: TextStyle(

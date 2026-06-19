@@ -50,13 +50,13 @@ function WaysMock({ card }) {
 
 export function WaysSection() {
   const [outerRef, progress, slideUnit] = useScrollRevealProgress({
-    endLineRatio: 0.36,
-    easing: 0.34,
+    endLineRatio: 0.5,
+    easing: 0.52,
   });
   const motionStyle = {
-    transform: `translateX(${(1 - progress) * 56}${slideUnit}) translateY(${(1 - progress) * 10}px) scale(${0.975 + progress * 0.025})`,
-    opacity: 0.34 + progress * 0.66,
-    filter: `blur(${(1 - progress) * 4}px)`,
+    transform: `translateX(${(1 - progress) * 28}${slideUnit}) translateY(${(1 - progress) * 4}px) scale(${0.988 + progress * 0.012})`,
+    opacity: 0.72 + progress * 0.28,
+    filter: `blur(${(1 - progress) * 1.2}px)`,
   };
 
   return (

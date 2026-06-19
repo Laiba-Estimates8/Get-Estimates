@@ -3765,85 +3765,117 @@ export async function saveMaterialPricing(payload) {
   await setDoc(refDoc, patch, { merge: true });
 }
 
-const SOCIAL_MEDIA_TRACKING_COLLECTION = "social_media_tracking";
+export async function getQrTrackingUsers(maxItems = 100) {
+  const cap = Math.min(Math.max(1, maxItems), 300);
 
-/**
- * @returns {Promise<Array<{ id: string } & Record<string, unknown>>>}
- */
-export async function getSocialMediaTrackingEntries(maxItems = 200) {
-  const cap = Math.min(Math.max(1, maxItems), 500);
-  let snapshot;
-  try {
-    snapshot = await getDocs(
-      query(
-        collection(db, SOCIAL_MEDIA_TRACKING_COLLECTION),
-        orderBy("updatedAt", "desc"),
-        limit(cap),
-      ),
-    );
-  } catch {
-    snapshot = await getDocs(
-      query(collection(db, SOCIAL_MEDIA_TRACKING_COLLECTION), limit(cap)),
-    );
+  async function readUserScans(uid, maxScans = 100) {
+    let snapshot;
+    try {
+      snapshot = await getDocs(
+        query(
+          collection(db, "qr_users", uid, "scans"),
+          orderBy("updatedAt", "desc"),
+          limit(maxScans),
+        ),
+      );
+    } catch {
+      snapshot = await getDocs(query(collection(db, "qr_users", uid, "scans"), limit(maxScans)));
+    }
+    return snapshot.docs.map((item) => ({
+      id: item.id,
+      ...(item.data() ?? {}),
+    }));
   }
-  const rows = snapshot.docs.map((item) => ({ id: item.id, ...(item.data() ?? {}) }));
-  rows.sort((a, b) => {
-    const aMs =
-      typeof a.updatedAt?.toMillis === "function"
-        ? a.updatedAt.toMillis()
-        : typeof a.createdAt?.toMillis === "function"
-          ? a.createdAt.toMillis()
+
+  let usersSnapshot;
+  try {
+    usersSnapshot = await getDocs(query(collection(db, "qr_users"), orderBy("updatedAt", "desc"), limit(cap)));
+  } catch {
+    usersSnapshot = await getDocs(query(collection(db, "qr_users"), limit(cap)));
+  }
+
+  const rows = await Promise.all(
+    usersSnapshot.docs.map(async (item) => {
+      const data = item.data() ?? {};
+      const scans = await readUserScans(item.id, 100);
+      scans.sort((a, b) => {
+        const aMs =
+          typeof a.updatedAt?.toMillis === "function"
+            ? a.updatedAt.toMillis()
+            : typeof a.createdAt?.toMillis === "function"
+              ? a.createdAt.toMillis()
+              : 0;
+        const bMs =
+          typeof b.updatedAt?.toMillis === "function"
+            ? b.updatedAt.toMillis()
+            : typeof b.createdAt?.toMillis === "function"
+              ? b.createdAt.toMillis()
+              : 0;
+        return bMs - aMs;
+      });
+      return {
+        id: item.id,
+        uid: item.id,
+        ...(data ?? {}),
+        scans,
+      };
+    }),
+  );
+
+  const mergedRows = new Map();
+
+  function identityKey(row) {
+    const email = String(row?.email ?? "").trim().toLowerCase();
+    if (email) return `email:${email}`;
+    const fullName = String(row?.fullName ?? row?.name ?? "").trim().toLowerCase();
+    if (fullName) return `name:${fullName}`;
+    return `uid:${String(row?.uid ?? row?.id ?? "").trim()}`;
+  }
+
+  for (const row of rows) {
+    const key = identityKey(row);
+    const existing = mergedRows.get(key);
+    if (!existing) {
+      mergedRows.set(key, {
+        ...row,
+        scans: Array.isArray(row?.scans) ? [...row.scans] : [],
+      });
+      continue;
+    }
+
+    const existingScans = Array.isArray(existing.scans) ? existing.scans : [];
+    const nextScans = Array.isArray(row?.scans) ? row.scans : [];
+    const existingUpdatedAtMs =
+      typeof existing.updatedAt?.toMillis === "function"
+        ? existing.updatedAt.toMillis()
+        : typeof existing.createdAt?.toMillis === "function"
+          ? existing.createdAt.toMillis()
           : 0;
-    const bMs =
-      typeof b.updatedAt?.toMillis === "function"
-        ? b.updatedAt.toMillis()
-        : typeof b.createdAt?.toMillis === "function"
-          ? b.createdAt.toMillis()
+    const rowUpdatedAtMs =
+      typeof row?.updatedAt?.toMillis === "function"
+        ? row.updatedAt.toMillis()
+        : typeof row?.createdAt?.toMillis === "function"
+          ? row.createdAt.toMillis()
           : 0;
-    return bMs - aMs;
-  });
-  return rows;
-}
+    const preferred = rowUpdatedAtMs > existingUpdatedAtMs ? row : existing;
 
-export async function createSocialMediaTrackingEntry(payload) {
-  const label = String(payload?.label ?? "").trim();
-  if (!label) throw new Error("Label is required.");
-  const row = {
-    platform: String(payload?.platform ?? "other").trim() || "other",
-    label,
-    profileUrl: String(payload?.profileUrl ?? "").trim(),
-    campaignUrl: String(payload?.campaignUrl ?? "").trim(),
-    utmSource: String(payload?.utmSource ?? "").trim(),
-    utmMedium: String(payload?.utmMedium ?? "").trim(),
-    utmCampaign: String(payload?.utmCampaign ?? "").trim(),
-    notes: String(payload?.notes ?? "").trim(),
-    createdAt: serverTimestamp(),
-    updatedAt: serverTimestamp(),
-  };
-  const refDoc = await addDoc(collection(db, SOCIAL_MEDIA_TRACKING_COLLECTION), row);
-  return refDoc.id;
-}
+    mergedRows.set(key, {
+      ...existing,
+      ...preferred,
+      uid: existing.uid || row.uid,
+      id: existing.id || row.id,
+      fullName: preferred.fullName || existing.fullName || row.fullName,
+      email: preferred.email || existing.email || row.email,
+      totalScans: Number(existing.totalScans ?? 0) + Number(row.totalScans ?? 0),
+      instagramScans: Number(existing.instagramScans ?? 0) + Number(row.instagramScans ?? 0),
+      facebookScans: Number(existing.facebookScans ?? 0) + Number(row.facebookScans ?? 0),
+      scans: [...existingScans, ...nextScans],
+    });
+  }
 
-export async function updateSocialMediaTrackingEntry(entryId, payload) {
-  if (!entryId) throw new Error("Missing entry id.");
-  const label = String(payload?.label ?? "").trim();
-  if (!label) throw new Error("Label is required.");
-  await updateDoc(doc(db, SOCIAL_MEDIA_TRACKING_COLLECTION, entryId), {
-    platform: String(payload?.platform ?? "other").trim() || "other",
-    label,
-    profileUrl: String(payload?.profileUrl ?? "").trim(),
-    campaignUrl: String(payload?.campaignUrl ?? "").trim(),
-    utmSource: String(payload?.utmSource ?? "").trim(),
-    utmMedium: String(payload?.utmMedium ?? "").trim(),
-    utmCampaign: String(payload?.utmCampaign ?? "").trim(),
-    notes: String(payload?.notes ?? "").trim(),
-    updatedAt: serverTimestamp(),
-  });
-}
-
-export async function deleteSocialMediaTrackingEntry(entryId) {
-  if (!entryId) throw new Error("Missing entry id.");
-  await deleteDoc(doc(db, SOCIAL_MEDIA_TRACKING_COLLECTION, entryId));
+  const dedupedRows = Array.from(mergedRows.values());
+  dedupedRows.sort((a, b) => Number(b.totalScans ?? 0) - Number(a.totalScans ?? 0));
+  return dedupedRows;
 }
 
 const SOCIAL_CALENDAR_DESIGNS_COLLECTION = "social_calendar_designs";

@@ -138,6 +138,7 @@ class _HomeOwnerWindowMeshMeasurePageState
       designHeight: HomeOwnerWindowMeshMeasurePage.designHeight,
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.black,
+      resizeToAvoidBottomInset: true,
       builder: (context, data) {
         return Stack(
           fit: StackFit.expand,
@@ -312,7 +313,9 @@ class _HomeOwnerWindowMeshMeasurePageState
         SizedBox(height: data.sy(6)),
         TextField(
           controller: controller,
-          scrollPadding: EdgeInsets.zero,
+          scrollPadding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+          ),
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           decoration: InputDecoration(
             filled: true,

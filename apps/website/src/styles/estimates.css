@@ -1667,50 +1667,49 @@
 }
 
 .est-cat {
-  display:flex; flex-direction:column; align-items:center; text-align:center;
-  padding: 10px 12px 14px;
+  display:flex; flex-direction:column; align-items:stretch; text-align:left;
+  padding: 12px;
   border-radius: 22px;
   overflow:hidden;
-  background:linear-gradient(180deg, #f9fbfa 0%, #f3f7f5 100%);
+  background:linear-gradient(180deg, #fcfdfc 0%, #f4f7f3 100%);
   border:1px solid rgba(40, 49, 45, .09);
   box-shadow: 0 10px 24px rgba(17,17,16,.06);
   transition: transform var(--t-base), box-shadow var(--t-base), border-color var(--t-base);
   position:relative;
-  min-height: 164px;
+  min-height: 228px;
 }
 .est-cat:hover { transform:translateY(-4px); box-shadow:0 16px 30px rgba(17,17,16,.08); border-color:rgba(45,106,79,.18); }
 
 .est-cat__media {
   width:100%;
   display:flex;
-  display:flex; align-items:center; justify-content:center;
-  padding: 8px 0 12px;
+  align-items:center;
+  justify-content:center;
+  margin-bottom: 14px;
 }
 .est-cat__photo-shell {
-  width: min(100%, 126px);
-  height: 112px;
-  display:grid;
-  place-items:center;
-  border-radius: 16px;
-  background:
-    radial-gradient(circle at top left, rgba(255,255,255,.92) 0%, rgba(244,248,246,.96) 58%, rgba(239,244,241,.98) 100%);
+  width: 100%;
+  aspect-ratio: 1.55 / 1;
+  overflow: hidden;
+  border-radius: 18px;
+  background: #e7ece7;
 }
 .est-cat__photo {
   display:block;
-  width: auto;
-  max-width: 88px;
-  max-height: 78px;
-  height: auto;
-  object-fit: contain;
-  filter: saturate(.92) contrast(1.01);
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: saturate(.96) contrast(1.02);
   user-select: none;
   -webkit-user-drag: none;
+  transition: transform var(--t-smooth);
 }
+.est-cat:hover .est-cat__photo { transform: scale(1.04); }
 
 .est-cat__name {
-  padding: 2px 8px 4px;
+  padding: 0 2px 2px;
   font-size: clamp(13px, 1.05vw, 15px);
-  font-weight: 500;
+  font-weight: 600;
   line-height: 1.25;
   color: var(--ink);
 }
@@ -1723,12 +1722,11 @@
 
 @media(max-width:639px){
   .est-cat {
-    padding: 12px 10px 12px;
+    padding: 10px;
     border-radius: 18px;
+    min-height: 190px;
   }
   .est-cat__photo-shell {
-    width: min(100%, 112px);
-    height: 96px;
     border-radius: 14px;
   }
   .est-cat__name {

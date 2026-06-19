@@ -358,6 +358,7 @@ const mainNav = [
   { to: "/vetting-request", label: "Vetting Request", iconSvg: homeownerVettingIconSvg },
   { to: "/contact-request", label: "Contact Request", iconType: "phone" },
   { to: "/social-media-tracking", label: "Social Media Tracking", iconType: "socialShare" },
+  { to: "/qr-code-tracking", label: "QR Code Tracking", iconType: "socialShare" },
   { to: "/chat-support", label: "Chat Support", iconSvg: homeownerChatIconSvg },
   { to: "/fabricator", label: "Fabricator", iconType: "builder" },
   { to: "/registered-users", label: "Registered Users", iconType: "profile" },

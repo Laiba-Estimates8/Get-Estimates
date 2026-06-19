@@ -1,0 +1,884 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>GetEstimates QR Portal</title>
+    <style>
+      :root {
+        --bg-start: #dce8f5;
+        --bg-mid: #f3f8fd;
+        --bg-end: #eef8f0;
+        --card: rgba(255, 255, 255, 0.88);
+        --card-strong: rgba(255, 255, 255, 0.96);
+        --text: #102033;
+        --accent: #0d7a6f;
+        --accent-2: #1354b4;
+        --soft: #5d7087;
+        --line: rgba(120, 142, 168, 0.22);
+        --shadow-lg: 0 26px 60px rgba(16, 32, 51, 0.12);
+        --shadow-md: 0 14px 34px rgba(16, 32, 51, 0.08);
+      }
+
+      * {
+        box-sizing: border-box;
+      }
+
+      body {
+        margin: 0;
+        min-height: 100vh;
+        color: var(--text);
+        font-family: "Segoe UI", "Trebuchet MS", Arial, sans-serif;
+        background:
+          radial-gradient(1000px 500px at 5% -10%, #d6e8ff 0%, transparent 60%),
+          radial-gradient(900px 420px at 100% 0%, #d8f4e7 0%, transparent 45%),
+          linear-gradient(120deg, var(--bg-start), var(--bg-mid) 45%, var(--bg-end));
+        padding: 24px;
+      }
+
+      .wrap {
+        max-width: 1120px;
+        margin: 0 auto;
+      }
+
+      .hero {
+        margin-top: 10px;
+        background: linear-gradient(145deg, rgba(255, 255, 255, 0.94), rgba(255, 255, 255, 0.82));
+        border: 1px solid var(--line);
+        border-radius: 26px;
+        padding: 32px;
+        backdrop-filter: blur(10px);
+        box-shadow: var(--shadow-lg);
+      }
+
+      .eyebrow {
+        margin: 0;
+        font-size: 0.85rem;
+        letter-spacing: 0.07em;
+        text-transform: uppercase;
+        color: #0ea5e9;
+      }
+
+      .title {
+        margin: 8px 0 0;
+        font-size: clamp(1.8rem, 4vw, 2.8rem);
+        letter-spacing: -0.02em;
+      }
+
+      .sub {
+        margin-top: 14px;
+        color: var(--soft);
+        max-width: 820px;
+        font-size: 1rem;
+        line-height: 1.6;
+      }
+
+      .hero-grid {
+        margin-top: 24px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+        gap: 14px;
+      }
+
+      .hero-stat {
+        padding: 16px 18px;
+        border-radius: 18px;
+        border: 1px solid rgba(120, 142, 168, 0.18);
+        background: rgba(255, 255, 255, 0.7);
+        box-shadow: var(--shadow-md);
+      }
+
+      .hero-stat strong {
+        display: block;
+        font-size: 1.05rem;
+        margin-bottom: 6px;
+      }
+
+      .hero-stat span {
+        color: var(--soft);
+        font-size: 0.92rem;
+        line-height: 1.5;
+      }
+
+      .status {
+        margin-top: 18px;
+        display: inline-flex;
+        align-items: center;
+        gap: 10px;
+        padding: 10px 14px;
+        border-radius: 999px;
+        background: rgba(255, 255, 255, 0.76);
+        border: 1px solid var(--line);
+        color: #334155;
+        font-size: 0.92rem;
+        box-shadow: var(--shadow-md);
+      }
+
+      .status-dot {
+        width: 10px;
+        height: 10px;
+        border-radius: 999px;
+        background: #f59e0b;
+      }
+
+      .status-dot.ready {
+        background: #10b981;
+      }
+
+      .status-dot.error {
+        background: #ef4444;
+      }
+
+      .pill {
+        display: inline-flex;
+        width: max-content;
+        padding: 6px 12px;
+        border-radius: 999px;
+        background: #e0f2fe;
+        color: #0e7490;
+        font-size: 0.8rem;
+        font-weight: 600;
+      }
+
+      .auth-shell {
+        margin-top: 24px;
+        display: flex;
+        justify-content: center;
+      }
+
+      .auth-shell[hidden] {
+        display: none;
+      }
+
+      .auth-panel {
+        width: min(100%, 1120px);
+      }
+
+      .auth-layout {
+        display: flex;
+        justify-content: center;
+      }
+
+      .form-card {
+        background: linear-gradient(160deg, var(--card-strong), rgba(255, 255, 255, 0.84));
+        border: 1px solid var(--line);
+        border-radius: 26px;
+        padding: 28px;
+        display: flex;
+        flex-direction: column;
+        gap: 18px;
+        box-shadow: var(--shadow-lg);
+      }
+
+      .auth-card-shell {
+        width: min(100%, 560px);
+        display: grid;
+        gap: 14px;
+      }
+
+      .form-card h3 {
+        margin: 0;
+        font-size: 2rem;
+        letter-spacing: -0.03em;
+      }
+
+      .form-card p {
+        margin: 0;
+        color: #4d627b;
+        line-height: 1.65;
+      }
+
+      .auth-switch {
+        display: inline-grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        padding: 8px;
+        border-radius: 18px;
+        background: rgba(226, 232, 240, 0.64);
+        border: 1px solid rgba(120, 142, 168, 0.14);
+      }
+
+      .auth-tab {
+        appearance: none;
+        border: 0;
+        background: transparent;
+        color: #486074;
+        font: inherit;
+        font-weight: 700;
+        padding: 12px 16px;
+        border-radius: 14px;
+        cursor: pointer;
+        transition: background 0.2s ease, color 0.2s ease, transform 0.2s ease;
+      }
+
+      .auth-tab.active {
+        background: linear-gradient(135deg, var(--accent), var(--accent-2));
+        color: white;
+        box-shadow: 0 10px 20px rgba(19, 84, 180, 0.22);
+      }
+
+      .auth-tab:hover {
+        transform: translateY(-1px);
+      }
+
+      .form-card.hidden {
+        display: none;
+      }
+
+      .form-grid {
+        display: grid;
+        gap: 12px;
+      }
+
+      .field {
+        display: grid;
+        gap: 6px;
+      }
+
+      .field label {
+        font-size: 0.92rem;
+        color: #334155;
+        font-weight: 600;
+      }
+
+      .field input {
+        width: 100%;
+        border: 1px solid rgba(148, 163, 184, 0.45);
+        border-radius: 14px;
+        padding: 14px 15px;
+        font: inherit;
+        background: rgba(255, 255, 255, 0.9);
+        color: #0f172a;
+        transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
+      }
+
+      .field input:focus {
+        outline: 2px solid rgba(14, 165, 233, 0.18);
+        border-color: #38bdf8;
+        box-shadow: 0 0 0 4px rgba(56, 189, 248, 0.12);
+        background: white;
+      }
+
+      .form-actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 10px;
+        align-items: center;
+      }
+
+      .submit-btn {
+        appearance: none;
+        border: 0;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 700;
+        color: white;
+        background: linear-gradient(100deg, var(--accent) 0%, #108d80 42%, var(--accent-2));
+        border-radius: 14px;
+        padding: 13px 20px;
+        box-shadow: 0 14px 28px rgba(19, 84, 180, 0.18);
+      }
+
+      .submit-btn[disabled] {
+        opacity: 0.7;
+        cursor: wait;
+      }
+
+      .helper-text {
+        color: #64748b;
+        font-size: 0.9rem;
+      }
+
+      .form-note {
+        padding: 14px 16px;
+        border-radius: 16px;
+        border: 1px solid rgba(120, 142, 168, 0.16);
+        background: rgba(240, 249, 255, 0.7);
+        color: #42607a;
+        font-size: 0.92rem;
+        line-height: 1.55;
+      }
+
+      .portal-shell {
+        margin-top: 24px;
+        background: linear-gradient(160deg, var(--card-strong), rgba(255, 255, 255, 0.84));
+        border: 1px solid var(--line);
+        border-radius: 26px;
+        padding: 26px;
+        box-shadow: var(--shadow-lg);
+      }
+
+      .portal-shell[hidden] {
+        display: none;
+      }
+
+      .portal-head {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 12px;
+        align-items: center;
+        justify-content: space-between;
+      }
+
+      .portal-head h3 {
+        margin: 0;
+        font-size: 1.4rem;
+      }
+
+      .portal-user {
+        color: #475569;
+        font-size: 0.95rem;
+      }
+
+      .portal-grid {
+        margin-top: 18px;
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+        gap: 20px;
+      }
+
+      .portal-card {
+        display: flex;
+        flex-direction: column;
+        gap: 14px;
+        background: rgba(255, 255, 255, 0.86);
+        border: 1px solid var(--line);
+        border-radius: 22px;
+        padding: 20px;
+        box-shadow: var(--shadow-md);
+      }
+
+      .portal-card h4 {
+        margin: 0;
+        font-size: 1.35rem;
+      }
+
+      .portal-card p {
+        margin: 0;
+        color: #475569;
+        line-height: 1.6;
+      }
+
+      .portal-card-meta {
+        display: grid;
+        gap: 6px;
+        color: #475569;
+        font-size: 0.92rem;
+      }
+
+      .portal-card-link {
+        display: inline-flex;
+        width: max-content;
+        text-decoration: none;
+        font-weight: 700;
+        color: white;
+        background: linear-gradient(100deg, var(--accent) 0%, #0d9488 45%, var(--accent-2));
+        border-radius: 12px;
+        padding: 11px 16px;
+      }
+
+      .qr-holder {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        background: #ffffff;
+        border-radius: 12px;
+        padding: 14px;
+        border: 1px solid rgba(148, 163, 184, 0.3);
+        min-height: 250px;
+      }
+
+      .qr-holder img {
+        width: min(220px, 100%);
+        height: auto;
+        display: block;
+      }
+
+      .ghost-btn {
+        appearance: none;
+        border: 1px solid rgba(148, 163, 184, 0.4);
+        background: rgba(255, 255, 255, 0.72);
+        color: #0f172a;
+        border-radius: 14px;
+        padding: 10px 14px;
+        cursor: pointer;
+        font: inherit;
+        font-weight: 600;
+      }
+
+      .success-text {
+        color: #0f766e;
+      }
+
+      footer {
+        margin-top: 18px;
+        color: var(--soft);
+        font-size: 0.9rem;
+      }
+
+      @media (max-width: 640px) {
+        .hero {
+          padding: 20px;
+        }
+
+        .portal-shell,
+        .auth-intro,
+        .form-card {
+          padding: 20px;
+        }
+      }
+
+    </style>
+  </head>
+  <body>
+    <main class="wrap">
+      <section class="hero">
+        <p class="eyebrow">QR Portal</p>
+        <h1 class="title">GetEstimates QR Portal</h1>
+        <p class="sub">
+          GetEstimates QR Portal allows authenticated users to access two dedicated QR codes for Login and Signup.
+          Use the forms below to sign up or log in first. After successful authentication, the two QR codes are
+          unlocked for that user. Only QR scanning is tracked.
+        </p>
+        <div class="status" id="status-pill">
+          <span class="status-dot ready" id="status-dot"></span>
+          <span id="status-text">Sign up or log in to unlock the QR codes.</span>
+        </div>
+        <div class="hero-grid" aria-label="Portal highlights">
+          <div class="hero-stat">
+            <strong>Secure account access</strong>
+            <span>Users create an account once and can log in later using the same email and password.</span>
+          </div>
+          <div class="hero-stat">
+            <strong>Personal QR ownership</strong>
+            <span>Each authenticated user gets tracked QR links tied to their Firebase profile.</span>
+          </div>
+          <div class="hero-stat">
+            <strong>Admin visibility</strong>
+            <span>Scan activity is designed to appear in the QR tracking screen with user name and counts.</span>
+          </div>
+        </div>
+      </section>
+
+      <section class="auth-shell" aria-label="Authentication forms">
+        <div class="auth-panel">
+          <div class="auth-layout">
+            <div class="auth-card-shell">
+              <div class="auth-switch" aria-label="Authentication switcher">
+                <button class="auth-tab active" type="button" id="show-login-btn">Login</button>
+                <button class="auth-tab" type="button" id="show-signup-btn">Sign Up</button>
+              </div>
+
+              <article class="form-card" id="login-form-card">
+                <span class="pill">Login</span>
+                <h3>Welcome back</h3>
+                <p>Sign in with the email and password used during registration to unlock your QR dashboard.</p>
+                <form class="form-grid" id="login-form">
+                  <div class="field">
+                    <label for="login-email">Email address</label>
+                    <input id="login-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+                  </div>
+                  <div class="field">
+                    <label for="login-password">Password</label>
+                    <input id="login-password" name="password" type="password" autocomplete="current-password" placeholder="Enter your password" required />
+                  </div>
+                  <div class="form-actions">
+                    <button class="submit-btn" id="login-submit-btn" type="submit">Login</button>
+                    <span class="helper-text">Uses your saved Firebase account credentials.</span>
+                  </div>
+                </form>
+                <div class="form-note">
+                  Registered users can come back any time and log in with the same email and password created during sign up.
+                </div>
+              </article>
+
+              <article class="form-card hidden" id="signup-form-card">
+                <span class="pill">Sign up</span>
+                <h3>Create your account</h3>
+                <p>Register once to save your user profile and unlock personal QR access linked to your identity.</p>
+                <form class="form-grid" id="signup-form">
+                  <div class="field">
+                    <label for="signup-name">Full name</label>
+                    <input id="signup-name" name="fullName" type="text" autocomplete="name" placeholder="Your full name" required />
+                  </div>
+                  <div class="field">
+                    <label for="signup-email">Email address</label>
+                    <input id="signup-email" name="email" type="email" autocomplete="email" placeholder="you@example.com" required />
+                  </div>
+                  <div class="field">
+                    <label for="signup-phone">Phone number</label>
+                    <input id="signup-phone" name="phone" type="tel" autocomplete="tel" placeholder="+92 300 0000000" />
+                  </div>
+                  <div class="field">
+                    <label for="signup-password">Password</label>
+                    <input id="signup-password" name="password" type="password" autocomplete="new-password" placeholder="Create a password" required />
+                  </div>
+                  <div class="form-actions">
+                    <button class="submit-btn" id="signup-submit-btn" type="submit">Create account</button>
+                    <span class="helper-text">Saves the user profile and signs the user in immediately.</span>
+                  </div>
+                </form>
+                <div class="form-note">
+                  After sign up, the same email and password remain the login credentials for future access.
+                </div>
+              </article>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="portal-shell" id="portal-shell" hidden aria-label="Unlocked QR codes">
+        <div class="portal-head">
+          <div>
+            <span class="pill">Unlocked QR Codes</span>
+            <h3>Authenticated access granted</h3>
+            <p class="portal-user" id="portal-user-text">You are logged in.</p>
+          </div>
+          <button class="ghost-btn" type="button" id="signout-btn">Sign Out</button>
+        </div>
+        <div class="portal-grid" id="portal-grid"></div>
+      </section>
+
+      <footer>User portal stays separate from admin panel. Only QR scanning is tracked in Firestore.</footer>
+    </main>
+
+    <script src="https://cdn.jsdelivr.net/npm/qrcode@1.5.4/build/qrcode.min.js"></script>
+    <script type="module">
+      import { initializeApp } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+      import {
+        getAuth,
+        onAuthStateChanged,
+        signInWithEmailAndPassword,
+        createUserWithEmailAndPassword,
+        signOut,
+        updateProfile,
+      } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+      import {
+        getFirestore,
+        collection,
+        doc,
+        getDocs,
+        limit,
+        query,
+        serverTimestamp,
+        setDoc,
+      } from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+
+      const firebaseConfig = {
+        apiKey: "AIzaSyBXZGXWJgIvpFjNcbnLi0WOICQGdgzXJgM",
+        authDomain: "get-estimates-pk.firebaseapp.com",
+        projectId: "get-estimates-pk",
+        storageBucket: "get-estimates-pk.firebasestorage.app",
+        messagingSenderId: "420021739984",
+        appId: "1:420021739984:web:01f0fb886036a1501a99d5",
+        measurementId: "G-PKBD2YFGEC",
+      };
+      const firebaseApp = initializeApp(firebaseConfig);
+      const auth = getAuth(firebaseApp);
+      const db = getFirestore(firebaseApp);
+      const PORTAL_COLLECTION = "qr_portal";
+      const QR_USERS_COLLECTION = "qr_users";
+      const DEFAULT_PORTAL_ITEMS = {
+        instagram: {
+          key: "instagram",
+          badge: "Instagram",
+          title: "Scan Instagram QR",
+          description: "Open the tracked GetEstimates Instagram route from another device.",
+          actionUrl: "https://get-estimates-website.web.app/qr/instagram",
+          qrImage: "",
+          notes: "Tracked Instagram QR route.",
+          enabled: true,
+        },
+        facebook: {
+          key: "facebook",
+          badge: "Facebook",
+          title: "Scan Facebook QR",
+          description: "Open the tracked GetEstimates Facebook route from another device.",
+          actionUrl: "https://get-estimates-website.web.app/qr/facebook",
+          qrImage: "",
+          notes: "Tracked Facebook QR route.",
+          enabled: true,
+        },
+      };
+      const statusText = document.getElementById("status-text");
+      const statusDot = document.getElementById("status-dot");
+      const loginFormCard = document.getElementById("login-form-card");
+      const signupFormCard = document.getElementById("signup-form-card");
+      const loginForm = document.getElementById("login-form");
+      const signupForm = document.getElementById("signup-form");
+      const showSignupButton = document.getElementById("show-signup-btn");
+      const showLoginButton = document.getElementById("show-login-btn");
+      const loginSubmitButton = document.getElementById("login-submit-btn");
+      const signupSubmitButton = document.getElementById("signup-submit-btn");
+      const portalShell = document.getElementById("portal-shell");
+      const portalGrid = document.getElementById("portal-grid");
+      const portalUserText = document.getElementById("portal-user-text");
+      const signoutButton = document.getElementById("signout-btn");
+      let portalItems = Object.values(DEFAULT_PORTAL_ITEMS);
+      let currentPortalUser = null;
+
+      function showAuthMode(mode) {
+        const signupMode = mode === "signup";
+        loginFormCard.classList.toggle("hidden", signupMode);
+        signupFormCard.classList.toggle("hidden", !signupMode);
+        showLoginButton.classList.toggle("active", !signupMode);
+        showSignupButton.classList.toggle("active", signupMode);
+      }
+
+      function setStatus(kind, text) {
+        statusText.textContent = text;
+        statusDot.className = "status-dot" + (kind ? ` ${kind}` : "");
+      }
+
+      function normalizePortalItem(raw) {
+        const key = String(raw?.key || "").trim().toLowerCase();
+        const fallback = DEFAULT_PORTAL_ITEMS[key] || {};
+        return {
+          key,
+          badge: String(raw?.badge ?? fallback.badge ?? key),
+          title: String(raw?.title ?? fallback.title ?? key),
+          description: String(raw?.description ?? fallback.description ?? ""),
+          actionUrl: String(raw?.actionUrl ?? fallback.actionUrl ?? ""),
+          qrImage: String(raw?.qrImage ?? fallback.qrImage ?? ""),
+          notes: String(raw?.notes ?? fallback.notes ?? ""),
+          enabled: raw?.enabled !== false,
+        };
+      }
+
+      function withSignedInUserParams(url) {
+        const safeUrl = String(url || "").trim();
+        if (!safeUrl) return "#";
+        if (!currentPortalUser?.uid) return safeUrl;
+        const next = new URL(safeUrl);
+        next.searchParams.set("uid", currentPortalUser.uid);
+        if (currentPortalUser.displayName) {
+          next.searchParams.set("name", currentPortalUser.displayName);
+        }
+        if (currentPortalUser.email) {
+          next.searchParams.set("user", currentPortalUser.email);
+        }
+        return next.toString();
+      }
+
+      async function ensureQrUserProfile(user, extras = {}) {
+        if (!user?.uid) return false;
+        const fullName = String(extras.fullName || user.displayName || "").trim();
+        const email = String(user.email || extras.email || "").trim();
+        const phone = String(extras.phone || user.phoneNumber || "").trim();
+        try {
+          await setDoc(
+            doc(db, QR_USERS_COLLECTION, user.uid),
+            {
+              uid: user.uid,
+              fullName: fullName || email || user.uid,
+              email,
+              phone,
+              status: "active",
+              lastAuthAction: String(extras.action || "login"),
+              totalScans: 0,
+              instagramScans: 0,
+              facebookScans: 0,
+              createdAt: serverTimestamp(),
+              updatedAt: serverTimestamp(),
+              lastLoginAt: serverTimestamp(),
+            },
+            { merge: true },
+          );
+          return true;
+        } catch {
+          return false;
+        }
+      }
+
+      function renderPortalCards() {
+        const visible = portalItems.filter((item) => item.enabled);
+        portalGrid.innerHTML = visible
+          .map(
+            (item) => `
+              <article class="portal-card">
+                <div>
+                  <span class="pill">${item.badge}</span>
+                  <h4>${item.title}</h4>
+                  <p>${item.description}</p>
+                </div>
+                <div class="portal-card-meta">
+                  <div><strong>Action:</strong> ${item.key}</div>
+                  <div><strong>Collection:</strong> qr_users</div>
+                  <div><strong>Tracking:</strong> scans/{uid}/scans</div>
+                </div>
+                <a class="portal-card-link" href="${withSignedInUserParams(item.actionUrl)}" target="_blank" rel="noreferrer">Open tracked ${item.key} link</a>
+                <div class="qr-holder">
+                  <img alt="${item.badge} QR" data-qr-image="true" data-qr-url="${withSignedInUserParams(item.actionUrl)}" src="" />
+                </div>
+                <p>${item.notes}</p>
+              </article>
+            `,
+          )
+          .join("");
+        renderDynamicQrImages();
+      }
+
+      function renderDynamicQrImages() {
+        const qrImages = Array.from(portalGrid.querySelectorAll("[data-qr-image='true']"));
+        qrImages.forEach((img) => {
+          const qrUrl = img.getAttribute("data-qr-url") || "";
+          if (!qrUrl) return;
+          if (!window.QRCode?.toDataURL) {
+            img.src = `https://api.qrserver.com/v1/create-qr-code/?size=220x220&data=${encodeURIComponent(qrUrl)}`;
+            return;
+          }
+          window.QRCode.toDataURL(
+            qrUrl,
+            {
+              width: 220,
+              margin: 1,
+              color: {
+                dark: "#111827",
+                light: "#ffffff",
+              },
+            },
+            (error, url) => {
+              if (!error && url) {
+                img.src = url;
+              }
+            },
+          );
+        });
+      }
+
+      async function loadPortalItems() {
+        try {
+          const snapshot = await getDocs(query(collection(db, PORTAL_COLLECTION), limit(10)));
+          const rows = snapshot.docs
+            .map((doc) => normalizePortalItem({ key: doc.id, ...doc.data() }))
+            .filter((item) => item.key === "instagram" || item.key === "facebook");
+          const merged = new Map(Object.entries(DEFAULT_PORTAL_ITEMS).map(([key, value]) => [key, { ...value }]));
+          rows.forEach((item) => merged.set(item.key, { ...merged.get(item.key), ...item }));
+          portalItems = Array.from(merged.values());
+        } catch {
+          portalItems = Object.values(DEFAULT_PORTAL_ITEMS);
+        }
+        renderPortalCards();
+      }
+
+      function setAuthenticatedState(user) {
+        currentPortalUser = user;
+        const fullName = user?.displayName || "";
+        const email = user?.email || "";
+        const label = fullName || email || "Authenticated user";
+        portalUserText.textContent = `Signed in as ${label}. Your Instagram and Facebook QR codes are now available below.`;
+        document.querySelector(".auth-shell").hidden = true;
+        portalShell.hidden = false;
+        loginFormCard.hidden = false;
+        signupFormCard.hidden = false;
+        loginFormCard.classList.add("hidden");
+        signupFormCard.classList.add("hidden");
+        setStatus("ready", "Authentication successful. QR codes unlocked.");
+      }
+
+      function setSignedOutState() {
+        currentPortalUser = null;
+        document.querySelector(".auth-shell").hidden = false;
+        portalShell.hidden = true;
+        loginFormCard.hidden = false;
+        signupFormCard.hidden = false;
+        showAuthMode("login");
+        setStatus("ready", "Sign up or log in to unlock the QR codes.");
+      }
+
+      function humanizeAuthError(error) {
+        const code = String(error?.code || "");
+        if (code.includes("invalid-credential") || code.includes("wrong-password") || code.includes("user-not-found")) {
+          return "Invalid email or password.";
+        }
+        if (code.includes("email-already-in-use")) {
+          return "This email is already registered.";
+        }
+        if (code.includes("weak-password")) {
+          return "Password is too weak. Please use a stronger password.";
+        }
+        if (code.includes("invalid-email")) {
+          return "Please enter a valid email address.";
+        }
+        return error?.message || "Authentication failed.";
+      }
+
+      function setSubmitting(button, isSubmitting, idleText, busyText) {
+        if (!button) return;
+        button.disabled = isSubmitting;
+        button.textContent = isSubmitting ? busyText : idleText;
+      }
+
+      async function handleLoginSubmit(event) {
+        event.preventDefault();
+        const formData = new FormData(loginForm);
+        const email = String(formData.get("email") || "").trim();
+        const password = String(formData.get("password") || "");
+        try {
+          setSubmitting(loginSubmitButton, true, "Login", "Signing in...");
+          setStatus("ready", "Signing you in with Firebase Authentication...");
+          const credential = await signInWithEmailAndPassword(auth, email, password);
+          const saved = await ensureQrUserProfile(credential.user, { action: "login" });
+          setStatus(
+            "ready",
+            saved
+              ? "Login completed. QR codes unlocked."
+              : "Login completed. QR codes unlocked, but profile sync will finish on first scan.",
+          );
+          loginForm.reset();
+        } catch (error) {
+          setStatus("error", humanizeAuthError(error));
+        } finally {
+          setSubmitting(loginSubmitButton, false, "Login", "Signing in...");
+        }
+      }
+
+      async function handleSignupSubmit(event) {
+        event.preventDefault();
+        const formData = new FormData(signupForm);
+        const fullName = String(formData.get("fullName") || "").trim();
+        const email = String(formData.get("email") || "").trim();
+        const phone = String(formData.get("phone") || "").trim();
+        const password = String(formData.get("password") || "");
+        try {
+          setSubmitting(signupSubmitButton, true, "Create account", "Creating...");
+          setStatus("ready", "Creating your Firebase account...");
+          const credential = await createUserWithEmailAndPassword(auth, email, password);
+          if (fullName) {
+            await updateProfile(credential.user, { displayName: fullName });
+          }
+          const saved = await ensureQrUserProfile(credential.user, { action: "signup", fullName, email, phone });
+          setStatus(
+            "ready",
+            saved
+              ? "Signup completed. QR codes unlocked."
+              : "Signup completed. QR codes unlocked, but profile sync will finish on first scan.",
+          );
+          signupForm.reset();
+        } catch (error) {
+          setStatus("error", humanizeAuthError(error));
+        } finally {
+          setSubmitting(signupSubmitButton, false, "Create account", "Creating...");
+        }
+      }
+
+      loginForm.addEventListener("submit", handleLoginSubmit);
+      signupForm.addEventListener("submit", handleSignupSubmit);
+      showSignupButton.addEventListener("click", () => showAuthMode("signup"));
+      showLoginButton.addEventListener("click", () => showAuthMode("login"));
+      signoutButton.addEventListener("click", async () => {
+        await signOut(auth);
+      });
+      onAuthStateChanged(auth, async (user) => {
+        if (user) {
+          currentPortalUser = user;
+          await ensureQrUserProfile(user, { action: "login" });
+          await loadPortalItems();
+          setAuthenticatedState(user);
+          return;
+        }
+        setSignedOutState();
+      });
+    </script>
+  </body>
+</html>

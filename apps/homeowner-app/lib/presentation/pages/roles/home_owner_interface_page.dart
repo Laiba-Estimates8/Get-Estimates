@@ -183,7 +183,7 @@ class HomeOwnerInterfacePage extends StatelessWidget {
             ? AppColors.darkBackground
             : const Color(0xFFF2F4F3),
         statusBarForegroundColor: Colors.white,
-        resizeToAvoidBottomInset: false,
+        resizeToAvoidBottomInset: true,
         builder: (context, data) {
           final isTablet = data.width >= 700;
           final contentMaxWidth = (data.width * (isTablet ? 0.9 : 1.0)).clamp(
@@ -1027,6 +1027,10 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                 SizedBox(height: data.sy(8)),
                                 TextField(
                                   controller: siteAddressController,
+                                  scrollPadding: EdgeInsets.only(
+                                    bottom: MediaQuery.viewInsetsOf(context).bottom +
+                                        data.sy(24),
+                                  ),
                                   decoration: InputDecoration(
                                     isDense: true,
                                     contentPadding: EdgeInsets.only(
@@ -1183,6 +1187,10 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                     controller: noteController,
                                     maxLines: null,
                                     expands: true,
+                                    scrollPadding: EdgeInsets.only(
+                                      bottom: MediaQuery.viewInsetsOf(context).bottom +
+                                          data.sy(24),
+                                    ),
                                     style: TextStyle(
                                       color: const Color(0xFF1F1F39),
                                       fontSize: data.sp(12).clamp(11.0, 12.0),

@@ -15,6 +15,7 @@ import MessagesPage from "./pages/MessagesPage";
 import VettingRequestPage from "./pages/VettingRequestPage";
 import ContactRequestPage from "./pages/ContactRequestPage";
 import SocialMediaTrackingPage from "./pages/SocialMediaTrackingPage";
+import QrCodeTrackingPage from "./pages/QrCodeTrackingPage";
 import SupportPage from "./pages/SupportPage";
 import FabricatorPage from "./pages/FabricatorPage";
 import RegisteredUsersPage from "./pages/RegisteredUsersPage";
@@ -172,7 +173,24 @@ function App() {
             </FullAdminRoute>
           }
         />
-        <Route path="social-media-tracking" element={<SocialMediaTrackingPage />} />
+        <Route
+          path="social-media-tracking"
+          element={
+            userProfile?.role === "social_reporter" ? (
+              <SocialMediaTrackingPage />
+            ) : (
+              <Navigate to="/qr-code-tracking" replace />
+            )
+          }
+        />
+        <Route
+          path="qr-code-tracking"
+          element={
+            <FullAdminRoute userProfile={userProfile}>
+              <QrCodeTrackingPage />
+            </FullAdminRoute>
+          }
+        />
         <Route
           path="chat-support"
           element={

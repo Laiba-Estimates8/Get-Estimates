@@ -215,7 +215,7 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
         context,
       ),
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
-      resizeToAvoidBottomInset: false,
+      resizeToAvoidBottomInset: true,
       builder: (context, data) {
         _pageData = data;
         final contentWidth = homeOwnerConstrainedContentWidth(
@@ -547,7 +547,9 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
               Expanded(
                 child: TextField(
                   controller: _estimateNameController,
-                  scrollPadding: EdgeInsets.zero,
+                  scrollPadding: EdgeInsets.only(
+                    bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+                  ),
                   decoration: InputDecoration(
                     hintText: 'Enter name..',
                     hintStyle: TextStyle(
@@ -750,7 +752,10 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
                                 height: data.sy(98).clamp(90.0, 102.0),
                                 child: TextField(
                                   controller: _consultationNoteController,
-                                  scrollPadding: EdgeInsets.zero,
+                                  scrollPadding: EdgeInsets.only(
+                                    bottom: MediaQuery.viewInsetsOf(context).bottom +
+                                        data.sy(24),
+                                  ),
                                   maxLines: null,
                                   expands: true,
                                   style: TextStyle(
@@ -873,7 +878,9 @@ class _HomeOwnerSafetyGrillsDimensionsPageState
           child: TextField(
             controller: controller,
             focusNode: focusNode,
-            scrollPadding: EdgeInsets.zero,
+            scrollPadding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+            ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: const <TextInputFormatter>[
               FeetTextInputFormatter(),

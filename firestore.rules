@@ -525,7 +525,61 @@ service cloud.firestore {
 
     // Admin: social profile links, UTM / campaign URLs, notes (Social Media Tracking module).
     match /social_media_tracking/{entryId} {
-      allow read, create, update, delete: if isSignedIn() && isAdminOrSupport();
+      allow read, update, delete: if isSignedIn() && isAdminOrSupport();
+      allow create: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (
+          request.resource.data.source == 'qr_portal_auth' &&
+          request.resource.data.userId == request.auth.uid &&
+          request.resource.data.scannedById == request.auth.uid &&
+          request.resource.data.action in ['login', 'signup']
+        )
+      );
+    }
+
+    // QR portal scan logs written by Cloud Functions and authenticated users
+    // after completing Login or Signup from the standalone portal.
+    match /qr/{entryId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        resource.data.userId == request.auth.uid
+      );
+      allow create: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (
+          request.resource.data.userId == request.auth.uid &&
+          request.resource.data.action in ['login', 'signup'] &&
+          request.resource.data.source == 'qr_portal_auth'
+        )
+      );
+      allow update, delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    // Public config for the standalone QR portal page. Admin/support curates
+    // the entries, public users can read them to render Login + Signup QR cards.
+    match /qr_portal/{entryId} {
+      allow read: if true;
+      allow create, update, delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /qr_users/{userId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        request.auth.uid == userId
+      );
+      allow create, update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        request.auth.uid == userId
+      );
+      allow delete: if isSignedIn() && isAdminOrSupport();
+
+      match /scans/{scanId} {
+        allow read: if isSignedIn() && (
+          isAdminOrSupport() ||
+          request.auth.uid == userId
+        );
+        allow create, update, delete: if isSignedIn() && isAdminOrSupport();
+      }
     }
 
     match /social_calendar_designs/{designId} {

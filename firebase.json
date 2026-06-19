@@ -29,6 +29,10 @@
       ],
       "rewrites": [
         {
+          "source": "qr/**",
+          "function": "trackSocialQr"
+        },
+        {
           "source": "**",
           "destination": "/index.html"
         }
@@ -131,6 +135,26 @@
         },
         {
           "source": "flutter.js",
+          "headers": [
+            {
+              "key": "Cache-Control",
+              "value": "no-cache, no-store, must-revalidate"
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "target": "qr-portal",
+      "public": "qr-portal",
+      "ignore": [
+        "firebase.json",
+        "**/.*",
+        "**/node_modules/**"
+      ],
+      "headers": [
+        {
+          "source": "**",
           "headers": [
             {
               "key": "Cache-Control",

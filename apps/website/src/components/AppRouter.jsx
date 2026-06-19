@@ -5,6 +5,7 @@ import { InspirationGalleryPage } from "./inspiration/InspirationGalleryPage";
 import { InspirationProductDetailsPage } from "./inspiration/InspirationProductDetailsPage";
 import { PrivacyPolicy } from "./legal/PrivacyPolicy";
 import { TermsConditions } from "./legal/TermsConditions";
+import { QrPortalPage } from "./QrPortalPage";
 import { ChatWidget } from "./chat/ChatWidget";
 
 export function AppRouter() {
@@ -100,6 +101,9 @@ export function AppRouter() {
 
     case '/inspiration-gallery/details':
       return <InspirationProductDetailsPage />;
+
+    case '/qr-portal':
+      return <QrPortalPage />;
     
     default:
       return <EstimatesLandingChrome />;

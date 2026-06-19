@@ -1,25 +1,16 @@
 import { POPULAR_CATEGORIES } from "../../data/furnitureDemo";
 import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
-import architectureIcon from "../../assets/home_owner_architecture_icon@3x.png";
-import ceilingsIcon from "../../assets/home_owner_ceilings_icon@3x.png";
-import doorsGateIcon from "../../assets/home_owner_doors_gate_category_icon@3x.png";
-import furnishingIcon from "../../assets/home_owner_furnishing_icon@3x.png";
-import marbleTilesIcon from "../../assets/home_owner_marble_tiles_icon.svg";
-import railingsIcon from "../../assets/home_owner_safety_grills_icon@3x.png";
-import spaceDesignerIcon from "../../assets/home_owner_space_designer_icon@3x.png";
-import wardrobePanelsIcon from "../../assets/home_owner_wardrobes_panels_icon@3x.png";
-import windowsIcon from "../../assets/home_owner_windows_icon@3x.png";
 
 const CATEGORY_IMAGE_MAP = {
-  "Doors & Gate": doorsGateIcon,
-  Windows: windowsIcon,
-  "Railings & Grills": railingsIcon,
-  "Wardrobe & Panels": wardrobePanelsIcon,
-  "Space Designer": spaceDesignerIcon,
-  Ceilings: ceilingsIcon,
-  Architecture: architectureIcon,
-  Furnishing: furnishingIcon,
-  "Marble & Tiles": marbleTilesIcon,
+  "Doors & Gate": "/cat-entryway.png",
+  Windows: "/cat-bedroom.png",
+  "Railings & Grills": "/cat-outdoor.png",
+  "Wardrobe & Panels": "/cat-office.png",
+  "Space Designer": "/cat-misc.png",
+  Ceilings: "/cat-dining-room.png",
+  Architecture: "/cat-living-room.png",
+  Furnishing: "/cat-home-decor.png",
+  "Marble & Tiles": "/cat-accent.png",
 };
 
 const CATEGORY_ROUTE_MAP = {
@@ -70,7 +61,7 @@ export function PopularSection() {
           </div>
           <div className="est-cats__grid">
             {POPULAR_CATEGORIES.map((c) => {
-              const image = CATEGORY_IMAGE_MAP[c.name] ?? doorsGateIcon;
+              const image = CATEGORY_IMAGE_MAP[c.name] ?? "/cat-living-room.png";
 
               return (
                 <a

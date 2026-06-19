@@ -649,6 +649,7 @@ class _HomeOwnerWindowEstimateDetailsPageState
         statusBarForegroundColor: Theme.of(context).brightness == Brightness.dark
             ? Colors.white
             : Colors.black,
+        resizeToAvoidBottomInset: true,
         builder: (context, data) {
           return Stack(
             children: [
@@ -1415,7 +1416,9 @@ class _HomeOwnerWindowEstimateDetailsPageState
               : controller == _heightController
                   ? _heightFocusNode
                   : null,
-          scrollPadding: EdgeInsets.zero,
+          scrollPadding: EdgeInsets.only(
+            bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+          ),
           keyboardType:
             controller == _widthController || controller == _heightController
             ? const TextInputType.numberWithOptions(decimal: true)

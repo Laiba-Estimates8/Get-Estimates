@@ -13,6 +13,9 @@
         ],
         "office-suite": [
           "os-getestimates-pk"
+        ],
+        "qr-portal": [
+          "get-estimates-qr-portal"
         ]
       }
     }

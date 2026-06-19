@@ -120,6 +120,7 @@ class _HomeOwnerAluminumPanelsPageState
       backgroundColor: HomeOwnerMintSheetColors.mintBackgroundOf(context),
       statusBarBackgroundColor: HomeOwnerMintSheetColors.mintBackgroundOf(context),
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
+      resizeToAvoidBottomInset: true,
       builder: (context, data) {
         final totalFooterHeight = data.homeOwnerBottomNavOuterHeight;
         final heroHeight = data.sy(308).clamp(280.0, 320.0);
@@ -382,7 +383,9 @@ class _HomeOwnerAluminumPanelsPageState
               Expanded(
                 child: TextField(
                   controller: _estimateNameController,
-                  scrollPadding: EdgeInsets.zero,
+                  scrollPadding: EdgeInsets.only(
+                    bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+                  ),
                   decoration: InputDecoration(
                     hintText: 'Enter name..',
                     hintStyle: TextStyle(
@@ -472,7 +475,9 @@ class _HomeOwnerAluminumPanelsPageState
           child: TextField(
             controller: controller,
             focusNode: focusNode,
-            scrollPadding: EdgeInsets.zero,
+            scrollPadding: EdgeInsets.only(
+              bottom: MediaQuery.viewInsetsOf(context).bottom + data.sy(24),
+            ),
             keyboardType: const TextInputType.numberWithOptions(decimal: true),
             inputFormatters: <TextInputFormatter>[
               FeetTextInputFormatter(allowEmpty: true),

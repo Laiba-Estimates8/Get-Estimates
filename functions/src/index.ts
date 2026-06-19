@@ -15,6 +15,45 @@ import {onThumbnailCreated} from "./thumbnail_url_stamp";
 
 export {enrichBidProjectTaxonomyOnWrite, onThumbnailCreated};
 
+const QR_USERS_COLLECTION = "qr_users";
+type QrRedirectTarget = {
+  platform: string;
+  label: string;
+  url: string;
+  action: string;
+  qrCodeLabel: string;
+};
+const QR_REDIRECT_TARGETS: Record<string, QrRedirectTarget> = {
+  instagram: {
+    platform: "instagram",
+    label: "Instagram QR Scan",
+    url: "https://www.instagram.com/getestimates.pk/",
+    action: "instagram",
+    qrCodeLabel: "instagram qr",
+  },
+  facebook: {
+    platform: "facebook",
+    label: "Facebook QR Scan",
+    url: "https://www.facebook.com/getestimates.pk/",
+    action: "facebook",
+    qrCodeLabel: "facebook qr",
+  },
+  login: {
+    platform: "qr_portal",
+    label: "Login QR Scan",
+    url: "https://get-estimates-website.web.app/login",
+    action: "login",
+    qrCodeLabel: "login qr",
+  },
+  signup: {
+    platform: "qr_portal",
+    label: "Signup QR Scan",
+    url: "https://get-estimates-website.web.app/signup",
+    action: "signup",
+    qrCodeLabel: "signup qr",
+  },
+};
+
 /** Backfill bid_projects taxonomy (Admin SDK). Invoke with gcloud identity token. */
 export const backfillBidProjectTaxonomyRun = onRequest(
   {invoker: "private", cors: false},
@@ -35,6 +74,160 @@ export const backfillBidProjectTaxonomyRun = onRequest(
       logger.error("backfillBidProjectTaxonomy failed", err);
       res.status(500).json({error: String(err)});
     }
+  },
+);
+
+function firstQueryValue(value: unknown): string {
+  if (Array.isArray(value)) return String(value[0] ?? "").trim();
+  return String(value ?? "").trim();
+}
+
+function detectTrackingKey(path: string): string {
+  const cleaned = String(path || "")
+    .toLowerCase()
+    .replace(/\/+/g, "/")
+    .replace(/^\/|\/$/g, "");
+  const parts = cleaned.split("/").filter(Boolean);
+  if (parts[0] === "qr" && parts[1]) return parts[1]!;
+  return parts[0] || "";
+}
+
+function sanitizeQrUserId(raw: unknown): string {
+  const value = String(raw || "").trim().toLowerCase();
+  if (!value) return "";
+  if (/^[a-zA-Z0-9_.-]+$/.test(value)) {
+    return value;
+  }
+  return value
+    .replace(/[^a-z0-9_.-]/g, "_")
+    .replace(/_+/g, "_")
+    .slice(0, 180);
+}
+
+function clip(value: string, max = 500): string {
+  return value.length > max ? value.slice(0, max) : value;
+}
+
+function maskIpAddress(ipAddress: string): string {
+  const raw = String(ipAddress || "").trim();
+  if (!raw) return "";
+  if (raw.includes(".")) {
+    const parts = raw.split(".");
+    if (parts.length === 4) return `${parts[0]}.${parts[1]}.${parts[2]}.x`;
+  }
+  if (raw.includes(":")) {
+    const parts = raw.split(":").filter(Boolean);
+    if (parts.length >= 2) return `${parts.slice(0, 2).join(":")}::*`;
+  }
+  return raw;
+}
+
+export const trackSocialQr = onRequest(
+  {invoker: "public", cors: false},
+  async (req, res) => {
+    const key = detectTrackingKey(req.path);
+    const target = QR_REDIRECT_TARGETS[key];
+    if (!target) {
+      res.status(404).send("QR target not found.");
+      return;
+    }
+
+    const utmSource = firstQueryValue(req.query.utm_source) || "qr_code";
+    const utmMedium = firstQueryValue(req.query.utm_medium) || "offline_scan";
+    const utmCampaign = firstQueryValue(req.query.utm_campaign);
+    const referrer = firstQueryValue(req.get("referer"));
+    const userAgent = firstQueryValue(req.get("user-agent"));
+    const forwardedFor = firstQueryValue(req.get("x-forwarded-for"));
+    const ipAddress = forwardedFor.split(",")[0]?.trim() || req.ip || "";
+    const maskedIpAddress = maskIpAddress(ipAddress);
+    const scannedByName = firstQueryValue(req.query.name) || firstQueryValue(req.query.user);
+    const scannedByEmail = firstQueryValue(req.query.user);
+    const scannedById = sanitizeQrUserId(
+      firstQueryValue(req.query.uid) ||
+        firstQueryValue(req.query.user_id) ||
+        firstQueryValue(req.query.userId),
+    ) ||
+      sanitizeQrUserId(
+        firstQueryValue(req.query.user) && firstQueryValue(req.query.user).includes("@")
+          ? `email_${firstQueryValue(req.query.user)}`
+          : "",
+      );
+    const scannedByLabel =
+      scannedByName ||
+      scannedByEmail ||
+      (scannedById ? `User ${scannedById}` : maskedIpAddress ? `Anonymous ${maskedIpAddress}` : "Anonymous visitor");
+  const destination = new URL(target.url);
+
+  if (utmSource) destination.searchParams.set("utm_source", utmSource);
+  if (utmMedium) destination.searchParams.set("utm_medium", utmMedium);
+  if (utmCampaign) destination.searchParams.set("utm_campaign", utmCampaign);
+  destination.searchParams.set("qr_action", target.action);
+  destination.searchParams.set("qr_source", "portal");
+
+  try {
+    const shouldTrackQrScan = key === "instagram" || key === "facebook";
+    if (shouldTrackQrScan && !scannedById) {
+      logger.warn("trackSocialQr: Instagram/Facebook scan without user identity", {
+        path: req.path,
+        uidParam: firstQueryValue(req.query.uid),
+        userIdParam: firstQueryValue(req.query.user_id),
+        userId2Param: firstQueryValue(req.query.userId),
+        userEmailParam: firstQueryValue(req.query.user),
+      });
+    }
+
+    if (scannedById && shouldTrackQrScan) {
+      const qrUserRef = db.collection(QR_USERS_COLLECTION).doc(scannedById);
+      const isInstagram = key === "instagram";
+      const isFacebook = key === "facebook";
+      const scanPayload = {
+        uid: scannedById,
+        fullName: clip(scannedByName || scannedByEmail || scannedByLabel, 200),
+        email: clip(scannedByEmail, 200),
+        platform: target.platform,
+        label: target.label,
+        action: target.action,
+        profileUrl: target.url,
+        destinationUrl: target.url,
+        campaignUrl: destination.toString(),
+        utmSource,
+        utmMedium,
+        utmCampaign,
+        source: "qr_user_scan",
+        scanSource: "public_qr",
+        qrCodeKey: key,
+        qrCodeLabel: target.qrCodeLabel,
+        scanTarget: key,
+        redirectPath: req.path,
+        referrer: clip(referrer, 500),
+        userAgent: clip(userAgent, 1000),
+        ipAddress: clip(ipAddress, 120),
+        createdAt: admin.firestore.FieldValue.serverTimestamp(),
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      };
+
+      await qrUserRef.set(
+        {
+          uid: scannedById,
+          fullName: clip(scannedByName || scannedByEmail || scannedByLabel, 200),
+          email: clip(scannedByEmail, 200),
+          status: "active",
+          lastScanAt: admin.firestore.FieldValue.serverTimestamp(),
+          totalScans: admin.firestore.FieldValue.increment(1),
+          instagramScans: admin.firestore.FieldValue.increment(isInstagram ? 1 : 0),
+          facebookScans: admin.firestore.FieldValue.increment(isFacebook ? 1 : 0),
+          updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+        },
+        {merge: true},
+      );
+
+      await qrUserRef.collection("scans").add(scanPayload);
+    }
+  } catch (err) {
+      logger.error("trackSocialQr: failed to store scan", err);
+  }
+
+    res.redirect(302, destination.toString());
   },
 );
 

@@ -106,8 +106,11 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
       designHeight: _designHeight,
       backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
+      resizeToAvoidBottomInset: true,
       builder: (context, data) {
-        final bottomInset = data.homeOwnerShellNavOverlayHeight(context);
+        final bottomInset = data.keyboardBottomInset > 0.5
+            ? data.sy(10)
+            : data.homeOwnerShellNavOverlayHeight(context) + data.sy(10);
         return Stack(
           fit: StackFit.expand,
           children: [
