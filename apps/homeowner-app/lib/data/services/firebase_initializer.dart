@@ -128,6 +128,7 @@ class FirebaseInitializer {
     if (_coreInitialized) return;
     try {
       await _firebaseInitializeWithRetry();
+      await _activateAppCheck();
       _coreInitialized = true;
     } catch (e, st) {
       debugPrint('[FirebaseInitializer] initializeCore failed (non-fatal): $e');
@@ -152,19 +153,19 @@ class FirebaseInitializer {
     if (_servicesInitialized) return;
     _servicesInitialized = true;
 
-    // Before Auth, Firestore, Storage, etc. — required for Play Integrity / App Attest.
-    await _activateAppCheck();
+    // App Check is now activated in initializeCore() before runApp()
+    // so it's ready immediately when Firebase services need it.
 
     // Android phone auth: never set [appVerificationDisabledForTesting] to true for real numbers—
     // that mode is for Firebase *test* phone numbers only.
     // Store builds: [forceRecaptchaFlow] false so Play Integrity silent verification is preferred;
     // reCAPTCHA browser flow remains a fallback via MainActivity intent handling.
-    // Debug only: force visible reCAPTCHA when Play Integrity / emulators cannot attest.
+    // Debug builds: force reCAPTCHA because Play Integrity validation fails with debug signing keys.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
       try {
         await FirebaseAuth.instance.setSettings(
           appVerificationDisabledForTesting: false,
-          forceRecaptchaFlow: false,
+          forceRecaptchaFlow: kDebugMode,
         );
       } catch (e, st) {
         debugPrint('FirebaseAuth.setSettings failed: $e');
