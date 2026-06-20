@@ -13,7 +13,10 @@ import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/data/services/firebase_initializer.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
+import 'package:package_info_plus/package_info_plus.dart';
 import 'dart:async' show unawaited;
+import 'dart:ui';
 
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
@@ -57,6 +60,7 @@ Future<void> main() async {
   // `initializeCore()` always completes `firebaseReady` so the app can
   // launch in a degraded mode if init permanently fails.
   await FirebaseInitializer.initializeCore();
+  await _initializeErrorMonitoring(appName: 'GetEstimates-Homeowner');
   await LocalStorageService.instance.ensureInitialized();
   await RetiredQuickSignInCleanup.run();
   await AppThemeController.instance.ensureInitialized();
@@ -91,6 +95,46 @@ Future<void> main() async {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(_startBackgroundInitialization());
   });
+}
+
+Future<void> _initializeErrorMonitoring({required String appName}) async {
+  final packageInfo = await PackageInfo.fromPlatform();
+  final version = packageInfo.buildNumber.isEmpty
+      ? packageInfo.version
+      : '${packageInfo.version}+${packageInfo.buildNumber}';
+
+  await ErrorMonitoringService().init(
+    apiUrl: 'https://monitoring-backend-420021739984.us-central1.run.app',
+    apiKey: 'monitoring-sdk-default-key-change-in-production',
+    appName: appName,
+    appVersion: version,
+  );
+
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    unawaited(
+      ErrorMonitoringService().logError(
+        details.exceptionAsString(),
+        error: details.exception,
+        stackTrace: details.stack,
+        severity: ErrorSeverity.high,
+        errorType: 'FlutterError',
+      ),
+    );
+  };
+
+  PlatformDispatcher.instance.onError = (error, stackTrace) {
+    unawaited(
+      ErrorMonitoringService().logError(
+        error.toString(),
+        error: error,
+        stackTrace: stackTrace,
+        severity: ErrorSeverity.critical,
+        errorType: 'UncaughtPlatformError',
+      ),
+    );
+    return false;
+  };
 }
 
 /// Performs longer-running startup work without blocking the UI first frame.

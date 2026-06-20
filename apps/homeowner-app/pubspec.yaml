@@ -45,6 +45,7 @@ dependencies:
   firebase_core: ^4.8.0
   firebase_auth: ^6.5.1
   cloud_firestore: ^6.4.0
+  cloud_functions: ^6.3.3
   firebase_storage: ^13.4.0
   firebase_messaging: ^16.2.1
   flutter_local_notifications: ^22.0.0
@@ -66,6 +67,8 @@ dependencies:
   audioplayers: ^6.6.0
   package_info_plus: ^10.1.0
   http: ^1.6.0
+  error_monitoring_sdk:
+    path: ../../security-monitoring-bridge/apps/mobile-sdk
   model_viewer_plus: ^1.10.0
   vector_math: ^2.2.0
   # Patched fork: faster plane mesh & hits on slower / smaller phones (see packages/ar_flutter_plugin_2).
@@ -156,3 +159,6 @@ flutter_native_splash:
   web: false
   android_12:
     color: "#FFFFFF"
+
+dependency_overrides:
+  win32: ^6.0.1

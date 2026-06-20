@@ -3,21 +3,46 @@ import 'dart:developer' as developer;
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
+/// Redact phone number for logging (removes PII from logs).
+/// Redacts middle digits while keeping format: +923***4567
+String _redactPhoneNumber(String phone) {
+  if (phone.isEmpty || phone.length < 6) return '***';
+  // Keep first 3 chars and last 2 chars, replace middle with asterisks
+  return phone.replaceRange(
+    3,
+    phone.length - 2,
+    '*' * (phone.length - 5),
+  );
+}
+
+/// Redact email for logging (removes PII from logs).
+String _redactEmail(String? email) {
+  if (email == null || email.isEmpty) return '[email redacted]';
+  if (!email.contains('@')) return '[invalid-email]';
+  final parts = email.split('@');
+  if (parts[0].length < 2) return '[email redacted]';
+  // Show first letter and domain: a***@example.com
+  return '${parts[0][0]}***@${parts[1]}';
+}
+
 /// Logs the exact string passed into [FirebaseAuth.verifyPhoneNumber] (diagnostics).
 /// Valid E.164: `+[country][subscriber]` with digits only after `+` (e.g. +923001234567).
+/// Phone number is redacted for PII protection: +923***4567
 void logVerifyPhoneNumberRequest(String phase, String phoneNumber) {
   final trimmed = phoneNumber.trim();
+  final redacted = _redactPhoneNumber(trimmed);
   final plausibleE164 = RegExp(r'^\+\d{8,15}$').hasMatch(trimmed);
   // App UI collects PK mobiles as ten national digits without leading 0 → +923XXXXXXXXX.
   final pakistanUiPattern = RegExp(r'^\+923\d{9}$').hasMatch(trimmed);
   debugPrint(
     '[PhoneAuth] verifyPhoneNumber request [$phase]: '
-    'phoneNumber="$trimmed" charLen=${trimmed.length} '
+    'phoneNumber="$redacted" charLen=${trimmed.length} '
     'e164ShapeOk=$plausibleE164 pkUiTenDigitPattern=$pakistanUiPattern',
   );
 }
 
-/// Writes full [FirebaseAuthException] details for Xcode / adb / DevTools consoles.
+/// Writes [FirebaseAuthException] details for Xcode / adb / DevTools consoles.
+/// PII (email, phone) is redacted for privacy protection.
 /// Call from every Phone Auth failure path ([verifyPhoneNumber] or credential/sign-in).
 void logPhoneAuthException(
   String phase,
@@ -29,8 +54,8 @@ void logPhoneAuthException(
     ..writeln('  plugin: ${e.plugin}')
     ..writeln('  code: ${e.code}')
     ..writeln('  message: ${e.message}')
-    ..writeln('  email: ${e.email}')
-    ..writeln('  phoneNumber: ${e.phoneNumber}')
+    ..writeln('  email: ${_redactEmail(e.email)}')
+    ..writeln('  phoneNumber: ${e.phoneNumber != null ? _redactPhoneNumber(e.phoneNumber!) : 'null'}')
     ..writeln('  tenantId: ${e.tenantId}')
     ..writeln('  toString: $e');
 

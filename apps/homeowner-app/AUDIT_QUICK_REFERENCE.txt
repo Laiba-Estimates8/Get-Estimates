@@ -1,0 +1,267 @@
+================================================================================
+  GET ESTIMATES HOMEOWNER APP - SECURITY AUDIT QUICK REFERENCE
+  Date: June 20, 2026 | iOS + Android | Total: 20 Issues
+================================================================================
+
+CRITICAL (Do in 48 Hours):
+┌─ #1 Hardcoded Groq API Key (Shared Code)
+│   File: lib/core/services/home_owner_ai_chat_config.dart
+│   Key: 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
+│   Action: REVOKE IMMEDIATELY in Groq console
+│   Impact: API abuse, cost exploitation, service disruption
+│
+├─ #2 Payment Card Data in Firestore (Shared Code)
+│   File: lib/core/home_owner/saved_payment_card_store.dart
+│   Problem: Card numbers, expiry, CVC stored in plaintext
+│   Action: DELETE ALL DOCUMENTS, disable UI, add Firestore rule block
+│   Impact: PCI-DSS violation, user fraud risk, regulatory fines
+│
+└─ #3 Google OAuth Credentials at Risk (Platform-Specific)
+    iOS: ios/Runner/GoogleService-Info.plist
+    Android: android/app/google-services.json
+    Mitigation: Keys are restricted (bundle ID/cert hash), verify in Console
+    Action: Verify API restrictions in Google Cloud, monitor usage
+
+HIGH (Fix This Sprint - 1-2 Weeks):
+┌─ #4 Phone Numbers in Logs (Shared Code - GDPR Violation)
+│   File: lib/core/auth/phone_auth_error_messages.dart
+│   Problem: Full phone numbers visible in Logcat, Crashlytics, crash logs
+│   Fix: Redact to +92**********789 using _redactPhoneNumber() helper
+│
+├─ #5 Intent Hijacking Vulnerability (Android Only)
+│   File: android/app/src/main/AndroidManifest.xml (lines 72-82)
+│   Problem: SignInWithAppleCallback exported=true, can be hijacked
+│   Fix: Add intent validation or set exported="false"
+│
+├─ #6 Missing Network Security Config (Android Only)
+│   Missing: android/app/src/main/res/xml/network_security_config.xml
+│   Problem: No explicit HTTPS enforcement on older Android
+│   Fix: Create config enforcing HTTPS for all production domains
+│
+├─ #7 No Backend API Proxy (Shared Code)
+│   Current: Groq API key sent from app
+│   Fix: Create Cloud Function to call Groq (key stays on backend)
+│
+├─ #8 No Payment Tokenization (Shared Code)
+│   Current: Raw card data being stored
+│   Fix: Integrate Stripe/Braintree, store only token
+│
+├─ #9 Missing HTTP Request Timeouts (Shared Code)
+│   Files: *_api_client.dart files
+│   Problem: Network hangs indefinitely if server unresponsive
+│   Fix: Add .timeout(Duration(seconds: 30)) to all HTTP calls
+│
+└─ #10 Unvalidated API Responses (Shared Code)
+    File: window_mesh_api_client.dart
+    Problem: Only checks if response is Map, doesn't validate fields
+    Fix: Create typed response classes with field validation
+
+MEDIUM (Next Sprint - 2-3 Weeks):
+├─ #11 Catch-All Exception Handlers (39 instances)
+├─ #12 Loose Null Safety Assertions
+├─ #13 Uncapped Image Precaching (50MB+ cache)
+├─ #14 Hardcoded Admin UID in Firestore Rules
+├─ #15 Incomplete Privacy Policy (missing retention periods)
+├─ #16 Firestore Rules Missing Explicit Block
+├─ #17 No Network Timeouts
+└─ #18 Insufficient Input Validation
+
+LOW (Nice-to-Have - 1-2 Months):
+├─ #19 145+ Debug Print Statements
+├─ #20 GDPR Deletion Flow Untested
+└─ ... (see detailed documents)
+
+================================================================================
+  IMMEDIATE ACTION ITEMS (Next 48 Hours)
+================================================================================
+
+MONDAY:
+  [ ] 09:00 - Team standup: discuss audit findings
+  [ ] 10:00 - Revoke Groq API key in https://console.groq.com
+  [ ] 11:00 - Verify key is disabled (test API calls should fail)
+  [ ] 14:00 - DBA: backup production Firestore
+  [ ] 15:00 - Dev: run card data deletion script
+  [ ] 16:00 - QA: verify deletion (query: 0 documents)
+
+TUESDAY:
+  [ ] 09:00 - Frontend: remove card storage from UI
+  [ ] 10:00 - Backend: deploy Firestore rule blocking savedPaymentCard
+  [ ] 11:00 - QA: test card storage is disabled
+  [ ] 14:00 - Build: create beta release without card storage
+  [ ] 15:00 - Security: audit Firestore again (0 card documents)
+
+WEDNESDAY:
+  [ ] 09:00 - Legal: draft user notification email
+  [ ] 10:00 - Product: approve notification text
+  [ ] 14:00 - Ops: send notification to all users
+  [ ] 15:00 - Support: prepare FAQ for user inquiries
+
+THURSDAY:
+  [ ] 09:00 - All: final verification sweep
+  [ ] 10:00 - Security: full Firestore audit
+  [ ] 11:00 - Backup: confirm backups exclude card data
+  [ ] 14:00 - Deploy: beta testing complete, ready for release
+
+================================================================================
+  PLATFORM COMPARISON MATRIX
+================================================================================
+
+                    iOS                Android             Shared Code
+                    ───────────────    ───────────────    ───────────────
+API Keys            ⚠️ GoogleService   ⚠️ google-services 🔴 Groq hardcoded
+                       in plist.json      .json
+
+Payment Cards       🔴 Firestore       🔴 Firestore       🔴 Card store
+                       plaintext          plaintext           implementation
+
+Phone Logging       ⚠️ In logs         ⚠️ In Logcat        🔴 Shared logger
+                       Crashlytics        Crashlytics
+
+Intent Security     ✅ N/A             🟠 HIGH Risk        🟢 Android only
+
+Network Config      ✅ HTTPS default   🟠 Missing          🟢 Android gap
+
+Permissions         ✅ Secure          ✅ Secure           ✅ Both safe
+
+Build Security      ✅ Signing OK      ✅ Signing OK       ✅ Both secure
+
+Firebase Setup      ✅ App Check       ✅ App Check        ✅ Both secure
+
+================================================================================
+  EFFORT & TIMELINE ESTIMATE
+================================================================================
+
+Phase 1 (Critical):     Week 1      3-5 days         2-3 developers
+Phase 2 (High):         Weeks 2-3   5-10 days        2-3 developers
+Phase 3 (Medium):       Weeks 4-5   5-10 days        1-2 developers
+Phase 4 (Low):          Weeks 6+    5-10 days        1 developer
+
+TOTAL:                  4-5 weeks   20-35 days       2-3 developers
+
+Critical Path:          API key revocation + card deletion (48 hours)
+Longest Task:           Backend API proxy + tokenization (~5 days)
+
+================================================================================
+  WHAT TO DO NEXT
+================================================================================
+
+1. READ:
+   ✓ This file (quick reference)
+   ✓ AUDIT_SUMMARY.md (executive overview)
+   ✓ SECURITY_AUDIT_COMBINED.md (detailed findings)
+
+2. ASSIGN:
+   ✓ Each critical item to an owner
+   ✓ Track in SECURITY_FIX_CHECKLIST.md
+   ✓ Update status as work progresses
+
+3. EXECUTE:
+   ✓ Follow "Immediate Action Items" above
+   ✓ Complete Phase 1 within 48 hours
+   ✓ Keep team informed of blockers
+
+4. VERIFY:
+   ✓ Run unit tests for each fix
+   ✓ Security tests before release
+   ✓ Compliance check before deployment
+
+5. RELEASE:
+   ✓ Beta → Staged rollout (10% → 50% → 100%)
+   ✓ Monitor Crashlytics for new errors
+   ✓ Standby for 48 hours post-release
+
+================================================================================
+  IMPORTANT CONTACTS
+================================================================================
+
+Security Lead:        [Your Name]         [Email/Slack]
+Tech Lead:            [Your Name]         [Email/Slack]
+Backend Lead:         [Your Name]         [Email/Slack]
+Mobile Lead (iOS):    [Your Name]         [Email/Slack]
+Mobile Lead (Android):[Your Name]         [Email/Slack]
+
+On-Call Escalation:   [Phone Number]      [Hours: 24/7]
+
+================================================================================
+  KEY DECISIONS TO MAKE TODAY
+================================================================================
+
+1. Payment Processor Selection:
+   ☐ Stripe         (preferred: widest support)
+   ☐ Braintree      (good for all regions)
+   ☐ Square         (simple integration)
+   ☐ Other: _____________
+
+2. Notification Strategy:
+   ☐ Email only
+   ☐ In-app banner
+   ☐ Push notification + email
+   ☐ Landing page on first app open
+
+3. Migration Timeline:
+   ☐ Disable card storage immediately (today)
+   ☐ Implement tokenization over 2 weeks
+   ☐ Soft-launch payment with tokens
+   ☐ Full cleanup after 30 days
+
+4. Monitoring Strategy:
+   ☐ Firebase Crashlytics (recommended)
+   ☐ Custom analytics dashboard
+   ☐ Daily alerts for errors
+   ☐ Weekly security audit
+
+================================================================================
+  COMPLIANCE IMPACT
+================================================================================
+
+BEFORE Audit Fix:
+  PCI DSS:              ❌ Non-compliant (plaintext cards)
+  GDPR:                 ⚠️ Partial (PII in logs)
+  OWASP Mobile Top 10:  ⚠️ Multiple issues (#1, #2, #5)
+
+AFTER Audit Fix:
+  PCI DSS:              ✅ Compliant (tokenization)
+  GDPR:                 ✅ Compliant (PII redacted, retention policy)
+  OWASP Mobile Top 10:  ✅ Compliant (all fixes applied)
+
+Regulatory Risk:
+  Before: HIGH (fines possible, user lawsuits)
+  After:  LOW (standard industry practice)
+
+================================================================================
+  SUCCESS METRICS
+================================================================================
+
+Code Metrics:
+  Hardcoded Secrets:          1 → 0
+  Plaintext Card Data:        YES → NO
+  PII in Logs:               YES → NO
+  Unvalidated API Calls:     5+ → 0
+  Catch-All Exceptions:      39 → <5
+
+Compliance Metrics:
+  PCI DSS Violations:         1 → 0
+  GDPR Data Minimization:    ⚠️ → ✅
+  OWASP M1 (Broken Auth):    ❌ → ✅
+  OWASP M2 (Insecure Storage):⚠️ → ✅
+
+Operational Metrics:
+  API Key Abuse Events:       Monitor (alert on >1/day)
+  Card Data Queries:          Should be 0 after deletion
+  PII Log Events:            Monitor (alert on any)
+  Security Exceptions:        Monitor & log all
+
+================================================================================
+  DOCUMENT REFERENCES
+================================================================================
+
+For Details:              See SECURITY_AUDIT_COMBINED.md
+For Tracking Progress:    See SECURITY_FIX_CHECKLIST.md
+For Team Overview:        See AUDIT_SUMMARY.md
+For Implementation:       See detailed findings below each issue
+For Testing:             See "Testing Checklist" in main report
+
+Generated: June 20, 2026
+Next Review: September 20, 2026 (Quarterly)
+
+================================================================================
