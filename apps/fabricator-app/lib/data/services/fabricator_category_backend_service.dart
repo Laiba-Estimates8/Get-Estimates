@@ -1,5 +1,6 @@
 import 'package:app/core/fabricator/fabricator_category_map.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 
 /// Firebase-backed storage for the centralized home owner category map.
 class FabricatorCategoryBackendService {
@@ -15,11 +16,26 @@ class FabricatorCategoryBackendService {
       _firestore.collection(_collection).doc(_document);
 
   Future<Map<String, dynamic>> fetchCategoryConfig() async {
-    final snapshot = await _docRef.get();
-    if (!snapshot.exists || snapshot.data() == null) {
-      return FabricatorCategoryMap.toBackendDocument();
+    try {
+      final snapshot = await _docRef.get();
+      if (!snapshot.exists || snapshot.data() == null) {
+        return FabricatorCategoryMap.toBackendDocument();
+      }
+      return snapshot.data()!;
+    } catch (error, stackTrace) {
+      await ErrorMonitoringService().logError(
+        'Fabricator category config fetch failed',
+        error: error,
+        stackTrace: stackTrace,
+        severity: ErrorSeverity.high,
+        errorType: 'FabricatorCategoryConfigFailure',
+        customData: {
+          'collection': _collection,
+          'document': _document,
+        },
+      );
+      rethrow;
     }
-    return snapshot.data()!;
   }
 
   Future<void> seedDefaultsIfMissing() async {
