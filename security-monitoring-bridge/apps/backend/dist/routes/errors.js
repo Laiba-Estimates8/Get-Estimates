@@ -35,13 +35,13 @@ var __importStar = (this && this.__importStar) || (function () {
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const admin = __importStar(require("firebase-admin"));
-const errorHandler_1 = require("@middleware/errorHandler");
-const validation_1 = require("@middleware/validation");
-const validation_2 = require("@middleware/validation");
-const logger_1 = require("@utils/logger");
-const redis_1 = require("@utils/redis");
+const errorHandler_1 = require("../middleware/errorHandler");
+const validation_1 = require("../middleware/validation");
+const validation_2 = require("../middleware/validation");
+const firebase_1 = require("../utils/firebase");
+const logger_1 = require("../utils/logger");
+const redis_1 = require("../utils/redis");
 const router = (0, express_1.Router)();
-const db = admin.firestore();
 /**
  * POST /api/v1/errors/report
  * Submit error report from client
@@ -50,25 +50,26 @@ router.post('/report', (0, validation_1.validateBody)(validation_2.schemas.error
     const { message, severity, errorType, stackTrace, userId, context, customData } = req.body;
     const deviceId = req.deviceId || 'unknown';
     try {
+        const enrichedContext = {
+            ...(context ?? {}),
+            ...(req.headers['x-app-version'] ? { appVersion: req.headers['x-app-version'] } : {}),
+            ...(req.headers['x-os-version'] ? { osVersion: req.headers['x-os-version'] } : {}),
+        };
         const errorDoc = {
             message,
             severity,
             errorType,
-            stackTrace,
-            userId: userId || req.user?.uid,
+            ...(stackTrace ? { stackTrace } : {}),
+            ...(userId || req.user?.uid ? { userId: userId || req.user?.uid } : {}),
             deviceId,
-            context: {
-                ...context,
-                appVersion: req.headers['x-app-version'],
-                osVersion: req.headers['x-os-version'],
-            },
-            customData,
+            ...(Object.keys(enrichedContext).length > 0 ? { context: enrichedContext } : {}),
+            ...(customData ? { customData } : {}),
             createdAt: admin.firestore.FieldValue.serverTimestamp(),
             synced: false,
             isDuplicate: false,
         };
         // Store in Firestore
-        const docRef = await db.collection('errors').add(errorDoc);
+        const docRef = await (0, firebase_1.getDb)().collection('errors').add(errorDoc);
         // Send alert email if critical
         if (severity === 'high' || severity === 'critical') {
             // Trigger email alert (via Cloud Function or background job)
@@ -118,6 +119,7 @@ router.post('/report-batch', (0, validation_1.validateBody)(validation_2.schemas
         });
     }
     try {
+        const db = (0, firebase_1.getDb)();
         const batch = db.batch();
         const docIds = [];
         let criticalCount = 0;
@@ -178,7 +180,7 @@ router.get('/', (0, errorHandler_1.asyncHandler)(async (req, res) => {
     const offset = parseInt(req.query.offset) || 0;
     const { severity, errorType, userId } = req.query;
     try {
-        let query = db.collection('errors');
+        let query = (0, firebase_1.getDb)().collection('errors');
         // Apply filters
         if (severity) {
             query = query.where('severity', '==', severity);
@@ -236,6 +238,7 @@ router.get('/:id', (0, errorHandler_1.asyncHandler)(async (req, res) => {
             });
         }
         // Get from Firestore
+        const db = (0, firebase_1.getDb)();
         const doc = await db.collection('errors').doc(id).get();
         if (!doc.exists) {
             return res.status(404).json({
@@ -278,6 +281,7 @@ router.delete('/:id', (0, errorHandler_1.asyncHandler)(async (req, res) => {
     const { id } = req.params;
     try {
         // Delete from Firestore
+        const db = (0, firebase_1.getDb)();
         await db.collection('errors').doc(id).delete();
         // Remove from cache
         await (0, redis_1.getRedisClient)().del(`error:${id}`);

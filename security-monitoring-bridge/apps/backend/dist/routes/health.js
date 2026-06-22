@@ -2,8 +2,8 @@
 Object.defineProperty(exports, "__esModule", { value: true });
 const express_1 = require("express");
 const firestore_1 = require("firebase-admin/firestore");
-const redis_1 = require("@utils/redis");
-const logger_1 = require("@utils/logger");
+const redis_1 = require("../utils/redis");
+const logger_1 = require("../utils/logger");
 const router = (0, express_1.Router)();
 /**
  * GET /health

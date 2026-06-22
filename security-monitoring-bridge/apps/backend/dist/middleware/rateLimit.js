@@ -1,8 +1,8 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.strictRateLimiter = exports.rateLimiter = void 0;
-const redis_1 = require("@utils/redis");
-const logger_1 = require("@utils/logger");
+const redis_1 = require("../utils/redis");
+const logger_1 = require("../utils/logger");
 // Rate limit configuration
 const LIMITS = {
     // Per IP address

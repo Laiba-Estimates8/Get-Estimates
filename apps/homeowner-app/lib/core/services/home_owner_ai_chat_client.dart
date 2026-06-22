@@ -1,4 +1,4 @@
-import 'dart:convert';
+import 'dart:async';
 
 import 'package:app/core/services/home_owner_ai_chat_config.dart';
 import 'package:app/core/services/home_owner_ai_estimate_assistant.dart';
@@ -176,7 +176,7 @@ Strict rules:
       )
           .timeout(
         const Duration(seconds: 35),
-        onTimeOut: () =>
+        onTimeout: () =>
             throw TimeoutException('Chat request timed out after 35 seconds'),
       );
       data = result.data;
