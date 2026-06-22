@@ -10,6 +10,8 @@ import { errorHandler } from './middleware/errorHandler';
 import { requestValidator } from './middleware/validation';
 import { rateLimiter } from './middleware/rateLimit';
 import { authMiddleware } from './middleware/auth';
+import { piiRedaction } from './middleware/piiRedaction';
+import { securityMonitor } from './middleware/securityMonitor';
 import errorRoutes from './routes/errors';
 import dashboardRoutes from './routes/dashboard';
 import healthRoutes from './routes/health';
@@ -72,8 +74,14 @@ app.use((req: Request, res: Response, next: NextFunction) => {
   next();
 });
 
+// Security monitoring (runs before rate limiting — always records events)
+app.use(securityMonitor);
+
 // Rate limiting
 app.use('/api/', rateLimiter);
+
+// PII redaction — strips sensitive data before reaching route handlers
+app.use('/api/v1/errors/', piiRedaction);
 
 // Request validation
 app.use('/api/', requestValidator);

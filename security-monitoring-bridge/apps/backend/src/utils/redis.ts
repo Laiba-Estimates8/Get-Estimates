@@ -192,6 +192,7 @@ function createMockRedisClient(): RedisClientType {
     ttl: async () => 60,
     get: async () => null,
     lPush: async () => 1,
+    lTrim: async () => 'OK',
     set: async () => 'OK',
     setEx: async () => 'OK',
     del: async () => 0,
