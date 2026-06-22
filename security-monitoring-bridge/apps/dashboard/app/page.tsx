@@ -471,68 +471,78 @@ export default function Dashboard() {
               </h4>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
-                {/* Phase 1: Immediate */}
-                <div className="rounded-lg border border-amber-300 bg-white p-4">
-                  <h5 className="mb-3 text-xs font-bold text-amber-900">⚡ Phase 1: This Week</h5>
+                {/* Phase 1 */}
+                <div className="rounded-lg border border-emerald-300 bg-white p-4">
+                  <h5 className="mb-3 flex items-center gap-1 text-xs font-bold text-emerald-900">
+                    <span>⚡ Phase 1: This Week</span>
+                    <span className="ml-auto rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">4/5 done</span>
+                  </h5>
                   <ul className="space-y-2 text-xs text-slate-600">
-                    <li className="flex items-center gap-2">
-                      <span className="text-lg">☐</span> CloudFlare DDoS Protection
+                    <li className="flex items-center gap-2 text-slate-400">
+                      <span className="text-base">☐</span> CloudFlare DDoS Protection
+                      <span className="ml-auto text-[10px] text-amber-600">manual</span>
                     </li>
-                    <li className="flex items-center gap-2">
-                      <span className="text-lg">☐</span> API Key Rotation
+                    <li className="flex items-center gap-2 text-emerald-700 font-medium">
+                      <span className="text-base">✅</span> API Key Rotation Script
                     </li>
-                    <li className="flex items-center gap-2">
-                      <span className="text-lg">☐</span> Google Secret Manager
+                    <li className="flex items-center gap-2 text-emerald-700 font-medium">
+                      <span className="text-base">✅</span> Google Secret Manager Script
                     </li>
-                    <li className="flex items-center gap-2">
-                      <span className="text-lg">☐</span> Firestore Backups
+                    <li className="flex items-center gap-2 text-emerald-700 font-medium">
+                      <span className="text-base">✅</span> Firestore Backup Script
                     </li>
-                    <li className="flex items-center gap-2">
-                      <span className="text-lg">☐</span> Privacy Policy
+                    <li className="flex items-center gap-2 text-emerald-700 font-medium">
+                      <span className="text-base">✅</span> Privacy Policy Page
                     </li>
                   </ul>
                 </div>
 
-                {/* Phase 2: Short-term */}
-                <div className="rounded-lg border border-orange-300 bg-white p-4">
-                  <h5 className="mb-3 text-xs font-bold text-orange-900">📅 Phase 2: Next 2 Weeks</h5>
+                {/* Phase 2 */}
+                <div className="rounded-lg border border-emerald-300 bg-white p-4">
+                  <h5 className="mb-3 flex items-center gap-1 text-xs font-bold text-emerald-900">
+                    <span>📅 Phase 2: Next 2 Weeks</span>
+                    <span className="ml-auto rounded-full bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700">5/5 done</span>
+                  </h5>
                   <ul className="space-y-2 text-xs text-slate-600">
-                    <li className="flex items-center gap-2">
-                      <span className="text-lg">☐</span> WAF (Web Application Firewall)
+                    <li className="flex items-center gap-2 text-emerald-700 font-medium">
+                      <span className="text-base">✅</span> WAF Rules Template
                     </li>
-                    <li className="flex items-center gap-2">
-                      <span className="text-lg">☐</span> PII Redaction Impl.
+                    <li className="flex items-center gap-2 text-emerald-700 font-medium">
+                      <span className="text-base">✅</span> PII Redaction (backend + SDK)
                     </li>
-                    <li className="flex items-center gap-2">
-                      <span className="text-lg">☐</span> Rate Limit Tuning
+                    <li className="flex items-center gap-2 text-emerald-700 font-medium">
+                      <span className="text-base">✅</span> Rate Limit Tuning
                     </li>
-                    <li className="flex items-center gap-2">
-                      <span className="text-lg">☐</span> Security Monitoring
+                    <li className="flex items-center gap-2 text-emerald-700 font-medium">
+                      <span className="text-base">✅</span> Security Event Monitoring
                     </li>
-                    <li className="flex items-center gap-2">
-                      <span className="text-lg">☐</span> Mobile App Audit
+                    <li className="flex items-center gap-2 text-emerald-700 font-medium">
+                      <span className="text-base">✅</span> Mobile App Security Audit
                     </li>
                   </ul>
                 </div>
 
                 {/* Phase 3 & 4 */}
                 <div className="rounded-lg border border-cyan-300 bg-white p-4">
-                  <h5 className="mb-3 text-xs font-bold text-cyan-900">🔮 Phase 3-4: Ongoing</h5>
+                  <h5 className="mb-3 flex items-center gap-1 text-xs font-bold text-cyan-900">
+                    <span>🔮 Phase 3-4: Ongoing</span>
+                    <span className="ml-auto rounded-full bg-cyan-100 px-1.5 py-0.5 text-[10px] font-bold text-cyan-700">1/5 done</span>
+                  </h5>
                   <ul className="space-y-2 text-xs text-slate-600">
-                    <li className="flex items-center gap-2">
-                      <span className="text-lg">☐</span> Penetration Testing
+                    <li className="flex items-center gap-2 text-slate-400">
+                      <span className="text-base">☐</span> Penetration Testing
                     </li>
-                    <li className="flex items-center gap-2">
-                      <span className="text-lg">☐</span> GDPR/CCPA Compliance
+                    <li className="flex items-center gap-2 text-slate-400">
+                      <span className="text-base">☐</span> GDPR/CCPA Compliance
                     </li>
-                    <li className="flex items-center gap-2">
-                      <span className="text-lg">☐</span> Incident Response Plan
+                    <li className="flex items-center gap-2 text-emerald-700 font-medium">
+                      <span className="text-base">✅</span> Incident Response Plan
                     </li>
-                    <li className="flex items-center gap-2">
-                      <span className="text-lg">☐</span> Disaster Recovery
+                    <li className="flex items-center gap-2 text-slate-400">
+                      <span className="text-base">☐</span> Disaster Recovery Testing
                     </li>
-                    <li className="flex items-center gap-2">
-                      <span className="text-lg">☐</span> Annual Audits
+                    <li className="flex items-center gap-2 text-slate-400">
+                      <span className="text-base">☐</span> Annual Audits Cadence
                     </li>
                   </ul>
                 </div>
@@ -543,16 +553,16 @@ export default function Dashboard() {
             <div className="border-t border-blue-200 pt-6">
               <div className="grid grid-cols-3 gap-4 text-center md:grid-cols-4">
                 <div>
-                  <p className="text-2xl font-bold text-emerald-600">5/10</p>
-                  <p className="text-xs text-slate-600">Security Measures</p>
+                  <p className="text-2xl font-bold text-emerald-600">10/15</p>
+                  <p className="text-xs text-slate-600">Measures Implemented</p>
                 </div>
                 <div>
                   <p className="text-2xl font-bold text-blue-600">✅</p>
                   <p className="text-xs text-slate-600">Production Ready</p>
                 </div>
                 <div>
-                  <p className="text-2xl font-bold text-amber-600">🚀</p>
-                  <p className="text-xs text-slate-600">5 Phases Planned</p>
+                  <p className="text-2xl font-bold text-amber-600">4</p>
+                  <p className="text-xs text-slate-600">Phases Remaining</p>
                 </div>
                 <div className="hidden md:block">
                   <p className="text-2xl font-bold text-slate-600">24/7</p>
@@ -692,6 +702,17 @@ export default function Dashboard() {
             </table>
           </div>
         </div>
+
+      {/* Site Footer */}
+      <footer className="mt-4 border-t border-slate-200 bg-white px-8 py-6">
+        <div className="flex flex-col items-center justify-between gap-2 text-xs text-slate-500 md:flex-row">
+          <span>© {new Date().getFullYear()} Get Estimates — Error Monitoring System</span>
+          <div className="flex gap-4">
+            <a href="/privacy" className="hover:text-blue-600 hover:underline">Privacy Policy</a>
+            <a href="https://monitoring-backend-75jmi7fe7q-uc.a.run.app/health" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-600 hover:underline">API Health</a>
+          </div>
+        </div>
+      </footer>
       </main>
     </div>
   );

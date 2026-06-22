@@ -8,6 +8,7 @@ import 'storage/local_queue.dart';
 import 'network/api_client.dart';
 import 'utils/device_utils.dart';
 import 'utils/logger.dart';
+import 'utils/security_utils.dart';
 
 /// Main service for error monitoring and reporting
 class ErrorMonitoringService {
@@ -99,15 +100,25 @@ class ErrorMonitoringService {
         },
       );
 
-      // Log initialization event
+      // Log initialization event with security context
+      final secCtx = await SecurityUtils.getSecurityContext();
       await logEvent(
         'app_initialized',
         severity: EventSeverity.info,
         data: {
           'appName': appName,
           'appVersion': appVersion,
+          ...secCtx,
         },
       );
+
+      // Warn if running on compromised device
+      if (secCtx['isDeviceCompromised'] == true) {
+        await logSecurityEvent(
+          SecurityEventType.jailbroken,
+          details: {'platform': secCtx['platform']},
+        );
+      }
     } catch (e, stackTrace) {
       _logger.error('Failed to initialize ErrorMonitoringService', error: e, stackTrace: stackTrace);
       rethrow;
@@ -129,15 +140,26 @@ class ErrorMonitoringService {
     }
 
     try {
+      // Redact PII client-side before building the event
+      final safeMessage = SecurityUtils.redactString(message);
+      final safeStack = stackTrace != null
+          ? SecurityUtils.redactString(stackTrace.toString())
+          : SecurityUtils.redactString(StackTrace.current.toString());
+      final safeCustomData = customData != null
+          ? Map<String, dynamic>.from(
+              SecurityUtils.redactValue(customData) as Map,
+            )
+          : <String, dynamic>{};
+
       final event = ErrorEvent(
         id: const Uuid().v4(),
-        message: message,
+        message: safeMessage,
         severity: severity,
         errorType: errorType ?? error?.runtimeType.toString() ?? 'Unknown',
-        stackTrace: stackTrace?.toString() ?? StackTrace.current.toString(),
+        stackTrace: safeStack,
         timestamp: DateTime.now(),
         userId: _userId,
-        customData: customData ?? {},
+        customData: safeCustomData,
         context: {
           'appVersion': _appVersion,
           'platform': defaultTargetPlatform.toString(),
