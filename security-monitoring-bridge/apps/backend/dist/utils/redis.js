@@ -183,6 +183,7 @@ function createMockRedisClient() {
         expire: async () => 1,
         ttl: async () => 60,
         get: async () => null,
+        lPush: async () => 1,
         set: async () => 'OK',
         setEx: async () => 'OK',
         del: async () => 0,

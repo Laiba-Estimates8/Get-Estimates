@@ -14,30 +14,29 @@ const logFormat = winston_1.default.format.combine(winston_1.default.format.time
     const metaStr = Object.keys(meta).length ? JSON.stringify(meta, null, 2) : '';
     return `[${timestamp}] ${level.toUpperCase()}: ${msg} ${metaStr}`;
 }));
+const transports = [
+    new winston_1.default.transports.Console({
+        format: winston_1.default.format.combine(winston_1.default.format.colorize(), logFormat),
+    }),
+];
+if (nodeEnv !== 'production') {
+    transports.push(new winston_1.default.transports.File({
+        filename: 'logs/all.log',
+        maxsize: 10485760,
+        maxFiles: 5,
+    }), new winston_1.default.transports.File({
+        filename: 'logs/error.log',
+        level: 'error',
+        maxsize: 10485760,
+        maxFiles: 5,
+    }));
+}
 // Create logger instance
 exports.logger = winston_1.default.createLogger({
     level: logLevel,
     format: logFormat,
     defaultMeta: { service: 'monitoring-backend' },
-    transports: [
-        // Console output
-        new winston_1.default.transports.Console({
-            format: winston_1.default.format.combine(winston_1.default.format.colorize(), logFormat),
-        }),
-        // File: All logs
-        new winston_1.default.transports.File({
-            filename: 'logs/all.log',
-            maxsize: 10485760, // 10MB
-            maxFiles: 5,
-        }),
-        // File: Error logs only
-        new winston_1.default.transports.File({
-            filename: 'logs/error.log',
-            level: 'error',
-            maxsize: 10485760,
-            maxFiles: 5,
-        }),
-    ],
+    transports,
 });
 // Helper functions for structured logging
 const logError = (error, context) => {

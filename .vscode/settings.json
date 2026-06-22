@@ -1,0 +1,21 @@
+{
+  "dart.analysisExcludedFolders": [
+    "${workspaceFolder}/build",
+    "${workspaceFolder}/apps/homeowner-app/build",
+    "${workspaceFolder}/apps/office_suite/build",
+    "${workspaceFolder}/apps/fabricator-app/build",
+    "${workspaceFolder}/packages/ar_flutter_plugin_2/build"
+  ],
+  "files.exclude": {
+    "**/.dart_tool": true,
+    "**/build": true
+  },
+  "search.exclude": {
+    "**/.dart_tool": true,
+    "**/build": true
+  },
+  "files.watcherExclude": {
+    "**/.dart_tool/**": true,
+    "**/build/**": true
+  }
+}

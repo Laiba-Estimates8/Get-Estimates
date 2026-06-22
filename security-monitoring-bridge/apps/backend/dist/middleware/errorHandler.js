@@ -1,7 +1,7 @@
 "use strict";
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.throwError = exports.asyncHandler = exports.errorHandler = exports.AppError = void 0;
-const logger_1 = require("@utils/logger");
+const logger_1 = require("../utils/logger");
 // Custom error class
 class AppError extends Error {
     constructor(statusCode, message, details) {

@@ -27,11 +27,14 @@ linter:
 # Exclude generated or external workspace folders that are not part of the app code
 analyzer:
   exclude:
+    - "build/**"
+    - ".dart_tool/**"
     - "node_modules/**"
     # Nested Flutter apps and vendored packages have their own pubspecs and
     # analyzer contexts; analyzing them from the root app produces false errors.
     - "apps/**"
     - "packages/**"
+    - "security-monitoring-bridge/**"
 
 # Additional information about this file can be found at
 # https://dart.dev/guides/language/analysis-options

@@ -5,7 +5,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.schemas = exports.requestValidator = exports.validateHeaders = exports.validateBody = void 0;
 const joi_1 = __importDefault(require("joi"));
-const logger_1 = require("@utils/logger");
+const logger_1 = require("../utils/logger");
 /**
  * Validate request body against schema
  */

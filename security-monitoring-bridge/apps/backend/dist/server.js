@@ -8,15 +8,14 @@ const express_1 = __importDefault(require("express"));
 const helmet_1 = __importDefault(require("helmet"));
 const cors_1 = __importDefault(require("cors"));
 const dotenv_1 = __importDefault(require("dotenv"));
-const app_1 = require("firebase-admin/app");
-const firestore_1 = require("firebase-admin/firestore");
 const supabase_js_1 = require("@supabase/supabase-js");
-const redis_1 = require("@utils/redis");
-const logger_1 = require("@utils/logger");
-const errorHandler_1 = require("@middleware/errorHandler");
-const validation_1 = require("@middleware/validation");
-const rateLimit_1 = require("@middleware/rateLimit");
-const auth_1 = require("@middleware/auth");
+const redis_1 = require("./utils/redis");
+const firebase_1 = require("./utils/firebase");
+const logger_1 = require("./utils/logger");
+const errorHandler_1 = require("./middleware/errorHandler");
+const validation_1 = require("./middleware/validation");
+const rateLimit_1 = require("./middleware/rateLimit");
+const auth_1 = require("./middleware/auth");
 const errors_1 = __importDefault(require("./routes/errors"));
 const dashboard_1 = __importDefault(require("./routes/dashboard"));
 const health_1 = __importDefault(require("./routes/health"));
@@ -26,14 +25,19 @@ const app = (0, express_1.default)();
 const PORT = process.env.PORT || 8080;
 const NODE_ENV = process.env.NODE_ENV || 'development';
 // Initialize Firebase Admin
-(0, app_1.initializeApp)();
-const db = (0, firestore_1.getFirestore)();
+(0, firebase_1.ensureFirebaseInitialized)();
+const db = (0, firebase_1.getDb)();
 exports.db = db;
 // Initialize Supabase
-const supabaseUrl = process.env.SUPABASE_URL || '';
-const supabaseKey = process.env.SUPABASE_KEY || '';
-const supabase = (0, supabase_js_1.createClient)(supabaseUrl, supabaseKey);
+const supabaseUrl = process.env.SUPABASE_URL;
+const supabaseKey = process.env.SUPABASE_KEY;
+const supabase = supabaseUrl && supabaseKey
+    ? (0, supabase_js_1.createClient)(supabaseUrl, supabaseKey)
+    : null;
 exports.supabase = supabase;
+if (!supabase) {
+    logger_1.logger.warn('SUPABASE_URL or SUPABASE_KEY not configured, Supabase functionality will be disabled');
+}
 // Initialize Redis
 const redis = (0, redis_1.createRedisClient)();
 exports.redis = redis;
@@ -68,17 +72,17 @@ app.use((req, res, next) => {
 app.use('/api/', rateLimit_1.rateLimiter);
 // Request validation
 app.use('/api/', validation_1.requestValidator);
-// Authentication (except for health check)
-app.use('/api/', auth_1.authMiddleware);
 // ============================================================================
 // ROUTES
 // ============================================================================
 // Health check (no auth required)
 app.use('/health', health_1.default);
-// Error logging endpoints
-app.use('/api/v1/errors', errors_1.default);
 // Dashboard endpoints
 app.use('/api/v1/dashboard', dashboard_1.default);
+// Authentication for protected API routes
+app.use('/api/', auth_1.authMiddleware);
+// Error logging endpoints
+app.use('/api/v1/errors', errors_1.default);
 // ============================================================================
 // 404 HANDLER
 // ============================================================================
