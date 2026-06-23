@@ -127,6 +127,26 @@ function InspirationGalleryIcon() {
   );
 }
 
+function DraftsIcon() {
+  return (
+    <svg
+      className="h-5 w-5 shrink-0"
+      viewBox="0 0 24 24"
+      fill="none"
+      xmlns="http://www.w3.org/2000/svg"
+      aria-hidden="true"
+    >
+      <path
+        d="M12 20h9M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"
+        stroke="currentColor"
+        strokeWidth="1.8"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function CurrencyIcon() {
   return (
     <svg
@@ -352,6 +372,7 @@ const mainNav = [
     preserveIconColors: true,
   },
   { to: "/inspiration-gallery", label: "Inspiration Gallery", iconType: "inspirationGallery" },
+  { to: "/drafts", label: "Drafts", iconType: "drafts" },
   { to: "/pricing-of-material", label: "Pricing of Material", iconType: "currency" },
   { to: "/bid-eye", label: "Bid Eye", iconType: "gavel" },
   { to: "/messages", label: "Messages", iconType: "bidMessages" },
@@ -412,6 +433,7 @@ function AdminLayout({ user, userProfile }) {
         "/homeowner/ceilings",
         "/homeowner/architecture",
         "/inspiration-gallery",
+        "/drafts",
       ];
       filtered = filtered.filter((item) => magAllowedRoutes.includes(item.to));
     }
@@ -523,6 +545,10 @@ function AdminLayout({ user, userProfile }) {
                   ) : item.iconType === "inspirationGallery" ? (
                     <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
                       <InspirationGalleryIcon />
+                    </span>
+                  ) : item.iconType === "drafts" ? (
+                    <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">
+                      <DraftsIcon />
                     </span>
                   ) : item.iconType === "currency" ? (
                     <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center">

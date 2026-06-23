@@ -21,6 +21,7 @@ import FabricatorPage from "./pages/FabricatorPage";
 import RegisteredUsersPage from "./pages/RegisteredUsersPage";
 import UsersPage from "./pages/UsersPage";
 import CategoryImageMigrationPage from "./pages/CategoryImageMigrationPage";
+import DraftModule from "./components/DraftModule";
 
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
 
@@ -134,6 +135,14 @@ function App() {
           }
         />
         <Route
+          path="drafts"
+          element={
+            <FullAdminRoute userProfile={userProfile}>
+              <DraftModule />
+            </FullAdminRoute>
+          }
+        />
+        <Route
           path="pricing-of-material"
           element={
             <FullAdminRoute userProfile={userProfile}>
@@ -176,7 +185,13 @@ function App() {
         <Route
           path="social-media-tracking"
           element={
-            userProfile?.role === "social_reporter" ? (
+            userProfile?.role === "social_reporter" ||
+            userProfile?.role === "admin" ||
+            userProfile?.role === "super_admin" ||
+            userProfile?.role === "superadmin" ||
+            userProfile?.role === "support" ||
+            userProfile?.role === "mag" ||
+            user?.uid === PROJECT_OWNER_UID ? (
               <SocialMediaTrackingPage />
             ) : (
               <Navigate to="/qr-code-tracking" replace />
