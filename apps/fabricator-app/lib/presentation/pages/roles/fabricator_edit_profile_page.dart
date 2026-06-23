@@ -54,6 +54,14 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
     return user?.phoneNumber?.trim() ?? '';
   }
 
+  User? _safeCurrentUser() {
+    try {
+      return FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      return null;
+    }
+  }
+
   void _applyProfileFields({
     required User user,
     Map<String, dynamic>? firestore,
@@ -69,7 +77,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
   @override
   void initState() {
     super.initState();
-    final user = FirebaseAuth.instance.currentUser;
+    final user = _safeCurrentUser();
     _hasPasswordProvider =
         user?.providerData.any((provider) => provider.providerId == 'password') ??
             true;
@@ -89,7 +97,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
   }
 
   Future<void> _loadUserData() async {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = _safeCurrentUser();
     if (user == null) {
       if (mounted) setState(() => _loadingProfile = false);
       return;
@@ -109,7 +117,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
     try {
       await user.reload();
     } catch (_) {}
-    final refreshed = FirebaseAuth.instance.currentUser ?? user;
+    final refreshed = _safeCurrentUser() ?? user;
 
     try {
       final doc = await FirebaseFirestore.instance
@@ -129,7 +137,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
 
   Future<void> _onSave() async {
     if (_saving) return;
-    final user = FirebaseAuth.instance.currentUser;
+    final user = _safeCurrentUser();
     if (user == null) {
       _toast('Sign in again to save changes.');
       return;
@@ -159,7 +167,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
     setState(() => _saving = true);
     try {
       await user.reload();
-      var activeUser = FirebaseAuth.instance.currentUser;
+      var activeUser = _safeCurrentUser();
       if (activeUser == null) {
         if (mounted) setState(() => _saving = false);
         _toast('Session expired. Sign in again.');
@@ -206,7 +214,7 @@ class _FabricatorEditProfilePageState extends State<FabricatorEditProfilePage> {
         _retypePasswordController.clear();
       }
 
-      activeUser = FirebaseAuth.instance.currentUser;
+      activeUser = _safeCurrentUser();
       if (activeUser == null) {
         if (mounted) setState(() => _saving = false);
         return;

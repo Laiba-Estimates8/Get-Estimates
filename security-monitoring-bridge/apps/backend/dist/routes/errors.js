@@ -42,6 +42,21 @@ const firebase_1 = require("../utils/firebase");
 const logger_1 = require("../utils/logger");
 const redis_1 = require("../utils/redis");
 const router = (0, express_1.Router)();
+function normalizeTimestamp(value) {
+    if (typeof value === 'number') {
+        return new Date(value).toISOString();
+    }
+    if (typeof value === 'string') {
+        const parsed = new Date(value);
+        if (!Number.isNaN(parsed.getTime())) {
+            return parsed.toISOString();
+        }
+    }
+    if (value instanceof Date) {
+        return value.toISOString();
+    }
+    return new Date().toISOString();
+}
 /**
  * POST /api/v1/errors/report
  * Submit error report from client
@@ -125,8 +140,10 @@ router.post('/report-batch', (0, validation_1.validateBody)(validation_2.schemas
         let criticalCount = 0;
         for (const error of errors) {
             const docRef = db.collection('errors').doc();
+            const normalizedTimestamp = normalizeTimestamp(error.timestamp);
             const errorDoc = {
                 ...error,
+                timestamp: normalizedTimestamp,
                 deviceId,
                 context: {
                     ...error.context,

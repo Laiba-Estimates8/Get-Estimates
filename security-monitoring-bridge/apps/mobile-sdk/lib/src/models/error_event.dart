@@ -7,7 +7,7 @@ part 'error_event.g.dart';
 class ErrorEvent {
   final String id;
   final String message;
-  final dynamic severity;
+  final String severity;
   final String errorType;
   final String stackTrace;
   final DateTime timestamp;
@@ -43,7 +43,7 @@ class ErrorEvent {
   ErrorEvent copyWith({
     String? id,
     String? message,
-    dynamic severity,
+    String? severity,
     String? errorType,
     String? stackTrace,
     DateTime? timestamp,

@@ -60,10 +60,9 @@ Future<void> main() async {
   // `initializeCore()` always completes `firebaseReady` so the app can
   // launch in a degraded mode if init permanently fails.
   await FirebaseInitializer.initializeCore();
-  await _initializeErrorMonitoring(appName: 'GetEstimates-Homeowner');
   await LocalStorageService.instance.ensureInitialized();
-  await RetiredQuickSignInCleanup.run();
   await AppThemeController.instance.ensureInitialized();
+  _configureErrorHandlers();
   // Phase 2.2: FCM background handler must be registered AFTER
   // `Firebase.initializeApp()` has resolved.
   FirebaseMessaging.onBackgroundMessage(
@@ -89,6 +88,8 @@ Future<void> main() async {
   WidgetsBinding.instance.addPostFrameCallback((_) {
     unawaited(warmEmbeddedSvgsForHomeOwnerShell());
     unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+    unawaited(_initializeErrorMonitoring(appName: 'GetEstimates-Homeowner'));
+    unawaited(RetiredQuickSignInCleanup.run());
   });
 
   // Start heavy async initialization in background after the first frame.
@@ -97,19 +98,7 @@ Future<void> main() async {
   });
 }
 
-Future<void> _initializeErrorMonitoring({required String appName}) async {
-  final packageInfo = await PackageInfo.fromPlatform();
-  final version = packageInfo.buildNumber.isEmpty
-      ? packageInfo.version
-      : '${packageInfo.version}+${packageInfo.buildNumber}';
-
-  await ErrorMonitoringService().init(
-    apiUrl: 'https://monitoring-backend-420021739984.us-central1.run.app',
-    apiKey: 'monitoring-sdk-default-key-change-in-production',
-    appName: appName,
-    appVersion: version,
-  );
-
+void _configureErrorHandlers() {
   FlutterError.onError = (details) {
     FlutterError.presentError(details);
     unawaited(
@@ -135,6 +124,20 @@ Future<void> _initializeErrorMonitoring({required String appName}) async {
     );
     return false;
   };
+}
+
+Future<void> _initializeErrorMonitoring({required String appName}) async {
+  final packageInfo = await PackageInfo.fromPlatform();
+  final version = packageInfo.buildNumber.isEmpty
+      ? packageInfo.version
+      : '${packageInfo.version}+${packageInfo.buildNumber}';
+
+  await ErrorMonitoringService().init(
+    apiUrl: 'https://monitoring-backend-420021739984.us-central1.run.app',
+    apiKey: 'monitoring-sdk-default-key-change-in-production',
+    appName: appName,
+    appVersion: version,
+  );
 }
 
 /// Performs longer-running startup work without blocking the UI first frame.
