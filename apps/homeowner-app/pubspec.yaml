@@ -46,11 +46,11 @@ dependencies:
   firebase_auth: ^6.5.1
   cloud_firestore: ^6.4.0
   cloud_functions: ^6.3.3
-  firebase_storage: ^13.4.0
+  firebase_storage: ^13.4.3
   firebase_messaging: ^16.2.1
   flutter_local_notifications: ^22.0.0
   firebase_crashlytics: ^5.2.1
-  firebase_analytics: ^12.4.0
+  firebase_analytics: ^12.4.3
   flutter_screenutil: ^5.9.3
   google_sign_in: ^7.2.0
   # 8.x hits Xcode "different definitions in different modules" with Objective-C GeneratedPluginRegistrant + Swift AppDelegate until Flutter tooling adjusts imports.
@@ -75,7 +75,7 @@ dependencies:
   ar_flutter_plugin_2:
     path: ../../packages/ar_flutter_plugin_2
   flutter_native_splash: ^2.4.7
-  firebase_app_check: ^0.4.4+1
+  firebase_app_check: ^0.4.5
 
 dev_dependencies:
   flutter_test:
@@ -94,6 +94,8 @@ dev_dependencies:
 
 # The following section is specific to Flutter packages.
 flutter:
+  config:
+    enable-swift-package-manager: false
 
   # The following line ensures that the Material Icons font is
   # included with your application, so that you can use the icons in
@@ -161,4 +163,5 @@ flutter_native_splash:
     color: "#FFFFFF"
 
 dependency_overrides:
-  win32: ^6.0.1
+  device_info_plus: 13.1.0
+  win32_registry: 3.0.3

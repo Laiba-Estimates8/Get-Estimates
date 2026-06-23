@@ -64,7 +64,12 @@ dependencies:
   package_info_plus: ^9.0.1
 
 dependency_overrides:
-  intl: ^0.20.2
+ device_info_plus: 10.1.0
+ intl: ^0.20.2
+ win32_registry: 1.1.5
+ win32: 5.5.0
+ sqflite_common: 2.5.4
+ ffi: 2.1.0
 
 dev_dependencies:
   flutter_test:

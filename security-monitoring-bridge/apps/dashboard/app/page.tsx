@@ -148,6 +148,7 @@ export default function Dashboard() {
   const [errorLogsByType, setErrorLogsByType] = useState<Record<string, ErrorLog[]>>({});
   const [loadingLogsType, setLoadingLogsType] = useState<string | null>(null);
   const [logsError, setLogsError] = useState<string | null>(null);
+  const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -158,6 +159,7 @@ export default function Dashboard() {
 
   const fetchDashboardData = async () => {
     try {
+      setDashboardError(null);
       const baseUrl = getBaseUrl();
       const [statsRes, timelineRes, topErrorsRes] = await Promise.all([
         fetch(`${baseUrl}/api/v1/dashboard/stats`),
@@ -165,28 +167,38 @@ export default function Dashboard() {
         fetch(`${baseUrl}/api/v1/dashboard/errors/trending`),
       ]);
 
+      const issues: string[] = [];
+
       if (statsRes.ok) {
         setStats(normalizeStats(await statsRes.json()));
       } else {
         setStats(EMPTY_STATS);
+        issues.push('metrics');
       }
 
       if (timelineRes.ok) {
         setTimeline(normalizeTimeline(await timelineRes.json()));
       } else {
         setTimeline([]);
+        issues.push('timeline');
       }
 
       if (topErrorsRes.ok) {
         setTopErrors(normalizeTopErrors(await topErrorsRes.json()));
       } else {
         setTopErrors([]);
+        issues.push('top errors');
+      }
+
+      if (issues.length > 0) {
+        setDashboardError(`Some dashboard data could not load: ${issues.join(', ')}.`);
       }
     } catch (error) {
       console.error('Failed to fetch dashboard data:', error);
       setStats(EMPTY_STATS);
       setTimeline([]);
       setTopErrors([]);
+      setDashboardError('Dashboard data is unavailable right now. Showing cached empty state.');
     } finally {
       setLoading(false);
     }
@@ -268,6 +280,18 @@ export default function Dashboard() {
       </header>
 
       <main className="mx-auto max-w-7xl px-6 py-10">
+        {dashboardError ? (
+          <div className="mb-8 rounded-2xl border border-amber-200 bg-amber-50 px-5 py-4 text-sm text-amber-900 shadow-sm">
+            <div className="flex items-start gap-3">
+              <span className="text-lg">⚠️</span>
+              <div>
+                <p className="font-semibold">Dashboard connection issue</p>
+                <p className="mt-1">{dashboardError}</p>
+              </div>
+            </div>
+          </div>
+        ) : null}
+
         <div className="mb-10 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           <MetricCard
             label="Total Errors"

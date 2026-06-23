@@ -85,8 +85,10 @@ const requestValidator = (req, res, next) => {
             });
         }
     }
-    // Validate required headers for API endpoints
-    if (req.path.startsWith('/api/v1/errors')) {
+    // Validate required headers only for ingestion endpoints.
+    // Read/admin routes should not inherit the mobile signing contract.
+    if (req.path === '/api/v1/errors/report' ||
+        req.path === '/api/v1/errors/report-batch') {
         const requiredHeaders = [
             'x-device-id',
             'x-app-version',
@@ -136,7 +138,9 @@ exports.schemas = {
                 .default('medium'),
             errorType: joi_1.default.string().required().max(100),
             stackTrace: joi_1.default.string().optional().max(5000),
-            timestamp: joi_1.default.number().required(),
+            timestamp: joi_1.default.alternatives()
+                .try(joi_1.default.number(), joi_1.default.string().isoDate(), joi_1.default.date())
+                .required(),
         }))
             .required()
             .max(50),

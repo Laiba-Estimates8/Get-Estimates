@@ -16,6 +16,8 @@ const errorHandler_1 = require("./middleware/errorHandler");
 const validation_1 = require("./middleware/validation");
 const rateLimit_1 = require("./middleware/rateLimit");
 const auth_1 = require("./middleware/auth");
+const piiRedaction_1 = require("./middleware/piiRedaction");
+const securityMonitor_1 = require("./middleware/securityMonitor");
 const errors_1 = __importDefault(require("./routes/errors"));
 const dashboard_1 = __importDefault(require("./routes/dashboard"));
 const health_1 = __importDefault(require("./routes/health"));
@@ -68,8 +70,12 @@ app.use((req, res, next) => {
     });
     next();
 });
+// Security monitoring (runs before rate limiting — always records events)
+app.use(securityMonitor_1.securityMonitor);
 // Rate limiting
 app.use('/api/', rateLimit_1.rateLimiter);
+// PII redaction — strips sensitive data before reaching route handlers
+app.use('/api/v1/errors/', piiRedaction_1.piiRedaction);
 // Request validation
 app.use('/api/', validation_1.requestValidator);
 // ============================================================================

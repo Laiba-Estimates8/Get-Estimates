@@ -5,11 +5,24 @@ import 'package:path/path.dart';
 import '../models/error_event.dart';
 import '../utils/logger.dart';
 
+abstract class ErrorQueue {
+  Future<void> init();
+  Future<void> addError(ErrorEvent error);
+  Future<List<ErrorEvent>> getPendingErrors({int limit = 50});
+  Future<int> getPendingErrorCount();
+  Future<int> getTotalErrorCount();
+  Future<void> markErrorsAsSynced(List<String> errorIds);
+  Future<void> deleteErrorsOlderThan(Duration duration);
+  Future<void> clearAll();
+  Future<void> close();
+}
+
 /// Local SQLite queue for error storage
-class LocalQueue {
+class LocalQueue implements ErrorQueue {
   final String appName;
-  late Database _db;
+  Database? _db;
   late MonitoringLogger _logger;
+  bool _initialized = false;
 
   static const String _tableName = 'error_queue';
   static const String _dbName = 'error_monitoring.db';
@@ -29,6 +42,7 @@ class LocalQueue {
         version: 1,
         onCreate: _onCreate,
       );
+      _initialized = true;
 
       _logger.info('LocalQueue initialized');
     } catch (e, stackTrace) {
@@ -70,12 +84,15 @@ class LocalQueue {
   /// Add error to queue
   Future<void> addError(ErrorEvent error) async {
     try {
-      await _db.insert(
+      final db = _db;
+      if (!_initialized || db == null) return;
+
+      await db.insert(
         _tableName,
         {
           'id': error.id,
           'message': error.message,
-          'severity': error.severity.toString(),
+          'severity': error.severity,
           'errorType': error.errorType,
           'stackTrace': error.stackTrace,
           'timestamp': error.timestamp.toIso8601String(),
@@ -97,7 +114,10 @@ class LocalQueue {
   /// Get pending errors (not synced)
   Future<List<ErrorEvent>> getPendingErrors({int limit = 50}) async {
     try {
-      final maps = await _db.query(
+      final db = _db;
+      if (!_initialized || db == null) return [];
+
+      final maps = await db.query(
         _tableName,
         where: 'isSynced = ?',
         whereArgs: [0],
@@ -115,12 +135,14 @@ class LocalQueue {
   /// Get count of pending errors
   Future<int> getPendingErrorCount() async {
     try {
-      final count = await _db.rawQueryNumEntries(
-        _tableName,
-        where: 'isSynced = ?',
-        whereArgs: [0],
+      final db = _db;
+      if (!_initialized || db == null) return 0;
+
+      final rows = await db.rawQuery(
+        'SELECT COUNT(*) FROM $_tableName WHERE isSynced = ?',
+        [0],
       );
-      return count;
+      return Sqflite.firstIntValue(rows) ?? 0;
     } catch (e, stackTrace) {
       _logger.error('Failed to get pending error count', error: e, stackTrace: stackTrace);
       return 0;
@@ -130,8 +152,11 @@ class LocalQueue {
   /// Get total error count
   Future<int> getTotalErrorCount() async {
     try {
-      final count = await _db.rawQueryNumEntries(_tableName);
-      return count;
+      final db = _db;
+      if (!_initialized || db == null) return 0;
+
+      final rows = await db.rawQuery('SELECT COUNT(*) FROM $_tableName');
+      return Sqflite.firstIntValue(rows) ?? 0;
     } catch (e, stackTrace) {
       _logger.error('Failed to get total error count', error: e, stackTrace: stackTrace);
       return 0;
@@ -141,8 +166,11 @@ class LocalQueue {
   /// Mark errors as synced
   Future<void> markErrorsAsSynced(List<String> errorIds) async {
     try {
+      final db = _db;
+      if (!_initialized || db == null || errorIds.isEmpty) return;
+
       final placeholders = List.filled(errorIds.length, '?').join(',');
-      await _db.update(
+      await db.update(
         _tableName,
         {'isSynced': 1},
         where: 'id IN ($placeholders)',
@@ -158,8 +186,11 @@ class LocalQueue {
   /// Delete errors older than given duration
   Future<void> deleteErrorsOlderThan(Duration duration) async {
     try {
+      final db = _db;
+      if (!_initialized || db == null) return;
+
       final cutoffDate = DateTime.now().subtract(duration);
-      await _db.delete(
+      await db.delete(
         _tableName,
         where: 'timestamp < ?',
         whereArgs: [cutoffDate.toIso8601String()],
@@ -174,7 +205,10 @@ class LocalQueue {
   /// Clear all errors
   Future<void> clearAll() async {
     try {
-      await _db.delete(_tableName);
+      final db = _db;
+      if (!_initialized || db == null) return;
+
+      await db.delete(_tableName);
       _logger.info('All errors cleared');
     } catch (e, stackTrace) {
       _logger.error('Failed to clear errors', error: e, stackTrace: stackTrace);
@@ -204,10 +238,67 @@ class LocalQueue {
   /// Close database connection
   Future<void> close() async {
     try {
-      await _db.close();
+      final db = _db;
+      if (db != null && _initialized) {
+        await db.close();
+      }
+      _db = null;
+      _initialized = false;
       _logger.info('LocalQueue closed');
     } catch (e, stackTrace) {
       _logger.error('Failed to close LocalQueue', error: e, stackTrace: stackTrace);
     }
+  }
+}
+
+/// In-memory queue used for tests and lightweight smoke checks.
+class InMemoryQueue implements ErrorQueue {
+  final List<ErrorEvent> _items = <ErrorEvent>[];
+
+  @override
+  Future<void> init() async {}
+
+  @override
+  Future<void> addError(ErrorEvent error) async {
+    _items.add(error);
+  }
+
+  @override
+  Future<List<ErrorEvent>> getPendingErrors({int limit = 50}) async {
+    return _items.where((error) => !error.isSynced).take(limit).toList();
+  }
+
+  @override
+  Future<int> getPendingErrorCount() async {
+    return _items.where((error) => !error.isSynced).length;
+  }
+
+  @override
+  Future<int> getTotalErrorCount() async => _items.length;
+
+  @override
+  Future<void> markErrorsAsSynced(List<String> errorIds) async {
+    final ids = errorIds.toSet();
+    for (final item in _items) {
+      if (ids.contains(item.id)) {
+        item.isSynced = true;
+      }
+    }
+  }
+
+  @override
+  Future<void> deleteErrorsOlderThan(Duration duration) async {
+    final cutoff = DateTime.now().subtract(duration);
+    _items.removeWhere((error) => error.timestamp.isBefore(cutoff));
+  }
+
+  @override
+  Future<void> clearAll() async {
+    _items.clear();
+  }
+
+  @override
+  Future<void> close() async {
+    _items.clear();
   }
 }

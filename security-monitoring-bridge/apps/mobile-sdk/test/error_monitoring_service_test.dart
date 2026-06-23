@@ -26,6 +26,7 @@ void main() {
         apiKey: 'test-key',
         appName: 'TestApp',
         appVersion: '1.0.0',
+        useInMemoryQueue: true,
       );
 
       // Service should be initialized
@@ -39,6 +40,7 @@ void main() {
         apiKey: 'test-key',
         appName: 'TestApp',
         appVersion: '1.0.0',
+        useInMemoryQueue: true,
       );
 
       await service.logError(
@@ -58,6 +60,7 @@ void main() {
         apiKey: 'test-key',
         appName: 'TestApp',
         appVersion: '1.0.0',
+        useInMemoryQueue: true,
       );
 
       await service.logEvent(
@@ -75,6 +78,7 @@ void main() {
         apiKey: 'test-key',
         appName: 'TestApp',
         appVersion: '1.0.0',
+        useInMemoryQueue: true,
       );
 
       service.setUserId('user-123');
@@ -91,6 +95,7 @@ void main() {
         apiKey: 'test-key',
         appName: 'TestApp',
         appVersion: '1.0.0',
+        useInMemoryQueue: true,
       );
 
       service.setUserId('user-123');
@@ -106,6 +111,7 @@ void main() {
         apiKey: 'test-key',
         appName: 'TestApp',
         appVersion: '1.0.0',
+        useInMemoryQueue: true,
       );
 
       await service.logSecurityEvent(
@@ -123,6 +129,7 @@ void main() {
         apiKey: 'test-key',
         appName: 'TestApp',
         appVersion: '1.0.0',
+        useInMemoryQueue: true,
       );
 
       await service.logUserAction(
@@ -140,6 +147,7 @@ void main() {
         apiKey: 'test-key',
         appName: 'TestApp',
         appVersion: '1.0.0',
+        useInMemoryQueue: true,
       );
 
       await service.logPerformanceMetric(
@@ -158,6 +166,7 @@ void main() {
         apiKey: 'test-key',
         appName: 'TestApp',
         appVersion: '1.0.0',
+        useInMemoryQueue: true,
       );
 
       await service.logError('Test error');
@@ -172,6 +181,7 @@ void main() {
         apiKey: 'test-key',
         appName: 'TestApp',
         appVersion: '1.0.0',
+        useInMemoryQueue: true,
       );
 
       final stats = await service.getStats();
@@ -187,6 +197,7 @@ void main() {
         apiKey: 'test-key',
         appName: 'TestApp',
         appVersion: '1.0.0',
+        useInMemoryQueue: true,
       );
 
       // Should dispose without throwing

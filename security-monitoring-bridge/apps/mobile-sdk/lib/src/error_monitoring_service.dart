@@ -28,7 +28,7 @@ class ErrorMonitoringService {
   String? _userId;
 
   // Components
-  late LocalQueue _queue;
+  late ErrorQueue _queue;
   late ApiClient _apiClient;
   late DeviceUtils _deviceUtils;
   late MonitoringLogger _logger;
@@ -37,6 +37,8 @@ class ErrorMonitoringService {
   bool _initialized = false;
   Timer? _syncTimer;
   Timer? _metricsTimer;
+  int _syncFailureCount = 0;
+  DateTime? _syncBackoffUntil;
 
   /// Initialize the error monitoring service
   ///
@@ -58,6 +60,7 @@ class ErrorMonitoringService {
     String? userId,
     bool enableCrashlytics = true,
     bool enableNetworkLogging = true,
+    bool useInMemoryQueue = false,
   }) async {
     if (_initialized) {
       _logger.warning('ErrorMonitoringService already initialized');
@@ -74,7 +77,7 @@ class ErrorMonitoringService {
       // Initialize components
       _logger = MonitoringLogger(appName: appName);
       _deviceUtils = DeviceUtils();
-      _queue = LocalQueue(appName: appName);
+      _queue = useInMemoryQueue ? InMemoryQueue() : LocalQueue(appName: appName);
       _apiClient = ApiClient(
         apiUrl: apiUrl,
         apiKey: apiKey,
@@ -93,11 +96,7 @@ class ErrorMonitoringService {
 
       _logger.info(
         'ErrorMonitoringService initialized',
-        data: {
-          'appName': appName,
-          'appVersion': appVersion,
-          'apiUrl': apiUrl,
-        },
+        data: {'appName': appName, 'appVersion': appVersion, 'apiUrl': apiUrl},
       );
 
       // Log initialization event with security context
@@ -105,11 +104,7 @@ class ErrorMonitoringService {
       await logEvent(
         'app_initialized',
         severity: EventSeverity.info,
-        data: {
-          'appName': appName,
-          'appVersion': appVersion,
-          ...secCtx,
-        },
+        data: {'appName': appName, 'appVersion': appVersion, ...secCtx},
       );
 
       // Warn if running on compromised device
@@ -120,7 +115,11 @@ class ErrorMonitoringService {
         );
       }
     } catch (e, stackTrace) {
-      _logger.error('Failed to initialize ErrorMonitoringService', error: e, stackTrace: stackTrace);
+      _logger.error(
+        'Failed to initialize ErrorMonitoringService',
+        error: e,
+        stackTrace: stackTrace,
+      );
       rethrow;
     }
   }
@@ -135,7 +134,6 @@ class ErrorMonitoringService {
     String? errorType,
   }) async {
     if (!_initialized) {
-      _logger.warning('ErrorMonitoringService not initialized');
       return;
     }
 
@@ -154,7 +152,7 @@ class ErrorMonitoringService {
       final event = ErrorEvent(
         id: const Uuid().v4(),
         message: safeMessage,
-        severity: severity,
+        severity: _severityToString(severity),
         errorType: errorType ?? error?.runtimeType.toString() ?? 'Unknown',
         stackTrace: safeStack,
         timestamp: DateTime.now(),
@@ -185,7 +183,6 @@ class ErrorMonitoringService {
     Map<String, dynamic>? data,
   }) async {
     if (!_initialized) {
-      _logger.warning('ErrorMonitoringService not initialized');
       return;
     }
 
@@ -193,8 +190,9 @@ class ErrorMonitoringService {
       final event = ErrorEvent(
         id: const Uuid().v4(),
         message: eventName,
-        severity: severity,
+        severity: _severityToString(severity),
         errorType: eventName,
+        stackTrace: StackTrace.current.toString(),
         timestamp: DateTime.now(),
         userId: _userId,
         customData: data ?? {},
@@ -218,13 +216,14 @@ class ErrorMonitoringService {
       await logEvent(
         'user_action_$action',
         severity: EventSeverity.info,
-        data: {
-          'action': action,
-          ...(details ?? {}),
-        },
+        data: {'action': action, ...(details ?? {})},
       );
     } catch (e, stackTrace) {
-      _logger.error('Failed to log user action', error: e, stackTrace: stackTrace);
+      _logger.error(
+        'Failed to log user action',
+        error: e,
+        stackTrace: stackTrace,
+      );
     }
   }
 
@@ -238,14 +237,15 @@ class ErrorMonitoringService {
     try {
       await logEvent(
         'security_event_${type.toString()}',
-        severity: EventSeverity.high,
-        data: {
-          'type': type.toString(),
-          ...(details ?? {}),
-        },
+        severity: EventSeverity.critical,
+        data: {'type': type.toString(), ...(details ?? {})},
       );
     } catch (e, stackTrace) {
-      _logger.error('Failed to log security event', error: e, stackTrace: stackTrace);
+      _logger.error(
+        'Failed to log security event',
+        error: e,
+        stackTrace: stackTrace,
+      );
     }
   }
 
@@ -268,7 +268,11 @@ class ErrorMonitoringService {
         },
       );
     } catch (e, stackTrace) {
-      _logger.error('Failed to log performance metric', error: e, stackTrace: stackTrace);
+      _logger.error(
+        'Failed to log performance metric',
+        error: e,
+        stackTrace: stackTrace,
+      );
     }
   }
 
@@ -287,6 +291,11 @@ class ErrorMonitoringService {
   /// Sync errors with backend
   Future<void> _syncErrors() async {
     try {
+      final backoffUntil = _syncBackoffUntil;
+      if (backoffUntil != null && DateTime.now().isBefore(backoffUntil)) {
+        return;
+      }
+
       final errors = await _queue.getPendingErrors(limit: 50);
       if (errors.isEmpty) return;
 
@@ -294,13 +303,33 @@ class ErrorMonitoringService {
 
       if (success) {
         await _queue.markErrorsAsSynced(errors.map((e) => e.id).toList());
-        _logger.debug('Errors synced successfully', data: {'count': errors.length});
+        _syncFailureCount = 0;
+        _syncBackoffUntil = null;
+        _logger.debug(
+          'Errors synced successfully',
+          data: {'count': errors.length},
+        );
       } else {
-        _logger.warning('Failed to sync errors');
+        _registerSyncFailure();
       }
     } catch (e, stackTrace) {
+      _registerSyncFailure();
       _logger.error('Error sync failed', error: e, stackTrace: stackTrace);
     }
+  }
+
+  void _registerSyncFailure() {
+    _syncFailureCount += 1;
+    final delayIndex = (_syncFailureCount - 1).clamp(0, 4).toInt();
+    final delaySeconds = [30, 60, 120, 300, 600][delayIndex];
+    _syncBackoffUntil = DateTime.now().add(Duration(seconds: delaySeconds));
+    _logger.warning(
+      'Failed to sync errors; backing off',
+      data: {
+        'failureCount': _syncFailureCount,
+        'retryAfterSeconds': delaySeconds,
+      },
+    );
   }
 
   /// Start background sync timer
@@ -320,11 +349,13 @@ class ErrorMonitoringService {
   Future<void> _aggregateMetrics() async {
     try {
       // Clean up errors older than 7 days
-      await _queue.deleteErrorsOlderThan(
-        Duration(days: 7),
-      );
+      await _queue.deleteErrorsOlderThan(Duration(days: 7));
     } catch (e, stackTrace) {
-      _logger.error('Failed to aggregate metrics', error: e, stackTrace: stackTrace);
+      _logger.error(
+        'Failed to aggregate metrics',
+        error: e,
+        stackTrace: stackTrace,
+      );
     }
   }
 
@@ -349,11 +380,22 @@ class ErrorMonitoringService {
 
   /// Clean up resources
   Future<void> dispose() async {
+    if (!_initialized) {
+      return;
+    }
+
     _syncTimer?.cancel();
     _metricsTimer?.cancel();
+    _apiClient.close();
     await _queue.close();
     _initialized = false;
+    _syncFailureCount = 0;
+    _syncBackoffUntil = null;
     _logger.info('ErrorMonitoringService disposed');
+  }
+
+  String _severityToString(Object severity) {
+    return severity.toString().split('.').last;
   }
 }
 
@@ -362,20 +404,10 @@ class ErrorMonitoringService {
 // ============================================================================
 
 /// Error severity levels
-enum ErrorSeverity {
-  low,
-  medium,
-  high,
-  critical,
-}
+enum ErrorSeverity { low, medium, high, critical }
 
 /// Event severity levels
-enum EventSeverity {
-  info,
-  warning,
-  error,
-  critical,
-}
+enum EventSeverity { info, warning, error, critical }
 
 /// Security event types
 enum SecurityEventType {

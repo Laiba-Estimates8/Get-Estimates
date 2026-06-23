@@ -88,8 +88,12 @@ export const requestValidator = (req: Request, res: Response, next: NextFunction
     }
   }
 
-  // Validate required headers for API endpoints
-  if (req.path.startsWith('/api/v1/errors')) {
+  // Validate required headers only for ingestion endpoints.
+  // Read/admin routes should not inherit the mobile signing contract.
+  if (
+    req.path === '/api/v1/errors/report' ||
+    req.path === '/api/v1/errors/report-batch'
+  ) {
     const requiredHeaders = [
       'x-device-id',
       'x-app-version',
@@ -145,7 +149,9 @@ export const schemas = {
             .default('medium'),
           errorType: Joi.string().required().max(100),
           stackTrace: Joi.string().optional().max(5000),
-          timestamp: Joi.number().required(),
+          timestamp: Joi.alternatives()
+            .try(Joi.number(), Joi.string().isoDate(), Joi.date())
+            .required(),
         })
       )
       .required()

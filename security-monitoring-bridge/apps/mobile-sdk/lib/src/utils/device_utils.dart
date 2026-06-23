@@ -111,7 +111,7 @@ class DeviceUtils {
     try {
       if (defaultTargetPlatform == TargetPlatform.android) {
         final androidInfo = await _deviceInfo.androidInfo;
-        return androidInfo.totalMemory as int?;
+        return androidInfo.physicalRamSize;
       }
       return null;
     } catch (e) {

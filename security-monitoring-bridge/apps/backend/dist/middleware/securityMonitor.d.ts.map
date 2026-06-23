@@ -1,0 +1,1 @@
+{"version":3,"file":"securityMonitor.d.ts","sourceRoot":"","sources":["../../src/middleware/securityMonitor.ts"],"names":[],"mappings":"AAAA,OAAO,EAAE,OAAO,EAAE,QAAQ,EAAE,YAAY,EAAE,MAAM,SAAS,CAAC;AAmD1D;;;GAGG;AACH,eAAO,MAAM,eAAe,GAC1B,KAAK,OAAO,EACZ,MAAM,QAAQ,EACd,MAAM,YAAY,kBAuEnB,CAAC"}

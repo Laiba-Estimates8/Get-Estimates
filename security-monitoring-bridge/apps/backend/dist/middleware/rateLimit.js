@@ -3,23 +3,27 @@ Object.defineProperty(exports, "__esModule", { value: true });
 exports.strictRateLimiter = exports.rateLimiter = void 0;
 const redis_1 = require("../utils/redis");
 const logger_1 = require("../utils/logger");
-// Rate limit configuration
+// Rate limit configuration (tuned for production — tightened Phase 2)
 const LIMITS = {
-    // Per IP address
+    // Per IP address: 300 req/min (was 1000 — too permissive for a monitoring API)
     global: {
         windowSeconds: 60,
-        maxRequests: 1000,
+        maxRequests: 300,
     },
-    // Per device ID
+    // Per device: 60 req/min (was 500 — one device shouldn't flood errors)
     device: {
         windowSeconds: 60,
-        maxRequests: 500,
+        maxRequests: 60,
     },
-    // Per endpoint
+    // Per endpoint: tighter limits on error ingestion paths
     endpoints: {
         '/api/v1/errors/report': {
             windowSeconds: 60,
-            maxRequests: 100,
+            maxRequests: 30, // was 100 — single error/2s per device
+        },
+        '/api/v1/errors/report-batch': {
+            windowSeconds: 60,
+            maxRequests: 10, // batch uploads should be infrequent
         },
     },
 };
