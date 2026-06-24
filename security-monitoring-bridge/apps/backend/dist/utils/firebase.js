@@ -4,9 +4,17 @@ exports.getFirebaseAuth = exports.getDb = exports.ensureFirebaseInitialized = vo
 const app_1 = require("firebase-admin/app");
 const auth_1 = require("firebase-admin/auth");
 const firestore_1 = require("firebase-admin/firestore");
+const logger_1 = require("./logger");
 const ensureFirebaseInitialized = () => {
     if (!(0, app_1.getApps)().length) {
-        (0, app_1.initializeApp)();
+        try {
+            (0, app_1.initializeApp)();
+        }
+        catch (error) {
+            logger_1.logger.error('Firebase Admin initialization failed', {
+                error: error instanceof Error ? error.message : String(error),
+            });
+        }
     }
 };
 exports.ensureFirebaseInitialized = ensureFirebaseInitialized;

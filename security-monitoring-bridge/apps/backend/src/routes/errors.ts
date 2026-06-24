@@ -106,6 +106,71 @@ router.post(
 );
 
 /**
+ * PATCH /api/v1/errors/:id/resolve
+ * Mark an error as resolved
+ */
+router.patch(
+  '/:id/resolve',
+  asyncHandler(async (req: Request, res: Response) => {
+    const { id } = req.params;
+
+    try {
+      const db = getDb();
+      const docRef = db.collection('errors').doc(id);
+      const doc = await docRef.get();
+
+      if (!doc.exists) {
+        return res.status(404).json({
+          error: 'Error not found',
+        });
+      }
+
+      const resolvedAt = new Date().toISOString();
+      const updatedError = {
+        ...doc.data(),
+        resolvedAt,
+        resolved: true,
+        resolvedBy: req.user?.uid || 'monitoring-dashboard',
+      };
+
+      await docRef.update({
+        resolvedAt,
+        resolved: true,
+        resolvedBy: req.user?.uid || 'monitoring-dashboard',
+      });
+
+      await getRedisClient().setEx(
+        `error:${id}`,
+        3600,
+        JSON.stringify(updatedError)
+      );
+
+      await db.collection('audit_logs').add({
+        action: 'error_resolved',
+        errorId: id,
+        userId: req.user?.uid,
+        deviceId: req.deviceId,
+        timestamp: admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+      logger.info('Error resolved successfully', {
+        errorId: id,
+        userId: req.user?.uid,
+      });
+
+      res.status(200).json({
+        success: true,
+        message: 'Error resolved',
+        resolvedAt,
+      });
+    } catch (error) {
+      logger.error('Failed to resolve error', { error });
+      throw error;
+    }
+  })
+);
+
+/**
  * POST /api/v1/errors/report-batch
  * Submit multiple error reports
  */

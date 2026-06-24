@@ -3,7 +3,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
     return (mod && mod.__esModule) ? mod : { "default": mod };
 };
 Object.defineProperty(exports, "__esModule", { value: true });
-exports.redis = exports.supabase = exports.db = exports.startServer = void 0;
+exports.redis = exports.supabase = exports.startServer = void 0;
 const express_1 = __importDefault(require("express"));
 const helmet_1 = __importDefault(require("helmet"));
 const cors_1 = __importDefault(require("cors"));
@@ -20,6 +20,7 @@ const piiRedaction_1 = require("./middleware/piiRedaction");
 const securityMonitor_1 = require("./middleware/securityMonitor");
 const errors_1 = __importDefault(require("./routes/errors"));
 const dashboard_1 = __importDefault(require("./routes/dashboard"));
+const securityProgram_1 = __importDefault(require("./routes/securityProgram"));
 const health_1 = __importDefault(require("./routes/health"));
 // Load environment variables
 dotenv_1.default.config();
@@ -28,8 +29,6 @@ const PORT = process.env.PORT || 8080;
 const NODE_ENV = process.env.NODE_ENV || 'development';
 // Initialize Firebase Admin
 (0, firebase_1.ensureFirebaseInitialized)();
-const db = (0, firebase_1.getDb)();
-exports.db = db;
 // Initialize Supabase
 const supabaseUrl = process.env.SUPABASE_URL;
 const supabaseKey = process.env.SUPABASE_KEY;
@@ -87,6 +86,7 @@ app.use('/health', health_1.default);
 app.use('/api/', auth_1.authMiddleware);
 // Dashboard endpoints
 app.use('/api/v1/dashboard', dashboard_1.default);
+app.use('/api/v1/dashboard/security-program', securityProgram_1.default);
 // Error logging endpoints
 app.use('/api/v1/errors', errors_1.default);
 // ============================================================================
@@ -112,9 +112,15 @@ const gracefulShutdown = async (signal) => {
     if (server) {
         server.close(async () => {
             logger_1.logger.info('HTTP server closed');
-            // Close database connections
-            await db.terminate();
-            logger_1.logger.info('Firestore connection closed');
+            // Close database connections if Firebase was initialized
+            try {
+                const db = (0, firebase_1.getDb)();
+                await db.terminate();
+                logger_1.logger.info('Firestore connection closed');
+            }
+            catch (error) {
+                logger_1.logger.warn('Firestore termination skipped or failed', error);
+            }
             // Close Redis connection
             await redis.quit();
             logger_1.logger.info('Redis connection closed');

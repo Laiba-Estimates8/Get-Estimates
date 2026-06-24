@@ -29,6 +29,7 @@ The dashboard UI now talks to the backend through a same-origin proxy at `/api/m
 ```
 MONITORING_DASHBOARD_API_KEY=your-dashboard-secret
 MONITORING_SDK_API_KEY=your-sdk-secret
+GCP_PROJECT_ID=get-estimates-pk
 ```
 
 ### Dashboard
@@ -37,6 +38,27 @@ MONITORING_SDK_API_KEY=your-sdk-secret
 MONITORING_BACKEND_URL=https://monitoring-backend-xxxxx.run.app
 MONITORING_DASHBOARD_API_KEY=your-dashboard-secret
 NEXT_PUBLIC_API_URL=https://monitoring-backend-xxxxx.run.app
+```
+
+### Cloud Run Runtime Identity
+
+Deploy the backend with:
+
+```bash
+gcloud run deploy monitoring-backend \
+  --service-account=monitoring-backend@get-estimates-pk.iam.gserviceaccount.com
+```
+
+That service account should have at least:
+- `Cloud Run Admin`
+- `Storage Admin`
+- `Secret Manager Secret Accessor` if you store secrets there
+- Firestore access for the data the backend reads and writes
+
+Also set:
+
+```bash
+NODE_ENV=production
 ```
 
 ---

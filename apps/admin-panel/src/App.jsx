@@ -143,7 +143,7 @@ function App() {
           }
         />
         <Route
-          path="pricing-of-material"
+          path="pricing-v2"
           element={
             <FullAdminRoute userProfile={userProfile}>
               <PricingsPage />
@@ -185,17 +185,7 @@ function App() {
         <Route
           path="social-media-tracking"
           element={
-            userProfile?.role === "social_reporter" ||
-            userProfile?.role === "admin" ||
-            userProfile?.role === "super_admin" ||
-            userProfile?.role === "superadmin" ||
-            userProfile?.role === "support" ||
-            userProfile?.role === "mag" ||
-            user?.uid === PROJECT_OWNER_UID ? (
-              <SocialMediaTrackingPage />
-            ) : (
-              <Navigate to="/qr-code-tracking" replace />
-            )
+            <SocialMediaTrackingPage />
           }
         />
         <Route

@@ -1,5 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
-import crypto from 'crypto';
+import crypto from 'node:crypto';
 import { getFirebaseAuth } from '../utils/firebase';
 import { logger, logError } from '../utils/logger';
 

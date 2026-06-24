@@ -25,6 +25,12 @@ import { auth, db, storage, resolvedFirebaseConfig } from "./config";
 import { prepareProductImageFileForUpload } from "../utils/categoryImageUpload.js";
 import { computeWindowsBudgetPkrFromBidData } from "./windowBidBudget.js";
 import {
+  MATERIAL_PRICING_V2_VERSION,
+  defaultAluminumColorAddonRowsV2,
+  defaultAluminumSectionPricesV2,
+  defaultGlassRateRowsV2,
+} from "./materialPricingV2.js";
+import {
   DEFAULT_ARCHITECTURE_PLOT_SUBCATEGORIES,
   DEFAULT_CEILING_ROOM_SUBCATEGORIES,
   DEFAULT_SPACE_DESIGNER_ROOM_SUBCATEGORIES,
@@ -3829,6 +3835,7 @@ export async function findUserByEmail(email) {
 
 function _defaultMaterialPricingPayload() {
   return {
+    pricingStructureVersion: MATERIAL_PRICING_V2_VERSION,
     unitNote: "All dimensions are in feet (ft). Area is calculated as L × H in sq ft.",
     baseInstallationFeePkr: 0,
     lines: [
@@ -3838,6 +3845,9 @@ function _defaultMaterialPricingPayload() {
       { id: "main_gates.default", label: "Main gates", pricePerSqft: 2160 },
       { id: "wardrobe_panels.aluminum", label: "Wardrobe & aluminum panels", pricePerSqft: 2160 },
     ],
+    aluminumSectionPricesV2: defaultAluminumSectionPricesV2(),
+    aluminumColorAddonRowsV2: defaultAluminumColorAddonRowsV2(),
+    glassRateRowsV2: defaultGlassRateRowsV2(),
     aluminumRates: defaultAluminumRates(),
     aluminumColorAddons: defaultAluminumColorAddons(),
     aluminumPanelHandleProfiles: defaultAluminumPanelHandleProfiles(),
@@ -3865,12 +3875,21 @@ export async function getMaterialPricing() {
     migrated.aluminumPanelHandleProfiles = migrated.aluminumPanelPricing.handleProfiles;
   }
   const isEmptyObj = (v) => v && typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length;
+  const isEmptyList = (v) => Array.isArray(v) && v.length === 0;
   const pickMap = (key) => (migrated[key] == null || isEmptyObj(migrated[key]) ? defaults[key] : migrated[key]);
+  const pickList = (key) => (migrated[key] == null || isEmptyList(migrated[key]) ? defaults[key] : migrated[key]);
 
   // Merge with defaults, but protect against empty maps wiping defaults.
   return {
     ...defaults,
     ...migrated,
+    pricingStructureVersion:
+      Number(migrated.pricingStructureVersion ?? defaults.pricingStructureVersion) >= MATERIAL_PRICING_V2_VERSION
+        ? Number(migrated.pricingStructureVersion)
+        : MATERIAL_PRICING_V2_VERSION,
+    aluminumSectionPricesV2: pickList("aluminumSectionPricesV2"),
+    aluminumColorAddonRowsV2: pickList("aluminumColorAddonRowsV2"),
+    glassRateRowsV2: pickList("glassRateRowsV2"),
     aluminumRates: pickMap("aluminumRates"),
     aluminumColorAddons: pickMap("aluminumColorAddons"),
     glassPricing: pickMap("glassPricing"),
@@ -3884,10 +3903,16 @@ export async function saveMaterialPricing(payload) {
   const defaults = _defaultMaterialPricingPayload();
   const incoming = payload ?? {};
   const isEmptyObj = (v) => v && typeof v === "object" && !Array.isArray(v) && !Object.keys(v).length;
+  const isEmptyList = (v) => Array.isArray(v) && v.length === 0;
   const pickMap = (key) => (incoming[key] == null || isEmptyObj(incoming[key]) ? defaults[key] : incoming[key]);
+  const pickList = (key) => (incoming[key] == null || isEmptyList(incoming[key]) ? defaults[key] : incoming[key]);
   const patch = {
     ...defaults,
     ...incoming,
+    pricingStructureVersion: MATERIAL_PRICING_V2_VERSION,
+    aluminumSectionPricesV2: pickList("aluminumSectionPricesV2"),
+    aluminumColorAddonRowsV2: pickList("aluminumColorAddonRowsV2"),
+    glassRateRowsV2: pickList("glassRateRowsV2"),
     aluminumRates: pickMap("aluminumRates"),
     aluminumColorAddons: pickMap("aluminumColorAddons"),
     glassPricing: pickMap("glassPricing"),
