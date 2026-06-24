@@ -18,6 +18,27 @@ Or if using custom domain:
 https://monitoring.getestimates.pk
 ```
 
+The dashboard UI now talks to the backend through a same-origin proxy at `/api/monitoring/*`, which keeps the dashboard token server-side.
+
+---
+
+## 🔐 Required Environment Variables
+
+### Backend
+
+```
+MONITORING_DASHBOARD_API_KEY=your-dashboard-secret
+MONITORING_SDK_API_KEY=your-sdk-secret
+```
+
+### Dashboard
+
+```
+MONITORING_BACKEND_URL=https://monitoring-backend-xxxxx.run.app
+MONITORING_DASHBOARD_API_KEY=your-dashboard-secret
+NEXT_PUBLIC_API_URL=https://monitoring-backend-xxxxx.run.app
+```
+
 ---
 
 ## 🎯 Monitoring Features

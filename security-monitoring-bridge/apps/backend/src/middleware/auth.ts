@@ -23,18 +23,39 @@ declare global {
 }
 
 const DEFAULT_MONITORING_SDK_API_KEY = 'monitoring-sdk-default-key-change-in-production';
+const DEFAULT_MONITORING_DASHBOARD_API_KEY = 'monitoring-dashboard-default-key-change-in-production';
 
 function getMonitoringSdkApiKey(): string {
   return process.env.MONITORING_SDK_API_KEY || DEFAULT_MONITORING_SDK_API_KEY;
+}
+
+function getMonitoringDashboardApiKey(): string {
+  return process.env.MONITORING_DASHBOARD_API_KEY || DEFAULT_MONITORING_DASHBOARD_API_KEY;
 }
 
 function getRequestPath(req: Request): string {
   return req.originalUrl.split('?')[0] || req.originalUrl;
 }
 
+function isDashboardRoute(req: Request): boolean {
+  const path = getRequestPath(req);
+  return path.startsWith('/api/v1/dashboard');
+}
+
 function isMonitoringSdkRoute(req: Request): boolean {
   const path = getRequestPath(req);
   return path === '/api/v1/errors/report' || path === '/api/v1/errors/report-batch';
+}
+
+function safeTokenEquals(left: string, right: string): boolean {
+  const leftBuffer = Buffer.from(left, 'utf8');
+  const rightBuffer = Buffer.from(right, 'utf8');
+
+  if (leftBuffer.length !== rightBuffer.length) {
+    return false;
+  }
+
+  return crypto.timingSafeEqual(leftBuffer, rightBuffer);
 }
 
 function verifyMonitoringSdkSignature(req: Request, apiKey: string): boolean {
@@ -85,8 +106,19 @@ export const authMiddleware = async (
 
     const token = authHeader.substring(7);
     const sdkApiKey = getMonitoringSdkApiKey();
+    const dashboardApiKey = getMonitoringDashboardApiKey();
 
     try {
+      if (isDashboardRoute(req) && safeTokenEquals(token, dashboardApiKey)) {
+        req.user = {
+          uid: 'monitoring-dashboard',
+          appId: 'monitoring-dashboard',
+        };
+
+        next();
+        return;
+      }
+
       if (isMonitoringSdkRoute(req) && token === sdkApiKey) {
         req.user = {
           uid: 'monitoring-sdk',

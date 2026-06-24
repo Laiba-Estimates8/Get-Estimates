@@ -5,7 +5,7 @@ echo "🔧 Applying dependency overrides..."
 
 # Fix pubspec.yaml - add overrides if they don't exist
 if ! grep -q "dependency_overrides:" pubspec.yaml; then
-    echo -e "\n\ndependency_overrides:\n  device_info_plus: 10.1.0\n  win32_registry: 1.1.5\n  win32: 5.5.0\n  sqflite_common: 2.5.4\n  ffi: 2.1.0" >> pubspec.yaml
+    echo -e "\n\ndependency_overrides:\n  device_info_plus: 13.1.0\n  win32_registry: 1.1.5\n  win32: 5.5.0\n  sqflite_common: 2.5.4\n  ffi: 2.1.0" >> pubspec.yaml
 else
     echo "⚠️  dependency_overrides already exists - please add manually if needed"
 fi

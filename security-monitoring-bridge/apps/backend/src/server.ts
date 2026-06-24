@@ -93,11 +93,11 @@ app.use('/api/', requestValidator);
 // Health check (no auth required)
 app.use('/health', healthRoutes);
 
-// Dashboard endpoints
-app.use('/api/v1/dashboard', dashboardRoutes);
-
 // Authentication for protected API routes
 app.use('/api/', authMiddleware);
+
+// Dashboard endpoints
+app.use('/api/v1/dashboard', dashboardRoutes);
 
 // Error logging endpoints
 app.use('/api/v1/errors', errorRoutes);

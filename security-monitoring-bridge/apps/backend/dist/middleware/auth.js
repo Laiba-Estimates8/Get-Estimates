@@ -8,15 +8,31 @@ const crypto_1 = __importDefault(require("crypto"));
 const firebase_1 = require("../utils/firebase");
 const logger_1 = require("../utils/logger");
 const DEFAULT_MONITORING_SDK_API_KEY = 'monitoring-sdk-default-key-change-in-production';
+const DEFAULT_MONITORING_DASHBOARD_API_KEY = 'monitoring-dashboard-default-key-change-in-production';
 function getMonitoringSdkApiKey() {
     return process.env.MONITORING_SDK_API_KEY || DEFAULT_MONITORING_SDK_API_KEY;
+}
+function getMonitoringDashboardApiKey() {
+    return process.env.MONITORING_DASHBOARD_API_KEY || DEFAULT_MONITORING_DASHBOARD_API_KEY;
 }
 function getRequestPath(req) {
     return req.originalUrl.split('?')[0] || req.originalUrl;
 }
+function isDashboardRoute(req) {
+    const path = getRequestPath(req);
+    return path.startsWith('/api/v1/dashboard');
+}
 function isMonitoringSdkRoute(req) {
     const path = getRequestPath(req);
     return path === '/api/v1/errors/report' || path === '/api/v1/errors/report-batch';
+}
+function safeTokenEquals(left, right) {
+    const leftBuffer = Buffer.from(left, 'utf8');
+    const rightBuffer = Buffer.from(right, 'utf8');
+    if (leftBuffer.length !== rightBuffer.length) {
+        return false;
+    }
+    return crypto_1.default.timingSafeEqual(leftBuffer, rightBuffer);
 }
 function verifyMonitoringSdkSignature(req, apiKey) {
     const signature = req.headers['x-signature'];
@@ -51,7 +67,16 @@ const authMiddleware = async (req, res, next) => {
         }
         const token = authHeader.substring(7);
         const sdkApiKey = getMonitoringSdkApiKey();
+        const dashboardApiKey = getMonitoringDashboardApiKey();
         try {
+            if (isDashboardRoute(req) && safeTokenEquals(token, dashboardApiKey)) {
+                req.user = {
+                    uid: 'monitoring-dashboard',
+                    appId: 'monitoring-dashboard',
+                };
+                next();
+                return;
+            }
             if (isMonitoringSdkRoute(req) && token === sdkApiKey) {
                 req.user = {
                     uid: 'monitoring-sdk',
