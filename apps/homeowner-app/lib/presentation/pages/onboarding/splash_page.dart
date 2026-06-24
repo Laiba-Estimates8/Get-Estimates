@@ -1,5 +1,3 @@
-import 'dart:async' show unawaited;
-
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -8,8 +6,6 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
-import 'package:permission_handler/permission_handler.dart';
-import 'package:app/core/services/notification_service.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -125,48 +121,7 @@ class _SplashPageState extends State<SplashPage>
   Future<void> _onIntroEnd() async {
     final route = await _targetRoute;
     if (!mounted) return;
-
-    // Initialize notifications and request runtime permissions after the
-    // splash animation completes so permission prompts appear only after
-    // the native-to-Flutter handoff.
-    try {
-      unawaited(NotificationService.instance.initialize());
-    } catch (e, st) {
-      debugPrint('[STARTUP_FLOW] NotificationService.init failed: $e');
-      debugPrintStack(stackTrace: st);
-    }
-
-    if (!mounted) return;
     Navigator.of(context).pushReplacementNamed(route);
-
-    // Phase 1 startup fix: defer runtime permission dialogs until AFTER
-    // navigation. Before this change, awaiting each `permission.request()`
-    // here held `pushReplacementNamed` until every modal dialog was
-    // dismissed, leaving the splash Scaffold visible as a blank white
-    // frame on first install. The prompts now appear over the destination
-    // route instead.
-    unawaited(_requestRuntimePermissionsAfterNavigation());
-  }
-
-  Future<void> _requestRuntimePermissionsAfterNavigation() async {
-    try {
-      final permissions = [
-        Permission.camera,
-        Permission.photos,
-        Permission.locationWhenInUse,
-      ];
-      for (final permission in permissions) {
-        try {
-          final status = await permission.request();
-          debugPrint('[STARTUP_FLOW] permission $permission -> $status');
-        } catch (e) {
-          debugPrint('[STARTUP_FLOW] permission $permission error: $e');
-        }
-      }
-    } catch (e, st) {
-      debugPrint('[STARTUP_FLOW] permission requests failed: $e');
-      debugPrintStack(stackTrace: st);
-    }
   }
 
   @override

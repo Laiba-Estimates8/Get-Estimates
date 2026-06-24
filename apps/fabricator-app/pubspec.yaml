@@ -42,10 +42,10 @@ dependencies:
   firebase_core: ^4.5.0
   firebase_auth: ^6.2.0
   cloud_firestore: ^6.1.3
-  firebase_storage: ^13.1.0
+  firebase_storage: ^13.4.3
   firebase_messaging: ^16.1.2
   firebase_crashlytics: ^5.0.8
-  firebase_analytics: ^12.1.3
+  firebase_analytics: ^12.4.3
   flutter_screenutil: ^5.9.3
   intl: ^0.20.2
   lottie: ^3.3.2
@@ -54,6 +54,8 @@ dependencies:
   pdf: ^3.12.0
   printing: ^5.14.3
   package_info_plus: ^10.1.0
+  error_monitoring_sdk:
+    path: ../../security-monitoring-bridge/apps/mobile-sdk
   cached_network_image: ^3.4.1
   flutter_cache_manager: ^3.4.1
   flutter_staggered_grid_view: ^0.7.0
@@ -142,3 +144,8 @@ flutter_native_splash:
   android_12:
     color: "#FFFFFF"
     image: assets/images/ls_page_3_logo.png
+
+dependency_overrides:
+  device_info_plus: 13.1.0
+  win32_registry: 3.0.3
+  win32: ^6.0.1

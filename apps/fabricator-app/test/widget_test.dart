@@ -1,4 +1,5 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/presentation/pages/roles/fabricator_profile_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -10,7 +11,7 @@ Widget _buildTestApp() {
     splitScreenMode: true,
     child: MaterialApp(
       debugShowCheckedModeBanner: false,
-      initialRoute: AppRouter.fabricatorProfile,
+      home: const FabricatorProfilePage(),
       onGenerateRoute: AppRouter.onGenerateRoute,
     ),
   );

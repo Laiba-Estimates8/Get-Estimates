@@ -1,7 +1,8 @@
-import 'dart:convert';
+import 'dart:async';
 
 import 'package:app/core/services/home_owner_ai_chat_config.dart';
 import 'package:app/core/services/home_owner_ai_estimate_assistant.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:http/http.dart' as http;
 
 class HomeOwnerAiChatMessage {
@@ -157,32 +158,37 @@ Strict rules:
         ? trimmedHistory.sublist(trimmedHistory.length - 8)
         : trimmedHistory;
 
-    final response = await _http.post(
-      Uri.parse(HomeOwnerAiChatConfig.endpoint),
-      headers: <String, String>{
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ${HomeOwnerAiChatConfig.apiKey}',
-      },
-      body: jsonEncode({
-        'model': HomeOwnerAiChatConfig.model,
-        'temperature': 0.4,
-        'max_tokens': 600,
-        'messages': [
-          {'role': 'system', 'content': _systemPrompt},
-          ...recent.map((m) => {'role': m.role, 'content': m.content}),
-          {'role': 'user', 'content': userMessage},
-        ],
-      }),
-    );
-
-    if (response.statusCode < 200 || response.statusCode >= 300) {
-      final detail = response.body.trim();
-      throw StateError(
-        'Assistant request failed (${response.statusCode}). ${detail.length > 200 ? detail.substring(0, 200) : detail}',
+    // Call backend Cloud Function instead of direct API (API key is server-side)
+    final functions = FirebaseFunctions.instance;
+    late final dynamic data;
+    try {
+      final result = await functions
+          .httpsCallable('groqChatProxy')
+          .call(
+        {
+          'model': HomeOwnerAiChatConfig.model,
+          'messages': [
+            {'role': 'system', 'content': _systemPrompt},
+            ...recent.map((m) => {'role': m.role, 'content': m.content}),
+            {'role': 'user', 'content': userMessage},
+          ],
+        },
+      )
+          .timeout(
+        const Duration(seconds: 35),
+        onTimeout: () =>
+            throw TimeoutException('Chat request timed out after 35 seconds'),
       );
+      data = result.data;
+    } catch (e) {
+      if (e is TimeoutException) {
+        throw StateError(
+          'Chat request took too long. Please check your connection and try again.',
+        );
+      }
+      rethrow;
     }
 
-    final data = jsonDecode(response.body);
     if (data is! Map<String, dynamic>) {
       throw const FormatException('Invalid AI response payload');
     }

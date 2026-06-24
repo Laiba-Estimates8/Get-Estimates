@@ -22,6 +22,14 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
+  User? _safeCurrentUser() {
+    try {
+      return FirebaseAuth.instance.currentUser;
+    } catch (_) {
+      return null;
+    }
+  }
+
   Future<void> _confirmLogout() async {
     final confirmed = await AppMessagePopup.confirm(
       context,
@@ -243,6 +251,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     required String profileUserId,
     required bool isReadOnlyProfile,
   }) {
+    final currentUser = _safeCurrentUser();
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final cardColor = isDark
@@ -251,228 +260,262 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     final textColor = isDark ? AppColors.darkText : Colors.black;
     final targetUserId = profileUserId.isNotEmpty
         ? profileUserId
-        : FirebaseAuth.instance.currentUser?.uid ?? '';
+        : currentUser?.uid ?? '';
+    Stream<DocumentSnapshot>? profileStream;
+    if (targetUserId.isNotEmpty) {
+      try {
+        profileStream = FirebaseFirestore.instance
+            .collection('fabricators')
+            .doc(targetUserId)
+            .snapshots();
+      } catch (_) {
+        profileStream = null;
+      }
+    }
+
+    final fallbackName = currentUser?.displayName?.trim();
+    final fallbackPhoneNumber = currentUser?.phoneNumber ?? '+00 000 0000000';
+    final fallbackEmail = currentUser?.email?.trim() ?? '';
+
+    if (profileStream == null) {
+      return _buildProfileCardContent(
+        context,
+        data,
+        cardColor: cardColor,
+        textColor: textColor,
+        name: fallbackName?.isNotEmpty == true ? fallbackName! : 'User',
+        phoneNumber: fallbackPhoneNumber,
+        email: fallbackEmail.isNotEmpty ? fallbackEmail : 'user@example.com',
+        about:
+            'Professional fabricator available for residential and commercial projects.',
+        isReadOnlyProfile: isReadOnlyProfile,
+      );
+    }
+
     return StreamBuilder<DocumentSnapshot>(
-      stream: targetUserId.isNotEmpty
-          ? FirebaseFirestore.instance
-                .collection('fabricators')
-                .doc(targetUserId)
-                .snapshots()
-          : null,
+      stream: profileStream,
       builder: (context, snapshot) {
-        var name = 'User';
-        var phoneNumber = '+00 000 0000000';
-        var email = FirebaseAuth.instance.currentUser?.email ?? '';
+        var name = fallbackName?.isNotEmpty == true ? fallbackName! : 'User';
+        var phoneNumber = fallbackPhoneNumber;
+        var email = fallbackEmail;
         var about = '';
 
         if (snapshot.hasData && snapshot.data!.exists) {
           final userData = snapshot.data!.data() as Map<String, dynamic>?;
           if (userData != null) {
             final fullName =
-                userData['fullName'] ??
-                userData['name'] ??
-                userData['firstName'];
-            name = fullName?.toString().trim() ?? '';
+                userData['fullName'] ?? userData['name'] ?? userData['firstName'];
+            name = fullName?.toString().trim() ?? name;
             phoneNumber =
-                userData['phoneNumber'] ??
-                userData['phone'] ??
-                FirebaseAuth.instance.currentUser?.phoneNumber ??
-                '+00 000 0000000';
-            email = (userData['email'] ?? userData['contactEmail'] ?? '')
+                userData['phoneNumber'] ?? userData['phone'] ?? phoneNumber;
+            email = (userData['email'] ?? userData['contactEmail'] ?? email)
                 .toString()
                 .trim();
             about = (userData['about'] ??
                     userData['bio'] ??
                     userData['description'] ??
-                    '')
+                    about)
                 .toString()
                 .trim();
           }
         }
-        if (name.isEmpty) {
-          final displayName = FirebaseAuth.instance.currentUser?.displayName
-              ?.trim();
-          if (displayName != null && displayName.isNotEmpty) name = displayName;
-        }
+
         if (name.isEmpty) name = 'User';
-        if (phoneNumber == '+00 000 0000000' &&
-            FirebaseAuth.instance.currentUser?.phoneNumber != null) {
-          phoneNumber = FirebaseAuth.instance.currentUser!.phoneNumber!;
-        }
+        if (phoneNumber.isEmpty) phoneNumber = '+00 000 0000000';
         if (email.isEmpty) {
-          email = '${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '.').replaceAll(RegExp(r'^\.+|\.+$'), '')}@example.com';
+          email =
+              '${name.toLowerCase().replaceAll(RegExp(r'[^a-z0-9]+'), '.').replaceAll(RegExp(r'^\.+|\.+$'), '')}@example.com';
         }
         if (about.isEmpty) {
           about =
               'Professional fabricator available for residential and commercial projects.';
         }
 
-        var initials = '';
-        final parts = name.trim().split(RegExp(r'\s+'));
-        if (parts.isNotEmpty) {
-          initials += parts.first.isNotEmpty
-              ? parts.first[0].toUpperCase()
-              : '';
-          if (parts.length > 1) {
-            initials += parts.last.isNotEmpty
-                ? parts.last[0].toUpperCase()
-                : '';
-          }
-        }
-        if (initials.isEmpty) initials = 'U';
+        return _buildProfileCardContent(
+          context,
+          data,
+          cardColor: cardColor,
+          textColor: textColor,
+          name: name,
+          phoneNumber: phoneNumber,
+          email: email,
+          about: about,
+          isReadOnlyProfile: isReadOnlyProfile,
+        );
+      },
+    );
+  }
 
-        return _glassCard(
-          data: data,
-          color: cardColor,
-          padding: EdgeInsets.all(data.sx(16).clamp(12.0, 18.0)),
-          child: Column(
+  Widget _buildProfileCardContent(
+    BuildContext context,
+    ResponsivePageData data, {
+    required Color cardColor,
+    required Color textColor,
+    required String name,
+    required String phoneNumber,
+    required String email,
+    required String about,
+    required bool isReadOnlyProfile,
+  }) {
+    var initials = '';
+    final parts = name.trim().split(RegExp(r'\s+'));
+    if (parts.isNotEmpty) {
+      initials += parts.first.isNotEmpty ? parts.first[0].toUpperCase() : '';
+      if (parts.length > 1) {
+        initials += parts.last.isNotEmpty ? parts.last[0].toUpperCase() : '';
+      }
+    }
+    if (initials.isEmpty) initials = 'U';
+
+    return _glassCard(
+      data: data,
+      color: cardColor,
+      padding: EdgeInsets.all(data.sx(16).clamp(12.0, 18.0)),
+      child: Column(
+        children: [
+          Row(
             children: [
-              Row(
-                children: [
-                  Container(
-                    width: data.sr(58).clamp(52.0, 60.0),
-                    height: data.sr(58).clamp(52.0, 60.0),
-                    decoration: const BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: LinearGradient(
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                        colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+              Container(
+                width: data.sr(58).clamp(52.0, 60.0),
+                height: data.sr(58).clamp(52.0, 60.0),
+                decoration: const BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: LinearGradient(
+                    begin: Alignment.centerLeft,
+                    end: Alignment.centerRight,
+                    colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+                  ),
+                ),
+                child: Center(
+                  child: Text(
+                    initials,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: data.sp(20).clamp(16.0, 20.0),
+                      fontWeight: FontWeight.w400,
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(width: data.sx(16)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: textColor,
+                        fontSize: data.sp(18).clamp(16.0, 20.0),
+                        fontWeight: FontWeight.w600,
                       ),
                     ),
-                    child: Center(
+                    SizedBox(height: data.sy(4)),
+                    Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: data.sx(12),
+                        vertical: data.sy(4),
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: AppColors.primaryGrGradient,
+                        borderRadius: BorderRadius.circular(data.sr(8)),
+                      ),
                       child: Text(
-                        initials,
+                        'Fabricator',
                         style: TextStyle(
                           color: Colors.white,
-                          fontSize: data.sp(20).clamp(16.0, 20.0),
-                          fontWeight: FontWeight.w400,
+                          fontSize: data.sp(12).clamp(10.0, 12.0),
+                          fontWeight: FontWeight.w500,
                         ),
                       ),
                     ),
-                  ),
-                  SizedBox(width: data.sx(16)),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          name,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: textColor,
-                            fontSize: data.sp(18).clamp(16.0, 20.0),
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                        SizedBox(height: data.sy(4)),
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: data.sx(12),
-                            vertical: data.sy(4),
-                          ),
-                          decoration: BoxDecoration(
-                            gradient: AppColors.primaryGrGradient,
-                            borderRadius: BorderRadius.circular(data.sr(8)),
-                          ),
-                          child: Text(
-                            'Fabricator',
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: data.sp(12).clamp(10.0, 12.0),
-                              fontWeight: FontWeight.w500,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  if (!isReadOnlyProfile)
-                    InkWell(
-                      onTap: () => Navigator.of(
-                        context,
-                      ).pushNamed(AppRouter.fabricatorEditProfile),
-                      borderRadius: BorderRadius.circular(data.sr(8)),
-                      child: Padding(
-                        padding: EdgeInsets.all(data.sr(2)),
-                        child: Icon(
-                          Icons.edit_outlined,
-                          color: textColor,
-                          size: data.sr(18),
-                        ),
-                      ),
-                    ),
-                ],
+                  ],
+                ),
               ),
-              SizedBox(height: data.sy(16)),
-              Row(
-                children: [
-                  Icon(
-                    Icons.phone_outlined,
-                    color: textColor,
-                    size: data.sr(16),
+              if (!isReadOnlyProfile)
+                InkWell(
+                  onTap: () =>
+                      Navigator.of(context).pushNamed(AppRouter.fabricatorEditProfile),
+                  borderRadius: BorderRadius.circular(data.sr(8)),
+                  child: Padding(
+                    padding: EdgeInsets.all(data.sr(2)),
+                    child: Icon(
+                      Icons.edit_outlined,
+                      color: textColor,
+                      size: data.sr(18),
+                    ),
                   ),
-                  SizedBox(width: data.sx(12)),
-                  Text(
-                    phoneNumber,
+                ),
+            ],
+          ),
+          SizedBox(height: data.sy(16)),
+          Row(
+            children: [
+              Icon(
+                Icons.phone_outlined,
+                color: textColor,
+                size: data.sr(16),
+              ),
+              SizedBox(width: data.sx(12)),
+              Text(
+                phoneNumber,
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: data.sp(14).clamp(12.0, 14.0),
+                  fontWeight: FontWeight.w400,
+                ),
+              ),
+            ],
+          ),
+          if (isReadOnlyProfile) ...[
+            SizedBox(height: data.sy(12)),
+            Row(
+              children: [
+                Icon(
+                  Icons.email_outlined,
+                  color: textColor,
+                  size: data.sr(16),
+                ),
+                SizedBox(width: data.sx(12)),
+                Expanded(
+                  child: Text(
+                    email,
                     style: TextStyle(
                       color: textColor,
                       fontSize: data.sp(14).clamp(12.0, 14.0),
                       fontWeight: FontWeight.w400,
                     ),
                   ),
-                ],
-              ),
-              if (isReadOnlyProfile) ...[
-                SizedBox(height: data.sy(12)),
-                Row(
-                  children: [
-                    Icon(
-                      Icons.email_outlined,
-                      color: textColor,
-                      size: data.sr(16),
-                    ),
-                    SizedBox(width: data.sx(12)),
-                    Expanded(
-                      child: Text(
-                        email,
-                        style: TextStyle(
-                          color: textColor,
-                          fontSize: data.sp(14).clamp(12.0, 14.0),
-                          fontWeight: FontWeight.w400,
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                SizedBox(height: data.sy(18)),
-                Align(
-                  alignment: Alignment.centerLeft,
-                  child: Text(
-                    'About',
-                    style: TextStyle(
-                      color: textColor,
-                      fontSize: data.sp(16).clamp(14.0, 16.0),
-                      fontWeight: FontWeight.w600,
-                    ),
-                  ),
-                ),
-                SizedBox(height: data.sy(8)),
-                Text(
-                  about,
-                  style: TextStyle(
-                    color: textColor,
-                    fontSize: data.sp(14).clamp(12.0, 14.0),
-                    fontWeight: FontWeight.w400,
-                    height: 1.45,
-                  ),
                 ),
               ],
-            ],
-          ),
-        );
-      },
+            ),
+            SizedBox(height: data.sy(18)),
+            Align(
+              alignment: Alignment.centerLeft,
+              child: Text(
+                'About',
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: data.sp(16).clamp(14.0, 16.0),
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ),
+            SizedBox(height: data.sy(8)),
+            Text(
+              about,
+              style: TextStyle(
+                color: textColor,
+                fontSize: data.sp(14).clamp(12.0, 14.0),
+                fontWeight: FontWeight.w400,
+                height: 1.45,
+              ),
+            ),
+          ],
+        ],
+      ),
     );
   }
 

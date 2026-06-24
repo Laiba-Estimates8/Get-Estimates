@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:app/core/services/window_mesh_api_config.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:http/http.dart' as http;
 
@@ -48,15 +50,57 @@ class WindowMeshApiClient {
       if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
     };
 
-    final res = await _http.post(uri, headers: headers, body: body);
-    if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw WindowMeshApiException(res.statusCode, res.body);
+    // Add timeout to prevent hanging requests
+    try {
+      final res = await _http
+          .post(uri, headers: headers, body: body)
+          .timeout(
+            const Duration(seconds: 30),
+            onTimeout: () =>
+                throw TimeoutException('Window mesh API request timed out after 30 seconds'),
+          );
+
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        throw WindowMeshApiException(res.statusCode, res.body);
+      }
+
+      final map = jsonDecode(res.body);
+      if (map is! Map<String, dynamic>) {
+        throw const FormatException('Invalid JSON from window mesh API');
+      }
+
+      // Validate required fields in response (Phase 4: Response Validation)
+      final modelUrl = map['model_url'];
+      final modelPath = map['model_path'];
+
+      if ((modelUrl == null || (modelUrl is! String) || modelUrl.toString().isEmpty) &&
+          (modelPath == null || (modelPath is! String) || modelPath.toString().isEmpty)) {
+        throw FormatException(
+          'Invalid window mesh API response: missing both model_url and model_path',
+        );
+      }
+
+      if (modelUrl is String && modelUrl.isNotEmpty && !modelUrl.startsWith('https://')) {
+        throw ArgumentError('model_url must use HTTPS protocol');
+      }
+
+      return map;
+    } catch (error, stackTrace) {
+      await ErrorMonitoringService().logError(
+        'Window mesh generation failed',
+        error: error,
+        stackTrace: stackTrace,
+        severity: ErrorSeverity.high,
+        errorType: 'WindowMeshApiFailure',
+        customData: {
+          'styleId': styleId,
+          'widthM': widthM,
+          'heightM': heightM,
+          'endpoint': uri.toString(),
+        },
+      );
+      rethrow;
     }
-    final map = jsonDecode(res.body);
-    if (map is! Map<String, dynamic>) {
-      throw const FormatException('Invalid JSON from window mesh API');
-    }
-    return map;
   }
 
   void close() => _http.close();

@@ -33,6 +33,10 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 
+    kotlinOptions {
+        jvmTarget = JavaVersion.VERSION_17.toString()
+    }
+
     defaultConfig {
         // Application ID is uniquely configured below (no suffix used)
         applicationId = "app.getestimates.hw"
@@ -86,14 +90,6 @@ android {
             // Vulkan validation layer from transitive 3D stacks is unused at runtime for this app.
             excludes += "**/libVkLayer_khronos_validation.so"
         }
-    }
-}
-
-kotlin {
-    project.extensions.configure(org.jetbrains.kotlin.gradle.dsl.KotlinAndroidProjectExtension::class.java) {
-    compilerOptions {
-        jvmTarget = org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_17
-    }
     }
 }
 

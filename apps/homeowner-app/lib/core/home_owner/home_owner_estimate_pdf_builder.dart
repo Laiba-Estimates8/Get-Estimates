@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 import 'dart:ui' as ui;
 
@@ -1263,7 +1264,13 @@ final class HomeOwnerEstimatePdfBuilder {
         // Fall through to direct HTTP fetch.
       }
       try {
-        final response = await http.get(Uri.parse(downloadUrl));
+        final response = await http
+            .get(Uri.parse(downloadUrl))
+            .timeout(
+              const Duration(seconds: 20),
+              onTimeout: () =>
+                  throw TimeoutException('Image download timed out after 20 seconds'),
+            );
         if (response.statusCode == 200 && response.bodyBytes.isNotEmpty) {
           return response.bodyBytes;
         }

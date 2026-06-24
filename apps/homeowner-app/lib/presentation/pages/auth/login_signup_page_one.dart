@@ -6,6 +6,7 @@ import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/core/services/notification_service.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
@@ -36,13 +37,13 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
       "[STARTUP_FLOW] LoginSignupPageOne (Let's get started) initState",
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      _requestAllPermissions();
+      unawaited(_requestAllPermissions());
+      unawaited(_initializeNotifications());
     });
   }
 
   Future<void> _requestAllPermissions() async {
     final permissions = [
-      Permission.notification,
       Permission.camera,
       Permission.photos,
       Permission.locationWhenInUse,
@@ -59,6 +60,17 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
         );
         debugPrintStack(stackTrace: st);
       }
+    }
+  }
+
+  Future<void> _initializeNotifications() async {
+    try {
+      await NotificationService.instance.initialize();
+    } catch (e, st) {
+      debugPrint(
+        "[STARTUP_FLOW] LoginSignupPageOne NotificationService.init failed: $e",
+      );
+      debugPrintStack(stackTrace: st);
     }
   }
 
