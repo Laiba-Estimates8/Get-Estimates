@@ -104,7 +104,7 @@ const _wrdSurface = [
   'Matt',
   'Glass/Mirror Insert'
 ];
-const _wrdDoor = ['Sliding Channels', 'Hinged (Openable)'];
+const _wrdDoor = ['Sliding Channels', 'Hinged'];
 const _wrdHardware = [
   'Hydraulic Hinges',
   'Soft-Close Channels',

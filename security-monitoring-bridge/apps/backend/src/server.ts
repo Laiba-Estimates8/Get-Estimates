@@ -14,6 +14,7 @@ import { piiRedaction } from './middleware/piiRedaction';
 import { securityMonitor } from './middleware/securityMonitor';
 import errorRoutes from './routes/errors';
 import dashboardRoutes from './routes/dashboard';
+import securityProgramRoutes from './routes/securityProgram';
 import healthRoutes from './routes/health';
 
 // Load environment variables
@@ -25,7 +26,6 @@ const NODE_ENV = process.env.NODE_ENV || 'development';
 
 // Initialize Firebase Admin
 ensureFirebaseInitialized();
-const db = getDb();
 
 // Initialize Supabase
 const supabaseUrl = process.env.SUPABASE_URL;
@@ -98,6 +98,7 @@ app.use('/api/', authMiddleware);
 
 // Dashboard endpoints
 app.use('/api/v1/dashboard', dashboardRoutes);
+app.use('/api/v1/dashboard/security-program', securityProgramRoutes);
 
 // Error logging endpoints
 app.use('/api/v1/errors', errorRoutes);
@@ -130,12 +131,17 @@ const gracefulShutdown = async (signal: string) => {
   logger.info(`Received ${signal}, starting graceful shutdown...`);
 
   if (server) {
-    server.close(async () => {
-      logger.info('HTTP server closed');
+      server.close(async () => {
+        logger.info('HTTP server closed');
 
-      // Close database connections
-      await db.terminate();
-      logger.info('Firestore connection closed');
+      // Close database connections if Firebase was initialized
+      try {
+        const db = getDb();
+        await db.terminate();
+        logger.info('Firestore connection closed');
+      } catch (error) {
+        logger.warn('Firestore termination skipped or failed', error);
+      }
 
       // Close Redis connection
       await redis.quit();
@@ -188,4 +194,4 @@ if (require.main === module) {
 
 // Export app for testing
 export default app;
-export { db, supabase, redis };
+export { supabase, redis };

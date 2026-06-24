@@ -112,6 +112,151 @@ class WindowEstimateMaterialPricing {
     return m;
   }
 
+  static String operationLabel(Map<String, dynamic> estimate) {
+    final kind = openingKind(estimate);
+    if (kind == 'fixed') return 'Fixed';
+    if (kind == 'hinged') return 'Hinged';
+    return 'Sliding';
+  }
+
+  static bool isGlassTempered(dynamic glassTypeRaw) {
+    final s = (glassTypeRaw ?? '').toString().toLowerCase();
+    if (s.contains('non') && s.contains('tamper')) return false;
+    return s.contains('tamper');
+  }
+
+  static String? panelConfiguration(Map<String, dynamic> estimate) {
+    final raw = estimate['panelConfiguration'] ?? estimate['panel_configuration'];
+    final s = raw == null ? '' : raw.toString().trim();
+    return s.isEmpty ? null : s;
+  }
+
+  static double formulaValue(
+    String formulaType,
+    double widthFt,
+    double heightFt,
+  ) {
+    switch (formulaType.trim()) {
+      case 'PERIMETER':
+        return 2.0 * (widthFt + heightFt);
+      case 'WIDTH_2':
+        return 2.0 * widthFt;
+      case 'HEIGHT_2':
+        return 2.0 * heightFt;
+      case 'HEIGHT_4':
+        return 4.0 * heightFt;
+      case 'WIDTH_4':
+        return 4.0 * widthFt;
+      case 'HEIGHT_4_WIDTH_2':
+        return 4.0 * heightFt + 2.0 * widthFt;
+      case 'HEIGHT_4_WIDTH_4':
+        return 4.0 * heightFt + 4.0 * widthFt;
+      case 'HEIGHT_2_WIDTH_1':
+        return 2.0 * heightFt + widthFt;
+      default:
+        return 0;
+    }
+  }
+
+  static double aluminumSectionTotalV2(
+    MaterialPricingDoc doc,
+    Map<String, dynamic> estimate,
+    String brandKey,
+  ) {
+    final rows = doc.aluminumSectionPricesV2;
+    if (rows.isEmpty) return 0;
+    final glazing = glazingIndex(estimate) == 1 ? 'Double Glaze' : 'Single Glaze';
+    final gauge = (estimate['gauge'] ?? '0.9mm').toString().trim();
+    final operation = operationLabel(estimate);
+    final panelConfig = panelConfiguration(estimate);
+    final width = parseFeet((estimate['width'] ?? estimate['widthText'] ?? '').toString());
+    final height = parseFeet((estimate['height'] ?? estimate['heightText'] ?? '').toString());
+    final brandId = brandKey.trim().toLowerCase();
+
+    double total = 0;
+    for (final raw in rows) {
+      if ((raw['brandId'] ?? '').toString().trim().toLowerCase() != brandId) continue;
+      if ((raw['glazing'] ?? '').toString().trim() != glazing) continue;
+      if ((raw['gauge'] ?? '').toString().trim() != gauge) continue;
+      if ((raw['operation'] ?? '').toString().trim() != operation) continue;
+      final rowPanel = (raw['panelConfiguration'] ?? '').toString().trim();
+      if (rowPanel.isNotEmpty && panelConfig != null && rowPanel.toLowerCase() != panelConfig.toLowerCase()) continue;
+      final formulaType = (raw['formulaType'] ?? '').toString().trim();
+      final requiresUserInput = raw['requiresUserInput'] == true || formulaType == 'MANUAL';
+      if (requiresUserInput) continue;
+      final rft = formulaValue(formulaType, width, height);
+      final pricePerRft = (raw['pricePerRft'] as num?)?.toDouble() ??
+          (raw['sourcePricePerRft'] as num?)?.toDouble() ??
+          0;
+      total += rft * pricePerRft;
+    }
+    return total;
+  }
+
+  static double aluminumAddonTotalV2(
+    MaterialPricingDoc doc,
+    Map<String, dynamic> estimate,
+    String brandKey,
+    double areaSqFt,
+  ) {
+    final rows = doc.aluminumColorAddonRowsV2;
+    if (rows.isEmpty) return 0;
+    final brandId = brandKey.trim().toLowerCase();
+    final frameColor = frameColorLabel(estimate, 'Aluminum').trim().toLowerCase();
+    final perimeter = 2 * (
+      parseFeet((estimate['width'] ?? estimate['widthText'] ?? '').toString()) +
+      parseFeet((estimate['height'] ?? estimate['heightText'] ?? '').toString())
+    );
+    for (final raw in rows) {
+      if ((raw['brandId'] ?? '').toString().trim().toLowerCase() != brandId) continue;
+      final label = (raw['frameColorAddOn'] ?? raw['addonId'] ?? '').toString().trim().toLowerCase();
+      if (label != frameColor) continue;
+      final priceType = (raw['priceType'] ?? '').toString().trim().toUpperCase();
+      final priceValue = (raw['priceValue'] as num?)?.toDouble() ??
+          (raw['sourcePriceValue'] as num?)?.toDouble() ??
+          0;
+      if (priceValue <= 0) return 0;
+      if (priceType == 'PER_RFT') {
+        return priceValue * perimeter;
+      }
+      if (priceType == 'FIXED') {
+        return priceValue;
+      }
+      return priceValue * areaSqFt;
+    }
+    return 0;
+  }
+
+  static double glassTotalV2(
+    MaterialPricingDoc doc,
+    Map<String, dynamic> estimate,
+    double areaSqFt,
+    String materialType,
+  ) {
+    if (materialType.toLowerCase() != 'aluminum') return 0;
+    final rows = doc.glassRateRowsV2;
+    if (rows.isEmpty) return 0;
+    final glazing = glazingIndex(estimate) == 1 ? 'Double Glaze' : 'Single Glaze';
+    final temperedStatus = isGlassTempered(estimate['glass_type']) ? 'Tempered' : 'Non-Tempered';
+    final gauge = glazing == 'Double Glaze'
+        ? '6mm + 6mm + 8mm spacer'
+        : ((estimate['glass_thickness'] ?? '').toString().trim() == '8mm' ? '8mm' : '6mm');
+    final glassColor = MaterialPricingDoc.normalizeGlassColorId(
+      estimateWithGlassColorForPricing(estimate)['glass_color'],
+    );
+    for (final raw in rows) {
+      if ((raw['glazing'] ?? '').toString().trim() != glazing) continue;
+      if ((raw['temperedStatus'] ?? '').toString().trim() != temperedStatus) continue;
+      if ((raw['gauge'] ?? '').toString().trim() != gauge) continue;
+      if (MaterialPricingDoc.normalizeGlassColorId(raw['glassColor']) != glassColor) continue;
+      final price = (raw['pricePerSft'] as num?)?.toDouble() ??
+          (raw['sourcePricePerSft'] as num?)?.toDouble() ??
+          0;
+      if (price > 0) return price * areaSqFt;
+    }
+    return 0;
+  }
+
   /// PKR total for one brand profile (comparison tiles).
   ///
   /// All rates resolve from Firestore `app_config/material_pricing` via [MaterialPricingDoc]:
@@ -134,18 +279,30 @@ class WindowEstimateMaterialPricing {
     final opening = openingKind(estimate);
     final wGlass = estimateWithGlassColorForPricing(estimate);
 
-    double frame = 0;
     if (materialType == 'Aluminum') {
-      frame += doc.aluminumWindowFramePkrSqft(brandKey, gi, gauge);
-      frame += doc.aluminumFinishAddonPkrSqft(
-        frameColorLabel(estimate, materialType),
-        gi,
-      );
-    } else {
-      frame = doc.upvcWindowFramePkrSqft(brandKey, gi, frameW, opening);
-      if (frame <= 0) {
-        frame = doc.upvcLegacyLineFramePkrSqft(gi);
+      final sectionTotal = aluminumSectionTotalV2(doc, estimate, brandKey);
+      final addonTotal = aluminumAddonTotalV2(doc, estimate, brandKey, areaSqFt);
+      final glassTotal = glassTotalV2(doc, estimate, areaSqFt, materialType);
+      final meshTotal = hasMesh ? doc.meshZigzagHingedPkrSqft * areaSqFt : 0.0;
+      if (sectionTotal > 0 || addonTotal > 0 || glassTotal > 0) {
+        return doc.baseInstallationFeePkr +
+            sectionTotal +
+            (addonTotal > 0 ? addonTotal : doc.aluminumFinishAddonPkrSqft(frameColorLabel(estimate, materialType), gi) * areaSqFt) +
+            (glassTotal > 0
+                ? glassTotal
+                : (doc.windowClearGlassPkrSqft(materialType, wGlass) +
+                    doc.windowGlassColorAddonPkrSqft(wGlass)) *
+                    areaSqFt) +
+            meshTotal;
       }
+    }
+
+    double frame = doc.upvcWindowFramePkrSqft(brandKey, gi, frameW, opening);
+    if (materialType == 'Aluminum') {
+      frame = doc.aluminumWindowFramePkrSqft(brandKey, gi, gauge);
+    }
+    if (materialType == 'UPVC' && frame <= 0) {
+      frame = doc.upvcLegacyLineFramePkrSqft(gi);
     }
 
     final clear = doc.windowClearGlassPkrSqft(materialType, wGlass);

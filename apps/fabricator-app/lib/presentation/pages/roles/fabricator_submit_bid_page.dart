@@ -42,7 +42,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
   String _summarySize = '';
   String _summaryQty = '';
   String _specFrame = '—';
-  String _specOpenable = '—';
+  String _specHinged = '—';
   String _specGlazing = '—';
 
   @override
@@ -88,9 +88,8 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
           _summaryQty = qty;
           _specFrame =
               (payload['frameColor'] ?? payload['frame'] ?? '—').toString();
-          _specOpenable =
-              (payload['openableType'] ?? payload['openable'] ?? '—')
-                  .toString();
+          _specHinged = (payload['openableType'] ?? payload['openable'] ?? '—')
+              .toString();
           _specGlazing = (mat != null && mat.isNotEmpty) ? mat : '—';
         });
       }
@@ -790,7 +789,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
           Row(
             children: [
               Expanded(child: _specPair(data, 'Frame Color:', _specFrame)),
-              Expanded(child: _specPair(data, 'Openable Type:', _specOpenable)),
+              Expanded(child: _specPair(data, 'Hinged Type:', _specHinged)),
             ],
           ),
           SizedBox(height: data.sy(12)),

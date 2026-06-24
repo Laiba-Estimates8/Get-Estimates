@@ -373,7 +373,7 @@ const mainNav = [
   },
   { to: "/inspiration-gallery", label: "Inspiration Gallery", iconType: "inspirationGallery" },
   { to: "/drafts", label: "Drafts", iconType: "drafts" },
-  { to: "/pricing-of-material", label: "Pricing of Material", iconType: "currency" },
+  { to: "/pricing-v2", label: "Prices of Material V2", iconType: "currency" },
   { to: "/bid-eye", label: "Bid Eye", iconType: "gavel" },
   { to: "/messages", label: "Messages", iconType: "bidMessages" },
   { to: "/vetting-request", label: "Vetting Request", iconSvg: homeownerVettingIconSvg },

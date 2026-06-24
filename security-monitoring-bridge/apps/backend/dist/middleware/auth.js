@@ -4,7 +4,7 @@ var __importDefault = (this && this.__importDefault) || function (mod) {
 };
 Object.defineProperty(exports, "__esModule", { value: true });
 exports.requireRole = exports.optionalAuth = exports.authMiddleware = void 0;
-const crypto_1 = __importDefault(require("crypto"));
+const node_crypto_1 = __importDefault(require("node:crypto"));
 const firebase_1 = require("../utils/firebase");
 const logger_1 = require("../utils/logger");
 const DEFAULT_MONITORING_SDK_API_KEY = 'monitoring-sdk-default-key-change-in-production';
@@ -32,7 +32,7 @@ function safeTokenEquals(left, right) {
     if (leftBuffer.length !== rightBuffer.length) {
         return false;
     }
-    return crypto_1.default.timingSafeEqual(leftBuffer, rightBuffer);
+    return node_crypto_1.default.timingSafeEqual(leftBuffer, rightBuffer);
 }
 function verifyMonitoringSdkSignature(req, apiKey) {
     const signature = req.headers['x-signature'];
@@ -45,11 +45,11 @@ function verifyMonitoringSdkSignature(req, apiKey) {
     }
     const body = JSON.stringify(req.body ?? {});
     const message = `${getRequestPath(req)}|${req.method}|${body}|${timestamp}|${deviceId}`;
-    const expectedSignature = crypto_1.default
+    const expectedSignature = node_crypto_1.default
         .createHmac('sha256', apiKey)
         .update(message)
         .digest('hex');
-    return crypto_1.default.timingSafeEqual(Buffer.from(signature, 'utf8'), Buffer.from(expectedSignature, 'utf8'));
+    return node_crypto_1.default.timingSafeEqual(Buffer.from(signature, 'utf8'), Buffer.from(expectedSignature, 'utf8'));
 }
 /**
  * Firebase Auth middleware
