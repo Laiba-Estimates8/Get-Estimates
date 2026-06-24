@@ -3,10 +3,10 @@ import 'package:flutter/foundation.dart';
 class HomeOwnerAiChatConfig {
   HomeOwnerAiChatConfig._();
 
-  static const String _apiKey = String.fromEnvironment(
-    'GROQ_API_KEY',
-    defaultValue: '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',
-  );
+  // API key is no longer used in this app - it's handled by the backend Cloud Function
+  // This getter is kept for backward compatibility only
+  static const String _apiKey = String.fromEnvironment('GROQ_API_KEY');
+
   static const String _model = String.fromEnvironment(
     'GROQ_MODEL',
     defaultValue: 'llama-3.1-8b-instant',
@@ -20,7 +20,8 @@ class HomeOwnerAiChatConfig {
       ? 'llama-3.1-8b-instant'
       : _model.trim();
 
-  static bool get isConfigured => apiKey.isNotEmpty;
+  // Chat is always configured - API key is handled by backend Cloud Function
+  static bool get isConfigured => true;
 
   static String get missingKeyMessage => kDebugMode
       ? 'Chatbot is ready, but the Groq API key is missing from app config.'

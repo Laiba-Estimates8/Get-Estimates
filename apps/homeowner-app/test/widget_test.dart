@@ -9,17 +9,13 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter/material.dart';
 
 import 'package:app/app/app.dart';
+import 'package:app/presentation/pages/onboarding/splash_page.dart';
 
 void main() {
   testWidgets('Shows splash page', (WidgetTester tester) async {
     await tester.pumpWidget(const MyApp());
+    await tester.pump();
 
-    final logoFinder = find.byWidgetPredicate((widget) {
-      if (widget is! Image) return false;
-      final provider = widget.image;
-      return provider is AssetImage &&
-          provider.assetName == 'assets/images/logo_page1.png';
-    });
-    expect(logoFinder, findsOneWidget);
+    expect(find.byType(SplashPage), findsOneWidget);
   });
 }

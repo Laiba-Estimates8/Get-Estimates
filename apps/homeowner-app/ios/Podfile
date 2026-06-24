@@ -155,6 +155,17 @@ post_install do |installer|
     File.write(path, contents.gsub('nonisolated(unsafe) fileprivate var _iso8601Formatter', 'fileprivate var _iso8601Formatter'))
   end
 
+  # SwiftLog 1.4.0 still ships a legacy NoOp handler signature that newer Swift/Xcode toolchains
+  # reject when conforming to `LogHandler`. Upgrade it in-place during pod install.
+  Dir.glob(File.join(installer.sandbox.root, 'Logging/**/Logging.swift')).each do |path|
+    contents = File.read(path)
+    old_signature = '@inlinable public func log(level: Logger.Level, message: Logger.Message, metadata: Logger.Metadata?, file: String, function: String, line: UInt) {}'
+    new_signature = '@inlinable public func log(level: Logger.Level, message: Logger.Message, metadata: Logger.Metadata?, source: String, file: String, function: String, line: UInt) {}'
+    next unless contents.include?(old_signature)
+    File.chmod(0o644, path)
+    File.write(path, contents.gsub(old_signature, new_signature))
+  end
+
   # Xcode 15.2 Swift overlay omits AVCaptureSession.wasInterruptedNotification / runtimeErrorNotification.
   cache_hosted = File.join(dart_pub_cache_root, 'hosted', 'pub.dev', 'camera_avfoundation-*/ios/camera_avfoundation/Sources/camera_avfoundation/DefaultCamera.swift')
   Dir.glob(cache_hosted).each do |path|
