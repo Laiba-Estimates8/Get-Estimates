@@ -1,8 +1,9 @@
 import React, { useState, useEffect, useMemo } from "react";
 import {
-  listInspirationGalleryItems,
-  updateInspirationGalleryItem,
-  deleteInspirationGalleryItem,
+  listProductDrafts,
+  updateProductDraft,
+  deleteProductDraft,
+  publishProductDraft,
   getHomeownerCategoriesAdminView,
 } from "../firebase/services";
 import { toFriendlyError } from "../utils/format";
@@ -37,9 +38,8 @@ export default function DraftModule() {
     setLoading(true);
     setError("");
     try {
-      // Fetch the last 500 items, and we'll filter for "draft" in memory
-      const allItems = await listInspirationGalleryItems(500, { includeProducts: false });
-      const drafts = allItems.filter((item) => item.status === "draft");
+      // Fetch drafts from product_drafts collection
+      const drafts = await listProductDrafts(500);
       setItems(drafts);
     } catch (err) {
       setError(toFriendlyError(err, "Failed to load drafts."));
@@ -72,9 +72,9 @@ export default function DraftModule() {
       const matchesSearch =
         !q ||
         (item.title || "").toLowerCase().includes(q) ||
-        (item.description || "").toLowerCase().includes(q) ||
-        (item.category || "").toLowerCase().includes(q) ||
-        (item.subCategory || "").toLowerCase().includes(q) ||
+        (item.descriptionText || "").toLowerCase().includes(q) ||
+        (item.categoryLabel || "").toLowerCase().includes(q) ||
+        (item.subCategoryLabel || "").toLowerCase().includes(q) ||
         (item.tags || []).some((t) => t.toLowerCase().includes(q));
 
       return matchesCategory && matchesSearch;
@@ -136,10 +136,14 @@ export default function DraftModule() {
         status: publishImmediate ? "active" : "draft",
       };
 
-      await updateInspirationGalleryItem(editItem.id, patch, {
-        sourceCollection: editItem.sourceCollection,
-        sourceDocId: editItem.sourceDocId,
-      });
+      if (publishImmediate) {
+        // Update draft with new data first, then publish
+        await updateProductDraft(editItem.sourceDocId, patch);
+        await publishProductDraft(editItem.sourceDocId);
+      } else {
+        // Just update the draft
+        await updateProductDraft(editItem.sourceDocId, patch);
+      }
 
       setSuccessMsg(
         publishImmediate
@@ -163,10 +167,7 @@ export default function DraftModule() {
     setError("");
     setSuccessMsg("");
     try {
-      await updateInspirationGalleryItem(item.id, { status: "active" }, {
-        sourceCollection: item.sourceCollection,
-        sourceDocId: item.sourceDocId,
-      });
+      await publishProductDraft(item.sourceDocId);
       setSuccessMsg(`"${item.title || "Untitled"}" published successfully!`);
       await loadDrafts();
     } catch (err) {
@@ -181,10 +182,7 @@ export default function DraftModule() {
     setError("");
     setSuccessMsg("");
     try {
-      await deleteInspirationGalleryItem(item.id, item.storagePath, {
-        sourceCollection: item.sourceCollection,
-        sourceDocId: item.sourceDocId,
-      });
+      await deleteProductDraft(item.sourceDocId, item.storagePath);
       setSuccessMsg(`"${item.title || "Untitled"}" deleted successfully.`);
       await loadDrafts();
     } catch (err) {

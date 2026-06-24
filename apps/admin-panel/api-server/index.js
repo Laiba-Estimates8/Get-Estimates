@@ -2,7 +2,7 @@
  * Get Estimates — Admin Draft API Server
  * =======================================
  * A lightweight Express server that lets n8n (or any automation bot)
- * upload designs directly into the Firestore `inspiration_gallery`
+ * upload designs directly into the Firestore `product_drafts`
  * collection as DRAFTS.
  *
  * All designs start with  status = "draft"  and appear immediately
@@ -60,7 +60,7 @@ const db     = admin.firestore();
 const bucket = admin.storage().bucket();
 
 /** Firestore collection — MUST match what the admin panel reads */
-const COLLECTION = "inspiration_gallery";
+const COLLECTION = "product_drafts";
 
 // ─── Category label lookup ─────────────────────────────────────────────────────
 // Maps categoryId → human-readable label shown in the admin panel.
@@ -290,7 +290,7 @@ function buildFirestoreDoc(body) {
  * ─────────────────────────────────────────────────────────────────
  * PRIMARY ENDPOINT FOR n8n.
  * Accepts n8n's exact field names and writes a correctly structured
- * document to the `inspiration_gallery` Firestore collection with
+ * document to the `product_drafts` Firestore collection with
  * status = "draft".
  *
  * If `document_id` is provided, it is used as the Firestore doc ID.
@@ -421,7 +421,7 @@ app.post(
       const uploadedUrls = [];
       const imageRoles   = { ...(existingData.imageRoles || {}) };
       const baseStoragePath = existingData.storagePath
-        || `inspiration_gallery/${docId}`;
+        || `product_drafts/${docId}`;
 
       for (const file of files) {
         const safeName    = file.originalname.replace(/[^a-zA-Z0-9._-]/g, "_");

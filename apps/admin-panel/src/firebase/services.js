@@ -1400,6 +1400,7 @@ export async function uploadGalleryImage(file, metadata = {}) {
 }
 
 const INSPIRATION_GALLERY_COLLECTION = "inspiration_gallery";
+const PRODUCT_DRAFTS_COLLECTION = "product_drafts";
 
 function currentAdminActorMeta() {
   const user = auth.currentUser;
@@ -1617,6 +1618,73 @@ async function batchFetchFirestoreDocsById(collectionName, ids) {
  * @param {number} maxItems
  * @param {{ includeProducts?: boolean }} [options]
  */
+export async function listProductDrafts(maxItems = 500) {
+  const cap = Math.min(Math.max(1, maxItems), 500);
+  const draftsQuery = query(
+    collection(db, PRODUCT_DRAFTS_COLLECTION),
+    orderBy("updatedAt", "desc"),
+    limit(cap),
+  );
+  const draftsRes = await getDocs(draftsQuery);
+ 
+  const draftItems = draftsRes.docs.map((d) => {
+    const data = d.data();
+    const updatedAtMs = typeof data.updatedAt?.toMillis === "function" ? data.updatedAt.toMillis() : 0;
+ 
+    const directImages = Array.isArray(data.images)
+      ? data.images.map((img) => img?.url).filter(Boolean)
+      : [];
+    const directImageUrls = Array.isArray(data.imageUrls)
+      ? data.imageUrls.filter(Boolean)
+      : [];
+    const galleryImageUrls =
+      directImages.length > 0
+        ? directImages
+        : directImageUrls.length > 0
+          ? directImageUrls
+          : inspirationGalleryDocImageRefs(data);
+ 
+    const primaryImg =
+      galleryImageUrls[0] ??
+      data.primaryImageUrl ??
+      data.thumbnailUrl ??
+      inspirationGalleryPrimaryImageUrlFromDoc(data);
+ 
+    return {
+      id: `product_drafts:${d.id}`,
+      sourceCollection: "product_drafts",
+      sourceDocId: d.id,
+      title: data.title ?? "",
+      description: data.description || data.descriptionText || "",
+      category: data.category || data.categoryLabel || "",
+      categoryId: data.categoryId ?? "",
+      subCategory: data.subCategory || data.subCategoryLabel || "",
+      subCategoryId: data.subCategoryId ?? "",
+      tag: data.tag ?? "",
+      tags: Array.isArray(data.tags) ? data.tags : [],
+      targetApps: Array.isArray(data.targetApps) ? data.targetApps : [],
+      imageUrl: primaryImg ?? "",
+      thumbnailUrl: String(data.thumbnailUrl ?? primaryImg ?? "").trim(),
+      galleryImageUrls,
+      storagePath: data.storagePath ?? "",
+      status: data.status ?? "draft",
+      source: data.source ?? "",
+      productId: data.productId ?? "",
+      materialId: data.materialId ?? "",
+      materialPricePerSqft: normalizeMaterialPricePerSqft(data.materialPricePerSqft),
+      materialPricesByPillar: normalizeMaterialPricesByPillar(data.materialPricesByPillar),
+      price: normalizeListedProductPrice(data.price),
+      createdBy: String(data.createdBy ?? "").trim(),
+      createdByUid: String(data.createdByUid ?? "").trim(),
+      createdByEmail: String(data.createdByEmail ?? "").trim().toLowerCase(),
+      createdByName: String(data.createdByName ?? "").trim(),
+      sku: String(data.sku ?? "").trim(),
+      updatedAtMs,
+    };
+  });
+ 
+  return draftItems;
+}
 export async function listInspirationGalleryItems(maxItems = 500, options = {}) {
   const cap = Math.min(Math.max(1, maxItems), 500);
   const includeProducts = options?.includeProducts === true;
@@ -1962,6 +2030,71 @@ export async function patchProductListedPrice(productId, raw) {
  * @param {string} itemId
  * @param {Record<string, unknown>} fields
  */
+export async function updateProductDraft(itemId, fields, options = {}) {
+  if (!itemId) throw new Error("Missing draft item id.");
+  const sourceDocId = options.sourceDocId || itemId;
+
+  const patch = {};
+  if (Object.prototype.hasOwnProperty.call(fields, "title")) patch.title = fields.title;
+  if (Object.prototype.hasOwnProperty.call(fields, "description")) patch.description = fields.description;
+  if (Object.prototype.hasOwnProperty.call(fields, "categoryId")) patch.categoryId = fields.categoryId;
+  if (Object.prototype.hasOwnProperty.call(fields, "category")) patch.category = fields.category;
+  if (Object.prototype.hasOwnProperty.call(fields, "subCategoryId")) patch.subCategoryId = fields.subCategoryId;
+  if (Object.prototype.hasOwnProperty.call(fields, "subCategory")) patch.subCategory = fields.subCategory;
+  if (Object.prototype.hasOwnProperty.call(fields, "status")) patch.status = fields.status;
+  if (Object.prototype.hasOwnProperty.call(fields, "tags")) patch.tags = fields.tags;
+  if (Object.prototype.hasOwnProperty.call(fields, "tag")) patch.tag = fields.tag;
+
+  if (!Object.keys(patch).length) return;
+  patch.updatedAt = serverTimestamp();
+  await updateDoc(doc(db, PRODUCT_DRAFTS_COLLECTION, sourceDocId), patch);
+}
+
+export async function deleteProductDraft(itemId, storagePath, options = {}) {
+  const sourceDocId = options.sourceDocId || itemId;
+  if (!sourceDocId) throw new Error("Missing draft item id.");
+
+  // Delete associated images from storage if storagePath provided
+  if (storagePath) {
+    try {
+      const storageRef = ref(storage, storagePath);
+      await deleteObject(storageRef);
+    } catch (err) {
+      console.warn("Failed to delete storage files:", err);
+    }
+  }
+
+  // Delete the draft document
+  await deleteDoc(doc(db, PRODUCT_DRAFTS_COLLECTION, sourceDocId));
+}
+
+export async function publishProductDraft(itemId, options = {}) {
+  const sourceDocId = options.sourceDocId || itemId;
+  if (!sourceDocId) throw new Error("Missing draft item id.");
+
+  // Get the draft document
+  const draftDoc = await getDoc(doc(db, PRODUCT_DRAFTS_COLLECTION, sourceDocId));
+  if (!draftDoc.exists()) {
+    throw new Error("Draft not found");
+  }
+
+  const draftData = draftDoc.data();
+  
+  // Move to inspiration_gallery with active status
+  const publishData = {
+    ...draftData,
+    status: "active",
+    publishedAt: serverTimestamp(),
+    updatedAt: serverTimestamp(),
+  };
+
+  // Add to inspiration_gallery
+  await addDoc(collection(db, INSPIRATION_GALLERY_COLLECTION), publishData);
+  
+  // Remove from product_drafts
+  await deleteDoc(doc(db, PRODUCT_DRAFTS_COLLECTION, sourceDocId));
+}
+
 export async function updateInspirationGalleryItem(itemId, fields, options = {}) {
   if (!itemId) throw new Error("Missing gallery item id.");
   const sourceCollection = options.sourceCollection === "products" ? "products" : INSPIRATION_GALLERY_COLLECTION;
