@@ -54,6 +54,10 @@ const EMPTY_STATS: ErrorStats = {
 };
 
 function getBaseUrl(): string {
+  return '/api/monitoring';
+}
+
+function getPublicBackendUrl(): string {
   return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 }
 
@@ -162,9 +166,9 @@ export default function Dashboard() {
       setDashboardError(null);
       const baseUrl = getBaseUrl();
       const [statsRes, timelineRes, topErrorsRes] = await Promise.all([
-        fetch(`${baseUrl}/api/v1/dashboard/stats`),
-        fetch(`${baseUrl}/api/v1/dashboard/errors/timeline?granularity=hour`),
-        fetch(`${baseUrl}/api/v1/dashboard/errors/trending`),
+        fetch(`${baseUrl}/stats`),
+        fetch(`${baseUrl}/errors/timeline?granularity=hour`),
+        fetch(`${baseUrl}/errors/trending`),
       ]);
 
       const issues: string[] = [];
@@ -221,7 +225,7 @@ export default function Dashboard() {
 
     try {
       const response = await fetch(
-        `${getBaseUrl()}/api/v1/dashboard/errors/logs?errorType=${encodeURIComponent(errorType)}&limit=5`
+        `${getBaseUrl()}/errors/logs?errorType=${encodeURIComponent(errorType)}&limit=5`
       );
 
       if (!response.ok) {
@@ -733,7 +737,7 @@ export default function Dashboard() {
           <span>© {new Date().getFullYear()} Get Estimates — Error Monitoring System</span>
           <div className="flex gap-4">
             <a href="/privacy" className="hover:text-blue-600 hover:underline">Privacy Policy</a>
-            <a href="https://monitoring-backend-75jmi7fe7q-uc.a.run.app/health" target="_blank" rel="noopener noreferrer" className="hover:text-emerald-600 hover:underline">API Health</a>
+            <a href={`${getPublicBackendUrl()}/health`} target="_blank" rel="noopener noreferrer" className="hover:text-emerald-600 hover:underline">API Health</a>
           </div>
         </div>
       </footer>

@@ -83,10 +83,10 @@ app.use('/api/', validation_1.requestValidator);
 // ============================================================================
 // Health check (no auth required)
 app.use('/health', health_1.default);
-// Dashboard endpoints
-app.use('/api/v1/dashboard', dashboard_1.default);
 // Authentication for protected API routes
 app.use('/api/', auth_1.authMiddleware);
+// Dashboard endpoints
+app.use('/api/v1/dashboard', dashboard_1.default);
 // Error logging endpoints
 app.use('/api/v1/errors', errors_1.default);
 // ============================================================================
