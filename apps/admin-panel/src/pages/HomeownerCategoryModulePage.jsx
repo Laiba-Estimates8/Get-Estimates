@@ -1510,6 +1510,26 @@ function HomeownerCategoryModulePage() {
     aluGlassTypes,
   ]);
 
+  const previewDetailChips = useMemo(() => {
+    const chips = [];
+    if (categoryMeta?.label) chips.push(categoryMeta.label);
+    if (mainCategoryId === "space_designer" || mainCategoryId === "ceilings") {
+      if (activePickerRoom?.label) chips.push(activePickerRoom.label);
+    } else if (activeSubCategory?.label) {
+      chips.push(activeSubCategory.label);
+    }
+    return [...new Set(chips.map((chip) => String(chip ?? "").trim()).filter(Boolean))];
+  }, [
+    categoryMeta?.label,
+    mainCategoryId,
+    activePickerRoom?.label,
+    activeSubCategory?.label,
+  ]);
+
+  const previewDisplayTags = useMemo(() => {
+    return [...new Set([...derivedTags, ...productExtraTags].map((tag) => String(tag ?? "").trim()).filter(Boolean))];
+  }, [derivedTags, productExtraTags]);
+
   function addExtraTag() {
     const normalized = String(productExtraTagInput ?? "").trim().replace(/\s+/g, " ");
     if (!normalized) return;
@@ -1931,6 +1951,14 @@ function HomeownerCategoryModulePage() {
     if (previewIndex === -1 || !previewThumbList[previewIndex]) return null;
     const isCover = previewIndex === 0;
     const thumb = previewThumbList[previewIndex];
+    const previewTitle = productTitle.trim() || "Untitled Design";
+    const previewDescription =
+      getEditorText()
+        .split(/\n+/)
+        .map((line) => line.trim())
+        .filter(Boolean)
+        .join(" ") || "Add a short description and it will appear here before publish.";
+    const previewPriceLabel = productPrice.trim() ? `PKR ${productPrice.trim()}` : "";
     return (
       <div
         className="img-modal"
@@ -1941,10 +1969,10 @@ function HomeownerCategoryModulePage() {
           if (e.target === e.currentTarget) closePreview();
         }}
       >
-        <div className="img-modal-panel">
+        <div className="img-modal-panel img-modal-panel--product-preview">
           <div className="img-modal-top">
             <div className="flex min-w-0 flex-wrap items-center gap-2">
-              <span className="text-sm font-semibold text-[var(--admin-text)]">Image preview</span>
+              <span className="text-sm font-semibold text-[var(--admin-text)]">Product preview</span>
               {isCover ? (
                 <span className="rounded-full border border-[rgba(63,127,98,0.35)] bg-[rgba(63,127,98,0.1)] px-2 py-0.5 text-xs font-medium text-[var(--admin-accent-strong)]">
                   Cover (order 1)
@@ -1994,15 +2022,70 @@ function HomeownerCategoryModulePage() {
               </button>
             </div>
           </div>
-          <div className="img-modal-stage" ref={previewStageRef}>
-            <div className="img-modal-viewport" ref={previewViewportRef}>
-              <img
-                className="img-modal-img"
-                src={thumb.url}
-                alt="Full preview"
-                style={{ transform: `scale(${previewZoom})` }}
-              />
+          <div className="img-modal-preview-shell">
+            <div className="img-modal-preview-gallery">
+              <div className="img-modal-stage img-modal-stage--product" ref={previewStageRef}>
+                <div className="img-modal-viewport img-modal-viewport--product" ref={previewViewportRef}>
+                  <img
+                    className="img-modal-img"
+                    src={thumb.url}
+                    alt={previewTitle}
+                    style={{ transform: `scale(${previewZoom})` }}
+                  />
+                </div>
+              </div>
+              {previewThumbList.length > 1 ? (
+                <div className="img-modal-thumb-rail" aria-label="Preview image thumbnails">
+                  {previewThumbList.map((item, idx) => (
+                    <button
+                      key={item.id}
+                      type="button"
+                      className={[
+                        "img-modal-thumb-btn",
+                        idx === previewIndex ? "img-modal-thumb-btn--active" : "",
+                      ]
+                        .filter(Boolean)
+                        .join(" ")}
+                      onClick={() => {
+                        setPreviewZoom(1);
+                        setPreviewIndex(idx);
+                      }}
+                    >
+                      <img src={item.url} alt={`${previewTitle} ${idx + 1}`} className="img-modal-thumb-img" />
+                    </button>
+                  ))}
+                </div>
+              ) : null}
             </div>
+            <aside className="img-modal-preview-details">
+              <p className="img-modal-preview-kicker">Live product details</p>
+              <h3 className="img-modal-preview-title">{previewTitle}</h3>
+              {previewDetailChips.length ? (
+                <div className="img-modal-preview-chip-row">
+                  {previewDetailChips.map((chip) => (
+                    <span key={chip} className="img-modal-preview-chip">
+                      {chip}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              <p className="img-modal-preview-text">{previewDescription}</p>
+              {previewDisplayTags.length ? (
+                <div className="img-modal-preview-tag-row">
+                  {previewDisplayTags.slice(0, 6).map((tag) => (
+                    <span key={tag} className="img-modal-preview-tag">
+                      {tag}
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+              {previewPriceLabel ? (
+                <div className="img-modal-preview-price">
+                  <span>Listed price</span>
+                  <strong>{previewPriceLabel}</strong>
+                </div>
+              ) : null}
+            </aside>
           </div>
         </div>
       </div>
@@ -4614,4 +4697,7 @@ function HomeownerCategoryModulePage() {
 }
 
 export default HomeownerCategoryModulePage;
+
+
+
 
