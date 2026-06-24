@@ -17,6 +17,8 @@ export default function DraftModule() {
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [taxonomy, setTaxonomy] = useState(null);
   const [editItem, setEditItem] = useState(null);
+  const [previewItem, setPreviewItem] = useState(null);
+  const [previewIndex, setPreviewIndex] = useState(0);
   const [saving, setSaving] = useState(false);
 
   // Form state for editing
@@ -196,6 +198,35 @@ export default function DraftModule() {
     return taxonomy.subCategoriesByMain?.[editForm.categoryId] || [];
   }, [editForm.categoryId, taxonomy]);
 
+  const previewImages = useMemo(() => {
+    if (!previewItem) return [];
+    const list = Array.isArray(previewItem.galleryImageUrls) ? previewItem.galleryImageUrls : [];
+    const fallback = typeof previewItem.imageUrl === "string" ? previewItem.imageUrl.trim() : "";
+    return [...new Set([...list, fallback].map((url) => String(url ?? "").trim()).filter(Boolean))];
+  }, [previewItem]);
+
+  const openPreview = (item, index = 0) => {
+    const list = Array.isArray(item?.galleryImageUrls) ? item.galleryImageUrls : [];
+    const fallback = typeof item?.imageUrl === "string" ? item.imageUrl.trim() : "";
+    const images = [...new Set([...list, fallback].map((url) => String(url ?? "").trim()).filter(Boolean))];
+    if (!images.length) return;
+    setPreviewItem(item);
+    setPreviewIndex(Math.max(0, Math.min(index, images.length - 1)));
+  };
+
+  const closePreview = () => {
+    setPreviewItem(null);
+    setPreviewIndex(0);
+  };
+
+  const showPreviewPrev = () => {
+    setPreviewIndex((current) => (current <= 0 ? current : current - 1));
+  };
+
+  const showPreviewNext = () => {
+    setPreviewIndex((current) => (current >= previewImages.length - 1 ? current : current + 1));
+  };
+
   return (
     <div className="space-y-6 max-w-7xl mx-auto p-4 md:p-6 text-[var(--admin-text)]">
       {/* Header section */}
@@ -288,7 +319,7 @@ export default function DraftModule() {
               className="group flex flex-col overflow-hidden rounded-2xl border border-[var(--admin-border)] bg-white shadow-sm ring-1 ring-black/[0.04] transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:ring-[var(--admin-accent)]/15"
             >
               {/* Image Preview Container */}
-              <div className="relative aspect-[4/3] bg-gradient-to-b from-black/[0.01] to-black/[0.03] overflow-hidden border-b border-[var(--admin-border)]">
+              <div className="relative aspect-[4/3] bg-gradient-to-b from-black/[0.01] to-black/[0.03] overflow-hidden border-b border-[var(--admin-border)] cursor-zoom-in" onDoubleClick={() => openPreview(item)} title="Double-click to preview">
                 {item.imageUrl ? (
                   <img
                     src={item.imageUrl}
@@ -305,11 +336,6 @@ export default function DraftModule() {
                 <div className="absolute top-3 left-3 bg-amber-500 text-black text-[10px] font-extrabold uppercase px-2 py-1 rounded-md tracking-wider shadow-md">
                   Draft
                 </div>
-                {item.category && (
-                  <div className="absolute bottom-3 left-3 bg-black/60 backdrop-blur-md text-white text-[11px] font-medium px-2.5 py-1 rounded-lg">
-                    {item.category} {item.subCategory && `• ${item.subCategory}`}
-                  </div>
-                )}
               </div>
 
               {/* Card Body */}
@@ -374,6 +400,108 @@ export default function DraftModule() {
               </div>
             </div>
           ))}
+        </div>
+      )}
+
+      {previewItem && previewImages[previewIndex] && (
+        <div
+          className="img-modal"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Draft preview"
+          onMouseDown={(e) => {
+            if (e.target === e.currentTarget) closePreview();
+          }}
+        >
+          <div className="img-modal-panel img-modal-panel--product-preview">
+            <div className="img-modal-top">
+              <div className="flex min-w-0 flex-wrap items-center gap-2">
+                <span className="text-sm font-semibold text-[var(--admin-text)]">Product preview</span>
+              </div>
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                <div className="img-modal-actions">
+                  <button type="button" className="btn btn-ghost" onClick={showPreviewPrev} disabled={previewIndex <= 0}>
+                    Prev
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn-ghost"
+                    onClick={showPreviewNext}
+                    disabled={previewIndex >= previewImages.length - 1}
+                  >
+                    Next
+                  </button>
+                </div>
+                <button type="button" className="btn btn-outline" onClick={closePreview}>
+                  Close
+                </button>
+              </div>
+            </div>
+            <div className="img-modal-preview-shell">
+              <div className="img-modal-preview-gallery">
+                <div className="img-modal-stage img-modal-stage--product">
+                  <div className="img-modal-viewport img-modal-viewport--product">
+                    <img
+                      className="img-modal-img"
+                      src={previewImages[previewIndex]}
+                      alt={previewItem.title || "Draft preview"}
+                    />
+                  </div>
+                </div>
+                {previewImages.length > 1 ? (
+                  <div className="img-modal-thumb-rail" aria-label="Draft preview image thumbnails">
+                    {previewImages.map((url, idx) => (
+                      <button
+                        key={`${previewItem.id}-${idx}`}
+                        type="button"
+                        className={[
+                          "img-modal-thumb-btn",
+                          idx === previewIndex ? "img-modal-thumb-btn--active" : "",
+                        ]
+                          .filter(Boolean)
+                          .join(" ")}
+                        onClick={() => setPreviewIndex(idx)}
+                      >
+                        <img
+                          src={url}
+                          alt={`${previewItem.title || "Draft"} ${idx + 1}`}
+                          className="img-modal-thumb-img"
+                        />
+                      </button>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+              <aside className="img-modal-preview-details">
+                <p className="img-modal-preview-kicker">Live product details</p>
+                <h3 className="img-modal-preview-title">{previewItem.title || "Untitled Design"}</h3>
+                {previewItem.category || previewItem.subCategory ? (
+                  <div className="img-modal-preview-chip-row">
+                    {previewItem.category ? <span className="img-modal-preview-chip">{previewItem.category}</span> : null}
+                    {previewItem.subCategory ? (
+                      <span className="img-modal-preview-chip">{previewItem.subCategory}</span>
+                    ) : null}
+                  </div>
+                ) : null}
+                <p className="img-modal-preview-text">{previewItem.description || "No description provided yet."}</p>
+                {Array.isArray(previewItem.tags) && previewItem.tags.length ? (
+                  <div className="img-modal-preview-tag-row">
+                    {previewItem.tags.slice(0, 6).map((tag, idx) => (
+                      <span key={`${tag}-${idx}`} className="img-modal-preview-tag">
+                        {tag}
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
+                {previewItem.materialPricePerSqft ? (
+                  <div className="img-modal-preview-price">
+                    <span>Est. rate per sqft</span>
+                    <strong>PKR {Number(previewItem.materialPricePerSqft).toLocaleString()}</strong>
+                  </div>
+                ) : null}
+              </aside>
+            </div>
+          </div>
         </div>
       )}
 
@@ -518,3 +646,10 @@ export default function DraftModule() {
     </div>
   );
 }
+
+
+
+
+
+
+
