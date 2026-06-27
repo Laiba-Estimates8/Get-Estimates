@@ -1,4 +1,5 @@
 import 'package:app/core/feature_flags/home_owner_ar_features.dart';
+import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:ar_flutter_plugin_2/datatypes/config_planedetection.dart';
 import 'package:ar_flutter_plugin_2/datatypes/hittest_result_types.dart';
 import 'package:ar_flutter_plugin_2/managers/ar_anchor_manager.dart';
@@ -7,6 +8,7 @@ import 'package:ar_flutter_plugin_2/managers/ar_object_manager.dart';
 import 'package:ar_flutter_plugin_2/managers/ar_session_manager.dart';
 import 'package:ar_flutter_plugin_2/models/ar_hittest_result.dart';
 import 'package:ar_flutter_plugin_2/widgets/ar_view.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:flutter/material.dart';
 import 'package:vector_math/vector_math_64.dart' as v64;
 
@@ -100,6 +102,22 @@ class _HomeOwnerArWindowMeasureViewState
         return;
       }
       _consumeHits(hits);
+    } catch (error, stackTrace) {
+      await reportAppError(
+        screenName: 'HomeOwnerArWindowMeasureView',
+        operation: 'pinCornerAtScreenCenter',
+        errorCategory: 'ArMeasurementPinError',
+        message: 'AR window measurement pin failed',
+        error: error,
+        stackTrace: stackTrace,
+        severity: ErrorSeverity.medium,
+        context: {'cornerCount': _corners.length},
+      );
+      if (!mounted) return;
+      setState(() {
+        _errorMessage =
+            'Could not pin this corner right now. Hold steady and try again.';
+      });
     } finally {
       if (mounted) setState(() => _pinningCorner = false);
     }

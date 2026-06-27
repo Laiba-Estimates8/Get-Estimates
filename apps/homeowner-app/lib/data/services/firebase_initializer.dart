@@ -1,8 +1,10 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/firebase_options.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
@@ -84,10 +86,17 @@ Future<void> _activateAppCheck() async {
       providerApple: const AppleDeviceCheckProvider(),
     );
 
-    debugPrint('[FirebaseInitializer] App Check activated.');
+    appDebugLog('[FirebaseInitializer] App Check activated.');
   } catch (e, st) {
-    debugPrint('[FirebaseInitializer] App Check activation failed: $e');
-    debugPrintStack(stackTrace: st);
+    appDebugLog('[FirebaseInitializer] App Check activation failed: $e');
+    appDebugStack(stackTrace: st);
+    await _reportMonitoringError(
+      'Firebase App Check activation failed',
+      error: e,
+      stackTrace: st,
+      severity: ErrorSeverity.high,
+      errorType: 'FirebaseAppCheckActivationError',
+    );
   }
 }
 
@@ -97,6 +106,31 @@ bool _isBenignNetworkImageFlutterError(FlutterErrorDetails details) {
   return summaryLower.contains('networkimage') ||
       summaryLower.contains('image resource service') ||
       summaryLower.contains('imagestream');
+}
+
+Future<void> _reportMonitoringError(
+  String message, {
+  Object? error,
+  StackTrace? stackTrace,
+  ErrorSeverity severity = ErrorSeverity.medium,
+  String? errorType,
+  Map<String, dynamic>? customData,
+}) async {
+  try {
+    await ErrorMonitoringService().logError(
+      message,
+      error: error,
+      stackTrace: stackTrace,
+      severity: severity,
+      errorType: errorType,
+      customData: customData,
+    );
+  } catch (monitoringError, monitoringStackTrace) {
+    appDebugLog(
+      '[FirebaseInitializer] Monitoring report failed: $monitoringError',
+    );
+    appDebugStack(stackTrace: monitoringStackTrace);
+  }
 }
 
 class FirebaseInitializer {
@@ -131,8 +165,17 @@ class FirebaseInitializer {
       await _activateAppCheck();
       _coreInitialized = true;
     } catch (e, st) {
-      debugPrint('[FirebaseInitializer] initializeCore failed (non-fatal): $e');
-      debugPrintStack(stackTrace: st);
+      appDebugLog(
+        '[FirebaseInitializer] initializeCore failed (non-fatal): $e',
+      );
+      appDebugStack(stackTrace: st);
+      await _reportMonitoringError(
+        'Firebase core initialization failed',
+        error: e,
+        stackTrace: st,
+        severity: ErrorSeverity.high,
+        errorType: 'FirebaseInitializeCoreError',
+      );
     } finally {
       if (!_readyCompleter.isCompleted) _readyCompleter.complete();
     }
@@ -168,8 +211,15 @@ class FirebaseInitializer {
           forceRecaptchaFlow: kDebugMode,
         );
       } catch (e, st) {
-        debugPrint('FirebaseAuth.setSettings failed: $e');
-        debugPrintStack(stackTrace: st);
+        appDebugLog('FirebaseAuth.setSettings failed: $e');
+        appDebugStack(stackTrace: st);
+        await _reportMonitoringError(
+          'FirebaseAuth.setSettings failed',
+          error: e,
+          stackTrace: st,
+          severity: ErrorSeverity.medium,
+          errorType: 'FirebaseAuthSettingsError',
+        );
       }
     }
 
@@ -180,20 +230,29 @@ class FirebaseInitializer {
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
       try {
         await FirebaseAuth.instance.initializeRecaptchaConfig();
-        debugPrint(
+        appDebugLog(
           '[FirebaseInitializer] iOS initializeRecaptchaConfig completed successfully.',
         );
       } catch (e, st) {
-        debugPrint(
+        appDebugLog(
           '[FirebaseInitializer] iOS initializeRecaptchaConfig FAILED: $e',
         );
-        developer.log(
-          'initializeRecaptchaConfig failed',
-          name: 'FirebaseInitializer',
+        if (kDebugMode) {
+          developer.log(
+            'initializeRecaptchaConfig failed',
+            name: 'FirebaseInitializer',
+            error: e,
+            stackTrace: st,
+          );
+        }
+        appDebugStack(stackTrace: st);
+        await _reportMonitoringError(
+          'FirebaseAuth.initializeRecaptchaConfig failed',
           error: e,
           stackTrace: st,
+          severity: ErrorSeverity.high,
+          errorType: 'FirebaseRecaptchaConfigError',
         );
-        debugPrintStack(stackTrace: st);
         if (!kDebugMode) {
           await FirebaseCrashlytics.instance.recordError(
             e,
@@ -207,8 +266,16 @@ class FirebaseInitializer {
 
     try {
       await FirebaseFirestore.instance.enableNetwork();
-    } catch (e) {
-      debugPrint('FirebaseFirestore.enableNetwork: $e');
+    } catch (e, st) {
+      appDebugLog('FirebaseFirestore.enableNetwork: $e');
+      appDebugStack(stackTrace: st);
+      await _reportMonitoringError(
+        'FirebaseFirestore.enableNetwork failed',
+        error: e,
+        stackTrace: st,
+        severity: ErrorSeverity.medium,
+        errorType: 'FirebaseFirestoreEnableNetworkError',
+      );
     }
 
     // NotificationService initialization (which requests notification
@@ -220,6 +287,7 @@ class FirebaseInitializer {
     // Keep debug workflow smooth; report fatal errors in profile/release.
     // Network/image load failures are common and must not count as app crashes.
     if (!kDebugMode) {
+      final previousFlutterOnError = FlutterError.onError;
       FlutterError.onError = (FlutterErrorDetails details) {
         if (_isBenignNetworkImageFlutterError(details)) {
           FirebaseCrashlytics.instance.recordError(
@@ -228,18 +296,23 @@ class FirebaseInitializer {
             reason: details.summary.toString(),
             fatal: false,
           );
+          previousFlutterOnError?.call(details);
           return;
         }
         FirebaseCrashlytics.instance.recordFlutterFatalError(details);
+        previousFlutterOnError?.call(details);
       };
 
+      final previousPlatformOnError = PlatformDispatcher.instance.onError;
       PlatformDispatcher.instance.onError = (Object error, StackTrace stack) {
+        final previousHandled =
+            previousPlatformOnError?.call(error, stack) ?? false;
         if (_isBenignNetworkAsyncError(error)) {
           FirebaseCrashlytics.instance.recordError(error, stack, fatal: false);
-          return true;
+          return previousHandled || true;
         }
         FirebaseCrashlytics.instance.recordError(error, stack, fatal: true);
-        return true;
+        return previousHandled || true;
       };
     }
 

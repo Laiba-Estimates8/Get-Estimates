@@ -124,3 +124,12 @@ tasks.register<Copy>("copyUniversalReleaseApk") {
     into(flutterApkOutputDir)
     duplicatesStrategy = DuplicatesStrategy.INCLUDE
 }
+
+tasks.matching { it.name == "uploadCrashlyticsMappingFileRelease" }.configureEach {
+    // Local release packaging should not hang or fail if mapping upload is unavailable.
+    // Opt in when you explicitly want to upload obfuscation mappings:
+    // `./gradlew app:uploadCrashlyticsMappingFileRelease -PfirebaseCrashlyticsMappingFileUploadEnabled=true`
+    enabled =
+        providers.gradleProperty("firebaseCrashlyticsMappingFileUploadEnabled")
+            .orNull == "true"
+}

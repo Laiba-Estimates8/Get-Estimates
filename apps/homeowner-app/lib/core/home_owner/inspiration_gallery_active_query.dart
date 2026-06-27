@@ -1,7 +1,10 @@
 import 'dart:async' show TimeoutException;
 import 'dart:math';
 
+import 'package:app/core/services/app_error_monitoring.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:flutter/foundation.dart';
 
 int _cmpUpdatedAtNewestFirst(
@@ -45,9 +48,7 @@ void invalidateActiveInspirationGalleryDocumentCache() {
 }
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-    fetchActiveInspirationGalleryDocuments({
-  bool forceRefresh = false,
-}) async {
+fetchActiveInspirationGalleryDocuments({bool forceRefresh = false}) async {
   if (!forceRefresh &&
       _cachedGalleryDocs != null &&
       _cachedGalleryDocsAt != null &&
@@ -61,20 +62,21 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
 
   _galleryDocsInFlight = _fetchActiveInspirationGalleryDocuments()
       .then((docs) {
-    _cachedGalleryDocs = docs;
-    _cachedGalleryDocsAt = DateTime.now();
-    _galleryDocsInFlight = null;
-    return docs;
-  }).catchError((Object e) {
-    _galleryDocsInFlight = null;
-    throw e;
-  });
+        _cachedGalleryDocs = docs;
+        _cachedGalleryDocsAt = DateTime.now();
+        _galleryDocsInFlight = null;
+        return docs;
+      })
+      .catchError((Object e) {
+        _galleryDocsInFlight = null;
+        throw e;
+      });
 
   return _galleryDocsInFlight!;
 }
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-    _fetchActiveInspirationGalleryDocuments() async {
+_fetchActiveInspirationGalleryDocuments() async {
   final col = FirebaseFirestore.instance.collection('inspiration_gallery');
   try {
     final snapshot = await col
@@ -82,13 +84,12 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
         .get()
         .timeout(
           _firestoreGalleryFetchTimeout,
-          onTimeout: () => throw TimeoutException(
-            'Firestore gallery fetch timed out',
-          ),
+          onTimeout: () =>
+              throw TimeoutException('Firestore gallery fetch timed out'),
         );
     var docs = snapshot.docs.toList();
     if (kDebugMode) {
-      debugPrint('inspiration_gallery: status==active count=${docs.length}');
+      appDebugLog('inspiration_gallery: status==active count=${docs.length}');
     }
 
     if (docs.isEmpty) {
@@ -103,7 +104,7 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
           );
       docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList();
       if (kDebugMode) {
-        debugPrint(
+        appDebugLog(
           'inspiration_gallery: legacy cap scan (active/empty status) count=${docs.length}',
         );
       }
@@ -117,7 +118,16 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
         rethrow;
       }
     }
-    debugPrint(
+    await reportAppError(
+      screenName: 'InspirationGalleryDataSource',
+      operation: 'fetchActiveInspirationGalleryDocuments',
+      errorCategory: 'FirestoreGalleryReadError',
+      message: 'Inspiration gallery Firestore read failed',
+      error: e,
+      stackTrace: st,
+      severity: ErrorSeverity.medium,
+    );
+    appDebugLog(
       'inspiration_gallery: primary load failed; trying capped read. $e\n$st',
     );
     final broad = await col
@@ -132,16 +142,14 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
     final docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList()
       ..sort(_cmpUpdatedAtNewestFirst);
     if (kDebugMode) {
-      debugPrint('inspiration_gallery: capped read count=${docs.length}');
+      appDebugLog('inspiration_gallery: capped read count=${docs.length}');
     }
     return docs;
   }
 }
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-    fetchActiveInspirationProductDocuments({
-  bool forceRefresh = false,
-}) async {
+fetchActiveInspirationProductDocuments({bool forceRefresh = false}) async {
   if (!forceRefresh &&
       _cachedProductDocs != null &&
       _cachedProductDocsAt != null &&
@@ -155,20 +163,21 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
 
   _productDocsInFlight = _fetchActiveInspirationProductDocuments()
       .then((docs) {
-    _cachedProductDocs = docs;
-    _cachedProductDocsAt = DateTime.now();
-    _productDocsInFlight = null;
-    return docs;
-  }).catchError((Object e) {
-    _productDocsInFlight = null;
-    throw e;
-  });
+        _cachedProductDocs = docs;
+        _cachedProductDocsAt = DateTime.now();
+        _productDocsInFlight = null;
+        return docs;
+      })
+      .catchError((Object e) {
+        _productDocsInFlight = null;
+        throw e;
+      });
 
   return _productDocsInFlight!;
 }
 
 Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-    _fetchActiveInspirationProductDocuments() async {
+_fetchActiveInspirationProductDocuments() async {
   final col = FirebaseFirestore.instance.collection('products');
   try {
     final snapshot = await col
@@ -176,13 +185,12 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
         .get()
         .timeout(
           _firestoreGalleryFetchTimeout,
-          onTimeout: () => throw TimeoutException(
-            'Firestore products fetch timed out',
-          ),
+          onTimeout: () =>
+              throw TimeoutException('Firestore products fetch timed out'),
         );
     var docs = snapshot.docs.toList();
     if (kDebugMode) {
-      debugPrint('products: status==active count=${docs.length}');
+      appDebugLog('products: status==active count=${docs.length}');
     }
 
     if (docs.isEmpty) {
@@ -197,7 +205,7 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
           );
       docs = broad.docs.where((d) => _isActiveForGallery(d.data())).toList();
       if (kDebugMode) {
-        debugPrint(
+        appDebugLog(
           'products: legacy cap scan (active/empty status) count=${docs.length}',
         );
       }
@@ -211,7 +219,16 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
         rethrow;
       }
     }
-    debugPrint('products: primary load failed; trying capped read. $e\n$st');
+    await reportAppError(
+      screenName: 'InspirationGalleryDataSource',
+      operation: 'fetchActiveInspirationProductDocuments',
+      errorCategory: 'FirestoreProductReadError',
+      message: 'Inspiration product Firestore read failed',
+      error: e,
+      stackTrace: st,
+      severity: ErrorSeverity.medium,
+    );
+    appDebugLog('products: primary load failed; trying capped read. $e\n$st');
     final broad = await col
         .limit(_fallbackBroadReadLimit)
         .get()
@@ -227,11 +244,10 @@ Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
   }
 }
 
-typedef ActiveInspirationFirestoreSources =
-    ({
-      List<QueryDocumentSnapshot<Map<String, dynamic>>> galleryDocs,
-      List<QueryDocumentSnapshot<Map<String, dynamic>>> productDocs,
-    });
+typedef ActiveInspirationFirestoreSources = ({
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> galleryDocs,
+  List<QueryDocumentSnapshot<Map<String, dynamic>>> productDocs,
+});
 
 Future<ActiveInspirationFirestoreSources> fetchActiveInspirationSources({
   bool forceRefresh = false,
@@ -262,7 +278,9 @@ List<T> interleaveInspirationGalleryByCategory<T>(
   final buckets = <String, List<T>>{};
   for (final item in source) {
     final key = categoryKey(item).trim().toLowerCase();
-    buckets.putIfAbsent(key.isEmpty ? 'uncategorized' : key, () => []).add(item);
+    buckets
+        .putIfAbsent(key.isEmpty ? 'uncategorized' : key, () => [])
+        .add(item);
   }
 
   if (buckets.length <= 1) {

@@ -1,4 +1,6 @@
 import 'dart:io';
+import 'dart:convert';
+import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart';
 
 /// Security utilities for mobile app hardening.
@@ -17,15 +19,36 @@ class SecurityUtils {
   static final _cnicPattern = RegExp(r'\b\d{5}-\d{7}-\d{1}\b');
   static final _jwtPattern =
       RegExp(r'eyJ[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+\.[A-Za-z0-9_\-]+');
+  static final _fcmTokenPattern = RegExp(r'\b[A-Za-z0-9:_\-]{120,}\b');
   static final _passwordFieldPattern = RegExp(
     r'"(password|passwd|secret|token|apiKey|api_key)"\s*:\s*"[^"]+"',
     caseSensitive: false,
   );
 
   static const _sensitiveKeys = {
-    'password', 'passwd', 'secret', 'token', 'apikey', 'api_key',
-    'creditcard', 'card_number', 'cvv', 'pin', 'ssn', 'cnic',
-    'phonenumber', 'phone', 'email', 'address',
+    'password',
+    'passwd',
+    'secret',
+    'token',
+    'apikey',
+    'api_key',
+    'creditcard',
+    'card_number',
+    'cvv',
+    'pin',
+    'ssn',
+    'cnic',
+    'phonenumber',
+    'phone',
+    'email',
+    'address',
+    'userid',
+    'user_id',
+    'fcm',
+    'fcmtoken',
+    'fcm_token',
+    'notificationpayload',
+    'otp',
   };
 
   // ──────────────────────────────────────────────────────────
@@ -40,7 +63,18 @@ class SecurityUtils {
         .replaceAll(_cnicPattern, '[CNIC]')
         .replaceAll(_creditCardPattern, '[CARD]')
         .replaceAll(_jwtPattern, '[TOKEN]')
+        .replaceAll(_fcmTokenPattern, '[TOKEN]')
         .replaceAll(_passwordFieldPattern, '"[REDACTED]"');
+  }
+
+  static String hashIdentifier(String value) {
+    final normalized = value.trim();
+    if (normalized.isEmpty) {
+      return '';
+    }
+
+    final digest = sha256.convert(utf8.encode(normalized)).toString();
+    return 'sha256:$digest';
   }
 
   /// Recursively redact PII from a Map or String.

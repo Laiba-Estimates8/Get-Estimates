@@ -3,6 +3,7 @@ import 'package:app/core/app_footer_version_label.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
@@ -49,11 +50,11 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
   }
 
   Future<void> _performLogout() async {
-    debugPrint('[STARTUP_FLOW] Profile Logout: starting');
+    appDebugLog('[STARTUP_FLOW] Profile Logout: starting');
     await _authRepository.signOut();
     await LocalStorageService.instance.setIsLoggedIn(false);
     if (!mounted) return;
-    debugPrint(
+    appDebugLog(
       '[STARTUP_FLOW] Profile Logout -> '
       'pushNamedAndRemoveUntil(${AppRouter.loginSignupOne})',
     );

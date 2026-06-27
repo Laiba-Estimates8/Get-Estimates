@@ -6,6 +6,11 @@ import { schemas } from '../middleware/validation';
 import { getDb } from '../utils/firebase';
 import { logger } from '../utils/logger';
 import { getRedisClient } from '../utils/redis';
+import {
+  anonymizeIdentifier,
+  sanitizeForLog,
+  sanitizeMonitoringEvent,
+} from '../utils/monitoringSanitizer';
 
 const router = Router();
 
@@ -37,7 +42,7 @@ router.post(
   validateBody(schemas.errorReport),
   asyncHandler(async (req: Request, res: Response) => {
     const { message, severity, errorType, stackTrace, userId, context, customData } = req.body;
-    const deviceId = req.deviceId || 'unknown';
+    const deviceId = req.deviceId ? anonymizeIdentifier(req.deviceId) : 'unknown';
 
     try {
       const enrichedContext = {
@@ -46,7 +51,7 @@ router.post(
         ...(req.headers['x-os-version'] ? { osVersion: req.headers['x-os-version'] } : {}),
       };
 
-      const errorDoc = {
+      const sanitizedEvent = sanitizeMonitoringEvent({
         message,
         severity,
         errorType,
@@ -55,6 +60,10 @@ router.post(
         deviceId,
         ...(Object.keys(enrichedContext).length > 0 ? { context: enrichedContext } : {}),
         ...(customData ? { customData } : {}),
+      }).sanitized;
+
+      const errorDoc = {
+        ...sanitizedEvent,
         createdAt: admin.firestore.FieldValue.serverTimestamp(),
         synced: false,
         isDuplicate: false,
@@ -72,7 +81,7 @@ router.post(
             type: 'error_alert',
             errorId: docRef.id,
             severity,
-            message,
+            message: sanitizedEvent.message,
             timestamp: new Date().toISOString(),
           })
         );
@@ -149,7 +158,7 @@ router.patch(
         action: 'error_resolved',
         errorId: id,
         userId: req.user?.uid,
-        deviceId: req.deviceId,
+        deviceId: req.deviceId ? anonymizeIdentifier(req.deviceId) : undefined,
         timestamp: admin.firestore.FieldValue.serverTimestamp(),
       });
 
@@ -179,7 +188,7 @@ router.post(
   validateBody(schemas.batchErrorReport),
   asyncHandler(async (req: Request, res: Response) => {
     const { errors } = req.body;
-    const deviceId = req.deviceId || 'unknown';
+    const deviceId = req.deviceId ? anonymizeIdentifier(req.deviceId) : 'unknown';
 
     if (!Array.isArray(errors) || errors.length === 0) {
       return res.status(400).json({
@@ -202,7 +211,7 @@ router.post(
       for (const error of errors) {
         const docRef = db.collection('errors').doc();
         const normalizedTimestamp = normalizeTimestamp(error.timestamp);
-        const errorDoc = {
+        const sanitizedEvent = sanitizeMonitoringEvent({
           ...error,
           timestamp: normalizedTimestamp,
           deviceId,
@@ -211,6 +220,10 @@ router.post(
             appVersion: req.headers['x-app-version'],
             osVersion: req.headers['x-os-version'],
           },
+        }).sanitized;
+
+        const errorDoc = {
+          ...sanitizedEvent,
           createdAt: admin.firestore.FieldValue.serverTimestamp(),
           synced: false,
         };
@@ -297,7 +310,7 @@ router.get(
 
       const errors = snapshot.docs.map((doc) => ({
         id: doc.id,
-        ...doc.data(),
+        ...sanitizeForLog(doc.data()),
       }));
 
       logger.info('Errors listed', {
@@ -334,7 +347,7 @@ router.get(
       const cached = await getRedisClient().get(`error:${id}`);
       if (cached) {
         return res.status(200).json({
-          error: JSON.parse(cached),
+          error: sanitizeForLog(JSON.parse(cached)),
           fromCache: true,
         });
       }
@@ -361,14 +374,14 @@ router.get(
 
       const related = relatedSnapshot.docs.map((d) => ({
         id: d.id,
-        ...d.data(),
+        ...sanitizeForLog(d.data()),
       }));
 
       // Cache the result
       await getRedisClient().setEx(
         `error:${id}`,
         3600,
-        JSON.stringify({ id, ...errorData })
+        JSON.stringify(sanitizeForLog({ id, ...errorData }))
       );
 
       logger.info('Error details retrieved', { errorId: id });
@@ -376,7 +389,7 @@ router.get(
       res.status(200).json({
         error: {
           id,
-          ...errorData,
+          ...sanitizeForLog(errorData),
         },
         related,
       });
@@ -409,7 +422,7 @@ router.delete(
         action: 'error_deleted',
         errorId: id,
         userId: req.user?.uid,
-        deviceId: req.deviceId,
+        deviceId: req.deviceId ? anonymizeIdentifier(req.deviceId) : undefined,
         timestamp: admin.firestore.FieldValue.serverTimestamp(),
       });
 

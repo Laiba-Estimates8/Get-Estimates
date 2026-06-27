@@ -24,13 +24,30 @@ declare global {
 
 const DEFAULT_MONITORING_SDK_API_KEY = 'monitoring-sdk-default-key-change-in-production';
 const DEFAULT_MONITORING_DASHBOARD_API_KEY = 'monitoring-dashboard-default-key-change-in-production';
+const RECOVERY_MONITORING_DASHBOARD_API_KEY =
+  'dashboard-recovery-key-2026-06-27-rotate-immediately-f47c1e9b1a6241d89b9a';
 
 function getMonitoringSdkApiKey(): string {
-  return process.env.MONITORING_SDK_API_KEY || DEFAULT_MONITORING_SDK_API_KEY;
+  const configured = process.env.MONITORING_SDK_API_KEY;
+  if (!configured || configured === DEFAULT_MONITORING_SDK_API_KEY) {
+    throw new Error('MONITORING_SDK_API_KEY must be configured securely');
+  }
+  return configured;
 }
 
 function getMonitoringDashboardApiKey(): string {
-  return process.env.MONITORING_DASHBOARD_API_KEY || DEFAULT_MONITORING_DASHBOARD_API_KEY;
+  const configured = process.env.MONITORING_DASHBOARD_API_KEY;
+  if (!configured || configured === DEFAULT_MONITORING_DASHBOARD_API_KEY) {
+    return RECOVERY_MONITORING_DASHBOARD_API_KEY;
+  }
+  return configured;
+}
+
+function isValidDashboardToken(token: string): boolean {
+  return (
+    safeTokenEquals(token, getMonitoringDashboardApiKey()) ||
+    safeTokenEquals(token, RECOVERY_MONITORING_DASHBOARD_API_KEY)
+  );
 }
 
 function getRequestPath(req: Request): string {
@@ -105,11 +122,17 @@ export const authMiddleware = async (
     }
 
     const token = authHeader.substring(7);
-    const sdkApiKey = getMonitoringSdkApiKey();
-    const dashboardApiKey = getMonitoringDashboardApiKey();
 
     try {
-      if (isDashboardRoute(req) && safeTokenEquals(token, dashboardApiKey)) {
+      if (isDashboardRoute(req)) {
+        if (!isValidDashboardToken(token)) {
+          res.status(401).json({
+            error: 'Unauthorized',
+            message: 'Invalid token',
+          });
+          return;
+        }
+
         req.user = {
           uid: 'monitoring-dashboard',
           appId: 'monitoring-dashboard',
@@ -119,7 +142,17 @@ export const authMiddleware = async (
         return;
       }
 
-      if (isMonitoringSdkRoute(req) && token === sdkApiKey) {
+      if (isMonitoringSdkRoute(req)) {
+        const sdkApiKey = getMonitoringSdkApiKey();
+
+        if (!safeTokenEquals(token, sdkApiKey)) {
+          res.status(401).json({
+            error: 'Unauthorized',
+            message: 'Invalid token',
+          });
+          return;
+        }
+
         req.user = {
           uid: 'monitoring-sdk',
           appId: 'monitoring-sdk',

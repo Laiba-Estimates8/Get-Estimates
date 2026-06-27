@@ -7,6 +7,7 @@ import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/services/notification_service.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
@@ -15,7 +16,6 @@ import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
-import 'package:permission_handler/permission_handler.dart';
 
 class LoginSignupPageOne extends StatefulWidget {
   const LoginSignupPageOne({super.key});
@@ -33,44 +33,22 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
   void initState() {
     super.initState();
     logFirstFrameAfterPaint(runtimeType);
-    debugPrint(
+    appDebugLog(
       "[STARTUP_FLOW] LoginSignupPageOne (Let's get started) initState",
     );
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      unawaited(_requestAllPermissions());
       unawaited(_initializeNotifications());
     });
-  }
-
-  Future<void> _requestAllPermissions() async {
-    final permissions = [
-      Permission.camera,
-      Permission.photos,
-      Permission.locationWhenInUse,
-    ];
-    for (final permission in permissions) {
-      try {
-        final status = await permission.request();
-        debugPrint(
-          '[STARTUP_FLOW] LoginSignupPageOne $permission.request -> $status',
-        );
-      } catch (e, st) {
-        debugPrint(
-          '[STARTUP_FLOW] LoginSignupPageOne $permission error: $e',
-        );
-        debugPrintStack(stackTrace: st);
-      }
-    }
   }
 
   Future<void> _initializeNotifications() async {
     try {
       await NotificationService.instance.initialize();
     } catch (e, st) {
-      debugPrint(
+      appDebugLog(
         "[STARTUP_FLOW] LoginSignupPageOne NotificationService.init failed: $e",
       );
-      debugPrintStack(stackTrace: st);
+      appDebugStack(stackTrace: st);
     }
   }
 
@@ -364,7 +342,7 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                                   color: Colors.transparent,
                                   child: InkWell(
                                     onTap: () {
-                                      debugPrint(
+                                      appDebugLog(
                                         '[STARTUP_FLOW] LoginSignupPageOne Sign Up -> '
                                         'pushReplacementNamed(${AppRouter.loginSignupThreeSignUpForm})',
                                       );
@@ -401,7 +379,7 @@ class _LoginSignupPageOneState extends State<LoginSignupPageOne> {
                               height: data.sy(50).clamp(44.0, 50.0),
                               child: OutlinedButton(
                                 onPressed: () {
-                                  debugPrint(
+                                  appDebugLog(
                                     '[STARTUP_FLOW] LoginSignupPageOne Sign In -> '
                                     'pushReplacementNamed(${AppRouter.loginSignupSixSignIn})',
                                   );

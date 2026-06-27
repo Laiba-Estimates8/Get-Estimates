@@ -1,5 +1,6 @@
 import 'dart:developer' as developer;
 
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
@@ -34,7 +35,7 @@ void logVerifyPhoneNumberRequest(String phase, String phoneNumber) {
   final plausibleE164 = RegExp(r'^\+\d{8,15}$').hasMatch(trimmed);
   // App UI collects PK mobiles as ten national digits without leading 0 → +923XXXXXXXXX.
   final pakistanUiPattern = RegExp(r'^\+923\d{9}$').hasMatch(trimmed);
-  debugPrint(
+  appDebugLog(
     '[PhoneAuth] verifyPhoneNumber request [$phase]: '
     'phoneNumber="$redacted" charLen=${trimmed.length} '
     'e164ShapeOk=$plausibleE164 pkUiTenDigitPattern=$pakistanUiPattern',
@@ -59,16 +60,18 @@ void logPhoneAuthException(
     ..writeln('  tenantId: ${e.tenantId}')
     ..writeln('  toString: $e');
 
-  debugPrint(buf.toString());
+  appDebugLog(buf.toString());
 
-  developer.log(
-    buf.toString().trimRight(),
-    name: 'PhoneAuth',
-    error: e,
-    stackTrace: stackTrace ?? StackTrace.current,
-  );
+  if (kDebugMode) {
+    developer.log(
+      buf.toString().trimRight(),
+      name: 'PhoneAuth',
+      error: e,
+      stackTrace: stackTrace ?? StackTrace.current,
+    );
+  }
 
-  debugPrintStack(
+  appDebugStack(
     label: '[PhoneAuth][$phase]',
     stackTrace: stackTrace ?? StackTrace.current,
     maxFrames: 25,

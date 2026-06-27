@@ -32,6 +32,13 @@ migrate_working_dir/
 .pub/
 /build/
 /coverage/
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+*.p8
+*.mobileprovision
 
 # Symbolication related
 app.*.symbols
@@ -54,23 +61,38 @@ ANDROID_RELEASE_SIGNING.txt
 /.firebase/
 
 # Legacy root Flutter app (pubspec.yaml) — machine-generated iOS outputs
+/ios/build/
+/ios/Pods/
 /ios/Flutter/Generated.xcconfig
 /ios/Flutter/flutter_export_environment.sh
 /ios/Flutter/ephemeral/
 /ios/Runner/GeneratedPluginRegistrant.h
 /ios/Runner/GeneratedPluginRegistrant.m
 
+# Generic Android generated output
+/android/.gradle/
+/android/key.properties
+
 # Monorepo apps
 /apps/website/node_modules/
 /apps/website/dist/
 /apps/admin-panel/node_modules/
 /apps/admin-panel/dist/
+/apps/dashboard/.next/
 /apps/website/.env
 /apps/admin-panel/.env
 /apps/homeowner-app/.dart_tool/
 /apps/homeowner-app/build/
+/apps/homeowner-app/android/key.properties
 /apps/fabricator-app/.dart_tool/
 /apps/fabricator-app/build/
+/security-monitoring-bridge/apps/backend/dist/
+/security-monitoring-bridge/apps/dashboard/.next/
+/security-monitoring-bridge/apps/backend/.env.local
+/security-monitoring-bridge/apps/dashboard/.env.local
+/security-monitoring-bridge/apps/mobile-sdk/build/
+/security-monitoring-bridge/apps/mobile-sdk/.dart_tool/
+/security-monitoring-bridge/apps/mobile-sdk/android/.gradle/
 
 # Large APK test files
 Testing apk/

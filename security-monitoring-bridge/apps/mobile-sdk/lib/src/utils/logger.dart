@@ -1,5 +1,7 @@
 import 'package:flutter/foundation.dart';
 
+import 'security_utils.dart';
+
 /// Logger for error monitoring SDK
 class MonitoringLogger {
   final String appName;
@@ -48,7 +50,8 @@ class MonitoringLogger {
     if (kDebugMode) {
       debugPrint(logMessage);
       if (data != null && data.isNotEmpty) {
-        debugPrint('  Data: $data');
+        final safeData = SecurityUtils.redactValue(data);
+        debugPrint('  Data: $safeData');
       }
     }
   }
@@ -67,13 +70,16 @@ class MonitoringLogger {
     if (kDebugMode) {
       debugPrint(logMessage);
       if (error != null) {
-        debugPrint('  Error: $error');
+        final safeError = SecurityUtils.redactString(error.toString());
+        debugPrint('  Error: $safeError');
       }
       if (stackTrace != null) {
-        debugPrint('  StackTrace: $stackTrace');
+        final safeStack = SecurityUtils.redactString(stackTrace.toString());
+        debugPrint('  StackTrace: $safeStack');
       }
       if (data != null && data.isNotEmpty) {
-        debugPrint('  Data: $data');
+        final safeData = SecurityUtils.redactValue(data);
+        debugPrint('  Data: $safeData');
       }
     }
   }

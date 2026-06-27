@@ -5,6 +5,7 @@ import 'dart:convert';
 import '../models/error_event.dart';
 import '../utils/device_utils.dart';
 import '../utils/logger.dart';
+import '../utils/security_utils.dart';
 
 /// API client for communicating with monitoring backend
 class ApiClient {
@@ -28,6 +29,14 @@ class ApiClient {
 
   /// Initialize Dio with configuration
   void _initializeDio() {
+    final uri = Uri.tryParse(apiUrl);
+    final isHttps = uri?.scheme.toLowerCase() == 'https';
+    if (!logger.isDebugMode && !isHttps) {
+      throw ArgumentError(
+        'Monitoring API URL must use HTTPS outside debug builds.',
+      );
+    }
+
     _dio = Dio(
       BaseOptions(
         baseUrl: apiUrl,
@@ -85,10 +94,12 @@ class ApiClient {
       );
 
       if (response.statusCode == 201 || response.statusCode == 200) {
-        logger.info('Errors reported successfully', data: {'count': errors.length});
+        logger.info('Errors reported successfully',
+            data: {'count': errors.length});
         return true;
       } else {
-        logger.warning('Failed to report errors', data: {'statusCode': response.statusCode});
+        logger.warning('Failed to report errors',
+            data: {'statusCode': response.statusCode});
         return false;
       }
     } on DioException catch (e) {
@@ -186,7 +197,7 @@ class LoggingInterceptor extends Interceptor {
       data: {
         'method': options.method,
         'url': options.uri,
-        'headers': options.headers,
+        'headers': _sanitizeHeaders(options.headers),
       },
     );
     handler.next(options);
@@ -212,5 +223,20 @@ class LoggingInterceptor extends Interceptor {
       stackTrace: err.stackTrace,
     );
     handler.next(err);
+  }
+
+  Map<String, Object?> _sanitizeHeaders(Map<String, dynamic> headers) {
+    final sanitized = <String, Object?>{};
+    for (final entry in headers.entries) {
+      final key = entry.key.toLowerCase();
+      if (key == 'authorization' ||
+          key == 'x-signature' ||
+          key == 'x-device-id') {
+        sanitized[entry.key] = '[REDACTED]';
+        continue;
+      }
+      sanitized[entry.key] = SecurityUtils.redactValue(entry.value);
+    }
+    return sanitized;
   }
 }

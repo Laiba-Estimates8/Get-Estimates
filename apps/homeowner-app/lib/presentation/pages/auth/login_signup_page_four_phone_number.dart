@@ -7,6 +7,7 @@ import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -87,8 +88,11 @@ class _LoginSignupPageFourPhoneNumberState
             await _navigateAfterAutoVerification();
           } catch (e, st) {
             if (!mounted) return;
-            debugPrint('[PhoneAuth] verificationCompleted(signIn/link) failed: $e');
-            debugPrintStack(label: '[PhoneAuth] verificationCompleted', stackTrace: st);
+            appDebugLog('[PhoneAuth] verificationCompleted(signIn/link) failed: $e');
+            appDebugStack(
+              label: '[PhoneAuth] verificationCompleted',
+              stackTrace: st,
+            );
             setState(() => _isLoading = false);
             if (e is FirebaseAuthException) {
               logPhoneAuthException(
@@ -142,8 +146,8 @@ class _LoginSignupPageFourPhoneNumberState
         );
         _showError(friendlyPhoneAuthMessage(e.code, e.message));
       } else {
-        debugPrint('[PhoneAuth] verifyPhoneNumber outer catch (non-Firebase): $e');
-        debugPrintStack(stackTrace: stackTrace);
+        appDebugLog('[PhoneAuth] verifyPhoneNumber outer catch (non-Firebase): $e');
+        appDebugStack(stackTrace: stackTrace);
         _showError('Something went wrong. Please try again.');
       }
     }

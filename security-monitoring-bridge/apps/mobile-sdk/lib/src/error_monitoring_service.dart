@@ -25,7 +25,7 @@ class ErrorMonitoringService {
   late String _apiKey;
   late String _appName;
   late String _appVersion;
-  String? _userId;
+  String? _anonymizedUserId;
 
   // Components
   late ErrorQueue _queue;
@@ -39,6 +39,7 @@ class ErrorMonitoringService {
   Timer? _metricsTimer;
   int _syncFailureCount = 0;
   DateTime? _syncBackoffUntil;
+  final Map<String, DateTime> _recentEventFingerprints = <String, DateTime>{};
 
   /// Initialize the error monitoring service
   ///
@@ -72,12 +73,14 @@ class ErrorMonitoringService {
       _apiKey = apiKey;
       _appName = appName;
       _appVersion = appVersion;
-      _userId = userId;
+      _anonymizedUserId =
+          userId == null ? null : SecurityUtils.hashIdentifier(userId);
 
       // Initialize components
       _logger = MonitoringLogger(appName: appName);
       _deviceUtils = DeviceUtils();
-      _queue = useInMemoryQueue ? InMemoryQueue() : LocalQueue(appName: appName);
+      _queue =
+          useInMemoryQueue ? InMemoryQueue() : LocalQueue(appName: appName);
       _apiClient = ApiClient(
         apiUrl: apiUrl,
         apiKey: apiKey,
@@ -96,7 +99,7 @@ class ErrorMonitoringService {
 
       _logger.info(
         'ErrorMonitoringService initialized',
-        data: {'appName': appName, 'appVersion': appVersion, 'apiUrl': apiUrl},
+        data: {'appName': appName, 'appVersion': appVersion},
       );
 
       // Log initialization event with security context
@@ -148,15 +151,28 @@ class ErrorMonitoringService {
               SecurityUtils.redactValue(customData) as Map,
             )
           : <String, dynamic>{};
+      final safeErrorType = SecurityUtils.redactString(
+        errorType ?? error?.runtimeType.toString() ?? 'Unknown',
+      );
+      final fingerprint = _buildFingerprint(
+        message: safeMessage,
+        errorType: safeErrorType,
+        customData: safeCustomData,
+      );
+      if (_shouldThrottleFingerprint(fingerprint)) {
+        _logger.debug('Duplicate error suppressed',
+            data: {'errorType': safeErrorType});
+        return;
+      }
 
       final event = ErrorEvent(
         id: const Uuid().v4(),
         message: safeMessage,
         severity: _severityToString(severity),
-        errorType: errorType ?? error?.runtimeType.toString() ?? 'Unknown',
+        errorType: safeErrorType,
         stackTrace: safeStack,
         timestamp: DateTime.now(),
-        userId: _userId,
+        userId: _anonymizedUserId,
         customData: safeCustomData,
         context: {
           'appVersion': _appVersion,
@@ -187,19 +203,41 @@ class ErrorMonitoringService {
     }
 
     try {
+      final safeEventName = SecurityUtils.redactString(eventName);
+      final safeData = data != null
+          ? Map<String, dynamic>.from(
+              SecurityUtils.redactValue(data) as Map,
+            )
+          : <String, dynamic>{};
+      final safeStack =
+          SecurityUtils.redactString(StackTrace.current.toString());
+      final fingerprint = _buildFingerprint(
+        message: safeEventName,
+        errorType: safeEventName,
+        customData: safeData,
+      );
+      if (_shouldThrottleFingerprint(fingerprint)) {
+        _logger.debug('Duplicate event suppressed',
+            data: {'eventName': safeEventName});
+        return;
+      }
       final event = ErrorEvent(
         id: const Uuid().v4(),
-        message: eventName,
+        message: safeEventName,
         severity: _severityToString(severity),
-        errorType: eventName,
-        stackTrace: StackTrace.current.toString(),
+        errorType: safeEventName,
+        stackTrace: safeStack,
         timestamp: DateTime.now(),
-        userId: _userId,
-        customData: data ?? {},
+        userId: _anonymizedUserId,
+        customData: safeData,
+        context: {
+          'appVersion': _appVersion,
+          'platform': defaultTargetPlatform.toString(),
+        },
       );
 
       await _queue.addError(event);
-      _logger.info('Event logged: $eventName');
+      _logger.info('Event logged: $safeEventName');
     } catch (e, stackTrace) {
       _logger.error('Failed to log event', error: e, stackTrace: stackTrace);
     }
@@ -278,13 +316,13 @@ class ErrorMonitoringService {
 
   /// Set user ID for tracking
   void setUserId(String userId) {
-    _userId = userId;
-    _logger.info('User ID set', data: {'userId': userId});
+    _anonymizedUserId = SecurityUtils.hashIdentifier(userId);
+    _logger.info('User ID set', data: {'userId': '[ANONYMIZED]'});
   }
 
   /// Clear user ID
   void clearUserId() {
-    _userId = null;
+    _anonymizedUserId = null;
     _logger.info('User ID cleared');
   }
 
@@ -391,11 +429,35 @@ class ErrorMonitoringService {
     _initialized = false;
     _syncFailureCount = 0;
     _syncBackoffUntil = null;
+    _anonymizedUserId = null;
+    _recentEventFingerprints.clear();
     _logger.info('ErrorMonitoringService disposed');
   }
 
   String _severityToString(Object severity) {
     return severity.toString().split('.').last;
+  }
+
+  String _buildFingerprint({
+    required String message,
+    required String errorType,
+    required Map<String, dynamic> customData,
+  }) {
+    return '$errorType|$message|${customData.toString()}';
+  }
+
+  bool _shouldThrottleFingerprint(String fingerprint) {
+    final now = DateTime.now();
+    _recentEventFingerprints.removeWhere(
+      (_, timestamp) => now.difference(timestamp) > const Duration(minutes: 2),
+    );
+    final previous = _recentEventFingerprints[fingerprint];
+    if (previous != null &&
+        now.difference(previous) < const Duration(seconds: 30)) {
+      return true;
+    }
+    _recentEventFingerprints[fingerprint] = now;
+    return false;
   }
 }
 
