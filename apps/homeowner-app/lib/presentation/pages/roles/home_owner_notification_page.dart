@@ -1,6 +1,8 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
+import 'package:app/core/services/notification_service.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
@@ -32,6 +34,18 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
   QuerySnapshot? _notifOneShot;
   Object? _notifOneShotError;
   bool _notifOneShotComplete = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      try {
+        await NotificationService.instance.initialize(requestPermissions: true);
+      } catch (_) {
+        // The inbox stays usable even if notification permission setup fails.
+      }
+    });
+  }
 
   String _formatTimeAgo(DateTime? date) {
     if (date == null) return '';
@@ -329,7 +343,7 @@ class _HomeOwnerNotificationPageState extends State<HomeOwnerNotificationPage> {
                           });
 
                         if (kDebugMode && !snapshot.hasData) {
-                          debugPrint(
+                          appDebugLog(
                             'NotificationPage: stream waiting=${snapshot.connectionState} '
                             'oneShot=$oneShot getErr=$_notifOneShotError',
                           );

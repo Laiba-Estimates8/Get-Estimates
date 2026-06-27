@@ -1,5 +1,7 @@
 import 'package:app/core/home_owner/home_owner_category_map.dart';
+import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 
 /// Firebase-backed storage for the centralized home owner category map.
 class HomeOwnerCategoryBackendService {
@@ -27,6 +29,15 @@ class HomeOwnerCategoryBackendService {
       if (error.code == 'permission-denied') {
         return HomeOwnerCategoryMap.toBackendDocument();
       }
+      await reportAppError(
+        screenName: 'HomeOwnerCategoryBackendService',
+        operation: 'fetchCategoryConfig',
+        errorCategory: 'CategoryConfigReadError',
+        message: 'Home owner category config fetch failed',
+        error: error,
+        stackTrace: StackTrace.current,
+        severity: ErrorSeverity.high,
+      );
       rethrow;
     }
   }
@@ -109,6 +120,15 @@ class HomeOwnerCategoryBackendService {
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } on FirebaseException catch (error) {
+      await reportAppError(
+        screenName: 'HomeOwnerCategoryBackendService',
+        operation: 'addCustomTag',
+        errorCategory: 'CategoryConfigWriteError',
+        message: 'Home owner category custom tag write failed',
+        error: error,
+        stackTrace: StackTrace.current,
+        severity: ErrorSeverity.high,
+      );
       if (error.code != 'not-found') rethrow;
       await upsertDefaults();
       await _docRef.update({
@@ -135,6 +155,15 @@ class HomeOwnerCategoryBackendService {
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } on FirebaseException catch (error) {
+      await reportAppError(
+        screenName: 'HomeOwnerCategoryBackendService',
+        operation: 'removeCustomTag',
+        errorCategory: 'CategoryConfigWriteError',
+        message: 'Home owner category custom tag delete failed',
+        error: error,
+        stackTrace: StackTrace.current,
+        severity: ErrorSeverity.high,
+      );
       if (error.code != 'not-found') rethrow;
       await upsertDefaults();
       await _docRef.update({

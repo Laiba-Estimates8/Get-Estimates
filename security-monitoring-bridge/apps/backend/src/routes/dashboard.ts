@@ -3,6 +3,10 @@ import { asyncHandler } from '../middleware/errorHandler';
 import { getDb } from '../utils/firebase';
 import { isRedisConnected } from '../utils/redis';
 import { logger } from '../utils/logger';
+import {
+  sanitizeDashboardErrorRecord,
+  sanitizeDashboardGroupedErrorSummary,
+} from '../utils/dashboardResponseSanitizer';
 
 const router = Router();
 
@@ -279,8 +283,15 @@ router.get(
       {
         type: string;
         count: number;
+        firstOccurrence: string;
         lastOccurrence: string;
         resolvedCount: number;
+        latestMessage?: string;
+        latestSeverity?: string;
+        latestErrorType?: string;
+        latestContext?: Record<string, unknown>;
+        latestCustomData?: Record<string, unknown>;
+        latestId?: string;
       }
     >();
 
@@ -293,18 +304,34 @@ router.get(
         grouped.set(type, {
           type,
           count: 1,
+          firstOccurrence: createdAt.toISOString(),
           lastOccurrence: createdAt.toISOString(),
           resolvedCount: error.resolvedAt ? 1 : 0,
+          latestMessage: error.message || type,
+          latestSeverity: error.severity || 'medium',
+          latestErrorType: error.errorType || type,
+          latestContext: error.context,
+          latestCustomData: error.customData,
+          latestId: error.id,
         });
         continue;
       }
 
       existing.count += 1;
+      if (new Date(existing.firstOccurrence) > createdAt) {
+        existing.firstOccurrence = createdAt.toISOString();
+      }
       if (error.resolvedAt) {
         existing.resolvedCount += 1;
       }
       if (new Date(existing.lastOccurrence) < createdAt) {
         existing.lastOccurrence = createdAt.toISOString();
+        existing.latestMessage = error.message || type;
+        existing.latestSeverity = error.severity || 'medium';
+        existing.latestErrorType = error.errorType || type;
+        existing.latestContext = error.context;
+        existing.latestCustomData = error.customData;
+        existing.latestId = error.id;
       }
     }
 
@@ -316,7 +343,8 @@ router.get(
 
         return new Date(right.lastOccurrence).getTime() - new Date(left.lastOccurrence).getTime();
       })
-      .slice(0, limit);
+      .slice(0, limit)
+      .map((entry) => sanitizeDashboardGroupedErrorSummary(entry));
 
     res.status(200).json(trending);
   })
@@ -422,11 +450,14 @@ router.get(
         return rightTime - leftTime;
       })
       .slice(0, limit)
-      .map((error) => ({
-        ...error,
-        createdAt: toDate(error.createdAt)?.toISOString() || null,
-        resolvedAt: toDate(error.resolvedAt)?.toISOString() || null,
-      }));
+      .map((error) =>
+        sanitizeDashboardErrorRecord({
+          ...error,
+          id: error.id,
+          createdAt: toDate(error.createdAt)?.toISOString() || null,
+          resolvedAt: toDate(error.resolvedAt)?.toISOString() || null,
+        })
+      );
 
     res.status(200).json(matching);
   })

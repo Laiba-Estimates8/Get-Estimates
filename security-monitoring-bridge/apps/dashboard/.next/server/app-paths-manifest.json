@@ -1,6 +1,0 @@
-{
-  "/_not-found/page": "app/_not-found/page.js",
-  "/api/monitoring/[[...path]]/route": "app/api/monitoring/[[...path]]/route.js",
-  "/page": "app/page.js",
-  "/privacy/page": "app/privacy/page.js"
-}

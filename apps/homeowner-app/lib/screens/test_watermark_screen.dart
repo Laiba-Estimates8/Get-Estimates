@@ -1,7 +1,45 @@
+import 'package:app/core/utils/app_debug_log.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class TestWatermarkScreen extends StatelessWidget {
   const TestWatermarkScreen({super.key});
+
+  Future<void> _sendMonitoringVerification(BuildContext context) async {
+    try {
+      await ErrorMonitoringService().logEvent(
+        'Homeowner monitoring verification event',
+        data: const <String, dynamic>{
+          'screen': 'diagnostics',
+          'operation': 'monitoring_verification',
+        },
+      );
+
+      if (!context.mounted) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Monitoring verification event sent.'),
+        ),
+      );
+    } catch (error, stackTrace) {
+      appDebugLog('[MonitoringVerification] failed to send event: $error');
+      appDebugStack(stackTrace: stackTrace);
+
+      if (!context.mounted) {
+        return;
+      }
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Failed to send monitoring verification event.'),
+        ),
+      );
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -24,7 +62,7 @@ class TestWatermarkScreen extends StatelessWidget {
               'assets/images/home_owner_pdf_watermark.png',
               fit: BoxFit.contain,
               errorBuilder: (context, error, stack) {
-                debugPrint('❌ TEST 1 ERROR: $error');
+                appDebugLog('❌ TEST 1 ERROR: $error');
                 return Container(
                   color: Colors.red,
                   child: Center(
@@ -129,9 +167,9 @@ class TestWatermarkScreen extends StatelessWidget {
           // TEST 6: Check console for asset errors
           ElevatedButton(
             onPressed: () {
-              debugPrint('═════════════════════════════════');
-              debugPrint('ASSET LOADING TEST');
-              debugPrint('═════════════════════════════════');
+              appDebugLog('═════════════════════════════════');
+              appDebugLog('ASSET LOADING TEST');
+              appDebugLog('═════════════════════════════════');
 
               try {
                 final imageProvider =
@@ -140,22 +178,34 @@ class TestWatermarkScreen extends StatelessWidget {
                     .resolve(ImageConfiguration.empty)
                     .addListener(ImageStreamListener(
                   (image, synchronousCall) {
-                    debugPrint('✅ ASSET LOADED SUCCESSFULLY');
-                    debugPrint(
+                    appDebugLog('✅ ASSET LOADED SUCCESSFULLY');
+                    appDebugLog(
                         'Image size: ${image.image.width}x${image.image.height}');
                   },
                   onError: (error, stackTrace) {
-                    debugPrint('❌ ASSET FAILED TO LOAD');
-                    debugPrint('Error: $error');
-                    debugPrint('Stack: $stackTrace');
+                    appDebugLog('❌ ASSET FAILED TO LOAD');
+                    appDebugLog('Error: $error');
+                    appDebugStack(stackTrace: stackTrace);
                   },
                 ));
               } catch (e) {
-                debugPrint('❌ EXCEPTION: $e');
+                appDebugLog('❌ EXCEPTION: $e');
               }
             },
             child: const Text('Check Asset Loading (see console)'),
           ),
+          if (kDebugMode) ...[
+            const SizedBox(height: 32),
+            const Text(
+              'DEBUG: Monitoring verification',
+              style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
+            ),
+            const SizedBox(height: 8),
+            ElevatedButton(
+              onPressed: () => _sendMonitoringVerification(context),
+              child: const Text('Send Monitoring Verification Event'),
+            ),
+          ],
         ],
       ),
     );

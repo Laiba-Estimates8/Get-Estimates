@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react';
 import { formatDistanceToNow } from 'date-fns';
 import {
   Area,
@@ -13,7 +13,10 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { SecurityProgramModule, type SecurityProgramPayload } from '../components/security-program-module';
+import {
+  SecurityProgramModule,
+  type SecurityProgramPayload,
+} from '../components/security-program-module';
 
 interface ErrorStats {
   totalErrors: number;
@@ -30,17 +33,25 @@ interface TimelineData {
   errors: number;
 }
 
-interface TopError {
+interface ErrorSummary {
   type: string;
   count: number;
+  firstOccurrence: string;
   lastOccurrence: string;
   resolvedCount: number;
+  latestMessage?: string;
+  latestSeverity?: string;
+  latestErrorType?: string;
+  latestContext?: Record<string, unknown>;
+  latestCustomData?: Record<string, unknown>;
+  latestId?: string;
 }
 
 interface ErrorLog {
   id: string;
   message?: string;
   severity?: string;
+  errorType?: string;
   stackTrace?: string;
   createdAt?: string | null;
   resolvedAt?: string | null;
@@ -63,6 +74,18 @@ interface LoginFormState {
   password: string;
 }
 
+interface FilterState {
+  search: string;
+  severity: string;
+  platform: string;
+  environment: string;
+  status: string;
+  category: string;
+  appSource: string;
+  screen: string;
+  operation: string;
+}
+
 const EMPTY_STATS: ErrorStats = {
   totalErrors: 0,
   criticalErrors: 0,
@@ -73,9 +96,17 @@ const EMPTY_STATS: ErrorStats = {
   crashRate: 0,
 };
 
-const AUTH_STORAGE_KEY = 'get-estimates-monitoring-dashboard-auth';
-const DASHBOARD_USERNAME = 'Admin';
-const DASHBOARD_PASSWORD = 'Burhan@1234';
+const DEFAULT_FILTERS: FilterState = {
+  search: '',
+  severity: 'all',
+  platform: 'all',
+  environment: 'all',
+  status: 'all',
+  category: 'all',
+  appSource: 'all',
+  screen: 'all',
+  operation: 'all',
+};
 
 const PERIOD_OPTIONS = [
   { value: '5d', label: '5 Days', granularity: 'day' },
@@ -95,34 +126,44 @@ function getPublicBackendUrl(): string {
   return process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8080';
 }
 
-function normalizeSecurityProgram(payload: unknown): SecurityProgramPayload | null {
+function normalizeSecurityProgram(
+  payload: unknown,
+): SecurityProgramPayload | null {
   if (!payload || typeof payload !== 'object') {
     return null;
   }
 
   const source = payload as Partial<SecurityProgramPayload>;
   const items = Array.isArray(source.items)
-    ? source.items
-        .map((item) => ({
-          id: String(item?.id ?? ''),
-          title: String(item?.title ?? ''),
-          description: String(item?.description ?? ''),
-          phase: String(item?.phase ?? ''),
-          status:
-            item?.status === 'completed' || item?.status === 'in_progress' || item?.status === 'manual'
-              ? item.status
-              : 'completed',
-          done: Boolean(item?.done),
-          manual: Boolean(item?.manual),
-          updatedAt:
-            typeof item?.updatedAt === 'string' ? item.updatedAt : new Date().toISOString(),
-          evidence: typeof item?.evidence === 'string' ? item.evidence : undefined,
-        }))
-        .filter((item) => item.id && item.title)
-    : [];
+      ? source.items
+          .map((item) => ({
+            id: String(item?.id ?? ''),
+            title: String(item?.title ?? ''),
+            description: String(item?.description ?? ''),
+            phase: String(item?.phase ?? ''),
+            status:
+              item?.status === 'completed' ||
+              item?.status === 'in_progress' ||
+              item?.status === 'manual'
+                ? item.status
+                : 'completed',
+            done: Boolean(item?.done),
+            manual: Boolean(item?.manual),
+            updatedAt:
+              typeof item?.updatedAt === 'string'
+                ? item.updatedAt
+                : new Date().toISOString(),
+            evidence:
+              typeof item?.evidence === 'string' ? item.evidence : undefined,
+          }))
+          .filter((item) => item.id && item.title)
+      : [];
 
   return {
-    updatedAt: typeof source.updatedAt === 'string' ? source.updatedAt : new Date().toISOString(),
+    updatedAt:
+      typeof source.updatedAt === 'string'
+        ? source.updatedAt
+        : new Date().toISOString(),
     completedCount: Number(source.completedCount ?? 0),
     totalCount: Number(source.totalCount ?? items.length),
     manualVerifiedCount: Number(source.manualVerifiedCount ?? 0),
@@ -132,13 +173,20 @@ function normalizeSecurityProgram(payload: unknown): SecurityProgramPayload | nu
 }
 
 function normalizeStats(payload: unknown): ErrorStats {
-  const source = (payload && typeof payload === 'object' && 'stats' in payload
-    ? (payload as { stats?: Partial<ErrorStats> }).stats
-    : payload) as Partial<ErrorStats> | undefined;
+  const source = (
+    payload &&
+    typeof payload === 'object' &&
+    'stats' in payload
+      ? (payload as { stats?: Partial<ErrorStats> }).stats
+      : payload
+  ) as Partial<ErrorStats> | undefined;
 
   return {
     totalErrors: source?.totalErrors ?? 0,
-    criticalErrors: source?.criticalErrors ?? (source as { criticalCount?: number } | undefined)?.criticalCount ?? 0,
+    criticalErrors:
+      source?.criticalErrors ??
+      (source as { criticalCount?: number } | undefined)?.criticalCount ??
+      0,
     highErrors: source?.highErrors ?? 0,
     avgResolutionTime: source?.avgResolutionTime ?? 0,
     resolvedErrors: source?.resolvedErrors ?? 0,
@@ -150,9 +198,11 @@ function normalizeStats(payload: unknown): ErrorStats {
 function normalizeTimeline(payload: unknown): TimelineData[] {
   const data = Array.isArray(payload)
     ? payload
-    : payload && typeof payload === 'object' && Array.isArray((payload as { data?: unknown[] }).data)
-      ? (payload as { data: TimelineData[] }).data
-      : [];
+    : payload &&
+          typeof payload === 'object' &&
+          Array.isArray((payload as { data?: unknown[] }).data)
+        ? (payload as { data: TimelineData[] }).data
+        : [];
 
   return data
     .map((item) => ({
@@ -162,19 +212,42 @@ function normalizeTimeline(payload: unknown): TimelineData[] {
     .filter((item) => item.time);
 }
 
-function normalizeTopErrors(payload: unknown): TopError[] {
-  const data = Array.isArray(payload)
-    ? payload
-    : payload && typeof payload === 'object' && Array.isArray((payload as { data?: unknown[] }).data)
-      ? (payload as { data: TopError[] }).data
-      : [];
+function normalizeTopErrors(payload: unknown): ErrorSummary[] {
+  if (!Array.isArray(payload)) {
+    return [];
+  }
 
-  return data
+  return payload
     .map((item) => ({
       type: String(item.type ?? 'UnknownError'),
       count: Number(item.count ?? 0),
+      firstOccurrence: String(
+        item.firstOccurrence ?? item.lastOccurrence ?? new Date().toISOString(),
+      ),
       lastOccurrence: String(item.lastOccurrence ?? new Date().toISOString()),
       resolvedCount: Number(item.resolvedCount ?? 0),
+      latestMessage:
+        typeof item.latestMessage === 'string'
+          ? item.latestMessage
+          : undefined,
+      latestSeverity:
+        typeof item.latestSeverity === 'string'
+          ? item.latestSeverity
+          : undefined,
+      latestErrorType:
+        typeof item.latestErrorType === 'string'
+          ? item.latestErrorType
+          : undefined,
+      latestContext:
+        item.latestContext && typeof item.latestContext === 'object'
+          ? (item.latestContext as Record<string, unknown>)
+          : undefined,
+      latestCustomData:
+        item.latestCustomData && typeof item.latestCustomData === 'object'
+          ? (item.latestCustomData as Record<string, unknown>)
+          : undefined,
+      latestId:
+        typeof item.latestId === 'string' ? item.latestId : undefined,
     }))
     .filter((item) => item.type);
 }
@@ -184,37 +257,47 @@ function normalizeErrorLogs(payload: unknown): ErrorLog[] {
     return [];
   }
 
-  return payload.map((item) => ({
-    id: String(item.id ?? ''),
-    message: typeof item.message === 'string' ? item.message : undefined,
-    severity: typeof item.severity === 'string' ? item.severity : undefined,
-    stackTrace: typeof item.stackTrace === 'string' ? item.stackTrace : undefined,
-    createdAt:
-      typeof item.createdAt === 'string'
-        ? item.createdAt
-        : item.createdAt == null
-          ? null
-          : String(item.createdAt),
-    resolvedAt:
-      typeof item.resolvedAt === 'string'
-        ? item.resolvedAt
-        : item.resolvedAt == null
-          ? null
-          : String(item.resolvedAt),
-    context: item.context && typeof item.context === 'object' ? item.context as Record<string, unknown> : undefined,
-    customData:
-      item.customData && typeof item.customData === 'object'
-        ? item.customData as Record<string, unknown>
-        : undefined,
-  })).filter((item) => item.id);
+  return payload
+    .map((item) => ({
+      id: String(item.id ?? ''),
+      message: typeof item.message === 'string' ? item.message : undefined,
+      severity: typeof item.severity === 'string' ? item.severity : undefined,
+      errorType:
+        typeof item.errorType === 'string' ? item.errorType : undefined,
+      stackTrace:
+        typeof item.stackTrace === 'string' ? item.stackTrace : undefined,
+      createdAt:
+        typeof item.createdAt === 'string'
+          ? item.createdAt
+          : item.createdAt == null
+            ? null
+            : String(item.createdAt),
+      resolvedAt:
+        typeof item.resolvedAt === 'string'
+          ? item.resolvedAt
+          : item.resolvedAt == null
+            ? null
+            : String(item.resolvedAt),
+      context:
+        item.context && typeof item.context === 'object'
+          ? (item.context as Record<string, unknown>)
+          : undefined,
+      customData:
+        item.customData && typeof item.customData === 'object'
+          ? (item.customData as Record<string, unknown>)
+          : undefined,
+    }))
+    .filter((item) => item.id);
 }
 
 function normalizeConnections(payload: unknown): ConnectionStatus[] {
   const data = Array.isArray(payload)
     ? payload
-    : payload && typeof payload === 'object' && Array.isArray((payload as { connections?: unknown[] }).connections)
-      ? (payload as { connections: ConnectionStatus[] }).connections
-      : [];
+    : payload &&
+          typeof payload === 'object' &&
+          Array.isArray((payload as { connections?: unknown[] }).connections)
+        ? (payload as { connections: ConnectionStatus[] }).connections
+        : [];
 
   return data
     .map((item) => ({
@@ -222,7 +305,10 @@ function normalizeConnections(payload: unknown): ConnectionStatus[] {
       name: String(item.name ?? 'Unknown service'),
       category: String(item.category ?? 'Service'),
       status:
-        item.status === 'healthy' || item.status === 'degraded' || item.status === 'down' || item.status === 'disabled'
+        item.status === 'healthy' ||
+        item.status === 'degraded' ||
+        item.status === 'down' ||
+        item.status === 'disabled'
           ? item.status
           : 'degraded',
       latencyMs:
@@ -255,6 +341,25 @@ function formatTimestamp(value?: string | null): string {
   return formatDistanceToNow(date, { addSuffix: true });
 }
 
+function formatAbsoluteTime(value?: string | null): string {
+  if (!value) {
+    return 'Unknown time';
+  }
+
+  const date = new Date(value);
+  if (Number.isNaN(date.getTime())) {
+    return 'Unknown time';
+  }
+
+  return date.toLocaleString('en-US', {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+    hour: 'numeric',
+    minute: '2-digit',
+  });
+}
+
 function formatShortDate(value?: string | null): string {
   if (!value) {
     return '';
@@ -272,11 +377,17 @@ function formatShortDate(value?: string | null): string {
 }
 
 function getPeriodLabel(period: string): string {
-  return PERIOD_OPTIONS.find((option) => option.value === period)?.label || 'Last 24 hours';
+  return (
+    PERIOD_OPTIONS.find((option) => option.value === period)?.label ||
+    'Last 24 hours'
+  );
 }
 
 function getTimelineGranularity(period: string): string {
-  return PERIOD_OPTIONS.find((option) => option.value === period)?.granularity || 'day';
+  return (
+    PERIOD_OPTIONS.find((option) => option.value === period)?.granularity ||
+    'day'
+  );
 }
 
 function getStatusTone(status: ConnectionStatus['status']): string {
@@ -292,6 +403,207 @@ function getStatusTone(status: ConnectionStatus['status']): string {
   }
 }
 
+function getContextValue(
+  source: Record<string, unknown> | undefined,
+  keys: string[],
+): string | undefined {
+  if (!source) {
+    return undefined;
+  }
+
+  for (const key of keys) {
+    const value = source[key];
+    if (typeof value === 'string' && value.trim()) {
+      return value.trim();
+    }
+  }
+
+  return undefined;
+}
+
+function getSourceApp(summary: ErrorSummary): string {
+  return (
+    getContextValue(summary.latestCustomData, ['appName', 'sourceApp']) ||
+    getContextValue(summary.latestContext, ['appName', 'sourceApp']) ||
+    (isVerificationSummary(summary) ? 'Homeowner app' : 'Unknown app')
+  );
+}
+
+function getPlatformLabel(summary: ErrorSummary): string {
+  return (
+    getContextValue(summary.latestContext, ['platform']) ||
+    'Unknown platform'
+  );
+}
+
+function getEnvironmentLabel(summary: ErrorSummary): string {
+  return (
+    getContextValue(summary.latestContext, ['environment']) || 'Unknown env'
+  );
+}
+
+function getVersionLabel(summary: ErrorSummary): string {
+  const appVersion = getContextValue(summary.latestContext, ['appVersion']);
+  const buildNumber = getContextValue(summary.latestContext, ['buildNumber']);
+
+  if (appVersion && buildNumber) {
+    return `${appVersion} (${buildNumber})`;
+  }
+
+  if (appVersion) {
+    return appVersion;
+  }
+
+  if (buildNumber) {
+    return `build ${buildNumber}`;
+  }
+
+  return 'Unknown version';
+}
+
+function getScreenLabel(summary: ErrorSummary): string {
+  return (
+    getContextValue(summary.latestCustomData, ['screen', 'screenName']) ||
+    'Unknown screen'
+  );
+}
+
+function getOperationLabel(summary: ErrorSummary): string {
+  return (
+    getContextValue(summary.latestCustomData, ['operation']) ||
+    'Unknown operation'
+  );
+}
+
+function getNormalizedSeverity(
+  severity: string | undefined,
+): 'critical' | 'high' | 'medium' | 'low' | 'info' {
+  switch ((severity || '').toLowerCase()) {
+    case 'critical':
+      return 'critical';
+    case 'high':
+    case 'error':
+      return 'high';
+    case 'low':
+      return 'low';
+    case 'info':
+      return 'info';
+    default:
+      return 'medium';
+  }
+}
+
+function getSeverityStyles(severity: ReturnType<typeof getNormalizedSeverity>) {
+  switch (severity) {
+    case 'critical':
+      return {
+        badge: 'border-rose-300 bg-rose-100 text-rose-800',
+        accent: 'from-rose-500 to-red-600',
+        dot: 'bg-rose-600',
+      };
+    case 'high':
+      return {
+        badge: 'border-orange-300 bg-orange-100 text-orange-800',
+        accent: 'from-orange-500 to-amber-600',
+        dot: 'bg-orange-500',
+      };
+    case 'low':
+      return {
+        badge: 'border-emerald-300 bg-emerald-100 text-emerald-800',
+        accent: 'from-emerald-500 to-green-600',
+        dot: 'bg-emerald-500',
+      };
+    case 'info':
+      return {
+        badge: 'border-sky-300 bg-sky-100 text-sky-800',
+        accent: 'from-sky-500 to-cyan-500',
+        dot: 'bg-sky-500',
+      };
+    default:
+      return {
+        badge: 'border-violet-300 bg-violet-100 text-violet-800',
+        accent: 'from-violet-500 to-indigo-500',
+        dot: 'bg-violet-500',
+      };
+  }
+}
+
+function isVerificationSummary(summary: ErrorSummary): boolean {
+  return (
+    (summary.latestMessage || '') === 'Homeowner monitoring verification event' ||
+    getOperationLabel(summary) === 'monitoring_verification'
+  );
+}
+
+function getEventCategory(summary: ErrorSummary): string {
+  if (isVerificationSummary(summary)) {
+    return 'verification';
+  }
+
+  const type = (
+    summary.latestErrorType ||
+    summary.type ||
+    ''
+  ).toLowerCase();
+  const operation = getOperationLabel(summary).toLowerCase();
+
+  if (type.includes('crash') || type.includes('fatal')) {
+    return 'crash';
+  }
+
+  if (type.includes('upload') || operation.includes('upload')) {
+    return 'upload';
+  }
+
+  if (
+    type.includes('api') ||
+    type.includes('function') ||
+    operation.includes('api')
+  ) {
+    return 'api';
+  }
+
+  if (type.includes('chat') || operation.includes('chat')) {
+    return 'chat';
+  }
+
+  if (type.includes('firestore')) {
+    return 'firestore';
+  }
+
+  return 'non-fatal';
+}
+
+function includesTruncationMarker(value: unknown): boolean {
+  if (typeof value === 'string') {
+    return value.includes('[TRUNCATED]');
+  }
+
+  if (Array.isArray(value)) {
+    return value.some((item) => includesTruncationMarker(item));
+  }
+
+  if (value && typeof value === 'object') {
+    return Object.values(value).some((item) => includesTruncationMarker(item));
+  }
+
+  return false;
+}
+
+function getStackTraceFromLogs(logs: ErrorLog[]): string | undefined {
+  return logs.find((log) => log.stackTrace)?.stackTrace;
+}
+
+function getLatestOpenLog(logs: ErrorLog[]): ErrorLog | undefined {
+  return logs.find((log) => !log.resolvedAt);
+}
+
+function getUniqueOptions(values: string[]): string[] {
+  return Array.from(new Set(values.filter(Boolean))).sort((a, b) =>
+    a.localeCompare(b),
+  );
+}
+
 function TopErrorTick({
   x,
   y,
@@ -301,7 +613,7 @@ function TopErrorTick({
   x?: number;
   y?: number;
   payload?: { value?: string };
-  errors: TopError[];
+  errors: ErrorSummary[];
 }) {
   const value = payload?.value || '';
   const item = errors.find((entry) => entry.type === value);
@@ -323,13 +635,7 @@ function TopErrorTick({
       >
         {value}
       </text>
-      <text
-        x={0}
-        y={34}
-        textAnchor="middle"
-        fill="#94a3b8"
-        fontSize={11}
-      >
+      <text x={0} y={34} textAnchor="middle" fill="#94a3b8" fontSize={11}>
         {dateLabel}
       </text>
     </g>
@@ -339,29 +645,56 @@ function TopErrorTick({
 export default function Dashboard() {
   const [stats, setStats] = useState<ErrorStats>(EMPTY_STATS);
   const [timeline, setTimeline] = useState<TimelineData[]>([]);
-  const [topErrors, setTopErrors] = useState<TopError[]>([]);
+  const [topErrors, setTopErrors] = useState<ErrorSummary[]>([]);
   const [connections, setConnections] = useState<ConnectionStatus[]>([]);
-  const [expandedErrorType, setExpandedErrorType] = useState<string | null>(null);
-  const [errorLogsByType, setErrorLogsByType] = useState<Record<string, ErrorLog[]>>({});
+  const [selectedErrorType, setSelectedErrorType] = useState<string | null>(
+    null,
+  );
+  const [errorLogsByType, setErrorLogsByType] = useState<
+    Record<string, ErrorLog[]>
+  >({});
   const [loadingLogsType, setLoadingLogsType] = useState<string | null>(null);
   const [logsError, setLogsError] = useState<string | null>(null);
-  const [securityProgram, setSecurityProgram] = useState<SecurityProgramPayload | null>(null);
+  const [securityProgram, setSecurityProgram] =
+    useState<SecurityProgramPayload | null>(null);
   const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [authChecked, setAuthChecked] = useState(false);
   const [isAuthenticated, setIsAuthenticated] = useState(false);
+  const [sessionExpired, setSessionExpired] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
   const [resolvingErrorId, setResolvingErrorId] = useState<string | null>(null);
   const [selectedPeriod, setSelectedPeriod] = useState<string>('5d');
+  const [filters, setFilters] = useState<FilterState>(DEFAULT_FILTERS);
   const [loginForm, setLoginForm] = useState<LoginFormState>({
     username: '',
     password: '',
   });
 
   useEffect(() => {
-    const savedAuth = window.localStorage.getItem(AUTH_STORAGE_KEY) === 'true';
-    setIsAuthenticated(savedAuth);
-    setAuthChecked(true);
+    const checkSession = async () => {
+      try {
+        const response = await fetch('/api/monitoring/auth/session', {
+          cache: 'no-store',
+        });
+
+        if (response.ok) {
+          setIsAuthenticated(true);
+          setSessionExpired(false);
+        } else {
+          const payload = await response.json().catch(() => null);
+          setIsAuthenticated(false);
+          setSessionExpired(Boolean(payload?.expired));
+        }
+      } catch {
+        setIsAuthenticated(false);
+        setSessionExpired(false);
+      } finally {
+        setAuthChecked(true);
+      }
+    };
+
+    void checkSession();
   }, []);
 
   useEffect(() => {
@@ -370,11 +703,36 @@ export default function Dashboard() {
       return;
     }
 
-    fetchDashboardData();
+    void fetchDashboardData();
     const refreshMs = selectedPeriod === '5y' ? 5 * 60 * 1000 : 30 * 1000;
-    const interval = window.setInterval(fetchDashboardData, refreshMs);
+    const interval = window.setInterval(() => {
+      void fetchDashboardData();
+    }, refreshMs);
+
     return () => window.clearInterval(interval);
   }, [authChecked, isAuthenticated, selectedPeriod]);
+
+  const resetDashboardState = () => {
+    setStats(EMPTY_STATS);
+    setTimeline([]);
+    setTopErrors([]);
+    setConnections([]);
+    setSecurityProgram(null);
+    setDashboardError(null);
+    setSelectedErrorType(null);
+    setErrorLogsByType({});
+    setLogsError(null);
+    setFilters(DEFAULT_FILTERS);
+  };
+
+  const handleUnauthorized = (expired = true) => {
+    setIsAuthenticated(false);
+    setSessionExpired(expired);
+    setLoginError(
+      expired ? 'Your dashboard session expired. Sign in again.' : null,
+    );
+    resetDashboardState();
+  };
 
   const fetchDashboardData = async () => {
     try {
@@ -382,13 +740,36 @@ export default function Dashboard() {
       const baseUrl = getBaseUrl();
       const period = selectedPeriod;
       const granularity = getTimelineGranularity(period);
-      const [statsRes, timelineRes, topErrorsRes, connectionsRes, securityProgramRes] = await Promise.all([
+      const [
+        statsRes,
+        timelineRes,
+        topErrorsRes,
+        connectionsRes,
+        securityProgramRes,
+      ] = await Promise.all([
         fetch(`${baseUrl}/stats?period=${encodeURIComponent(period)}`),
-        fetch(`${baseUrl}/errors/timeline?period=${encodeURIComponent(period)}&granularity=${encodeURIComponent(granularity)}`),
-        fetch(`${baseUrl}/errors/trending?period=${encodeURIComponent(period)}`),
+        fetch(
+          `${baseUrl}/errors/timeline?period=${encodeURIComponent(period)}&granularity=${encodeURIComponent(granularity)}`,
+        ),
+        fetch(
+          `${baseUrl}/errors/trending?period=${encodeURIComponent(period)}&limit=50`,
+        ),
         fetch(`${baseUrl}/connections`),
         fetch(`${baseUrl}/security-program`),
       ]);
+
+      const responses = [
+        statsRes,
+        timelineRes,
+        topErrorsRes,
+        connectionsRes,
+        securityProgramRes,
+      ];
+
+      if (responses.some((response) => response.status === 401)) {
+        handleUnauthorized(true);
+        return;
+      }
 
       const issues: string[] = [];
 
@@ -410,7 +791,7 @@ export default function Dashboard() {
         setTopErrors(normalizeTopErrors(await topErrorsRes.json()));
       } else {
         setTopErrors([]);
-        issues.push('top errors');
+        issues.push('event groups');
       }
 
       if (connectionsRes.ok) {
@@ -428,69 +809,83 @@ export default function Dashboard() {
       }
 
       if (issues.length > 0) {
-        setDashboardError(`Some dashboard data could not load: ${issues.join(', ')}.`);
+        setDashboardError(
+          `Some dashboard data could not load: ${issues.join(', ')}.`,
+        );
       }
     } catch (error) {
       console.error('Failed to fetch dashboard data:', error);
-      setStats(EMPTY_STATS);
-      setTimeline([]);
-      setTopErrors([]);
-      setConnections([]);
-      setSecurityProgram(null);
-      setDashboardError('Dashboard data is unavailable right now. Showing cached empty state.');
+      resetDashboardState();
+      setDashboardError(
+        'Dashboard data is unavailable right now. Showing cached empty state.',
+      );
     } finally {
       setLoading(false);
     }
   };
 
-  const handleLogin = (event: FormEvent<HTMLFormElement>) => {
+  const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
 
-    const username = loginForm.username.trim();
-    const password = loginForm.password;
+    try {
+      const response = await fetch('/api/monitoring/auth/login', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          username: loginForm.username.trim(),
+          password: loginForm.password,
+        }),
+      });
 
-    if (username === DASHBOARD_USERNAME && password === DASHBOARD_PASSWORD) {
-      window.localStorage.setItem(AUTH_STORAGE_KEY, 'true');
+      const payload = await response.json().catch(() => null);
+
+      if (!response.ok) {
+        setLoginError(
+          typeof payload?.message === 'string'
+            ? payload.message
+            : 'Invalid admin credentials.',
+        );
+        setSessionExpired(false);
+        return;
+      }
+
       setIsAuthenticated(true);
+      setSessionExpired(false);
       setLoginError(null);
       setLoading(true);
-      return;
+    } catch {
+      setLoginError('Unable to sign in right now.');
     }
-
-    setLoginError('Invalid admin credentials.');
   };
 
-  const handleLogout = () => {
-    window.localStorage.removeItem(AUTH_STORAGE_KEY);
-    setIsAuthenticated(false);
-    setStats(EMPTY_STATS);
-    setTimeline([]);
-    setTopErrors([]);
-    setConnections([]);
-    setSecurityProgram(null);
-    setDashboardError(null);
-    setExpandedErrorType(null);
+  const handleLogout = async () => {
+    try {
+      await fetch('/api/monitoring/auth/logout', {
+        method: 'POST',
+      });
+    } finally {
+      setIsAuthenticated(false);
+      setSessionExpired(false);
+      setLoginError(null);
+      resetDashboardState();
+    }
   };
 
-  const toggleErrorRow = async (errorType: string) => {
-    if (expandedErrorType === errorType) {
-      setExpandedErrorType(null);
-      return;
-    }
-
-    setExpandedErrorType(errorType);
+  const loadErrorLogs = async (errorType: string) => {
     setLogsError(null);
-
-    if (errorLogsByType[errorType]) {
-      return;
-    }
-
     setLoadingLogsType(errorType);
 
     try {
       const response = await fetch(
-        `${getBaseUrl()}/errors/logs?errorType=${encodeURIComponent(errorType)}&limit=5`
+        `${getBaseUrl()}/errors/logs?errorType=${encodeURIComponent(errorType)}&limit=20`,
       );
+
+      if (response.status === 401) {
+        handleUnauthorized(true);
+        return;
+      }
 
       if (!response.ok) {
         throw new Error(`Failed to fetch logs for ${errorType}`);
@@ -503,7 +898,7 @@ export default function Dashboard() {
       }));
     } catch (error) {
       console.error('Failed to fetch error logs:', error);
-      setLogsError('Could not load error logs right now.');
+      setLogsError('Could not load event details right now.');
       setErrorLogsByType((current) => ({
         ...current,
         [errorType]: [],
@@ -513,12 +908,32 @@ export default function Dashboard() {
     }
   };
 
+  const toggleErrorRow = async (errorType: string) => {
+    if (selectedErrorType === errorType) {
+      setSelectedErrorType(null);
+      return;
+    }
+
+    setSelectedErrorType(errorType);
+    if (!errorLogsByType[errorType]) {
+      await loadErrorLogs(errorType);
+    }
+  };
+
   const resolveError = async (errorId: string, errorType: string) => {
     try {
       setResolvingErrorId(errorId);
-      const response = await fetch(`${getBaseUrl()}/errors/${encodeURIComponent(errorId)}/resolve`, {
-        method: 'PATCH',
-      });
+      const response = await fetch(
+        `${getBaseUrl()}/errors/${encodeURIComponent(errorId)}/resolve`,
+        {
+          method: 'PATCH',
+        },
+      );
+
+      if (response.status === 401) {
+        handleUnauthorized(true);
+        return;
+      }
 
       if (!response.ok) {
         throw new Error(`Failed to resolve ${errorId}`);
@@ -527,18 +942,92 @@ export default function Dashboard() {
       setErrorLogsByType((current) => ({
         ...current,
         [errorType]: (current[errorType] || []).map((log) =>
-          log.id === errorId ? { ...log, resolvedAt: new Date().toISOString() } : log
+          log.id === errorId
+            ? { ...log, resolvedAt: new Date().toISOString() }
+            : log,
         ),
       }));
 
       await fetchDashboardData();
     } catch (error) {
       console.error('Failed to resolve error:', error);
-      setLogsError('Could not mark the error as resolved right now.');
+      setLogsError('Could not mark the event as resolved right now.');
     } finally {
       setResolvingErrorId(null);
     }
   };
+
+  const sourceOptions = getUniqueOptions(topErrors.map((item) => getSourceApp(item)));
+  const severityOptions = getUniqueOptions(
+    topErrors.map((item) => getNormalizedSeverity(item.latestSeverity)),
+  );
+  const platformOptions = getUniqueOptions(
+    topErrors.map((item) => getPlatformLabel(item)),
+  );
+  const environmentOptions = getUniqueOptions(
+    topErrors.map((item) => getEnvironmentLabel(item)),
+  );
+  const categoryOptions = getUniqueOptions(
+    topErrors.map((item) => getEventCategory(item)),
+  );
+  const screenOptions = getUniqueOptions(
+    topErrors.map((item) => getScreenLabel(item)),
+  );
+  const operationOptions = getUniqueOptions(
+    topErrors.map((item) => getOperationLabel(item)),
+  );
+
+  const filteredErrors = topErrors.filter((error) => {
+    const message = (error.latestMessage || error.type || '').toLowerCase();
+    const errorType = (error.latestErrorType || error.type || '').toLowerCase();
+    const search = filters.search.trim().toLowerCase();
+    const severity = getNormalizedSeverity(error.latestSeverity);
+    const platform = getPlatformLabel(error);
+    const environment = getEnvironmentLabel(error);
+    const status =
+      error.count > 0 && error.resolvedCount >= error.count ? 'resolved' : 'active';
+    const category = getEventCategory(error);
+    const appSource = getSourceApp(error);
+    const screen = getScreenLabel(error);
+    const operation = getOperationLabel(error);
+
+    if (
+      search &&
+      !message.includes(search) &&
+      !errorType.includes(search) &&
+      !screen.toLowerCase().includes(search) &&
+      !operation.toLowerCase().includes(search)
+    ) {
+      return false;
+    }
+
+    if (filters.severity !== 'all' && filters.severity !== severity) {
+      return false;
+    }
+    if (filters.platform !== 'all' && filters.platform !== platform) {
+      return false;
+    }
+    if (filters.environment !== 'all' && filters.environment !== environment) {
+      return false;
+    }
+    if (filters.status !== 'all' && filters.status !== status) {
+      return false;
+    }
+    if (filters.category !== 'all' && filters.category !== category) {
+      return false;
+    }
+    if (filters.appSource !== 'all' && filters.appSource !== appSource) {
+      return false;
+    }
+    if (filters.screen !== 'all' && filters.screen !== screen) {
+      return false;
+    }
+    if (filters.operation !== 'all' && filters.operation !== operation) {
+      return false;
+    }
+
+    return true;
+  });
 
   if (!authChecked) {
     return (
@@ -548,7 +1037,9 @@ export default function Dashboard() {
             <div className="absolute inset-0 rounded-full border-4 border-blue-200"></div>
             <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-blue-600 animate-spin"></div>
           </div>
-          <p className="text-sm font-medium text-slate-600">Loading dashboard...</p>
+          <p className="text-sm font-medium text-slate-600">
+            Loading dashboard...
+          </p>
         </div>
       </div>
     );
@@ -559,24 +1050,33 @@ export default function Dashboard() {
       <div className="min-h-screen bg-gradient-to-br from-slate-950 via-slate-900 to-sky-950 text-white">
         <div className="mx-auto flex min-h-screen max-w-7xl flex-col justify-center px-6 py-16 lg:flex-row lg:items-center lg:gap-16">
           <div className="max-w-xl">
-            <p className="text-sm font-semibold uppercase tracking-[0.35em] text-sky-300">Get Estimates</p>
+            <p className="text-sm font-semibold uppercase tracking-[0.35em] text-sky-300">
+              Get Estimates
+            </p>
             <h1 className="mt-4 text-4xl font-black tracking-tight text-white sm:text-6xl">
               Secure Error Monitoring
             </h1>
             <p className="mt-6 text-lg leading-8 text-slate-300">
-              Sign in to review application health, dashboard connections, and historical trends.
+              Sign in to review application health, homeowner monitoring events,
+              and sanitized event history.
             </p>
             <div className="mt-10 grid gap-4 sm:grid-cols-3">
               <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                <p className="text-xs uppercase tracking-[0.25em] text-slate-400">Access</p>
+                <p className="text-xs uppercase tracking-[0.25em] text-slate-400">
+                  Access
+                </p>
                 <p className="mt-2 text-sm font-semibold">Admin only</p>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                <p className="text-xs uppercase tracking-[0.25em] text-slate-400">Data</p>
-                <p className="mt-2 text-sm font-semibold">Protected reporting</p>
+                <p className="text-xs uppercase tracking-[0.25em] text-slate-400">
+                  Data
+                </p>
+                <p className="mt-2 text-sm font-semibold">Sanitized event detail</p>
               </div>
               <div className="rounded-2xl border border-white/10 bg-white/5 p-4">
-                <p className="text-xs uppercase tracking-[0.25em] text-slate-400">Range</p>
+                <p className="text-xs uppercase tracking-[0.25em] text-slate-400">
+                  Range
+                </p>
                 <p className="mt-2 text-sm font-semibold">5 days to 5 years</p>
               </div>
             </div>
@@ -584,18 +1084,36 @@ export default function Dashboard() {
 
           <div className="mt-12 w-full max-w-md rounded-3xl border border-white/10 bg-white/10 p-8 shadow-2xl shadow-sky-950/30 backdrop-blur-xl lg:mt-0">
             <div className="mb-6">
-              <p className="text-sm font-semibold uppercase tracking-[0.25em] text-sky-200">Login</p>
-              <h2 className="mt-2 text-2xl font-bold text-white">Admin access</h2>
-              <p className="mt-2 text-sm text-slate-300">Use the credentials configured in the codebase.</p>
+              <p className="text-sm font-semibold uppercase tracking-[0.25em] text-sky-200">
+                Login
+              </p>
+              <h2 className="mt-2 text-2xl font-bold text-white">
+                Admin access
+              </h2>
+              <p className="mt-2 text-sm text-slate-300">
+                Sign in with the server-side configured dashboard admin credentials.
+              </p>
             </div>
+
+            {sessionExpired ? (
+              <div className="mb-4 rounded-2xl border border-amber-300/30 bg-amber-400/10 px-4 py-3 text-sm text-amber-100">
+                Your secure dashboard session expired. Sign in again to
+                continue.
+              </div>
+            ) : null}
 
             <form className="space-y-4" onSubmit={handleLogin}>
               <label className="block">
-                <span className="mb-2 block text-sm font-medium text-slate-200">Username</span>
+                <span className="mb-2 block text-sm font-medium text-slate-200">
+                  Username
+                </span>
                 <input
                   value={loginForm.username}
                   onChange={(event) =>
-                    setLoginForm((current) => ({ ...current, username: event.target.value }))
+                    setLoginForm((current) => ({
+                      ...current,
+                      username: event.target.value,
+                    }))
                   }
                   className="w-full rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3 text-white outline-none ring-0 placeholder:text-slate-500 focus:border-sky-400"
                   autoComplete="username"
@@ -603,12 +1121,17 @@ export default function Dashboard() {
               </label>
 
               <label className="block">
-                <span className="mb-2 block text-sm font-medium text-slate-200">Password</span>
+                <span className="mb-2 block text-sm font-medium text-slate-200">
+                  Password
+                </span>
                 <input
                   type="password"
                   value={loginForm.password}
                   onChange={(event) =>
-                    setLoginForm((current) => ({ ...current, password: event.target.value }))
+                    setLoginForm((current) => ({
+                      ...current,
+                      password: event.target.value,
+                    }))
                   }
                   className="w-full rounded-2xl border border-white/10 bg-slate-950/40 px-4 py-3 text-white outline-none ring-0 placeholder:text-slate-500 focus:border-sky-400"
                   autoComplete="current-password"
@@ -642,7 +1165,9 @@ export default function Dashboard() {
             <div className="absolute inset-0 rounded-full border-4 border-blue-200"></div>
             <div className="absolute inset-0 rounded-full border-4 border-transparent border-t-blue-600 animate-spin"></div>
           </div>
-          <p className="text-sm font-medium text-slate-600">Loading dashboard...</p>
+          <p className="text-sm font-medium text-slate-600">
+            Loading dashboard...
+          </p>
         </div>
       </div>
     );
@@ -652,7 +1177,7 @@ export default function Dashboard() {
     <div className="min-h-screen bg-gradient-to-br from-blue-50 via-white to-indigo-50">
       <header className="sticky top-0 z-40 border-b border-blue-100 bg-white/90 shadow-sm backdrop-blur-xl">
         <div className="mx-auto max-w-7xl px-6 py-6">
-          <div className="flex items-center justify-between">
+          <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
             <div>
               <div className="flex items-center gap-3">
                 <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-to-br from-blue-500 to-indigo-600">
@@ -663,12 +1188,14 @@ export default function Dashboard() {
                 </h1>
               </div>
               <p className="mt-1 text-sm text-slate-500">
-                Real-time error tracking & analytics • {getPeriodLabel(selectedPeriod)}
+                Homeowner event triage workspace • {getPeriodLabel(selectedPeriod)}
               </p>
             </div>
-            <div className="flex items-center gap-3">
+            <div className="flex flex-wrap items-center gap-3">
               <label className="flex items-center gap-2 rounded-2xl border border-slate-200 bg-white px-4 py-2 shadow-sm">
-                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">Range</span>
+                <span className="text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+                  Range
+                </span>
                 <select
                   value={selectedPeriod}
                   onChange={(event) => setSelectedPeriod(event.target.value)}
@@ -708,7 +1235,7 @@ export default function Dashboard() {
 
         <div className="mb-10 grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
           <MetricCard
-            label="Total Errors"
+            label="Total Events"
             value={stats.totalErrors}
             icon="📊"
             gradientFrom="from-blue-500"
@@ -718,7 +1245,7 @@ export default function Dashboard() {
             subtitle={getPeriodLabel(selectedPeriod)}
           />
           <MetricCard
-            label="Critical Errors"
+            label="Critical Events"
             value={stats.criticalErrors}
             icon="⚠️"
             gradientFrom="from-red-500"
@@ -768,7 +1295,7 @@ export default function Dashboard() {
             subtitle={
               stats.resolvedErrors > 0
                 ? `${getPeriodLabel(selectedPeriod)} • ${stats.resolvedErrors} resolved`
-                : `${getPeriodLabel(selectedPeriod)} • mark errors resolved to calculate`
+                : `${getPeriodLabel(selectedPeriod)} • waiting for resolved events`
             }
           />
         </div>
@@ -777,8 +1304,12 @@ export default function Dashboard() {
           <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-lg transition-shadow hover:shadow-xl">
             <div className="mb-6 flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Error Timeline</h2>
-                <p className="mt-1 text-xs text-slate-500">{getPeriodLabel(selectedPeriod)}</p>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Event Timeline
+                </h2>
+                <p className="mt-1 text-xs text-slate-500">
+                  {getPeriodLabel(selectedPeriod)}
+                </p>
               </div>
               <div className="text-3xl">📈</div>
             </div>
@@ -786,14 +1317,21 @@ export default function Dashboard() {
               <EmptyChartState message="No timeline data yet." />
             ) : (
               <ResponsiveContainer width="100%" height={300}>
-                <AreaChart data={timeline} margin={{ top: 10, right: 30, left: 0, bottom: 0 }}>
+                <AreaChart
+                  data={timeline}
+                  margin={{ top: 10, right: 30, left: 0, bottom: 0 }}
+                >
                   <defs>
                     <linearGradient id="colorErrors" x1="0" y1="0" x2="0" y2="1">
                       <stop offset="5%" stopColor="#3b82f6" stopOpacity={0.3} />
                       <stop offset="95%" stopColor="#3b82f6" stopOpacity={0} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="#e2e8f0"
+                    vertical={false}
+                  />
                   <XAxis dataKey="time" stroke="#94a3b8" style={{ fontSize: '12px' }} />
                   <YAxis stroke="#94a3b8" style={{ fontSize: '12px' }} />
                   <Tooltip
@@ -824,7 +1362,9 @@ export default function Dashboard() {
           <div className="rounded-2xl border border-slate-200 bg-white p-7 shadow-lg transition-shadow hover:shadow-xl">
             <div className="mb-6 flex items-center justify-between">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Top Error Types</h2>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Top Event Groups
+                </h2>
                 <p className="mt-1 text-xs text-slate-500">
                   By occurrence • {getPeriodLabel(selectedPeriod)}
                 </p>
@@ -832,11 +1372,18 @@ export default function Dashboard() {
               <div className="text-3xl">📊</div>
             </div>
             {topErrors.length === 0 ? (
-              <EmptyChartState message="No error groups available yet." />
+              <EmptyChartState message="No grouped events available yet." />
             ) : (
               <ResponsiveContainer width="100%" height={300}>
-                <BarChart data={topErrors.slice(0, 5)} margin={{ top: 10, right: 24, left: 0, bottom: 0 }}>
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <BarChart
+                  data={topErrors.slice(0, 5)}
+                  margin={{ top: 10, right: 24, left: 0, bottom: 0 }}
+                >
+                  <CartesianGrid
+                    strokeDasharray="3 3"
+                    stroke="#e2e8f0"
+                    vertical={false}
+                  />
                   <XAxis
                     dataKey="type"
                     height={52}
@@ -849,38 +1396,495 @@ export default function Dashboard() {
                   <Tooltip
                     contentStyle={{
                       backgroundColor: '#fff',
-                      border: '2px solid #ef4444',
+                      border: '2px solid #0f766e',
                       borderRadius: '12px',
                       boxShadow: '0 10px 25px rgba(0,0,0,0.1)',
                       padding: '12px 16px',
                     }}
-                    cursor={{ fill: 'rgba(239, 68, 68, 0.1)' }}
+                    cursor={{ fill: 'rgba(15, 118, 110, 0.08)' }}
                   />
-                  <Bar dataKey="count" fill="#ef4444" radius={[12, 12, 0, 0]} maxBarSize={72} />
+                  <Bar dataKey="count" fill="#0f766e" radius={[12, 12, 0, 0]} maxBarSize={72} />
                 </BarChart>
               </ResponsiveContainer>
             )}
           </div>
         </div>
 
+        <section className="mb-10 rounded-3xl border border-slate-200 bg-white shadow-xl">
+          <div className="border-b border-slate-200 bg-gradient-to-r from-slate-50 via-sky-50 to-cyan-50 px-6 py-6">
+            <div className="flex flex-col gap-4 lg:flex-row lg:items-end lg:justify-between">
+              <div>
+                <p className="text-xs font-semibold uppercase tracking-[0.25em] text-sky-700">
+                  Event Workspace
+                </p>
+                <h2 className="mt-2 text-2xl font-black text-slate-900">
+                  Homeowner Event Triage
+                </h2>
+                <p className="mt-2 max-w-3xl text-sm text-slate-600">
+                  Filters below apply client-side to the loaded grouped events
+                  for the selected date range. Verification events are called out
+                  separately so they do not look like production crashes.
+                </p>
+              </div>
+              <div className="rounded-2xl border border-white/70 bg-white/80 px-4 py-3 text-sm text-slate-600 shadow-sm">
+                <span className="font-semibold text-slate-900">
+                  {filteredErrors.length}
+                </span>{' '}
+                visible event groups
+              </div>
+            </div>
+          </div>
+
+          <div className="border-b border-slate-200 px-6 py-5">
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-2 xl:grid-cols-5">
+              <label className="block">
+                <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+                  Search
+                </span>
+                <input
+                  value={filters.search}
+                  onChange={(event) =>
+                    setFilters((current) => ({
+                      ...current,
+                      search: event.target.value,
+                    }))
+                  }
+                  placeholder="Message, screen, operation"
+                  className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-sky-400"
+                />
+              </label>
+
+              <FilterSelect
+                label="Severity"
+                value={filters.severity}
+                options={severityOptions}
+                onChange={(value) =>
+                  setFilters((current) => ({ ...current, severity: value }))
+                }
+              />
+              <FilterSelect
+                label="Platform"
+                value={filters.platform}
+                options={platformOptions}
+                onChange={(value) =>
+                  setFilters((current) => ({ ...current, platform: value }))
+                }
+              />
+              <FilterSelect
+                label="Environment"
+                value={filters.environment}
+                options={environmentOptions}
+                onChange={(value) =>
+                  setFilters((current) => ({
+                    ...current,
+                    environment: value,
+                  }))
+                }
+              />
+              <FilterSelect
+                label="Status"
+                value={filters.status}
+                options={['active', 'resolved']}
+                onChange={(value) =>
+                  setFilters((current) => ({ ...current, status: value }))
+                }
+              />
+              <FilterSelect
+                label="Category"
+                value={filters.category}
+                options={categoryOptions}
+                onChange={(value) =>
+                  setFilters((current) => ({ ...current, category: value }))
+                }
+              />
+              <FilterSelect
+                label="App Source"
+                value={filters.appSource}
+                options={sourceOptions}
+                onChange={(value) =>
+                  setFilters((current) => ({ ...current, appSource: value }))
+                }
+              />
+              <FilterSelect
+                label="Screen"
+                value={filters.screen}
+                options={screenOptions}
+                onChange={(value) =>
+                  setFilters((current) => ({ ...current, screen: value }))
+                }
+              />
+              <FilterSelect
+                label="Operation"
+                value={filters.operation}
+                options={operationOptions}
+                onChange={(value) =>
+                  setFilters((current) => ({ ...current, operation: value }))
+                }
+              />
+              <div className="flex items-end">
+                <button
+                  type="button"
+                  onClick={() => setFilters(DEFAULT_FILTERS)}
+                  className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm font-semibold text-slate-700 transition-colors hover:border-sky-200 hover:bg-sky-50 hover:text-sky-700"
+                >
+                  Reset Filters
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="px-6 py-6">
+            {filteredErrors.length === 0 ? (
+              <div className="rounded-3xl border border-dashed border-slate-300 bg-slate-50 px-6 py-16 text-center">
+                <div className="mx-auto max-w-md">
+                  <p className="text-4xl">🧭</p>
+                  <h3 className="mt-4 text-lg font-bold text-slate-900">
+                    No events match these filters
+                  </h3>
+                  <p className="mt-2 text-sm text-slate-600">
+                    Try widening the date range or clearing a few filters to see
+                    more homeowner events.
+                  </p>
+                </div>
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {filteredErrors.map((error) => {
+                  const isSelected = selectedErrorType === error.type;
+                  const severity = getNormalizedSeverity(error.latestSeverity);
+                  const severityStyles = getSeverityStyles(severity);
+                  const isVerification = isVerificationSummary(error);
+                  const category = getEventCategory(error);
+                  const sourceApp = getSourceApp(error);
+                  const platform = getPlatformLabel(error);
+                  const version = getVersionLabel(error);
+                  const environment = getEnvironmentLabel(error);
+                  const screen = getScreenLabel(error);
+                  const operation = getOperationLabel(error);
+                  const status =
+                    error.count > 0 && error.resolvedCount >= error.count
+                      ? 'resolved'
+                      : 'active';
+                  const logs = errorLogsByType[error.type] || [];
+                  const hasTruncatedPayload =
+                    includesTruncationMarker(error.latestMessage) ||
+                    includesTruncationMarker(error.latestContext) ||
+                    includesTruncationMarker(error.latestCustomData) ||
+                    logs.some(
+                      (log) =>
+                        includesTruncationMarker(log.message) ||
+                        includesTruncationMarker(log.stackTrace) ||
+                        includesTruncationMarker(log.context) ||
+                        includesTruncationMarker(log.customData),
+                    );
+
+                  return (
+                    <div
+                      key={error.type}
+                      className="overflow-hidden rounded-3xl border border-slate-200 bg-white shadow-sm"
+                    >
+                      <button
+                        type="button"
+                        onClick={() => void toggleErrorRow(error.type)}
+                        className="block w-full text-left"
+                      >
+                        <div className="p-5 sm:p-6">
+                          <div className="flex flex-col gap-5 xl:flex-row xl:items-start xl:justify-between">
+                            <div className="min-w-0 flex-1">
+                              <div className="flex flex-wrap items-center gap-2">
+                                <span
+                                  className={`inline-flex items-center gap-2 rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] ${severityStyles.badge}`}
+                                >
+                                  <span
+                                    className={`h-2.5 w-2.5 rounded-full ${severityStyles.dot}`}
+                                  ></span>
+                                  {severity}
+                                </span>
+                                <StatusBadge status={status} />
+                                <CategoryBadge category={category} />
+                                {isVerification ? (
+                                  <>
+                                    <InfoBadge label="Verification" />
+                                    <InfoBadge label="Test" />
+                                    <InfoBadge label="Non-fatal" />
+                                  </>
+                                ) : null}
+                                {hasTruncatedPayload ? (
+                                  <InfoBadge label="Truncated payload" />
+                                ) : null}
+                              </div>
+
+                              <h3 className="mt-4 break-words text-xl font-black text-slate-900">
+                                {error.latestMessage || error.type || 'Unknown event'}
+                              </h3>
+                              <p className="mt-2 text-sm text-slate-500">
+                                {error.latestErrorType || error.type || 'Unknown type'}
+                              </p>
+
+                              <div className="mt-4 flex flex-wrap gap-2">
+                                <MetaChip label="App" value={sourceApp} />
+                                <MetaChip label="Platform" value={platform} />
+                                <MetaChip label="Version" value={version} />
+                                <MetaChip label="Env" value={environment} />
+                                <MetaChip label="Screen" value={screen} />
+                                <MetaChip label="Operation" value={operation} />
+                              </div>
+                            </div>
+
+                            <div className="grid min-w-full grid-cols-2 gap-3 sm:min-w-[320px] xl:min-w-[340px]">
+                              <SummaryStat
+                                label="Last Seen"
+                                value={formatTimestamp(error.lastOccurrence)}
+                                helper={formatAbsoluteTime(error.lastOccurrence)}
+                              />
+                              <SummaryStat
+                                label="First Seen"
+                                value={formatTimestamp(error.firstOccurrence)}
+                                helper={formatAbsoluteTime(error.firstOccurrence)}
+                              />
+                              <SummaryStat
+                                label="Occurrences"
+                                value={String(error.count)}
+                                helper={`${error.resolvedCount} resolved`}
+                              />
+                              <SummaryStat
+                                label="Detail"
+                                value={isSelected ? 'Open' : 'Expand'}
+                                helper={isSelected ? 'Hide detail' : 'Show detail'}
+                              />
+                            </div>
+                          </div>
+                        </div>
+                      </button>
+
+                      {isSelected ? (
+                        <div className="border-t border-slate-200 bg-slate-50/80 px-5 py-5 sm:px-6">
+                          <div className="mb-5 flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+                            <div>
+                              <h4 className="text-lg font-bold text-slate-900">
+                                Event Detail
+                              </h4>
+                              <p className="mt-1 text-sm text-slate-500">
+                                Sanitized detail, occurrence history, and context
+                                for this event group.
+                              </p>
+                            </div>
+                            {(() => {
+                              const latestOpenLog = getLatestOpenLog(logs);
+                              if (!latestOpenLog) {
+                                return (
+                                  <span className="rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700">
+                                    All loaded occurrences resolved
+                                  </span>
+                                );
+                              }
+
+                              return (
+                                <button
+                                  type="button"
+                                  disabled={resolvingErrorId === latestOpenLog.id}
+                                  onClick={() =>
+                                    void resolveError(latestOpenLog.id, error.type)
+                                  }
+                                  className="rounded-full border border-emerald-200 bg-emerald-50 px-4 py-2 text-sm font-semibold text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
+                                >
+                                  {resolvingErrorId === latestOpenLog.id
+                                    ? 'Resolving latest occurrence...'
+                                    : 'Mark latest occurrence resolved'}
+                                </button>
+                              );
+                            })()}
+                          </div>
+
+                          <div className="grid grid-cols-1 gap-6 xl:grid-cols-[1.5fr,1fr]">
+                            <div className="space-y-6">
+                              <DetailSection title="Summary">
+                                <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
+                                  <DetailFact
+                                    label="Message"
+                                    value={error.latestMessage || 'Unknown event'}
+                                  />
+                                  <DetailFact label="Severity" value={severity} />
+                                  <DetailFact
+                                    label="Type"
+                                    value={
+                                      error.latestErrorType ||
+                                      error.type ||
+                                      'Unknown type'
+                                    }
+                                  />
+                                  <DetailFact label="App" value={sourceApp} />
+                                  <DetailFact label="Platform" value={platform} />
+                                  <DetailFact label="Version" value={version} />
+                                  <DetailFact
+                                    label="Environment"
+                                    value={environment}
+                                  />
+                                  <DetailFact label="Screen" value={screen} />
+                                  <DetailFact
+                                    label="Operation"
+                                    value={operation}
+                                  />
+                                  <DetailFact
+                                    label="First Seen"
+                                    value={formatAbsoluteTime(error.firstOccurrence)}
+                                  />
+                                  <DetailFact
+                                    label="Last Seen"
+                                    value={formatAbsoluteTime(error.lastOccurrence)}
+                                  />
+                                  <DetailFact
+                                    label="Occurrences"
+                                    value={String(error.count)}
+                                  />
+                                  <DetailFact
+                                    label="Internal ID"
+                                    value={error.latestId || 'Unknown ID'}
+                                  />
+                                  <DetailFact
+                                    label="Status"
+                                    value={status}
+                                  />
+                                </div>
+                              </DetailSection>
+
+                              <DetailSection title="Occurrence History">
+                                {loadingLogsType === error.type ? (
+                                  <p className="text-sm text-slate-500">
+                                    Loading occurrence history...
+                                  </p>
+                                ) : logsError ? (
+                                  <p className="text-sm text-rose-600">
+                                    {logsError}
+                                  </p>
+                                ) : logs.length === 0 ? (
+                                  <p className="text-sm text-slate-500">
+                                    No recent occurrences are available for this
+                                    event group yet.
+                                  </p>
+                                ) : (
+                                  <div className="space-y-3">
+                                    {logs.map((log) => (
+                                      <div
+                                        key={log.id}
+                                        className="rounded-2xl border border-slate-200 bg-white p-4"
+                                      >
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          <span
+                                            className={`rounded-full border px-2.5 py-1 text-xs font-bold uppercase tracking-[0.18em] ${
+                                              getSeverityStyles(
+                                                getNormalizedSeverity(log.severity),
+                                              ).badge
+                                            }`}
+                                          >
+                                            {getNormalizedSeverity(log.severity)}
+                                          </span>
+                                          <StatusBadge
+                                            status={log.resolvedAt ? 'resolved' : 'active'}
+                                          />
+                                          {includesTruncationMarker(log.message) ||
+                                          includesTruncationMarker(log.stackTrace) ||
+                                          includesTruncationMarker(log.context) ||
+                                          includesTruncationMarker(log.customData) ? (
+                                            <InfoBadge label="Truncated payload" />
+                                          ) : null}
+                                        </div>
+                                        <p className="mt-3 text-sm font-semibold text-slate-900">
+                                          {log.message || 'Unknown event message'}
+                                        </p>
+                                        <div className="mt-2 grid grid-cols-1 gap-2 text-xs text-slate-500 sm:grid-cols-2">
+                                          <span>Seen {formatAbsoluteTime(log.createdAt)}</span>
+                                          <span>
+                                            {log.resolvedAt
+                                              ? `Resolved ${formatAbsoluteTime(log.resolvedAt)}`
+                                              : 'Still active'}
+                                          </span>
+                                          <span>ID: {log.id}</span>
+                                          <span>
+                                            Type: {log.errorType || error.type}
+                                          </span>
+                                        </div>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </DetailSection>
+
+                              <DetailSection title="Stack Trace">
+                                {getStackTraceFromLogs(logs) ? (
+                                  <pre className="overflow-x-auto rounded-2xl bg-slate-950 p-4 text-xs leading-6 text-slate-100">
+                                    {getStackTraceFromLogs(logs)}
+                                  </pre>
+                                ) : (
+                                  <p className="text-sm text-slate-500">
+                                    No stack trace was stored for this event
+                                    group.
+                                  </p>
+                                )}
+                              </DetailSection>
+                            </div>
+
+                            <div className="space-y-6">
+                              <DetailSection title="Sanitized Context">
+                                <KeyValueGrid
+                                  data={error.latestContext}
+                                  emptyLabel="No context fields were stored."
+                                />
+                              </DetailSection>
+
+                              <DetailSection title="Sanitized Metadata">
+                                <KeyValueGrid
+                                  data={error.latestCustomData}
+                                  emptyLabel="No custom metadata was stored."
+                                />
+                              </DetailSection>
+
+                              <DetailSection title="Breadcrumbs">
+                                <BreadcrumbList
+                                  value={
+                                    Array.isArray(error.latestCustomData?.breadcrumbs)
+                                      ? error.latestCustomData?.breadcrumbs
+                                      : Array.isArray(error.latestContext?.breadcrumbs)
+                                        ? error.latestContext?.breadcrumbs
+                                        : undefined
+                                  }
+                                />
+                              </DetailSection>
+                            </div>
+                          </div>
+                        </div>
+                      ) : null}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        </section>
+
         <div className="mb-10 overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg transition-shadow hover:shadow-xl">
           <div className="border-b border-slate-200 bg-gradient-to-r from-slate-50 to-cyan-50 px-8 py-6">
             <div className="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
               <div>
-                <h2 className="text-lg font-bold text-slate-900">Connection Status</h2>
+                <h2 className="text-lg font-bold text-slate-900">
+                  Connection Status
+                </h2>
                 <p className="mt-1 text-xs text-slate-500">
                   {connections.length} monitored services and application links
                 </p>
               </div>
               <div className="flex gap-3 text-xs font-semibold">
                 <span className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-emerald-700">
-                  {connections.filter((item) => item.status === 'healthy').length} healthy
+                  {connections.filter((item) => item.status === 'healthy').length}{' '}
+                  healthy
                 </span>
                 <span className="rounded-full border border-amber-200 bg-amber-50 px-3 py-1 text-amber-700">
-                  {connections.filter((item) => item.status === 'degraded').length} degraded
+                  {connections.filter((item) => item.status === 'degraded').length}{' '}
+                  degraded
                 </span>
                 <span className="rounded-full border border-slate-200 bg-slate-50 px-3 py-1 text-slate-600">
-                  {connections.filter((item) => item.status === 'disabled').length} disabled
+                  {connections.filter((item) => item.status === 'disabled').length}{' '}
+                  disabled
                 </span>
               </div>
             </div>
@@ -913,7 +1917,9 @@ export default function Dashboard() {
                 {connections.length === 0 ? (
                   <tr>
                     <td colSpan={6} className="px-8 py-12 text-center">
-                      <p className="text-sm font-medium text-slate-500">No connection status available yet.</p>
+                      <p className="text-sm font-medium text-slate-500">
+                        No connection status available yet.
+                      </p>
                     </td>
                   </tr>
                 ) : (
@@ -921,8 +1927,12 @@ export default function Dashboard() {
                     <tr key={connection.id} className="hover:bg-slate-50/70">
                       <td className="whitespace-nowrap px-8 py-4">
                         <div className="flex flex-col">
-                          <span className="text-sm font-semibold text-slate-900">{connection.name}</span>
-                          <span className="text-xs text-slate-400">{connection.id}</span>
+                          <span className="text-sm font-semibold text-slate-900">
+                            {connection.name}
+                          </span>
+                          <span className="text-xs text-slate-400">
+                            {connection.id}
+                          </span>
                         </div>
                       </td>
                       <td className="whitespace-nowrap px-8 py-4 text-sm font-medium text-slate-600">
@@ -931,14 +1941,16 @@ export default function Dashboard() {
                       <td className="whitespace-nowrap px-8 py-4">
                         <span
                           className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-wider ${getStatusTone(
-                            connection.status
+                            connection.status,
                           )}`}
                         >
                           {connection.status}
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-8 py-4 text-sm font-medium text-slate-600">
-                        {typeof connection.latencyMs === 'number' ? `${connection.latencyMs}ms` : 'n/a'}
+                        {typeof connection.latencyMs === 'number'
+                          ? `${connection.latencyMs}ms`
+                          : 'n/a'}
                       </td>
                       <td className="whitespace-nowrap px-8 py-4 text-sm font-medium text-slate-600">
                         {formatTimestamp(connection.lastChecked)}
@@ -954,64 +1966,69 @@ export default function Dashboard() {
           </div>
         </div>
 
-        {/* Security Features Footer */}
         <div className="mb-10 rounded-2xl border border-blue-200 bg-gradient-to-r from-blue-50 to-indigo-50 p-8 shadow-lg">
           <div>
-            {/* Header */}
             <div className="mb-8">
-              <h3 className="mb-2 text-lg font-bold text-slate-900">🔐 Security & Compliance</h3>
-              <p className="text-sm text-slate-600">Enterprise-grade security with continuous improvements</p>
+              <h3 className="mb-2 text-lg font-bold text-slate-900">
+                🔐 Security & Compliance
+              </h3>
+              <p className="text-sm text-slate-600">
+                Enterprise-grade security with continuous improvements
+              </p>
             </div>
 
-            {/* Built-In Security Features */}
             <div className="mb-8">
-              <h4 className="mb-4 text-sm font-semibold text-slate-900">✅ Built-In Security Features</h4>
+              <h4 className="mb-4 text-sm font-semibold text-slate-900">
+                ✅ Built-In Security Features
+              </h4>
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-5">
-                <div className="flex flex-col items-center rounded-xl border border-blue-200 bg-white p-4 transition-shadow hover:shadow-md">
-                  <div className="mb-2 text-3xl">🔐</div>
-                  <h4 className="text-center text-sm font-semibold text-slate-900">Request Auth</h4>
-                  <p className="mt-1 text-center text-xs text-slate-600">HMAC-SHA256</p>
-                  <p className="text-center text-xs text-slate-600">Firebase Tokens</p>
-                </div>
-
-                <div className="flex flex-col items-center rounded-xl border border-purple-200 bg-white p-4 transition-shadow hover:shadow-md">
-                  <div className="mb-2 text-3xl">📱</div>
-                  <h4 className="text-center text-sm font-semibold text-slate-900">Device Integrity</h4>
-                  <p className="mt-1 text-center text-xs text-slate-600">Jailbreak Detection</p>
-                  <p className="text-center text-xs text-slate-600">Root Detection</p>
-                </div>
-
-                <div className="flex flex-col items-center rounded-xl border border-green-200 bg-white p-4 transition-shadow hover:shadow-md">
-                  <div className="mb-2 text-3xl">🌐</div>
-                  <h4 className="text-center text-sm font-semibold text-slate-900">Network Security</h4>
-                  <p className="mt-1 text-center text-xs text-slate-600">HTTPS + TLS</p>
-                  <p className="text-center text-xs text-slate-600">Rate Limiting</p>
-                </div>
-
-                <div className="flex flex-col items-center rounded-xl border border-orange-200 bg-white p-4 transition-shadow hover:shadow-md">
-                  <div className="mb-2 text-3xl">🛡️</div>
-                  <h4 className="text-center text-sm font-semibold text-slate-900">Data Protection</h4>
-                  <p className="mt-1 text-center text-xs text-slate-600">Encryption at Rest</p>
-                  <p className="text-center text-xs text-slate-600">PII Redaction</p>
-                </div>
-
-                <div className="flex flex-col items-center rounded-xl border border-red-200 bg-white p-4 transition-shadow hover:shadow-md">
-                  <div className="mb-2 text-3xl">📊</div>
-                  <h4 className="text-center text-sm font-semibold text-slate-900">Monitoring</h4>
-                  <p className="mt-1 text-center text-xs text-slate-600">Audit Logging</p>
-                  <p className="text-center text-xs text-slate-600">Real-time Alerts</p>
-                </div>
+                <SecurityFeatureCard
+                  icon="🔐"
+                  title="Request Auth"
+                  lineOne="HMAC-SHA256"
+                  lineTwo="Firebase Tokens"
+                  border="border-blue-200"
+                />
+                <SecurityFeatureCard
+                  icon="📱"
+                  title="Device Integrity"
+                  lineOne="Jailbreak Detection"
+                  lineTwo="Root Detection"
+                  border="border-purple-200"
+                />
+                <SecurityFeatureCard
+                  icon="🌐"
+                  title="Network Security"
+                  lineOne="HTTPS + TLS"
+                  lineTwo="Rate Limiting"
+                  border="border-green-200"
+                />
+                <SecurityFeatureCard
+                  icon="🛡️"
+                  title="Data Protection"
+                  lineOne="Encryption at Rest"
+                  lineTwo="PII Redaction"
+                  border="border-orange-200"
+                />
+                <SecurityFeatureCard
+                  icon="📊"
+                  title="Monitoring"
+                  lineOne="Audit Logging"
+                  lineTwo="Real-time Alerts"
+                  border="border-red-200"
+                />
               </div>
             </div>
 
             <SecurityProgramModule program={securityProgram} />
 
-            {/* Footer Stats */}
             <div className="border-t border-blue-200 pt-6">
               <div className="grid grid-cols-2 gap-4 text-center md:grid-cols-4">
                 <div>
                   <p className="text-2xl font-bold text-emerald-600">
-                    {securityProgram ? `${securityProgram.completedCount}/${securityProgram.totalCount}` : '0/0'}
+                    {securityProgram
+                      ? `${securityProgram.completedCount}/${securityProgram.totalCount}`
+                      : '0/0'}
                   </p>
                   <p className="text-xs text-slate-600">Measures Implemented</p>
                 </div>
@@ -1034,188 +2051,42 @@ export default function Dashboard() {
           </div>
         </div>
 
-        <div className="overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-lg transition-shadow hover:shadow-xl">
-          <div className="border-b border-slate-200 bg-gradient-to-r from-slate-50 to-blue-50 px-8 py-6">
-            <div className="flex items-center gap-3">
-              <h2 className="text-lg font-bold text-slate-900">Recent Errors</h2>
-              <span className="rounded-full bg-blue-100 px-3 py-1 text-sm font-semibold text-blue-700">
-                {topErrors.length}
-              </span>
+        <footer className="mt-4 border-t border-slate-200 bg-white px-8 py-6">
+          <div className="flex flex-col items-center justify-between gap-2 text-xs text-slate-500 md:flex-row">
+            <span>
+              © {new Date().getFullYear()} Get Estimates — Error Monitoring
+              System
+            </span>
+            <div className="flex gap-4">
+              <a href="/privacy" className="hover:text-blue-600 hover:underline">
+                Privacy Policy
+              </a>
+              <a
+                href={`${getPublicBackendUrl()}/health`}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="hover:text-emerald-600 hover:underline"
+              >
+                API Health
+              </a>
             </div>
           </div>
-          <div className="overflow-x-auto">
-            <table className="min-w-full divide-y divide-slate-200">
-              <thead>
-                <tr className="bg-slate-50">
-                  <th className="px-8 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Error Type
-                  </th>
-                  <th className="px-8 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Count
-                  </th>
-                  <th className="px-8 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Last Seen
-                  </th>
-                  <th className="px-8 py-4 text-left text-xs font-bold uppercase tracking-wider text-slate-700">
-                    Status
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-slate-200">
-                {topErrors.length === 0 ? (
-                  <tr>
-                    <td colSpan={4} className="px-8 py-12 text-center">
-                      <div className="flex flex-col items-center gap-3">
-                        <span className="text-4xl">✨</span>
-                        <p className="text-sm font-medium text-slate-500">No errors recorded yet.</p>
-                      </div>
-                    </td>
-                  </tr>
-                ) : (
-                  topErrors.map((error) => {
-                    const isExpanded = expandedErrorType === error.type;
-                    const logs = errorLogsByType[error.type] || [];
-
-                  return (
-                    <>
-                      {(() => {
-                        const resolvedLabel =
-                          error.count > 0 && error.resolvedCount >= error.count ? 'Resolved' : 'Active';
-                        const statusClasses =
-                          resolvedLabel === 'Resolved'
-                            ? 'from-emerald-100 to-green-100 text-emerald-700'
-                            : 'from-amber-100 to-orange-100 text-amber-700';
-                        const statusDot =
-                          resolvedLabel === 'Resolved' ? 'bg-emerald-600' : 'bg-amber-600';
-
-                        return (
-                        <tr
-                          key={error.type}
-                          className="cursor-pointer transition-colors duration-150 hover:bg-blue-50/50"
-                          onClick={() => toggleErrorRow(error.type)}
-                        >
-                          <td className="whitespace-nowrap px-8 py-4">
-                            <span className="inline-flex items-center gap-3">
-                              <span className="h-3 w-3 rounded-full bg-gradient-to-br from-red-400 to-rose-500 shadow-sm"></span>
-                              <span className="text-sm font-semibold text-slate-900">{error.type}</span>
-                            </span>
-                          </td>
-                          <td className="whitespace-nowrap px-8 py-4">
-                            <span className="inline-flex items-center justify-center rounded-full bg-gradient-to-r from-red-100 to-rose-100 px-3 py-1 text-xs font-bold text-red-700 shadow-sm">
-                              {error.count}
-                            </span>
-                          </td>
-                          <td className="whitespace-nowrap px-8 py-4 text-sm font-medium text-slate-600">
-                            {formatTimestamp(error.lastOccurrence)}
-                          </td>
-                          <td className="whitespace-nowrap px-8 py-4">
-                            <div className="flex items-center justify-between gap-4">
-                              <span className={`inline-flex items-center gap-2 rounded-full bg-gradient-to-r px-3 py-1 text-xs font-bold shadow-sm ${statusClasses}`}>
-                                <span className={`h-2 w-2 rounded-full ${statusDot}`}></span>
-                                {resolvedLabel}
-                              </span>
-                              <span className="text-xs font-semibold text-slate-400">
-                                {isExpanded ? 'Hide logs' : 'Show logs'}
-                              </span>
-                            </div>
-                          </td>
-                        </tr>
-                        );
-                      })()}
-                        {isExpanded && (
-                          <tr key={`${error.type}-details`} className="bg-slate-50/80">
-                            <td colSpan={4} className="px-8 py-6">
-                              <div className="space-y-4 rounded-2xl border border-slate-200 bg-white p-5">
-                                <div className="flex items-center justify-between">
-                                  <div>
-                                    <h3 className="text-sm font-bold text-slate-900">Recent Logs</h3>
-                                    <p className="mt-1 text-xs text-slate-500">{error.type}</p>
-                                  </div>
-                                </div>
-
-                                {loadingLogsType === error.type ? (
-                                  <p className="text-sm text-slate-500">Loading logs...</p>
-                                ) : logsError ? (
-                                  <p className="text-sm text-red-600">{logsError}</p>
-                                ) : logs.length === 0 ? (
-                                  <p className="text-sm text-slate-500">No log entries found for this error type.</p>
-                                ) : (
-                                  <div className="space-y-3">
-                                    {logs.map((log) => (
-                                      <div key={log.id} className="rounded-xl border border-slate-200 bg-slate-50 p-4">
-                                        <div className="flex flex-wrap items-center gap-3">
-                                          <span className="rounded-full bg-slate-200 px-2.5 py-1 text-xs font-semibold uppercase text-slate-700">
-                                            {log.severity || 'unknown'}
-                                          </span>
-                                          <span className="text-xs font-medium text-slate-500">
-                                            {formatTimestamp(log.createdAt)}
-                                          </span>
-                                          <span className="rounded-full bg-slate-200 px-2.5 py-1 text-xs font-semibold uppercase text-slate-700">
-                                            {log.resolvedAt ? 'resolved' : 'open'}
-                                          </span>
-                                          <span className="text-xs text-slate-400">{log.id}</span>
-                                        </div>
-                                        <p className="mt-3 text-sm font-medium text-slate-800">
-                                          {log.message || 'No error message provided.'}
-                                        </p>
-                                        {log.stackTrace && (
-                                          <pre className="mt-3 overflow-x-auto rounded-lg bg-slate-900 p-4 text-xs leading-5 text-slate-100">
-                                            {log.stackTrace}
-                                          </pre>
-                                        )}
-                                        <div className="mt-3 flex items-center justify-between gap-3">
-                                          <p className="text-xs text-slate-500">
-                                            {log.resolvedAt
-                                              ? `Resolved ${formatTimestamp(log.resolvedAt)}`
-                                              : 'Not resolved yet'}
-                                          </p>
-                                          {!log.resolvedAt ? (
-                                            <button
-                                              type="button"
-                                              disabled={resolvingErrorId === log.id}
-                                              onClick={(event) => {
-                                                event.stopPropagation();
-                                                resolveError(log.id, error.type);
-                                              }}
-                                              className="rounded-full border border-emerald-200 bg-emerald-50 px-3 py-1 text-xs font-semibold text-emerald-700 transition-colors hover:border-emerald-300 hover:bg-emerald-100 disabled:cursor-not-allowed disabled:opacity-60"
-                                            >
-                                              {resolvingErrorId === log.id ? 'Resolving...' : 'Mark resolved'}
-                                            </button>
-                                          ) : null}
-                                        </div>
-                                      </div>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        )}
-                      </>
-                    );
-                  })
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-
-      {/* Site Footer */}
-      <footer className="mt-4 border-t border-slate-200 bg-white px-8 py-6">
-        <div className="flex flex-col items-center justify-between gap-2 text-xs text-slate-500 md:flex-row">
-          <span>© {new Date().getFullYear()} Get Estimates — Error Monitoring System</span>
-          <div className="flex gap-4">
-            <a href="/privacy" className="hover:text-blue-600 hover:underline">Privacy Policy</a>
-            <a href={`${getPublicBackendUrl()}/health`} target="_blank" rel="noopener noreferrer" className="hover:text-emerald-600 hover:underline">API Health</a>
-          </div>
-        </div>
-      </footer>
+        </footer>
       </main>
     </div>
   );
 }
 
-interface MetricCardProps {
+function MetricCard({
+  label,
+  value,
+  icon,
+  gradientFrom,
+  gradientTo,
+  lightFrom,
+  lightTo,
+  subtitle = 'Last 24 hours',
+}: {
   label: string;
   value: number | string;
   icon: string;
@@ -1224,9 +2095,7 @@ interface MetricCardProps {
   lightFrom: string;
   lightTo: string;
   subtitle?: string;
-}
-
-function MetricCard({ label, value, icon, gradientFrom, gradientTo, lightFrom, lightTo, subtitle = 'Last 24 hours' }: MetricCardProps) {
+}) {
   return (
     <div className="group relative overflow-hidden rounded-2xl border border-slate-200 bg-white p-7 transition-all duration-300 hover:border-blue-300 hover:shadow-xl">
       <div
@@ -1235,7 +2104,9 @@ function MetricCard({ label, value, icon, gradientFrom, gradientTo, lightFrom, l
 
       <div className="relative flex items-start justify-between">
         <div className="flex-1">
-          <p className="text-xs font-bold uppercase tracking-widest text-slate-600">{label}</p>
+          <p className="text-xs font-bold uppercase tracking-widest text-slate-600">
+            {label}
+          </p>
           <p className="mt-3 bg-gradient-to-r from-slate-900 to-slate-700 bg-clip-text text-4xl font-bold text-transparent">
             {value}
           </p>
@@ -1255,6 +2126,251 @@ function EmptyChartState({ message }: { message: string }) {
   return (
     <div className="flex h-[300px] items-center justify-center rounded-2xl border border-dashed border-slate-200 bg-slate-50/60">
       <p className="text-sm font-medium text-slate-500">{message}</p>
+    </div>
+  );
+}
+
+function FilterSelect({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: string[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <label className="block">
+      <span className="mb-2 block text-xs font-semibold uppercase tracking-[0.2em] text-slate-500">
+        {label}
+      </span>
+      <select
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        className="w-full rounded-2xl border border-slate-200 bg-white px-4 py-3 text-sm text-slate-900 outline-none focus:border-sky-400"
+      >
+        <option value="all">All</option>
+        {options.map((option) => (
+          <option key={option} value={option}>
+            {option}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+function StatusBadge({ status }: { status: 'active' | 'resolved' }) {
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] ${
+        status === 'resolved'
+          ? 'border-emerald-200 bg-emerald-50 text-emerald-700'
+          : 'border-amber-200 bg-amber-50 text-amber-700'
+      }`}
+    >
+      {status}
+    </span>
+  );
+}
+
+function CategoryBadge({ category }: { category: string }) {
+  const tone =
+    category === 'verification'
+      ? 'border-sky-200 bg-sky-50 text-sky-700'
+      : category === 'crash'
+        ? 'border-rose-200 bg-rose-50 text-rose-700'
+        : category === 'api'
+          ? 'border-indigo-200 bg-indigo-50 text-indigo-700'
+          : category === 'upload'
+            ? 'border-amber-200 bg-amber-50 text-amber-700'
+            : 'border-slate-200 bg-slate-50 text-slate-700';
+
+  return (
+    <span
+      className={`inline-flex items-center rounded-full border px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] ${tone}`}
+    >
+      {category}
+    </span>
+  );
+}
+
+function InfoBadge({ label }: { label: string }) {
+  return (
+    <span className="inline-flex items-center rounded-full border border-sky-200 bg-sky-50 px-3 py-1 text-xs font-bold uppercase tracking-[0.18em] text-sky-700">
+      {label}
+    </span>
+  );
+}
+
+function MetaChip({ label, value }: { label: string; value: string }) {
+  return (
+    <span className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-700">
+      <span className="font-semibold uppercase tracking-[0.14em] text-slate-500">
+        {label}
+      </span>
+      <span className="font-semibold text-slate-900">{value}</span>
+    </span>
+  );
+}
+
+function SummaryStat({
+  label,
+  value,
+  helper,
+}: {
+  label: string;
+  value: string;
+  helper: string;
+}) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">
+        {label}
+      </p>
+      <p className="mt-2 text-sm font-bold text-slate-900">{value}</p>
+      <p className="mt-1 text-xs text-slate-500">{helper}</p>
+    </div>
+  );
+}
+
+function DetailSection({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  return (
+    <section className="rounded-3xl border border-slate-200 bg-white p-5 shadow-sm">
+      <h5 className="text-sm font-bold uppercase tracking-[0.18em] text-slate-600">
+        {title}
+      </h5>
+      <div className="mt-4">{children}</div>
+    </section>
+  );
+}
+
+function DetailFact({ label, value }: { label: string; value: string }) {
+  return (
+    <div className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3">
+      <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">
+        {label}
+      </p>
+      <p className="mt-2 break-words text-sm font-semibold text-slate-900">
+        {value}
+      </p>
+    </div>
+  );
+}
+
+function renderMetadataValue(value: unknown): string {
+  if (typeof value === 'string') {
+    return value;
+  }
+  if (
+    typeof value === 'number' ||
+    typeof value === 'boolean' ||
+    value === null
+  ) {
+    return String(value);
+  }
+  if (Array.isArray(value)) {
+    return value.length === 0
+      ? '[]'
+      : value.map((item) => renderMetadataValue(item)).join(', ');
+  }
+  if (value && typeof value === 'object') {
+    return Object.entries(value as Record<string, unknown>)
+      .map(([key, nested]) => `${key}: ${renderMetadataValue(nested)}`)
+      .join(' • ');
+  }
+  return 'Unknown';
+}
+
+function KeyValueGrid({
+  data,
+  emptyLabel,
+}: {
+  data?: Record<string, unknown>;
+  emptyLabel: string;
+}) {
+  if (!data || Object.keys(data).length === 0) {
+    return <p className="text-sm text-slate-500">{emptyLabel}</p>;
+  }
+
+  return (
+    <div className="space-y-3">
+      {Object.entries(data).map(([key, value]) => (
+        <div
+          key={key}
+          className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">
+            {key}
+          </p>
+          <p className="mt-2 break-words text-sm text-slate-900">
+            {renderMetadataValue(value)}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function BreadcrumbList({ value }: { value?: unknown[] }) {
+  if (!Array.isArray(value) || value.length === 0) {
+    return (
+      <p className="text-sm text-slate-500">
+        No breadcrumb trail was stored for this event.
+      </p>
+    );
+  }
+
+  return (
+    <div className="space-y-3">
+      {value.slice(0, 10).map((item, index) => (
+        <div
+          key={`${index}-${renderMetadataValue(item)}`}
+          className="rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3"
+        >
+          <p className="text-[11px] font-semibold uppercase tracking-[0.2em] text-slate-500">
+            Breadcrumb {index + 1}
+          </p>
+          <p className="mt-2 break-words text-sm text-slate-900">
+            {renderMetadataValue(item)}
+          </p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function SecurityFeatureCard({
+  icon,
+  title,
+  lineOne,
+  lineTwo,
+  border,
+}: {
+  icon: string;
+  title: string;
+  lineOne: string;
+  lineTwo: string;
+  border: string;
+}) {
+  return (
+    <div
+      className={`flex flex-col items-center rounded-xl border ${border} bg-white p-4 transition-shadow hover:shadow-md`}
+    >
+      <div className="mb-2 text-3xl">{icon}</div>
+      <h4 className="text-center text-sm font-semibold text-slate-900">
+        {title}
+      </h4>
+      <p className="mt-1 text-center text-xs text-slate-600">{lineOne}</p>
+      <p className="text-center text-xs text-slate-600">{lineTwo}</p>
     </div>
   );
 }

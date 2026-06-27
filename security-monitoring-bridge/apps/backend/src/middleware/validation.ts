@@ -136,6 +136,11 @@ export const schemas = {
     userId: Joi.string().optional(),
     context: Joi.object().optional(),
     customData: Joi.object().optional(),
+    metadata: Joi.object().optional(),
+    breadcrumbs: Joi.array().items(Joi.object().unknown(true)).optional(),
+    headers: Joi.object().optional(),
+    requestPayload: Joi.object().optional(),
+    responsePayload: Joi.object().optional(),
   }),
 
   // Batch error report
@@ -149,6 +154,14 @@ export const schemas = {
             .default('medium'),
           errorType: Joi.string().required().max(100),
           stackTrace: Joi.string().optional().max(5000),
+          userId: Joi.string().optional(),
+          context: Joi.object().optional(),
+          customData: Joi.object().optional(),
+          metadata: Joi.object().optional(),
+          breadcrumbs: Joi.array().items(Joi.object().unknown(true)).optional(),
+          headers: Joi.object().optional(),
+          requestPayload: Joi.object().optional(),
+          responsePayload: Joi.object().optional(),
           timestamp: Joi.alternatives()
             .try(Joi.number(), Joi.string().isoDate(), Joi.date())
             .required(),

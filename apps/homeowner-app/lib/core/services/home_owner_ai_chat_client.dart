@@ -1,15 +1,14 @@
 import 'dart:async';
 
+import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/services/home_owner_ai_chat_config.dart';
 import 'package:app/core/services/home_owner_ai_estimate_assistant.dart';
 import 'package:cloud_functions/cloud_functions.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:http/http.dart' as http;
 
 class HomeOwnerAiChatMessage {
-  const HomeOwnerAiChatMessage({
-    required this.role,
-    required this.content,
-  });
+  const HomeOwnerAiChatMessage({required this.role, required this.content});
 
   final String role;
   final String content;
@@ -164,23 +163,31 @@ Strict rules:
     try {
       final result = await functions
           .httpsCallable('groqChatProxy')
-          .call(
-        {
-          'model': HomeOwnerAiChatConfig.model,
-          'messages': [
-            {'role': 'system', 'content': _systemPrompt},
-            ...recent.map((m) => {'role': m.role, 'content': m.content}),
-            {'role': 'user', 'content': userMessage},
-          ],
-        },
-      )
+          .call({
+            'model': HomeOwnerAiChatConfig.model,
+            'messages': [
+              {'role': 'system', 'content': _systemPrompt},
+              ...recent.map((m) => {'role': m.role, 'content': m.content}),
+              {'role': 'user', 'content': userMessage},
+            ],
+          })
           .timeout(
-        const Duration(seconds: 35),
-        onTimeout: () =>
-            throw TimeoutException('Chat request timed out after 35 seconds'),
-      );
+            const Duration(seconds: 35),
+            onTimeout: () => throw TimeoutException(
+              'Chat request timed out after 35 seconds',
+            ),
+          );
       data = result.data;
     } catch (e) {
+      await reportAppError(
+        screenName: 'HomeOwnerAiChatClient',
+        operation: 'requestAiChatReply',
+        errorCategory: 'AiChatCloudFunctionError',
+        message: 'AI chat backend request failed',
+        error: e,
+        stackTrace: StackTrace.current,
+        severity: ErrorSeverity.medium,
+      );
       if (e is TimeoutException) {
         throw StateError(
           'Chat request took too long. Please check your connection and try again.',
@@ -207,7 +214,8 @@ Strict rules:
     final content = (message['content'] ?? '').toString().trim();
     if (content.isEmpty) {
       return const HomeOwnerAiChatReply(
-        text: 'Sorry, I could not generate a response right now. Please try again.',
+        text:
+            'Sorry, I could not generate a response right now. Please try again.',
       );
     }
     if (_looksEstimateRelated(userMessage) &&

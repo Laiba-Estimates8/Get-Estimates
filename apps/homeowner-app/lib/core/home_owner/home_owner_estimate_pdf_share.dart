@@ -1,5 +1,6 @@
 import 'dart:async' show unawaited;
 
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -66,7 +67,7 @@ Future<void> homeOwnerShareEstimatePdf(
 
     await Printing.sharePdf(bytes: bytes, filename: safeName);
   } catch (e, st) {
-    debugPrint('homeOwnerShareEstimatePdf failed: $e\n$st');
+    appDebugLog('homeOwnerShareEstimatePdf failed: $e\n$st');
     if (!context.mounted) return;
     if (nav.canPop()) nav.pop();
     await AppMessagePopup.show(

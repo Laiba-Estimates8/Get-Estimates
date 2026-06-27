@@ -4,7 +4,10 @@ import 'dart:convert';
 import 'package:app/core/home_owner/architecture_layout_unlock_store.dart';
 import 'package:app/core/home_owner/architecture_payment_terms.dart';
 import 'package:app/core/home_owner/cart_store.dart';
+import 'package:app/core/services/app_error_monitoring.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:intl/intl.dart';
@@ -20,7 +23,9 @@ String? purchasedAssetTerm2RemainingLabel(PurchasedAssetMeta? meta) {
 }
 
 /// Top-level (required for [compute]). Parses [purchasedAssetStrings] JSON only.
-List<Map<String, String?>> _parsePurchasedAssetRowsIsolate(List<String> strings) {
+List<Map<String, String?>> _parsePurchasedAssetRowsIsolate(
+  List<String> strings,
+) {
   final rows = <Map<String, String?>>[];
   for (final item in strings) {
     final trimmed = item.trim();
@@ -122,7 +127,8 @@ class PurchasedAssetMeta {
       purchasedAtMs: purchasedAtMs ?? this.purchasedAtMs,
       unitPricePkr: unitPricePkr ?? this.unitPricePkr,
       categoryId: categoryId ?? this.categoryId,
-      paidArchitectureTerms: paidArchitectureTerms ?? this.paidArchitectureTerms,
+      paidArchitectureTerms:
+          paidArchitectureTerms ?? this.paidArchitectureTerms,
       architectureFullPricePkr:
           architectureFullPricePkr ?? this.architectureFullPricePkr,
     );
@@ -144,7 +150,8 @@ class PurchasedAssetsStore {
   bool _firebaseBound = false;
   bool _applyingRemote = false;
 
-  ValueListenable<Map<String, PurchasedAssetMeta>> get assetsListenable => _assets;
+  ValueListenable<Map<String, PurchasedAssetMeta>> get assetsListenable =>
+      _assets;
 
   PurchasedAssetMeta? metaFor(String productId) {
     final id = productId.trim();
@@ -178,7 +185,20 @@ class PurchasedAssetsStore {
       (snap) {
         unawaited(_applyFromFirestore(snap.data()?[firestoreField]));
       },
-      onError: (Object e) => debugPrint('PurchasedAssetsStore listen error: $e'),
+      onError: (Object e, StackTrace st) {
+        appDebugLog('PurchasedAssetsStore listen error: $e');
+        unawaited(
+          reportAppError(
+            screenName: 'PurchasedAssetsStore',
+            operation: 'listenPurchasedAssetsDocument',
+            errorCategory: 'PurchasedAssetsFirestoreListenError',
+            message: 'Purchased assets Firestore listener failed',
+            error: e,
+            stackTrace: st,
+            severity: ErrorSeverity.medium,
+          ),
+        );
+      },
     );
   }
 
@@ -232,8 +252,9 @@ class PurchasedAssetsStore {
         );
       }
       _assets.value = next;
-      await ArchitectureLayoutUnlockStore.instance
-          .unlockAfterPaidCheckout(next.keys);
+      await ArchitectureLayoutUnlockStore.instance.unlockAfterPaidCheckout(
+        next.keys,
+      );
     } finally {
       _applyingRemote = false;
     }
@@ -245,7 +266,8 @@ class PurchasedAssetsStore {
       'p': meta.productId,
       't': meta.title,
       if (meta.subtitle.trim().isNotEmpty) 's': meta.subtitle.trim(),
-      if (meta.previewImageUrl.trim().isNotEmpty) 'u': meta.previewImageUrl.trim(),
+      if (meta.previewImageUrl.trim().isNotEmpty)
+        'u': meta.previewImageUrl.trim(),
       if (meta.purchasedAtMs != null) 'a': meta.purchasedAtMs,
       if (meta.unitPricePkr != null) 'c': meta.unitPricePkr,
       if (meta.categoryId != null && meta.categoryId!.trim().isNotEmpty)
@@ -309,25 +331,33 @@ class PurchasedAssetsStore {
     if (!_applyingRemote) {
       await _persistToFirestore();
     }
-    await ArchitectureLayoutUnlockStore.instance
-        .unlockAfterPaidCheckout(next.keys);
+    await ArchitectureLayoutUnlockStore.instance.unlockAfterPaidCheckout(
+      next.keys,
+    );
   }
 
   Future<void> _persistToFirestore() async {
     final u = FirebaseAuth.instance.currentUser;
     if (u == null) return;
-    final strings =
-        _assets.value.values.map(encodeEntry).toList(growable: false);
+    final strings = _assets.value.values
+        .map(encodeEntry)
+        .toList(growable: false);
     try {
-      await FirebaseFirestore.instance.collection('users').doc(u.uid).set(
-        {
-          firestoreField: strings,
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
+      await FirebaseFirestore.instance.collection('users').doc(u.uid).set({
+        firestoreField: strings,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e, stackTrace) {
+      await reportAppError(
+        screenName: 'PurchasedAssetsStore',
+        operation: 'persistPurchasedAssetsToFirestore',
+        errorCategory: 'PurchasedAssetsFirestoreWriteError',
+        message: 'Purchased assets Firestore write failed',
+        error: e,
+        stackTrace: stackTrace,
+        severity: ErrorSeverity.high,
       );
-    } catch (e) {
-      debugPrint('PurchasedAssetsStore persist failed: $e');
+      appDebugLog('PurchasedAssetsStore persist failed: $e');
     }
   }
 }

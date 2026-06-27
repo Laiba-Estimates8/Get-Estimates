@@ -264,7 +264,7 @@ class HomeOwnerFabricatorProfilePage extends StatelessWidget {
               borderRadius: BorderRadius.circular(data.sr(999)),
             ),
             child: Text(
-              company.isNotEmpty ? '$role' : role,
+              role,
               style: TextStyle(
                 color: isDark ? AppColors.darkMutedText : const Color(0xFF4A5565),
                 fontSize: data.sp(11).clamp(10.0, 11.0),
@@ -813,4 +813,3 @@ class _RecentProductRow {
   final String subtitle;
   final String priceText;
 }
-

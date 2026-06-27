@@ -12,6 +12,10 @@ include: package:flutter_lints/flutter.yaml
 analyzer:
   exclude:
     - "build/**"
+    - "ios/build/**"
+    - "ios/Pods/**"
+    - "ios/.symlinks/**"
+    - "android/.gradle/**"
     - ".dart_tool/**"
 
 linter:

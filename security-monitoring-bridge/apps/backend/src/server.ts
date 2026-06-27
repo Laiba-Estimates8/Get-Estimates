@@ -80,9 +80,6 @@ app.use(securityMonitor);
 // Rate limiting
 app.use('/api/', rateLimiter);
 
-// PII redaction — strips sensitive data before reaching route handlers
-app.use('/api/v1/errors/', piiRedaction);
-
 // Request validation
 app.use('/api/', requestValidator);
 
@@ -95,6 +92,10 @@ app.use('/health', healthRoutes);
 
 // Authentication for protected API routes
 app.use('/api/', authMiddleware);
+
+// PII redaction — strips sensitive data after auth so signature verification
+// still runs against the raw client body.
+app.use('/api/v1/errors/', piiRedaction);
 
 // Dashboard endpoints
 app.use('/api/v1/dashboard', dashboardRoutes);
