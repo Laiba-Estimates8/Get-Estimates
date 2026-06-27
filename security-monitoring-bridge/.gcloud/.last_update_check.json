@@ -1,1 +1,1 @@
-{"last_update_check_time": 1782228242.0878139, "last_update_check_revision": 20260622153051, "notifications": [{"id": "default", "condition": {"check_components": true}, "trigger": {"frequency": 86400}, "notification": {}}], "last_nag_times": {"default": 1782293763.3882701}}
+{"last_update_check_time": 1782549536.818676, "last_update_check_revision": 20260622153051, "notifications": [{"id": "default", "condition": {"check_components": true}, "trigger": {"frequency": 86400}, "notification": {}}], "last_nag_times": {"default": 1782293763.3882701}}
