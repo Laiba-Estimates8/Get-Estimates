@@ -126,9 +126,6 @@ export function InspirationProductDetailsPage() {
                           onContextMenu={preventMediaActions}
                           onDragStart={preventMediaActions}
                         />
-                        <div className="inspiration-detail__hero-watermark" aria-hidden="true">
-                          <img src="/murad-furnihome-logo.png" alt="" />
-                        </div>
                       </div>
 
                       {images.length > 1 ? (
@@ -182,9 +179,6 @@ export function InspirationProductDetailsPage() {
                           onContextMenu={preventMediaActions}
                           onDragStart={preventMediaActions}
                         />
-                        <span className="inspiration-detail__thumb-watermark" aria-hidden="true">
-                          <img src="/murad-furnihome-logo.png" alt="" />
-                        </span>
                       </button>
                     ))}
                   </div>
@@ -242,7 +236,7 @@ export function InspirationProductDetailsPage() {
             <div className="est-furn-footer__inner">
               <div className="est-furn-footer__brand">
                 <div className="est-furn-footer__logo">
-                  <img src="/murad-furnihome-logo.png" alt="Murad Furnihome" className="est-furn-footer__logo-img" />
+                  <img src="/logo-dark-transparent.png?v=2" alt="Get Estimates" className="est-furn-footer__logo-img" />
                 </div>
                 <p className="est-furn-footer__tagline">
                   Elegant furniture, clear estimates, and white-glove delivery for rooms that feel thoughtfully finished.

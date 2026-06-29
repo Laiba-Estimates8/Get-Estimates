@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useMemo } from "react";
+import React, { useState, useEffect, useMemo, useCallback, useRef } from "react";
 import {
   listProductDrafts,
   updateProductDraft,
@@ -16,6 +16,8 @@ export default function DraftModule() {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedCategory, setSelectedCategory] = useState("all");
   const [taxonomy, setTaxonomy] = useState(null);
+  const selectAllFilteredRef = useRef(null);
+  const [selectedIds, setSelectedIds] = useState({});
   const [editItem, setEditItem] = useState(null);
   const [previewItem, setPreviewItem] = useState(null);
   const [previewIndex, setPreviewIndex] = useState(0);
@@ -82,6 +84,66 @@ export default function DraftModule() {
       return matchesCategory && matchesSearch;
     });
   }, [items, selectedCategory, searchQuery]);
+
+  const selectedDrafts = useMemo(() => {
+    const chosen = Object.entries(selectedIds)
+      .filter(([, v]) => v)
+      .map(([id]) => id);
+    if (!chosen.length) return [];
+    const set = new Set(chosen);
+    return filteredDrafts.filter((item) => set.has(item.id));
+  }, [filteredDrafts, selectedIds]);
+
+  const filteredSelectedCount = useMemo(() =>
+    filteredDrafts.reduce((acc, item) => acc + (selectedIds[item.id] ? 1 : 0), 0),
+    [filteredDrafts, selectedIds],
+  );
+
+  const allFilteredSelected = filteredDrafts.length > 0 && filteredSelectedCount === filteredDrafts.length;
+  const selectionCount = selectedDrafts.length;
+
+  useEffect(() => {
+    const el = selectAllFilteredRef.current;
+    if (!el) return;
+    el.indeterminate = filteredSelectedCount > 0 && filteredSelectedCount < filteredDrafts.length;
+  }, [filteredSelectedCount, filteredDrafts.length]);
+
+  useEffect(() => {
+    const valid = new Set(items.map((item) => item.id));
+    setSelectedIds((prev) => {
+      let changed = false;
+      const next = { ...prev };
+      for (const id of Object.keys(next)) {
+        if (!valid.has(id)) {
+          delete next[id];
+          changed = true;
+        }
+      }
+      return changed ? next : prev;
+    });
+  }, [items]);
+
+  const clearSelection = useCallback(() => setSelectedIds({}), []);
+
+  const toggleSelectAllFiltered = useCallback((checked) => {
+    setSelectedIds((prev) => {
+      const next = { ...prev };
+      for (const item of filteredDrafts) {
+        if (checked) next[item.id] = true;
+        else delete next[item.id];
+      }
+      return next;
+    });
+  }, [filteredDrafts]);
+
+  const toggleRowSelected = useCallback((rowId, checked) => {
+    setSelectedIds((prev) => {
+      const next = { ...prev };
+      if (checked) next[rowId] = true;
+      else delete next[rowId];
+      return next;
+    });
+  }, []);
 
   const handleEditClick = (item) => {
     setEditItem(item);
@@ -174,6 +236,37 @@ export default function DraftModule() {
       await loadDrafts();
     } catch (err) {
       setError(toFriendlyError(err, "Failed to publish draft."));
+    }
+  };
+
+  const handleBulkPublish = async () => {
+    const rows = selectedDrafts;
+    if (!rows.length) return;
+    if (!window.confirm("Approve and publish " + rows.length + " selected draft" + (rows.length === 1 ? "" : "s") + " to the live gallery?")) {
+      return;
+    }
+    setError("");
+    setSuccessMsg("");
+    setSaving(true);
+    try {
+      let ok = 0;
+      let fail = 0;
+      const concurrency = 3;
+      for (let i = 0; i < rows.length; i += concurrency) {
+        const chunk = rows.slice(i, i + concurrency);
+        const results = await Promise.allSettled(chunk.map((row) => publishProductDraft(row.sourceDocId)));
+        for (const result of results) {
+          if (result.status === "fulfilled") ok += 1;
+          else fail += 1;
+        }
+      }
+      clearSelection();
+      await loadDrafts();
+      setSuccessMsg(fail > 0 ? "Published " + ok + " draft" + (ok === 1 ? "" : "s") + ". " + fail + " failed." : "Published " + ok + " draft" + (ok === 1 ? "" : "s") + " successfully.");
+    } catch (err) {
+      setError(toFriendlyError(err, "Bulk publish failed."));
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -297,6 +390,41 @@ export default function DraftModule() {
         </div>
       </div>
 
+      {filteredDrafts.length > 0 ? (
+        <div className="mt-4 flex flex-col gap-3 border-t border-[var(--admin-border)]/80 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+          <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-[var(--admin-text)]">
+            <input
+              ref={selectAllFilteredRef}
+              type="checkbox"
+              className="h-4 w-4 shrink-0 rounded border-[var(--admin-border)]"
+              checked={allFilteredSelected}
+              onChange={(e) => toggleSelectAllFiltered(e.target.checked)}
+            />
+            <span>Select all in view ({filteredDrafts.length})</span>
+          </label>
+          <div className="flex flex-wrap items-center gap-2">
+            {selectionCount > 0 ? (
+              <>
+                <span className="text-sm text-[var(--admin-text-muted)]">{selectionCount} selected</span>
+                <button type="button" className="btn btn-ghost px-3 py-1.5 text-sm" onClick={clearSelection}>
+                  Clear
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-primary px-3 py-1.5 text-sm"
+                  onClick={handleBulkPublish}
+                  disabled={saving}
+                >
+                  {saving ? "Publishing…" : "Approve & publish selected"}
+                </button>
+              </>
+            ) : (
+              <span className="text-sm text-[var(--admin-text-muted)]">Select rows for bulk publish</span>
+            )}
+          </div>
+        </div>
+      ) : null}
+
       {/* Draft Grid */}
       {loading ? (
         <div className="flex flex-col items-center justify-center py-20 gap-4">
@@ -336,6 +464,20 @@ export default function DraftModule() {
                 <div className="absolute top-3 left-3 bg-amber-500 text-black text-[10px] font-extrabold uppercase px-2 py-1 rounded-md tracking-wider shadow-md">
                   Draft
                 </div>
+                <label
+                  className="absolute right-3 top-3 z-20 flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg bg-black/50 shadow-md ring-1 ring-white/15 backdrop-blur-[2px]"
+                  title="Select for bulk publish"
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <input
+                    type="checkbox"
+                    className="h-4 w-4 shrink-0 rounded border-white/70 text-[var(--admin-accent)] shadow"
+                    checked={Boolean(selectedIds[item.id])}
+                    onChange={(e) => toggleRowSelected(item.id, e.target.checked)}
+                    onClick={(e) => e.stopPropagation()}
+                    aria-label={`Select ${item.title || "draft design"}`}
+                  />
+                </label>
               </div>
 
               {/* Card Body */}
@@ -449,7 +591,7 @@ export default function DraftModule() {
                   </div>
                 </div>
                 {previewImages.length > 1 ? (
-                  <div className="img-modal-thumb-rail" aria-label="Draft preview image thumbnails">
+                  <div className="img-modal-thumb-rail img-modal-thumb-rail--scroll" aria-label="Draft preview image thumbnails">
                     {previewImages.map((url, idx) => (
                       <button
                         key={`${previewItem.id}-${idx}`}

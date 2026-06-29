@@ -6,6 +6,7 @@ import { StaffPickSection } from "./StaffPickSection";
 import { BlogSection } from "./BlogSection";
 import { FinalCtaSection } from "./FinalCtaSection";
 import { ContactSection } from "./ContactSection";
+import { NewsletterSection } from "./NewsletterSection";
 import { FOOTER, TESTIMONIALS } from "../../data/furnitureDemo";
 
 export function FurnitureDemoBody() {
@@ -63,11 +64,13 @@ export function FurnitureDemoBody() {
 
       <BlogSection />
 
+      <NewsletterSection />
+
       <footer className="est-furn-footer" id="footer">
         <div className="est-furn-footer__inner">
           <div className="est-furn-footer__brand">
             <div className="est-furn-footer__logo">
-              <img src="/murad-furnihome-logo.png" alt="Murad Furnihome" className="est-furn-footer__logo-img" />
+              <img src="/logo-dark-transparent.png?v=2" alt="Get Estimates" className="est-furn-footer__logo-img" />
             </div>
             <p className="est-furn-footer__tagline">
               Elegant furniture, clear estimates, and white-glove delivery for rooms that feel thoughtfully finished.
@@ -126,6 +129,8 @@ export function FurnitureDemoBody() {
               <p className="est-furn-footer__copy">{FOOTER.copyright}</p>
               <div className="est-furn-footer__legal">
                 <a href="/privacy-policy" className="est-furn-footer__legal-link">Privacy Policy</a>
+                <span className="est-furn-footer__legal-divider">•</span>
+                <a href="/faqs" className="est-furn-footer__legal-link">FAQs</a>
                 <span className="est-furn-footer__legal-divider">•</span>
                 <a href="/terms-conditions" className="est-furn-footer__legal-link">Terms & Conditions</a>
               </div>

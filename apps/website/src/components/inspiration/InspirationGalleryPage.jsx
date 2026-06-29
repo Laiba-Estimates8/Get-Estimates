@@ -7,12 +7,62 @@ const CATEGORY_OPTIONS = [
   { id: "doors_gate", label: "Doors & Gates" },
   { id: "windows", label: "Windows" },
   { id: "railings_and_grills", label: "Railings & Grills" },
-  { id: "wardrobe_panels", label: "Wardrobe & Panels" },
+  { id: "wardrobe_panels", label: "Wardrobes & Panels" },
   { id: "space_designer", label: "Space Designer" },
   { id: "ceilings", label: "Ceilings" },
 ];
+const CATEGORY_SUBCATEGORY_OPTIONS = {
+  doors_gate: [
+    { id: "main_gate", label: "Main Gate" },
+    { id: "room_door", label: "Room Door" },
+    { id: "entrance_door", label: "Entrance Door" },
+  ],
+  railings_and_grills: [
+    { id: "railings", label: "Railings" },
+    { id: "safety_grills", label: "Safety Grills" },
+  ],
+  space_designer: [
+    { id: "kitchen", label: "Kitchen" },
+    { id: "living_room", label: "Living Room" },
+    { id: "bedroom", label: "Bedroom" },
+    { id: "home_office", label: "Home Office" },
+    { id: "bathroom", label: "Bathroom" },
+    { id: "dining_room", label: "Dining Room" },
+    { id: "study_room", label: "Study Room" },
+    { id: "restaurant", label: "Restaurant" },
+    { id: "gaming_room", label: "Gaming Room" },
+    { id: "office", label: "Office" },
+    { id: "attic", label: "Attic" },
+    { id: "toilet", label: "Toilet" },
+  ],
+  ceilings: [
+    { id: "kitchen", label: "Kitchen" },
+    { id: "living_room", label: "Living Room" },
+    { id: "bedroom", label: "Bedroom" },
+    { id: "home_office", label: "Home Office" },
+    { id: "bathroom", label: "Bathroom" },
+    { id: "dining_room", label: "Dining Room" },
+    { id: "study_room", label: "Study Room" },
+    { id: "restaurant", label: "Restaurant" },
+    { id: "gaming_room", label: "Gaming Room" },
+    { id: "office", label: "Office" },
+    { id: "attic", label: "Attic" },
+    { id: "toilet", label: "Toilet" },
+  ],
+  windows: [],
+  wardrobe_panels: [
+    { id: "kitchen_wardrobes", label: "Kitchen Wardrobes" },
+    { id: "clothing_wardrobes", label: "Clothing Wardrobes" },
+    { id: "aluminium_panels", label: "Aluminium Panels" },
+  ],
+};
 const ROOM_GALLERY_FILTERS = [
   { id: "all", label: "All" },
+  { id: "main_gate", label: "Main Gate" },
+  { id: "room_door", label: "Room Door" },
+  { id: "entrance_door", label: "Entrance Door" },
+  { id: "railings", label: "Railings" },
+  { id: "safety_grills", label: "Safety Grills" },
   { id: "kitchen", label: "Kitchen" },
   { id: "living_room", label: "Living Room" },
   { id: "bedroom", label: "Bedroom" },
@@ -25,6 +75,9 @@ const ROOM_GALLERY_FILTERS = [
   { id: "office", label: "Office" },
   { id: "attic", label: "Attic" },
   { id: "toilet", label: "Toilet" },
+  { id: "kitchen_wardrobes", label: "Kitchen Wardrobes" },
+  { id: "clothing_wardrobes", label: "Clothing Wardrobes" },
+  { id: "aluminium_panels", label: "Aluminium Panels" },
 ];
 
 function normalizeFilterKey(value) {
@@ -156,55 +209,28 @@ export function InspirationGalleryPage() {
     (filterSubCategoryId ? 1 : 0) +
     filterSelectedTags.length;
 
-  const availableCategoryOptions = useMemo(() => {
-    const seen = new Set(items.map((item) => normalizeFilterKey(item.categoryId)).filter(Boolean));
-    return CATEGORY_OPTIONS.filter((option) => seen.has(option.id));
-  }, [items]);
+  const availableCategoryOptions = useMemo(() => CATEGORY_OPTIONS, []);
 
   const availableSubCategoryOptions = useMemo(() => {
-    const sourceItems = draftCategoryId
-      ? items.filter((item) => normalizeFilterKey(item.categoryId) === draftCategoryId)
-      : items;
-    const subCategoryMap = new Map();
+    if (draftCategoryId) {
+      return CATEGORY_SUBCATEGORY_OPTIONS[draftCategoryId] ?? [];
+    }
 
-    sourceItems.forEach((item) => {
-      const id = normalizeFilterKey(item.subCategoryId);
-      if (!id) return;
-      if (!subCategoryMap.has(id)) {
-        subCategoryMap.set(id, item.subCategoryLabel || humanizeLabel(id));
-      }
-    });
-
-    return [...subCategoryMap.entries()]
-      .map(([id, label]) => ({ id, label }))
-      .sort((left, right) => left.label.localeCompare(right.label));
-  }, [draftCategoryId, items]);
+    return Object.values(CATEGORY_SUBCATEGORY_OPTIONS)
+      .flat()
+      .filter((option, index, collection) => collection.findIndex((entry) => entry.id === option.id) === index);
+  }, [draftCategoryId]);
 
   const availableTagOptions = useMemo(() => {
-    const tagMap = new Map();
-    const sourceItems = draftCategoryId || draftSubCategoryId
-      ? items.filter((item) => {
-          const categoryMatches =
-            !draftCategoryId || normalizeFilterKey(item.categoryId) === draftCategoryId;
-          const subCategoryMatches =
-            !draftSubCategoryId || normalizeFilterKey(item.subCategoryId) === draftSubCategoryId;
-          return categoryMatches && subCategoryMatches;
-        })
-      : items;
+    const baseTags = ROOM_GALLERY_FILTERS.filter((filter) => filter.id !== "all");
 
-    sourceItems.forEach((item) => {
-      [...(item.tags ?? []), item.primaryTag].filter(Boolean).forEach((tag) => {
-        const key = normalizeFilterKey(tag);
-        if (key && !tagMap.has(key)) {
-          tagMap.set(key, tag);
-        }
-      });
-    });
+    if (draftCategoryId) {
+      const categoryTags = CATEGORY_SUBCATEGORY_OPTIONS[draftCategoryId] ?? [];
+      return categoryTags.length > 0 ? categoryTags : baseTags;
+    }
 
-    return [...tagMap.entries()]
-      .map(([id, label]) => ({ id, label }))
-      .sort((left, right) => left.label.localeCompare(right.label));
-  }, [draftCategoryId, draftSubCategoryId, items]);
+    return baseTags;
+  }, [draftCategoryId]);
 
   const filteredItems = useMemo(() => {
     const query = searchQuery.trim().toLowerCase();

@@ -1286,6 +1286,20 @@ h1, h2, h3, h4, h5, h6 {
   line-height: 1.4;
   max-width: 520px;
 }
+
+.contact-form__status {
+  margin: 4px 0 0;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.contact-form__status--success {
+  color: #1f7a4f;
+}
+
+.contact-form__status--error {
+  color: #a63a3a;
+}
 /* ====================== LEGAL PAGES ====================== */
 .legal-page {
   padding: clamp(60px, 10vh, 100px) 0 clamp(80px, 12vh, 120px);
@@ -1549,7 +1563,7 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .legal-nav__logo {
-  height: 32px;
+  height: 36px;
   width: auto;
 }
 
@@ -2062,15 +2076,15 @@ h1, h2, h3, h4, h5, h6 {
 }
 
 .est-furn-footer__logo-img {
-  height: 48px;
+  height: 52px;
   width: auto;
-  filter: brightness(0) invert(1) drop-shadow(0 2px 8px rgba(0,0,0,0.3));
+  filter: drop-shadow(0 2px 8px rgba(0,0,0,0.18));
   transition: all 0.3s ease;
 }
 
 .est-furn-footer__logo-img:hover {
   transform: scale(1.05);
-  filter: brightness(0) invert(1) drop-shadow(0 4px 16px rgba(34, 197, 94, 0.4));
+  filter: drop-shadow(0 4px 16px rgba(34, 197, 94, 0.22));
 }
 
 .est-furn-footer__tagline {

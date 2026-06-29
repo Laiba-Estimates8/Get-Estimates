@@ -1660,8 +1660,8 @@ export async function listProductDrafts(maxItems = 500) {
       categoryId: data.categoryId ?? "",
       subCategory: data.subCategory || data.subCategoryLabel || "",
       subCategoryId: data.subCategoryId ?? "",
-      tag: data.tag ?? "",
-      tags: Array.isArray(data.tags) ? data.tags : [],
+      tag: data.tag ?? data.tags?.[0] ?? "",
+      tags: Array.isArray(data.tags) ? data.tags : data.tag ? [data.tag] : [],
       targetApps: Array.isArray(data.targetApps) ? data.targetApps : [],
       imageUrl: primaryImg ?? "",
       thumbnailUrl: String(data.thumbnailUrl ?? primaryImg ?? "").trim(),
@@ -1678,6 +1678,10 @@ export async function listProductDrafts(maxItems = 500) {
       createdByUid: String(data.createdByUid ?? "").trim(),
       createdByEmail: String(data.createdByEmail ?? "").trim().toLowerCase(),
       createdByName: String(data.createdByName ?? "").trim(),
+      approvedBy: String(data.approvedBy ?? "").trim(),
+      approvedByUid: String(data.approvedByUid ?? "").trim(),
+      approvedByEmail: String(data.approvedByEmail ?? "").trim().toLowerCase(),
+      approvedByName: String(data.approvedByName ?? "").trim(),
       sku: String(data.sku ?? "").trim(),
       updatedAtMs,
     };
@@ -1707,13 +1711,13 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
       sourceCollection: "inspiration_gallery",
       sourceDocId: d.id,
       title: data.title ?? "",
-      description: data.description ?? "",
+      description: data.description ?? data.descriptionText ?? "",
       category: data.category ?? "",
       categoryId: data.categoryId ?? "",
       subCategory: data.subCategory ?? "",
       subCategoryId: data.subCategoryId ?? "",
       tag: data.tag ?? "",
-      tags: Array.isArray(data.tags) ? data.tags : [],
+      tags: Array.isArray(data.tags) ? data.tags : data.tag ? [data.tag] : [],
       targetApps: Array.isArray(data.targetApps) ? data.targetApps : [],
       imageUrl: primaryImg,
       thumbnailUrl: String(data.thumbnailUrl ?? primaryImg ?? "").trim(),
@@ -1731,6 +1735,10 @@ export async function listInspirationGalleryItems(maxItems = 500, options = {}) 
       createdByUid: String(data.createdByUid ?? "").trim(),
       createdByEmail: String(data.createdByEmail ?? "").trim().toLowerCase(),
       createdByName: String(data.createdByName ?? "").trim(),
+      approvedBy: String(data.approvedBy ?? "").trim(),
+      approvedByUid: String(data.approvedByUid ?? "").trim(),
+      approvedByEmail: String(data.approvedByEmail ?? "").trim().toLowerCase(),
+      approvedByName: String(data.approvedByName ?? "").trim(),
       sku: String(data.sku ?? "").trim(),
       updatedAtMs,
     };
@@ -2079,11 +2087,23 @@ export async function publishProductDraft(itemId, options = {}) {
   }
 
   const draftData = draftDoc.data();
-  
+  const approverMeta = currentAdminActorMeta();
+  const description = String(draftData.description ?? draftData.descriptionText ?? "").trim();
+  const tags = Array.isArray(draftData.tags) ? draftData.tags : draftData.tag ? [draftData.tag] : [];
+
   // Move to inspiration_gallery with active status
   const publishData = {
     ...draftData,
+    tag: draftData.tag || tags[0] || "",
+    tags,
+    description,
+    descriptionText: description,
     status: "active",
+    approvedBy: approverMeta.createdBy,
+    approvedByUid: approverMeta.createdByUid,
+    approvedByEmail: approverMeta.createdByEmail,
+    approvedByName: approverMeta.createdByName,
+    approvedAt: serverTimestamp(),
     publishedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };

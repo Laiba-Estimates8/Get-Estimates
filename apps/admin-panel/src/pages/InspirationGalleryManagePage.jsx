@@ -1544,7 +1544,7 @@ function InspirationGalleryManagePage() {
                           ? [row.imageUrl]
                           : [];
                     if (urls.length) {
-                      setLightbox({ urls, index: 0, title: row.title ?? "" });
+                      setLightbox({ urls, index: 0, title: row.title ?? "", tags: row.tags ?? [], tag: row.tag ?? "", category: row.category ?? "", subCategory: row.subCategory ?? "" });
                     }
                   }}
                   disabled={!(row.galleryImageUrls?.length > 0) && !row.imageUrl}
@@ -1593,11 +1593,14 @@ function InspirationGalleryManagePage() {
                 <p className="muted text-[11px] m-0">
                   Uploaded by: <span className="text-[var(--admin-text)]">{row.createdByEmail || row.createdBy || "—"}</span>
                 </p>
+                <p className="muted text-[11px] m-0">
+                  Approved by: <span className="text-[var(--admin-text)]">{row.approvedByEmail || row.approvedByName || row.approvedBy || row.createdByEmail || row.createdBy || "—"}</span>
+                </p>
                 <p className="muted text-[11px] m-0 font-mono">
                   SKU: <span className="text-[var(--admin-text)]">{row.sku || "—"}</span>
                 </p>
                 <div className="flex flex-wrap gap-1.5">
-                  {(row.tags.length ? row.tags : [row.tag]).filter(Boolean).slice(0, 6).map((t) => (
+                  {((row.tags ?? []).length ? row.tags : [row.tag, row.subCategory, row.category, "General"]).filter(Boolean).map((t) => (
                     <span
                       className="max-w-full truncate rounded-full bg-[rgba(63,127,98,0.10)] px-2 py-1 text-[11px] text-[var(--admin-text)]"
                       key={`${row.id}-${t}`}
@@ -2249,6 +2252,22 @@ function InspirationGalleryManagePage() {
             {lightbox.title ? (
               <p className="max-w-2xl text-center text-sm font-medium text-white/90 drop-shadow-md">{lightbox.title}</p>
             ) : null}
+            {((lightbox.tags ?? []).length ? lightbox.tags : [lightbox.tag, lightbox.subCategory, lightbox.category, "General"]).filter(Boolean).length > 0 ? (
+              <div className="flex max-w-3xl flex-wrap justify-center gap-2">
+                {([...(lightbox.tags ?? []), lightbox.tag, lightbox.subCategory, lightbox.category, "General"])
+                  .filter(Boolean)
+                  .slice(0, 6)
+                  .map((t) => (
+                    <span
+                      key={`${lightbox.index}-${t}`}
+                      className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white/90 backdrop-blur-sm"
+                    >
+                      {t}
+                    </span>
+                  ))}
+              </div>
+            ) : null}
+
           </div>
         </div>
       ) : null}

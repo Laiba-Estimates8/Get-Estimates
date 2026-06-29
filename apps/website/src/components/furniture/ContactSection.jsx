@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { submitContactLead } from "../../lib/leadFormsApi";
 
 const CONTACT_METHODS = [
   {
@@ -13,9 +14,9 @@ const CONTACT_METHODS = [
     id: "email", 
     icon: "✉️",
     title: "Email us",
-    value: "hello@getestimates.com",
+    value: "hello@getestimates.pk",
     description: "We'll respond within 24 hours",
-    action: "mailto:hello@getestimates.com"
+    action: "mailto:hello@getestimates.pk"
   },
   {
     id: "chat",
@@ -35,7 +36,66 @@ const CONTACT_METHODS = [
   }
 ];
 
+const PROJECT_TYPE_LABELS = {
+  "living-room": "Living Room",
+  bedroom: "Bedroom",
+  "dining-room": "Dining Room",
+  office: "Home Office",
+  "full-home": "Full Home Design",
+  consultation: "Design Consultation",
+};
+
+const BUDGET_LABELS = {
+  "under-5k": "Under PKR 500,000",
+  "5k-15k": "PKR 500,000 - PKR 1,500,000",
+  "15k-30k": "PKR 1,500,000 - PKR 3,000,000",
+  "30k-50k": "PKR 3,000,000 - PKR 5,000,000",
+  "50k-plus": "PKR 5,000,000+",
+};
+
+const TIMELINE_LABELS = {
+  asap: "ASAP",
+  "1-month": "Within 1 month",
+  "3-months": "Within 3 months",
+  "6-months": "Within 6 months",
+  flexible: "Flexible",
+};
+
+async function sendContactEmail({ contactEmail, formData, projectTypeLabel, budgetLabel, timelineLabel }) {
+  const response = await fetch(`https://formsubmit.co/ajax/${encodeURIComponent(contactEmail)}`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    },
+    body: JSON.stringify({
+      _subject: `New contact request from ${formData.name}`,
+      _template: "table",
+      _captcha: "false",
+      fullName: formData.name,
+      email: formData.email,
+      phone: formData.phone || "Not provided",
+      projectType: projectTypeLabel,
+      budgetRange: budgetLabel,
+      timeline: timelineLabel,
+      message: formData.message || "No additional details provided.",
+    }),
+  });
+
+  if (!response.ok) {
+    throw new Error(`Email service returned ${response.status}.`);
+  }
+
+  const payload = await response.json();
+  if (payload.success !== true && payload.success !== "true") {
+    throw new Error(payload.message || "Email service could not send your message.");
+  }
+
+  return payload;
+}
+
 export function ContactSection() {
+  const contactEmail = "laiba.getestimates.pk@gmail.com";
   const [formData, setFormData] = useState({
     name: "",
     email: "",
@@ -48,6 +108,7 @@ export function ContactSection() {
 
   const [hasAgreed, setHasAgreed] = useState(false);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [submitMessage, setSubmitMessage] = useState({ type: "", text: "" });
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -60,20 +121,57 @@ export function ContactSection() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     setIsSubmitting(true);
-    
-    // Simulate form submission
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    
-    // Reset form
-    setFormData({
-      name: "", email: "", phone: "", projectType: "",
-      budget: "", timeline: "", message: ""
-    });
-    setHasAgreed(false);
-    setIsSubmitting(false);
-    
-    // Show success message (you can implement toast notification)
-    alert("Thank you! We'll get back to you within 24 hours.");
+    setSubmitMessage({ type: "", text: "" });
+
+    const projectTypeLabel = PROJECT_TYPE_LABELS[formData.projectType] || "Not selected";
+    const budgetLabel = BUDGET_LABELS[formData.budget] || "Not selected";
+    const timelineLabel = TIMELINE_LABELS[formData.timeline] || "Not selected";
+
+    try {
+      await sendContactEmail({
+        contactEmail,
+        formData,
+        projectTypeLabel,
+        budgetLabel,
+        timelineLabel,
+      });
+
+      try {
+        await submitContactLead({
+          ...formData,
+          projectTypeLabel,
+          budgetLabel,
+          timelineLabel,
+        });
+      } catch {
+        // Keep email delivery as the primary success path.
+      }
+
+      setFormData({
+        name: "",
+        email: "",
+        phone: "",
+        projectType: "",
+        budget: "",
+        timeline: "",
+        message: "",
+      });
+      setHasAgreed(false);
+      setSubmitMessage({
+        type: "success",
+        text: "Your message was sent successfully to laiba.getestimates.pk@gmail.com.",
+      });
+    } catch (error) {
+      setSubmitMessage({
+        type: "error",
+        text:
+          error instanceof Error
+            ? error.message
+            : "We could not send your message right now. Please try again.",
+      });
+    } finally {
+      setIsSubmitting(false);
+    }
   };
 
   return (
@@ -229,11 +327,11 @@ export function ContactSection() {
                     className="form-field__select"
                   >
                     <option value="">Select budget</option>
-                    <option value="under-5k">Under $5,000</option>
-                    <option value="5k-15k">$5,000 - $15,000</option>
-                    <option value="15k-30k">$15,000 - $30,000</option>
-                    <option value="30k-50k">$30,000 - $50,000</option>
-                    <option value="50k-plus">$50,000+</option>
+                    <option value="under-5k">Under PKR 500,000</option>
+                    <option value="5k-15k">PKR 500,000 - PKR 1,500,000</option>
+                    <option value="15k-30k">PKR 1,500,000 - PKR 3,000,000</option>
+                    <option value="30k-50k">PKR 3,000,000 - PKR 5,000,000</option>
+                    <option value="50k-plus">PKR 5,000,000+</option>
                   </select>
                 </div>
 
@@ -324,6 +422,11 @@ export function ContactSection() {
                 <p className="contact-form__privacy">
                   We only use your details to respond to your request.
                 </p>
+                {submitMessage.text ? (
+                  <p className={`contact-form__status contact-form__status--${submitMessage.type}`}>
+                    {submitMessage.text}
+                  </p>
+                ) : null}
               </div>
             </form>
           </div>
