@@ -84,7 +84,7 @@ class PhoneVerificationDialogController extends ChangeNotifier {
         barrierLabel: 'Phone verification status',
         barrierDismissible: false,
         barrierColor: Colors.transparent,
-        pageBuilder: (_, __, ___) =>
+        pageBuilder: (_, _, _) =>
             _PhoneVerificationStatusDialog(controller: this),
       ).whenComplete(() {
         _dialogMounted = false;

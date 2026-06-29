@@ -37,6 +37,7 @@ class _LoginSignupPageFourPhoneNumberState
   bool _isLoading = false;
   String _flowKind = '';
   bool _routeArgsRead = false;
+  bool _restoredPendingPhoneAuth = false;
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
@@ -54,7 +55,18 @@ class _LoginSignupPageFourPhoneNumberState
     if (_routeArgsRead) return;
     _routeArgsRead = true;
     final args = ModalRoute.of(context)?.settings.arguments;
-    _flowKind = args is Map ? (args['flow'] as String?) ?? '' : '';
+    if (args is Map) {
+      _flowKind = (args['flow'] as String?) ?? '';
+      _restoredPendingPhoneAuth = args['restoredPhoneAuth'] == true;
+      final phoneNumber = args['phoneNumber'] as String?;
+      if (_restoredPendingPhoneAuth && phoneNumber != null) {
+        _prefillPhoneNumber(phoneNumber);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          unawaited(_restorePendingPhoneAuthIfReady());
+        });
+      }
+    }
   }
 
   @override
@@ -68,6 +80,17 @@ class _LoginSignupPageFourPhoneNumberState
   String get _rawDigits => _phoneController.text.replaceAll(RegExp(r'\D'), '');
 
   bool get _canSend => _rawDigits.length == 10 && _agreed && !_isLoading;
+
+  void _prefillPhoneNumber(String phoneNumber) {
+    final digits = phoneNumber.replaceAll(RegExp(r'\D'), '');
+    final localDigits = digits.startsWith('92') && digits.length >= 12
+        ? digits.substring(2)
+        : digits;
+    _phoneController.text = localDigits.length > 10
+        ? localDigits.substring(localDigits.length - 10)
+        : localDigits;
+    _agreed = true;
+  }
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
@@ -86,6 +109,12 @@ class _LoginSignupPageFourPhoneNumberState
 
     setState(() => _isLoading = true);
     FocusScope.of(context).unfocus();
+    await LocalStorageService.instance.savePendingPhoneAuth(
+      phoneNumber: phoneNumber,
+      flow: _flowKind,
+      fullName: SignUpFlow.instance.fullName ?? '',
+    );
+    if (!mounted) return;
     await _verificationDialog.showVerifying(context);
 
     try {
@@ -116,6 +145,7 @@ class _LoginSignupPageFourPhoneNumberState
               linkCurrentUser: _flowKind == 'social-signup',
               fallbackToSignInIfCurrentUserMissing: true,
             );
+            await LocalStorageService.instance.clearPendingPhoneAuth();
             if (!mounted) return;
             setState(() => _isLoading = false);
             await _showVerificationSuccess(
@@ -155,6 +185,7 @@ class _LoginSignupPageFourPhoneNumberState
             );
           }
           if (!mounted) return;
+          await LocalStorageService.instance.clearPendingPhoneAuth();
           logPhoneAuthException(
             'verifyPhoneNumber(verificationFailed)',
             e,
@@ -164,6 +195,8 @@ class _LoginSignupPageFourPhoneNumberState
           await _showVerificationFailure();
         },
         codeSent: (String verificationId, int? resendToken) async {
+          await LocalStorageService.instance
+              .updatePendingPhoneAuthVerificationId(verificationId);
           logPhoneAuthCallback(
             'verifyPhoneNumber(codeSent)',
             elapsedMs: stopwatch.elapsedMilliseconds,
@@ -201,6 +234,7 @@ class _LoginSignupPageFourPhoneNumberState
       );
     } catch (e, stackTrace) {
       if (!mounted) return;
+      await LocalStorageService.instance.clearPendingPhoneAuth();
       setState(() => _isLoading = false);
       if (e is FirebaseAuthException) {
         logPhoneAuthException(
@@ -226,6 +260,38 @@ class _LoginSignupPageFourPhoneNumberState
       if (!mounted) return;
       unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
       Navigator.of(context).pushReplacementNamed(AppRouter.homeOwnerInterface);
+    }
+  }
+
+  Future<void> _restorePendingPhoneAuthIfReady() async {
+    setState(() => _isLoading = true);
+    await _verificationDialog.showVerifying(context);
+    for (final delay in const [
+      Duration(milliseconds: 400),
+      Duration(milliseconds: 1200),
+      Duration(milliseconds: 2400),
+    ]) {
+      await Future<void>.delayed(delay);
+      if (!mounted) return;
+      final pending = LocalStorageService.instance.getPendingPhoneAuth();
+      if (pending?.hasVerificationId ?? false) {
+        setState(() => _isLoading = false);
+        await _showVerificationSuccess(
+          message:
+              'Your app has been verified. Continue with the OTP we sent to your phone.',
+        );
+        if (!mounted) return;
+        Navigator.of(context).pushReplacementNamed(
+          AppRouter.loginSignupFiveOtpVerification,
+          arguments: pending!.toRouteArguments(),
+        );
+        return;
+      }
+    }
+    if (!mounted) return;
+    setState(() => _isLoading = false);
+    if (_verificationDialog.state == PhoneVerificationUiState.verifying) {
+      await _showVerificationFailure();
     }
   }
 

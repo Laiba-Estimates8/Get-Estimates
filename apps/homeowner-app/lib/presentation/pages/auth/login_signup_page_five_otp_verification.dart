@@ -73,6 +73,15 @@ class _LoginSignupPageFiveOtpVerificationState
       if (fn is String) {
         _routeFullName = fn.trim();
       }
+    } else {
+      final pending = LocalStorageService.instance.getPendingPhoneAuth();
+      if (pending?.hasVerificationId ?? false) {
+        _verificationId = pending!.verificationId;
+        _phoneNumber = pending.phoneNumber;
+        _isResetFlow = pending.flow == 'reset-password';
+        _isSocialSignupFlow = pending.flow == 'social-signup';
+        _routeFullName = pending.fullName.trim();
+      }
     }
     _startResendTimer();
     _otpController.addListener(_onOtpTextChanged);
@@ -184,6 +193,7 @@ class _LoginSignupPageFiveOtpVerificationState
         smsCode: otp,
       );
       await _applyPhoneCredential(credential);
+      await LocalStorageService.instance.clearPendingPhoneAuth();
 
       if (!mounted) return;
       setState(() => _isLoading = false);
@@ -226,6 +236,14 @@ class _LoginSignupPageFiveOtpVerificationState
       _errorMessage = '';
       _isLoading = true;
     });
+    await LocalStorageService.instance.savePendingPhoneAuth(
+      phoneNumber: phone,
+      flow: _isResetFlow
+          ? 'reset-password'
+          : (_isSocialSignupFlow ? 'social-signup' : ''),
+      fullName: _resolvedSignupFullName(),
+    );
+    if (!mounted) return;
     await _verificationDialog.showVerifying(context);
 
     try {
@@ -250,11 +268,13 @@ class _LoginSignupPageFiveOtpVerificationState
           if (!mounted) return;
           try {
             await _applyPhoneCredential(credential);
+            await LocalStorageService.instance.clearPendingPhoneAuth();
             if (!mounted) return;
             setState(() => _isLoading = false);
             await _showVerificationSuccess(
               message: 'Your app has been verified successfully.',
             );
+            if (!mounted) return;
             if (_isResetFlow) {
               Navigator.of(
                 context,
@@ -297,6 +317,7 @@ class _LoginSignupPageFiveOtpVerificationState
             );
           }
           if (!mounted) return;
+          await LocalStorageService.instance.clearPendingPhoneAuth();
           logPhoneAuthException(
             'resend.verifyPhoneNumber(verificationFailed)',
             e,
@@ -306,6 +327,8 @@ class _LoginSignupPageFiveOtpVerificationState
           await _showVerificationFailure();
         },
         codeSent: (String verificationId, int? resendToken) async {
+          await LocalStorageService.instance
+              .updatePendingPhoneAuthVerificationId(verificationId);
           logPhoneAuthCallback(
             'resend.verifyPhoneNumber(codeSent)',
             elapsedMs: stopwatch.elapsedMilliseconds,
@@ -337,6 +360,7 @@ class _LoginSignupPageFiveOtpVerificationState
       );
     } catch (e, st) {
       if (!mounted) return;
+      await LocalStorageService.instance.clearPendingPhoneAuth();
       appDebugLog('[PhoneAuth] resend verifyPhoneNumber outer catch: $e');
       appDebugStack(stackTrace: st);
       setState(() => _isLoading = false);

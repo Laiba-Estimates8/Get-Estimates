@@ -5,16 +5,11 @@ import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/firebase_options.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
 
-const bool _kEnableDebugAppCheck = bool.fromEnvironment(
-  'ENABLE_DEBUG_APP_CHECK',
-  defaultValue: false,
-);
 const bool _kPhoneAuthDebugBypass = bool.fromEnvironment(
   'PHONE_AUTH_DEBUG_BYPASS',
   defaultValue: false,
