@@ -27,134 +27,179 @@ This document tracks the current release-readiness state of the Flutter homeowne
 
 ### 1. App functionality readiness
 
-- [x] Login / signup flows are implemented.
-- [x] Core app screens and release codepaths are present.
-- [x] Permission timing behavior was fixed so prompts are requested at point of use.
-- [ ] Production functionality readiness is fully signed off.
-
-Reason if not done:
-- Real-device final QA is still pending, so working code exists but end-to-end release sign-off on both platforms is not complete yet.
+- Status: ⚠️ Partially Done
+- What is done:
+  - Login / signup flows are implemented.
+  - Core app screens and release codepaths are present.
+  - Permission timing behavior was fixed so prompts are requested at point of use.
+- What remains:
+  - Final end-to-end release confirmation on real Android and iPhone devices.
+- Reason, if not fully done:
+  - Manual real-device QA is still pending, so app behavior has not been fully validated in final release conditions.
 
 ### 2. Testing before release
 
-- [ ] Real-device release testing is complete.
-
-Reason if not done:
-- The manual QA matrix is still pending for Android low/mid/newer devices, older/newer iPhones, slow network, restart, uploads, deep flows, and notification behavior.
+- Status: 🧪 Needs QA
+- What is done:
+  - Release QA areas have been documented in the manual device matrix.
+- What remains:
+  - Real-device testing across Android and iPhone coverage.
+  - Slow network, restart, upload, notification, and deep-flow validation.
+- Reason, if not fully done:
+  - The manual QA matrix is still pending for required real-device and network-condition scenarios.
 
 ### 3. Security checklist
 
-- [x] Hardcoded secret scrub and monitoring config cleanup were completed.
-- [x] Sensitive logging was reduced.
-- [x] HTTPS/backend production configuration work was addressed in release prep.
-- [ ] Final production security checklist is fully closed.
-
-Reason if not done:
-- Final legal/store release validation and a last release-environment verification pass are still needed before public launch.
+- Status: ⚠️ Partially Done
+- What is done:
+  - Hardcoded secret scrub and monitoring config cleanup were completed.
+  - Sensitive logging was reduced.
+  - HTTPS/backend production configuration work was addressed in release prep.
+- What remains:
+  - Final release-environment verification.
+  - Confirmation that no temporary release recovery workarounds remain before broad launch.
+- Reason, if not fully done:
+  - Security-related prep is substantially improved, but final production verification is still required.
 
 ### 4. Store accounts
 
-- [ ] Store account readiness is fully complete.
-
-Reason if not done:
-- Google Play Console use is expected, but Android signing is still pending on the release PC.
-- Apple Developer/App Store Connect submission is blocked by Apple account/provisioning setup on the release machine.
+- Status: ⚠️ Partially Done
+- What is done:
+  - Release planning assumes Google Play Console and Apple submission workflows.
+- What remains:
+  - Android release signing on the release PC.
+  - Apple account/provisioning setup on the release machine.
+- Reason, if not fully done:
+  - Store submission access is not blocked conceptually, but the actual release environments are not yet fully ready for both stores.
 
 ### 5. Build configuration
 
-- [x] Android release packaging succeeds.
-- [x] iOS native packaging issue around Recaptcha was fixed.
-- [x] Bundle/package ID remains `app.getestimates.hw`.
-- [x] Sign in with Apple entitlement is present.
-- [ ] Final platform build configuration is fully complete.
-
-Reason if not done:
-- Android signed release generation is still pending with the upload keystore.
-- iOS final archive/export is blocked until the Apple account, provisioning profile, and Sign in with Apple capability are fully configured in the release environment.
+- Status: ⚠️ Partially Done
+- What is done:
+  - Android release packaging succeeds.
+  - iOS native packaging issue around Recaptcha was fixed.
+  - Bundle/package ID remains `app.getestimates.hw`.
+  - Sign in with Apple entitlement is present.
+- What remains:
+  - Android signed release generation with the upload keystore.
+  - iOS final archive/export with valid Apple account and provisioning.
+- Reason, if not fully done:
+  - Packaging readiness is good, but final signed release output is still pending on both platform-specific release environments.
 
 ### 6. App store listing assets
 
-- [ ] Store listing assets are complete.
-
-Reason if not done:
-- App name confirmation, descriptions, screenshots, feature graphic, keywords, support URL, privacy policy URL, and release notes are still pending.
+- Status: ❌ Not Done / Blocked
+- What is done:
+  - Store listing requirements are documented.
+- What remains:
+  - Final app name confirmation.
+  - Descriptions, screenshots, feature graphic, keywords, support URL, Privacy Policy URL, and release notes.
+- Reason, if not fully done:
+  - Required listing content and visual assets are still pending.
 
 ### 7. Privacy and legal requirements
 
-- [ ] Privacy/legal requirements are complete.
-
-Reason if not done:
-- Public Privacy Policy URL is still pending.
-- Data deletion policy/process is still pending.
-- Google Play Data Safety and App Store Privacy labels are still pending.
-- Support URL and final legal metadata are still pending.
+- Status: ❌ Not Done / Blocked
+- What is done:
+  - Privacy/legal requirement categories have been identified and documented.
+- What remains:
+  - Public Privacy Policy URL.
+  - Data Deletion Policy URL/process.
+  - Support URL.
+  - Google Play Data Safety.
+  - App Store Privacy labels.
+- Reason, if not fully done:
+  - Required public legal URLs and store privacy disclosures are still missing.
 
 ### 8. Permissions justification
 
-- [x] Notification permission timing is delayed to relevant flows.
-- [x] Camera/location requests were moved to point of use for AR/features.
-- [x] First-login permission overreach was removed.
-- [ ] Final permission justification review is fully signed off.
-
-Reason if not done:
-- Manual verification on real Android and iPhone devices is still required to confirm release behavior matches policy expectations in all permission scenarios.
+- Status: 🧪 Needs QA
+- What is done:
+  - Notification permission timing is delayed to relevant flows.
+  - Camera/location requests were moved to point of use for AR/features.
+  - First-login permission overreach was removed.
+- What remains:
+  - Real-device verification of permission prompts, deny/allow paths, and duplicate-prompt behavior.
+- Reason, if not fully done:
+  - Permission logic was fixed in code, but release behavior still needs QA confirmation on real devices.
 
 ### 9. Payments and subscriptions
 
-- [ ] Payment release readiness is fully signed off.
-
-Reason if not done:
-- Payment proof upload flows exist and are monitored, but final real-device QA and release-business validation are still pending.
-- Store-policy classification and any final provider/review validation still need explicit submission-time confirmation.
+- Status: ⚠️ Partially Done
+- What is done:
+  - Payment proof upload flows exist.
+  - Monitoring coverage for payment-related failures has been added.
+- What remains:
+  - Real-device QA of payment-related flows.
+  - Final business/store-policy validation for release submission.
+- Reason, if not fully done:
+  - Payment-related codepaths exist, but final release validation is still pending.
 
 ### 10. Analytics and crash reporting
 
-- [x] Crash/monitoring coverage was significantly improved.
-- [x] Global Flutter errors, async/platform errors, Firebase/notification failures, and major custom error paths were instrumented.
-- [x] Backend-side monitoring redaction exists.
-- [ ] Monitoring rollout is fully complete.
-
-Reason if not done:
-- Backend/dashboard monitoring needed deployment and live verification during release prep.
-- A final production dashboard verification and cleanup of temporary recovery workarounds is still advisable before broad release.
+- Status: ⚠️ Partially Done
+- What is done:
+  - Crash/monitoring coverage was significantly improved.
+  - Global Flutter errors, async/platform errors, Firebase/notification failures, and major custom error paths were instrumented.
+  - Backend-side monitoring redaction exists.
+- What remains:
+  - Final production verification of monitoring behavior.
+  - Cleanup of temporary recovery workarounds, if still present at release time.
+- Reason, if not fully done:
+  - Monitoring is much stronger, but production verification and final cleanup are still needed.
 
 ### 11. Backend readiness
 
-- [x] Monitoring backend hardening and dashboard security work were implemented.
-- [x] Backend build/tests were passing in prior QA status.
-- [x] Error monitoring, auth hardening, and sanitization work were addressed.
-- [ ] Full backend release readiness is fully signed off.
-
-Reason if not done:
-- Final production backend validation should still be confirmed for the full homeowner release surface, not only the monitoring subsystem.
+- Status: ⚠️ Partially Done
+- What is done:
+  - Monitoring backend hardening and dashboard security work were implemented.
+  - Backend build/tests were passing in prior QA status.
+  - Error monitoring, auth hardening, and sanitization work were addressed.
+- What remains:
+  - Final production backend validation for the complete homeowner release surface.
+- Reason, if not fully done:
+  - Monitoring/backend release work is advanced, but final end-to-end production validation is still required.
 
 ### 12. CI/CD and release process
 
-- [x] Release documentation templates were created.
-- [x] Rollback plan and signing checklists were drafted.
-- [ ] Full release-process readiness is complete.
-
-Reason if not done:
-- Final staged rollout execution, release notes completion, store upload steps, and owner sign-off are still pending.
+- Status: ⚠️ Partially Done
+- What is done:
+  - Release documentation templates were created.
+  - Rollback plan and signing checklists were drafted.
+- What remains:
+  - Final staged rollout execution.
+  - Release notes completion.
+  - Store upload execution and owner sign-off.
+- Reason, if not fully done:
+  - Process documentation exists, but the operational release steps have not been completed.
 
 ### 13. Final pre-deployment checklist
 
-- [ ] Final pre-deployment checklist is complete.
-
-Reason if not done:
-- Signed Android release artifact is still pending.
-- Final iOS export is still blocked.
-- Real-device QA is still pending.
-- Store/legal assets are still pending.
+- Status: ❌ Not Done / Blocked
+- What is done:
+  - Pre-deployment requirements are documented.
+- What remains:
+  - Signed Android release artifact.
+  - Final iOS export.
+  - Manual real-device QA.
+  - Store and legal asset completion.
+- Reason, if not fully done:
+  - Multiple submission blockers remain open, so the final checklist cannot be closed.
 
 ### 14. Most common rejection reasons avoided
 
-- [x] Permission timing issues identified in audit were fixed.
-- [x] Prior packaging/analyzer/security blockers were addressed.
-- [ ] Rejection-risk closure is fully complete.
-
-Reason if not done:
-- Missing public legal URLs, incomplete store assets, pending manual QA, pending Android signing, and blocked iOS provisioning still leave avoidable review risk if submitted now.
+- Status: ⚠️ Partially Done
+- What is done:
+  - Permission timing issues identified in audit were fixed.
+  - Prior packaging, analyzer, and security blockers were addressed.
+- What remains:
+  - Public legal URLs.
+  - Store assets and listing copy.
+  - Manual QA completion.
+  - Android signing.
+  - iOS provisioning/export readiness.
+- Reason, if not fully done:
+  - The app is in a stronger state, but several common review/rejection risks still remain if submitted now.
 
 ## Platform Readiness Summary
 
