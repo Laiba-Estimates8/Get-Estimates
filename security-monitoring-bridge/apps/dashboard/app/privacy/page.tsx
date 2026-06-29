@@ -90,7 +90,8 @@ export default function PrivacyPolicy() {
               </li>
               <li>
                 <strong>Access control:</strong> Only authorized Get Estimates developers can
-                access error data. Access is authenticated via Firebase Auth.
+                access error data. Access is protected by server-side dashboard session
+                authentication and backend API validation.
               </li>
               <li>
                 <strong>Retention:</strong> Error records are retained for 90 days and then

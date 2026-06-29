@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 
 /// Log prefix for [RouteToFrame] timing (onGenerateRoute start vs first frame).
 const String kRouteToFrameLogPrefix = '[RouteToFrame]';
@@ -10,7 +11,7 @@ void logOnGenerateRouteStart(Object? routeName) {
   if (kReleaseMode) return;
   final name = routeName?.toString() ?? '(null)';
   final t = DateTime.now().microsecondsSinceEpoch;
-  debugPrint('$kRouteToFrameLogPrefix onGenerateRoute_start name=$name t=$t');
+  appDebugLog('$kRouteToFrameLogPrefix onGenerateRoute_start name=$name t=$t');
 }
 
 /// Schedule a log after the next frame is presented (use from [State.initState]).
@@ -19,7 +20,7 @@ void logFirstFrameAfterPaint(Object typeLabel) {
   final label = typeLabel is Type ? typeLabel.toString() : typeLabel.toString();
   WidgetsBinding.instance.addPostFrameCallback((_) {
     final t = DateTime.now().microsecondsSinceEpoch;
-    debugPrint('$kRouteToFrameLogPrefix first_frame type=$label t=$t');
+    appDebugLog('$kRouteToFrameLogPrefix first_frame type=$label t=$t');
   });
 }
 

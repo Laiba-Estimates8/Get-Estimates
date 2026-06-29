@@ -4,6 +4,16 @@
  * Used when Firestore still has the legacy placeholder estimatedAmountByApp (85000).
  */
 
+import {
+  evaluateFormulaType,
+  findMatchingAluminumSectionRows,
+  findMatchingColorAddonRow,
+  findMatchingGlassRow,
+  glassCodeFromParts,
+  normalizeGlassColorId,
+  resolvePriceByType,
+} from "./materialPricingV2.js";
+
 const AL_FRAME_COLORS = [
   "White",
   "Black",
@@ -169,23 +179,6 @@ function isGlassTempered(glassTypeRaw) {
   return s.includes("tamper");
 }
 
-function normalizeGlassColorId(raw) {
-  const s = String(raw ?? "")
-    .trim()
-    .toLowerCase();
-  if (!s || s === "clear") return "clear";
-  const mercury = {
-    "mercury brown": "mercury_brown",
-    "mercury green": "mercury_green",
-    "mercury blue": "mercury_blue",
-    "mercury grey": "mercury_grey",
-  };
-  if (mercury[s]) return mercury[s];
-  if (s === "black") return "black";
-  if (["brown", "green", "blue", "grey"].includes(s)) return s;
-  return "clear";
-}
-
 function createDocHelpers(merged) {
   const baseInstallationFeePkr = Number(merged.baseInstallationFeePkr ?? 0) || 0;
   const meshZigzagHingedPkrSqft = Number(merged.meshZigzagHingedPkrSqft ?? 750) || 0;
@@ -196,6 +189,11 @@ function createDocHelpers(merged) {
     merged.aluminumColorAddons && typeof merged.aluminumColorAddons === "object"
       ? merged.aluminumColorAddons
       : {};
+  const aluminumSectionPricesV2 = Array.isArray(merged.aluminumSectionPricesV2) ? merged.aluminumSectionPricesV2 : [];
+  const aluminumColorAddonRowsV2 = Array.isArray(merged.aluminumColorAddonRowsV2)
+    ? merged.aluminumColorAddonRowsV2
+    : [];
+  const glassRateRowsV2 = Array.isArray(merged.glassRateRowsV2) ? merged.glassRateRowsV2 : [];
   const upvcPricing = merged.upvcPricing && typeof merged.upvcPricing === "object" ? merged.upvcPricing : {};
 
   const linesById = {};
@@ -251,6 +249,78 @@ function createDocHelpers(merged) {
     const id = gi === 1 ? "windows.upvc.double" : "windows.upvc.single";
     const r = rateFor(id);
     return r > 0 ? r : 0;
+  }
+
+function operationLabelFromEstimate(estimate) {
+  const kind = openingKind(estimate);
+  if (kind === "fixed") return "Fixed";
+  if (kind === "hinged") return "Hinged";
+  return "Sliding";
+}
+
+  function aluminumSectionTotalV2(estimate, brandKey, areaSqFtValue) {
+    if (!aluminumSectionPricesV2.length) return 0;
+    const glazing = glazingIndex(estimate) === 1 ? "Double Glaze" : "Single Glaze";
+    const gauge = String(estimate.gauge ?? "0.9mm").trim();
+    const operation = operationLabelFromEstimate(estimate);
+    const panelConfiguration = estimate.panelConfiguration ?? estimate.panel_configuration ?? null;
+    const width = parseFeet(estimate.width ?? estimate.widthText ?? "");
+    const height = parseFeet(estimate.height ?? estimate.heightText ?? "");
+    const matchedRows = findMatchingAluminumSectionRows(aluminumSectionPricesV2, {
+      brandId: brandKey,
+      glazing,
+      gauge,
+      operation,
+      panelConfiguration,
+    });
+
+    let total = 0;
+    for (const row of matchedRows) {
+      if (!row.active) continue;
+      if (row.requiresUserInput || String(row.formulaType ?? "").trim() === "MANUAL") continue;
+      const rft = evaluateFormulaType(row.formulaType, width, height, row.formulaRule);
+      const pricePerRft = Number(row.pricePerRft ?? row.sourcePricePerRft ?? 0) || 0;
+      total += rft * pricePerRft;
+    }
+
+    const perimeter = 2 * (width + height);
+    const frameColorRow = findMatchingColorAddonRow(
+      aluminumColorAddonRowsV2,
+      brandKey,
+      frameColorLabel(estimate, "Aluminum"),
+    );
+    if (frameColorRow) {
+      total += resolvePriceByType(
+        frameColorRow.priceType,
+        frameColorRow.priceValue ?? frameColorRow.sourcePriceValue ?? 0,
+        areaSqFtValue,
+        perimeter,
+      );
+    }
+
+    return total;
+  }
+
+  function glassTotalV2(estimate, materialType, areaSqFtValue) {
+    if (!glassRateRowsV2.length || String(materialType ?? "").toLowerCase() !== "aluminum") {
+      return 0;
+    }
+    const glazing = glazingIndex(estimate) === 1 ? "Double Glaze" : "Single Glaze";
+    const temperedStatus = isGlassTempered(estimate.glass_type) ? "Tempered" : "Non-Tempered";
+    const gauge = glazing === "Double Glaze"
+      ? "6mm + 6mm + 8mm spacer"
+      : (String(estimate.glass_thickness ?? "").trim() === "8mm" ? "8mm" : "6mm");
+    const glassColor = normalizeGlassColorId(estimateWithGlassColorForPricing(estimate).glass_color);
+    const code = glassCodeFromParts({ glazing, temperedStatus, gauge, glassColor });
+    const row = findMatchingGlassRow(glassRateRowsV2, {
+      glassCode: code,
+      glazing,
+      temperedStatus,
+      gauge,
+      glassColor,
+    });
+    const value = Number(row?.pricePerSft ?? row?.sourcePricePerSft ?? 0) || 0;
+    return value > 0 ? value * areaSqFtValue : 0;
   }
 
   function windowClearGlassPkrSqft(materialType, w) {
@@ -313,19 +383,21 @@ function createDocHelpers(merged) {
 
     let frame = 0;
     if (materialType === "Aluminum") {
-      frame += aluminumWindowFramePkrSqft(brandKey, gi, gauge);
-      frame += aluminumFinishAddonPkrSqft(frameColorLabel(estimate, materialType), gi);
+      frame = aluminumSectionTotalV2(estimate, brandKey, area);
+      if (frame <= 0) {
+        frame += aluminumWindowFramePkrSqft(brandKey, gi, gauge) * area;
+        frame += aluminumFinishAddonPkrSqft(frameColorLabel(estimate, materialType), gi) * area;
+      }
     } else {
       frame = upvcWindowFramePkrSqft(brandKey, gi, frameW, opening);
       if (frame <= 0) frame = upvcLegacyLineFramePkrSqft(gi);
+      frame *= area;
     }
 
-    const clear = windowClearGlassPkrSqft(materialType, wGlass);
-    const tint = windowGlassColorAddonPkrSqft(wGlass);
-    const meshAdd = mesh ? meshZigzagHingedPkrSqft : 0;
-    const ratePerSqFt = frame + clear + tint + meshAdd;
+    const clear = glassTotalV2(estimate, materialType, area) || (windowClearGlassPkrSqft(materialType, wGlass) + windowGlassColorAddonPkrSqft(wGlass)) * area;
+    const meshAdd = mesh ? meshZigzagHingedPkrSqft * area : 0;
     if (area <= 0) return baseInstallationFeePkr;
-    return baseInstallationFeePkr + ratePerSqFt * area;
+    return baseInstallationFeePkr + frame + clear + meshAdd;
   }
 
   return { totalPkrForBrand };

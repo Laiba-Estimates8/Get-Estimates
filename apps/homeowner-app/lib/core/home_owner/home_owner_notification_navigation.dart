@@ -1,5 +1,6 @@
 import 'package:app/app/app_navigator.dart';
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -57,13 +58,13 @@ Future<void> navigateFromHomeOwnerNotificationPayload(
     final ctx = AppNavigator.key.currentContext;
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (ctx == null || !ctx.mounted) {
-      debugPrint(
+      appDebugLog(
         '[navigateFromHomeOwnerNotificationPayload] no navigator context',
       );
       return;
     }
     if (uid == null) {
-      debugPrint(
+      appDebugLog(
         '[navigateFromHomeOwnerNotificationPayload] user not signed in',
       );
       return;

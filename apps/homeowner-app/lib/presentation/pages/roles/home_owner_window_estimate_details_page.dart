@@ -15,9 +15,10 @@ import 'package:app/presentation/widgets/home_owner_wizard_progress_stepper.dart
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/presentation/widgets/feet_text_input.dart';
 import 'package:app/presentation/widgets/home_owner_ar_window_measure_view.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter/foundation.dart';
+import 'package:permission_handler/permission_handler.dart';
 
 /// Window estimate glass type dropdown (matches pricing: tampered vs non-tampered).
 const _kWindowGlassTypes = ['Non Tampered', 'Tampered'];
@@ -908,6 +909,12 @@ class _HomeOwnerWindowEstimateDetailsPageState
 
   Future<void> _openArWindowMeasureAndFill() async {
     if (!kShowArWindowMeasureFeature) return;
+    // AR measure is the first place the app truly needs camera/location access.
+    final cameraStatus = await Permission.camera.request();
+    if (!mounted || !cameraStatus.isGranted) return;
+    final locationStatus = await Permission.locationWhenInUse.request();
+    if (!mounted || !locationStatus.isGranted) return;
+
     final result = await showHomeOwnerArWindowMeasureOverlay(context);
     if (!mounted || result == null) return;
     final w = result['widthM'];

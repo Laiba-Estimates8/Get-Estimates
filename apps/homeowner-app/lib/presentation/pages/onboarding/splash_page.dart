@@ -1,6 +1,7 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/services/firebase_initializer.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -107,13 +108,13 @@ class _SplashPageState extends State<SplashPage>
           : route == AppRouter.onboardingTwo
           ? 'onboarding'
           : 'login';
-      debugPrint(
+      appDebugLog(
         '[STARTUP_FLOW] SplashPage: hasSeenOnboarding=$seenOnboarding '
         'firebaseUser=${firebaseUser != null} -> $targetLabel',
       );
     } catch (e, st) {
-      debugPrint('[STARTUP_FLOW] SplashPage._resolveTargetRoute failed: $e');
-      debugPrintStack(stackTrace: st);
+      appDebugLog('[STARTUP_FLOW] SplashPage._resolveTargetRoute failed: $e');
+      appDebugStack(stackTrace: st);
     }
     return route;
   }

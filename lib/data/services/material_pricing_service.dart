@@ -15,20 +15,37 @@ class MaterialPricingLine {
 /// Central PKR/sq ft rates from `app_config/material_pricing` (admin panel).
 class MaterialPricingDoc {
   MaterialPricingDoc({
+    required this.pricingStructureVersion,
     required this.baseInstallationFeePkr,
     required this.linesById,
     required this.aluminumPanelHandleProfiles,
     required this.glassPricing,
+    List<Map<String, dynamic>>? aluminumSectionPricesV2,
+    List<Map<String, dynamic>>? aluminumColorAddonRowsV2,
+    List<Map<String, dynamic>>? glassRateRowsV2,
     Map<String, dynamic>? aluminumRates,
     Map<String, dynamic>? aluminumColorAddons,
     Map<String, dynamic>? upvcPricing,
     this.meshZigzagHingedPkrSqft = 0,
-  })  : aluminumRates = aluminumRates ?? _defaultAluminumRates(),
+  })  : aluminumSectionPricesV2 = aluminumSectionPricesV2 ?? _defaultAluminumSectionPricesV2(),
+        aluminumColorAddonRowsV2 = aluminumColorAddonRowsV2 ?? _defaultAluminumColorAddonRowsV2(),
+        glassRateRowsV2 = glassRateRowsV2 ?? _defaultGlassRateRowsV2(),
+        aluminumRates = aluminumRates ?? _defaultAluminumRates(),
         aluminumColorAddons = aluminumColorAddons ?? _defaultAluminumColorAddons(),
         upvcPricing = upvcPricing ?? _defaultUpvcPricing();
 
+  final int pricingStructureVersion;
   final double baseInstallationFeePkr;
   final Map<String, MaterialPricingLine> linesById;
+
+  /// V2 aluminum section pricing rows from the workbook.
+  final List<Map<String, dynamic>> aluminumSectionPricesV2;
+
+  /// V2 aluminum color add-on rows from the workbook.
+  final List<Map<String, dynamic>> aluminumColorAddonRowsV2;
+
+  /// V2 glass rows keyed by `glassCode`.
+  final List<Map<String, dynamic>> glassRateRowsV2;
 
   /// Aluminum panels: handle profile → local|imported → PKR/sq ft.
   final Map<String, Map<String, double>> aluminumPanelHandleProfiles;
@@ -197,6 +214,313 @@ class MaterialPricingDoc {
     };
   }
 
+  static int _intOr(dynamic raw, [int fallback = 0]) {
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    return int.tryParse('$raw') ?? fallback;
+  }
+
+  static String _stringOr(dynamic raw, [String fallback = '']) {
+    final s = '$raw'.trim();
+    return s.isEmpty ? fallback : s;
+  }
+
+  static List<Map<String, dynamic>> _listOfMaps(dynamic raw) {
+    if (raw is! List) return const [];
+    return [
+      for (final item in raw)
+        if (item is Map) Map<String, dynamic>.from(item),
+    ];
+  }
+
+  static String _normalizeGlassColorId(dynamic raw) {
+    final s = _stringOr(raw).toLowerCase();
+    if (s.isEmpty || s == 'clear') return 'clear';
+    const mercury = {
+      'mercury brown': 'mercury_brown',
+      'mercury green': 'mercury_green',
+      'mercury blue': 'mercury_blue',
+      'mercury grey': 'mercury_grey',
+    };
+    if (mercury.containsKey(s)) return mercury[s]!;
+    if (s == 'black') return 'black';
+    if (s == 'brown' || s == 'green' || s == 'blue' || s == 'grey') return s;
+    return 'clear';
+  }
+
+  static String _glassCodeFromParts({
+    required String glazing,
+    required String temperedStatus,
+    required String gauge,
+    required String glassColor,
+  }) {
+    final g = glazing.toLowerCase().contains('double') ? 'DG' : 'SG';
+    final t = temperedStatus.toLowerCase().startsWith('temp') ? 'T' : 'NT';
+    final color = _normalizeGlassColorId(glassColor).toUpperCase();
+    if (g == 'DG') return '$g-$t-668-$color';
+    final compactGauge = gauge == '8mm' ? '8' : '6';
+    return '$g-$t-$compactGauge-$color';
+  }
+
+  static List<Map<String, dynamic>> _defaultAluminumSectionPricesV2() {
+    const brands = [
+      {'id': 'chawla', 'label': 'Chawla'},
+      {'id': 'prime', 'label': 'Prime'},
+      {'id': 'pak_alco', 'label': 'PAK - Alco'},
+      {'id': 'alcon', 'label': 'Alcon'},
+      {'id': 'metallife', 'label': 'Metallife'},
+      {'id': 'metallex', 'label': 'Metallex'},
+      {'id': 'premium', 'label': 'Premium'},
+      {'id': 'pak_altech', 'label': 'PAK - Altech'},
+    ];
+    const singleGauges = ['0.9mm', '1.2mm', '1.6mm', '2.0mm'];
+    const doubleGauges = ['1.6mm', '2.0mm'];
+    const singleGroups = <String, List<List<Object?>>>{
+      'Sliding': [
+        ['DC26', 'Outer/track section', '2*Width', 'WIDTH_2', 726, false],
+        ['DC30', 'Main sliding frame/sash', '4*Height+2*Width', 'HEIGHT_4_WIDTH_2', 616, false],
+        ['M23', 'Interlock/vertical member', '4*Height', 'HEIGHT_4', 354, false],
+        ['M28', 'Shutter/member', '4*Height', 'HEIGHT_4', 431, false],
+        ['M24', 'Horizontal member', '4*Width', 'WIDTH_4', 420, false],
+        ['D29', 'Beading/support', '4*Height+2*Width', 'HEIGHT_4_WIDTH_2', 274, false],
+        ['M24A', 'Extra material', 'Manual', 'MANUAL', 0, true],
+      ],
+      'Fixed': [
+        ['D42', 'Fixed frame', '2*(Width+Height)', 'PERIMETER', 218, false],
+        ['D41', 'Fixed bead/member', '2*(Width+Height)', 'PERIMETER', 125, false],
+        ['D40', 'Optional/extra section', 'Manual', 'MANUAL', 0, true],
+        ['D41 Extra', 'Extra material', 'Manual', 'MANUAL', 0, true],
+      ],
+      'Hinged': [
+        ['D45A', 'Hinged main sash/frame', '4*Height+4*Width', 'HEIGHT_4_WIDTH_4', 167, false],
+        ['D50', 'Hinged bead/member', '4*Height+2*Width', 'HEIGHT_4_WIDTH_2', 200, false],
+        ['D46', 'Hinge/opening member', '2*Width', 'WIDTH_2', 328, false],
+        ['D52', 'Optional/extra section', 'Manual', 'MANUAL', 134, true],
+        ['D40', 'Optional/extra section', 'Manual', 'MANUAL', 156, true],
+        ['D41', 'Optional/extra section', 'Manual', 'MANUAL', 67, true],
+        ['D45A EXT', 'Extra material', 'Manual', 'MANUAL', 167, true],
+      ],
+    };
+    const doubleGroups = <String, List<List<Object?>>>{
+      'Sliding': [
+        ['DG26/GSL1', 'Double glaze outer/track', '2*(Width+Height)', 'PERIMETER', 804, false],
+        ['DG23/GSL2', 'Double glaze sash/member', '4*Height+2*Width', 'HEIGHT_4_WIDTH_2', 449, false],
+        ['DG28/GSL4', 'Double glaze vertical/member', '2*Height', 'HEIGHT_2', 390, false],
+        ['DG29/GSL5', 'Double glaze bead/support', '2*Height+Width', 'HEIGHT_2_WIDTH_1', 253, false],
+      ],
+      'Fixed': [
+        ['DG26/GSL1', 'Double glaze outer/track', '2*(Width+Height)', 'PERIMETER', 804, false],
+        ['DG23/GSL2', 'Double glaze sash/member', '4*Height+2*Width', 'HEIGHT_4_WIDTH_2', 449, false],
+        ['DG28/GSL4', 'Double glaze vertical/member', '2*Height', 'HEIGHT_2', 390, false],
+        ['DG29/GSL5', 'Double glaze bead/support', '2*Height+Width', 'HEIGHT_2_WIDTH_1', 253, false],
+      ],
+      'Hinged': [
+        ['DG26/GSL1', 'Double glaze outer/track', '2*(Width+Height)', 'PERIMETER', 804, false],
+        ['DG23/GSL2', 'Double glaze sash/member', '4*Height+2*Width', 'HEIGHT_4_WIDTH_2', 449, false],
+        ['DG28/GSL4', 'Double glaze vertical/member', '2*Height', 'HEIGHT_2', 390, false],
+        ['DG29/GSL5', 'Double glaze bead/support', '2*Height+Width', 'HEIGHT_2_WIDTH_1', 253, false],
+      ],
+    };
+
+    final rows = <Map<String, dynamic>>[];
+    for (final brand in brands) {
+      for (final gauge in singleGauges) {
+        for (final entry in singleGroups.entries) {
+          for (final item in entry.value) {
+            rows.add({
+              'brandId': brand['id'],
+              'brand': brand['label'],
+              'glazing': 'Single Glaze',
+              'gauge': gauge,
+              'operation': entry.key,
+              'sectionName': item[0],
+              'sectionRole': item[1],
+              'formulaRule': item[2],
+              'formulaType': item[3],
+              'sourcePricePerRft': item[4],
+              'pricePerRft': item[4],
+              'active': true,
+              'requiresUserInput': item[5],
+              'panelConfiguration': null,
+              'notes': '',
+            });
+          }
+        }
+      }
+      for (final gauge in doubleGauges) {
+        for (final entry in doubleGroups.entries) {
+          for (final item in entry.value) {
+            rows.add({
+              'brandId': brand['id'],
+              'brand': brand['label'],
+              'glazing': 'Double Glaze',
+              'gauge': gauge,
+              'operation': entry.key,
+              'sectionName': item[0],
+              'sectionRole': item[1],
+              'formulaRule': item[2],
+              'formulaType': item[3],
+              'sourcePricePerRft': item[4],
+              'pricePerRft': item[4],
+              'active': true,
+              'requiresUserInput': item[5],
+              'panelConfiguration': null,
+              'notes': '',
+            });
+          }
+        }
+      }
+    }
+    return rows;
+  }
+
+  static List<Map<String, dynamic>> _defaultAluminumColorAddonRowsV2() {
+    const colors = [
+      ['white', 'White', 'Standard Color'],
+      ['black', 'Black', 'Standard Color'],
+      ['silver', 'Silver', 'Standard Color'],
+      ['champaign', 'Champaign', 'Standard Color'],
+      ['wooden', 'wooden', 'Premium Addon'],
+      ['texture', 'texture', 'Premium Addon'],
+      ['black_anodizing', 'black anodizing', 'Premium Addon'],
+    ];
+    const brandIds = [
+      {'id': 'chawla', 'label': 'Chawla'},
+      {'id': 'prime', 'label': 'Prime'},
+      {'id': 'pak_alco', 'label': 'PAK - Alco'},
+      {'id': 'alcon', 'label': 'Alcon'},
+      {'id': 'metallife', 'label': 'Metallife'},
+      {'id': 'metallex', 'label': 'Metallex'},
+      {'id': 'premium', 'label': 'Premium'},
+      {'id': 'pak_altech', 'label': 'PAK - Altech'},
+    ];
+    final rows = <Map<String, dynamic>>[];
+    for (final brand in brandIds) {
+      for (final color in colors) {
+        rows.add({
+          'brandId': brand['id'],
+          'brand': brand['label'],
+          'addonId': color[0],
+          'frameColorAddOn': color[1],
+          'addonType': color[2],
+          'priceType': 'PER_SFT',
+          'sourcePriceValue': 0,
+          'priceValue': 0,
+          'active': true,
+          'notes': '',
+        });
+      }
+    }
+    return rows;
+  }
+
+  static List<Map<String, dynamic>> _defaultGlassRateRowsV2() {
+    final rows = <Map<String, dynamic>>[];
+    const colors6 = [
+      ['clear', 'Clear'],
+      ['brown', 'Brown'],
+      ['green', 'Green'],
+      ['blue', 'Blue'],
+      ['grey', 'Grey'],
+      ['mercury_brown', 'Mercury Brown'],
+      ['mercury_green', 'Mercury Green'],
+      ['mercury_blue', 'Mercury Blue'],
+      ['mercury_grey', 'Mercury Grey'],
+    ];
+    const colors8 = [
+      ['clear', 'Clear'],
+      ['brown', 'Brown'],
+      ['green', 'Green'],
+      ['blue', 'Blue'],
+      ['grey', 'Grey'],
+    ];
+    void pushRows({
+      required String glazing,
+      required String temperedStatus,
+      required String gauge,
+      required String colorGroup,
+      required List<List<String>> colors,
+      required double sourcePricePerSft,
+    }) {
+      for (final color in colors) {
+        final colorId = color[0];
+        final label = color[1];
+        rows.add({
+          'glassCode': _glassCodeFromParts(
+            glazing: glazing,
+            temperedStatus: temperedStatus,
+            gauge: gauge,
+            glassColor: colorId,
+          ),
+          'glazing': glazing,
+          'temperedStatus': temperedStatus,
+          'gauge': gauge,
+          'glassColor': label,
+          'colorGroup': colorGroup,
+          'sourcePricePerSft': sourcePricePerSft,
+          'pricePerSft': sourcePricePerSft,
+          'active': true,
+          'notes': '',
+        });
+      }
+    }
+
+    pushRows(
+      glazing: 'Single Glaze',
+      temperedStatus: 'Non-Tempered',
+      gauge: '6mm',
+      colorGroup: '6mm Color Addon',
+      colors: colors6,
+      sourcePricePerSft: 380,
+    );
+    pushRows(
+      glazing: 'Single Glaze',
+      temperedStatus: 'Non-Tempered',
+      gauge: '8mm',
+      colorGroup: '8mm Color Addon',
+      colors: colors8,
+      sourcePricePerSft: 0,
+    );
+    pushRows(
+      glazing: 'Single Glaze',
+      temperedStatus: 'Tempered',
+      gauge: '6mm',
+      colorGroup: '6mm Color Addon',
+      colors: colors6,
+      sourcePricePerSft: 380,
+    );
+    pushRows(
+      glazing: 'Single Glaze',
+      temperedStatus: 'Tempered',
+      gauge: '8mm',
+      colorGroup: '8mm Color Addon',
+      colors: colors8,
+      sourcePricePerSft: 0,
+    );
+    pushRows(
+      glazing: 'Double Glaze',
+      temperedStatus: 'Non-Tempered',
+      gauge: '6mm + 6mm + 8mm spacer',
+      colorGroup: 'Double Glaze',
+      colors: const [
+        ['clear', 'Clear'],
+      ],
+      sourcePricePerSft: 0,
+    );
+    pushRows(
+      glazing: 'Double Glaze',
+      temperedStatus: 'Tempered',
+      gauge: '6mm + 6mm + 8mm spacer',
+      colorGroup: 'Double Glaze',
+      colors: const [
+        ['clear', 'Clear'],
+      ],
+      sourcePricePerSft: 0,
+    );
+
+    return rows;
+  }
+
   static Map<String, dynamic> _upvcProfileRow(
     List<List<double>> rows,
   ) {
@@ -323,10 +647,14 @@ class MaterialPricingDoc {
     final lines = _defaultLines();
     final gp = _deepCopyDyn(_defaultGlassPricing()) as Map<String, dynamic>;
     return MaterialPricingDoc(
+      pricingStructureVersion: 2,
       baseInstallationFeePkr: 50,
       linesById: {for (final l in lines) l.id: l},
       aluminumPanelHandleProfiles: _defaultAluminumPanelHandleProfiles(),
       glassPricing: gp,
+      aluminumSectionPricesV2: _defaultAluminumSectionPricesV2(),
+      aluminumColorAddonRowsV2: _defaultAluminumColorAddonRowsV2(),
+      glassRateRowsV2: _defaultGlassRateRowsV2(),
       aluminumRates: _deepCopyDyn(_defaultAluminumRates()) as Map<String, dynamic>,
       aluminumColorAddons:
           _deepCopyDyn(_defaultAluminumColorAddons()) as Map<String, dynamic>,
@@ -369,6 +697,10 @@ class MaterialPricingDoc {
     if (rawG is Map) {
       _mergeNumericTree(gp, Map<String, dynamic>.from(rawG));
     }
+
+    final sectionRows = _listOfMaps(data['aluminumSectionPricesV2']);
+    final addonRows = _listOfMaps(data['aluminumColorAddonRowsV2']);
+    final glassRows = _listOfMaps(data['glassRateRowsV2']);
 
     final handleProfiles =
         _deepCopyDyn(_defaultAluminumPanelHandleProfiles())
@@ -424,13 +756,22 @@ class MaterialPricingDoc {
         ? meshRaw
         : def.meshZigzagHingedPkrSqft;
 
+    final versionRaw = _intOr(data['pricingStructureVersion'], 2);
+    final version = versionRaw < 2 ? 2 : versionRaw;
+
     return MaterialPricingDoc(
+      pricingStructureVersion: version,
       baseInstallationFeePkr: base,
       linesById: map,
       aluminumPanelHandleProfiles: typedHandleProfiles.isEmpty
           ? def.aluminumPanelHandleProfiles
           : typedHandleProfiles,
       glassPricing: gp,
+      aluminumSectionPricesV2:
+          sectionRows.isEmpty ? def.aluminumSectionPricesV2 : sectionRows,
+      aluminumColorAddonRowsV2:
+          addonRows.isEmpty ? def.aluminumColorAddonRowsV2 : addonRows,
+      glassRateRowsV2: glassRows.isEmpty ? def.glassRateRowsV2 : glassRows,
       aluminumRates: ar,
       aluminumColorAddons: ac,
       upvcPricing: up,

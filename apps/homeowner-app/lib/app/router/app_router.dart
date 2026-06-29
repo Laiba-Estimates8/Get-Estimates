@@ -54,6 +54,7 @@ import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
 class AppRouter {
@@ -181,6 +182,9 @@ class AppRouter {
       case splash:
         return _buildRoute(child: const SplashPage(), settings: settings);
       case testWatermark:
+        if (!kDebugMode) {
+          return _buildRoute(child: const SplashPage(), settings: settings);
+        }
         return _buildRoute(child: const TestWatermarkScreen(), settings: settings);
       case onboardingTwo:
         return _buildRoute(

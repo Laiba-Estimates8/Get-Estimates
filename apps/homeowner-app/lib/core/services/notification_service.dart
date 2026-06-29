@@ -3,8 +3,10 @@ import 'dart:convert';
 
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/firebase_options.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_messaging/firebase_messaging.dart';
@@ -21,6 +23,30 @@ const String _kHomeownerFcmAndroidChannelName = 'Alerts & updates';
 const String _kHomeownerFcmAndroidChannelDescription =
     'Push alerts for estimates, projects, and account activity.';
 
+Future<void> _reportMonitoringError(
+  String message, {
+  Object? error,
+  StackTrace? stackTrace,
+  String? errorType,
+  Map<String, dynamic>? customData,
+}) async {
+  try {
+    await ErrorMonitoringService().logError(
+      message,
+      error: error,
+      stackTrace: stackTrace,
+      severity: ErrorSeverity.medium,
+      errorType: errorType,
+      customData: customData,
+    );
+  } catch (monitoringError, monitoringStackTrace) {
+    appDebugLog(
+      '[NotificationService] Monitoring report failed: $monitoringError',
+    );
+    appDebugStack(stackTrace: monitoringStackTrace);
+  }
+}
+
 /// FCM background entry point — must be a top-level function and registered
 /// before `runApp` / early in `main.dart`.
 @pragma('vm:entry-point')
@@ -29,9 +55,8 @@ Future<void> homeownerFirebaseMessagingBackgroundHandler(
 ) async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  debugPrint(
-    '[FCM background] messageId=${message.messageId} '
-    'notification=${message.notification?.title} data=${message.data}',
+  appDebugLog(
+    '[FCM background] received messageId=${message.messageId ?? 'unknown'}',
   );
   try {
     final plugin = FlutterLocalNotificationsPlugin();
@@ -41,8 +66,15 @@ Future<void> homeownerFirebaseMessagingBackgroundHandler(
       message,
     );
   } catch (e, st) {
-    debugPrint('[FCM background] display failed: $e');
-    debugPrintStack(stackTrace: st);
+    appDebugLog('[FCM background] display failed: $e');
+    appDebugStack(stackTrace: st);
+    await _reportMonitoringError(
+      'Background notification display failed',
+      error: e,
+      stackTrace: st,
+      errorType: 'FcmBackgroundDisplayError',
+      customData: {'messageId': message.messageId ?? 'unknown'},
+    );
   }
 }
 
@@ -60,6 +92,7 @@ class NotificationService {
   StreamSubscription<User?>? _authSubscription;
   StreamSubscription<String>? _tokenRefreshSubscription;
   bool _initialized = false;
+  bool _permissionRequestAttempted = false;
 
   /// Firestore field on `users/{uid}` — union of device tokens for FCM.
   static const String userFcmTokensField = 'fcmTokens';
@@ -70,16 +103,20 @@ class NotificationService {
     final trimmed = token.trim();
     if (trimmed.isEmpty) return;
     try {
-      await FirebaseFirestore.instance.collection('users').doc(user.uid).set(
-        {
-          userFcmTokensField: FieldValue.arrayUnion([trimmed]),
-          'fcmTokenLastUpdatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
+      await FirebaseFirestore.instance.collection('users').doc(user.uid).set({
+        userFcmTokensField: FieldValue.arrayUnion([trimmed]),
+        'fcmTokenLastUpdatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+      appDebugLog('[NotificationService] FCM token stored for signed-in user');
+    } catch (e, st) {
+      appDebugLog('[NotificationService] FCM token Firestore write failed: $e');
+      appDebugStack(stackTrace: st);
+      await _reportMonitoringError(
+        'FCM token Firestore write failed',
+        error: e,
+        stackTrace: st,
+        errorType: 'FcmTokenPersistError',
       );
-      debugPrint('[NotificationService] FCM token stored on users/${user.uid}');
-    } catch (e) {
-      debugPrint('[NotificationService] FCM token Firestore write failed: $e');
     }
   }
 
@@ -87,21 +124,27 @@ class NotificationService {
     if (FirebaseAuth.instance.currentUser == null) return;
     try {
       final token = await FirebaseMessaging.instance.getToken();
-      debugPrint('[NotificationService] FCM token: $token');
       if (token != null && token.trim().isNotEmpty) {
         await _persistFcmTokenToFirestore(token.trim());
       }
-    } catch (e) {
-      debugPrint('[NotificationService] getToken / persist failed: $e');
+    } catch (e, st) {
+      appDebugLog('[NotificationService] getToken / persist failed: $e');
+      appDebugStack(stackTrace: st);
+      await _reportMonitoringError(
+        'FCM token fetch or persist failed',
+        error: e,
+        stackTrace: st,
+        errorType: 'FcmTokenSyncError',
+      );
     }
   }
 
   void _ensureFcmTokenRefreshListener() {
-    _tokenRefreshSubscription ??=
-        FirebaseMessaging.instance.onTokenRefresh.listen((newToken) {
-      debugPrint('[NotificationService] FCM onTokenRefresh');
-      unawaited(_persistFcmTokenToFirestore(newToken.trim()));
-    });
+    _tokenRefreshSubscription ??= FirebaseMessaging.instance.onTokenRefresh
+        .listen((newToken) {
+          appDebugLog('[NotificationService] FCM onTokenRefresh');
+          unawaited(_persistFcmTokenToFirestore(newToken.trim()));
+        });
   }
 
   static bool get _supported =>
@@ -126,8 +169,10 @@ class NotificationService {
     FlutterLocalNotificationsPlugin plugin,
   ) async {
     if (defaultTargetPlatform != TargetPlatform.android) return;
-    final android = plugin.resolvePlatformSpecificImplementation<
-        AndroidFlutterLocalNotificationsPlugin>();
+    final android = plugin
+        .resolvePlatformSpecificImplementation<
+          AndroidFlutterLocalNotificationsPlugin
+        >();
     if (android == null) return;
 
     await android.createNotificationChannel(
@@ -252,23 +297,30 @@ class NotificationService {
         payload: payload,
       );
     } catch (e, st) {
-      debugPrint('[NotificationService] inbound chat show failed: $e');
-      debugPrintStack(stackTrace: st);
+      appDebugLog('[NotificationService] inbound chat show failed: $e');
+      appDebugStack(stackTrace: st);
+      await _reportMonitoringError(
+        'Inbound chat notification display failed',
+        error: e,
+        stackTrace: st,
+        errorType: 'InboundChatNotificationDisplayError',
+      );
     }
   }
 
-  Future<void> _onLocalNotificationResponse(NotificationResponse response) async {
-    debugPrint(
+  Future<void> _onLocalNotificationResponse(
+    NotificationResponse response,
+  ) async {
+    appDebugLog(
       '[NotificationService] onDidReceiveNotificationResponse '
-      'id=${response.id} actionId=${response.actionId} '
-      'payload=${response.payload}',
+      'id=${response.id} actionId=${response.actionId}',
     );
     await _routeFromPayloadString(response.payload);
   }
 
   Future<void> _routeRemoteMessage(RemoteMessage message) async {
     if (message.data.isEmpty) {
-      debugPrint('[NotificationService] remote open: empty data, skip route');
+      appDebugLog('[NotificationService] remote open: empty data, skip route');
       return;
     }
     final map = Map<String, dynamic>.from(message.data);
@@ -280,59 +332,65 @@ class NotificationService {
     try {
       final decoded = jsonDecode(raw);
       if (decoded is! Map) {
-        debugPrint('[NotificationService] payload not a JSON object');
+        appDebugLog('[NotificationService] payload not a JSON object');
         return;
       }
       final map = Map<String, dynamic>.from(
         decoded.map((k, v) => MapEntry(k.toString(), v)),
       );
       await navigateFromHomeOwnerNotificationPayload(map);
-    } catch (e) {
-      debugPrint('[NotificationService] payload parse/route failed: $e');
+    } catch (e, st) {
+      appDebugLog('[NotificationService] payload parse/route failed: $e');
+      appDebugStack(stackTrace: st);
+      await _reportMonitoringError(
+        'Notification payload parse or route failed',
+        error: e,
+        stackTrace: st,
+        errorType: 'NotificationPayloadRouteError',
+      );
     }
   }
 
   Future<void> _consumeInitialMessage() async {
     final initial = await FirebaseMessaging.instance.getInitialMessage();
     if (initial == null) return;
-    debugPrint('[NotificationService] getInitialMessage: ${initial.data}');
+    appDebugLog(
+      '[NotificationService] getInitialMessage received: ${initial.messageId ?? 'unknown'}',
+    );
     WidgetsBinding.instance.addPostFrameCallback((_) {
       unawaited(_routeRemoteMessage(initial));
     });
   }
 
-  Future<void> initialize() async {
-    if (_initialized) return;
-    if (!_supported) {
-      debugPrint('[NotificationService] skip init (unsupported platform)');
-      return;
+  Future<NotificationSettings?> requestPermissionsIfNeeded() async {
+    if (!_supported) return null;
+    final currentSettings = await FirebaseMessaging.instance
+        .getNotificationSettings();
+    final currentStatus = currentSettings.authorizationStatus;
+    if (currentStatus == AuthorizationStatus.authorized ||
+        currentStatus == AuthorizationStatus.provisional) {
+      return currentSettings;
+    }
+    if (_permissionRequestAttempted ||
+        currentStatus == AuthorizationStatus.denied) {
+      return currentSettings;
     }
 
-    await _local.initialize(
-      settings: const InitializationSettings(
-        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
-        iOS: DarwinInitializationSettings(),
-      ),
-      onDidReceiveNotificationResponse: (response) {
-        unawaited(_onLocalNotificationResponse(response));
-      },
-    );
-
-    await _createAndroidChannel(_local);
+    _permissionRequestAttempted = true;
 
     if (defaultTargetPlatform == TargetPlatform.android) {
-      final android = _local.resolvePlatformSpecificImplementation<
-          AndroidFlutterLocalNotificationsPlugin>();
+      final android = _local
+          .resolvePlatformSpecificImplementation<
+            AndroidFlutterLocalNotificationsPlugin
+          >();
       await android?.requestNotificationsPermission();
     }
 
-    final iosPlugin = _local.resolvePlatformSpecificImplementation<
-        IOSFlutterLocalNotificationsPlugin>();
-    await iosPlugin?.requestPermissions(
-      alert: true,
-      badge: true,
-      sound: true,
-    );
+    final iosPlugin = _local
+        .resolvePlatformSpecificImplementation<
+          IOSFlutterLocalNotificationsPlugin
+        >();
+    await iosPlugin?.requestPermissions(alert: true, badge: true, sound: true);
 
     final settings = await FirebaseMessaging.instance.requestPermission(
       alert: true,
@@ -343,47 +401,86 @@ class NotificationService {
       provisional: false,
       sound: true,
     );
-    debugPrint('[NotificationService] FCM requestPermission: $settings');
+    appDebugLog(
+      '[NotificationService] FCM requestPermission: ${settings.authorizationStatus}',
+    );
+    return settings;
+  }
 
-    await _syncFcmTokenForSignedInUser();
-    _ensureFcmTokenRefreshListener();
+  Future<void> initialize({bool requestPermissions = false}) async {
+    if (!_supported) {
+      appDebugLog('[NotificationService] skip init (unsupported platform)');
+      return;
+    }
 
-    await _authSubscription?.cancel();
-    _authSubscription =
-        FirebaseAuth.instance.authStateChanges().listen((_) {
-      unawaited(_syncFcmTokenForSignedInUser());
-    });
+    if (!_initialized) {
+      await _local.initialize(
+        settings: const InitializationSettings(
+          android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+          iOS: DarwinInitializationSettings(),
+        ),
+        onDidReceiveNotificationResponse: (response) {
+          unawaited(_onLocalNotificationResponse(response));
+        },
+      );
 
-    await _onMessageSubscription?.cancel();
-    _onMessageSubscription =
-        FirebaseMessaging.onMessage.listen(_onForegroundMessage);
+      await _createAndroidChannel(_local);
 
-    await _onMessageOpenedSubscription?.cancel();
-    _onMessageOpenedSubscription =
-        FirebaseMessaging.onMessageOpenedApp.listen((message) {
-      debugPrint('[NotificationService] onMessageOpenedApp: ${message.data}');
-      unawaited(_routeRemoteMessage(message));
-    });
+      await _syncFcmTokenForSignedInUser();
+      _ensureFcmTokenRefreshListener();
 
-    unawaited(_consumeInitialMessage());
+      await _authSubscription?.cancel();
+      _authSubscription = FirebaseAuth.instance.authStateChanges().listen((_) {
+        unawaited(_syncFcmTokenForSignedInUser());
+      });
 
-    HomeownerMessagingCenter.instance.ensureStarted();
+      await _onMessageSubscription?.cancel();
+      _onMessageSubscription = FirebaseMessaging.onMessage.listen(
+        _onForegroundMessage,
+      );
 
-    _initialized = true;
-    debugPrint('[NotificationService] initialized');
+      await _onMessageOpenedSubscription?.cancel();
+      _onMessageOpenedSubscription = FirebaseMessaging.onMessageOpenedApp.listen((
+        message,
+      ) {
+        appDebugLog(
+          '[NotificationService] onMessageOpenedApp: ${message.messageId ?? 'unknown'}',
+        );
+        unawaited(_routeRemoteMessage(message));
+      });
+
+      unawaited(_consumeInitialMessage());
+
+      HomeownerMessagingCenter.instance.ensureStarted();
+
+      _initialized = true;
+      appDebugLog('[NotificationService] initialized');
+    }
+
+    if (requestPermissions) {
+      await requestPermissionsIfNeeded();
+    }
   }
 
   Future<void> _onForegroundMessage(RemoteMessage message) async {
     try {
       await HapticFeedback.heavyImpact();
-    } catch (e) {
-      debugPrint('[NotificationService] haptic failed: $e');
+    } catch (e, st) {
+      appDebugLog('[NotificationService] haptic failed: $e');
+      appDebugStack(stackTrace: st);
     }
     try {
       await showRemoteMessageAsLocalNotification(_local, message);
     } catch (e, st) {
-      debugPrint('[NotificationService] foreground show failed: $e');
-      debugPrintStack(stackTrace: st);
+      appDebugLog('[NotificationService] foreground show failed: $e');
+      appDebugStack(stackTrace: st);
+      await _reportMonitoringError(
+        'Foreground notification display failed',
+        error: e,
+        stackTrace: st,
+        errorType: 'ForegroundNotificationDisplayError',
+        customData: {'messageId': message.messageId ?? 'unknown'},
+      );
     }
   }
 

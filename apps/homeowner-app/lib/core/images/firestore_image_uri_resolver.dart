@@ -1,3 +1,4 @@
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:flutter/foundation.dart';
 
@@ -27,7 +28,7 @@ class FirestoreImageUriResolver {
         return url;
       } catch (e) {
         if (kDebugMode) {
-          debugPrint(
+          appDebugLog(
             '[FirestoreImageUriResolver] gs resolve failed: $key ($e)',
           );
         }

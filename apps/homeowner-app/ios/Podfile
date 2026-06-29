@@ -147,6 +147,39 @@ post_install do |installer|
     File.write(path, patched) unless patched == contents
   end
 
+  # Xcode archive on this machine has previously been killed in the generated
+  # RecaptchaEnterpriseSDK xcframework copy script while invoking rsync.
+  # Replacing the copy implementation with `ditto` keeps the same end result
+  # while avoiding that fragile path during archive builds.
+  Dir.glob(File.join(support_root, 'RecaptchaEnterpriseSDK', 'RecaptchaEnterpriseSDK-xcframeworks.sh')).each do |path|
+    contents = File.read(path)
+    next unless contents.include?('rsync --delete -av')
+    patched = contents.gsub(
+      <<~'SH'.strip,
+copy_dir()
+{
+  local source="$1"
+  local destination="$2"
+
+  # Use filter instead of exclude so missing patterns don't throw errors.
+  echo "rsync --delete -av "${RSYNC_PROTECT_TMP_FILES[@]}" --links --filter \"- CVS/\" --filter \"- .svn/\" --filter \"- .git/\" --filter \"- .hg/\" \"${source}*\" \"${destination}\""
+  rsync --delete -av "${RSYNC_PROTECT_TMP_FILES[@]}" --links --filter "- CVS/" --filter "- .svn/" --filter "- .git/" --filter "- .hg/" "${source}"/* "${destination}"
+}
+SH
+      <<~'SH'.strip,
+copy_dir()
+{
+  local source="$1"
+  local destination="$2"
+
+  echo "ditto \"${source}\" \"${destination}\""
+  /usr/bin/ditto "${source}" "${destination}"
+}
+SH
+    )
+    File.write(path, patched) unless patched == contents
+  end
+
   # Legacy: older Firebase 11.x Swift interop; safe no-op on newer trees if the file path changes.
   Dir.glob(File.join(installer.sandbox.root, 'FirebaseSharedSwift/**/FirebaseDataEncoder.swift')).each do |path|
     contents = File.read(path)

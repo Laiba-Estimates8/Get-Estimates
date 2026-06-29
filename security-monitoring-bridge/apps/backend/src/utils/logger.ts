@@ -1,4 +1,5 @@
 import winston from 'winston';
+import { sanitizeForLog, sanitizeString } from './monitoringSanitizer';
 
 const logLevel = process.env.LOG_LEVEL || 'info';
 const nodeEnv = process.env.NODE_ENV || 'development';
@@ -7,6 +8,14 @@ const nodeEnv = process.env.NODE_ENV || 'development';
 const logFormat = winston.format.combine(
   winston.format.timestamp({ format: 'YYYY-MM-DD HH:mm:ss' }),
   winston.format.errors({ stack: true }),
+  winston.format((info) => {
+    const sanitized = sanitizeForLog(info) as Record<string, unknown>;
+    if (typeof sanitized.message === 'string') {
+      sanitized.message = sanitizeString(sanitized.message);
+    }
+    Object.assign(info, sanitized);
+    return info;
+  })(),
   winston.format.printf(({ level, message, timestamp, ...meta }) => {
     // If message is an object, stringify it
     const msg = typeof message === 'object' ? JSON.stringify(message) : message;

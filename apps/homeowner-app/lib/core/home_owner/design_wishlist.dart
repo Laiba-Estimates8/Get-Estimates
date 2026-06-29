@@ -1,7 +1,10 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:app/core/services/app_error_monitoring.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 
@@ -24,12 +27,7 @@ List<Map<String, String?>> _parseSavedDesignRowsIsolate(List<String> strings) {
         'p': m['p']?.toString(),
       });
     } catch (_) {
-      r.add({
-        'id': trimmed,
-        't': 'Saved design',
-        'u': '',
-        'p': null,
-      });
+      r.add({'id': trimmed, 't': 'Saved design', 'u': '', 'p': null});
     }
   }
   return r;
@@ -89,7 +87,20 @@ class DesignWishlist {
       (snap) {
         unawaited(_applyFromFirestore(snap.data()?[firestoreField]));
       },
-      onError: (Object e) => debugPrint('DesignWishlist listen error: $e'),
+      onError: (Object e, StackTrace st) {
+        appDebugLog('DesignWishlist listen error: $e');
+        unawaited(
+          reportAppError(
+            screenName: 'DesignWishlist',
+            operation: 'listenWishlistDocument',
+            errorCategory: 'WishlistFirestoreListenError',
+            message: 'Wishlist Firestore listener failed',
+            error: e,
+            stackTrace: st,
+            severity: ErrorSeverity.medium,
+          ),
+        );
+      },
     );
   }
 
@@ -192,15 +203,21 @@ class DesignWishlist {
         .map((e) => encodeEntry(e.key, e.value))
         .toList();
     try {
-      await FirebaseFirestore.instance.collection('users').doc(u.uid).set(
-        {
-          firestoreField: strings,
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
+      await FirebaseFirestore.instance.collection('users').doc(u.uid).set({
+        firestoreField: strings,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+    } catch (e, stackTrace) {
+      await reportAppError(
+        screenName: 'DesignWishlist',
+        operation: 'persistWishlistToFirestore',
+        errorCategory: 'WishlistFirestoreWriteError',
+        message: 'Wishlist Firestore write failed',
+        error: e,
+        stackTrace: stackTrace,
+        severity: ErrorSeverity.high,
       );
-    } catch (e) {
-      debugPrint('DesignWishlist persist failed: $e');
+      appDebugLog('DesignWishlist persist failed: $e');
     }
   }
 }

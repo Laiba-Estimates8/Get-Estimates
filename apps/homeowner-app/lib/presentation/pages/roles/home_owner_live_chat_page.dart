@@ -2,12 +2,14 @@ import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
+import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/services/home_owner_ai_chat_client.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
@@ -82,7 +84,8 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
 
     _messagesSub = q.snapshots().listen((snap) {
       final currentUid = FirebaseAuth.instance.currentUser?.uid ?? '';
-      final hasFreshAssistantReply = snap.docs.isNotEmpty &&
+      final hasFreshAssistantReply =
+          snap.docs.isNotEmpty &&
           (snap.docs.last.data()['senderId'] ?? '').toString() != currentUid;
       if (!_primed) {
         _primed = true;
@@ -143,8 +146,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     required String userText,
   }) async {
     if (_threadId.isEmpty) return;
-    final threadRef =
-        FirebaseFirestore.instance.collection('support_threads').doc(_threadId);
+    final threadRef = FirebaseFirestore.instance
+        .collection('support_threads')
+        .doc(_threadId);
     try {
       final reply = await _aiClient.sendRichMessage(
         history: _historyForAi(uid),
@@ -161,18 +165,24 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
               .toList(),
         'createdAt': FieldValue.serverTimestamp(),
       });
-      batch.set(
-        threadRef,
-        {
-          'lastMessage': reply.text.length > 200
-              ? '${reply.text.substring(0, 200)}…'
-              : reply.text,
-          'updatedAt': FieldValue.serverTimestamp(),
-        },
-        SetOptions(merge: true),
-      );
+      batch.set(threadRef, {
+        'lastMessage': reply.text.length > 200
+            ? '${reply.text.substring(0, 200)}…'
+            : reply.text,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
       await batch.commit();
     } catch (e) {
+      await reportAppError(
+        screenName: 'HomeOwnerLiveChatPage',
+        operation: 'persistAiReply',
+        errorCategory: 'SupportChatAiReplyError',
+        message: 'Support AI reply persistence failed',
+        error: e,
+        stackTrace: StackTrace.current,
+        severity: ErrorSeverity.medium,
+        context: {'threadReady': _threadId.isNotEmpty},
+      );
       final fallback =
           e.toString().replaceFirst('Bad state: ', '').trim().isEmpty
           ? 'Sorry, I am having trouble replying right now. Please try again in a moment.'
@@ -200,8 +210,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     _hasInputNotifier.value = false;
     setState(() {});
 
-    final threadRef =
-        FirebaseFirestore.instance.collection('support_threads').doc(_threadId);
+    final threadRef = FirebaseFirestore.instance
+        .collection('support_threads')
+        .doc(_threadId);
     final msgRef = threadRef.collection('messages').doc();
     final batch = FirebaseFirestore.instance.batch();
     batch.set(msgRef, {
@@ -209,21 +220,30 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
       'text': text,
       'createdAt': FieldValue.serverTimestamp(),
     });
-    batch.set(
-      threadRef,
-      {
-        'lastMessage': text.length > 200 ? '${text.substring(0, 200)}…' : text,
-        'updatedAt': FieldValue.serverTimestamp(),
-      },
-      SetOptions(merge: true),
-    );
+    batch.set(threadRef, {
+      'lastMessage': text.length > 200 ? '${text.substring(0, 200)}…' : text,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
     try {
       await batch.commit();
       if (mounted) {
         setState(() => _awaitingAiReply = true);
       }
       unawaited(_sendAiReply(uid: uid, userText: text));
-    } catch (e) {
+    } catch (e, stackTrace) {
+      await reportAppError(
+        screenName: 'HomeOwnerLiveChatPage',
+        operation: 'sendSupportMessage',
+        errorCategory: 'SupportChatSendError',
+        message: 'Support chat message send failed',
+        error: e,
+        stackTrace: stackTrace,
+        severity: ErrorSeverity.high,
+        context: {
+          'threadReady': _threadId.isNotEmpty,
+          'messageLength': text.length,
+        },
+      );
       if (mounted) {
         await AppMessagePopup.show(
           context,
@@ -246,9 +266,10 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     if (raw is! List) return const <_SupportDesignSuggestion>[];
     return raw
         .whereType<Map>()
-        .map((item) => _SupportDesignSuggestion.fromMap(
-              Map<String, dynamic>.from(item),
-            ))
+        .map(
+          (item) =>
+              _SupportDesignSuggestion.fromMap(Map<String, dynamic>.from(item)),
+        )
         .where((item) => item.designId.trim().isNotEmpty)
         .toList();
   }
@@ -322,11 +343,16 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                         final m = doc.data();
                         final senderId = (m['senderId'] ?? '').toString();
                         final text = (m['text'] ?? '').toString();
-                        final designSuggestions =
-                            _designSuggestionsFromMessage(m);
+                        final designSuggestions = _designSuggestionsFromMessage(
+                          m,
+                        );
                         final isMe = senderId == uid;
                         return isMe
-                            ? _rightBubble(data, text, _timeLabel(m['createdAt']))
+                            ? _rightBubble(
+                                data,
+                                text,
+                                _timeLabel(m['createdAt']),
+                              )
                             : _leftSupportBubble(
                                 data,
                                 message: text,
@@ -385,10 +411,10 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
             child: SizedBox(
               width: data.sr(20),
               height: data.sr(20),
-                child: Icon(
-                  Icons.arrow_back_rounded,
-                  size: data.sr(20),
-                  color: isDark ? AppColors.darkText : const Color(0xFF323232),
+              child: Icon(
+                Icons.arrow_back_rounded,
+                size: data.sr(20),
+                color: isDark ? AppColors.darkText : const Color(0xFF323232),
               ),
             ),
           ),
@@ -416,7 +442,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: isDark ? AppColors.darkText : const Color(0xFF23323A),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF23323A),
                     fontSize: data.sp(16).clamp(15.0, 16.0),
                     fontWeight: FontWeight.w700,
                   ),
@@ -497,9 +525,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
           Text(
             'I can check saved product prices, suggest matching gallery designs, and calculate main gate, ceiling, or grill estimates from dimensions.',
             style: TextStyle(
-              color: isDark
-                  ? AppColors.darkMutedText
-                  : const Color(0xFF5F6F68),
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF5F6F68),
               fontSize: data.sp(12).clamp(11.0, 12.0),
               fontWeight: FontWeight.w500,
               height: 1.45,
@@ -611,7 +637,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                   child: Text(
                     message,
                     style: TextStyle(
-                      color: isDark ? AppColors.darkText : const Color(0xFF32433B),
+                      color: isDark
+                          ? AppColors.darkText
+                          : const Color(0xFF32433B),
                       fontSize: data.sp(13).clamp(12.0, 13.0),
                       fontWeight: FontWeight.w500,
                       height: 1.5,
@@ -721,7 +749,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
           vertical: data.sy(6),
         ),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF8F8F8),
+          color: isDark
+              ? AppColors.darkSurfaceElevated
+              : const Color(0xFFF8F8F8),
           borderRadius: BorderRadius.circular(data.sr(26)),
           border: Border.all(
             color: isDark ? AppColors.darkBorder : const Color(0xFFE6E6E6),
@@ -845,16 +875,18 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
       child: ListView.separated(
         scrollDirection: Axis.horizontal,
         itemCount: items.length,
-        separatorBuilder: (_, __) => SizedBox(width: data.sx(10)),
+        separatorBuilder: (_, _) => SizedBox(width: data.sx(10)),
         itemBuilder: (context, index) {
           final item = items[index];
           final imageUrl = (item.imageUrl ?? '').trim();
           final fallback = (item.fallbackImageUrl ?? '').trim();
-          final priceLabel = item.listedPricePkr != null && item.listedPricePkr! > 0
+          final priceLabel =
+              item.listedPricePkr != null && item.listedPricePkr! > 0
               ? 'PKR ${item.listedPricePkr}'
-              : item.materialRatePerSqft != null && item.materialRatePerSqft! > 0
-                  ? 'PKR ${item.materialRatePerSqft!.round()} / sq ft'
-                  : '';
+              : item.materialRatePerSqft != null &&
+                    item.materialRatePerSqft! > 0
+              ? 'PKR ${item.materialRatePerSqft!.round()} / sq ft'
+              : '';
           return InkWell(
             onTap: () {
               Navigator.of(context).pushNamed(
@@ -879,7 +911,9 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                 color: isDark ? AppColors.darkSurface : Colors.white,
                 borderRadius: BorderRadius.circular(data.sr(18)),
                 border: Border.all(
-                  color: isDark ? AppColors.darkBorder : const Color(0xFFD7E5DC),
+                  color: isDark
+                      ? AppColors.darkBorder
+                      : const Color(0xFFD7E5DC),
                 ),
               ),
               child: Column(
@@ -901,8 +935,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                           : FirestoreImage(
                               uri: imageUrl,
                               fit: BoxFit.cover,
-                              fallbackUri:
-                                  fallback.isEmpty ? null : fallback,
+                              fallbackUri: fallback.isEmpty ? null : fallback,
                             ),
                     ),
                   ),
@@ -927,9 +960,10 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
                           ),
                           SizedBox(height: data.sy(6)),
                           Text(
-                            [item.category, item.subcategory]
-                                .where((e) => e.trim().isNotEmpty)
-                                .join(' · '),
+                            [
+                              item.category,
+                              item.subcategory,
+                            ].where((e) => e.trim().isNotEmpty).join(' · '),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: TextStyle(
@@ -994,7 +1028,8 @@ class _SupportDesignSuggestion {
   final double? materialRatePerSqft;
 
   factory _SupportDesignSuggestion.fromMap(Map<String, dynamic> map) {
-    final gallery = (map['galleryImageUrls'] as List?)
+    final gallery =
+        (map['galleryImageUrls'] as List?)
             ?.map((e) => e.toString())
             .where((e) => e.trim().isNotEmpty)
             .toList() ??
@@ -1010,7 +1045,8 @@ class _SupportDesignSuggestion {
       imageUrl: (map['imageUrl'] ?? '').toString().trim().isEmpty
           ? null
           : (map['imageUrl'] ?? '').toString(),
-      fallbackImageUrl: (map['fallbackImageUrl'] ?? '').toString().trim().isEmpty
+      fallbackImageUrl:
+          (map['fallbackImageUrl'] ?? '').toString().trim().isEmpty
           ? null
           : (map['fallbackImageUrl'] ?? '').toString(),
       description: (map['description'] ?? '').toString(),

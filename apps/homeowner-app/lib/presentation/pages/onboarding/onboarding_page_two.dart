@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/l10n/app_localizations.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:flutter/material.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
@@ -20,7 +21,7 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
   @override
   void initState() {
     super.initState();
-    debugPrint('[STARTUP_FLOW] OnboardingPageTwo.initState');
+    appDebugLog('[STARTUP_FLOW] OnboardingPageTwo.initState');
   }
 
   @override
@@ -126,7 +127,7 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                 height: (screenHeight * 0.04).clamp(28.0, 40.0),
                 child: TextButton(
                   onPressed: () async {
-                    debugPrint(
+                    appDebugLog(
                       '[STARTUP_FLOW] OnboardingPageTwo Skip -> '
                       'setHasSeenOnboarding(true) then '
                       'pushReplacementNamed(${AppRouter.loginSignupOne})',
@@ -219,7 +220,7 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
               height: (screenHeight * 0.062).clamp(48.0, 56.0),
               child: ElevatedButton(
                 onPressed: () {
-                  debugPrint(
+                  appDebugLog(
                     '[STARTUP_FLOW] OnboardingPageTwo Next -> '
                     'pushReplacementNamed(${AppRouter.onboardingThree})',
                   );

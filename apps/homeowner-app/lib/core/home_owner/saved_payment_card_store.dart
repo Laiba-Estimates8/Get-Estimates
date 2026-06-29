@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -98,7 +99,7 @@ class SavedPaymentCardStore {
         }
       },
       onError: (Object e) =>
-          debugPrint('SavedPaymentCardStore listen error: $e'),
+          appDebugLog('SavedPaymentCardStore listen error: $e'),
     );
   }
 
