@@ -28,7 +28,7 @@ class _SplashPageState extends State<SplashPage>
   static const _typingFraction = 1000.0 / 1600.0; // 0.625
   static const _holdFraction = 1400.0 / 1600.0; // 0.875
 
-  late final Future<String> _targetRoute;
+  late final Future<_StartupTarget> _targetRoute;
   late final AnimationController _textController;
   late final Animation<double> _typingAnim;
   late final Animation<double> _textFadeAnim;
@@ -73,8 +73,8 @@ class _SplashPageState extends State<SplashPage>
     super.dispose();
   }
 
-  Future<String> _resolveTargetRoute() async {
-    var route = AppRouter.onboardingTwo;
+  Future<_StartupTarget> _resolveTargetRoute() async {
+    var target = const _StartupTarget(route: AppRouter.onboardingTwo);
     try {
       await LocalStorageService.instance.ensureInitialized();
       // Phase 2.3: do not touch `FirebaseAuth.instance` until
@@ -86,7 +86,7 @@ class _SplashPageState extends State<SplashPage>
         const Duration(seconds: 5),
         onTimeout: () {},
       );
-      if (!mounted) return route;
+      if (!mounted) return target;
 
       final storage = LocalStorageService.instance;
       final firebaseUser = FirebaseAuth.instance.currentUser;
@@ -94,17 +94,37 @@ class _SplashPageState extends State<SplashPage>
 
       if (!seenOnboarding) {
         await storage.setIsLoggedIn(firebaseUser != null);
-        route = AppRouter.onboardingTwo;
+        target = const _StartupTarget(route: AppRouter.onboardingTwo);
       } else if (firebaseUser == null) {
         await storage.setIsLoggedIn(false);
-        route = AppRouter.loginSignupOne;
+        await storage.clearExpiredPendingPhoneAuth();
+        final pendingPhoneAuth = storage.getPendingPhoneAuth();
+        if (pendingPhoneAuth == null) {
+          target = const _StartupTarget(route: AppRouter.loginSignupOne);
+        } else if (pendingPhoneAuth.hasVerificationId) {
+          target = _StartupTarget(
+            route: AppRouter.loginSignupFiveOtpVerification,
+            arguments: pendingPhoneAuth.toRouteArguments(),
+          );
+        } else {
+          target = _StartupTarget(
+            route: AppRouter.loginSignupFourPhoneNumber,
+            arguments: pendingPhoneAuth.toRouteArguments(),
+          );
+        }
       } else {
+        await storage.clearPendingPhoneAuth();
         await storage.setIsLoggedIn(true);
-        route = AppRouter.homeOwnerInterface;
+        target = const _StartupTarget(route: AppRouter.homeOwnerInterface);
       }
 
+      final route = target.route;
       final targetLabel = route == AppRouter.homeOwnerInterface
           ? 'home'
+          : route == AppRouter.loginSignupFiveOtpVerification
+          ? 'phone-auth-otp'
+          : route == AppRouter.loginSignupFourPhoneNumber
+          ? 'phone-auth-resume'
           : route == AppRouter.onboardingTwo
           ? 'onboarding'
           : 'login';
@@ -116,13 +136,15 @@ class _SplashPageState extends State<SplashPage>
       appDebugLog('[STARTUP_FLOW] SplashPage._resolveTargetRoute failed: $e');
       appDebugStack(stackTrace: st);
     }
-    return route;
+    return target;
   }
 
   Future<void> _onIntroEnd() async {
-    final route = await _targetRoute;
+    final target = await _targetRoute;
     if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(route);
+    Navigator.of(
+      context,
+    ).pushReplacementNamed(target.route, arguments: target.arguments);
   }
 
   @override
@@ -211,4 +233,11 @@ class _SplashPageState extends State<SplashPage>
       ),
     );
   }
+}
+
+class _StartupTarget {
+  const _StartupTarget({required this.route, this.arguments});
+
+  final String route;
+  final Object? arguments;
 }
