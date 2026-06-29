@@ -8,7 +8,7 @@ import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
-import 'package:app/presentation/widgets/app_message_popup.dart';
+import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -24,11 +24,14 @@ class LoginSignupPageFourPhoneNumber extends StatefulWidget {
 }
 
 class _LoginSignupPageFourPhoneNumberState
-    extends State<LoginSignupPageFourPhoneNumber> {
+    extends State<LoginSignupPageFourPhoneNumber>
+    with WidgetsBindingObserver {
   final AuthenticationRepository _authRepository =
       AuthenticationRepository.instance;
   final TextEditingController _phoneController = TextEditingController();
   final _phoneFormatter = _PakistanPhoneFormatter();
+  final PhoneVerificationDialogController _verificationDialog =
+      PhoneVerificationDialogController();
 
   bool _agreed = false;
   bool _isLoading = false;
@@ -37,6 +40,13 @@ class _LoginSignupPageFourPhoneNumberState
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+  static const _kVerificationSuccessDelay = Duration(milliseconds: 1200);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
   void didChangeDependencies() {
@@ -49,13 +59,24 @@ class _LoginSignupPageFourPhoneNumberState
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _phoneController.dispose();
+    _verificationDialog.disposeController();
     super.dispose();
   }
 
   String get _rawDigits => _phoneController.text.replaceAll(RegExp(r'\D'), '');
 
   bool get _canSend => _rawDigits.length == 10 && _agreed && !_isLoading;
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        mounted &&
+        _verificationDialog.needsRestore) {
+      unawaited(_verificationDialog.ensureVisible(context));
+    }
+  }
 
   Future<void> _sendOtp() async {
     if (!_canSend) return;
@@ -65,6 +86,7 @@ class _LoginSignupPageFourPhoneNumberState
 
     setState(() => _isLoading = true);
     FocusScope.of(context).unfocus();
+    await _verificationDialog.showVerifying(context);
 
     try {
       final stopwatch = Stopwatch()..start();
@@ -83,7 +105,6 @@ class _LoginSignupPageFourPhoneNumberState
             'verifyPhoneNumber(verificationCompleted)',
             elapsedMs: stopwatch.elapsedMilliseconds,
           );
-          // Android instant/auto verification
           if (!mounted) return;
           try {
             final signupName = SignUpFlow.instance.fullName?.trim() ?? '';
@@ -97,6 +118,9 @@ class _LoginSignupPageFourPhoneNumberState
             );
             if (!mounted) return;
             setState(() => _isLoading = false);
+            await _showVerificationSuccess(
+              message: 'Your app has been verified successfully.',
+            );
             await _navigateAfterAutoVerification();
           } catch (e, st) {
             if (!mounted) return;
@@ -114,15 +138,11 @@ class _LoginSignupPageFourPhoneNumberState
                 e,
                 stackTrace: st,
               );
-              _showError(friendlyPhoneAuthMessage(e.code, e.message));
-            } else {
-              _showError(
-                'Automatic verification failed. Enter the OTP manually.',
-              );
             }
+            await _showVerificationFailure();
           }
         },
-        verificationFailed: (FirebaseAuthException e) {
+        verificationFailed: (FirebaseAuthException e) async {
           logPhoneAuthCallback(
             'verifyPhoneNumber(verificationFailed)',
             elapsedMs: stopwatch.elapsedMilliseconds,
@@ -141,9 +161,9 @@ class _LoginSignupPageFourPhoneNumberState
             stackTrace: StackTrace.current,
           );
           setState(() => _isLoading = false);
-          _showError(friendlyPhoneAuthMessage(e.code, e.message));
+          await _showVerificationFailure();
         },
-        codeSent: (String verificationId, int? resendToken) {
+        codeSent: (String verificationId, int? resendToken) async {
           logPhoneAuthCallback(
             'verifyPhoneNumber(codeSent)',
             elapsedMs: stopwatch.elapsedMilliseconds,
@@ -152,6 +172,11 @@ class _LoginSignupPageFourPhoneNumberState
           );
           if (!mounted) return;
           setState(() => _isLoading = false);
+          await _showVerificationSuccess(
+            message:
+                'Your app has been verified. Continue with the OTP we sent to your phone.',
+          );
+          if (!mounted) return;
           Navigator.of(context).pushReplacementNamed(
             AppRouter.loginSignupFiveOtpVerification,
             arguments: {
@@ -162,12 +187,16 @@ class _LoginSignupPageFourPhoneNumberState
             },
           );
         },
-        codeAutoRetrievalTimeout: (_) {
+        codeAutoRetrievalTimeout: (_) async {
           logPhoneAuthCallback(
             'verifyPhoneNumber(codeAutoRetrievalTimeout)',
             elapsedMs: stopwatch.elapsedMilliseconds,
           );
-          if (mounted) setState(() => _isLoading = false);
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          if (_verificationDialog.state == PhoneVerificationUiState.verifying) {
+            await _showVerificationFailure();
+          }
         },
       );
     } catch (e, stackTrace) {
@@ -179,19 +208,17 @@ class _LoginSignupPageFourPhoneNumberState
           e,
           stackTrace: stackTrace,
         );
-        _showError(friendlyPhoneAuthMessage(e.code, e.message));
       } else {
         appDebugLog(
           '[PhoneAuth] verifyPhoneNumber outer catch (non-Firebase): $e',
         );
         appDebugStack(stackTrace: stackTrace);
-        _showError('Something went wrong. Please try again.');
       }
+      await _showVerificationFailure();
     }
   }
 
   Future<void> _navigateAfterAutoVerification() async {
-    // Auto-verified — determine destination by flow
     if (_flowKind == 'reset-password') {
       Navigator.of(context).pushReplacementNamed(AppRouter.changePassword);
     } else {
@@ -202,9 +229,21 @@ class _LoginSignupPageFourPhoneNumberState
     }
   }
 
-  void _showError(String message) {
+  Future<void> _showVerificationSuccess({required String message}) async {
     if (!mounted) return;
-    AppMessagePopup.show(context, message: message, isError: true);
+    await _verificationDialog.showSuccess(context, message: message);
+    await Future<void>.delayed(_kVerificationSuccessDelay);
+  }
+
+  Future<void> _showVerificationFailure() async {
+    if (!mounted) return;
+    await _verificationDialog.showFailure(
+      context,
+      onRetry: () async {
+        if (!mounted) return;
+        await _sendOtp();
+      },
+    );
   }
 
   @override
@@ -513,25 +552,14 @@ class _LoginSignupPageFourPhoneNumberState
                               borderRadius: BorderRadius.circular(data.sr(6)),
                               onTap: _canSend ? _sendOtp : null,
                               child: Center(
-                                child: _isLoading
-                                    ? const SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(
-                                          color: Colors.white,
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : Text(
-                                        'Get OTP',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: data
-                                              .sp(16)
-                                              .clamp(12.0, 16.0),
-                                        ),
-                                      ),
+                                child: Text(
+                                  'Get OTP',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: data.sp(16).clamp(12.0, 16.0),
+                                  ),
+                                ),
                               ),
                             ),
                           ),

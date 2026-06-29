@@ -8,6 +8,7 @@ import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -23,13 +24,17 @@ class LoginSignupPageFiveOtpVerification extends StatefulWidget {
 }
 
 class _LoginSignupPageFiveOtpVerificationState
-    extends State<LoginSignupPageFiveOtpVerification> {
+    extends State<LoginSignupPageFiveOtpVerification>
+    with WidgetsBindingObserver {
   final AuthenticationRepository _authRepository =
       AuthenticationRepository.instance;
+  final PhoneVerificationDialogController _verificationDialog =
+      PhoneVerificationDialogController();
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
   static const _otpLength = 6;
   static const _initialResendSeconds = 60;
+  static const _kVerificationSuccessDelay = Duration(milliseconds: 1200);
 
   final _otpController = TextEditingController();
   final _otpFocusNode = FocusNode();
@@ -39,15 +44,18 @@ class _LoginSignupPageFiveOtpVerificationState
   bool _isLoading = false;
   String _errorMessage = '';
 
-  // Set from route args
   String? _verificationId;
   String _phoneNumber = '';
   bool _isResetFlow = false;
   bool _isSocialSignupFlow = false;
   bool _routeArgsRead = false;
-
-  /// Carried from phone step so name survives app restart during OTP.
   String _routeFullName = '';
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
   void didChangeDependencies() {
@@ -71,22 +79,31 @@ class _LoginSignupPageFiveOtpVerificationState
     _otpFocusNode.addListener(_onOtpFocusChanged);
   }
 
-  String _resolvedSignupFullName() {
-    if (_routeFullName.isNotEmpty) return _routeFullName;
-    return SignUpFlow.instance.fullName?.trim() ?? '';
-  }
-
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _resendTimer?.cancel();
     _otpController.removeListener(_onOtpTextChanged);
     _otpFocusNode.removeListener(_onOtpFocusChanged);
     _otpController.dispose();
     _otpFocusNode.dispose();
+    _verificationDialog.disposeController();
     super.dispose();
   }
 
-  // ─── Timer ──────────────────────────────────────────────────────────────────
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        mounted &&
+        _verificationDialog.needsRestore) {
+      unawaited(_verificationDialog.ensureVisible(context));
+    }
+  }
+
+  String _resolvedSignupFullName() {
+    if (_routeFullName.isNotEmpty) return _routeFullName;
+    return SignUpFlow.instance.fullName?.trim() ?? '';
+  }
 
   void _startResendTimer() {
     _resendTimer?.cancel();
@@ -103,8 +120,6 @@ class _LoginSignupPageFiveOtpVerificationState
       setState(() => _secondsRemaining -= 1);
     });
   }
-
-  // ─── OTP input (single field — avoids keyboard reload between boxes) ────────
 
   void _onOtpTextChanged() {
     final raw = _otpController.text;
@@ -135,7 +150,6 @@ class _LoginSignupPageFiveOtpVerificationState
     }
   }
 
-  /// Google/Apple signup: link phone to the existing user. Phone-only: sign in.
   Future<void> _applyPhoneCredential(PhoneAuthCredential credential) async {
     final signupName = _resolvedSignupFullName();
     final nameArg = signupName.isNotEmpty ? signupName : null;
@@ -146,8 +160,6 @@ class _LoginSignupPageFiveOtpVerificationState
       linkCurrentUser: _isSocialSignupFlow,
     );
   }
-
-  // ─── Verify ─────────────────────────────────────────────────────────────────
 
   Future<void> _verifyOtp() async {
     final verificationId = _verificationId;
@@ -205,8 +217,6 @@ class _LoginSignupPageFiveOtpVerificationState
     }
   }
 
-  // ─── Resend ──────────────────────────────────────────────────────────────────
-
   Future<void> _resendOtp() async {
     final phone = _phoneNumber.isNotEmpty ? _phoneNumber : '';
     if (phone.isEmpty) return;
@@ -216,6 +226,7 @@ class _LoginSignupPageFiveOtpVerificationState
       _errorMessage = '';
       _isLoading = true;
     });
+    await _verificationDialog.showVerifying(context);
 
     try {
       final stopwatch = Stopwatch()..start();
@@ -241,6 +252,9 @@ class _LoginSignupPageFiveOtpVerificationState
             await _applyPhoneCredential(credential);
             if (!mounted) return;
             setState(() => _isLoading = false);
+            await _showVerificationSuccess(
+              message: 'Your app has been verified successfully.',
+            );
             if (_isResetFlow) {
               Navigator.of(
                 context,
@@ -260,18 +274,17 @@ class _LoginSignupPageFiveOtpVerificationState
               e,
               stackTrace: st,
             );
-            setState(() {
-              _isLoading = false;
-              _errorMessage = friendlyPhoneOtpSubmitMessage(e);
-            });
+            setState(() => _isLoading = false);
+            await _showVerificationFailure();
           } catch (e, st) {
             if (!mounted) return;
             appDebugLog('[PhoneAuth] resend verificationCompleted: $e');
             appDebugStack(stackTrace: st);
             setState(() => _isLoading = false);
+            await _showVerificationFailure();
           }
         },
-        verificationFailed: (FirebaseAuthException e) {
+        verificationFailed: (FirebaseAuthException e) async {
           logPhoneAuthCallback(
             'resend.verifyPhoneNumber(verificationFailed)',
             elapsedMs: stopwatch.elapsedMilliseconds,
@@ -289,12 +302,10 @@ class _LoginSignupPageFiveOtpVerificationState
             e,
             stackTrace: StackTrace.current,
           );
-          setState(() {
-            _isLoading = false;
-            _errorMessage = friendlyPhoneAuthVerificationMessage(e);
-          });
+          setState(() => _isLoading = false);
+          await _showVerificationFailure();
         },
-        codeSent: (String verificationId, int? resendToken) {
+        codeSent: (String verificationId, int? resendToken) async {
           logPhoneAuthCallback(
             'resend.verifyPhoneNumber(codeSent)',
             elapsedMs: stopwatch.elapsedMilliseconds,
@@ -306,28 +317,49 @@ class _LoginSignupPageFiveOtpVerificationState
             _verificationId = verificationId;
             _isLoading = false;
           });
+          await _showVerificationSuccess(
+            message: 'Verification successful. A new OTP has been sent.',
+          );
+          if (!mounted) return;
           _startResendTimer();
         },
-        codeAutoRetrievalTimeout: (_) {
+        codeAutoRetrievalTimeout: (_) async {
           logPhoneAuthCallback(
             'resend.verifyPhoneNumber(codeAutoRetrievalTimeout)',
             elapsedMs: stopwatch.elapsedMilliseconds,
           );
-          if (mounted) setState(() => _isLoading = false);
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          if (_verificationDialog.state == PhoneVerificationUiState.verifying) {
+            await _showVerificationFailure();
+          }
         },
       );
     } catch (e, st) {
       if (!mounted) return;
       appDebugLog('[PhoneAuth] resend verifyPhoneNumber outer catch: $e');
       appDebugStack(stackTrace: st);
-      setState(() {
-        _isLoading = false;
-        _errorMessage = 'Could not resend OTP. Please try again.';
-      });
+      setState(() => _isLoading = false);
+      await _showVerificationFailure();
     }
   }
 
-  // ─── Build ───────────────────────────────────────────────────────────────────
+  Future<void> _showVerificationSuccess({required String message}) async {
+    if (!mounted) return;
+    await _verificationDialog.showSuccess(context, message: message);
+    await Future<void>.delayed(_kVerificationSuccessDelay);
+  }
+
+  Future<void> _showVerificationFailure() async {
+    if (!mounted) return;
+    await _verificationDialog.showFailure(
+      context,
+      onRetry: () async {
+        if (!mounted) return;
+        await _resendOtp();
+      },
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
