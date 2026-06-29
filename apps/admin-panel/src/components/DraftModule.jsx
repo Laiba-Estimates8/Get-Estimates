@@ -5,8 +5,144 @@ import {
   deleteProductDraft,
   publishProductDraft,
   getHomeownerCategoriesAdminView,
+  uploadProductDraftImage,
 } from "../firebase/services";
 import { toFriendlyError } from "../utils/format";
+
+function moveDraftImageOrder(list, fromIndex, toIndex) {
+  if (fromIndex === toIndex) return list;
+  const next = [...list];
+  const [removed] = next.splice(fromIndex, 1);
+  next.splice(toIndex, 0, removed);
+  return next;
+}
+
+function DraftEditImageThumbnails({ urls, disabled, onReorder }) {
+  const dragIndexRef = useRef(null);
+  const pointerDragRef = useRef({ index: -1, startX: 0, startY: 0, moved: false });
+  const [dragIndex, setDragIndex] = useState(-1);
+  const [dropIndex, setDropIndex] = useState(-1);
+  const [dragGhost, setDragGhost] = useState(null);
+
+  function clearDragState() {
+    dragIndexRef.current = null;
+    pointerDragRef.current = { index: -1, startX: 0, startY: 0, moved: false };
+    setDragIndex(-1);
+    setDropIndex(-1);
+    setDragGhost(null);
+  }
+
+  function updatePointerDrag(event) {
+    const drag = pointerDragRef.current;
+    if (drag.index < 0) return;
+    const dx = Math.abs(event.clientX - drag.startX);
+    const dy = Math.abs(event.clientY - drag.startY);
+    const moved = drag.moved || dx > 5 || dy > 5;
+    pointerDragRef.current = { ...drag, moved };
+    setDragGhost({ x: event.clientX, y: event.clientY });
+    const target = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest?.("[data-draft-edit-thumb-index]");
+    const targetIndex = Number.parseInt(
+      target?.getAttribute?.("data-draft-edit-thumb-index") ?? "",
+      10,
+    );
+    setDropIndex(Number.isNaN(targetIndex) ? drag.index : targetIndex);
+  }
+
+  function finishPointerDrag(event) {
+    const drag = pointerDragRef.current;
+    if (drag.index < 0) return;
+    const target = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest?.("[data-draft-edit-thumb-index]");
+    const targetIndex = Number.parseInt(
+      target?.getAttribute?.("data-draft-edit-thumb-index") ?? "",
+      10,
+    );
+    if (drag.moved && !Number.isNaN(targetIndex) && targetIndex !== drag.index) {
+      onReorder(moveDraftImageOrder(urls, drag.index, targetIndex));
+    }
+    clearDragState();
+  }
+
+  useEffect(() => {
+    if (dragIndex < 0) return undefined;
+    window.addEventListener("pointermove", updatePointerDrag);
+    window.addEventListener("pointerup", finishPointerDrag);
+    window.addEventListener("pointercancel", finishPointerDrag);
+    return () => {
+      window.removeEventListener("pointermove", updatePointerDrag);
+      window.removeEventListener("pointerup", finishPointerDrag);
+      window.removeEventListener("pointercancel", finishPointerDrag);
+    };
+  }, [dragIndex, urls]);
+
+  if (!urls.length) return null;
+
+  return (
+    <div className="mb-4 flex flex-wrap gap-2">
+      {urls.map((url, index) => (
+        <div
+          key={`${url}-${index}`}
+          data-draft-edit-thumb-index={index}
+          draggable={!disabled}
+          title="Drag to reorder. The first photo is the hero."
+          onPointerDown={(e) => {
+            if (disabled || e.button !== 0) return;
+            pointerDragRef.current = { index, startX: e.clientX, startY: e.clientY, moved: false };
+            setDragIndex(index);
+            setDropIndex(index);
+            setDragGhost({ x: e.clientX, y: e.clientY });
+          }}
+          onPointerEnter={() => {
+            if (!disabled && dragIndex >= 0) setDropIndex(index);
+          }}
+          onDragStart={(e) => {
+            dragIndexRef.current = index;
+            setDragIndex(index);
+            setDropIndex(index);
+            e.dataTransfer.effectAllowed = "move";
+            e.dataTransfer.setData("text/plain", String(index));
+          }}
+          onDragEnd={clearDragState}
+          onDragOver={(e) => {
+            e.preventDefault();
+            e.dataTransfer.dropEffect = "move";
+            setDropIndex(index);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            const parsed = Number.parseInt(e.dataTransfer.getData("text/plain"), 10);
+            const from = dragIndexRef.current ?? (Number.isNaN(parsed) ? null : parsed);
+            if (from != null && from !== index) onReorder(moveDraftImageOrder(urls, from, index));
+            clearDragState();
+          }}
+          className={[
+            "group relative flex h-24 w-24 shrink-0 overflow-hidden rounded-[10px] border border-[var(--admin-border)] bg-white shadow-sm",
+            disabled ? "cursor-not-allowed opacity-60" : "cursor-grab active:cursor-grabbing",
+            dragIndex === index ? "opacity-40" : "",
+            dropIndex === index && dragIndex >= 0 ? "ring-2 ring-[var(--admin-accent)] ring-offset-2" : "",
+          ].filter(Boolean).join(" ")}
+        >
+          <span className="pointer-events-none absolute left-1 top-1 z-10 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
+            {index + 1}
+          </span>
+          <img src={url} alt="" className="h-full w-full object-cover" draggable={false} loading="lazy" decoding="async" />
+        </div>
+      ))}
+      {dragIndex >= 0 && dragGhost ? (
+        <div
+          className="pointer-events-none fixed z-[9999] h-24 w-24 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[10px] border-2 border-[var(--admin-accent)] bg-white shadow-2xl"
+          style={{ left: dragGhost.x, top: dragGhost.y }}
+          aria-hidden
+        >
+          <img src={urls[dragIndex]} alt="" className="h-full w-full object-cover" draggable={false} />
+        </div>
+      ) : null}
+    </div>
+  );
+}
 
 export default function DraftModule() {
   const [items, setItems] = useState([]);
@@ -22,6 +158,9 @@ export default function DraftModule() {
   const [previewItem, setPreviewItem] = useState(null);
   const [previewIndex, setPreviewIndex] = useState(0);
   const [saving, setSaving] = useState(false);
+  const [editImageOrder, setEditImageOrder] = useState([]);
+  const [editReplaceFile, setEditReplaceFile] = useState(null);
+  const [editReplacePreviewUrl, setEditReplacePreviewUrl] = useState("");
 
   // Form state for editing
   const [editForm, setEditForm] = useState({
@@ -146,7 +285,13 @@ export default function DraftModule() {
   }, []);
 
   const handleEditClick = (item) => {
+    const list = Array.isArray(item.galleryImageUrls) ? item.galleryImageUrls : [];
+    const fallback = typeof item.imageUrl === "string" ? item.imageUrl.trim() : "";
+    const images = [...new Set([...list, fallback].map((url) => String(url ?? "").trim()).filter(Boolean))];
     setEditItem(item);
+    setEditImageOrder(images);
+    setEditReplaceFile(null);
+    setEditReplacePreviewUrl("");
     setEditForm({
       title: item.title || "",
       description: item.description || "",
@@ -155,6 +300,21 @@ export default function DraftModule() {
       tagsText: (item.tags || []).join(", "),
     });
   };
+
+  const closeEdit = () => {
+    setEditItem(null);
+    setEditReplaceFile(null);
+    setEditReplacePreviewUrl((prev) => {
+      if (prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+      return "";
+    });
+  };
+
+  useEffect(() => {
+    return () => {
+      if (editReplacePreviewUrl.startsWith("blob:")) URL.revokeObjectURL(editReplacePreviewUrl);
+    };
+  }, [editReplacePreviewUrl]);
 
   const handleFormChange = (field, value) => {
     setEditForm((prev) => {
@@ -200,6 +360,21 @@ export default function DraftModule() {
         status: publishImmediate ? "active" : "draft",
       };
 
+      let nextImageOrder = [...editImageOrder];
+      if (editReplaceFile) {
+        const uploaded = await uploadProductDraftImage({
+          draftId: editItem.sourceDocId,
+          file: editReplaceFile,
+        });
+        if (uploaded.imageUrl) nextImageOrder = [...nextImageOrder, uploaded.imageUrl];
+      }
+      nextImageOrder = [...new Set(nextImageOrder.map((url) => String(url ?? "").trim()).filter(Boolean))];
+      if (nextImageOrder.length) {
+        patch.imageUrls = nextImageOrder;
+        patch.imageUrl = nextImageOrder[0];
+        patch.thumbnailUrl = nextImageOrder[0];
+      }
+
       if (publishImmediate) {
         // Update draft with new data first, then publish
         await updateProductDraft(editItem.sourceDocId, patch);
@@ -215,7 +390,7 @@ export default function DraftModule() {
           : `Changes to "${patch.title}" saved successfully.`
       );
 
-      setEditItem(null);
+      closeEdit();
       await loadDrafts();
     } catch (err) {
       setError(toFriendlyError(err, "Failed to save design details."));
@@ -660,7 +835,7 @@ export default function DraftModule() {
                 </p>
               </div>
               <button
-                onClick={() => setEditItem(null)}
+                onClick={closeEdit}
                 className="text-[var(--admin-text-muted)] hover:text-[var(--admin-text)] text-lg p-1.5 hover:bg-black/5 rounded-xl transition"
               >
                 ✕
@@ -753,13 +928,69 @@ export default function DraftModule() {
                   Separate tags with commas. These help users search and filter designs.
                 </span>
               </div>
+
+              <section className="rounded-xl border border-dashed border-[var(--admin-border)] bg-white/95 p-4">
+                <p className="mb-3 text-sm font-semibold text-[var(--admin-text)]">Replace image (optional)</p>
+                {editImageOrder.length > 1 ? (
+                  <p className="muted m-0 mb-3 text-xs leading-relaxed">
+                    Drag numbered thumbnails to reorder. The first is the hero. Order saves to this draft before publishing.
+                  </p>
+                ) : editImageOrder.length === 1 ? (
+                  <p className="muted m-0 mb-3 text-xs leading-relaxed">
+                    The first image is the hero. Add another photo or save a new order before publishing.
+                  </p>
+                ) : (
+                  <p className="muted m-0 mb-3 text-xs leading-relaxed">
+                    Add a photo to attach an image to this draft.
+                  </p>
+                )}
+                <DraftEditImageThumbnails
+                  urls={editImageOrder}
+                  disabled={saving}
+                  onReorder={setEditImageOrder}
+                />
+                <div className="flex flex-wrap items-start gap-4">
+                  <label
+                    htmlFor="draft-edit-replace-image"
+                    className="inline-flex min-h-[100px] min-w-[120px] cursor-pointer flex-col items-center justify-center rounded-[10px] border border-[var(--admin-border)] bg-white px-4 py-5 text-center text-sm text-[var(--admin-text-muted)] shadow-[inset_0_1px_1px_rgba(22,34,42,0.04)] transition hover:border-[rgba(63,127,98,0.45)] hover:bg-[rgba(63,127,98,0.06)] hover:text-[var(--admin-text)]"
+                  >
+                    <span className="text-2xl leading-none text-[var(--admin-accent)]">+</span>
+                    <span className="mt-1.5 font-medium">Add photo</span>
+                  </label>
+                  <input
+                    id="draft-edit-replace-image"
+                    className="sr-only"
+                    type="file"
+                    accept="image/*"
+                    disabled={saving}
+                    onChange={(e) => {
+                      const file = e.target.files?.[0] ?? null;
+                      setEditReplaceFile(file);
+                      setEditReplacePreviewUrl((prev) => {
+                        if (prev.startsWith("blob:")) URL.revokeObjectURL(prev);
+                        return file ? URL.createObjectURL(file) : "";
+                      });
+                    }}
+                  />
+                  {editReplacePreviewUrl ? (
+                    <img
+                      src={editReplacePreviewUrl}
+                      alt=""
+                      className="h-28 w-28 rounded-[10px] border border-[var(--admin-border)] object-cover shadow-sm"
+                    />
+                  ) : null}
+                </div>
+                <p className="muted small mb-0 mt-3">
+                  {editReplaceFile?.name || "No file selected"}
+                </p>
+              </section>
             </div>
 
             {/* Modal Footer */}
             <div className="p-6 border-t border-[var(--admin-border)] bg-[var(--admin-bg-deep)]/40 flex flex-col sm:flex-row justify-end gap-3">
               <button
                 type="button"
-                onClick={() => setEditItem(null)}
+                onClick={closeEdit}
                 className="px-5 py-2.5 rounded-xl border border-[var(--admin-border)] text-[var(--admin-text-muted)] hover:text-[var(--admin-text)] bg-slate-50 hover:bg-slate-100 font-medium transition order-3 sm:order-1 text-center"
                 disabled={saving}
               >

@@ -515,7 +515,7 @@ export function InspirationGalleryPage() {
                 </div>
               ) : (
                 <div className="inspiration-page__grid">
-                  {filteredItems.map((item) => {
+                  {filteredItems.map((item, index) => {
                     return (
                       <article
                         key={item.id}
@@ -525,14 +525,22 @@ export function InspirationGalleryPage() {
                           type="button"
                           className="inspiration-page__card-hitarea"
                           aria-label={`Open ${item.title}`}
-                          onClick={() => openDetails(item.id)}
+                          onClick={() => openDetails(item.documentId ?? item.id)}
                           onContextMenu={(event) => event.preventDefault()}
                           onDragStart={(event) => event.preventDefault()}
                         >
-                          <div
+                          <img
                             className="inspiration-page__card-media"
-                            style={{
-                              backgroundImage: `url(${item.imageUrl})`,
+                            src={item.imageUrl}
+                            alt=""
+                            loading={index < 8 ? "eager" : "lazy"}
+                            fetchPriority={index < 4 ? "high" : "auto"}
+                            decoding="async"
+                            draggable="false"
+                            onError={(event) => {
+                              if (item.fallbackImageUrl && event.currentTarget.src !== item.fallbackImageUrl) {
+                                event.currentTarget.src = item.fallbackImageUrl;
+                              }
                             }}
                             onContextMenu={(event) => event.preventDefault()}
                             onDragStart={(event) => event.preventDefault()}
