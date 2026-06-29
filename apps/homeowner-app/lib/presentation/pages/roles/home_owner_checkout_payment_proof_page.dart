@@ -2,11 +2,13 @@ import 'dart:io' show File;
 
 import 'package:app/core/home_owner/architecture_payment_terms.dart';
 import 'package:app/core/home_owner/cart_store.dart';
+import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
@@ -43,13 +45,14 @@ class HomeOwnerCheckoutPaymentProofPage extends StatefulWidget {
     Map<String, dynamic> args,
   ) {
     return HomeOwnerCheckoutPaymentProofPage(
-      totalFormatted:
-          RouteArgs.string(args, 'totalFormatted') ?? 'PKR 0',
+      totalFormatted: RouteArgs.string(args, 'totalFormatted') ?? 'PKR 0',
       itemCount: RouteArgs.intValue(args, 'itemCount') ?? 0,
       cartProductIds: _cartProductIdsFromRoute(args),
       cartItems: _cartItemsFromRoute(args),
-      architecturePaymentTermIndex:
-          RouteArgs.intValue(args, 'architecturePaymentTermIndex'),
+      architecturePaymentTermIndex: RouteArgs.intValue(
+        args,
+        'architecturePaymentTermIndex',
+      ),
     );
   }
 
@@ -71,11 +74,12 @@ class HomeOwnerCheckoutPaymentProofPage extends StatefulWidget {
           subtitle: m['subtitle']?.toString() ?? '',
           unitPricePkr: int.tryParse(m['unitPricePkr']?.toString() ?? '') ?? 0,
           quantity: int.tryParse(m['quantity']?.toString() ?? '') ?? 1,
-          imageAsset: imageAsset == null || imageAsset.isEmpty ? null : imageAsset,
-          previewImageUrl:
-              previewImageUrl == null || previewImageUrl.isEmpty
-                  ? null
-                  : previewImageUrl,
+          imageAsset: imageAsset == null || imageAsset.isEmpty
+              ? null
+              : imageAsset,
+          previewImageUrl: previewImageUrl == null || previewImageUrl.isEmpty
+              ? null
+              : previewImageUrl,
           categoryId: m['categoryId']?.toString(),
         ),
       );
@@ -129,41 +133,65 @@ class _HomeOwnerCheckoutPaymentProofPageState
   Future<void> _submit() async {
     if (_imagePath == null || _submitting) return;
     setState(() => _submitting = true);
-    // Simulated upload until Storage + order attachment API is available.
-    await Future<void>.delayed(const Duration(milliseconds: 500));
-    if (!mounted) return;
-    final checkoutLines = widget.cartItems.isNotEmpty
-        ? widget.cartItems
-        : widget.cartProductIds
-              .map(
-                (id) => CartItem(
-                  id: id,
-                  title: 'Purchased design',
-                  subtitle: '',
-                  unitPricePkr: 0,
-                  quantity: 1,
-                ),
-              )
-              .toList(growable: false);
-    await PurchasedAssetsStore.instance.addFromCheckoutItems(
-      checkoutLines,
-      architectureTermPaid: ArchitecturePaymentTerm.fromIndex(
-        widget.architecturePaymentTermIndex,
-      ),
-    );
-    CartStore.instance.clear();
-    if (!mounted) return;
-    setState(() => _submitting = false);
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(
-        content: Text(
-          'Receipt received. We will verify your payment and confirm your order.',
+    try {
+      // Simulated upload until Storage + order attachment API is available.
+      await Future<void>.delayed(const Duration(milliseconds: 500));
+      if (!mounted) return;
+      final checkoutLines = widget.cartItems.isNotEmpty
+          ? widget.cartItems
+          : widget.cartProductIds
+                .map(
+                  (id) => CartItem(
+                    id: id,
+                    title: 'Purchased design',
+                    subtitle: '',
+                    unitPricePkr: 0,
+                    quantity: 1,
+                  ),
+                )
+                .toList(growable: false);
+      await PurchasedAssetsStore.instance.addFromCheckoutItems(
+        checkoutLines,
+        architectureTermPaid: ArchitecturePaymentTerm.fromIndex(
+          widget.architecturePaymentTermIndex,
         ),
-        duration: Duration(seconds: 3),
-      ),
-    );
-    if (!mounted) return;
-    Navigator.of(context).pop();
+      );
+      CartStore.instance.clear();
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text(
+            'Receipt received. We will verify your payment and confirm your order.',
+          ),
+          duration: Duration(seconds: 3),
+        ),
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop();
+    } catch (error, stackTrace) {
+      await reportAppError(
+        screenName: 'HomeOwnerCheckoutPaymentProofPage',
+        operation: 'submitPaymentProof',
+        errorCategory: 'PaymentProofSubmissionError',
+        message: 'Payment proof submission failed',
+        error: error,
+        stackTrace: stackTrace,
+        severity: ErrorSeverity.high,
+        context: {
+          'hasSelectedProof': _imagePath != null,
+          'itemCount': widget.itemCount,
+        },
+      );
+      if (!mounted) return;
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Could not submit payment proof. Please try again.'),
+          duration: Duration(seconds: 3),
+        ),
+      );
+    }
   }
 
   @override
@@ -252,10 +280,7 @@ class _HomeOwnerCheckoutPaymentProofPageState
                       borderRadius: BorderRadius.circular(previewRadius),
                       child: AspectRatio(
                         aspectRatio: 4 / 3,
-                        child: Image.file(
-                          File(_imagePath!),
-                          fit: BoxFit.cover,
-                        ),
+                        child: Image.file(File(_imagePath!), fit: BoxFit.cover),
                       ),
                     ),
                     Align(
@@ -278,8 +303,7 @@ class _HomeOwnerCheckoutPaymentProofPageState
                   _PrimaryGradientButton(
                     data: data,
                     label: _submitting ? 'Submitting…' : 'Submit proof',
-                    onTap:
-                        _imagePath == null || _submitting ? null : _submit,
+                    onTap: _imagePath == null || _submitting ? null : _submit,
                     loading: _submitting,
                   ),
                 ],
@@ -394,8 +418,7 @@ class _PrimaryGradientButton extends StatelessWidget {
                     height: data.sr(20).clamp(18.0, 22.0),
                     child: const CircularProgressIndicator(
                       strokeWidth: 2.2,
-                      valueColor:
-                          AlwaysStoppedAnimation<Color>(Colors.white),
+                      valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
                     ),
                   )
                 : Text(

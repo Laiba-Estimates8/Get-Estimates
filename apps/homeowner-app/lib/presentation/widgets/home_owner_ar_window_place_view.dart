@@ -1,6 +1,7 @@
 import 'dart:io' show Platform;
 
 import 'package:app/core/feature_flags/home_owner_ar_features.dart';
+import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:ar_flutter_plugin_2/datatypes/config_planedetection.dart';
 import 'package:ar_flutter_plugin_2/datatypes/hittest_result_types.dart';
 import 'package:ar_flutter_plugin_2/datatypes/node_types.dart';
@@ -11,8 +12,10 @@ import 'package:ar_flutter_plugin_2/managers/ar_session_manager.dart';
 import 'package:ar_flutter_plugin_2/models/ar_hittest_result.dart';
 import 'package:ar_flutter_plugin_2/models/ar_node.dart';
 import 'package:ar_flutter_plugin_2/widgets/ar_view.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+
 /// Fullscreen AR: ray through the yellow dot to a **wall plane**, then place the window GLB.
 ///
 /// [modelUrl] must be an `https://` GLB URL (e.g. mesh API or signed Storage URL). On iOS the
@@ -27,7 +30,8 @@ class HomeOwnerArWindowPlaceView extends StatefulWidget {
       _HomeOwnerArWindowPlaceViewState();
 }
 
-class _HomeOwnerArWindowPlaceViewState extends State<HomeOwnerArWindowPlaceView> {
+class _HomeOwnerArWindowPlaceViewState
+    extends State<HomeOwnerArWindowPlaceView> {
   ARSessionManager? _arSession;
   ARObjectManager? _arObjects;
   ARNode? _placed;
@@ -109,10 +113,9 @@ class _HomeOwnerArWindowPlaceViewState extends State<HomeOwnerArWindowPlaceView>
     try {
       final hits = await session.hitTestScreenCenter();
       if (!mounted) return;
-      final planeHits = hits
-          .where((h) => h.type == ARHitTestResultType.plane)
-          .toList()
-        ..sort((a, b) => a.distance.compareTo(b.distance));
+      final planeHits =
+          hits.where((h) => h.type == ARHitTestResultType.plane).toList()
+            ..sort((a, b) => a.distance.compareTo(b.distance));
       if (planeHits.isEmpty) {
         setState(() {
           _errorMessage =
@@ -144,6 +147,21 @@ class _HomeOwnerArWindowPlaceViewState extends State<HomeOwnerArWindowPlaceView>
               'Could not load the model. Check your network and that the link is a valid GLB.';
         });
       }
+    } catch (error, stackTrace) {
+      await reportAppError(
+        screenName: 'HomeOwnerArWindowPlaceView',
+        operation: 'placeWindowAtScreenCenter',
+        errorCategory: 'ArWindowPlacementError',
+        message: 'AR window placement failed',
+        error: error,
+        stackTrace: stackTrace,
+        severity: ErrorSeverity.medium,
+      );
+      if (!mounted) return;
+      setState(() {
+        _errorMessage =
+            'Could not place the window right now. Please try again.';
+      });
     } finally {
       if (mounted) setState(() => _busy = false);
     }
@@ -235,8 +253,9 @@ class _HomeOwnerArWindowPlaceViewState extends State<HomeOwnerArWindowPlaceView>
                     style: FilledButton.styleFrom(
                       minimumSize: const Size(double.infinity, 48),
                     ),
-                    onPressed:
-                        !_busy && kShowArWindowPlaceFeature ? _placeAtScreenCenter : null,
+                    onPressed: !_busy && kShowArWindowPlaceFeature
+                        ? _placeAtScreenCenter
+                        : null,
                     icon: _busy
                         ? const SizedBox(
                             width: 20,

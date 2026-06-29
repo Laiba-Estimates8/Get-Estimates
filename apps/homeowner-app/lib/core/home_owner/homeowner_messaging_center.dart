@@ -5,6 +5,7 @@ import 'package:app/core/home_owner/bid_chat_image_encode.dart';
 import 'package:app/core/home_owner/bid_chat_incoming_feedback.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/services/notification_service.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
@@ -159,7 +160,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         jsonEncode(_fabricAcknowledgedMessageId),
       );
     } catch (e) {
-      debugPrint('[HomeownerMessagingCenter] persist fabric acks: $e');
+      appDebugLog('[HomeownerMessagingCenter] persist fabric acks: $e');
     }
   }
 
@@ -178,7 +179,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         }
       }
     } catch (e) {
-      debugPrint('[HomeownerMessagingCenter] load fabric acks: $e');
+      appDebugLog('[HomeownerMessagingCenter] load fabric acks: $e');
     }
   }
 
@@ -220,7 +221,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
     try {
       await homeownerEnsureSupportThread(uid);
     } catch (e) {
-      debugPrint('[HomeownerMessagingCenter] ensureSupportThread failed: $e');
+      appDebugLog('[HomeownerMessagingCenter] ensureSupportThread failed: $e');
     }
 
     _listenSupportLastMessage(uid);
@@ -229,7 +230,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         .where('homeownerId', isEqualTo: uid)
         .snapshots()
         .listen(_onProjectsSnapshot, onError: (e) {
-      debugPrint('[HomeownerMessagingCenter] projects stream: $e');
+      appDebugLog('[HomeownerMessagingCenter] projects stream: $e');
     });
   }
 
@@ -279,15 +280,15 @@ class HomeownerMessagingCenter extends ChangeNotifier {
 
   void _listenResponses(String projectId) {
     if (_responseSubs.containsKey(projectId)) return;
-    _responseSubs[projectId] = FirebaseFirestore.instance
+      _responseSubs[projectId] = FirebaseFirestore.instance
         .collection('bid_projects')
         .doc(projectId)
         .collection('responses')
         .snapshots()
-        .listen(
+      .listen(
  (snap) => _onResponsesSnapshot(projectId, snap),
       onError: (e) {
-        debugPrint('[HomeownerMessagingCenter] responses $projectId: $e');
+        appDebugLog('[HomeownerMessagingCenter] responses $projectId: $e');
       },
     );
   }
@@ -405,7 +406,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         _emitFabricList();
       },
       onError: (e) {
-        debugPrint('[HomeownerMessagingCenter] homeowner gate $key: $e');
+        appDebugLog('[HomeownerMessagingCenter] homeowner gate $key: $e');
       },
     );
   }
@@ -497,7 +498,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         _emitFabricList();
       },
       onError: (e) {
-        debugPrint('[HomeownerMessagingCenter] fabric last msg $key: $e');
+        appDebugLog('[HomeownerMessagingCenter] fabric last msg $key: $e');
       },
     );
   }
@@ -585,7 +586,7 @@ class HomeownerMessagingCenter extends ChangeNotifier {
         notifyListeners();
       },
       onError: (e) {
-        debugPrint('[HomeownerMessagingCenter] support last msg: $e');
+        appDebugLog('[HomeownerMessagingCenter] support last msg: $e');
       },
     );
   }

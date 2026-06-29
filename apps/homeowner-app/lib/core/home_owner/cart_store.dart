@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 import 'dart:convert';
 
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:flutter/foundation.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -163,8 +164,8 @@ class CartStore extends ChangeNotifier {
           }
         }
       } catch (error, stackTrace) {
-        debugPrint('[CartStore] Failed to restore cart: $error');
-        debugPrintStack(stackTrace: stackTrace);
+        appDebugLog('[CartStore] Failed to restore cart: $error');
+        appDebugStack(stackTrace: stackTrace);
       }
     }
     _loaded = true;
@@ -229,8 +230,8 @@ class CartStore extends ChangeNotifier {
       final encoded = jsonEncode(_items.map((item) => item.toJson()).toList());
       await prefs.setString(_prefsKey, encoded);
     } catch (error, stackTrace) {
-      debugPrint('[CartStore] Failed to persist cart: $error');
-      debugPrintStack(stackTrace: stackTrace);
+      appDebugLog('[CartStore] Failed to persist cart: $error');
+      appDebugStack(stackTrace: stackTrace);
     }
   }
 }

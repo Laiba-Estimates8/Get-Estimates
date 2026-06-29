@@ -6,12 +6,14 @@ import 'package:app/core/home_owner/bid_chat_image_encode.dart';
 import 'package:app/core/home_owner/bid_chat_incoming_feedback.dart';
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/navigation/route_args.dart';
+import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_estimate_price_card.dart'
     show bidProjectEstimatedAmountPkr;
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
@@ -28,7 +30,8 @@ class HomeOwnerBidVendorChatPage extends StatefulWidget {
       _HomeOwnerBidVendorChatPageState();
 }
 
-class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage> {
+class _HomeOwnerBidVendorChatPageState
+    extends State<HomeOwnerBidVendorChatPage> {
   static const _designWidth = HomeOwnerBidVendorChatPage._designWidth;
   static const _designHeight = HomeOwnerBidVendorChatPage._designHeight;
 
@@ -140,11 +143,25 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
           .doc(_vendorId)
           .collection('messages')
           .add({
-        'senderId': uid,
-        'text': text,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    } catch (e) {
+            'senderId': uid,
+            'text': text,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+    } catch (e, stackTrace) {
+      await reportAppError(
+        screenName: 'HomeOwnerBidVendorChatPage',
+        operation: 'sendVendorChatMessage',
+        errorCategory: 'VendorChatSendError',
+        message: 'Bid vendor chat message send failed',
+        error: e,
+        stackTrace: stackTrace,
+        severity: ErrorSeverity.high,
+        context: {
+          'hasBidProjectId': _bidProjectId.isNotEmpty,
+          'hasVendorId': _vendorId.isNotEmpty,
+          'messageLength': text.length,
+        },
+      );
       if (mounted) {
         await AppMessagePopup.show(
           context,
@@ -198,14 +215,27 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
           .doc(_vendorId)
           .collection('messages')
           .add({
-        'senderId': uid,
-        'text': kBidChatImagePlaceholderText,
-        'messageType': kBidChatMessageTypeImage,
-        'imageMime': 'image/jpeg',
-        'imageBase64': b64,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
-    } catch (e) {
+            'senderId': uid,
+            'text': kBidChatImagePlaceholderText,
+            'messageType': kBidChatMessageTypeImage,
+            'imageMime': 'image/jpeg',
+            'imageBase64': b64,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
+    } catch (e, stackTrace) {
+      await reportAppError(
+        screenName: 'HomeOwnerBidVendorChatPage',
+        operation: 'sendVendorChatPhoto',
+        errorCategory: 'VendorChatPhotoSendError',
+        message: 'Bid vendor chat photo send failed',
+        error: e,
+        stackTrace: stackTrace,
+        severity: ErrorSeverity.high,
+        context: {
+          'hasBidProjectId': _bidProjectId.isNotEmpty,
+          'hasVendorId': _vendorId.isNotEmpty,
+        },
+      );
       if (mounted) {
         await AppMessagePopup.show(
           context,
@@ -333,18 +363,20 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                       Text(
                         'Fabricator proposal',
                         style: TextStyle(
-                          color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
+                          color: isDark
+                              ? AppColors.darkMutedText
+                              : const Color(0xFF6A7282),
                           fontSize: data.sp(12).clamp(11.0, 12.0),
                           fontWeight: FontWeight.w500,
                         ),
                       ),
                       SizedBox(height: data.sy(4)),
                       Text(
-                        quote > 0
-                            ? _formatPkr(quote)
-                            : 'Quote amount not set',
+                        quote > 0 ? _formatPkr(quote) : 'Quote amount not set',
                         style: TextStyle(
-                          color: isDark ? AppColors.darkText : const Color(0xFF0A0A0A),
+                          color: isDark
+                              ? AppColors.darkText
+                              : const Color(0xFF0A0A0A),
                           fontSize: data.sp(20).clamp(17.0, 20.0),
                           fontWeight: FontWeight.w700,
                         ),
@@ -361,7 +393,9 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                   ),
                   icon: Icon(
                     Icons.expand_less_rounded,
-                    color: isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF),
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF9CA3AF),
                     size: data.sr(22),
                   ),
                   tooltip: 'Hide summary',
@@ -372,7 +406,9 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
             Text(
               'Project',
               style: TextStyle(
-                color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFF6A7282),
                 fontSize: data.sp(11).clamp(10.0, 11.0),
                 fontWeight: FontWeight.w500,
               ),
@@ -391,7 +427,9 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
               Text(
                 specs,
                 style: TextStyle(
-                  color: isDark ? AppColors.darkMutedText : const Color(0xFF6B7280),
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF6B7280),
                   fontSize: data.sp(12).clamp(11.0, 12.0),
                   height: 1.35,
                 ),
@@ -402,7 +440,9 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
               Text(
                 'Your listed budget: ${_formatPkr(budget)}',
                 style: TextStyle(
-                  color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF6A7282),
                   fontSize: data.sp(12).clamp(11.0, 12.0),
                 ),
               ),
@@ -412,7 +452,9 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
               Text(
                 'Proposal',
                 style: TextStyle(
-                  color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF6A7282),
                   fontSize: data.sp(11).clamp(10.0, 11.0),
                   fontWeight: FontWeight.w500,
                 ),
@@ -492,7 +534,9 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                         .snapshots(),
                     builder: (context, responseSnap) {
                       final project = projectSnap.data?.data();
-                      final responseDoc = _latestResponseDoc(responseSnap.data?.docs);
+                      final responseDoc = _latestResponseDoc(
+                        responseSnap.data?.docs,
+                      );
                       final response = responseDoc?.data();
 
                       return Column(
@@ -561,8 +605,9 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           color: const Color(0xFF8C95A3),
-                                          fontSize:
-                                              data.sp(14).clamp(12.0, 14.0),
+                                          fontSize: data
+                                              .sp(14)
+                                              .clamp(12.0, 14.0),
                                           height: 1.45,
                                         ),
                                       ),
@@ -580,27 +625,29 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                                     itemBuilder: (context, i) {
                                       final doc = _messages[i];
                                       final m = doc.data();
-                                      final senderId =
-                                          (m['senderId'] ?? '').toString();
-                                      final rawText =
-                                          (m['text'] ?? '').toString();
-                                      final b64 =
-                                          (m['imageBase64'] ?? '').toString();
+                                      final senderId = (m['senderId'] ?? '')
+                                          .toString();
+                                      final rawText = (m['text'] ?? '')
+                                          .toString();
+                                      final b64 = (m['imageBase64'] ?? '')
+                                          .toString();
                                       final isImage =
                                           (m['messageType'] ?? '').toString() ==
-                                                  kBidChatMessageTypeImage &&
-                                              b64.isNotEmpty;
+                                              kBidChatMessageTypeImage &&
+                                          b64.isNotEmpty;
                                       Uint8List? imageBytes;
                                       if (isImage) {
                                         try {
                                           imageBytes = base64Decode(b64);
                                         } catch (_) {}
                                       }
-                                      final hideCaption = isImage &&
+                                      final hideCaption =
+                                          isImage &&
                                           rawText.trim() ==
                                               kBidChatImagePlaceholderText;
-                                      final textForBubble =
-                                          hideCaption ? '' : rawText;
+                                      final textForBubble = hideCaption
+                                          ? ''
+                                          : rawText;
                                       final isMe = senderId == uid;
                                       final showName = !isMe;
                                       return Padding(
@@ -610,9 +657,8 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                                         child: isMe
                                             ? _rightBubble(
                                                 data,
-                                                text: textForBubble
-                                                        .trim()
-                                                        .isEmpty
+                                                text:
+                                                    textForBubble.trim().isEmpty
                                                     ? null
                                                     : textForBubble,
                                                 imageBytes: imageBytes,
@@ -763,7 +809,9 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                 Text(
                   _peerTitle,
                   style: TextStyle(
-                    color: isDark ? AppColors.darkText : const Color(0xFF646464),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF646464),
                     fontSize: data.sp(14).clamp(13.0, 14.0),
                     fontWeight: FontWeight.w500,
                   ),
@@ -788,7 +836,9 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
                   message: message,
                   imageBytes: imageBytes,
                   textStyle: TextStyle(
-                    color: isDark ? AppColors.darkText : const Color(0xFF646464),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF646464),
                     fontSize: data.sp(12).clamp(11.0, 12.0),
                     fontWeight: FontWeight.w500,
                   ),
@@ -798,7 +848,9 @@ class _HomeOwnerBidVendorChatPageState extends State<HomeOwnerBidVendorChatPage>
               Text(
                 time,
                 style: TextStyle(
-                  color: isDark ? AppColors.darkMutedText : const Color(0xFF797C7B),
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF797C7B),
                   fontSize: data.sp(10).clamp(9.0, 10.0),
                   fontWeight: FontWeight.w500,
                 ),

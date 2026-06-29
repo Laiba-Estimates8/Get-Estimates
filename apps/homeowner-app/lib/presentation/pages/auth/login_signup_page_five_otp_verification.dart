@@ -6,6 +6,7 @@ import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -191,8 +192,8 @@ class _LoginSignupPageFiveOtpVerificationState
       });
     } catch (e, st) {
       if (!mounted) return;
-      debugPrint('[PhoneAuth] verifyOtp(non-Firebase): $e');
-      debugPrintStack(stackTrace: st);
+      appDebugLog('[PhoneAuth] verifyOtp(non-Firebase): $e');
+      appDebugStack(stackTrace: st);
       setState(() {
         _isLoading = false;
         _errorMessage = 'Verification failed. Please try again.';
@@ -248,8 +249,8 @@ class _LoginSignupPageFiveOtpVerificationState
             });
           } catch (e, st) {
             if (!mounted) return;
-            debugPrint('[PhoneAuth] resend verificationCompleted: $e');
-            debugPrintStack(stackTrace: st);
+            appDebugLog('[PhoneAuth] resend verificationCompleted: $e');
+            appDebugStack(stackTrace: st);
             setState(() => _isLoading = false);
           }
         },
@@ -279,8 +280,8 @@ class _LoginSignupPageFiveOtpVerificationState
       );
     } catch (e, st) {
       if (!mounted) return;
-      debugPrint('[PhoneAuth] resend verifyPhoneNumber outer catch: $e');
-      debugPrintStack(stackTrace: st);
+      appDebugLog('[PhoneAuth] resend verifyPhoneNumber outer catch: $e');
+      appDebugStack(stackTrace: st);
       setState(() {
         _isLoading = false;
         _errorMessage = 'Could not resend OTP. Please try again.';

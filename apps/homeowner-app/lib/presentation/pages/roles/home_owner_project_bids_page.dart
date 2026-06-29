@@ -994,25 +994,6 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
     return _BidFabricatorAvatar(data: data, bid: bid);
   }
 
-  Widget _avatarFallback(String initials) {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
-        ),
-      ),
-      alignment: Alignment.center,
-      child: Text(
-        initials,
-        style: const TextStyle(
-          color: Colors.white,
-          fontSize: 18,
-          fontWeight: FontWeight.w700,
-        ),
-      ),
-    );
-  }
-
   void _openFabricatorProfile(BuildContext context, _BidData bid) {
     Navigator.of(context).pushNamed(
       AppRouter.homeOwnerFabricatorProfile,
@@ -1023,15 +1004,6 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
         'avatarUrl': bid.avatarUrl,
       },
     );
-  }
-
-  String _initialsForName(String name) {
-    final parts = name.trim().split(RegExp(r'\s+')).where((e) => e.isNotEmpty);
-    final list = parts.toList();
-    if (list.isEmpty) return 'F';
-    if (list.length == 1) return list.first.substring(0, 1).toUpperCase();
-    return '${list.first.substring(0, 1)}${list.last.substring(0, 1)}'
-        .toUpperCase();
   }
 
   Widget _miniMetric(
@@ -1320,7 +1292,6 @@ class _BidFabricatorAvatar extends StatelessWidget {
         .toUpperCase();
   }
 }
-
 
 
 

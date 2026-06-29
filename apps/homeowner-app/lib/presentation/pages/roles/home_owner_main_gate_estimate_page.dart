@@ -7,6 +7,7 @@ import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
@@ -21,6 +22,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
 class HomeOwnerMainGateEstimatePage extends StatefulWidget {
   const HomeOwnerMainGateEstimatePage({
     super.key,
@@ -667,7 +669,7 @@ class _HomeOwnerMainGateEstimatePageState
             .delete();
       }
     } catch (e) {
-      debugPrint('Delete saved estimate error: $e');
+      appDebugLog('Delete saved estimate error: $e');
       if (mounted) {
         await AppMessagePopup.show(
           context,
@@ -868,7 +870,7 @@ class _HomeOwnerMainGateEstimatePageState
       });
       return true;
     } catch (e) {
-      debugPrint('Firebase save error: $e');
+      appDebugLog('Firebase save error: $e');
       return false;
     }
   }
@@ -1002,7 +1004,7 @@ class _HomeOwnerMainGateEstimatePageState
             'designId': _designId,
           });
         } catch (e) {
-          debugPrint('Firebase notification error: $e');
+          appDebugLog('Firebase notification error: $e');
         }
       }
       if (!mounted) return;

@@ -3,6 +3,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/l10n/app_localizations.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 
 class OnboardingPageThree extends StatefulWidget {
@@ -19,7 +20,7 @@ class _OnboardingPageThreeState extends State<OnboardingPageThree> {
   @override
   void initState() {
     super.initState();
-    debugPrint('[STARTUP_FLOW] OnboardingPageThree.initState');
+    appDebugLog('[STARTUP_FLOW] OnboardingPageThree.initState');
   }
 
   @override
@@ -100,7 +101,7 @@ class _OnboardingPageThreeState extends State<OnboardingPageThree> {
                 height: (screenHeight * 0.04).clamp(28.0, 40.0),
                 child: TextButton(
                   onPressed: () {
-                    debugPrint(
+                    appDebugLog(
                       '[STARTUP_FLOW] OnboardingPageThree GoBack -> '
                       'pushReplacementNamed(${AppRouter.onboardingTwo})',
                     );
@@ -188,7 +189,7 @@ class _OnboardingPageThreeState extends State<OnboardingPageThree> {
               height: (screenHeight * 0.062).clamp(48.0, 56.0),
               child: ElevatedButton(
                 onPressed: () async {
-                  debugPrint(
+                  appDebugLog(
                     '[STARTUP_FLOW] OnboardingPageThree GetStarted -> '
                     'setHasSeenOnboarding(true) then '
                     'pushReplacementNamed(${AppRouter.loginSignupOne})',

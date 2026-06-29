@@ -79,11 +79,12 @@ class _HomeOwnerAiChatPageState extends State<HomeOwnerAiChatPage> {
         );
       });
     } finally {
-      if (!mounted) return;
-      setState(() {
-        _loading = false;
-      });
-      _scrollToBottom();
+      if (mounted) {
+        setState(() {
+          _loading = false;
+        });
+        _scrollToBottom();
+      }
     }
   }
 

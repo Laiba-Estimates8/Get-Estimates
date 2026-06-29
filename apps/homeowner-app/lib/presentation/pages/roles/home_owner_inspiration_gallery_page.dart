@@ -4,6 +4,8 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
+import 'package:app/core/services/app_error_monitoring.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
@@ -17,6 +19,7 @@ import 'package:app/core/home_owner/inspiration_repository.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
 
@@ -114,10 +117,9 @@ class _HomeOwnerInspirationGalleryPageState
       chips.add(labelForSubCategory(_filterCategoryId, _filterSubCategoryId));
     }
     if (_filterSelectedTags.isNotEmpty) {
-      final tags = _filterSelectedTags
-          .where(isInspirationUserVisibleTag)
-          .toList()
-        ..sort();
+      final tags =
+          _filterSelectedTags.where(isInspirationUserVisibleTag).toList()
+            ..sort();
       chips.addAll(tags);
     }
     return chips;
@@ -208,8 +210,7 @@ class _HomeOwnerInspirationGalleryPageState
         _routeFlowKind == 'entranceDoor' ||
         _routeFlowKind == 'roomDoor') {
       _filterCategoryId = 'doors_gate';
-      _filterSubCategoryId =
-          _doorsGateSubCategoryForRoute(_routeFlowKind)!;
+      _filterSubCategoryId = _doorsGateSubCategoryForRoute(_routeFlowKind)!;
     } else if (_routeFlowKind == 'aluminumPanel') {
       _filterCategoryId = 'wardrobe_panels';
     } else if (_routeFlowKind == 'kitchenWardrobe' ||
@@ -1012,7 +1013,9 @@ class _HomeOwnerInspirationGalleryPageState
         _routeFlowKind == 'kitchenWardrobe' ||
         _routeFlowKind == 'clothingWardrobe';
     final isSafetyGrillsRoute = _routeFlowKind == 'safetyGrills';
-    final doorsGateSubCategoryId = _doorsGateSubCategoryForRoute(_routeFlowKind);
+    final doorsGateSubCategoryId = _doorsGateSubCategoryForRoute(
+      _routeFlowKind,
+    );
     final scopedWindow =
         _routeFlowKind == 'windowEstimate' || _routeWindowEstimatesPresent;
     final isAluminumPanelRoute = _routeFlowKind == 'aluminumPanel';
@@ -1080,10 +1083,8 @@ class _HomeOwnerInspirationGalleryPageState
         : doorsGateSubCategoryId != null
         ? mapped
               .where(
-                (item) => _matchesDoorsGateSubCategory(
-                  item,
-                  doorsGateSubCategoryId,
-                ),
+                (item) =>
+                    _matchesDoorsGateSubCategory(item, doorsGateSubCategoryId),
               )
               .toList()
         : scopedWindow
@@ -1183,14 +1184,12 @@ class _HomeOwnerInspirationGalleryPageState
     ]);
 
     // Consume pending state only once (first render).
-    final pendingProduct =
-        applyPending ? _pendingRouteInspirationProduct : null;
-    final pendingHomeCat =
-        applyPending ? _pendingHomeSearchCategoryId : null;
-    final pendingHomePid =
-        applyPending ? _pendingHomeSearchProductId : null;
-    final pendingHomeQuery =
-        applyPending ? _pendingHomeSearchQuery : null;
+    final pendingProduct = applyPending
+        ? _pendingRouteInspirationProduct
+        : null;
+    final pendingHomeCat = applyPending ? _pendingHomeSearchCategoryId : null;
+    final pendingHomePid = applyPending ? _pendingHomeSearchProductId : null;
+    final pendingHomeQuery = applyPending ? _pendingHomeSearchQuery : null;
     if (applyPending) {
       _pendingRouteInspirationProduct = null;
       _pendingHomeSearchCategoryId = null;
@@ -1249,7 +1248,7 @@ class _HomeOwnerInspirationGalleryPageState
     });
 
     final loadSw = _galleryLoadStopwatch;
-    debugPrint(
+    appDebugLog(
       '[Gallery] layout/render took ${loadSw?.elapsedMilliseconds ?? 0}ms total',
     );
 
@@ -1260,16 +1259,16 @@ class _HomeOwnerInspirationGalleryPageState
           .map((e) => e.imageUrl ?? '')
           .where((u) => u.trim().isNotEmpty)
           .toList(growable: false);
-      debugPrint('[Gallery] starting precache of ${uris.length} images');
+      appDebugLog('[Gallery] starting precache of ${uris.length} images');
       unawaited(
         FirestoreImagePrecache.warmUris(context, uris, limit: 30)
             .then(
-              (_) => debugPrint(
+              (_) => appDebugLog(
                 '[Gallery] precache complete in ~${loadSw?.elapsedMilliseconds ?? 0}ms',
               ),
             )
             .catchError(
-              (Object e) => debugPrint('[Gallery] precache error: $e'),
+              (Object e) => appDebugLog('[Gallery] precache error: $e'),
             ),
       );
     });
@@ -1281,18 +1280,16 @@ class _HomeOwnerInspirationGalleryPageState
 
     final sw = Stopwatch()..start();
     _galleryLoadStopwatch = sw;
-    debugPrint('[Gallery] load start');
+    appDebugLog('[Gallery] load start');
 
     // FIX 5: reuse in-memory repository cache within 10-minute TTL.
     if (!forceRefresh && InspirationRepository.hasFreshSessionCache) {
       final cached = interleaveInspirationGalleryByCategory(
         _galleryItemsFromRepository(),
         (item) =>
-            item.categoryId.trim().isNotEmpty
-                ? item.categoryId
-                : item.category,
+            item.categoryId.trim().isNotEmpty ? item.categoryId : item.category,
       );
-      debugPrint(
+      appDebugLog(
         '[Gallery] session cache hit, items=${cached.length} at ${sw.elapsedMilliseconds}ms',
       );
       _applyLoadedItems(cached, applyPending: true);
@@ -1310,7 +1307,7 @@ class _HomeOwnerInspirationGalleryPageState
       );
       final galleryDocs = sources.galleryDocs;
       final productDocs = sources.productDocs;
-      debugPrint(
+      appDebugLog(
         '[Gallery] Firestore fetch took ${sw.elapsedMilliseconds}ms, '
         'galleryDocs=${galleryDocs.length}, productDocs=${productDocs.length}',
       );
@@ -1326,15 +1323,23 @@ class _HomeOwnerInspirationGalleryPageState
           ...productMapped.where((e) => !seenProductIds.contains(e.productId)),
         ],
         (item) =>
-            item.categoryId.trim().isNotEmpty
-                ? item.categoryId
-                : item.category,
+            item.categoryId.trim().isNotEmpty ? item.categoryId : item.category,
       );
 
       // FIX 1: show gallery with hero images only (no products whereIn batch).
       _applyLoadedItems(rawMapped, applyPending: true);
     } catch (e, st) {
-      debugPrint('Inspiration gallery load failed: $e\n$st');
+      appDebugLog('Inspiration gallery load failed: $e\n$st');
+      await reportAppError(
+        screenName: 'HomeOwnerInspirationGalleryPage',
+        operation: 'loadInspirationGallery',
+        errorCategory: 'InspirationGalleryLoadError',
+        message: 'Inspiration gallery load failed',
+        error: e,
+        stackTrace: st,
+        severity: ErrorSeverity.medium,
+        context: {'forceRefresh': forceRefresh},
+      );
       if (!mounted) return;
       setState(() {
         _loading = false;
@@ -1342,8 +1347,7 @@ class _HomeOwnerInspirationGalleryPageState
           _error =
               'Search index is still building. Try again in a few minutes, or ask your admin to deploy Firestore indexes.';
         } else if (e is FirebaseException &&
-            (e.code == 'permission-denied' ||
-                e.code == 'unauthenticated')) {
+            (e.code == 'permission-denied' || e.code == 'unauthenticated')) {
           _error = 'You do not have access to the inspiration gallery.';
         } else {
           _error = 'Failed to load inspiration gallery.';
@@ -1629,15 +1633,15 @@ class _HomeOwnerInspirationGalleryPageState
         color: selected
             ? const Color(0xFF4E8F70)
             : (Theme.of(context).brightness == Brightness.dark
-                ? AppColors.darkSurface
-                : Colors.white),
+                  ? AppColors.darkSurface
+                  : Colors.white),
         borderRadius: BorderRadius.circular(data.sr(20)),
         border: Border.all(
           color: selected
               ? const Color(0xFF4E8F70)
               : (Theme.of(context).brightness == Brightness.dark
-                  ? AppColors.darkBorder
-                  : const Color(0xFFD1D5DB)),
+                    ? AppColors.darkBorder
+                    : const Color(0xFFD1D5DB)),
         ),
       ),
       child: Text(
@@ -1646,8 +1650,8 @@ class _HomeOwnerInspirationGalleryPageState
           color: selected
               ? Colors.white
               : (Theme.of(context).brightness == Brightness.dark
-                  ? AppColors.darkText
-                  : const Color(0xFF374151)),
+                    ? AppColors.darkText
+                    : const Color(0xFF374151)),
           fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
           fontSize: data.sp(13).clamp(11.0, 13.0),
         ),
@@ -1743,9 +1747,7 @@ class _HomeOwnerInspirationGalleryPageState
         designId: item.id,
         title: item.title,
         previewImageUrl: (item.imageUrl ?? '').trim(),
-        productId: item.productId.trim().isEmpty
-            ? null
-            : item.productId.trim(),
+        productId: item.productId.trim().isEmpty ? null : item.productId.trim(),
       );
     });
   }
@@ -1842,10 +1844,8 @@ class _HomeOwnerInspirationGalleryPageState
         : doorsGateSubCategoryId != null
         ? _items
               .where(
-                (item) => _matchesDoorsGateSubCategory(
-                  item,
-                  doorsGateSubCategoryId,
-                ),
+                (item) =>
+                    _matchesDoorsGateSubCategory(item, doorsGateSubCategoryId),
               )
               .toList()
         : isWindowEstimateFlow
@@ -1895,21 +1895,24 @@ class _HomeOwnerInspirationGalleryPageState
             return true;
           }).toList();
 
-    final filteredItems = advancedItems.where((item) {
-      final filter = _activeFilter;
-      final matchesFilter =
-          filter == 'All' ||
-          _filterChipMatchesTag(item.tag, filter) ||
-          item.allTags.any((t) => _filterChipMatchesTag(t, filter));
-      final matchesSearch =
-          query.isEmpty ||
-          item.title.toLowerCase().contains(query) ||
-          item.category.toLowerCase().contains(query) ||
-          item.subCategory.toLowerCase().contains(query) ||
-          item.tag.toLowerCase().contains(query) ||
-          item.allTags.any((t) => t.toLowerCase().contains(query));
-      return matchesFilter && matchesSearch;
-    }).where((item) => (item.imageUrl ?? '').trim().isNotEmpty).toList();
+    final filteredItems = advancedItems
+        .where((item) {
+          final filter = _activeFilter;
+          final matchesFilter =
+              filter == 'All' ||
+              _filterChipMatchesTag(item.tag, filter) ||
+              item.allTags.any((t) => _filterChipMatchesTag(t, filter));
+          final matchesSearch =
+              query.isEmpty ||
+              item.title.toLowerCase().contains(query) ||
+              item.category.toLowerCase().contains(query) ||
+              item.subCategory.toLowerCase().contains(query) ||
+              item.tag.toLowerCase().contains(query) ||
+              item.allTags.any((t) => t.toLowerCase().contains(query));
+          return matchesFilter && matchesSearch;
+        })
+        .where((item) => (item.imageUrl ?? '').trim().isNotEmpty)
+        .toList();
 
     final galleryShowsEmptyPlaceholder =
         !_loading && filteredItems.isEmpty && _error.isEmpty;
@@ -1939,203 +1942,206 @@ class _HomeOwnerInspirationGalleryPageState
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                      ColoredBox(
-                        color: isDark
-                            ? darkHeaderBackground
-                            : const Color(0xFFF0F5F3),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                      SizedBox(height: data.sy(59)),
-                      Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: homeOwnerTabletInset(data),
-                        ),
-                        child: _buildHeader(context, data),
-                      ),
-                      SizedBox(height: data.sy(12)),
-                      Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: data.sx(8),
-                        ),
-                        child: _buildSearchBar(context, data),
-                      ),
-                      if (_error.isNotEmpty)
-                        Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: data.sx(12),
-                            vertical: data.sy(4),
+                    ColoredBox(
+                      color: isDark
+                          ? darkHeaderBackground
+                          : const Color(0xFFF0F5F3),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          SizedBox(height: data.sy(59)),
+                          Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: homeOwnerTabletInset(data),
+                            ),
+                            child: _buildHeader(context, data),
                           ),
-                          child: Align(
-                            alignment: Alignment.centerLeft,
-                            child: Text(
-                              _error,
-                              style: TextStyle(
-                                color: const Color(0xFFB91C1C),
-                                fontSize: data.sp(12).clamp(10.0, 12.0),
-                                fontWeight: FontWeight.w600,
+                          SizedBox(height: data.sy(12)),
+                          Padding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: data.sx(8),
+                            ),
+                            child: _buildSearchBar(context, data),
+                          ),
+                          if (_error.isNotEmpty)
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: data.sx(12),
+                                vertical: data.sy(4),
+                              ),
+                              child: Align(
+                                alignment: Alignment.centerLeft,
+                                child: Text(
+                                  _error,
+                                  style: TextStyle(
+                                    color: const Color(0xFFB91C1C),
+                                    fontSize: data.sp(12).clamp(10.0, 12.0),
+                                    fontWeight: FontWeight.w600,
+                                  ),
+                                ),
                               ),
                             ),
-                          ),
-                        ),
-                      if (displayFilters.isNotEmpty ||
-                          _activeFilterCount > 0) ...[
-                        SizedBox(height: data.sy(4)),
-                        Builder(
-                          builder: (ctx) {
-                            final appliedSet = _appliedAdvancedFilters
-                                .map((l) => l.toLowerCase())
-                                .toSet();
+                          if (displayFilters.isNotEmpty ||
+                              _activeFilterCount > 0) ...[
+                            SizedBox(height: data.sy(4)),
+                            Builder(
+                              builder: (ctx) {
+                                final appliedSet = _appliedAdvancedFilters
+                                    .map((l) => l.toLowerCase())
+                                    .toSet();
 
-                            final seen = <String>{};
-                            final ordered =
-                                <({String label, bool selected})>[];
+                                final seen = <String>{};
+                                final ordered =
+                                    <({String label, bool selected})>[];
 
-                            for (final applied in _appliedAdvancedFilters) {
-                              final key = applied.toLowerCase();
-                              if (seen.contains(key)) continue;
-                              seen.add(key);
-                              final canonical = displayFilters.firstWhere(
-                                (f) => f.toLowerCase() == key,
-                                orElse: () => applied,
-                              );
-                              ordered.add((
-                                label: canonical,
-                                selected: true,
-                              ));
-                            }
+                                for (final applied in _appliedAdvancedFilters) {
+                                  final key = applied.toLowerCase();
+                                  if (seen.contains(key)) continue;
+                                  seen.add(key);
+                                  final canonical = displayFilters.firstWhere(
+                                    (f) => f.toLowerCase() == key,
+                                    orElse: () => applied,
+                                  );
+                                  ordered.add((
+                                    label: canonical,
+                                    selected: true,
+                                  ));
+                                }
 
-                            if (_activeFilter != 'All' &&
-                                isInspirationUserVisibleTag(_activeFilter) &&
-                                !seen.contains(
-                                  _activeFilter.toLowerCase(),
-                                )) {
-                              seen.add(_activeFilter.toLowerCase());
-                              ordered.add((
-                                label: _activeFilter,
-                                selected: true,
-                              ));
-                            }
+                                if (_activeFilter != 'All' &&
+                                    isInspirationUserVisibleTag(
+                                      _activeFilter,
+                                    ) &&
+                                    !seen.contains(
+                                      _activeFilter.toLowerCase(),
+                                    )) {
+                                  seen.add(_activeFilter.toLowerCase());
+                                  ordered.add((
+                                    label: _activeFilter,
+                                    selected: true,
+                                  ));
+                                }
 
-                            for (final filter in displayFilters) {
-                              if (!isInspirationUserVisibleTag(filter)) {
-                                continue;
-                              }
-                              final key = filter.toLowerCase();
-                              if (seen.contains(key)) continue;
-                              seen.add(key);
-                              ordered.add((
-                                label: filter,
-                                selected: false,
-                              ));
-                            }
+                                for (final filter in displayFilters) {
+                                  if (!isInspirationUserVisibleTag(filter)) {
+                                    continue;
+                                  }
+                                  final key = filter.toLowerCase();
+                                  if (seen.contains(key)) continue;
+                                  seen.add(key);
+                                  ordered.add((label: filter, selected: false));
+                                }
 
-                            Widget chip({
-                              required String label,
-                              required bool selected,
-                              required VoidCallback onTap,
-                            }) {
-                              final isDark = Theme.of(context).brightness ==
-                                  Brightness.dark;
-                              return Padding(
-                                padding: EdgeInsets.only(
-                                  right: data.sx(8),
-                                ),
-                                child: InkWell(
-                                  onTap: onTap,
-                                  borderRadius: BorderRadius.circular(
-                                    data.sr(20),
-                                  ),
-                                  child: Container(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: homeOwnerTabletInset(data),
-                                    ),
-                                    decoration: BoxDecoration(
-                                      gradient: selected
-                                          ? AppColors.primaryGrGradient
-                                          : null,
-                                      color: selected
-                                          ? null
-                                          : (isDark
-                                                ? darkHeaderSurface
-                                                : Colors.white),
+                                Widget chip({
+                                  required String label,
+                                  required bool selected,
+                                  required VoidCallback onTap,
+                                }) {
+                                  final isDark =
+                                      Theme.of(context).brightness ==
+                                      Brightness.dark;
+                                  return Padding(
+                                    padding: EdgeInsets.only(right: data.sx(8)),
+                                    child: InkWell(
+                                      onTap: onTap,
                                       borderRadius: BorderRadius.circular(
                                         data.sr(20),
                                       ),
-                                      border: Border.all(
-                                        color: selected
-                                            ? Colors.transparent
-                                            : (isDark
-                                                  ? AppColors.darkBorder
-                                                  : const Color(0xFFE5E5E5)),
-                                      ),
-                                    ),
-                                    child: Center(
-                                      child: Text(
-                                        label,
-                                        style: TextStyle(
+                                      child: Container(
+                                        padding: EdgeInsets.symmetric(
+                                          horizontal: homeOwnerTabletInset(
+                                            data,
+                                          ),
+                                        ),
+                                        decoration: BoxDecoration(
+                                          gradient: selected
+                                              ? AppColors.primaryGrGradient
+                                              : null,
                                           color: selected
-                                              ? Colors.white
+                                              ? null
                                               : (isDark
-                                                    ? AppColors.darkMutedText
-                                                    : const Color(0xFF646464)),
-                                          fontWeight: FontWeight.w500,
-                                          fontSize: data
-                                              .sp(13)
-                                              .clamp(11.0, 13.0),
+                                                    ? darkHeaderSurface
+                                                    : Colors.white),
+                                          borderRadius: BorderRadius.circular(
+                                            data.sr(20),
+                                          ),
+                                          border: Border.all(
+                                            color: selected
+                                                ? Colors.transparent
+                                                : (isDark
+                                                      ? AppColors.darkBorder
+                                                      : const Color(
+                                                          0xFFE5E5E5,
+                                                        )),
+                                          ),
+                                        ),
+                                        child: Center(
+                                          child: Text(
+                                            label,
+                                            style: TextStyle(
+                                              color: selected
+                                                  ? Colors.white
+                                                  : (isDark
+                                                        ? AppColors
+                                                              .darkMutedText
+                                                        : const Color(
+                                                            0xFF646464,
+                                                          )),
+                                              fontWeight: FontWeight.w500,
+                                              fontSize: data
+                                                  .sp(13)
+                                                  .clamp(11.0, 13.0),
+                                            ),
+                                          ),
                                         ),
                                       ),
                                     ),
-                                  ),
-                                ),
-                              );
-                            }
+                                  );
+                                }
 
-                            return SizedBox(
-                              height: data.sy(38).clamp(34.0, 42.0),
-                              child: ListView(
-                                scrollDirection: Axis.horizontal,
-                                physics: const ClampingScrollPhysics(),
-                                padding: EdgeInsets.symmetric(
-                                  horizontal: data.sx(8),
-                                ),
-                                children: ordered.map((entry) {
-                                  final isApplied = appliedSet.contains(
-                                    entry.label.toLowerCase(),
-                                  );
-                                  final isActive =
-                                      entry.label == _activeFilter;
-                                  return chip(
-                                    label: entry.label,
-                                    selected: entry.selected,
-                                    onTap: () {
-                                      if (isApplied) {
-                                        _removeAdvancedFilter(
-                                          entry.label,
-                                        );
-                                      } else {
-                                        setState(
-                                          () => _activeFilter = isActive
-                                              ? 'All'
-                                              : entry.label,
-                                        );
-                                      }
-                                    },
-                                  );
-                                }).toList(),
-                              ),
-                            );
-                          },
-                        ),
-                      ],
-                      SizedBox(height: data.sy(6)),
+                                return SizedBox(
+                                  height: data.sy(38).clamp(34.0, 42.0),
+                                  child: ListView(
+                                    scrollDirection: Axis.horizontal,
+                                    physics: const ClampingScrollPhysics(),
+                                    padding: EdgeInsets.symmetric(
+                                      horizontal: data.sx(8),
+                                    ),
+                                    children: ordered.map((entry) {
+                                      final isApplied = appliedSet.contains(
+                                        entry.label.toLowerCase(),
+                                      );
+                                      final isActive =
+                                          entry.label == _activeFilter;
+                                      return chip(
+                                        label: entry.label,
+                                        selected: entry.selected,
+                                        onTap: () {
+                                          if (isApplied) {
+                                            _removeAdvancedFilter(entry.label);
+                                          } else {
+                                            setState(
+                                              () => _activeFilter = isActive
+                                                  ? 'All'
+                                                  : entry.label,
+                                            );
+                                          }
+                                        },
+                                      );
+                                    }).toList(),
+                                  ),
+                                );
+                              },
+                            ),
                           ],
-                        ),
+                          SizedBox(height: data.sy(6)),
+                        ],
                       ),
-                      Expanded(
-                        child: ClipRect(
-                          child: galleryShowsEmptyPlaceholder
+                    ),
+                    Expanded(
+                      child: ClipRect(
+                        child: galleryShowsEmptyPlaceholder
                             ? Center(
                                 child: Padding(
                                   padding: EdgeInsets.symmetric(
@@ -2178,7 +2184,8 @@ class _HomeOwnerInspirationGalleryPageState
                               )
                             : LayoutBuilder(
                                 builder: (context, constraints) {
-                                  final gridColumns = constraints.maxWidth >= 1180
+                                  final gridColumns =
+                                      constraints.maxWidth >= 1180
                                       ? 4
                                       : constraints.maxWidth >= 760
                                       ? 3
@@ -2187,10 +2194,10 @@ class _HomeOwnerInspirationGalleryPageState
                                   final crossAxisSpacing = data.sx(12);
                                   final tileWidth =
                                       (constraints.maxWidth -
-                                              (horizontalGridPadding * 2) -
-                                              (crossAxisSpacing *
-                                                  (gridColumns - 1))) /
-                                          gridColumns;
+                                          (horizontalGridPadding * 2) -
+                                          (crossAxisSpacing *
+                                              (gridColumns - 1))) /
+                                      gridColumns;
                                   return MasonryGridView.builder(
                                     physics: const ClampingScrollPhysics(),
                                     padding: scrollNavPad.add(
@@ -2202,8 +2209,8 @@ class _HomeOwnerInspirationGalleryPageState
                                     ),
                                     gridDelegate:
                                         SliverSimpleGridDelegateWithFixedCrossAxisCount(
-                                      crossAxisCount: gridColumns,
-                                    ),
+                                          crossAxisCount: gridColumns,
+                                        ),
                                     mainAxisSpacing: data.sy(12),
                                     crossAxisSpacing: crossAxisSpacing,
                                     itemCount: filteredItems.length,
@@ -2214,26 +2221,28 @@ class _HomeOwnerInspirationGalleryPageState
                                           data: data,
                                           item: item,
                                           tileWidth: tileWidth,
-                                          isLiked: DesignWishlist.instance.isSaved(
-                                            item.id,
-                                          ),
+                                          isLiked: DesignWishlist.instance
+                                              .isSaved(item.id),
                                           onTap: () => _onTapGalleryItem(item),
-                                          onToggleLike: () => _onToggleLike(item),
+                                          onToggleLike: () =>
+                                              _onToggleLike(item),
                                         ),
                                       );
                                     },
                                   );
                                 },
                               ),
-                        ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
+                ),
                 // Full-screen centered loading overlay
                 if (_loading)
                   Positioned.fill(
                     child: ColoredBox(
-                      color: pageBackground.withValues(alpha: isDark ? 0.84 : 0.7),
+                      color: pageBackground.withValues(
+                        alpha: isDark ? 0.84 : 0.7,
+                      ),
                       child: const Center(
                         child: CircularProgressIndicator(
                           color: Color(0xFF4E8F70),
@@ -2320,7 +2329,9 @@ class _HomeOwnerInspirationGalleryPageState
                 focusedErrorBorder: InputBorder.none,
                 hintText: 'Search Designs...',
                 hintStyle: TextStyle(
-                  color: isDark ? AppColors.darkMutedText : const Color(0xFF9CA3AF),
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF9CA3AF),
                   fontSize: data.sp(14).clamp(12.0, 14.0),
                   fontWeight: FontWeight.w400,
                 ),
@@ -2427,7 +2438,8 @@ class _GalleryCard extends StatelessWidget {
           kPortraitPreviewAspectRatio,
           kSquarePreviewAspectRatio,
         );
-        final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context)).round();
+        final memPx = (tileWidth * MediaQuery.devicePixelRatioOf(context))
+            .round();
         final memCacheHeight = (memPx / ratio).round();
 
         return InkWell(
@@ -2485,7 +2497,9 @@ class _GalleryCard extends StatelessWidget {
                     child: InkWell(
                       onTap: onToggleLike,
                       child: Icon(
-                        isLiked ? Icons.favorite : Icons.favorite_border_rounded,
+                        isLiked
+                            ? Icons.favorite
+                            : Icons.favorite_border_rounded,
                         color: isLiked ? const Color(0xFFE74C5B) : Colors.white,
                         size: data.sr(24).clamp(20.0, 24.0),
                       ),

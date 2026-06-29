@@ -8,6 +8,7 @@ echo ""
 PROJECT_ID="get-estimates-pk"
 SERVICE_NAME="monitoring-backend"
 REGION="us-central1"
+SERVICE_ACCOUNT="monitoring-backend@get-estimates-pk.iam.gserviceaccount.com"
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 GCLOUD_CONFIG_DIR="${SCRIPT_DIR}/.gcloud"
@@ -52,7 +53,8 @@ echo "☁️  Deploying to Cloud Run..."
   --source . \
   --region $REGION \
   --allow-unauthenticated \
-  --set-env-vars="GCP_PROJECT_ID=${PROJECT_ID}" \
+  --service-account "${SERVICE_ACCOUNT}" \
+  --set-env-vars="GCP_PROJECT_ID=${PROJECT_ID},NODE_ENV=production" \
   --memory 512Mi \
   --cpu 1 \
   --timeout 300 \

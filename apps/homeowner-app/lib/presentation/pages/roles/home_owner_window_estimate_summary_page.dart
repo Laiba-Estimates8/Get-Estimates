@@ -7,7 +7,9 @@ import 'package:app/core/home_owner/saved_projects_store.dart';
 import 'package:app/core/home_owner/window_estimate_new_tab_seed.dart';
 import 'package:app/core/home_owner/home_owner_estimate_pdf_builder.dart';
 import 'package:app/core/home_owner/home_owner_estimate_pdf_share.dart';
+import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
@@ -20,9 +22,11 @@ import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:app/data/services/material_pricing_service.dart';
 import 'package:app/data/services/window_estimate_material_pricing.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
+
 /// **Summary** step of the window estimate flow (per tab). New tabs are seeded from the
 /// active window’s Dims placeholders, then run **Dims → Window style → Gallery → Summary** again.
 class HomeOwnerWindowEstimateSummaryPage extends StatefulWidget {
@@ -274,9 +278,8 @@ class _HomeOwnerWindowEstimateSummaryPageState
                 gradient: selected ? AppColors.primaryGrGradient : null,
                 color: selected
                     ? null
-                    : (isDark ? AppColors.darkSurface : Colors.white).withValues(
-                        alpha: isDark ? 0.96 : 0.72,
-                      ),
+                    : (isDark ? AppColors.darkSurface : Colors.white)
+                          .withValues(alpha: isDark ? 0.96 : 0.72),
                 borderRadius: BorderRadius.circular(r),
                 border: Border.all(
                   color: selected
@@ -308,7 +311,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
                     style: TextStyle(
                       color: selected
                           ? Colors.white
-                          : (isDark ? AppColors.darkText : const Color(0xFF4A5565)),
+                          : (isDark
+                                ? AppColors.darkText
+                                : const Color(0xFF4A5565)),
                       fontSize: data.sp(12).clamp(11.0, 12.0),
                       fontWeight: FontWeight.w500,
                     ),
@@ -373,7 +378,9 @@ class _HomeOwnerWindowEstimateSummaryPageState
             ),
             borderRadius: BorderRadius.circular(data.sr(14)),
             border: Border.all(
-              color: isDark ? AppColors.darkBorder : Colors.white.withValues(alpha: 0.6),
+              color: isDark
+                  ? AppColors.darkBorder
+                  : Colors.white.withValues(alpha: 0.6),
             ),
             boxShadow: const [
               BoxShadow(
@@ -1445,8 +1452,21 @@ class _HomeOwnerWindowEstimateSummaryPageState
           'savedEstimateDocId': docId,
           'designId': widget.designId,
         });
-      } catch (e) {
-        debugPrint('Firebase save error: $e');
+      } catch (e, stackTrace) {
+        await reportAppError(
+          screenName: 'HomeOwnerWindowEstimateSummaryPage',
+          operation: 'saveEstimateToFirestore',
+          errorCategory: 'SavedEstimateWriteError',
+          message: 'Window estimate save failed',
+          error: e,
+          stackTrace: stackTrace,
+          severity: ErrorSeverity.high,
+          context: {
+            'windowCount': _windowNames.length,
+            'materialType': widget.materialType,
+          },
+        );
+        appDebugLog('Firebase save error: $e');
       }
     }
   }
@@ -1556,14 +1576,36 @@ class _HomeOwnerWindowEstimateSummaryPageState
             'savedEstimateDocId': estimateDocId,
             'designId': widget.designId,
           });
-        } catch (e) {
-          debugPrint('Firebase notification error: $e');
+        } catch (e, stackTrace) {
+          await reportAppError(
+            screenName: 'HomeOwnerWindowEstimateSummaryPage',
+            operation: 'postMarketplaceNotification',
+            errorCategory: 'MarketplaceNotificationWriteError',
+            message: 'Marketplace post notification write failed',
+            error: e,
+            stackTrace: stackTrace,
+            severity: ErrorSeverity.medium,
+          );
+          appDebugLog('Firebase notification error: $e');
         }
       }
       if (!mounted) return;
       setState(() => _marketplacePosted = true);
       await AppSuccessFeedback.show(context, 'Posted in marketplace.');
-    } catch (e) {
+    } catch (e, stackTrace) {
+      await reportAppError(
+        screenName: 'HomeOwnerWindowEstimateSummaryPage',
+        operation: 'postEstimateInMarketplace',
+        errorCategory: 'MarketplaceBidPostError',
+        message: 'Window estimate marketplace post failed',
+        error: e,
+        stackTrace: stackTrace,
+        severity: ErrorSeverity.high,
+        context: {
+          'windowCount': _windowNames.length,
+          'materialType': widget.materialType,
+        },
+      );
       if (!mounted) return;
       await AppMessagePopup.show(
         context,
@@ -1686,8 +1728,17 @@ class _HomeOwnerWindowEstimateSummaryPageState
             .doc('${user.uid}_${widget.designId}')
             .delete();
       }
-    } catch (e) {
-      debugPrint('Delete saved estimate error: $e');
+    } catch (e, stackTrace) {
+      await reportAppError(
+        screenName: 'HomeOwnerWindowEstimateSummaryPage',
+        operation: 'deleteSavedEstimateFromFirestore',
+        errorCategory: 'SavedEstimateDeleteError',
+        message: 'Saved estimate cloud delete failed',
+        error: e,
+        stackTrace: stackTrace,
+        severity: ErrorSeverity.high,
+      );
+      appDebugLog('Delete saved estimate error: $e');
       if (mounted) {
         await AppMessagePopup.show(
           context,

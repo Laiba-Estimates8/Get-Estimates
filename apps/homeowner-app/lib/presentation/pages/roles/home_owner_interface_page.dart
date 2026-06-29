@@ -13,6 +13,7 @@ import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/home_owner/saved_estimate_navigation.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
@@ -459,7 +460,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
             if (mounted) {
               setState(() => _userDocDisplayName = null);
             }
-            debugPrint('Home header profile listen error: $e');
+            appDebugLog('Home header profile listen error: $e');
           },
         );
 
@@ -479,7 +480,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
             if (mounted) {
               setState(() => _notifHasUnread = false);
             }
-            debugPrint('Home header notification listen error: $e');
+            appDebugLog('Home header notification listen error: $e');
           },
         );
 
@@ -508,7 +509,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
             },
             onError: (Object e) {
               if (!mounted || _uid != nextUid) return;
-              debugPrint('saved_estimates get fallback: $e');
+              appDebugLog('saved_estimates get fallback: $e');
             },
           ),
     );
@@ -3304,7 +3305,7 @@ class _EstimatorCardState extends State<_EstimatorCard>
         );
       }
     } catch (e, st) {
-      debugPrint('Home carousel: could not load inspiration_gallery ($e)\n$st');
+      appDebugLog('Home carousel: could not load inspiration_gallery ($e)\n$st');
       if (mounted) {
         setState(() {
           _slides = _fallbackSlides;

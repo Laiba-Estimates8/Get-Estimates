@@ -1540,7 +1540,7 @@ class _HomeOwnerInspirationProductDetailsPageState
             child: ListView.separated(
               scrollDirection: Axis.horizontal,
               itemCount: _galleryImages.length,
-              separatorBuilder: (_, __) => SizedBox(width: data.sx(8)),
+              separatorBuilder: (_, _) => SizedBox(width: data.sx(8)),
               itemBuilder: (context, index) {
                 final active = index == _activeImageIndex;
                 final slides = _effectiveGallerySlides;
