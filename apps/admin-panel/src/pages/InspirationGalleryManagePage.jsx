@@ -474,25 +474,98 @@ function GalleryEditDraggableThumbnails({
   onToggleLayoutLock,
 }) {
   const dragIndexRef = useRef(null);
+  const pointerDragRef = useRef({ index: -1, startX: 0, startY: 0, moved: false });
+  const [dragIndex, setDragIndex] = useState(-1);
+  const [dropIndex, setDropIndex] = useState(-1);
+  const [dragGhost, setDragGhost] = useState(null);
+
+  function clearDragState() {
+    dragIndexRef.current = null;
+    pointerDragRef.current = { index: -1, startX: 0, startY: 0, moved: false };
+    setDragIndex(-1);
+    setDropIndex(-1);
+    setDragGhost(null);
+  }
+
+  function updatePointerDrag(event) {
+    const drag = pointerDragRef.current;
+    if (drag.index < 0) return;
+    const dx = Math.abs(event.clientX - drag.startX);
+    const dy = Math.abs(event.clientY - drag.startY);
+    const moved = drag.moved || dx > 5 || dy > 5;
+    pointerDragRef.current = { ...drag, moved };
+    setDragGhost({ x: event.clientX, y: event.clientY });
+    const target = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest?.("[data-gallery-edit-thumb-index]");
+    const targetIndex = Number.parseInt(
+      target?.getAttribute?.("data-gallery-edit-thumb-index") ?? "",
+      10,
+    );
+    setDropIndex(Number.isNaN(targetIndex) ? drag.index : targetIndex);
+  }
+
+  function finishPointerDrag(event) {
+    const drag = pointerDragRef.current;
+    if (drag.index < 0) return;
+    const target = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest?.("[data-gallery-edit-thumb-index]");
+    const targetIndex = Number.parseInt(
+      target?.getAttribute?.("data-gallery-edit-thumb-index") ?? "",
+      10,
+    );
+    if (drag.moved && !Number.isNaN(targetIndex) && targetIndex !== drag.index) {
+      onReorder(moveGalleryThumbOrder(urls, drag.index, targetIndex));
+    }
+    clearDragState();
+  }
+
+  useEffect(() => {
+    if (dragIndex < 0) return undefined;
+    window.addEventListener("pointermove", updatePointerDrag);
+    window.addEventListener("pointerup", finishPointerDrag);
+    window.addEventListener("pointercancel", finishPointerDrag);
+    return () => {
+      window.removeEventListener("pointermove", updatePointerDrag);
+      window.removeEventListener("pointerup", finishPointerDrag);
+      window.removeEventListener("pointercancel", finishPointerDrag);
+    };
+  }, [dragIndex, urls]);
+
   if (!urls.length) return null;
   return (
     <div className="mb-4 flex flex-wrap gap-2">
       {urls.map((u, i) => (
         <div
           key={inspirationLightboxSlideKey(urls, i)}
+          data-gallery-edit-thumb-index={i}
           draggable={!disabled}
+          onPointerDown={(e) => {
+            if (disabled || e.button !== 0) return;
+            pointerDragRef.current = { index: i, startX: e.clientX, startY: e.clientY, moved: false };
+            setDragIndex(i);
+            setDropIndex(i);
+            setDragGhost({ x: e.clientX, y: e.clientY });
+          }}
+          onPointerEnter={() => {
+            if (!disabled && dragIndex >= 0) setDropIndex(i);
+          }}
           title="Drag to reorder — first photo is the hero"
           onDragStart={(e) => {
             dragIndexRef.current = i;
+            setDragIndex(i);
+            setDropIndex(i);
             e.dataTransfer.effectAllowed = "move";
             e.dataTransfer.setData("text/plain", String(i));
           }}
           onDragEnd={() => {
-            dragIndexRef.current = null;
+            clearDragState();
           }}
           onDragOver={(e) => {
             e.preventDefault();
             e.dataTransfer.dropEffect = "move";
+            setDropIndex(i);
           }}
           onDrop={(e) => {
             e.preventDefault();
@@ -501,12 +574,14 @@ function GalleryEditDraggableThumbnails({
             const from = dragIndexRef.current ?? (Number.isNaN(parsed) ? null : parsed);
             if (from == null || from === i) return;
             onReorder(moveGalleryThumbOrder(urls, from, i));
-            dragIndexRef.current = null;
+            clearDragState();
           }}
           className={`group relative flex h-24 w-24 shrink-0 flex-col overflow-hidden rounded-[10px] border border-[var(--admin-border)] bg-white shadow-sm ${
             disabled
               ? "cursor-not-allowed opacity-60"
               : "cursor-grab active:cursor-grabbing"
+          } ${dragIndex === i ? "opacity-40" : ""} ${
+            dropIndex === i && dragIndex >= 0 ? "ring-2 ring-[var(--admin-accent)] ring-offset-2" : ""
           }`}
         >
           <span className="pointer-events-none absolute left-1 top-1 z-10 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
@@ -554,6 +629,15 @@ function GalleryEditDraggableThumbnails({
           ) : null}
         </div>
       ))}
+      {dragIndex >= 0 && dragGhost ? (
+        <div
+          className="pointer-events-none fixed z-[9999] h-24 w-24 -translate-x-1/2 -translate-y-1/2 overflow-hidden rounded-[10px] border-2 border-[var(--admin-accent)] bg-white shadow-2xl"
+          style={{ left: dragGhost.x, top: dragGhost.y }}
+          aria-hidden
+        >
+          <img src={urls[dragIndex]} alt="" className="h-full w-full object-cover" draggable={false} />
+        </div>
+      ) : null}
     </div>
   );
 }
@@ -1535,7 +1619,7 @@ function InspirationGalleryManagePage() {
                 </label>
                 <button
                   type="button"
-                  className="relative flex aspect-[1/1] w-full shrink-0 items-center justify-center overflow-hidden bg-gradient-to-b from-black/[0.03] to-black/[0.06] text-left outline-none ring-inset ring-transparent transition hover:ring-2 hover:ring-[var(--admin-accent)]/25 focus-visible:ring-2 focus-visible:ring-[var(--admin-accent)]/40 disabled:cursor-not-allowed disabled:opacity-90 enabled:cursor-zoom-in"
+                  className="relative flex aspect-[1/1] w-full shrink-0 items-center justify-center overflow-hidden bg-white text-left outline-none ring-inset ring-transparent transition hover:ring-2 hover:ring-[var(--admin-accent)]/25 focus-visible:ring-2 focus-visible:ring-[var(--admin-accent)]/40 disabled:cursor-not-allowed disabled:opacity-90 enabled:cursor-zoom-in"
                   onClick={() => {
                     const urls =
                       Array.isArray(row.galleryImageUrls) && row.galleryImageUrls.length > 0
@@ -1552,9 +1636,10 @@ function InspirationGalleryManagePage() {
                 >
                   {(row.galleryImageUrls?.length > 0 || row.imageUrl) ? (
                     <img
-                      src={row.thumbnailUrl || row.galleryImageUrls?.[0] || row.imageUrl}
+                      src={row.galleryImageUrls?.[0] || row.imageUrl || row.thumbnailUrl}
                       alt=""
                       className="block max-h-full max-w-full object-contain object-center"
+                      style={{ filter: "none", opacity: 1, mixBlendMode: "normal" }}
                       loading={index < 8 ? "eager" : "lazy"}
                       decoding="async"
                       fetchPriority={index < 4 ? "high" : "auto"}
@@ -2184,7 +2269,7 @@ function InspirationGalleryManagePage() {
 
       {lightbox ? (
         <div
-          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-slate-950/65 p-4 backdrop-blur-md"
+          className="fixed inset-0 z-[100] flex flex-col items-center justify-center bg-black/90 p-4"
           role="dialog"
           aria-modal="true"
           aria-label="Image preview"
@@ -2194,13 +2279,13 @@ function InspirationGalleryManagePage() {
         >
           <button
             type="button"
-            className="absolute right-4 top-4 z-10 rounded-full border border-white/20 bg-white/10 px-3 py-1.5 text-sm font-medium text-white shadow-lg backdrop-blur-md transition hover:bg-white/20 active:scale-95"
+            className="absolute right-4 top-4 z-10 rounded-full border border-white/20 bg-black/70 px-3 py-1.5 text-sm font-medium text-white shadow-lg transition hover:bg-black/80 active:scale-95"
             onClick={() => setLightbox(null)}
           >
             Close
           </button>
           <div className="flex max-h-[min(88vh,900px)] w-full max-w-5xl flex-col items-center justify-center gap-6">
-            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-white/12 shadow-xl ring-2 ring-white/25 backdrop-blur-xl">
+            <div className="flex h-20 w-20 shrink-0 items-center justify-center rounded-2xl bg-black/40 shadow-xl ring-2 ring-white/25">
               <PreviewLensIcon />
             </div>
             {lightbox.urls[lightbox.index] ? (
@@ -2211,6 +2296,7 @@ function InspirationGalleryManagePage() {
                 loading="eager"
                 decoding="async"
                 className="max-h-[min(72vh,820px)] w-auto max-w-full rounded-2xl object-contain shadow-2xl ring-1 ring-white/10"
+                style={{ filter: "none", opacity: 1, mixBlendMode: "normal" }}
               />
             ) : null}
             {lightbox.urls.length > 1 ? (
@@ -2260,7 +2346,7 @@ function InspirationGalleryManagePage() {
                   .map((t) => (
                     <span
                       key={`${lightbox.index}-${t}`}
-                      className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-medium text-white/90 backdrop-blur-sm"
+                      className="rounded-full border border-white/20 bg-black/55 px-3 py-1 text-xs font-medium text-white/90"
                     >
                       {t}
                     </span>

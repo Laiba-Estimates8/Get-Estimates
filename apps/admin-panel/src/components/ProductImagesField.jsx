@@ -13,6 +13,7 @@ export default function ProductImagesField({
   onAddFiles,
   onRemove,
   onPositionChange,
+  onReplaceFile,
   onPreview,
   disabled = false,
   maxFileBytes = 2 * 1024 * 1024,
@@ -45,6 +46,12 @@ export default function ProductImagesField({
   }, []);
 
   const [dragDepth, setDragDepth] = useState(0);
+  const [replaceDragSlotId, setReplaceDragSlotId] = useState("");
+  const [draggedSlotId, setDraggedSlotId] = useState("");
+  const [pointerDragSlotId, setPointerDragSlotId] = useState("");
+  const [pointerDragGhost, setPointerDragGhost] = useState(null);
+  const [suppressPreviewSlotId, setSuppressPreviewSlotId] = useState("");
+  const pointerDragRef = useRef({ id: "", startX: 0, startY: 0, moved: false });
   const dragging = dragDepth > 0;
 
   const sorted = [...slots].sort(
@@ -97,6 +104,168 @@ export default function ProductImagesField({
       onAddFiles(files);
     },
     [disabled, isUploading, onAddFiles, stopNavigate],
+  );
+
+  const moveSlotToTarget = useCallback(
+    (draggedId, targetId) => {
+      if (!draggedId || !targetId || draggedId === targetId) return;
+      const target = slotsRef.current.find((slot) => slot.id === targetId);
+      if (!target) return;
+      onPositionChange(draggedId, target.position);
+    },
+    [onPositionChange],
+  );
+
+  const updatePointerDrag = useCallback((event) => {
+    const drag = pointerDragRef.current;
+    if (!drag.id) return;
+    const dx = Math.abs(event.clientX - drag.startX);
+    const dy = Math.abs(event.clientY - drag.startY);
+    const moved = drag.moved || dx > 5 || dy > 5;
+    if (moved !== drag.moved) {
+      pointerDragRef.current = { ...drag, moved };
+    }
+    setPointerDragGhost({ x: event.clientX, y: event.clientY });
+    const target = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest?.("[data-product-image-slot-id]");
+    const targetId = target?.getAttribute?.("data-product-image-slot-id") ?? drag.id;
+    setReplaceDragSlotId(targetId);
+  }, []);
+
+  const finishPointerDrag = useCallback(
+    (event) => {
+      const drag = pointerDragRef.current;
+      if (!drag.id) return;
+      const target = document
+        .elementFromPoint(event.clientX, event.clientY)
+        ?.closest?.("[data-product-image-slot-id]");
+      const targetId = target?.getAttribute?.("data-product-image-slot-id") ?? "";
+      if (drag.moved) {
+        setSuppressPreviewSlotId(drag.id);
+        window.setTimeout(() => setSuppressPreviewSlotId(""), 0);
+        moveSlotToTarget(drag.id, targetId);
+      }
+      pointerDragRef.current = { id: "", startX: 0, startY: 0, moved: false };
+      setPointerDragSlotId("");
+      setPointerDragGhost(null);
+      setReplaceDragSlotId("");
+    },
+    [moveSlotToTarget],
+  );
+
+  useEffect(() => {
+    if (!pointerDragSlotId) return undefined;
+    window.addEventListener("pointermove", updatePointerDrag);
+    window.addEventListener("pointerup", finishPointerDrag);
+    window.addEventListener("pointercancel", finishPointerDrag);
+    return () => {
+      window.removeEventListener("pointermove", updatePointerDrag);
+      window.removeEventListener("pointerup", finishPointerDrag);
+      window.removeEventListener("pointercancel", finishPointerDrag);
+    };
+  }, [finishPointerDrag, pointerDragSlotId, updatePointerDrag]);
+
+  const onThumbPointerDown = useCallback(
+    (e, slotId) => {
+      if (disabled || isUploading || e.button !== 0) return;
+      pointerDragRef.current = { id: slotId, startX: e.clientX, startY: e.clientY, moved: false };
+      setPointerDragSlotId(slotId);
+      setPointerDragGhost({ x: e.clientX, y: e.clientY });
+      setReplaceDragSlotId(slotId);
+    },
+    [disabled, isUploading],
+  );
+
+  const onThumbPointerMove = useCallback((e) => {
+    const drag = pointerDragRef.current;
+    if (!drag.id || drag.moved) return;
+    const dx = Math.abs(e.clientX - drag.startX);
+    const dy = Math.abs(e.clientY - drag.startY);
+    if (dx > 5 || dy > 5) {
+      pointerDragRef.current = { ...drag, moved: true };
+    }
+  }, []);
+
+  const onThumbPointerEnter = useCallback(
+    (slotId) => {
+      if (!pointerDragSlotId || disabled || isUploading) return;
+      setReplaceDragSlotId(slotId);
+    },
+    [disabled, isUploading, pointerDragSlotId],
+  );
+
+  const onThumbDragStart = useCallback(
+    (e, slotId) => {
+      if (disabled || isUploading) return;
+      setDraggedSlotId(slotId);
+      if (e.dataTransfer) {
+        e.dataTransfer.effectAllowed = "move";
+        e.dataTransfer.setData("text/plain", slotId);
+        e.dataTransfer.setData("application/x-product-image-slot", slotId);
+      }
+    },
+    [disabled, isUploading],
+  );
+
+  const onThumbDragEnd = useCallback(() => {
+    setDraggedSlotId("");
+    setReplaceDragSlotId("");
+  }, []);
+
+  const onThumbDragEnter = useCallback(
+    (e, slotId) => {
+      stopNavigate(e);
+      if (disabled || isUploading) return;
+      setReplaceDragSlotId(slotId);
+    },
+    [disabled, isUploading, stopNavigate],
+  );
+
+  const onThumbDragOver = useCallback(
+    (e) => {
+      stopNavigate(e);
+      if (disabled || isUploading) {
+        if (e.dataTransfer) e.dataTransfer.dropEffect = "none";
+      } else if (e.dataTransfer) {
+        const hasFiles = Array.from(e.dataTransfer.types ?? []).includes("Files");
+        e.dataTransfer.dropEffect = hasFiles ? "copy" : "move";
+      }
+    },
+    [disabled, isUploading, stopNavigate],
+  );
+
+  const onThumbDragLeave = useCallback(
+    (e, slotId) => {
+      stopNavigate(e);
+      if (disabled || isUploading) return;
+      const nextTarget = e.relatedTarget;
+      if (nextTarget instanceof Node && e.currentTarget.contains(nextTarget)) return;
+      setReplaceDragSlotId((current) => (current === slotId ? "" : current));
+    },
+    [disabled, isUploading, stopNavigate],
+  );
+
+  const onThumbDrop = useCallback(
+    (e, slotId) => {
+      stopNavigate(e);
+      if (disabled || isUploading) return;
+      setReplaceDragSlotId("");
+      const file = Array.from(e.dataTransfer?.files ?? []).find(Boolean);
+      if (file) {
+        onReplaceFile?.(slotId, file);
+        return;
+      }
+      const draggedId =
+        e.dataTransfer?.getData("application/x-product-image-slot") ||
+        e.dataTransfer?.getData("text/plain") ||
+        draggedSlotId;
+      if (!draggedId || draggedId === slotId) return;
+      const target = slotsRef.current.find((slot) => slot.id === slotId);
+      if (!target) return;
+      onPositionChange(draggedId, target.position);
+    },
+    [disabled, draggedSlotId, isUploading, onPositionChange, onReplaceFile, stopNavigate],
   );
 
   function openPicker() {
@@ -212,11 +381,44 @@ export default function ProductImagesField({
                 </label>
                 <button
                   type="button"
-                  className={slot.position === 1 ? "thumb active" : "thumb"}
-                  onClick={() => !isUploading && onPreview?.(slot.id)}
-                  title={`Preview · order ${slot.position}${slot.position === 1 ? " (cover)" : ""}`}
+                  className={[
+                    "thumb",
+                    slot.position === 1 ? "active" : "",
+                    pointerDragSlotId === slot.id ? "photo-thumb-drag-source" : "",
+                    replaceDragSlotId === slot.id ? "photo-thumb-replace-target" : "",
+                  ]
+                    .filter(Boolean)
+                    .join(" ")}
+                  data-product-image-slot-id={slot.id}
+                  draggable={!disabled && !isUploading}
+                  onClick={(e) => {
+                    if (suppressPreviewSlotId === slot.id) {
+                      e.preventDefault();
+                      return;
+                    }
+                    if (!isUploading) onPreview?.(slot.id);
+                  }}
+                  onPointerDown={(e) => onThumbPointerDown(e, slot.id)}
+                  onPointerMove={onThumbPointerMove}
+                  onPointerEnter={() => onThumbPointerEnter(slot.id)}
+                  onDragStart={(e) => onThumbDragStart(e, slot.id)}
+                  onDragEnd={onThumbDragEnd}
+                  onDragEnter={(e) => onThumbDragEnter(e, slot.id)}
+                  onDragOver={onThumbDragOver}
+                  onDragLeave={(e) => onThumbDragLeave(e, slot.id)}
+                  onDrop={(e) => onThumbDrop(e, slot.id)}
+                  title={`Preview · drag to reorder · drop an image to replace · order ${slot.position}${slot.position === 1 ? " (cover)" : ""}`}
                 >
-                  <img src={slot.previewUrl} alt={`Product ${slot.position}`} loading="lazy" decoding="async" />
+                  <img
+                    src={slot.previewUrl}
+                    alt={`Product ${slot.position}`}
+                    loading="lazy"
+                    decoding="async"
+                    draggable={false}
+                  />
+                  {replaceDragSlotId === slot.id ? (
+                    <span className="photo-thumb-replace-hint">Move / Replace</span>
+                  ) : null}
                   {p !== undefined && p < 100 ? (
                     <div className="upload-progress-bar-wrap">
                       <div
@@ -271,6 +473,23 @@ export default function ProductImagesField({
           })}
         </div>
       </div>
+      {pointerDragSlotId && pointerDragGhost ? (
+        <div
+          className="photo-thumb-drag-ghost"
+          style={{
+            left: pointerDragGhost.x,
+            top: pointerDragGhost.y,
+          }}
+          aria-hidden
+        >
+          {(() => {
+            const draggedSlot = slotsRef.current.find((slot) => slot.id === pointerDragSlotId);
+            return draggedSlot?.previewUrl ? (
+              <img src={draggedSlot.previewUrl} alt="" draggable={false} />
+            ) : null;
+          })()}
+        </div>
+      ) : null}
     </div>
   );
 }

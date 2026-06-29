@@ -779,18 +779,21 @@
 
 /* Premium CTA buttons */
 .est-hero__cta-row {
-  display:flex; flex-wrap:wrap;
+  display:flex; flex-direction:row; flex-wrap:nowrap;
   align-items:center; justify-content:flex-end;
-  gap:20px;
-  align-self: flex-end;
-  margin-top: 18px;
+  justify-self: end;
+  align-self: end;
+  gap:22px;
+  width:auto;
+  margin-left:auto;
+  margin-top:clamp(120px, 18vh, 190px);
   animation: hero-up 1s .45s cubic-bezier(.22,1,.36,1) both;
 }
 .est-hero__btn {
   display:inline-flex; align-items:center; justify-content:center;
-  min-height:84px;
-  min-width:84px;
-  padding:0 26px;
+  min-height:124px;
+  min-width:124px;
+  padding:0 32px;
   border-radius:var(--r-pill);
   font-size:16px; font-weight:700; font-family:inherit;
   border:none; cursor:pointer; text-decoration:none;
@@ -803,8 +806,8 @@
   flex-shrink: 0;
   position: relative;
   z-index: 1;
-  width: 52px;
-  height: 52px;
+  width: 84px;
+  height: 84px;
 }
 .est-hero__btn::before {
   content: '';
@@ -2337,18 +2340,20 @@
 }
 
 .est-hero__cta-row {
-  gap: 18px;
-  margin-top: 12px;
+  flex-direction: row;
+  gap: 22px;
+  margin-top: clamp(120px, 18vh, 190px);
   justify-content: flex-end !important;
+  justify-self: end;
+  align-self: end;
   width: auto;
-  align-self: flex-end;
   position: static;
 }
 
 .est-hero__btn {
-  min-height: 84px;
-  min-width: 84px;
-  padding-inline: 26px;
+  min-height: 124px;
+  min-width: 124px;
+  padding-inline: 32px;
   font-size: 16px;
 }
 
@@ -2447,16 +2452,20 @@
   }
 
   .est-hero__cta-row {
-    flex-direction: column;
-    gap: 14px;
-    justify-content: center !important;
+    flex-direction: row;
+    gap: 18px;
+    justify-content: flex-end !important;
+    justify-self: stretch;
+    align-self: auto;
     width: 100%;
+    margin-top: 18px;
   }
   
   .est-hero__btn {
-    width: 100%;
-    max-width: 340px;
-    min-height: 54px;
+    width: auto;
+    max-width: none;
+    min-width: 108px;
+    min-height: 108px;
     font-size: 15px;
   }
 
@@ -2533,10 +2542,10 @@
   }
   
   .est-hero__btn {
-    min-height: 50px;
-    padding: 0 24px;
+    min-width: 96px;
+    min-height: 96px;
+    padding: 0 20px;
     font-size: 14px;
-    max-width: 280px;
   }
   
   .est-hero__trust {
@@ -2598,10 +2607,11 @@
   }
   
   .est-hero__btn {
-    min-height: 46px;
-    padding: 0 20px;
+    min-width: 88px;
+    min-height: 88px;
+    padding: 0 16px;
     font-size: 13px;
-    border-radius: 8px;
+    border-radius: var(--r-pill);
   }
   
   .est-hero__trust {
@@ -4272,6 +4282,8 @@
 .inspiration-page__card {
   position: relative;
   display: inline-block;
+  content-visibility: auto;
+  contain-intrinsic-size: 280px 340px;
   width: 100%;
   margin: 0 0 10px;
   overflow: hidden;
@@ -4312,9 +4324,12 @@
   inset: 0;
 }
 .inspiration-page__card-media {
-  background-size: cover;
-  background-position: center;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
   border-radius: inherit;
+  display: block;
+  background: #eef1ed;
 }
 .inspiration-page__card-overlay {
   background: none;
