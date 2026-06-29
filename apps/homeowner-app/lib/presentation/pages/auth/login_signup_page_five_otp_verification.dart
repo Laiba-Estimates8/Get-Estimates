@@ -295,7 +295,7 @@ class _LoginSignupPageFiveOtpVerificationState
               stackTrace: st,
             );
             setState(() => _isLoading = false);
-            await _showVerificationFailure();
+            await _showVerificationFailure(error: e);
           } catch (e, st) {
             if (!mounted) return;
             appDebugLog('[PhoneAuth] resend verificationCompleted: $e');
@@ -324,7 +324,7 @@ class _LoginSignupPageFiveOtpVerificationState
             stackTrace: StackTrace.current,
           );
           setState(() => _isLoading = false);
-          await _showVerificationFailure();
+          await _showVerificationFailure(error: e);
         },
         codeSent: (String verificationId, int? resendToken) async {
           await LocalStorageService.instance
@@ -364,7 +364,9 @@ class _LoginSignupPageFiveOtpVerificationState
       appDebugLog('[PhoneAuth] resend verifyPhoneNumber outer catch: $e');
       appDebugStack(stackTrace: st);
       setState(() => _isLoading = false);
-      await _showVerificationFailure();
+      await _showVerificationFailure(
+        error: e is FirebaseAuthException ? e : null,
+      );
     }
   }
 
@@ -374,14 +376,21 @@ class _LoginSignupPageFiveOtpVerificationState
     await Future<void>.delayed(_kVerificationSuccessDelay);
   }
 
-  Future<void> _showVerificationFailure() async {
+  Future<void> _showVerificationFailure({FirebaseAuthException? error}) async {
     if (!mounted) return;
+    final isRateLimited = error?.code == 'too-many-requests';
     await _verificationDialog.showFailure(
       context,
-      onRetry: () async {
-        if (!mounted) return;
-        await _resendOtp();
-      },
+      title: isRateLimited ? 'Too many requests' : 'Verification failed',
+      message: error == null
+          ? 'We could not verify this app installation. Please try again or use an officially distributed build.'
+          : friendlyPhoneAuthVerificationMessage(error),
+      onRetry: isRateLimited
+          ? null
+          : () async {
+              if (!mounted) return;
+              await _resendOtp();
+            },
     );
   }
 
