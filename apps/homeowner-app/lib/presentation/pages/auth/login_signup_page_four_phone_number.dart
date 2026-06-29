@@ -11,6 +11,7 @@ import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -66,11 +67,22 @@ class _LoginSignupPageFourPhoneNumberState
     FocusScope.of(context).unfocus();
 
     try {
+      final stopwatch = Stopwatch()..start();
       logVerifyPhoneNumberRequest('login_signup_four_get_otp', phoneNumber);
+      logPhoneAuthAttemptContext(
+        phase: 'login_signup_four_get_otp',
+        phoneNumber: phoneNumber,
+        flow: _flowKind,
+        currentUser: _authRepository.currentUser,
+      );
       await _authRepository.verifyPhoneNumber(
         phoneNumber: phoneNumber,
         timeout: const Duration(seconds: 60),
         verificationCompleted: (PhoneAuthCredential credential) async {
+          logPhoneAuthCallback(
+            'verifyPhoneNumber(verificationCompleted)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+          );
           // Android instant/auto verification
           if (!mounted) return;
           try {
@@ -88,7 +100,9 @@ class _LoginSignupPageFourPhoneNumberState
             await _navigateAfterAutoVerification();
           } catch (e, st) {
             if (!mounted) return;
-            appDebugLog('[PhoneAuth] verificationCompleted(signIn/link) failed: $e');
+            appDebugLog(
+              '[PhoneAuth] verificationCompleted(signIn/link) failed: $e',
+            );
             appDebugStack(
               label: '[PhoneAuth] verificationCompleted',
               stackTrace: st,
@@ -109,6 +123,17 @@ class _LoginSignupPageFourPhoneNumberState
           }
         },
         verificationFailed: (FirebaseAuthException e) {
+          logPhoneAuthCallback(
+            'verifyPhoneNumber(verificationFailed)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+          );
+          if (e.code == 'missing-recaptcha-token') {
+            appDebugLog(
+              '[PhoneAuth] missing-recaptcha-token diagnostics: '
+              'debugMode=$kDebugMode flow=$_flowKind currentUserPresent=${_authRepository.currentUser != null} '
+              'hint=Firebase never returned a usable Android reCAPTCHA token for this attempt.',
+            );
+          }
           if (!mounted) return;
           logPhoneAuthException(
             'verifyPhoneNumber(verificationFailed)',
@@ -119,6 +144,12 @@ class _LoginSignupPageFourPhoneNumberState
           _showError(friendlyPhoneAuthMessage(e.code, e.message));
         },
         codeSent: (String verificationId, int? resendToken) {
+          logPhoneAuthCallback(
+            'verifyPhoneNumber(codeSent)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+            verificationId: verificationId,
+            resendToken: resendToken,
+          );
           if (!mounted) return;
           setState(() => _isLoading = false);
           Navigator.of(context).pushReplacementNamed(
@@ -132,6 +163,10 @@ class _LoginSignupPageFourPhoneNumberState
           );
         },
         codeAutoRetrievalTimeout: (_) {
+          logPhoneAuthCallback(
+            'verifyPhoneNumber(codeAutoRetrievalTimeout)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+          );
           if (mounted) setState(() => _isLoading = false);
         },
       );
@@ -146,7 +181,9 @@ class _LoginSignupPageFourPhoneNumberState
         );
         _showError(friendlyPhoneAuthMessage(e.code, e.message));
       } else {
-        appDebugLog('[PhoneAuth] verifyPhoneNumber outer catch (non-Firebase): $e');
+        appDebugLog(
+          '[PhoneAuth] verifyPhoneNumber outer catch (non-Firebase): $e',
+        );
         appDebugStack(stackTrace: stackTrace);
         _showError('Something went wrong. Please try again.');
       }
@@ -181,15 +218,18 @@ class _LoginSignupPageFourPhoneNumberState
       designWidth: _designWidth,
       designHeight: _designHeight,
       statusBarForegroundColor: Colors.white,
-      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
+      backgroundColor: isDark
+          ? AppColors.darkBackground
+          : const Color(0xFFF0F5F3),
       builder: (context, data) {
         final useTabletPhotoFit = data.width >= 700;
         final isTabletLandscape = useTabletPhotoFit && data.width > data.height;
-        final logoWidth = (data.width *
-                (useTabletPhotoFit
-                    ? (isTabletLandscape ? 0.36 : 0.54)
-                    : 0.92))
-            .clamp(260.0, 460.0);
+        final logoWidth =
+            (data.width *
+                    (useTabletPhotoFit
+                        ? (isTabletLandscape ? 0.36 : 0.54)
+                        : 0.92))
+                .clamp(260.0, 460.0);
         final logoLeft = (data.width - logoWidth) / 2;
         final cardWidth = homeOwnerConstrainedContentWidth(
           data,
@@ -244,13 +284,15 @@ class _LoginSignupPageFourPhoneNumberState
               Positioned(
                 top: useTabletPhotoFit
                     ? data.topOffset +
-                        (isTabletLandscape ? data.sy(8) : data.sy(18))
+                          (isTabletLandscape ? data.sy(8) : data.sy(18))
                     : data.sy(64),
                 left: logoLeft,
                 child: SizedBox(
                   width: logoWidth,
                   height: useTabletPhotoFit
-                      ? (isTabletLandscape ? data.height * 0.34 : data.height * 0.30)
+                      ? (isTabletLandscape
+                            ? data.height * 0.34
+                            : data.height * 0.30)
                       : data.sy(263),
                   child: Image.asset(
                     'assets/images/young_logo_bg.png',
@@ -284,12 +326,12 @@ class _LoginSignupPageFourPhoneNumberState
                     boxShadow: isDark
                         ? const []
                         : const [
-                      BoxShadow(
-                        color: Color(0x66000000),
-                        blurRadius: 35,
-                        offset: Offset(0, -10),
-                      ),
-                    ],
+                            BoxShadow(
+                              color: Color(0x66000000),
+                              blurRadius: 35,
+                              offset: Offset(0, -10),
+                            ),
+                          ],
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -537,7 +579,8 @@ class _LoginSignupPageFourPhoneNumberState
               ),
               // Drawn last so taps aren't swallowed by the hero image above.
               Positioned(
-                top: MediaQuery.viewPaddingOf(context).top +
+                top:
+                    MediaQuery.viewPaddingOf(context).top +
                     data.sy(54).clamp(44.0, 60.0),
                 left: data.sx(20),
                 child: IconButton(
