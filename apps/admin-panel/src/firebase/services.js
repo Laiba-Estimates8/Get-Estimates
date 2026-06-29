@@ -1157,6 +1157,64 @@ export async function updateHomeownerSubCategoryOption({
   }
 }
 
+export async function swapHomeownerSubCategoryOptionPictures({
+  bucketKey,
+  fromOption,
+  toOption,
+}) {
+  if (!bucketKey) throw new Error("Missing bucketKey.");
+  if (!fromOption?.id || !toOption?.id) throw new Error("Choose two pictures to swap.");
+  if (fromOption.id === toOption.id) return;
+
+  const docRef = await getAppConfigDocRef(TAXONOMY_DOCS.homeowner);
+  const snapshot = await getDoc(docRef);
+  if (!snapshot.exists()) throw new Error("Homeowner config is missing.");
+  const current = snapshot.data() ?? {};
+  const rawSub = current.subCategories ?? {};
+  const list = Array.isArray(rawSub[bucketKey]) ? [...rawSub[bucketKey]] : [];
+
+  const ensureRow = (option) => {
+    const idx = list.findIndex((item) => item?.id === option.id);
+    if (idx >= 0) return idx;
+    list.push({
+      id: option.id,
+      label: String(option.label ?? option.id).trim() || option.id,
+      imageUrl: option.imageUrl ?? "",
+      storagePath: option.storagePath ?? "",
+      iconSvg: typeof option.iconSvg === "string" ? option.iconSvg : "",
+      iconColor: typeof option.iconColor === "string" ? option.iconColor : "",
+      source: "admin_panel",
+      createdAt: Date.now(),
+      updatedAtMs: Date.now(),
+    });
+    return list.length - 1;
+  };
+
+  const fromIdx = ensureRow(fromOption);
+  const toIdx = ensureRow(toOption);
+  const from = list[fromIdx] ?? {};
+  const to = list[toIdx] ?? {};
+  const now = Date.now();
+
+  list[fromIdx] = {
+    ...from,
+    imageUrl: to.imageUrl ?? "",
+    storagePath: to.storagePath ?? "",
+    updatedAtMs: now,
+  };
+  list[toIdx] = {
+    ...to,
+    imageUrl: from.imageUrl ?? "",
+    storagePath: from.storagePath ?? "",
+    updatedAtMs: now,
+  };
+
+  await updateDoc(docRef, {
+    [`subCategories.${bucketKey}`]: list,
+    updatedAt: serverTimestamp(),
+  });
+}
+
 export async function getHomeownerCategoriesConfigRaw() {
   return getCategoryConfig(TAXONOMY_DOCS.homeowner);
 }
@@ -2058,10 +2116,29 @@ export async function updateProductDraft(itemId, fields, options = {}) {
   if (Object.prototype.hasOwnProperty.call(fields, "status")) patch.status = fields.status;
   if (Object.prototype.hasOwnProperty.call(fields, "tags")) patch.tags = fields.tags;
   if (Object.prototype.hasOwnProperty.call(fields, "tag")) patch.tag = fields.tag;
+  if (Object.prototype.hasOwnProperty.call(fields, "imageUrls")) patch.imageUrls = fields.imageUrls;
+  if (Object.prototype.hasOwnProperty.call(fields, "imageUrl")) patch.imageUrl = fields.imageUrl;
+  if (Object.prototype.hasOwnProperty.call(fields, "thumbnailUrl")) patch.thumbnailUrl = fields.thumbnailUrl;
 
   if (!Object.keys(patch).length) return;
   patch.updatedAt = serverTimestamp();
   await updateDoc(doc(db, PRODUCT_DRAFTS_COLLECTION, sourceDocId), patch);
+}
+
+export async function uploadProductDraftImage({ draftId, file }) {
+  const id = String(draftId ?? "").trim();
+  if (!id) throw new Error("Missing draft id.");
+  if (!(file instanceof File)) throw new Error("Please choose an image file.");
+  const imageFile = prepareProductImageFileForUpload(file);
+  const ext = storageExtensionForImage(file, imageFile);
+  const path = `product_drafts/${id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
+  const { url, storagePath } = await uploadFileToStorage({
+    file: imageFile,
+    path,
+    timeoutMs: 120000,
+    contentType: imageFile.type || file.type || "image/jpeg",
+  });
+  return { imageUrl: url, storagePath };
 }
 
 export async function deleteProductDraft(itemId, storagePath, options = {}) {
@@ -2096,6 +2173,12 @@ export async function publishProductDraft(itemId, options = {}) {
   const approverMeta = currentAdminActorMeta();
   const description = String(draftData.description ?? draftData.descriptionText ?? "").trim();
   const tags = Array.isArray(draftData.tags) ? draftData.tags : draftData.tag ? [draftData.tag] : [];
+  const imageUrls = Array.isArray(draftData.imageUrls)
+    ? draftData.imageUrls.map((url) => String(url ?? "").trim()).filter(Boolean)
+    : [];
+  const primaryImageUrl =
+    imageUrls[0] ||
+    String(draftData.imageUrl ?? draftData.primaryImageUrl ?? draftData.thumbnailUrl ?? "").trim();
 
   // Move to inspiration_gallery with active status
   const publishData = {
@@ -2104,6 +2187,10 @@ export async function publishProductDraft(itemId, options = {}) {
     tags,
     description,
     descriptionText: description,
+    imageCode: "",
+    imageUrl: primaryImageUrl,
+    thumbnailUrl: primaryImageUrl,
+    ...(imageUrls.length ? { imageUrls } : {}),
     status: "active",
     approvedBy: approverMeta.createdBy,
     approvedByUid: approverMeta.createdByUid,

@@ -4,8 +4,8 @@ import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 /** Slide in from the full right viewport edge (always vw — one viewport width off-screen at progress 0). */
 export function FeaturedSection() {
   const [outerRef, progress] = useScrollRevealProgress({
-    endLineRatio: 0.38,
-    easing: 0.34,
+    endLineRatio: 0.72,
+    easing: 0.94,
   });
   const tx = (1 - progress) * 78;
   const motionStyle = {
