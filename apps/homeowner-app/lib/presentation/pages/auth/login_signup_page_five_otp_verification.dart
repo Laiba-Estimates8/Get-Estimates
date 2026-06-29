@@ -10,6 +10,7 @@ import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -44,6 +45,7 @@ class _LoginSignupPageFiveOtpVerificationState
   bool _isResetFlow = false;
   bool _isSocialSignupFlow = false;
   bool _routeArgsRead = false;
+
   /// Carried from phone step so name survives app restart during OTP.
   String _routeFullName = '';
 
@@ -180,7 +182,9 @@ class _LoginSignupPageFiveOtpVerificationState
         await LocalStorageService.instance.setIsLoggedIn(true);
         if (!mounted) return;
         unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
-        Navigator.of(context).pushReplacementNamed(AppRouter.homeOwnerInterface);
+        Navigator.of(
+          context,
+        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
       }
     } on FirebaseAuthException catch (e, st) {
       if (!mounted) return;
@@ -214,27 +218,40 @@ class _LoginSignupPageFiveOtpVerificationState
     });
 
     try {
+      final stopwatch = Stopwatch()..start();
       logVerifyPhoneNumberRequest('login_signup_five_resend', phone);
+      logPhoneAuthAttemptContext(
+        phase: 'login_signup_five_resend',
+        phoneNumber: phone,
+        flow: _isResetFlow
+            ? 'reset-password'
+            : (_isSocialSignupFlow ? 'social-signup' : 'phone-signup'),
+        currentUser: _authRepository.currentUser,
+      );
       await _authRepository.verifyPhoneNumber(
         phoneNumber: phone,
         timeout: const Duration(seconds: 60),
         verificationCompleted: (PhoneAuthCredential credential) async {
+          logPhoneAuthCallback(
+            'resend.verifyPhoneNumber(verificationCompleted)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+          );
           if (!mounted) return;
           try {
             await _applyPhoneCredential(credential);
             if (!mounted) return;
             setState(() => _isLoading = false);
             if (_isResetFlow) {
-              Navigator.of(context).pushReplacementNamed(
-                AppRouter.changePassword,
-              );
+              Navigator.of(
+                context,
+              ).pushReplacementNamed(AppRouter.changePassword);
             } else {
               await LocalStorageService.instance.setIsLoggedIn(true);
               if (!mounted) return;
               unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
-              Navigator.of(context).pushReplacementNamed(
-                AppRouter.homeOwnerInterface,
-              );
+              Navigator.of(
+                context,
+              ).pushReplacementNamed(AppRouter.homeOwnerInterface);
             }
           } on FirebaseAuthException catch (e, st) {
             if (!mounted) return;
@@ -255,6 +272,17 @@ class _LoginSignupPageFiveOtpVerificationState
           }
         },
         verificationFailed: (FirebaseAuthException e) {
+          logPhoneAuthCallback(
+            'resend.verifyPhoneNumber(verificationFailed)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+          );
+          if (e.code == 'missing-recaptcha-token') {
+            appDebugLog(
+              '[PhoneAuth] resend missing-recaptcha-token diagnostics: '
+              'debugMode=$kDebugMode resetFlow=$_isResetFlow socialSignup=$_isSocialSignupFlow '
+              'currentUserPresent=${_authRepository.currentUser != null}',
+            );
+          }
           if (!mounted) return;
           logPhoneAuthException(
             'resend.verifyPhoneNumber(verificationFailed)',
@@ -267,6 +295,12 @@ class _LoginSignupPageFiveOtpVerificationState
           });
         },
         codeSent: (String verificationId, int? resendToken) {
+          logPhoneAuthCallback(
+            'resend.verifyPhoneNumber(codeSent)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+            verificationId: verificationId,
+            resendToken: resendToken,
+          );
           if (!mounted) return;
           setState(() {
             _verificationId = verificationId;
@@ -275,6 +309,10 @@ class _LoginSignupPageFiveOtpVerificationState
           _startResendTimer();
         },
         codeAutoRetrievalTimeout: (_) {
+          logPhoneAuthCallback(
+            'resend.verifyPhoneNumber(codeAutoRetrievalTimeout)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+          );
           if (mounted) setState(() => _isLoading = false);
         },
       );
@@ -303,7 +341,9 @@ class _LoginSignupPageFiveOtpVerificationState
       designHeight: _designHeight,
       resizeToAvoidBottomInset: false,
       statusBarForegroundColor: Colors.white,
-      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
+      backgroundColor: isDark
+          ? AppColors.darkBackground
+          : const Color(0xFFF0F5F3),
       builder: (context, data) {
         final useTabletPhotoFit = data.width >= 700;
         final isTabletLandscape = useTabletPhotoFit && data.width > data.height;
@@ -356,15 +396,20 @@ class _LoginSignupPageFiveOtpVerificationState
                     ),
                     if (useTabletPhotoFit)
                       Positioned(
-                        top: data.topOffset +
+                        top:
+                            data.topOffset +
                             (isTabletLandscape ? data.sy(10) : data.sy(20)),
                         bottom: isTabletLandscape
                             ? data.height * 0.34
                             : data.height * 0.38,
-                        left: (data.width -
+                        left:
+                            (data.width -
                                 (isTabletLandscape
                                     ? (data.width * 0.34).clamp(240.0, 320.0)
-                                    : (data.width * 0.48).clamp(260.0, 360.0))) /
+                                    : (data.width * 0.48).clamp(
+                                        260.0,
+                                        360.0,
+                                      ))) /
                             2,
                         child: IgnorePointer(
                           child: SizedBox(
@@ -460,7 +505,9 @@ class _LoginSignupPageFiveOtpVerificationState
                                   Row(
                                     mainAxisAlignment:
                                         MainAxisAlignment.spaceBetween,
-                                    children: List.generate(_otpLength, (index) {
+                                    children: List.generate(_otpLength, (
+                                      index,
+                                    ) {
                                       final char = index < otp.length
                                           ? otp[index]
                                           : '';
@@ -476,7 +523,7 @@ class _LoginSignupPageFiveOtpVerificationState
                                           decoration: BoxDecoration(
                                             color: isDark
                                                 ? AppColors.darkSurface
-                                                    .withValues(alpha: 0.75)
+                                                      .withValues(alpha: 0.75)
                                                 : Colors.white.withValues(
                                                     alpha: 0.1,
                                                   ),
@@ -547,7 +594,8 @@ class _LoginSignupPageFiveOtpVerificationState
                                           AutofillHints.oneTimeCode,
                                         ],
                                         inputFormatters: [
-                                          FilteringTextInputFormatter.digitsOnly,
+                                          FilteringTextInputFormatter
+                                              .digitsOnly,
                                           LengthLimitingTextInputFormatter(
                                             _otpLength,
                                           ),

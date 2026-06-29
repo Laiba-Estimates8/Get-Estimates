@@ -2,6 +2,7 @@ import 'dart:developer' as developer;
 
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
 
 /// Redact phone number for logging (removes PII from logs).
@@ -9,11 +10,7 @@ import 'package:flutter/foundation.dart';
 String _redactPhoneNumber(String phone) {
   if (phone.isEmpty || phone.length < 6) return '***';
   // Keep first 3 chars and last 2 chars, replace middle with asterisks
-  return phone.replaceRange(
-    3,
-    phone.length - 2,
-    '*' * (phone.length - 5),
-  );
+  return phone.replaceRange(3, phone.length - 2, '*' * (phone.length - 5));
 }
 
 /// Redact email for logging (removes PII from logs).
@@ -33,12 +30,55 @@ void logVerifyPhoneNumberRequest(String phase, String phoneNumber) {
   final trimmed = phoneNumber.trim();
   final redacted = _redactPhoneNumber(trimmed);
   final plausibleE164 = RegExp(r'^\+\d{8,15}$').hasMatch(trimmed);
-  // App UI collects PK mobiles as ten national digits without leading 0 → +923XXXXXXXXX.
+  // App UI collects PK mobiles as ten national digits without leading 0 -> +923XXXXXXXXX.
   final pakistanUiPattern = RegExp(r'^\+923\d{9}$').hasMatch(trimmed);
   appDebugLog(
     '[PhoneAuth] verifyPhoneNumber request [$phase]: '
     'phoneNumber="$redacted" charLen=${trimmed.length} '
     'e164ShapeOk=$plausibleE164 pkUiTenDigitPattern=$pakistanUiPattern',
+  );
+}
+
+void logPhoneAuthAttemptContext({
+  required String phase,
+  required String phoneNumber,
+  String? flow,
+  User? currentUser,
+  int? forceResendingToken,
+}) {
+  final trimmed = phoneNumber.trim();
+  final app = Firebase.apps.isNotEmpty ? Firebase.app() : null;
+  final user = currentUser ?? FirebaseAuth.instance.currentUser;
+  final providerIds =
+      user?.providerData.map((x) => x.providerId).toList() ?? const <String>[];
+  final buf = StringBuffer()
+    ..writeln('[PhoneAuth][$phase] Attempt context')
+    ..writeln('  platform: ${defaultTargetPlatform.name}')
+    ..writeln('  debugMode: $kDebugMode')
+    ..writeln('  phoneNumber: ${_redactPhoneNumber(trimmed)}')
+    ..writeln('  flow: ${flow ?? ''}')
+    ..writeln('  firebaseAppName: ${app?.name ?? '[uninitialized]'}')
+    ..writeln('  firebaseProjectId: ${app?.options.projectId ?? '[unknown]'}')
+    ..writeln('  firebaseAppId: ${app?.options.appId ?? '[unknown]'}')
+    ..writeln('  currentUserPresent: ${user != null}')
+    ..writeln('  currentUserUid: ${user?.uid ?? 'null'}')
+    ..writeln('  currentUserProviders: ${providerIds.join(',')}')
+    ..writeln('  forceResendingTokenPresent: ${forceResendingToken != null}');
+  appDebugLog(buf.toString());
+}
+
+void logPhoneAuthCallback(
+  String phase, {
+  int? elapsedMs,
+  String? verificationId,
+  int? resendToken,
+}) {
+  final verificationIdLength = verificationId?.length;
+  appDebugLog(
+    '[PhoneAuth][$phase] callback '
+    'elapsedMs=${elapsedMs ?? -1} '
+    'verificationIdLength=${verificationIdLength ?? -1} '
+    'resendTokenPresent=${resendToken != null}',
   );
 }
 
@@ -56,7 +96,9 @@ void logPhoneAuthException(
     ..writeln('  code: ${e.code}')
     ..writeln('  message: ${e.message}')
     ..writeln('  email: ${_redactEmail(e.email)}')
-    ..writeln('  phoneNumber: ${e.phoneNumber != null ? _redactPhoneNumber(e.phoneNumber!) : 'null'}')
+    ..writeln(
+      '  phoneNumber: ${e.phoneNumber != null ? _redactPhoneNumber(e.phoneNumber!) : 'null'}',
+    )
     ..writeln('  tenantId: ${e.tenantId}')
     ..writeln('  toString: $e');
 
@@ -134,10 +176,10 @@ String friendlyPhoneAuthMessage(String code, String? message) {
       m.contains('missing a valid app identifier')) {
     return 'Phone verification could not confirm this app with Google. '
         'Your developer must add the SHA-256 fingerprint for this build '
-        '(Firebase Console → Project settings → Your Android app), use the '
+        '(Firebase Console -> Project settings -> Your Android app), use the '
         'Play App Signing certificate for Play installs, then refresh '
         'google-services.json. If you are testing: use flutter run '
-        '(debug), or an emulator with the Google Play system image—not a '
+        '(debug), or an emulator with the Google Play system image-not a '
         'plain "Google APIs" AVD.';
   }
 
@@ -169,12 +211,14 @@ String friendlyPhoneAuthMessage(String code, String? message) {
         'Contact support if you believe this is a mistake.';
   }
 
-  if (code == 'internal-error' || _looksLikeFirebaseGenericInternalFailure(message ?? '')) {
+  if (code == 'internal-error' ||
+      _looksLikeFirebaseGenericInternalFailure(message ?? '')) {
     return 'Phone verification failed due to a sign-in server error '
-        '(sometimes reCAPTCHA, network, or a temporary Firebase outage). '
-        'Try again in a minute, switch Wi‑Fi/mobile data, update the app, '
-        'and ensure SMS sign-in stays enabled for this app in Firebase. '
-        '${kDebugMode ? 'Developer: see console logs tagged PhoneAuth.' : ''}'.trim();
+            '(sometimes reCAPTCHA, network, or a temporary Firebase outage). '
+            'Try again in a minute, switch Wi-Fi/mobile data, update the app, '
+            'and ensure SMS sign-in stays enabled for this app in Firebase. '
+            '${kDebugMode ? 'Developer: see console logs tagged PhoneAuth.' : ''}'
+        .trim();
   }
 
   switch (code) {
@@ -189,7 +233,7 @@ String friendlyPhoneAuthMessage(String code, String? message) {
     case 'missing-phone-number':
       return 'Please enter a phone number.';
     case 'operation-not-allowed':
-      return 'Phone sign-in is not enabled. Enable it in Firebase Console → Authentication → Sign-in method.';
+      return 'Phone sign-in is not enabled. Enable it in Firebase Console -> Authentication -> Sign-in method.';
     case 'app-not-authorized':
     case 'invalid-app-credential':
       return 'App not verified with Firebase. Add your release and debug SHA-256 keys in Firebase Console, then rebuild.';
@@ -203,7 +247,9 @@ String friendlyPhoneAuthMessage(String code, String? message) {
       if ((message ?? '').isNotEmpty &&
           !_looksLikeFirebaseGenericInternalFailure(message!)) {
         final detail = message;
-        final short = detail.length > 280 ? '${detail.substring(0, 277)}…' : detail;
+        final short = detail.length > 280
+            ? '${detail.substring(0, 277)}...'
+            : detail;
         return 'Something went wrong: $short';
       }
       final detail = message != null && message.isNotEmpty ? message : code;
