@@ -286,7 +286,7 @@ export function BlogPage() {
           <div className="est-furn-footer__inner">
             <div className="est-furn-footer__brand">
               <div className="est-furn-footer__logo">
-                <img src="/murad-furnihome-logo.png" alt="Murad Furnihome" className="est-furn-footer__logo-img" />
+                <img src="/logo-dark-transparent.png?v=2" alt="Get Estimates" className="est-furn-footer__logo-img" />
               </div>
               <p className="est-furn-footer__tagline">
                 Elegant furniture, clear estimates, and white-glove delivery for rooms that feel thoughtfully finished.
@@ -346,6 +346,9 @@ export function BlogPage() {
                 <div className="blog-page__footer-links">
                   <a href="/privacy-policy" className="blog-page__footer-link">
                     Privacy Policy
+                  </a>
+                  <a href="/faqs" className="blog-page__footer-link">
+                    FAQs
                   </a>
                   <a href="/terms-conditions" className="blog-page__footer-link">
                     Terms & Conditions

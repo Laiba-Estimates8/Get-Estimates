@@ -5,7 +5,9 @@
   "description": "One-off Firebase admin scripts for the homeowner app.",
   "scripts": {
     "retrigger-thumbnails": "node retrigger_thumbnails.js",
-    "retrigger-thumbnails-dry-run": "node retrigger_thumbnails.js --dry-run"
+    "retrigger-thumbnails-dry-run": "node retrigger_thumbnails.js --dry-run",
+    "backfill-gallery-tags": "node backfill_gallery_tags.js",
+    "backfill-gallery-tags-dry-run": "node backfill_gallery_tags.js --dry-run"
   },
   "dependencies": {
     "firebase-admin": "^13.0.2"

@@ -127,7 +127,7 @@ export function EstimatesNav({ currentPath = "/" }) {
           aria-label="Get Estimates – Home"
           onClick={currentPath === "/" ? closeMobileMenu : undefined}
         >
-          <img src="/murad-furnihome-logo.png" alt="Get Estimates" width={156} height={40} />
+          <img src="/Asset 1.png?v=2" alt="Get Estimates" width={210} height={40} />
         </a>
 
         {/* Desktop Centre links */}

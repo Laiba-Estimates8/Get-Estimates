@@ -3,6 +3,7 @@ import { EstimatesLandingChrome } from "./estimates/EstimatesLandingChrome";
 import { BlogPage } from "./blog/BlogPage";
 import { InspirationGalleryPage } from "./inspiration/InspirationGalleryPage";
 import { InspirationProductDetailsPage } from "./inspiration/InspirationProductDetailsPage";
+import { Faqs } from "./legal/Faqs";
 import { PrivacyPolicy } from "./legal/PrivacyPolicy";
 import { TermsConditions } from "./legal/TermsConditions";
 import { QrPortalPage } from "./QrPortalPage";
@@ -58,7 +59,7 @@ export function AppRouter() {
                 ← Back to Home
               </button>
               <img 
-                src="/murad-furnihome-logo.png" 
+                src="/Asset 1.png?v=2" 
                 alt="Get Estimates" 
                 className="legal-nav__logo"
                 height={32}
@@ -82,7 +83,7 @@ export function AppRouter() {
                 ← Back to Home
               </button>
               <img 
-                src="/murad-furnihome-logo.png" 
+                src="/Asset 1.png?v=2" 
                 alt="Get Estimates" 
                 className="legal-nav__logo"
                 height={32}
@@ -90,6 +91,30 @@ export function AppRouter() {
             </div>
           </nav>
           <TermsConditions />
+        </div>
+      );
+
+    case '/faqs':
+      return (
+        <div>
+          <nav className="legal-nav">
+            <div className="legal-nav__container">
+              <button
+                onClick={() => navigate('/')}
+                className="legal-nav__back"
+                aria-label="Back to home"
+              >
+                ← Back to Home
+              </button>
+              <img
+                src="/Asset 1.png?v=2"
+                alt="Get Estimates"
+                className="legal-nav__logo"
+                height={32}
+              />
+            </div>
+          </nav>
+          <Faqs />
         </div>
       );
 
