@@ -10,6 +10,14 @@
             "type": "dart"
         },
         {
+            "name": "homeowner-app (phone auth debug bypass)",
+            "request": "launch",
+            "type": "dart",
+            "toolArgs": [
+                "--dart-define=PHONE_AUTH_DEBUG_BYPASS=true"
+            ]
+        },
+        {
             "name": "homeowner-app (profile mode)",
             "request": "launch",
             "type": "dart",
