@@ -1,8 +1,35 @@
 import { INSPIRATION_GALLERY as FALLBACK_GALLERY } from "../data/furnitureDemo";
 
 const ACTIVE_DOCS_CACHE_TTL_MS = 10 * 60 * 1000;
-const LEGACY_SCAN_PAGE_SIZE = 400;
-const MAX_GALLERY_DOCS = 200;
+const GALLERY_SCAN_PAGE_SIZE = 1000;
+const DEFAULT_FIREBASE_PROJECT_ID = "get-estimates-pk";
+const DEFAULT_FIREBASE_WEB_API_KEY = "AIzaSyBX7GXW_JgTvpFjNcbnLi0OTCQGdozXJgM";
+const GALLERY_FIELD_MASKS = [
+  "status",
+  "updatedAt",
+  "imageCode",
+  "imageUrl",
+  "photoUrl",
+  "thumbnailUrl",
+  "url",
+  "image",
+  "src",
+  "previewUrl",
+  "imageUrls",
+  "imageCodes",
+  "images",
+  "title",
+  "name",
+  "description",
+  "tags",
+  "tag",
+  "categoryId",
+  "subCategoryId",
+  "category",
+  "subCategory",
+  "productId",
+  "targetApps",
+];
 
 let cachedGalleryResult = null;
 let cachedGalleryAt = 0;
@@ -10,6 +37,10 @@ let galleryFetchInFlight = null;
 
 function readEnv(name) {
   return import.meta.env?.[name]?.toString().trim() ?? "";
+}
+
+function fieldMaskQuery(fields) {
+  return fields.map((field) => `&mask.fieldPaths=${encodeURIComponent(field)}`).join("");
 }
 
 function slugToLabel(value) {
@@ -190,79 +221,54 @@ function readDocUpdatedAtMs(doc) {
   return 0;
 }
 
-/// In-memory sort (newest [updatedAt] first) then cap, matching the homeowner
-/// app. Server-side `orderBy('updatedAt')` is intentionally avoided so rows
-/// missing [updatedAt] are not silently excluded.
-function sortAndCapGalleryDocs(docs) {
-  const sorted = [...docs].sort(
+/// In-memory sort (newest [updatedAt] first). Server-side `orderBy('updatedAt')`
+/// is intentionally avoided so rows missing [updatedAt] are not silently excluded.
+function sortGalleryDocs(docs) {
+  return [...docs].sort(
     (left, right) => readDocUpdatedAtMs(right) - readDocUpdatedAtMs(left),
   );
-  return sorted.length > MAX_GALLERY_DOCS
-    ? sorted.slice(0, MAX_GALLERY_DOCS)
-    : sorted;
 }
 
-/// Legacy fallback: a broad capped read used when no `status == active` rows are
-/// returned, or when the primary query fails. Mirrors the Flutter `limit(400)`
-/// scan that keeps only active/empty-status rows.
-async function fetchLegacyGalleryDocuments(projectId, apiKey) {
-  const endpoint =
-    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/inspiration_gallery?pageSize=${LEGACY_SCAN_PAGE_SIZE}&key=${apiKey}`;
+/// Reads every page from inspiration_gallery, then keeps active or legacy
+/// empty-status rows. This avoids dropping older docs because of fixed limits.
+async function fetchCollectionDocuments(projectId, apiKey, collectionId) {
+  const docs = [];
+  let pageToken = "";
 
-  const response = await fetch(endpoint);
-  if (!response.ok) {
-    throw new Error(`Firestore legacy gallery fetch failed with ${response.status}`);
-  }
+  do {
+    const pageTokenParam = pageToken ? `&pageToken=${encodeURIComponent(pageToken)}` : "";
+    const endpoint =
+      `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/${collectionId}?pageSize=${GALLERY_SCAN_PAGE_SIZE}${pageTokenParam}${fieldMaskQuery(GALLERY_FIELD_MASKS)}&key=${apiKey}`;
 
-  const payload = await response.json();
-  return (payload.documents ?? []).filter((doc) => {
+    const response = await fetch(endpoint);
+    if (!response.ok) {
+      throw new Error(`Firestore ${collectionId} fetch failed with ${response.status}`);
+    }
+
+    const payload = await response.json();
+    docs.push(...(payload.documents ?? []));
+    pageToken = payload.nextPageToken ?? "";
+  } while (pageToken);
+
+  return docs;
+}
+
+async function fetchActiveGalleryDocuments(projectId, apiKey) {
+  const docs = await fetchCollectionDocuments(projectId, apiKey, "inspiration_gallery");
+
+  return docs.filter((doc) => {
     const status = doc?.fields?.status?.stringValue;
     return isActiveForGallery({ status });
   });
 }
 
-/// Primary loader: a single-field `status == active` query (so docs missing
-/// [updatedAt] are still included), falling back to a capped scan when empty or
-/// on failure. Mirrors `fetchActiveInspirationGalleryDocuments`.
-async function fetchActiveGalleryDocuments(projectId, apiKey) {
-  const endpoint =
-    `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents:runQuery?key=${apiKey}`;
+async function fetchActiveProductDocuments(projectId, apiKey) {
+  const docs = await fetchCollectionDocuments(projectId, apiKey, "products");
 
-  try {
-    const response = await fetch(endpoint, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        structuredQuery: {
-          from: [{ collectionId: "inspiration_gallery" }],
-          where: {
-            fieldFilter: {
-              field: { fieldPath: "status" },
-              op: "EQUAL",
-              value: { stringValue: "active" },
-            },
-          },
-        },
-      }),
-    });
-
-    if (!response.ok) {
-      throw new Error(`Firestore gallery runQuery failed with ${response.status}`);
-    }
-
-    const payload = await response.json();
-    const docs = (Array.isArray(payload) ? payload : [])
-      .map((entry) => entry.document)
-      .filter(Boolean);
-
-    if (docs.length > 0) return docs;
-
-    // Legacy rows: missing or differently-cased status (older admin imports).
-    return await fetchLegacyGalleryDocuments(projectId, apiKey);
-  } catch (error) {
-    // Primary load failed; try the capped read before giving up.
-    return await fetchLegacyGalleryDocuments(projectId, apiKey);
-  }
+  return docs.filter((doc) => {
+    const status = doc?.fields?.status?.stringValue;
+    return isActiveForGallery({ status });
+  });
 }
 
 function interleaveByCategory(items, categoryKey) {
@@ -326,6 +332,35 @@ function heightFromIndex(index) {
   return cycle[index % cycle.length];
 }
 
+function dedupeGalleryItemsByImage(items) {
+  const seen = new Set();
+  return items.filter((item) => {
+    const imageKey = item.imageUrl?.toString().trim();
+    if (!imageKey || seen.has(imageKey)) return false;
+    seen.add(imageKey);
+    return true;
+  });
+}
+
+function expandGalleryImages(items) {
+  return items.flatMap((item) => {
+    const imageUrls = [
+      item.imageUrl,
+      ...(item.galleryImageUrls ?? []),
+    ].filter(Boolean);
+    const uniqueImageUrls = [...new Set(imageUrls)];
+
+    return uniqueImageUrls.map((imageUrl, imageIndex) => ({
+      ...item,
+      id: imageIndex === 0 ? item.id : item.id + "__image-" + (imageIndex + 1),
+      documentId: item.documentId ?? item.id,
+      imageUrl,
+      fallbackImageUrl: imageIndex === 0 ? item.fallbackImageUrl : "",
+      height: heightFromIndex(imageIndex),
+    }));
+  });
+}
+
 function mapFirestoreDocument(doc, index) {
   const fields = Object.fromEntries(
     Object.entries(doc.fields ?? {}).map(([key, value]) => [key, firestoreValueToJs(value)]),
@@ -358,6 +393,7 @@ function mapFirestoreDocument(doc, index) {
 
   return {
     id: doc.name?.split("/").pop() ?? `gallery-${index}`,
+    documentId: doc.name?.split("/").pop() ?? `gallery-${index}`,
     title: firstNonEmpty([fields.title?.toString().trim(), `Design ${index + 1}`]),
     description: fields.description?.toString().trim() ?? "",
     status: (fields.status ?? "").toString().trim(),
@@ -380,6 +416,60 @@ function mapFirestoreDocument(doc, index) {
       "Design",
     ]),
     productId: fields.productId?.toString().trim() ?? "",
+    targetApps: Array.isArray(fields.targetApps) ? fields.targetApps : [],
+    updatedAtMs: readTimestampMillis(fields.updatedAt),
+    height: heightFromIndex(index),
+  };
+}
+
+function mapProductGalleryDocument(doc, index) {
+  const fields = Object.fromEntries(
+    Object.entries(doc.fields ?? {}).map(([key, value]) => [key, firestoreValueToJs(value)]),
+  );
+
+  const productId = doc.name?.split("/").pop() ?? `product-${index}`;
+  const galleryImageUrls = collectImageUris(fields);
+  if (galleryImageUrls.length === 0) return null;
+
+  const rawTags = readStringList(fields.tags);
+  const visibleTags = rawTags.filter(isUserVisibleTag);
+  const categoryId = fields.categoryId?.toString().trim() ?? "";
+  const subCategoryId = fields.subCategoryId?.toString().trim() ?? "";
+  const category = fields.category?.toString().trim() ?? "";
+  const subCategory = fields.subCategory?.toString().trim() ?? "";
+  const categoryLabel = firstNonEmpty([category, slugToLabel(categoryId)]);
+  const subCategoryLabel = firstNonEmpty([subCategory, slugToLabel(subCategoryId)]);
+  const allTags = [...new Set([
+    ...rawTags,
+    (fields.tag ?? "").toString().trim(),
+    category,
+    subCategory,
+  ].filter(Boolean))];
+
+  return {
+    id: `product-${productId}`,
+    title: firstNonEmpty([fields.title?.toString().trim(), fields.name?.toString().trim(), `Product ${index + 1}`]),
+    description: fields.description?.toString().trim() ?? "",
+    status: (fields.status ?? "").toString().trim(),
+    imageUrl: galleryImageUrls[0],
+    fallbackImageUrl: "",
+    galleryImageUrls,
+    categoryId,
+    categoryLabel,
+    subCategoryId,
+    subCategoryLabel,
+    category,
+    subCategory,
+    tags: visibleTags,
+    allTags,
+    primaryTag: firstNonEmpty([
+      visibleTags[0],
+      (fields.tag ?? "").toString().trim(),
+      subCategoryLabel,
+      categoryLabel,
+      "Product",
+    ]),
+    productId,
     targetApps: Array.isArray(fields.targetApps) ? fields.targetApps : [],
     updatedAtMs: readTimestampMillis(fields.updatedAt),
     height: heightFromIndex(index),
@@ -409,8 +499,8 @@ export function getFallbackInspirationGallery() {
 
 export function getInspirationGalleryConfig() {
   return {
-    projectId: readEnv("VITE_FIREBASE_PROJECT_ID"),
-    apiKey: readEnv("VITE_FIREBASE_WEB_API_KEY"),
+    projectId: readEnv("VITE_FIREBASE_PROJECT_ID") || DEFAULT_FIREBASE_PROJECT_ID,
+    apiKey: readEnv("VITE_FIREBASE_WEB_API_KEY") || DEFAULT_FIREBASE_WEB_API_KEY,
   };
 }
 
@@ -425,18 +515,29 @@ async function loadInspirationGallery() {
     };
   }
 
-  // 1. Fetch raw `inspiration_gallery` docs (status == active, legacy fallback).
-  // 2. Sort newest-first by updatedAt and cap to 200 at the doc level.
-  // 3. Parse, then keep every row that has a resolvable image. productId is carried as metadata only —
-  //    the gallery never fetches products/{id}.
-  const rawDocs = sortAndCapGalleryDocs(
-    await fetchActiveGalleryDocuments(projectId, apiKey),
-  );
+  // 1. Fetch every `inspiration_gallery` and `products` page with no hard cap.
+  // 2. Sort newest-first by updatedAt.
+  // 3. Expand every image URL into a gallery card and remove duplicate image URLs.
+  const [galleryDocs, productDocs] = await Promise.all([
+    fetchActiveGalleryDocuments(projectId, apiKey),
+    fetchActiveProductDocuments(projectId, apiKey).catch(() => []),
+  ]);
+  const rawDocs = sortGalleryDocs(galleryDocs);
+  const rawProductDocs = sortGalleryDocs(productDocs);
 
-  const visibleItems = rawDocs
+  const galleryItems = rawDocs
     .map(mapFirestoreDocument)
     .filter(Boolean)
     .filter((item) => Boolean(item.imageUrl));
+  const productItems = rawProductDocs
+    .map(mapProductGalleryDocument)
+    .filter(Boolean)
+    .filter((item) => Boolean(item.imageUrl));
+
+  const visibleItems = dedupeGalleryItemsByImage(expandGalleryImages([
+    ...galleryItems,
+    ...productItems,
+  ]));
 
   const interleaved = interleaveByCategory(
     visibleItems,
@@ -482,6 +583,21 @@ export async function fetchInspirationProductDetails(itemId) {
 
   if (!projectId || !apiKey || !itemId) {
     return { item: fallback, product: null, source: "fallback" };
+  }
+
+  if (itemId.startsWith("product-")) {
+    const productId = itemId.slice("product-".length);
+    const productEndpoint =
+      `https://firestore.googleapis.com/v1/projects/${projectId}/databases/(default)/documents/products/${productId}?key=${apiKey}`;
+    const productResponse = await fetch(productEndpoint);
+    if (!productResponse.ok) {
+      return { item: fallback, product: null, source: "fallback" };
+    }
+
+    const productDoc = await productResponse.json();
+    const item = mapProductGalleryDocument(productDoc, 0);
+    const product = mapProductDocument(productDoc, productId);
+    return { item, product, source: "firebase" };
   }
 
   const galleryEndpoint =

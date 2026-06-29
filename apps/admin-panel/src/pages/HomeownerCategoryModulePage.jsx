@@ -10,6 +10,7 @@ import {
   uploadAdminOptionImage,
   uploadProduct,
   isStorageOrAbortCancelledError,
+  swapHomeownerSubCategoryOptionPictures,
 } from "../firebase/services";
 import CategoryCardPriceField from "../components/CategoryCardPriceField.jsx";
 import CategoryStylePictureUpload from "../components/CategoryStylePictureUpload.jsx";
@@ -80,6 +81,7 @@ function mergeDefaultSpaceRoomFromDb(room, fromDb) {
     label: fromDb?.label ?? room.label,
     icon: room.icon,
     imageUrl: fromDb?.imageUrl ?? "",
+    storagePath: fromDb?.storagePath ?? "",
     iconSvg: dbSvg || fallbackSvg,
     iconColor: dbColor || (room.defaultIconColor ?? ""),
   };
@@ -464,6 +466,12 @@ function HomeownerCategoryModulePage() {
   const [architectureLayoutImageSlots, setArchitectureLayoutImageSlots] = useState([]);
   const [previewIndex, setPreviewIndex] = useState(-1);
   const [previewZoom, setPreviewZoom] = useState(1);
+  const [previewReplaceDragId, setPreviewReplaceDragId] = useState("");
+  const [previewDraggedSlotId, setPreviewDraggedSlotId] = useState("");
+  const [previewPointerDragId, setPreviewPointerDragId] = useState("");
+  const [previewPointerDragGhost, setPreviewPointerDragGhost] = useState(null);
+  const [suppressPreviewThumbClickId, setSuppressPreviewThumbClickId] = useState("");
+  const previewPointerDragRef = useRef({ id: "", startX: 0, startY: 0, moved: false });
   const [productTitle, setProductTitle] = useState("");
   const [productPrice, setProductPrice] = useState("");
   /** PKR per sqft for estimate math (products only; not shown in homeowner gallery UI). */
@@ -501,6 +509,10 @@ function HomeownerCategoryModulePage() {
   const [optionSvg, setOptionSvg] = useState("");
   const [optionColor, setOptionColor] = useState("#3a7057ff");
   const [optionSaving, setOptionSaving] = useState(false);
+  const [roomPictureDrag, setRoomPictureDrag] = useState(null);
+  const [roomPictureDragTargetId, setRoomPictureDragTargetId] = useState("");
+  const [roomPictureDragGhost, setRoomPictureDragGhost] = useState(null);
+  const roomPictureDragRef = useRef({ bucketKey: "", room: null, startX: 0, startY: 0, moved: false });
   const [removeBucketKey, setRemoveBucketKey] = useState("");
   const [pendingRemoval, setPendingRemoval] = useState(null);
   const [editModalOpen, setEditModalOpen] = useState(false);
@@ -632,6 +644,74 @@ function HomeownerCategoryModulePage() {
       }));
       return [...current, ...additions];
     });
+  }
+
+  function showProductImageFileProblem(message) {
+    window.clearTimeout(fileAddErrorClearTimerRef.current);
+    setError(message);
+    fileAddErrorClearTimerRef.current = window.setTimeout(() => {
+      if (!isHomeownerUploadPageMountedRef.current) return;
+      setError((prev) => (prev === message ? "" : prev));
+    }, 5000);
+  }
+
+  function validateReplacementImageFile(file) {
+    if (!file) return "Drop a PNG or JPG image to replace this photo.";
+    if (!isAllowedProductImageFile(file)) return `"${file.name}" must be PNG or JPG.`;
+    if (file.size <= 0) return `"${file.name}" appears to be empty (0 bytes) and was not added.`;
+    if (file.size > MAX_PRODUCT_IMAGE_BYTES) return `"${file.name}" must be 2 MB or smaller.`;
+    return "";
+  }
+
+  function clearProductImageSlotStatus(id) {
+    setProductImageUploadErrors((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+    setProductImageUploadProgress((prev) => {
+      if (!(id in prev)) return prev;
+      const next = { ...prev };
+      delete next[id];
+      return next;
+    });
+  }
+
+  function replaceProductImageSlot(id, file) {
+    const problem = validateReplacementImageFile(file);
+    if (problem) {
+      showProductImageFileProblem(problem);
+      return;
+    }
+    window.clearTimeout(fileAddErrorClearTimerRef.current);
+    setError("");
+    setProductImageSlots((prev) =>
+      prev.map((slot) => {
+        if (slot.id !== id) return slot;
+        revokeBlobPreview(slot);
+        return { ...slot, file, previewUrl: URL.createObjectURL(file) };
+      }),
+    );
+    clearProductImageSlotStatus(id);
+  }
+
+  function replaceArchitectureImageSlot(id, file, setSlots) {
+    const problem = validateReplacementImageFile(file);
+    if (problem) {
+      showProductImageFileProblem(problem);
+      return;
+    }
+    window.clearTimeout(fileAddErrorClearTimerRef.current);
+    setError("");
+    setSlots((prev) =>
+      prev.map((slot) => {
+        if (slot.id !== id) return slot;
+        revokeBlobPreview(slot);
+        return { ...slot, file, previewUrl: URL.createObjectURL(file) };
+      }),
+    );
+    clearProductImageSlotStatus(id);
   }
 
   function removeProductImageSlot(id) {
@@ -1337,6 +1417,160 @@ function HomeownerCategoryModulePage() {
     }
   }
 
+  function updateRoomPictureDrag(event) {
+    const drag = roomPictureDragRef.current;
+    if (!drag.room?.id) return;
+    const dx = Math.abs(event.clientX - drag.startX);
+    const dy = Math.abs(event.clientY - drag.startY);
+    const moved = drag.moved || dx > 5 || dy > 5;
+    if (moved !== drag.moved) {
+      roomPictureDragRef.current = { ...drag, moved };
+    }
+    setRoomPictureDragGhost({ x: event.clientX, y: event.clientY });
+    const target = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest?.("[data-room-picture-id]");
+    const targetId = target?.getAttribute?.("data-room-picture-id") ?? drag.room.id;
+    setRoomPictureDragTargetId(targetId);
+  }
+
+  async function finishRoomPictureDrag(event) {
+    const drag = roomPictureDragRef.current;
+    if (!drag.room?.id) return;
+    const target = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest?.("[data-room-picture-id]");
+    const targetId = target?.getAttribute?.("data-room-picture-id") ?? "";
+    const rooms = drag.bucketKey === "ceilings" ? ceilingsButtons : spaceDesignerButtons;
+    const targetRoom = rooms.find((room) => room.id === targetId);
+
+    roomPictureDragRef.current = { bucketKey: "", room: null, startX: 0, startY: 0, moved: false };
+    setRoomPictureDrag(null);
+    setRoomPictureDragTargetId("");
+    setRoomPictureDragGhost(null);
+
+    if (!drag.moved || !targetRoom || targetRoom.id === drag.room.id) return;
+
+    try {
+      setError("");
+      setMessage("");
+      await swapHomeownerSubCategoryOptionPictures({
+        bucketKey: drag.bucketKey,
+        fromOption: drag.room,
+        toOption: targetRoom,
+      });
+      setMessage("Pictures swapped.");
+      await load();
+    } catch (err) {
+      setError(toFriendlyError(err, "Failed to swap pictures."));
+    }
+  }
+
+  function onRoomPicturePointerDown(e, bucketKey, room) {
+    if (removeBucketKey || optionSaving || editSaving || uploading || e.button !== 0) return;
+    roomPictureDragRef.current = {
+      bucketKey,
+      room,
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: false,
+    };
+    setRoomPictureDrag({ bucketKey, room });
+    setRoomPictureDragTargetId(room.id);
+    setRoomPictureDragGhost({ x: e.clientX, y: e.clientY });
+  }
+
+  function onRoomPicturePointerEnter(roomId) {
+    if (!roomPictureDrag) return;
+    setRoomPictureDragTargetId(roomId);
+  }
+
+  function onRoomPictureDragStart(e, bucketKey, room) {
+    if (removeBucketKey || optionSaving || editSaving || uploading) {
+      e.preventDefault();
+      return;
+    }
+    roomPictureDragRef.current = {
+      bucketKey,
+      room,
+      startX: e.clientX,
+      startY: e.clientY,
+      moved: true,
+    };
+    setRoomPictureDrag({ bucketKey, room });
+    setRoomPictureDragTargetId(room.id);
+    setRoomPictureDragGhost({ x: e.clientX, y: e.clientY });
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("application/x-room-picture-bucket", bucketKey);
+      e.dataTransfer.setData("application/x-room-picture-id", room.id);
+      e.dataTransfer.setData("text/plain", room.id);
+    }
+  }
+
+  function onRoomPictureDragEnd() {
+    roomPictureDragRef.current = { bucketKey: "", room: null, startX: 0, startY: 0, moved: false };
+    setRoomPictureDrag(null);
+    setRoomPictureDragTargetId("");
+    setRoomPictureDragGhost(null);
+  }
+
+  function onRoomPictureDragEnter(e, roomId) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (!roomPictureDrag) return;
+    setRoomPictureDragTargetId(roomId);
+  }
+
+  function onRoomPictureDragOver(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) e.dataTransfer.dropEffect = "move";
+  }
+
+  async function onRoomPictureDrop(e, bucketKey, targetRoom) {
+    e.preventDefault();
+    e.stopPropagation();
+    const drag = roomPictureDragRef.current;
+    const sourceId =
+      e.dataTransfer?.getData("application/x-room-picture-id") ||
+      e.dataTransfer?.getData("text/plain") ||
+      drag.room?.id;
+    const sourceBucket =
+      e.dataTransfer?.getData("application/x-room-picture-bucket") || drag.bucketKey || bucketKey;
+    const rooms = sourceBucket === "ceilings" ? ceilingsButtons : spaceDesignerButtons;
+    const sourceRoom = rooms.find((room) => room.id === sourceId);
+
+    onRoomPictureDragEnd();
+
+    if (!sourceRoom || !targetRoom || sourceRoom.id === targetRoom.id || sourceBucket !== bucketKey) return;
+    try {
+      setError("");
+      setMessage("");
+      await swapHomeownerSubCategoryOptionPictures({
+        bucketKey,
+        fromOption: sourceRoom,
+        toOption: targetRoom,
+      });
+      setMessage("Pictures swapped.");
+      await load();
+    } catch (err) {
+      setError(toFriendlyError(err, "Failed to swap pictures."));
+    }
+  }
+
+  useEffect(() => {
+    if (!roomPictureDrag) return undefined;
+    window.addEventListener("pointermove", updateRoomPictureDrag);
+    window.addEventListener("pointerup", finishRoomPictureDrag);
+    window.addEventListener("pointercancel", finishRoomPictureDrag);
+    return () => {
+      window.removeEventListener("pointermove", updateRoomPictureDrag);
+      window.removeEventListener("pointerup", finishRoomPictureDrag);
+      window.removeEventListener("pointercancel", finishRoomPictureDrag);
+    };
+  }, [roomPictureDrag, ceilingsButtons, spaceDesignerButtons]);
+
   const activeSubCategory = useMemo(() => {
     if (!activeSubCategoryId) return null;
     return subCategories.find((s) => s.id === activeSubCategoryId) ?? null;
@@ -1366,6 +1600,7 @@ function HomeownerCategoryModulePage() {
         label: item.label ?? id,
         icon: "🏷",
         imageUrl: item.imageUrl ?? "",
+        storagePath: item.storagePath ?? "",
         iconSvg: dbSvg || (DEFAULT_SPACE_DESIGNER_ROOM_ICON_SVG[id] ?? ""),
         iconColor: dbColor || "",
       });
@@ -1394,6 +1629,7 @@ function HomeownerCategoryModulePage() {
         label: item.label ?? id,
         icon: "🏷",
         imageUrl: item.imageUrl ?? "",
+        storagePath: item.storagePath ?? "",
         iconSvg: dbSvg || (DEFAULT_SPACE_DESIGNER_ROOM_ICON_SVG[id] ?? ""),
         iconColor: dbColor || "",
       });
@@ -1928,6 +2164,12 @@ function HomeownerCategoryModulePage() {
   function closePreview() {
     setPreviewIndex(-1);
     setPreviewZoom(1);
+    setPreviewReplaceDragId("");
+    setPreviewDraggedSlotId("");
+    setPreviewPointerDragId("");
+    setPreviewPointerDragGhost(null);
+    setSuppressPreviewThumbClickId("");
+    previewPointerDragRef.current = { id: "", startX: 0, startY: 0, moved: false };
   }
 
   function showPrev() {
@@ -1946,6 +2188,170 @@ function HomeownerCategoryModulePage() {
     });
     setPreviewZoom(1);
   }
+
+  function replacePreviewThumbImage(slotId, file) {
+    if (mainCategoryId === "architecture") {
+      if (architectureFrontImageSlots.some((slot) => slot.id === slotId)) {
+        replaceArchitectureImageSlot(slotId, file, setArchitectureFrontImageSlots);
+        return;
+      }
+      if (architectureLayoutImageSlots.some((slot) => slot.id === slotId)) {
+        replaceArchitectureImageSlot(slotId, file, setArchitectureLayoutImageSlots);
+        return;
+      }
+    }
+    replaceProductImageSlot(slotId, file);
+  }
+
+  function movePreviewThumbToSlot(draggedId, targetId) {
+    if (!draggedId || !targetId || draggedId === targetId) return;
+    if (mainCategoryId === "architecture") {
+      const frontTarget = architectureFrontImageSlots.find((slot) => slot.id === targetId);
+      const frontDragged = architectureFrontImageSlots.find((slot) => slot.id === draggedId);
+      if (frontTarget && frontDragged) {
+        changeArchitectureFrontSlotPosition(draggedId, frontTarget.position);
+        return;
+      }
+      const layoutTarget = architectureLayoutImageSlots.find((slot) => slot.id === targetId);
+      const layoutDragged = architectureLayoutImageSlots.find((slot) => slot.id === draggedId);
+      if (layoutTarget && layoutDragged) {
+        changeArchitectureLayoutSlotPosition(draggedId, layoutTarget.position);
+        return;
+      }
+      showProductImageFileProblem("Drag within the same image group to change order.");
+      return;
+    }
+    const target = productImageSlots.find((slot) => slot.id === targetId);
+    if (!target) return;
+    changeProductSlotPosition(draggedId, target.position);
+  }
+
+  function updatePreviewPointerDrag(event) {
+    const drag = previewPointerDragRef.current;
+    if (!drag.id) return;
+    const dx = Math.abs(event.clientX - drag.startX);
+    const dy = Math.abs(event.clientY - drag.startY);
+    const moved = drag.moved || dx > 5 || dy > 5;
+    if (moved !== drag.moved) {
+      previewPointerDragRef.current = { ...drag, moved };
+    }
+    setPreviewPointerDragGhost({ x: event.clientX, y: event.clientY });
+    const target = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest?.("[data-preview-image-slot-id]");
+    const targetId = target?.getAttribute?.("data-preview-image-slot-id") ?? drag.id;
+    setPreviewReplaceDragId(targetId);
+  }
+
+  function finishPreviewPointerDrag(event) {
+    const drag = previewPointerDragRef.current;
+    if (!drag.id) return;
+    const target = document
+      .elementFromPoint(event.clientX, event.clientY)
+      ?.closest?.("[data-preview-image-slot-id]");
+    const targetId = target?.getAttribute?.("data-preview-image-slot-id") ?? "";
+    if (drag.moved) {
+      setSuppressPreviewThumbClickId(drag.id);
+      window.setTimeout(() => setSuppressPreviewThumbClickId(""), 0);
+      movePreviewThumbToSlot(drag.id, targetId);
+    }
+    previewPointerDragRef.current = { id: "", startX: 0, startY: 0, moved: false };
+    setPreviewPointerDragId("");
+    setPreviewPointerDragGhost(null);
+    setPreviewReplaceDragId("");
+  }
+
+  function onPreviewThumbPointerDown(e, slotId) {
+    if (uploading || e.button !== 0) return;
+    previewPointerDragRef.current = { id: slotId, startX: e.clientX, startY: e.clientY, moved: false };
+    setPreviewPointerDragId(slotId);
+    setPreviewPointerDragGhost({ x: e.clientX, y: e.clientY });
+    setPreviewReplaceDragId(slotId);
+  }
+
+  function onPreviewThumbPointerMove(e) {
+    const drag = previewPointerDragRef.current;
+    if (!drag.id || drag.moved) return;
+    const dx = Math.abs(e.clientX - drag.startX);
+    const dy = Math.abs(e.clientY - drag.startY);
+    if (dx > 5 || dy > 5) {
+      previewPointerDragRef.current = { ...drag, moved: true };
+    }
+  }
+
+  function onPreviewThumbPointerEnter(slotId) {
+    if (!previewPointerDragId || uploading) return;
+    setPreviewReplaceDragId(slotId);
+  }
+
+  function onPreviewThumbDragStart(e, slotId) {
+    if (uploading) return;
+    setPreviewDraggedSlotId(slotId);
+    setPreviewReplaceDragId(slotId);
+    if (e.dataTransfer) {
+      e.dataTransfer.effectAllowed = "move";
+      e.dataTransfer.setData("text/plain", slotId);
+      e.dataTransfer.setData("application/x-product-image-slot", slotId);
+    }
+  }
+
+  function onPreviewThumbDragEnd() {
+    setPreviewDraggedSlotId("");
+    setPreviewReplaceDragId("");
+  }
+
+  function onPreviewThumbDragEnter(e, slotId) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (uploading) return;
+    setPreviewReplaceDragId(slotId);
+  }
+
+  function onPreviewThumbDragOver(e) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (e.dataTransfer) {
+      const hasFiles = Array.from(e.dataTransfer.types ?? []).includes("Files");
+      e.dataTransfer.dropEffect = uploading ? "none" : hasFiles ? "copy" : "move";
+    }
+  }
+
+  function onPreviewThumbDragLeave(e, slotId) {
+    e.preventDefault();
+    e.stopPropagation();
+    const nextTarget = e.relatedTarget;
+    if (nextTarget instanceof Node && e.currentTarget.contains(nextTarget)) return;
+    setPreviewReplaceDragId((current) => (current === slotId ? "" : current));
+  }
+
+  function onPreviewThumbDrop(e, slotId) {
+    e.preventDefault();
+    e.stopPropagation();
+    if (uploading) return;
+    setPreviewReplaceDragId("");
+    const file = Array.from(e.dataTransfer?.files ?? []).find(Boolean);
+    if (file) {
+      replacePreviewThumbImage(slotId, file);
+      return;
+    }
+    const draggedId =
+      e.dataTransfer?.getData("application/x-product-image-slot") ||
+      e.dataTransfer?.getData("text/plain") ||
+      previewDraggedSlotId;
+    movePreviewThumbToSlot(draggedId, slotId);
+  }
+
+  useEffect(() => {
+    if (!previewPointerDragId) return undefined;
+    window.addEventListener("pointermove", updatePreviewPointerDrag);
+    window.addEventListener("pointerup", finishPreviewPointerDrag);
+    window.addEventListener("pointercancel", finishPreviewPointerDrag);
+    return () => {
+      window.removeEventListener("pointermove", updatePreviewPointerDrag);
+      window.removeEventListener("pointerup", finishPreviewPointerDrag);
+      window.removeEventListener("pointercancel", finishPreviewPointerDrag);
+    };
+  }, [previewPointerDragId]);
 
   function renderProductImagePreviewModal() {
     if (previewIndex === -1 || !previewThumbList[previewIndex]) return null;
@@ -2043,17 +2449,60 @@ function HomeownerCategoryModulePage() {
                       className={[
                         "img-modal-thumb-btn",
                         idx === previewIndex ? "img-modal-thumb-btn--active" : "",
+                        previewPointerDragId === item.id ? "img-modal-thumb-btn--drag-source" : "",
+                        previewReplaceDragId === item.id ? "img-modal-thumb-btn--replace-target" : "",
                       ]
                         .filter(Boolean)
                         .join(" ")}
-                      onClick={() => {
+                      data-preview-image-slot-id={item.id}
+                      draggable={!uploading}
+                      onClick={(e) => {
+                        if (suppressPreviewThumbClickId === item.id) {
+                          e.preventDefault();
+                          return;
+                        }
                         setPreviewZoom(1);
                         setPreviewIndex(idx);
                       }}
+                      onPointerDown={(e) => onPreviewThumbPointerDown(e, item.id)}
+                      onPointerMove={onPreviewThumbPointerMove}
+                      onPointerEnter={() => onPreviewThumbPointerEnter(item.id)}
+                      onDragStart={(e) => onPreviewThumbDragStart(e, item.id)}
+                      onDragEnd={onPreviewThumbDragEnd}
+                      onDragEnter={(e) => onPreviewThumbDragEnter(e, item.id)}
+                      onDragOver={onPreviewThumbDragOver}
+                      onDragLeave={(e) => onPreviewThumbDragLeave(e, item.id)}
+                      onDrop={(e) => onPreviewThumbDrop(e, item.id)}
+                      title="Preview, drag to reorder, or drop an image to replace"
                     >
-                      <img src={item.url} alt={`${previewTitle} ${idx + 1}`} className="img-modal-thumb-img" />
+                      <img
+                        src={item.url}
+                        alt={`${previewTitle} ${idx + 1}`}
+                        className="img-modal-thumb-img"
+                        draggable={false}
+                      />
+                      {previewReplaceDragId === item.id ? (
+                        <span className="img-modal-thumb-replace-hint">Move / Replace</span>
+                      ) : null}
                     </button>
                   ))}
+                  {previewPointerDragId && previewPointerDragGhost ? (
+                    <div
+                      className="img-modal-thumb-drag-ghost"
+                      style={{
+                        left: previewPointerDragGhost.x,
+                        top: previewPointerDragGhost.y,
+                      }}
+                      aria-hidden
+                    >
+                      {(() => {
+                        const draggedThumb = previewThumbList.find((item) => item.id === previewPointerDragId);
+                        return draggedThumb?.url ? (
+                          <img src={draggedThumb.url} alt="" draggable={false} />
+                        ) : null;
+                      })()}
+                    </div>
+                  ) : null}
                 </div>
               ) : null}
             </div>
@@ -2106,6 +2555,7 @@ function HomeownerCategoryModulePage() {
           onAddFiles={addProductImageFiles}
           onRemove={removeProductImageSlot}
           onPositionChange={changeProductSlotPosition}
+          onReplaceFile={replaceProductImageSlot}
           onPreview={(slotId) => {
             const idx = previewThumbList.findIndex((s) => s.id === slotId);
             if (idx >= 0) {
@@ -2816,6 +3266,9 @@ function HomeownerCategoryModulePage() {
                                 onAddFiles={addArchitectureFrontImageFiles}
                                 onRemove={removeArchitectureFrontSlot}
                                 onPositionChange={changeArchitectureFrontSlotPosition}
+                                onReplaceFile={(slotId, file) =>
+                                  replaceArchitectureImageSlot(slotId, file, setArchitectureFrontImageSlots)
+                                }
                                 onPreview={(slotId) => {
                                   const idx = previewThumbList.findIndex((s) => s.id === slotId);
                                   if (idx >= 0) {
@@ -2848,6 +3301,9 @@ function HomeownerCategoryModulePage() {
                                 onAddFiles={addArchitectureLayoutImageFiles}
                                 onRemove={removeArchitectureLayoutSlot}
                                 onPositionChange={changeArchitectureLayoutSlotPosition}
+                                onReplaceFile={(slotId, file) =>
+                                  replaceArchitectureImageSlot(slotId, file, setArchitectureLayoutImageSlots)
+                                }
                                 onPreview={(slotId) => {
                                   const idx = previewThumbList.findIndex((s) => s.id === slotId);
                                   if (idx >= 0) {
@@ -4039,11 +4495,29 @@ function HomeownerCategoryModulePage() {
                             pendingRemoval?.optionId === room.id
                               ? "subcat-btn active elevation-remove-pick"
                               : isActive
-                                ? "subcat-btn space-room-btn active"
-                                : "subcat-btn space-room-btn"
+                                ? [
+                                    "subcat-btn space-room-btn active",
+                                    roomPictureDrag?.room?.id === room.id ? "room-picture-drag-source" : "",
+                                    roomPictureDragTargetId === room.id ? "room-picture-drag-target" : "",
+                                  ].filter(Boolean).join(" ")
+                                : [
+                                    "subcat-btn space-room-btn",
+                                    roomPictureDrag?.room?.id === room.id ? "room-picture-drag-source" : "",
+                                    roomPictureDragTargetId === room.id ? "room-picture-drag-target" : "",
+                                  ].filter(Boolean).join(" ")
                           }
                           type="button"
+                          data-room-picture-id={room.id}
+                          draggable={!removeBucketKey && !optionSaving && !editSaving && !uploading}
+                          onPointerDown={(e) => onRoomPicturePointerDown(e, roomBucket, room)}
+                          onPointerEnter={() => onRoomPicturePointerEnter(room.id)}
+                          onDragStart={(e) => onRoomPictureDragStart(e, roomBucket, room)}
+                          onDragEnd={onRoomPictureDragEnd}
+                          onDragEnter={(e) => onRoomPictureDragEnter(e, room.id)}
+                          onDragOver={onRoomPictureDragOver}
+                          onDrop={(e) => onRoomPictureDrop(e, roomBucket, room)}
                           onClick={() => {
+                            if (roomPictureDrag?.room?.id === room.id) return;
                             if (removeBucketKey === roomBucket) {
                               setPendingRemoval({
                                 bucketKey: roomBucket,
@@ -4061,7 +4535,7 @@ function HomeownerCategoryModulePage() {
                           aria-pressed={isActive}
                         >
                           {room.imageUrl ? (
-                            <img className="space-room-image" src={room.imageUrl} alt={room.label} loading="lazy" decoding="async" />
+                            <img className="space-room-image" src={room.imageUrl} alt={room.label} loading="lazy" decoding="async" draggable={false} />
                           ) : room.iconSvg ? (
                             <span
                               className="space-room-icon-svg-wrap space-room-icon-svg-wrap--preserve"
@@ -4103,6 +4577,25 @@ function HomeownerCategoryModulePage() {
                       </div>
                     );
                   })}
+                  {roomPictureDrag?.room && roomPictureDragGhost ? (
+                    <div
+                      className="room-picture-drag-ghost"
+                      style={{
+                        left: roomPictureDragGhost.x,
+                        top: roomPictureDragGhost.y,
+                      }}
+                      aria-hidden
+                    >
+                      {roomPictureDrag.room.imageUrl ? (
+                        <img src={roomPictureDrag.room.imageUrl} alt="" draggable={false} />
+                      ) : roomPictureDrag.room.iconSvg ? (
+                        <span
+                          className="space-room-icon-svg-wrap space-room-icon-svg-wrap--preserve"
+                          dangerouslySetInnerHTML={{ __html: inlineSvgPreserveColors(roomPictureDrag.room.iconSvg) }}
+                        />
+                      ) : null}
+                    </div>
+                  ) : null}
                 </div>
                 </section>
 
