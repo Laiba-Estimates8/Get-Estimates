@@ -27,6 +27,9 @@ class PhoneVerificationDialogController extends ChangeNotifier {
   bool get isActive => _state != PhoneVerificationUiState.idle;
   bool get needsRestore => isActive && !_dialogMounted;
   bool get showRetryAction => _state == PhoneVerificationUiState.failed;
+  bool get canDismissFromBackdrop =>
+      _state == PhoneVerificationUiState.success ||
+      _state == PhoneVerificationUiState.failed;
 
   Future<void> showVerifying(
     BuildContext context, {
@@ -158,10 +161,18 @@ class _PhoneVerificationStatusDialog extends StatelessWidget {
         alignment: Alignment.center,
         children: [
           Positioned.fill(
-            child: ClipRect(
-              child: BackdropFilter(
-                filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
-                child: ColoredBox(color: Colors.black.withValues(alpha: 0.34)),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTap: controller.canDismissFromBackdrop
+                  ? controller.dismiss
+                  : null,
+              child: ClipRect(
+                child: BackdropFilter(
+                  filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+                  child: ColoredBox(
+                    color: Colors.black.withValues(alpha: 0.34),
+                  ),
+                ),
               ),
             ),
           ),

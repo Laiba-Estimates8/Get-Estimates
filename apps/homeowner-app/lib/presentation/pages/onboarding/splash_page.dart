@@ -1,3 +1,5 @@
+import 'dart:async' show unawaited;
+
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -62,8 +64,7 @@ class _SplashPageState extends State<SplashPage>
       if (!mounted) return;
       // Hand off from white native splash to Flutter typewriter (same background).
       FlutterNativeSplash.remove();
-      setState(() => _textVisible = true);
-      _textController.forward();
+      unawaited(_startRouting());
     });
   }
 
@@ -77,6 +78,26 @@ class _SplashPageState extends State<SplashPage>
     var target = const _StartupTarget(route: AppRouter.onboardingTwo);
     try {
       await LocalStorageService.instance.ensureInitialized();
+      final storage = LocalStorageService.instance;
+      final seenOnboarding = storage.hasSeenOnboarding;
+
+      if (seenOnboarding) {
+        await storage.clearExpiredPendingPhoneAuth();
+        final pendingPhoneAuth = storage.getPendingPhoneAuth();
+        if (pendingPhoneAuth != null) {
+          await storage.setIsLoggedIn(false);
+          return pendingPhoneAuth.hasVerificationId
+              ? _StartupTarget(
+                  route: AppRouter.loginSignupFiveOtpVerification,
+                  arguments: pendingPhoneAuth.toRouteArguments(),
+                )
+              : _StartupTarget(
+                  route: AppRouter.loginSignupFourPhoneNumber,
+                  arguments: pendingPhoneAuth.toRouteArguments(),
+                );
+        }
+      }
+
       // Phase 2.3: do not touch `FirebaseAuth.instance` until
       // `Firebase.initializeApp()` has resolved. The timeout keeps the
       // splash from stalling forever if init somehow never completes;
@@ -88,30 +109,14 @@ class _SplashPageState extends State<SplashPage>
       );
       if (!mounted) return target;
 
-      final storage = LocalStorageService.instance;
       final firebaseUser = FirebaseAuth.instance.currentUser;
-      final seenOnboarding = storage.hasSeenOnboarding;
 
       if (!seenOnboarding) {
         await storage.setIsLoggedIn(firebaseUser != null);
         target = const _StartupTarget(route: AppRouter.onboardingTwo);
       } else if (firebaseUser == null) {
         await storage.setIsLoggedIn(false);
-        await storage.clearExpiredPendingPhoneAuth();
-        final pendingPhoneAuth = storage.getPendingPhoneAuth();
-        if (pendingPhoneAuth == null) {
-          target = const _StartupTarget(route: AppRouter.loginSignupOne);
-        } else if (pendingPhoneAuth.hasVerificationId) {
-          target = _StartupTarget(
-            route: AppRouter.loginSignupFiveOtpVerification,
-            arguments: pendingPhoneAuth.toRouteArguments(),
-          );
-        } else {
-          target = _StartupTarget(
-            route: AppRouter.loginSignupFourPhoneNumber,
-            arguments: pendingPhoneAuth.toRouteArguments(),
-          );
-        }
+        target = const _StartupTarget(route: AppRouter.loginSignupOne);
       } else {
         await storage.clearPendingPhoneAuth();
         await storage.setIsLoggedIn(true);
@@ -137,6 +142,20 @@ class _SplashPageState extends State<SplashPage>
       appDebugStack(stackTrace: st);
     }
     return target;
+  }
+
+  Future<void> _startRouting() async {
+    final target = await _targetRoute;
+    if (!mounted) return;
+    if (target.isPhoneAuthRestore) {
+      Navigator.of(
+        context,
+      ).pushReplacementNamed(target.route, arguments: target.arguments);
+      return;
+    }
+
+    setState(() => _textVisible = true);
+    _textController.forward();
   }
 
   Future<void> _onIntroEnd() async {
@@ -240,4 +259,8 @@ class _StartupTarget {
 
   final String route;
   final Object? arguments;
+
+  bool get isPhoneAuthRestore =>
+      route == AppRouter.loginSignupFiveOtpVerification ||
+      route == AppRouter.loginSignupFourPhoneNumber;
 }
