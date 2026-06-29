@@ -192,7 +192,9 @@ class HomeOwnerInterfacePage extends StatelessWidget {
             920.0,
           );
           final contentHorizontalPadding = isTablet
-              ? ((data.width - contentMaxWidth) / 2).clamp(24.0, 72.0).toDouble()
+              ? ((data.width - contentMaxWidth) / 2)
+                    .clamp(24.0, 72.0)
+                    .toDouble()
               : data.sx(32).clamp(20.0, 32.0).toDouble();
           final expandedHeight = data.sy(286).clamp(252.0, 298.0);
           // Shorter collapsed hero so scrolling can bring the white tray closer to hero copy.
@@ -809,9 +811,9 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     }
 
     final sorted = _sortedEstimates;
-    final folderLabel = sorted.isEmpty
-        ? 'No folders yet'
-        : (sorted.length == 1 ? '1 Folder' : '${sorted.length} Folders');
+    final previewEstimates = sorted.length <= 3
+        ? sorted
+        : sorted.take(3).toList(growable: false);
 
     final header = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -829,14 +831,27 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
               ),
             ),
             const Spacer(),
-            Text(
-              folderLabel,
-              style: TextStyle(
-                fontWeight: FontWeight.w400,
-                fontSize: data.sp(11).clamp(9.0, 11.0),
-                color: Theme.of(context).brightness == Brightness.dark
+            TextButton(
+              onPressed: () {
+                final host = tryReadHomeOwnerDashboardShellHost(context);
+                if (host != null) {
+                  host.selectHomeOwnerMainTab(1);
+                }
+              },
+              style: TextButton.styleFrom(
+                padding: EdgeInsets.zero,
+                minimumSize: Size.zero,
+                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                foregroundColor: Theme.of(context).brightness == Brightness.dark
                     ? AppColors.darkMutedText
-                    : const Color(0xFF6B6B6B),
+                    : const Color(0xFF4C8F70),
+              ),
+              child: Text(
+                'Show more',
+                style: TextStyle(
+                  fontWeight: FontWeight.w500,
+                  fontSize: data.sp(11).clamp(9.0, 11.0),
+                ),
               ),
             ),
           ],
@@ -845,7 +860,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
       ],
     );
 
-    if (sorted.isEmpty) {
+    if (previewEstimates.isEmpty) {
       return [
         SliverPadding(
           padding: EdgeInsets.fromLTRB(hPad, data.sy(14), hPad, bottomInset),
@@ -885,9 +900,12 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
                 return SizedBox(height: sep);
               }
               final docIndex = index ~/ 2;
-              return _EstimateListTile(data: data, document: sorted[docIndex]);
+              return _EstimateListTile(
+                data: data,
+                document: previewEstimates[docIndex],
+              );
             },
-            childCount: sorted.length * 2 - 1,
+            childCount: previewEstimates.length * 2 - 1,
             addAutomaticKeepAlives: false,
             addRepaintBoundaries: true,
           ),
@@ -1029,7 +1047,10 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                 TextField(
                                   controller: siteAddressController,
                                   scrollPadding: EdgeInsets.only(
-                                    bottom: MediaQuery.viewInsetsOf(context).bottom +
+                                    bottom:
+                                        MediaQuery.viewInsetsOf(
+                                          context,
+                                        ).bottom +
                                         data.sy(24),
                                   ),
                                   decoration: InputDecoration(
@@ -1189,7 +1210,10 @@ void _showVettingPopup(BuildContext context, ResponsivePageData data) {
                                     maxLines: null,
                                     expands: true,
                                     scrollPadding: EdgeInsets.only(
-                                      bottom: MediaQuery.viewInsetsOf(context).bottom +
+                                      bottom:
+                                          MediaQuery.viewInsetsOf(
+                                            context,
+                                          ).bottom +
                                           data.sy(24),
                                     ),
                                     style: TextStyle(
@@ -1838,15 +1862,11 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
     final hPad = data.sx(10).clamp(8.0, 14.0);
     final iconSz = data.sr(20).clamp(18.0, 22.0);
     final fillColor = _applyScrollAlpha(
-      isDark
-          ? Colors.black
-          : const Color.fromRGBO(255, 255, 255, 0.94),
+      isDark ? Colors.black : const Color.fromRGBO(255, 255, 255, 0.94),
       alpha,
     );
     final strokeColor = _applyScrollAlpha(
-      isDark
-          ? Colors.transparent
-          : Colors.white.withValues(alpha: 0.65),
+      isDark ? Colors.transparent : Colors.white.withValues(alpha: 0.65),
       alpha,
     );
     return TapRegion(
@@ -3305,7 +3325,9 @@ class _EstimatorCardState extends State<_EstimatorCard>
         );
       }
     } catch (e, st) {
-      appDebugLog('Home carousel: could not load inspiration_gallery ($e)\n$st');
+      appDebugLog(
+        'Home carousel: could not load inspiration_gallery ($e)\n$st',
+      );
       if (mounted) {
         setState(() {
           _slides = _fallbackSlides;
@@ -3412,7 +3434,8 @@ class _EstimatorCardState extends State<_EstimatorCard>
                             itemCount: _virtualItemCount,
                             // One card per page; keep builder light for scroll and timer updates.
                             itemBuilder: (context, index) {
-                              if (_slides.isEmpty) return const SizedBox.shrink();
+                              if (_slides.isEmpty)
+                                return const SizedBox.shrink();
                               return RepaintBoundary(
                                 child: _buildCarouselCard(
                                   data,
@@ -3654,7 +3677,9 @@ class _EstimateListTile extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    color: isDark ? AppColors.darkText : const Color(0xFF4A5565),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF4A5565),
                     fontSize: data.sp(14).clamp(12.0, 14.0),
                     fontWeight: FontWeight.w600,
                   ),
@@ -3663,7 +3688,9 @@ class _EstimateListTile extends StatelessWidget {
                 Text(
                   tile.dateLabel,
                   style: TextStyle(
-                    color: isDark ? AppColors.darkMutedText : const Color(0xFF6A7282),
+                    color: isDark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF6A7282),
                     fontSize: data.sp(10).clamp(9.0, 10.0),
                     fontWeight: FontWeight.w400,
                   ),
@@ -3801,10 +3828,7 @@ class _HeaderIcons extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: _applyScrollAlpha(Colors.red, alpha),
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: surfaceColor,
-                      width: 1.5,
-                    ),
+                    border: Border.all(color: surfaceColor, width: 1.5),
                   ),
                 ),
               ),
@@ -3833,10 +3857,7 @@ class _HeaderIcons extends StatelessWidget {
       borderRadius: BorderRadius.circular(data.sr(24)),
       child: Container(
         padding: EdgeInsets.all(data.sr(6)),
-        decoration: BoxDecoration(
-          color: surfaceColor,
-          shape: BoxShape.circle,
-        ),
+        decoration: BoxDecoration(color: surfaceColor, shape: BoxShape.circle),
         child: Stack(
           clipBehavior: Clip.none,
           children: [
@@ -3855,10 +3876,7 @@ class _HeaderIcons extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: _applyScrollAlpha(Colors.red, alpha),
                     shape: BoxShape.circle,
-                    border: Border.all(
-                      color: surfaceColor,
-                      width: 1.5,
-                    ),
+                    border: Border.all(color: surfaceColor, width: 1.5),
                   ),
                 ),
               ),

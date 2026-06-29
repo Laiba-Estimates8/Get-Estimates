@@ -8,9 +8,10 @@ import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
-import 'package:app/presentation/widgets/app_message_popup.dart';
+import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -23,19 +24,30 @@ class LoginSignupPageFourPhoneNumber extends StatefulWidget {
 }
 
 class _LoginSignupPageFourPhoneNumberState
-    extends State<LoginSignupPageFourPhoneNumber> {
+    extends State<LoginSignupPageFourPhoneNumber>
+    with WidgetsBindingObserver {
   final AuthenticationRepository _authRepository =
       AuthenticationRepository.instance;
   final TextEditingController _phoneController = TextEditingController();
   final _phoneFormatter = _PakistanPhoneFormatter();
+  final PhoneVerificationDialogController _verificationDialog =
+      PhoneVerificationDialogController();
 
   bool _agreed = false;
   bool _isLoading = false;
   String _flowKind = '';
   bool _routeArgsRead = false;
+  bool _restoredPendingPhoneAuth = false;
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+  static const _kVerificationSuccessDelay = Duration(milliseconds: 1200);
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
 
   @override
   void didChangeDependencies() {
@@ -43,18 +55,51 @@ class _LoginSignupPageFourPhoneNumberState
     if (_routeArgsRead) return;
     _routeArgsRead = true;
     final args = ModalRoute.of(context)?.settings.arguments;
-    _flowKind = args is Map ? (args['flow'] as String?) ?? '' : '';
+    if (args is Map) {
+      _flowKind = (args['flow'] as String?) ?? '';
+      _restoredPendingPhoneAuth = args['restoredPhoneAuth'] == true;
+      final phoneNumber = args['phoneNumber'] as String?;
+      if (_restoredPendingPhoneAuth && phoneNumber != null) {
+        _prefillPhoneNumber(phoneNumber);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) return;
+          unawaited(_restorePendingPhoneAuthIfReady());
+        });
+      }
+    }
   }
 
   @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _phoneController.dispose();
+    _verificationDialog.disposeController();
     super.dispose();
   }
 
   String get _rawDigits => _phoneController.text.replaceAll(RegExp(r'\D'), '');
 
   bool get _canSend => _rawDigits.length == 10 && _agreed && !_isLoading;
+
+  void _prefillPhoneNumber(String phoneNumber) {
+    final digits = phoneNumber.replaceAll(RegExp(r'\D'), '');
+    final localDigits = digits.startsWith('92') && digits.length >= 12
+        ? digits.substring(2)
+        : digits;
+    _phoneController.text = localDigits.length > 10
+        ? localDigits.substring(localDigits.length - 10)
+        : localDigits;
+    _agreed = true;
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        mounted &&
+        _verificationDialog.needsRestore) {
+      unawaited(_verificationDialog.ensureVisible(context));
+    }
+  }
 
   Future<void> _sendOtp() async {
     if (!_canSend) return;
@@ -64,14 +109,31 @@ class _LoginSignupPageFourPhoneNumberState
 
     setState(() => _isLoading = true);
     FocusScope.of(context).unfocus();
+    await LocalStorageService.instance.savePendingPhoneAuth(
+      phoneNumber: phoneNumber,
+      flow: _flowKind,
+      fullName: SignUpFlow.instance.fullName ?? '',
+    );
+    if (!mounted) return;
+    await _verificationDialog.showVerifying(context);
 
     try {
+      final stopwatch = Stopwatch()..start();
       logVerifyPhoneNumberRequest('login_signup_four_get_otp', phoneNumber);
+      logPhoneAuthAttemptContext(
+        phase: 'login_signup_four_get_otp',
+        phoneNumber: phoneNumber,
+        flow: _flowKind,
+        currentUser: _authRepository.currentUser,
+      );
       await _authRepository.verifyPhoneNumber(
         phoneNumber: phoneNumber,
         timeout: const Duration(seconds: 60),
         verificationCompleted: (PhoneAuthCredential credential) async {
-          // Android instant/auto verification
+          logPhoneAuthCallback(
+            'verifyPhoneNumber(verificationCompleted)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+          );
           if (!mounted) return;
           try {
             final signupName = SignUpFlow.instance.fullName?.trim() ?? '';
@@ -83,12 +145,18 @@ class _LoginSignupPageFourPhoneNumberState
               linkCurrentUser: _flowKind == 'social-signup',
               fallbackToSignInIfCurrentUserMissing: true,
             );
+            await LocalStorageService.instance.clearPendingPhoneAuth();
             if (!mounted) return;
             setState(() => _isLoading = false);
+            await _showVerificationSuccess(
+              message: 'Your app has been verified successfully.',
+            );
             await _navigateAfterAutoVerification();
           } catch (e, st) {
             if (!mounted) return;
-            appDebugLog('[PhoneAuth] verificationCompleted(signIn/link) failed: $e');
+            appDebugLog(
+              '[PhoneAuth] verificationCompleted(signIn/link) failed: $e',
+            );
             appDebugStack(
               label: '[PhoneAuth] verificationCompleted',
               stackTrace: st,
@@ -100,27 +168,48 @@ class _LoginSignupPageFourPhoneNumberState
                 e,
                 stackTrace: st,
               );
-              _showError(friendlyPhoneAuthMessage(e.code, e.message));
-            } else {
-              _showError(
-                'Automatic verification failed. Enter the OTP manually.',
-              );
             }
+            await _showVerificationFailure();
           }
         },
-        verificationFailed: (FirebaseAuthException e) {
+        verificationFailed: (FirebaseAuthException e) async {
+          logPhoneAuthCallback(
+            'verifyPhoneNumber(verificationFailed)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+          );
+          if (e.code == 'missing-recaptcha-token') {
+            appDebugLog(
+              '[PhoneAuth] missing-recaptcha-token diagnostics: '
+              'debugMode=$kDebugMode flow=$_flowKind currentUserPresent=${_authRepository.currentUser != null} '
+              'hint=Firebase never returned a usable Android reCAPTCHA token for this attempt.',
+            );
+          }
           if (!mounted) return;
+          await LocalStorageService.instance.clearPendingPhoneAuth();
           logPhoneAuthException(
             'verifyPhoneNumber(verificationFailed)',
             e,
             stackTrace: StackTrace.current,
           );
           setState(() => _isLoading = false);
-          _showError(friendlyPhoneAuthMessage(e.code, e.message));
+          await _showVerificationFailure(error: e);
         },
-        codeSent: (String verificationId, int? resendToken) {
+        codeSent: (String verificationId, int? resendToken) async {
+          await LocalStorageService.instance
+              .updatePendingPhoneAuthVerificationId(verificationId);
+          logPhoneAuthCallback(
+            'verifyPhoneNumber(codeSent)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+            verificationId: verificationId,
+            resendToken: resendToken,
+          );
           if (!mounted) return;
           setState(() => _isLoading = false);
+          await _showVerificationSuccess(
+            message:
+                'Your app has been verified. Continue with the OTP we sent to your phone.',
+          );
+          if (!mounted) return;
           Navigator.of(context).pushReplacementNamed(
             AppRouter.loginSignupFiveOtpVerification,
             arguments: {
@@ -131,12 +220,21 @@ class _LoginSignupPageFourPhoneNumberState
             },
           );
         },
-        codeAutoRetrievalTimeout: (_) {
-          if (mounted) setState(() => _isLoading = false);
+        codeAutoRetrievalTimeout: (_) async {
+          logPhoneAuthCallback(
+            'verifyPhoneNumber(codeAutoRetrievalTimeout)',
+            elapsedMs: stopwatch.elapsedMilliseconds,
+          );
+          if (!mounted) return;
+          setState(() => _isLoading = false);
+          if (_verificationDialog.state == PhoneVerificationUiState.verifying) {
+            await _showVerificationFailure();
+          }
         },
       );
     } catch (e, stackTrace) {
       if (!mounted) return;
+      await LocalStorageService.instance.clearPendingPhoneAuth();
       setState(() => _isLoading = false);
       if (e is FirebaseAuthException) {
         logPhoneAuthException(
@@ -144,17 +242,19 @@ class _LoginSignupPageFourPhoneNumberState
           e,
           stackTrace: stackTrace,
         );
-        _showError(friendlyPhoneAuthMessage(e.code, e.message));
       } else {
-        appDebugLog('[PhoneAuth] verifyPhoneNumber outer catch (non-Firebase): $e');
+        appDebugLog(
+          '[PhoneAuth] verifyPhoneNumber outer catch (non-Firebase): $e',
+        );
         appDebugStack(stackTrace: stackTrace);
-        _showError('Something went wrong. Please try again.');
       }
+      await _showVerificationFailure(
+        error: e is FirebaseAuthException ? e : null,
+      );
     }
   }
 
   Future<void> _navigateAfterAutoVerification() async {
-    // Auto-verified — determine destination by flow
     if (_flowKind == 'reset-password') {
       Navigator.of(context).pushReplacementNamed(AppRouter.changePassword);
     } else {
@@ -165,9 +265,60 @@ class _LoginSignupPageFourPhoneNumberState
     }
   }
 
-  void _showError(String message) {
+  Future<void> _restorePendingPhoneAuthIfReady() async {
+    setState(() => _isLoading = true);
+    await _verificationDialog.showVerifying(context);
+    for (final delay in const [
+      Duration(milliseconds: 400),
+      Duration(milliseconds: 1200),
+      Duration(milliseconds: 2400),
+    ]) {
+      await Future<void>.delayed(delay);
+      if (!mounted) return;
+      final pending = LocalStorageService.instance.getPendingPhoneAuth();
+      if (pending?.hasVerificationId ?? false) {
+        setState(() => _isLoading = false);
+        await _showVerificationSuccess(
+          message:
+              'Your app has been verified. Continue with the OTP we sent to your phone.',
+        );
+        if (!mounted) return;
+        Navigator.of(context).pushReplacementNamed(
+          AppRouter.loginSignupFiveOtpVerification,
+          arguments: pending!.toRouteArguments(),
+        );
+        return;
+      }
+    }
     if (!mounted) return;
-    AppMessagePopup.show(context, message: message, isError: true);
+    setState(() => _isLoading = false);
+    if (_verificationDialog.state == PhoneVerificationUiState.verifying) {
+      await _showVerificationFailure();
+    }
+  }
+
+  Future<void> _showVerificationSuccess({required String message}) async {
+    if (!mounted) return;
+    await _verificationDialog.showSuccess(context, message: message);
+    await Future<void>.delayed(_kVerificationSuccessDelay);
+  }
+
+  Future<void> _showVerificationFailure({FirebaseAuthException? error}) async {
+    if (!mounted) return;
+    final isRateLimited = error?.code == 'too-many-requests';
+    await _verificationDialog.showFailure(
+      context,
+      title: isRateLimited ? 'Too many requests' : 'Verification failed',
+      message: error == null
+          ? 'We could not verify this app installation. Please try again or use an officially distributed build.'
+          : friendlyPhoneAuthVerificationMessage(error),
+      onRetry: isRateLimited
+          ? null
+          : () async {
+              if (!mounted) return;
+              await _sendOtp();
+            },
+    );
   }
 
   @override
@@ -181,15 +332,18 @@ class _LoginSignupPageFourPhoneNumberState
       designWidth: _designWidth,
       designHeight: _designHeight,
       statusBarForegroundColor: Colors.white,
-      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
+      backgroundColor: isDark
+          ? AppColors.darkBackground
+          : const Color(0xFFF0F5F3),
       builder: (context, data) {
         final useTabletPhotoFit = data.width >= 700;
         final isTabletLandscape = useTabletPhotoFit && data.width > data.height;
-        final logoWidth = (data.width *
-                (useTabletPhotoFit
-                    ? (isTabletLandscape ? 0.36 : 0.54)
-                    : 0.92))
-            .clamp(260.0, 460.0);
+        final logoWidth =
+            (data.width *
+                    (useTabletPhotoFit
+                        ? (isTabletLandscape ? 0.36 : 0.54)
+                        : 0.92))
+                .clamp(260.0, 460.0);
         final logoLeft = (data.width - logoWidth) / 2;
         final cardWidth = homeOwnerConstrainedContentWidth(
           data,
@@ -244,13 +398,15 @@ class _LoginSignupPageFourPhoneNumberState
               Positioned(
                 top: useTabletPhotoFit
                     ? data.topOffset +
-                        (isTabletLandscape ? data.sy(8) : data.sy(18))
+                          (isTabletLandscape ? data.sy(8) : data.sy(18))
                     : data.sy(64),
                 left: logoLeft,
                 child: SizedBox(
                   width: logoWidth,
                   height: useTabletPhotoFit
-                      ? (isTabletLandscape ? data.height * 0.34 : data.height * 0.30)
+                      ? (isTabletLandscape
+                            ? data.height * 0.34
+                            : data.height * 0.30)
                       : data.sy(263),
                   child: Image.asset(
                     'assets/images/young_logo_bg.png',
@@ -284,12 +440,12 @@ class _LoginSignupPageFourPhoneNumberState
                     boxShadow: isDark
                         ? const []
                         : const [
-                      BoxShadow(
-                        color: Color(0x66000000),
-                        blurRadius: 35,
-                        offset: Offset(0, -10),
-                      ),
-                    ],
+                            BoxShadow(
+                              color: Color(0x66000000),
+                              blurRadius: 35,
+                              offset: Offset(0, -10),
+                            ),
+                          ],
                   ),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
@@ -471,25 +627,14 @@ class _LoginSignupPageFourPhoneNumberState
                               borderRadius: BorderRadius.circular(data.sr(6)),
                               onTap: _canSend ? _sendOtp : null,
                               child: Center(
-                                child: _isLoading
-                                    ? const SizedBox(
-                                        width: 22,
-                                        height: 22,
-                                        child: CircularProgressIndicator(
-                                          color: Colors.white,
-                                          strokeWidth: 2,
-                                        ),
-                                      )
-                                    : Text(
-                                        'Get OTP',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontWeight: FontWeight.w600,
-                                          fontSize: data
-                                              .sp(16)
-                                              .clamp(12.0, 16.0),
-                                        ),
-                                      ),
+                                child: Text(
+                                  'Get OTP',
+                                  style: TextStyle(
+                                    color: Colors.white,
+                                    fontWeight: FontWeight.w600,
+                                    fontSize: data.sp(16).clamp(12.0, 16.0),
+                                  ),
+                                ),
                               ),
                             ),
                           ),
@@ -537,7 +682,8 @@ class _LoginSignupPageFourPhoneNumberState
               ),
               // Drawn last so taps aren't swallowed by the hero image above.
               Positioned(
-                top: MediaQuery.viewPaddingOf(context).top +
+                top:
+                    MediaQuery.viewPaddingOf(context).top +
                     data.sy(54).clamp(44.0, 60.0),
                 left: data.sx(20),
                 child: IconButton(

@@ -5,11 +5,15 @@ import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/firebase_options.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
-import 'package:firebase_app_check/firebase_app_check.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:firebase_crashlytics/firebase_crashlytics.dart';
 import 'package:flutter/foundation.dart';
+
+const bool _kPhoneAuthDebugBypass = bool.fromEnvironment(
+  'PHONE_AUTH_DEBUG_BYPASS',
+  defaultValue: false,
+);
 
 bool _isBenignNetworkAsyncError(Object error) {
   final s = error.toString().toLowerCase();
@@ -48,57 +52,35 @@ Future<void> _firebaseInitializeWithRetry() async {
 }
 
 // Future<void> _activateAppCheck() async {
-//   try {
-//     // Debug mode: skip App Check on first launch (avoids blocking on missing debug token).
-//     // App Check will self-activate on later screens that need it. This allows the app to
-//     // launch and test auth flows without waiting for Firebase Console debug token registration.
-//     // if (kDebugMode) {
-//     //   debugPrint('[FirebaseInitializer] App Check skipped in debug mode (will lazy-init).');
-//     //   return;
-//     // }
-
-//     await FirebaseAppCheck.instance.activate(
-//       // Release/profile: Play Integrity (Android) and App Attest + Device Check (iOS).
-//       providerAndroid: const AndroidPlayIntegrityProvider(),
-//       providerApple: const AppleAppAttestWithDeviceCheckFallbackProvider(),
+//   if (kDebugMode && !_kEnableDebugAppCheck) {
+//     appDebugLog(
+//       '[FirebaseInitializer] App Check skipped in debug. '
+//       'Pass --dart-define=ENABLE_DEBUG_APP_CHECK=true to re-enable it.',
 //     );
-//     debugPrint('[FirebaseInitializer] App Check activated (release mode).');
+//     return;
+//   }
+
+//   try {
+//     await FirebaseAppCheck.instance.activate(
+//       providerAndroid: kDebugMode
+//           ? const AndroidDebugProvider()
+//           : const AndroidPlayIntegrityProvider(),
+//       providerApple: const AppleDeviceCheckProvider(),
+//     );
+
+//     appDebugLog('[FirebaseInitializer] App Check activated.');
 //   } catch (e, st) {
-//     debugPrint('[FirebaseInitializer] App Check activation failed: $e');
-//     debugPrintStack(stackTrace: st);
-//     if (!kDebugMode) {
-//       await FirebaseCrashlytics.instance.recordError(
-//         e,
-//         st,
-//         fatal: false,
-//         reason: 'FirebaseAppCheck.activate failed',
-//       );
-//     }
+//     appDebugLog('[FirebaseInitializer] App Check activation failed: $e');
+//     appDebugStack(stackTrace: st);
+//     await _reportMonitoringError(
+//       'Firebase App Check activation failed',
+//       error: e,
+//       stackTrace: st,
+//       severity: ErrorSeverity.high,
+//       errorType: 'FirebaseAppCheckActivationError',
+//     );
 //   }
 // }
-
-Future<void> _activateAppCheck() async {
-  try {
-    await FirebaseAppCheck.instance.activate(
-      providerAndroid: kDebugMode
-          ? const AndroidDebugProvider()
-          : const AndroidPlayIntegrityProvider(),
-      providerApple: const AppleDeviceCheckProvider(),
-    );
-
-    appDebugLog('[FirebaseInitializer] App Check activated.');
-  } catch (e, st) {
-    appDebugLog('[FirebaseInitializer] App Check activation failed: $e');
-    appDebugStack(stackTrace: st);
-    await _reportMonitoringError(
-      'Firebase App Check activation failed',
-      error: e,
-      stackTrace: st,
-      severity: ErrorSeverity.high,
-      errorType: 'FirebaseAppCheckActivationError',
-    );
-  }
-}
 
 bool _isBenignNetworkImageFlutterError(FlutterErrorDetails details) {
   if (_isBenignNetworkAsyncError(details.exception)) return true;
@@ -162,7 +144,7 @@ class FirebaseInitializer {
     if (_coreInitialized) return;
     try {
       await _firebaseInitializeWithRetry();
-      await _activateAppCheck();
+      // await _activateAppCheck();
       _coreInitialized = true;
     } catch (e, st) {
       appDebugLog(
@@ -199,17 +181,30 @@ class FirebaseInitializer {
     // App Check is now activated in initializeCore() before runApp()
     // so it's ready immediately when Firebase services need it.
 
-    // Android phone auth: never set [appVerificationDisabledForTesting] to true for real numbers—
-    // that mode is for Firebase *test* phone numbers only.
+    // Android phone auth: never set [appVerificationDisabledForTesting] to true for real numbers.
+    // That mode is for Firebase test phone numbers only.
     // Store builds: [forceRecaptchaFlow] false so Play Integrity silent verification is preferred;
     // reCAPTCHA browser flow remains a fallback via MainActivity intent handling.
-    // Debug builds: force reCAPTCHA because Play Integrity validation fails with debug signing keys.
+    // Debug builds: allow opting out of reCAPTCHA for Firebase test numbers only.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      final usePhoneAuthDebugBypass = kDebugMode && _kPhoneAuthDebugBypass;
       try {
         await FirebaseAuth.instance.setSettings(
-          appVerificationDisabledForTesting: false,
-          forceRecaptchaFlow: kDebugMode,
+          appVerificationDisabledForTesting: usePhoneAuthDebugBypass,
+          forceRecaptchaFlow: kDebugMode && !usePhoneAuthDebugBypass,
         );
+        appDebugLog(
+          '[FirebaseInitializer] FirebaseAuth settings applied: '
+          'appVerificationDisabledForTesting=$usePhoneAuthDebugBypass '
+          'forceRecaptchaFlow=${kDebugMode && !usePhoneAuthDebugBypass} '
+          'platform=${defaultTargetPlatform.name}',
+        );
+        if (usePhoneAuthDebugBypass) {
+          appDebugLog(
+            '[FirebaseInitializer] PHONE_AUTH_DEBUG_BYPASS enabled. '
+            'Use Firebase test phone numbers only; real numbers will not verify in this mode.',
+          );
+        }
       } catch (e, st) {
         appDebugLog('FirebaseAuth.setSettings failed: $e');
         appDebugStack(stackTrace: st);
@@ -223,8 +218,8 @@ class FirebaseInitializer {
       }
     }
 
-    // iOS Phone Auth: silent verification uses APNs (upload .p8 key in Firebase Console →
-    // Project settings → Cloud Messaging → Apple app configuration). [initializeRecaptchaConfig]
+    // iOS Phone Auth: silent verification uses APNs (upload .p8 key in Firebase Console ->
+    // Project settings -> Cloud Messaging -> Apple app configuration). [initializeRecaptchaConfig]
     // loads RecaptchaEnterprise as fallback when silent verification is unavailable.
     // The reCAPTCHA Enterprise key is automatically configured from GoogleService-Info.plist.
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS) {
