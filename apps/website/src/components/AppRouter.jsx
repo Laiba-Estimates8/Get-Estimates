@@ -8,7 +8,8 @@ import { PrivacyPolicy } from "./legal/PrivacyPolicy";
 import { TermsConditions } from "./legal/TermsConditions";
 import { QrPortalPage } from "./QrPortalPage";
 import { ChatWidget } from "./chat/ChatWidget";
-import { setSeo } from "../lib/seo";
+import { HOME_FAQS } from "./furniture/FaqSection";
+import { getBreadcrumbStructuredData, getFaqStructuredData, setSeo } from "../lib/seo";
 
 export function AppRouter() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
@@ -27,14 +28,29 @@ export function AppRouter() {
       "/privacy-policy": {
         title: "Privacy Policy | Get Estimates",
         description: "Learn how Get Estimates collects, uses, protects, and manages information submitted through the website.",
+        structuredData: getBreadcrumbStructuredData([
+          { name: "Home", path: "/" },
+          { name: "Privacy Policy", path: "/privacy-policy" },
+        ]),
       },
       "/terms-conditions": {
         title: "Terms and Conditions | Get Estimates",
         description: "Review the terms for using Get Estimates, requesting estimates, browsing inspiration, and contacting support.",
+        structuredData: getBreadcrumbStructuredData([
+          { name: "Home", path: "/" },
+          { name: "Terms and Conditions", path: "/terms-conditions" },
+        ]),
       },
       "/faqs": {
         title: "FAQs | Home Estimates, Delivery & Design Help | Get Estimates",
         description: "Find answers about estimates, furniture categories, live inspiration gallery, delivery, installation, and support.",
+        structuredData: [
+          getBreadcrumbStructuredData([
+            { name: "Home", path: "/" },
+            { name: "FAQs", path: "/faqs" },
+          ]),
+          getFaqStructuredData(HOME_FAQS),
+        ],
       },
       "/qr-portal": {
         title: "QR Portal | Get Estimates Login and Signup",

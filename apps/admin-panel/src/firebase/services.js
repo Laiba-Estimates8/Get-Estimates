@@ -234,15 +234,15 @@ function normalizePakPhone(raw) {
 
 async function uploadFabricatorLicense({ file, fabricatorId }) {
   if (!file) throw new Error("Missing license file.");
-  const okTypes = new Set(["application/pdf", "image/jpeg", "image/png"]);
+  const okTypes = new Set(["image/jpeg", "image/png"]);
   if (file.type && !okTypes.has(file.type)) {
-    throw new Error("License must be PDF, JPG, or PNG.");
+    throw new Error("License must be JPG or PNG.");
   }
   const maxBytes = 5 * 1024 * 1024;
   if (file.size > maxBytes) {
     throw new Error("License file must be 5MB or smaller.");
   }
-  const safeName = String(file.name ?? "license").replace(/[^\w.\-]+/g, "_");
+  const safeName = String(file.name ?? "license").replace(/[^\w.-]+/g, "_");
   const path = `fabricators/licenses/${fabricatorId}/${Date.now()}-${safeName}`;
   const { url } = await uploadFileToStorage({ file, path, timeoutMs: 120000 });
   return { url, storagePath: path };
@@ -982,7 +982,9 @@ export async function getHomeownerAppPictures() {
 export async function uploadHomeownerAppPicture({ slotKey, file }) {
   const safeSlot = slugifyId(slotKey || "slot");
   if (!file) throw new Error("Please choose an image.");
-  const path = `app_pictures/homeowner/${safeSlot}/${Date.now()}-${file.name}`;
+  const safeName = slugifyId(String(file.name ?? "image").replace(/\.[^.]+$/, "")) || "image";
+  const ext = storageExtensionForImage(file, file);
+  const path = `inspiration_gallery/admin_catalog/app_pictures/homeowner/${safeSlot}/${Date.now()}-${safeName}${ext}`;
   const { url, storagePath } = await uploadFileToStorage({ file, path, timeoutMs: 120000 });
 
   await updateDoc(doc(db, APP_CONFIG_COLLECTION, TAXONOMY_DOCS.homeowner), {
@@ -1000,7 +1002,9 @@ export async function uploadHomeownerAppPicture({ slotKey, file }) {
 export async function uploadAdminOptionImage({ scopeKey, file }) {
   if (!file) throw new Error("Please choose an image.");
   const safeScope = slugifyId(scopeKey || "option");
-  const path = `app_config/homeowner/${safeScope}/${Date.now()}-${file.name}`;
+  const safeName = slugifyId(String(file.name ?? "image").replace(/\.[^.]+$/, "")) || "image";
+  const ext = storageExtensionForImage(file, file);
+  const path = `inspiration_gallery/admin_catalog/options/${safeScope}/${Date.now()}-${safeName}${ext}`;
   const { url } = await uploadFileToStorage({ file, path, timeoutMs: 120000 });
   return { imageUrl: url, storagePath: path };
 }
@@ -1292,7 +1296,7 @@ export async function uploadCategoryImageToStorage({ categoryId, file }) {
   if (!id) throw new Error("categoryId is required.");
   if (!file) throw new Error("Please choose an image file.");
   const ext = storageExtensionForImage(file, file);
-  const path = `categories/${id}/tile_${Date.now()}${ext}`;
+  const path = `inspiration_gallery/admin_catalog/categories/${slugifyId(id) || "category"}/tile_${Date.now()}${ext}`;
   const { url, storagePath } = await uploadFileToStorage({
     file,
     path,
@@ -2131,7 +2135,7 @@ export async function uploadProductDraftImage({ draftId, file }) {
   if (!(file instanceof File)) throw new Error("Please choose an image file.");
   const imageFile = prepareProductImageFileForUpload(file);
   const ext = storageExtensionForImage(file, imageFile);
-  const path = `product_drafts/${id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
+  const path = `inspiration_gallery/${id}/drafts/${Date.now()}-${Math.random().toString(36).slice(2, 8)}${ext}`;
   const { url, storagePath } = await uploadFileToStorage({
     file: imageFile,
     path,
@@ -3605,6 +3609,7 @@ export async function getRegisteredUsers(maxItems = 200) {
       "support",
       "operationsmanager",
       "mag",
+      "magmanager",
       "salesmanager",
       "fse",
       "qc",
@@ -3782,7 +3787,7 @@ function normalizeRoleKey(value) {
 
 function isAdminLikeRole(roleValue) {
   const key = normalizeRoleKey(roleValue);
-  return key === "admin" || key === "superadmin" || key === "support" || key === "mag";
+  return key === "admin" || key === "superadmin" || key === "support" || key === "mag" || key === "magmanager";
 }
 
 export async function listAdminAccounts(maxItems = 500) {
@@ -3844,6 +3849,8 @@ export async function createAdminAccount({ actorUid, fullName, email, password, 
   } else if (roleKey === "socialreporter") {
     targetRole = "social_reporter";
     isAdminUser = false;
+  } else if (roleKey === "magmanager") {
+    targetRole = "magmanager";
   } else if (roleKey === "mag" || roleKey === "maandg") {
     targetRole = "mag";
   }

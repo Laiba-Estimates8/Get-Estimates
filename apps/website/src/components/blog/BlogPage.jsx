@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { FOOTER } from "../../data/furnitureDemo";
-import { setSeo } from "../../lib/seo";
+import { getBlogStructuredData, getBreadcrumbStructuredData, setSeo } from "../../lib/seo";
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
 const FEATURED_STORY = {
@@ -122,6 +122,13 @@ export function BlogPage() {
       path: "/blog",
       image: "/home-furnishing.jpg",
       type: "blog",
+      structuredData: [
+        getBreadcrumbStructuredData([
+          { name: "Home", path: "/" },
+          { name: "Blog", path: "/blog" },
+        ]),
+        getBlogStructuredData({ posts: [FEATURED_STORY, ...STORIES] }),
+      ],
     });
     window.scrollTo(0, 0);
   }, []);
