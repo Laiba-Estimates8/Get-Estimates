@@ -1,6 +1,6 @@
 import { useState } from "react";
 
-const HOME_FAQS = [
+export const HOME_FAQS = [
   {
     question: "How do I get an estimate?",
     answer:

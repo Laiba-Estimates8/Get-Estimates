@@ -4,7 +4,11 @@ import {
   fetchInspirationProductDetails,
   getFallbackInspirationGallery,
 } from "../../lib/inspirationGalleryApi";
-import { setSeo } from "../../lib/seo";
+import {
+  getBreadcrumbStructuredData,
+  getCreativeWorkStructuredData,
+  setSeo,
+} from "../../lib/seo";
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
 export function InspirationProductDetailsPage() {
@@ -19,13 +23,6 @@ export function InspirationProductDetailsPage() {
   const itemId = url.searchParams.get("id") ?? "";
 
   useEffect(() => {
-    setSeo({
-      title: "Inspiration Design Details | Get Estimates",
-      description:
-        "View detailed home design inspiration, images, materials, and styling ideas from the Get Estimates inspiration gallery.",
-      path: `/inspiration-gallery/details${itemId ? `?id=${encodeURIComponent(itemId)}` : ""}`,
-      image: "/home-space-designer.jpg",
-    });
     window.scrollTo(0, 0);
   }, [itemId]);
 
@@ -79,6 +76,42 @@ export function InspirationProductDetailsPage() {
     expanded || !shouldCollapse
       ? detailDescription
       : `${detailDescription.slice(0, 220).trim()}...`;
+
+  useEffect(() => {
+    const title = displayItem?.title
+      ? `${displayItem.title} | Inspiration Design | Get Estimates`
+      : "Inspiration Design Details | Get Estimates";
+    const description = detailDescription.slice(0, 155);
+    const path = `/inspiration-gallery/details${itemId ? `?id=${encodeURIComponent(itemId)}` : ""}`;
+    const image = images[0] || "/home-space-designer.jpg";
+
+    setSeo({
+      title,
+      description,
+      path,
+      image,
+      type: "article",
+      robots: displayItem ? "index,follow" : "noindex,follow",
+      structuredData: [
+        getBreadcrumbStructuredData([
+          { name: "Home", path: "/" },
+          { name: "Inspiration Gallery", path: "/inspiration-gallery" },
+          { name: displayItem?.title || "Design Details", path },
+        ]),
+        ...(displayItem
+          ? [
+              getCreativeWorkStructuredData({
+                title: displayItem.title,
+                description: detailDescription,
+                image,
+                path,
+                keywords: detailTags,
+              }),
+            ]
+          : []),
+      ],
+    });
+  }, [detailDescription, detailTags, displayItem, images, itemId]);
 
   const goBackToGallery = () => {
     window.history.pushState({}, "", "/inspiration-gallery");

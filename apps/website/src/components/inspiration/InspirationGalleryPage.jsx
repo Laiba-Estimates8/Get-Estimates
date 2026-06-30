@@ -1,6 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchInspirationGallery } from "../../lib/inspirationGalleryApi";
-import { setSeo } from "../../lib/seo";
+import {
+  getBreadcrumbStructuredData,
+  getGalleryItemListStructuredData,
+  setSeo,
+} from "../../lib/seo";
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
 const GALLERY_SEARCH_EVENT = "get-estimates:gallery-search";
@@ -122,15 +126,36 @@ export function InspirationGalleryPage() {
   const filterMenuRef = useRef(null);
 
   useEffect(() => {
-    setSeo({
-      title: "Inspiration Gallery | Live Home Design Ideas | Get Estimates",
-      description:
-        "Browse live home design inspiration for doors, windows, railings, wardrobes, ceilings, room design, furnishing, and marble or tile projects.",
-      path: "/inspiration-gallery",
-      image: "/home-space-designer.jpg",
-    });
     window.scrollTo(0, 0);
   }, []);
+
+  useEffect(() => {
+    const selectedCategory = CATEGORY_OPTIONS.find((option) => option.id === filterCategoryId);
+    const categoryPath = selectedCategory
+      ? `/inspiration-gallery?category=${encodeURIComponent(selectedCategory.id)}`
+      : "/inspiration-gallery";
+    const categoryTitle = selectedCategory
+      ? `${selectedCategory.label} Design Inspiration | Get Estimates`
+      : "Inspiration Gallery | Live Home Design Ideas | Get Estimates";
+    const categoryDescription = selectedCategory
+      ? `Browse ${selectedCategory.label.toLowerCase()} inspiration, project ideas, real images, and estimate-ready design references from Get Estimates.`
+      : "Browse live home design inspiration for doors, windows, railings, wardrobes, ceilings, room design, furnishing, and marble or tile projects.";
+
+    setSeo({
+      title: categoryTitle,
+      description: categoryDescription,
+      path: categoryPath,
+      image: "/home-space-designer.jpg",
+      structuredData: [
+        getBreadcrumbStructuredData([
+          { name: "Home", path: "/" },
+          { name: "Inspiration Gallery", path: "/inspiration-gallery" },
+          ...(selectedCategory ? [{ name: selectedCategory.label, path: categoryPath }] : []),
+        ]),
+        ...(items.length > 0 ? [getGalleryItemListStructuredData(items)] : []),
+      ],
+    });
+  }, [filterCategoryId, items]);
 
   useEffect(() => {
     const syncFiltersFromLocation = () => {

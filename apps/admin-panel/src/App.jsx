@@ -25,12 +25,36 @@ import DraftModule from "./components/DraftModule";
 
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
 
-function FullAdminRoute({ userProfile, children }) {
-  const role = userProfile?.role;
-  if (role === "admin" || role === "super_admin" || role === "superadmin" || role === "support" || role === "mag") {
+function normalizeRoleKey(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s-]/g, "");
+}
+
+function userHasAnyRole(userProfile, roleKeys) {
+  const wanted = new Set(roleKeys);
+  const primary = normalizeRoleKey(userProfile?.role);
+  if (wanted.has(primary)) return true;
+  const roles = Array.isArray(userProfile?.roles) ? userProfile.roles : [];
+  return roles.some((role) => wanted.has(normalizeRoleKey(role)));
+}
+
+function FullAdminRoute({ user, userProfile, children }) {
+  if (
+    user?.uid === PROJECT_OWNER_UID ||
+    userHasAnyRole(userProfile, [
+      "admin",
+      "superadmin",
+      "support",
+      "mag",
+      "magmanager",
+    ]) ||
+    userProfile?.isAdmin === true
+  ) {
     return children;
   }
-  if (role === "social_reporter") {
+  if (userHasAnyRole(userProfile, ["socialreporter"])) {
     return <Navigate to="/social-media-tracking" replace />;
   }
   return <Navigate to="/login" replace />;
@@ -49,13 +73,21 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (!user?.uid) {
-      setUserProfile(null);
-      setProfileLoading(false);
-      return;
-    }
     let cancelled = false;
-    setProfileLoading(true);
+    if (!user?.uid) {
+      Promise.resolve().then(() => {
+        if (!cancelled) {
+          setUserProfile(null);
+          setProfileLoading(false);
+        }
+      });
+      return () => {
+        cancelled = true;
+      };
+    }
+    Promise.resolve().then(() => {
+      if (!cancelled) setProfileLoading(true);
+    });
     getDoc(doc(db, "users", user.uid))
       .then((snap) => {
         if (!cancelled) {
@@ -129,7 +161,7 @@ function App() {
         <Route
           path="inspiration-gallery"
           element={
-            <FullAdminRoute userProfile={userProfile}>
+            <FullAdminRoute user={user} userProfile={userProfile}>
               <InspirationGalleryManagePage />
             </FullAdminRoute>
           }
@@ -137,7 +169,7 @@ function App() {
         <Route
           path="drafts"
           element={
-            <FullAdminRoute userProfile={userProfile}>
+            <FullAdminRoute user={user} userProfile={userProfile}>
               <DraftModule />
             </FullAdminRoute>
           }
@@ -145,7 +177,7 @@ function App() {
         <Route
           path="pricing-v2"
           element={
-            <FullAdminRoute userProfile={userProfile}>
+            <FullAdminRoute user={user} userProfile={userProfile}>
               <PricingsPage />
             </FullAdminRoute>
           }
@@ -153,7 +185,7 @@ function App() {
         <Route
           path="bid-eye"
           element={
-            <FullAdminRoute userProfile={userProfile}>
+            <FullAdminRoute user={user} userProfile={userProfile}>
               <BidsPage />
             </FullAdminRoute>
           }
@@ -161,7 +193,7 @@ function App() {
         <Route
           path="messages"
           element={
-            <FullAdminRoute userProfile={userProfile}>
+            <FullAdminRoute user={user} userProfile={userProfile}>
               <MessagesPage />
             </FullAdminRoute>
           }
@@ -169,7 +201,7 @@ function App() {
         <Route
           path="vetting-request"
           element={
-            <FullAdminRoute userProfile={userProfile}>
+            <FullAdminRoute user={user} userProfile={userProfile}>
               <VettingRequestPage />
             </FullAdminRoute>
           }
@@ -177,7 +209,7 @@ function App() {
         <Route
           path="contact-request"
           element={
-            <FullAdminRoute userProfile={userProfile}>
+            <FullAdminRoute user={user} userProfile={userProfile}>
               <ContactRequestPage />
             </FullAdminRoute>
           }
@@ -191,7 +223,7 @@ function App() {
         <Route
           path="qr-code-tracking"
           element={
-            <FullAdminRoute userProfile={userProfile}>
+            <FullAdminRoute user={user} userProfile={userProfile}>
               <QrCodeTrackingPage />
             </FullAdminRoute>
           }
@@ -199,7 +231,7 @@ function App() {
         <Route
           path="chat-support"
           element={
-            <FullAdminRoute userProfile={userProfile}>
+            <FullAdminRoute user={user} userProfile={userProfile}>
               <SupportPage />
             </FullAdminRoute>
           }
@@ -207,7 +239,7 @@ function App() {
         <Route
           path="fabricator"
           element={
-            <FullAdminRoute userProfile={userProfile}>
+            <FullAdminRoute user={user} userProfile={userProfile}>
               <FabricatorPage />
             </FullAdminRoute>
           }
@@ -216,7 +248,7 @@ function App() {
           path="users"
           element={
             user?.uid === PROJECT_OWNER_UID ? (
-              <FullAdminRoute userProfile={userProfile}>
+              <FullAdminRoute user={user} userProfile={userProfile}>
                 <UsersPage />
               </FullAdminRoute>
             ) : (
@@ -228,7 +260,7 @@ function App() {
           path="tools/category-image-migration"
           element={
             user?.uid === PROJECT_OWNER_UID ? (
-              <FullAdminRoute userProfile={userProfile}>
+              <FullAdminRoute user={user} userProfile={userProfile}>
                 <CategoryImageMigrationPage />
               </FullAdminRoute>
             ) : (
@@ -239,7 +271,7 @@ function App() {
         <Route
           path="registered-users"
           element={
-            <FullAdminRoute userProfile={userProfile}>
+            <FullAdminRoute user={user} userProfile={userProfile}>
               <RegisteredUsersPage />
             </FullAdminRoute>
           }
@@ -251,7 +283,7 @@ function App() {
         <Route
           path="homeowner/:categoryId"
           element={
-            <FullAdminRoute userProfile={userProfile}>
+            <FullAdminRoute user={user} userProfile={userProfile}>
               <HomeownerCategoryModulePage />
             </FullAdminRoute>
           }

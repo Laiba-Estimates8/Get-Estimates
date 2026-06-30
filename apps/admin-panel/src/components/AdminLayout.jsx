@@ -13,7 +13,6 @@ function displayNameFromEmail(email) {
 
 import { useMemo, useState } from "react";
 import { adminSignOut, isDemoAdminUser } from "../firebase/auth";
-import { firebaseApp } from "../firebase/config";
 import brandLogo from "../../../../assets/images/home_owner_logo.png";
 import collapsedLogo from "../../../../assets/images/ls_page_3_logo.png";
 import doorsGateIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_doors_gate_category_icon@3x.png";
@@ -28,12 +27,19 @@ import homeownerChatIconSvg from "../../../../assets/images/ChatIcon.svg?raw";
 
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
 
-function getFirebaseIdentitySummary(user) {
-  const uid = user?.uid ?? "";
-  const email = user?.email ?? "";
-  const projectId = firebaseApp?.options?.projectId ?? "";
-  const storageBucket = firebaseApp?.options?.storageBucket ?? "";
-  return { uid, email, projectId, storageBucket };
+function normalizeRoleKey(value) {
+  return String(value ?? "")
+    .trim()
+    .toLowerCase()
+    .replace(/[_\s-]/g, "");
+}
+
+function userHasAnyRole(userProfile, roleKeys) {
+  const wanted = new Set(roleKeys);
+  const primary = normalizeRoleKey(userProfile?.role);
+  if (wanted.has(primary)) return true;
+  const roles = Array.isArray(userProfile?.roles) ? userProfile.roles : [];
+  return roles.some((role) => wanted.has(normalizeRoleKey(role)));
 }
 
 /**
@@ -414,15 +420,14 @@ function AdminLayout({ user, userProfile }) {
     return window.localStorage.getItem("adminSidebarCollapsed") === "1";
   });
 
-  const firebaseSummary = useMemo(() => getFirebaseIdentitySummary(user), [user]);
   const visibleNav = useMemo(() => {
-    if (userProfile?.role === "social_reporter") {
+    if (userHasAnyRole(userProfile, ["socialreporter"])) {
       return [{ to: "/social-media-tracking", label: "Daily reports", iconType: "socialShare" }];
     }
     const isProjectOwner = user?.uid === PROJECT_OWNER_UID;
     let filtered = mainNav.filter((item) => (item.to === "/users" ? isProjectOwner : true));
 
-    if (userProfile?.role === "mag") {
+    if (userHasAnyRole(userProfile, ["mag", "magmanager"])) {
       const magAllowedRoutes = [
         "/",
         "/homeowner/doors_gate",
@@ -439,7 +444,7 @@ function AdminLayout({ user, userProfile }) {
     }
 
     return filtered;
-  }, [user?.uid, userProfile?.role]);
+  }, [user?.uid, userProfile]);
 
   function onToggleSidebar() {
     setIsCollapsed((current) => {
@@ -476,8 +481,8 @@ function AdminLayout({ user, userProfile }) {
               <button
                 className="cursor-pointer rounded-xl bg-transparent p-0 leading-none focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--admin-accent)]"
                 type="button"
-                onClick={() => navigate(userProfile?.role === "social_reporter" ? "/social-media-tracking" : "/")}
-                aria-label={userProfile?.role === "social_reporter" ? "Go to daily reports" : "Go to dashboard"}
+                onClick={() => navigate(userHasAnyRole(userProfile, ["socialreporter"]) ? "/social-media-tracking" : "/")}
+                aria-label={userHasAnyRole(userProfile, ["socialreporter"]) ? "Go to daily reports" : "Go to dashboard"}
                 title={userProfile?.role === "social_reporter" ? "Daily reports" : "Dashboard"}
               >
                 <span

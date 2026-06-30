@@ -11,6 +11,51 @@
     <priority>0.9</priority>
   </url>
   <url>
+    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=doors_gate</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=windows</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=railings_and_grills</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=wardrobe_panels</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=space_designer</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=ceilings</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=architecture</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=furnishing</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
+    <loc>https://get-estimates-website.web.app/inspiration-gallery?category=marble_tiles</loc>
+    <changefreq>weekly</changefreq>
+    <priority>0.7</priority>
+  </url>
+  <url>
     <loc>https://get-estimates-website.web.app/blog</loc>
     <changefreq>weekly</changefreq>
     <priority>0.8</priority>
