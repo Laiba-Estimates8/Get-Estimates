@@ -4,6 +4,7 @@ import {
   fetchInspirationProductDetails,
   getFallbackInspirationGallery,
 } from "../../lib/inspirationGalleryApi";
+import { setSeo } from "../../lib/seo";
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
 export function InspirationProductDetailsPage() {
@@ -18,9 +19,15 @@ export function InspirationProductDetailsPage() {
   const itemId = url.searchParams.get("id") ?? "";
 
   useEffect(() => {
-    document.title = "Inspiration Details | Get Estimates";
+    setSeo({
+      title: "Inspiration Design Details | Get Estimates",
+      description:
+        "View detailed home design inspiration, images, materials, and styling ideas from the Get Estimates inspiration gallery.",
+      path: `/inspiration-gallery/details${itemId ? `?id=${encodeURIComponent(itemId)}` : ""}`,
+      image: "/home-space-designer.jpg",
+    });
     window.scrollTo(0, 0);
-  }, []);
+  }, [itemId]);
 
   useEffect(() => {
     let cancelled = false;

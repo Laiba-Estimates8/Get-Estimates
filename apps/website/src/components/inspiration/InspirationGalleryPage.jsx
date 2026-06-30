@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fetchInspirationGallery } from "../../lib/inspirationGalleryApi";
+import { setSeo } from "../../lib/seo";
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
 const GALLERY_SEARCH_EVENT = "get-estimates:gallery-search";
@@ -10,6 +11,9 @@ const CATEGORY_OPTIONS = [
   { id: "wardrobe_panels", label: "Wardrobes & Panels" },
   { id: "space_designer", label: "Space Designer" },
   { id: "ceilings", label: "Ceilings" },
+  { id: "architecture", label: "Architecture" },
+  { id: "furnishing", label: "Furnishing" },
+  { id: "marble_tiles", label: "Marble & Tiles" },
 ];
 const CATEGORY_SUBCATEGORY_OPTIONS = {
   doors_gate: [
@@ -50,6 +54,9 @@ const CATEGORY_SUBCATEGORY_OPTIONS = {
     { id: "toilet", label: "Toilet" },
   ],
   windows: [],
+  architecture: [],
+  furnishing: [],
+  marble_tiles: [],
   wardrobe_panels: [
     { id: "kitchen_wardrobes", label: "Kitchen Wardrobes" },
     { id: "clothing_wardrobes", label: "Clothing Wardrobes" },
@@ -84,21 +91,19 @@ function normalizeFilterKey(value) {
   return value?.toString().trim().toLowerCase().replace(/[\s-]+/g, "_") ?? "";
 }
 
-function buildFilterChips(items) {
+function buildFilterChips() {
   return ROOM_GALLERY_FILTERS;
-}
-
-function humanizeLabel(value) {
-  return value
-    ?.toString()
-    .trim()
-    .replace(/[_-]+/g, " ")
-    .replace(/\b\w/g, (match) => match.toUpperCase()) ?? "";
 }
 
 function readGallerySearchQuery() {
   if (typeof window === "undefined") return "";
   return new URLSearchParams(window.location.search).get("q") ?? "";
+}
+
+function readGalleryCategoryQuery() {
+  if (typeof window === "undefined") return "";
+  const category = normalizeFilterKey(new URLSearchParams(window.location.search).get("category"));
+  return CATEGORY_OPTIONS.some((option) => option.id === category) ? category : "";
 }
 
 export function InspirationGalleryPage() {
@@ -108,7 +113,7 @@ export function InspirationGalleryPage() {
   const [activeFilter, setActiveFilter] = useState("all");
   const [searchQuery, setSearchQuery] = useState(() => readGallerySearchQuery());
   const [filterMenuOpen, setFilterMenuOpen] = useState(false);
-  const [filterCategoryId, setFilterCategoryId] = useState("");
+  const [filterCategoryId, setFilterCategoryId] = useState(() => readGalleryCategoryQuery());
   const [filterSubCategoryId, setFilterSubCategoryId] = useState("");
   const [filterSelectedTags, setFilterSelectedTags] = useState([]);
   const [draftCategoryId, setDraftCategoryId] = useState("");
@@ -117,20 +122,29 @@ export function InspirationGalleryPage() {
   const filterMenuRef = useRef(null);
 
   useEffect(() => {
-    document.title = "Inspiration Gallery | Get Estimates";
+    setSeo({
+      title: "Inspiration Gallery | Live Home Design Ideas | Get Estimates",
+      description:
+        "Browse live home design inspiration for doors, windows, railings, wardrobes, ceilings, room design, furnishing, and marble or tile projects.",
+      path: "/inspiration-gallery",
+      image: "/home-space-designer.jpg",
+    });
     window.scrollTo(0, 0);
   }, []);
 
   useEffect(() => {
-    const syncSearchFromLocation = () => {
+    const syncFiltersFromLocation = () => {
       setSearchQuery(readGallerySearchQuery());
+      setFilterCategoryId(readGalleryCategoryQuery());
+      setFilterSubCategoryId("");
+      setFilterSelectedTags([]);
     };
 
-    window.addEventListener("popstate", syncSearchFromLocation);
-    window.addEventListener(GALLERY_SEARCH_EVENT, syncSearchFromLocation);
+    window.addEventListener("popstate", syncFiltersFromLocation);
+    window.addEventListener(GALLERY_SEARCH_EVENT, syncFiltersFromLocation);
     return () => {
-      window.removeEventListener("popstate", syncSearchFromLocation);
-      window.removeEventListener(GALLERY_SEARCH_EVENT, syncSearchFromLocation);
+      window.removeEventListener("popstate", syncFiltersFromLocation);
+      window.removeEventListener(GALLERY_SEARCH_EVENT, syncFiltersFromLocation);
     };
   }, []);
 
@@ -171,6 +185,12 @@ export function InspirationGalleryPage() {
       url.searchParams.delete("q");
     }
 
+    if (filterCategoryId) {
+      url.searchParams.set("category", filterCategoryId);
+    } else {
+      url.searchParams.delete("category");
+    }
+
     const nextUrl = `${url.pathname}${url.search}${url.hash}`;
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
@@ -178,7 +198,7 @@ export function InspirationGalleryPage() {
       window.history.replaceState(window.history.state, "", nextUrl);
       window.dispatchEvent(new CustomEvent(GALLERY_SEARCH_EVENT));
     }
-  }, [searchQuery]);
+  }, [filterCategoryId, searchQuery]);
 
   useEffect(() => {
     if (!filterMenuOpen) return undefined;
@@ -203,7 +223,7 @@ export function InspirationGalleryPage() {
     };
   }, [filterMenuOpen]);
 
-  const filters = useMemo(() => buildFilterChips(items), [items]);
+  const filters = useMemo(() => buildFilterChips(), []);
   const advancedFilterCount =
     (filterCategoryId ? 1 : 0) +
     (filterSubCategoryId ? 1 : 0) +
@@ -285,6 +305,15 @@ export function InspirationGalleryPage() {
     });
   }, [activeFilter, filterCategoryId, filterSelectedTags, filterSubCategoryId, items, searchQuery]);
 
+  const activeFilterLabel = filters.find((filter) => filter.id === activeFilter)?.label ?? "All";
+  const hasAppliedFilters =
+    activeFilter !== "all" || Boolean(searchQuery.trim()) || advancedFilterCount > 0;
+  const galleryStats = [
+    { label: "Designs", value: loading ? "..." : filteredItems.length.toLocaleString() },
+    { label: "Source", value: source === "firebase" ? "Live" : "Curated" },
+    { label: "Filter", value: activeFilterLabel },
+  ];
+
   const syncDraftFiltersFromApplied = () => {
     setDraftCategoryId(filterCategoryId);
     setDraftSubCategoryId(filterSubCategoryId);
@@ -307,6 +336,17 @@ export function InspirationGalleryPage() {
   };
 
   const clearDraftFilters = () => {
+    setDraftCategoryId("");
+    setDraftSubCategoryId("");
+    setDraftSelectedTags([]);
+  };
+
+  const clearAllFilters = () => {
+    setActiveFilter("all");
+    setSearchQuery("");
+    setFilterCategoryId("");
+    setFilterSubCategoryId("");
+    setFilterSelectedTags([]);
     setDraftCategoryId("");
     setDraftSubCategoryId("");
     setDraftSelectedTags([]);
@@ -339,6 +379,14 @@ export function InspirationGalleryPage() {
               <p className="inspiration-page__intro-text">
                 Browse by room type, search ideas faster, and save the designs you want to revisit.
               </p>
+              <div className="inspiration-page__hero-stats" aria-label="Gallery summary">
+                {galleryStats.map((stat) => (
+                  <div key={stat.label} className="inspiration-page__hero-stat">
+                    <strong>{stat.value}</strong>
+                    <span>{stat.label}</span>
+                  </div>
+                ))}
+              </div>
             </div>
             <a href="/" className="inspiration-page__back-home">
               Back to home
@@ -498,13 +546,26 @@ export function InspirationGalleryPage() {
           </div>
 
           {loading ? (
-            <div className="inspiration-page__loading" aria-label="Loading inspiration gallery">
-              <div className="inspiration-page__spinner" />
+            <div className="inspiration-page__skeleton-grid" aria-label="Loading inspiration gallery">
+              {Array.from({ length: 12 }).map((_, index) => {
+                const size = ["tall", "medium", "short"][index % 3];
+                return (
+                  <div
+                    key={size + index}
+                    className={`inspiration-page__skeleton-card inspiration-page__skeleton-card--${size}`}
+                  />
+                );
+              })}
             </div>
           ) : (
             <>
               <p className="inspiration-page__status">
-                {filteredItems.length} designs
+                <span>{filteredItems.length} designs</span>
+                {hasAppliedFilters ? (
+                  <button type="button" onClick={clearAllFilters}>
+                    Clear filters
+                  </button>
+                ) : null}
               </p>
 
               {filteredItems.length === 0 ? (
@@ -546,6 +607,10 @@ export function InspirationGalleryPage() {
                             onDragStart={(event) => event.preventDefault()}
                           />
                           <div className="inspiration-page__card-overlay" />
+                          <div className="inspiration-page__card-caption">
+                            <span>{item.primaryTag || item.subCategoryLabel || item.categoryLabel || "Design"}</span>
+                            <strong>{item.title}</strong>
+                          </div>
                         </button>
                       </article>
                     );
