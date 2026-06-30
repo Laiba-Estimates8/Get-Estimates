@@ -93,7 +93,8 @@ service cloud.firestore {
     }
 
     function isAdmin() {
-      return hasAnyRole(['admin', 'super_admin']);
+      return hasAnyRole(['admin', 'super_admin', 'superadmin']) ||
+        hasRole('cto');
     }
 
     function isSupport() {
@@ -353,6 +354,20 @@ service cloud.firestore {
         isAdminOrSupport() ||
         isEmailSuperAdmin() ||
         isMagCatalogStaff();
+    }
+
+    // Admin design drafts pending review/publish.
+    match /product_drafts/{draftId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        isMagCatalogStaff()
+      );
+      allow create, update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        isMagCatalogStaff()
+      );
     }
 
     // App configuration documents (category map, etc).
