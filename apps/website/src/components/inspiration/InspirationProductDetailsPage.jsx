@@ -53,20 +53,21 @@ export function InspirationProductDetailsPage() {
 
   const fallbackItem = getFallbackInspirationGallery().find((entry) => entry.id === itemId) ?? null;
   const displayItem = item ?? fallbackItem;
-  const images =
-    product?.imageUrls?.length > 0
-      ? product.imageUrls
-      : displayItem?.galleryImageUrls?.length > 0
-      ? displayItem.galleryImageUrls
-      : displayItem?.imageUrl
-      ? [displayItem.imageUrl]
-      : [];
-  const detailTags = [...new Set([
-    displayItem?.categoryLabel,
-    displayItem?.primaryTag,
-    ...(displayItem?.tags ?? []),
-    ...(product?.tags ?? []),
-  ].filter(Boolean))];
+  const images = useMemo(() => {
+    if (product?.imageUrls?.length > 0) return product.imageUrls;
+    if (displayItem?.galleryImageUrls?.length > 0) return displayItem.galleryImageUrls;
+    if (displayItem?.imageUrl) return [displayItem.imageUrl];
+    return [];
+  }, [displayItem, product]);
+  const detailTags = useMemo(
+    () => [...new Set([
+      displayItem?.categoryLabel,
+      displayItem?.primaryTag,
+      ...(displayItem?.tags ?? []),
+      ...(product?.tags ?? []),
+    ].filter(Boolean))],
+    [displayItem, product],
+  );
   const detailDescription =
     product?.description ||
     displayItem?.description ||

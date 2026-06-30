@@ -1,6 +1,6 @@
 import { useEffect } from "react";
 import { FurnitureDemoBody } from "../furniture/FurnitureDemoBody";
-import { HOME_FAQS } from "../furniture/FaqSection";
+import { HOME_FAQS } from "../../data/homeFaqs";
 import { EstimatesHero } from "./EstimatesHero";
 import { EstimatesNav } from "./EstimatesNav";
 import {
