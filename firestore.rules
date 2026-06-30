@@ -44,14 +44,26 @@ service cloud.firestore {
         : [];
     }
 
+    function roleMatchesPrimaryAlias(r, normalizedRole) {
+      return normalizedRole == r ||
+        (
+          r in ['superadmin', 'super_admin'] &&
+          normalizedRole in ['superadmin', 'super_admin']
+        ) ||
+        (
+          r in ['social_reporter', 'socialreporter'] &&
+          normalizedRole in ['social_reporter', 'socialreporter']
+        );
+    }
+
     function hasRole(r) {
-      return userRole() == r ||
+      return roleMatchesPrimaryAlias(r, userRole()) ||
         r in userRolesList() ||
         roleInListIgnoreCase(r, userRolesList());
     }
 
     function hasAnyRole(roleList) {
-      return userRole() in roleList ||
+      return roleListHasAnyIgnoreCase(roleList, [userRole()]) ||
         userRolesList().hasAny(roleList) ||
         roleListHasAnyIgnoreCase(roleList, userRolesList());
     }
@@ -59,10 +71,21 @@ service cloud.firestore {
     // Legacy `roles[]` values may be PascalCase (e.g. "FSE"); primary `role`
     // is always normalized to lowercase on the client.
     function roleInListIgnoreCase(r, roles) {
-      return (r == 'superadmin' && ('SuperAdmin' in roles || 'superadmin' in roles)) ||
+      return (
+          r in ['superadmin', 'super_admin'] &&
+          ('SuperAdmin' in roles || 'superadmin' in roles || 'super_admin' in roles)
+        ) ||
         (r == 'cto' && ('CTO' in roles || 'cto' in roles)) ||
         (r == 'operationsmanager' && ('OperationsManager' in roles || 'operationsmanager' in roles)) ||
         (r == 'admin' && ('Admin' in roles || 'admin' in roles)) ||
+        (r == 'support' && ('Support' in roles || 'support' in roles)) ||
+        (
+          r in ['social_reporter', 'socialreporter'] &&
+          ('SocialReporter' in roles || 'social_reporter' in roles || 'socialreporter' in roles)
+        ) ||
+        (r == 'homeowner' && ('homeOwner' in roles || 'HomeOwner' in roles || 'homeowner' in roles)) ||
+        (r == 'fabricator' && ('Fabricator' in roles || 'fabricator' in roles)) ||
+        (r == 'user' && ('User' in roles || 'user' in roles)) ||
         (r == 'mag' && ('MAG' in roles || 'mag' in roles || 'MagManager' in roles || 'magmanager' in roles)) ||
         (r == 'magmanager' && ('MagManager' in roles || 'magmanager' in roles || 'MAG' in roles)) ||
         (r == 'salesmanager' && ('SalesManager' in roles || 'salesmanager' in roles)) ||
@@ -77,7 +100,10 @@ service cloud.firestore {
 
     function roleListHasAnyIgnoreCase(roleList, roles) {
       return roleList.hasAny(roles) ||
-        (roleList.hasAny(['superadmin']) && ('SuperAdmin' in roles || 'superadmin' in roles)) ||
+        (
+          roleList.hasAny(['superadmin', 'super_admin']) &&
+          ('SuperAdmin' in roles || 'superadmin' in roles || 'super_admin' in roles)
+        ) ||
         (roleList.hasAny(['cto']) && ('CTO' in roles || 'cto' in roles)) ||
         (roleList.hasAny(['fse']) && ('FSE' in roles || 'fse' in roles)) ||
         (roleList.hasAny(['mag', 'magmanager']) && ('MAG' in roles || 'mag' in roles || 'MagManager' in roles || 'magmanager' in roles)) ||
@@ -89,7 +115,18 @@ service cloud.firestore {
         (roleList.hasAny(['financeaccounts']) && ('FinanceAccounts' in roles || 'financeaccounts' in roles)) ||
         (roleList.hasAny(['technologydevelopment']) && ('TechnologyDevelopment' in roles || 'technologydevelopment' in roles)) ||
         (roleList.hasAny(['operationsmanager']) && ('OperationsManager' in roles || 'operationsmanager' in roles)) ||
-        (roleList.hasAny(['admin']) && ('Admin' in roles || 'admin' in roles));
+        (roleList.hasAny(['admin']) && ('Admin' in roles || 'admin' in roles)) ||
+        (roleList.hasAny(['support']) && ('Support' in roles || 'support' in roles)) ||
+        (
+          roleList.hasAny(['social_reporter', 'socialreporter']) &&
+          ('SocialReporter' in roles || 'social_reporter' in roles || 'socialreporter' in roles)
+        ) ||
+        (
+          roleList.hasAny(['homeowner']) &&
+          ('homeOwner' in roles || 'HomeOwner' in roles || 'homeowner' in roles)
+        ) ||
+        (roleList.hasAny(['fabricator']) && ('Fabricator' in roles || 'fabricator' in roles)) ||
+        (roleList.hasAny(['user']) && ('User' in roles || 'user' in roles));
     }
 
     function isAdmin() {
@@ -106,7 +143,7 @@ service cloud.firestore {
     }
 
     function isSocialReporter() {
-      return hasRole('social_reporter');
+      return hasAnyRole(['social_reporter', 'socialreporter']);
     }
 
     function isEmailSuperAdmin() {
@@ -173,10 +210,18 @@ service cloud.firestore {
     }
 
     function dataIsOfficeEmployee(data) {
-      return data != null &&
-        'role' in data &&
-        data.role is string &&
-        data.role.lower() in officeStaffPrimaryRoles();
+      return data != null && (
+        (
+          'role' in data &&
+          data.role is string &&
+          data.role.lower() in officeStaffPrimaryRoles()
+        ) ||
+        (
+          'roles' in data &&
+          data.roles is list &&
+          roleListHasAnyIgnoreCase(officeStaffPrimaryRoles(), data.roles)
+        )
+      );
     }
 
     function canAccessOfficeDirectory() {
