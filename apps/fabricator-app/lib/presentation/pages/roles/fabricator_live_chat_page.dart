@@ -110,8 +110,9 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
     _hasInputNotifier.value = false;
     setState(() {});
 
-    final threadRef =
-        FirebaseFirestore.instance.collection('support_threads').doc(_threadId);
+    final threadRef = FirebaseFirestore.instance
+        .collection('support_threads')
+        .doc(_threadId);
     final msgRef = threadRef.collection('messages').doc();
     final batch = FirebaseFirestore.instance.batch();
     batch.set(msgRef, {
@@ -119,15 +120,11 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
       'text': text,
       'createdAt': FieldValue.serverTimestamp(),
     });
-    batch.set(
-      threadRef,
-      {
-        'lastMessage': text.length > 200 ? '${text.substring(0, 200)}…' : text,
-        'updatedAt': FieldValue.serverTimestamp(),
-        'requesterRole': 'fabricator',
-      },
-      SetOptions(merge: true),
-    );
+    batch.set(threadRef, {
+      'lastMessage': text.length > 200 ? '${text.substring(0, 200)}…' : text,
+      'updatedAt': FieldValue.serverTimestamp(),
+      'requesterRole': 'fabricator',
+    }, SetOptions(merge: true));
     try {
       await batch.commit();
     } catch (error) {
@@ -150,10 +147,12 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
     final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     final headerIcon = Icons.support_agent_rounded;
     final isDark = Theme.of(context).brightness == Brightness.dark;
-    final background =
-        isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3);
-    final mutedText =
-        isDark ? AppColors.darkMutedText : const Color(0xFF797C7B);
+    final background = isDark
+        ? AppColors.darkBackground
+        : const Color(0xFFF0F5F3);
+    final mutedText = isDark
+        ? AppColors.darkMutedText
+        : const Color(0xFF797C7B);
 
     return ResponsivePage(
       designWidth: _designWidth,
@@ -174,14 +173,19 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
         }
 
         return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: FirebaseFirestore.instance.collection('fabricators').doc(uid).snapshots(),
+          stream: FirebaseFirestore.instance
+              .collection('users')
+              .doc(uid)
+              .snapshots(),
           builder: (context, userSnap) {
-            if (userSnap.hasData && !isAllowedFabricatorUser(userSnap.data?.data())) {
+            if (userSnap.hasData &&
+                !isAllowedFabricatorUser(userSnap.data?.data())) {
               return _buildLiveChatAccessGate(
                 context: context,
                 data: data,
                 headerTitle: 'Support',
-                title: 'This support chat is available for Fabricator accounts only.',
+                title:
+                    'This support chat is available for Fabricator accounts only.',
                 messageColor: mutedText,
                 headerIcon: Icons.support_agent_rounded,
                 popRoute: _popRoute,
@@ -209,7 +213,11 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
                       return Padding(
                         padding: EdgeInsets.only(bottom: data.sy(16)),
                         child: isMe
-                            ? _rightBubble(data, text, _timeLabel(message['createdAt']))
+                            ? _rightBubble(
+                                data,
+                                text,
+                                _timeLabel(message['createdAt']),
+                              )
                             : _leftSupportBubble(
                                 data,
                                 message: text,
@@ -267,7 +275,9 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
         height: data.sy(40).clamp(38.0, 42.0),
         padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
         decoration: BoxDecoration(
-          color: isDark ? AppColors.darkSurfaceElevated : const Color(0xFFF8F8F8),
+          color: isDark
+              ? AppColors.darkSurfaceElevated
+              : const Color(0xFFF8F8F8),
           borderRadius: BorderRadius.circular(data.sr(24)),
           border: Border.all(
             color: isDark ? AppColors.darkBorder : const Color(0xFFE6E6E6),
@@ -347,7 +357,9 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
               Text(
                 'Support',
                 style: TextStyle(
-                  color: isDark ? AppColors.darkMutedText : const Color(0xFF646464),
+                  color: isDark
+                      ? AppColors.darkMutedText
+                      : const Color(0xFF646464),
                   fontSize: data.sp(14).clamp(13.0, 14.0),
                   fontWeight: FontWeight.w500,
                 ),
@@ -370,7 +382,9 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
                 child: Text(
                   message,
                   style: TextStyle(
-                    color: isDark ? AppColors.darkText : const Color(0xFF646464),
+                    color: isDark
+                        ? AppColors.darkText
+                        : const Color(0xFF646464),
                     fontSize: data.sp(12).clamp(11.0, 12.0),
                     fontWeight: FontWeight.w500,
                   ),

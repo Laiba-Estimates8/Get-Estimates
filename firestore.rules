@@ -206,6 +206,10 @@ service cloud.firestore {
       return hasRole('fabricator');
     }
 
+    function isOwnFabricatorDoc(docId) {
+      return isSignedIn() && request.auth.uid == docId;
+    }
+
     function isFabricatorTradeType(value) {
       return value is string &&
         value in ['iron_steel', 'aluminum_upvc', 'ceilings'];
@@ -451,8 +455,29 @@ service cloud.firestore {
 
     // Fabricators (KYC + vendor directory).
     match /fabricators/{fabricatorId} {
-      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
-      allow create, update, delete: if isSignedIn() && isAdminOrSupport();
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff() ||
+        isOwnFabricatorDoc(fabricatorId)
+      );
+      allow create, update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOwnFabricatorDoc(fabricatorId)
+      );
+      allow delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /fabricators_verification/{verificationId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff() ||
+        isOwnFabricatorDoc(verificationId)
+      );
+      allow create, update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOwnFabricatorDoc(verificationId)
+      );
+      allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
     // Support chat threads and messages.

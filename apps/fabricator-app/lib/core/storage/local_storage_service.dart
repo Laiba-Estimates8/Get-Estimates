@@ -1,7 +1,41 @@
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
-/// App-wide persisted flags for startup routing and session hints.
+class PendingPhoneAuthSession {
+  const PendingPhoneAuthSession({
+    required this.phoneNumber,
+    required this.flow,
+    required this.fullName,
+    required this.startedAtMs,
+    this.verificationId,
+  });
+
+  final String phoneNumber;
+  final String flow;
+  final String fullName;
+  final int startedAtMs;
+  final String? verificationId;
+
+  bool get hasVerificationId => verificationId?.isNotEmpty ?? false;
+
+  Map<String, Object?> toRouteArguments() {
+    return {
+      'phoneNumber': phoneNumber,
+      if (flow.isNotEmpty) 'flow': flow,
+      if (fullName.isNotEmpty) 'fullName': fullName,
+      if (hasVerificationId) 'verificationId': verificationId,
+      'restoredPhoneAuth': true,
+    };
+  }
+
+  bool isExpired({DateTime? now}) {
+    final current = now ?? DateTime.now();
+    final startedAt = DateTime.fromMillisecondsSinceEpoch(startedAtMs);
+    return current.difference(startedAt) >
+        LocalStorageService.pendingPhoneAuthTtl;
+  }
+}
+
 class LocalStorageService {
   LocalStorageService._();
   static final LocalStorageService instance = LocalStorageService._();
@@ -11,6 +45,15 @@ class LocalStorageService {
   static const String _kQuickSignInEnabled = 'quickSignInEnabled';
   static const String _kThemeMode = 'themeMode';
   static const String _kLegacyHasSetupBiometrics = 'has_setup_biometrics';
+  static const String _kPendingPhoneAuthPhone = 'pendingPhoneAuth.phone';
+  static const String _kPendingPhoneAuthFlow = 'pendingPhoneAuth.flow';
+  static const String _kPendingPhoneAuthFullName = 'pendingPhoneAuth.fullName';
+  static const String _kPendingPhoneAuthVerificationId =
+      'pendingPhoneAuth.verificationId';
+  static const String _kPendingPhoneAuthStartedAt =
+      'pendingPhoneAuth.startedAt';
+
+  static const Duration pendingPhoneAuthTtl = Duration(minutes: 10);
 
   SharedPreferences? _prefs;
   Future<void>? _initializing;
@@ -36,6 +79,61 @@ class LocalStorageService {
   Future<void> setIsLoggedIn(bool value) async {
     await ensureInitialized();
     await _prefs!.setBool(_kIsLoggedIn, value);
+  }
+
+  Future<void> savePendingPhoneAuth({
+    required String phoneNumber,
+    required String flow,
+    required String fullName,
+  }) async {
+    await ensureInitialized();
+    await _prefs!.setString(_kPendingPhoneAuthPhone, phoneNumber);
+    await _prefs!.setString(_kPendingPhoneAuthFlow, flow);
+    await _prefs!.setString(_kPendingPhoneAuthFullName, fullName);
+    await _prefs!.remove(_kPendingPhoneAuthVerificationId);
+    await _prefs!.setInt(
+      _kPendingPhoneAuthStartedAt,
+      DateTime.now().millisecondsSinceEpoch,
+    );
+  }
+
+  Future<void> updatePendingPhoneAuthVerificationId(
+    String verificationId,
+  ) async {
+    await ensureInitialized();
+    if (verificationId.isEmpty) return;
+    await _prefs!.setString(_kPendingPhoneAuthVerificationId, verificationId);
+  }
+
+  PendingPhoneAuthSession? getPendingPhoneAuth() {
+    final phoneNumber = _prefs?.getString(_kPendingPhoneAuthPhone) ?? '';
+    final startedAtMs = _prefs?.getInt(_kPendingPhoneAuthStartedAt) ?? 0;
+    if (phoneNumber.isEmpty || startedAtMs == 0) return null;
+
+    final session = PendingPhoneAuthSession(
+      phoneNumber: phoneNumber,
+      flow: _prefs?.getString(_kPendingPhoneAuthFlow) ?? '',
+      fullName: _prefs?.getString(_kPendingPhoneAuthFullName) ?? '',
+      verificationId: _prefs?.getString(_kPendingPhoneAuthVerificationId),
+      startedAtMs: startedAtMs,
+    );
+    return session.isExpired() ? null : session;
+  }
+
+  Future<void> clearExpiredPendingPhoneAuth() async {
+    await ensureInitialized();
+    final session = getPendingPhoneAuth();
+    if (session != null) return;
+    await clearPendingPhoneAuth();
+  }
+
+  Future<void> clearPendingPhoneAuth() async {
+    await ensureInitialized();
+    await _prefs!.remove(_kPendingPhoneAuthPhone);
+    await _prefs!.remove(_kPendingPhoneAuthFlow);
+    await _prefs!.remove(_kPendingPhoneAuthFullName);
+    await _prefs!.remove(_kPendingPhoneAuthVerificationId);
+    await _prefs!.remove(_kPendingPhoneAuthStartedAt);
   }
 
   Future<void> clearRetiredQuickSignInFlags() async {
