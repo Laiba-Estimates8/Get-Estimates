@@ -24,7 +24,7 @@ Future<void> openFabricatorBidVendorChat(
   }
   
   final userSnap = await FirebaseFirestore.instance
-      .collection('fabricators')
+      .collection('users')
       .doc(uid)
       .get();
   if (!isAllowedFabricatorUser(userSnap.data())) {

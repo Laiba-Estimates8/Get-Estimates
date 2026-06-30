@@ -1,10 +1,12 @@
-import 'package:app/core/fabricator/fabricator_project_feed.dart';
-import 'package:app/core/fabricator/fabricator_submitted_bids_store.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart';
+import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
+import 'package:app/features/bid_projects/domain/usecases/load_bid_project_context_usecase.dart';
+import 'package:app/features/bid_projects/domain/usecases/submit_bid_usecase.dart';
+import 'package:app/features/bid_projects/presentation/cubit/fabricator_submit_bid_cubit.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 class FabricatorSubmitBidPage extends StatefulWidget {
   const FabricatorSubmitBidPage({
@@ -38,7 +40,6 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
   bool _summaryLoaded = false;
   String _summaryTitle = '';
   String _summaryCustomer = '';
-  String _summaryWindows = '';
   String _summarySize = '';
   String _summaryQty = '';
   String _specFrame = '—';
@@ -52,116 +53,32 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
       _quoteController.text = '3';
     }
     _summaryTitle = widget.projectTitle;
-    _loadBidProjectContext();
   }
 
-  Future<void> _loadBidProjectContext() async {
-    if (widget.projectId.isEmpty) {
-      if (mounted) setState(() => _summaryLoaded = true);
-      return;
-    }
-    try {
-      final snap = await FirebaseFirestore.instance
-          .collection('bid_projects')
-          .doc(widget.projectId)
-          .get();
-      final d = snap.data() ?? {};
-      final scope = (d['scope'] ?? '').toString().trim();
-      var title = (d['projectTitle'] ?? '').toString().trim();
-      if (title.isEmpty) title = scope.isNotEmpty ? scope : widget.projectTitle;
-      final customer = (d['homeownerName'] ?? '').toString().trim();
-      final payload = Map<String, dynamic>.from(
-        (d['estimatePayload'] as Map?)?.cast<String, dynamic>() ?? const {},
-      );
-      final windows = _windowsLine(scope, payload);
-      final size = _sizeLine(payload);
-      final qty = _quantityLine(scope, payload);
-      final mat = (payload['material'] ?? payload['materialLabel'])
-          ?.toString()
-          .trim();
-      if (mounted) {
-        setState(() {
-          _summaryTitle = title;
-          _summaryCustomer = customer.isEmpty ? '—' : customer;
-          _summaryWindows = windows;
-          _summarySize = size;
-          _summaryQty = qty;
-          _specFrame =
-              (payload['frameColor'] ?? payload['frame'] ?? '—').toString();
-          _specHinged = (payload['openableType'] ?? payload['openable'] ?? '—')
-              .toString();
-          _specGlazing = (mat != null && mat.isNotEmpty) ? mat : '—';
-        });
+  void _applyContext(FabricatorBidProjectContext context, bool readOnly) {
+    final response = context.existingResponse;
+    if (response != null) {
+      if (response.quotationAmount > 0 &&
+          _quoteController.text.trim() != '${response.quotationAmount}') {
+        _quoteController.text = '${response.quotationAmount}';
       }
-      if (widget.readOnly) {
-        await _loadMyResponse();
+      if (_proposalController.text != response.proposalText) {
+        _proposalController.text = response.proposalText;
       }
-    } catch (_) {
-      if (mounted) {
-        setState(() {
-          _summaryTitle = widget.projectTitle;
-          _summaryCustomer = '—';
-          _summaryWindows = '—';
-          _summarySize = '—';
-          _summaryQty = '—';
-        });
-      }
-    } finally {
-      if (mounted) setState(() => _summaryLoaded = true);
     }
-  }
-
-  Future<void> _loadMyResponse() async {
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null || uid.isEmpty) return;
-    try {
-      final q = await FirebaseFirestore.instance
-          .collection('bid_projects')
-          .doc(widget.projectId)
-          .collection('responses')
-          .where('vendorId', isEqualTo: uid)
-          .get();
-      if (q.docs.isEmpty) return;
-      var best = q.docs.first;
-      for (final doc in q.docs.skip(1)) {
-        final a = doc.data()['createdAt'];
-        final b = best.data()['createdAt'];
-        if (a is Timestamp && b is Timestamp && a.toDate().isAfter(b.toDate())) {
-          best = doc;
-        }
-      }
-      final data = best.data();
-      final quote = (data['quotationAmount'] as num?)?.round() ?? 0;
-      final proposal = (data['proposalText'] ?? '').toString();
-      if (!mounted) return;
-      setState(() {
-        if (quote > 0) _quoteController.text = '$quote';
-        _proposalController.text = proposal;
-      });
-    } catch (_) {}
-  }
-
-  static String _windowsLine(String scope, Map<String, dynamic> payload) {
-    if (scope == 'windows') {
-      final n = payload['panelCount'] ?? payload['windowCount'];
-      if (n is num) return '${n.round()} windows';
+    if (!readOnly && response == null && _quoteController.text.trim().isEmpty) {
+      _quoteController.text = '3';
     }
-    return scope.isNotEmpty ? scope : '—';
-  }
-
-  static String _sizeLine(Map<String, dynamic> payload) {
-    final w = payload['width'] ?? payload['length'];
-    final h = payload['height'];
-    if (w != null && h != null) return '$w × $h';
-    return '—';
-  }
-
-  static String _quantityLine(String scope, Map<String, dynamic> payload) {
-    if (scope == 'windows') {
-      final n = payload['panelCount'] ?? payload['windowCount'];
-      if (n is num) return '${n.round()} windows';
-    }
-    return '—';
+    setState(() {
+      _summaryLoaded = true;
+      _summaryTitle = context.projectTitle;
+      _summaryCustomer = context.customerName;
+      _summarySize = context.sizeText;
+      _summaryQty = context.quantityText;
+      _specFrame = context.frameSpec;
+      _specHinged = context.openableSpec;
+      _specGlazing = context.materialSpec;
+    });
   }
 
   @override
@@ -184,68 +101,6 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
     return (_differenceValue / widget.customerBudget) * 100;
   }
 
-  Future<void> _submitBid() async {
-    if (widget.readOnly) return;
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
-    if (uid.isEmpty) throw 'Please sign in first.';
-    final quote = _quotedPrice;
-    final proposal = _proposalController.text.trim();
-    if (quote <= 0) throw 'Please enter a valid quoted price.';
-    if (proposal.isEmpty) throw 'Proposal description is required.';
-
-    String vendorName = '';
-    try {
-      final snap = await FirebaseFirestore.instance
-          .collection('fabricators')
-          .doc(uid)
-          .get();
-      final data = snap.data() ?? const <String, dynamic>{};
-      vendorName =
-          (data['fullName'] ?? data['name'] ?? data['displayName'] ?? '')
-              .toString();
-    } catch (_) {}
-
-    await FirebaseFirestore.instance
-        .collection('bid_projects')
-        .doc(widget.projectId)
-        .collection('responses')
-        .add({
-          'vendorId': uid,
-          'vendorName': vendorName,
-          'quotationAmount': quote,
-          'customerBudget': widget.customerBudget,
-          'differenceValue': _differenceValue,
-          'differencePercent': _differencePercent,
-          'proposalText': proposal,
-          'status': 'Submitted',
-          'createdAt': FieldValue.serverTimestamp(),
-          'updatedAt': FieldValue.serverTimestamp(),
-          'source': 'fabricator_app',
-        });
-
-    final budgetLabel = widget.customerBudget > 0
-        ? 'PKR ${_formatPkr(widget.customerBudget)}'
-        : 'PKR —';
-    FabricatorSubmittedBidsStore.instance.recordBidNowSubmission(
-      bidListingId: widget.projectId,
-      pendingProjectCard: FabricatorProjectCardData(
-        designId: widget.projectId,
-        title: _summaryTitle,
-        status: 'Pending',
-        location: _summaryCustomer,
-        customerName: _summaryCustomer == '—' ? null : _summaryCustomer,
-        windowsText: _summaryWindows,
-        sizeText: _summarySize,
-        tags: const <String>[],
-        budgetText: budgetLabel,
-        estimatesText: 'Awaiting customer response',
-        dateText: 'Just now',
-        postedAgoText: 'Just now',
-        customerBudgetPkr: widget.customerBudget,
-      ),
-    );
-  }
-
   String _formatPkr(int value) {
     final raw = value.abs().toString();
     final chars = raw.split('').reversed.toList();
@@ -265,51 +120,98 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
 
   @override
   Widget build(BuildContext context) {
-    return ResponsivePage(
-      designWidth: _designWidth,
-      designHeight: _designHeight,
-      backgroundColor: const Color(0xFFF0F5F3),
-      statusBarForegroundColor: Colors.black,
-      builder: (context, data) {
-        return Column(
-          children: [
-            _buildHeader(context, data),
-            Expanded(
-              child: SingleChildScrollView(
-                physics: const ClampingScrollPhysics(),
-                padding: EdgeInsets.fromLTRB(
-                  data.sx(14),
-                  data.sy(24),
-                  data.sx(14),
-                  data.sy(24),
-                ),
-                child: Column(
-                  children: [
-                    _buildEstimateSummaryCard(data),
-                    SizedBox(height: data.sy(24)),
-                    _buildQuotationCard(data),
-                    SizedBox(height: data.sy(24)),
-                    _buildCompleteSpecsCard(data),
-                    if (!widget.readOnly) ...[
-                      SizedBox(height: data.sy(24)),
-                      _buildSubmitButton(data),
-                      SizedBox(height: data.sy(14)),
-                      _buildNoteCard(data),
-                    ] else ...[
-                      SizedBox(height: data.sy(24)),
-                      _buildSubmittedReadOnlyFooter(data),
-                    ],
-                  ],
-                ),
-              ),
-            ),
-          ],
-        );
-      },
+    return BlocProvider(
+      create: (_) => FabricatorSubmitBidCubit(
+        LoadBidProjectContextUseCase(
+          FirestoreFabricatorBidProjectsRepository.instance,
+        ),
+        SubmitBidUseCase(FirestoreFabricatorBidProjectsRepository.instance),
+      )..load(projectId: widget.projectId, readOnly: widget.readOnly),
+      child: ResponsivePage(
+        designWidth: _designWidth,
+        designHeight: _designHeight,
+        backgroundColor: const Color(0xFFF0F5F3),
+        statusBarForegroundColor: Colors.black,
+        builder: (context, data) {
+          return BlocConsumer<
+            FabricatorSubmitBidCubit,
+            FabricatorSubmitBidState
+          >(
+            listener: (context, state) {
+              final loadedContext = state.context;
+              if (loadedContext != null) {
+                _applyContext(loadedContext, state.readOnly);
+              } else if (!_summaryLoaded) {
+                setState(() => _summaryLoaded = true);
+              }
+              final success = state.successMessage;
+              if (success != null && success.isNotEmpty) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(success)));
+              }
+              final error = state.error;
+              if (error != null && error.isNotEmpty) {
+                ScaffoldMessenger.of(
+                  context,
+                ).showSnackBar(SnackBar(content: Text(error)));
+              }
+            },
+            builder: (context, state) {
+              final readOnly = state.readOnly;
+              return Column(
+                children: [
+                  _buildHeader(context, data, readOnly: readOnly),
+                  Expanded(
+                    child: SingleChildScrollView(
+                      physics: const ClampingScrollPhysics(),
+                      padding: EdgeInsets.fromLTRB(
+                        data.sx(14),
+                        data.sy(24),
+                        data.sx(14),
+                        data.sy(24),
+                      ),
+                      child: Column(
+                        children: [
+                          _buildEstimateSummaryCard(data),
+                          SizedBox(height: data.sy(24)),
+                          _buildQuotationCard(data, readOnly: readOnly),
+                          SizedBox(height: data.sy(24)),
+                          _buildCompleteSpecsCard(data),
+                          if (!readOnly) ...[
+                            SizedBox(height: data.sy(24)),
+                            _buildSubmitButton(
+                              context,
+                              data,
+                              customerBudget:
+                                  state.context?.customerBudgetPkr ??
+                                  widget.customerBudget,
+                              submitting: state.submitting,
+                            ),
+                            SizedBox(height: data.sy(14)),
+                            _buildNoteCard(data),
+                          ] else ...[
+                            SizedBox(height: data.sy(24)),
+                            _buildSubmittedReadOnlyFooter(data),
+                          ],
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              );
+            },
+          );
+        },
+      ),
     );
   }
 
-  Widget _buildHeader(BuildContext context, ResponsivePageData data) {
+  Widget _buildHeader(
+    BuildContext context,
+    ResponsivePageData data, {
+    required bool readOnly,
+  }) {
     return Container(
       height: data.sy(81).clamp(79.0, 84.0),
       padding: EdgeInsets.fromLTRB(
@@ -344,7 +246,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  widget.readOnly ? 'Your proposal' : 'Submit Bid',
+                  readOnly ? 'Your proposal' : 'Submit Bid',
                   style: TextStyle(
                     color: const Color(0xFF4A5565),
                     fontSize: data.sp(18).clamp(17.0, 18.0),
@@ -353,7 +255,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
                   ),
                 ),
                 Text(
-                  widget.readOnly ? 'Submitted · read-only' : 'QT-comp-1-#007',
+                  readOnly ? 'Submitted · read-only' : 'QT-comp-1-#007',
                   style: TextStyle(
                     color: const Color(0xFF6A7282),
                     fontSize: data.sp(14).clamp(13.0, 14.0),
@@ -364,7 +266,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
               ],
             ),
           ),
-          if (!widget.readOnly)
+          if (!readOnly)
             Container(
               width: data.sr(38),
               height: data.sr(32),
@@ -385,9 +287,14 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
   }
 
   Widget _buildEstimateSummaryCard(ResponsivePageData data) {
-    final budgetLine = widget.customerBudget > 0
-        ? 'PKR ${_formatPkr(widget.customerBudget)}'
-        : '—';
+    final budgetPkr =
+        context
+            .read<FabricatorSubmitBidCubit>()
+            .state
+            .context
+            ?.customerBudgetPkr ??
+        widget.customerBudget;
+    final budgetLine = budgetPkr > 0 ? 'PKR ${_formatPkr(budgetPkr)}' : '—';
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(
@@ -516,7 +423,10 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
     );
   }
 
-  Widget _buildQuotationCard(ResponsivePageData data) {
+  Widget _buildQuotationCard(
+    ResponsivePageData data, {
+    required bool readOnly,
+  }) {
     return Container(
       width: double.infinity,
       padding: EdgeInsets.symmetric(
@@ -533,7 +443,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
         children: [
           Center(
             child: Text(
-              widget.readOnly ? 'Submitted quotation' : 'Your Quotation',
+              readOnly ? 'Submitted quotation' : 'Your Quotation',
               style: TextStyle(
                 color: const Color(0xFF4A5565),
                 fontSize: data.sp(18).clamp(17.0, 18.0),
@@ -543,9 +453,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
           ),
           SizedBox(height: data.sy(16)),
           Text(
-            widget.readOnly
-                ? 'Your quoted price (PKR)'
-                : 'Your Quoted Price (PKR) *',
+            readOnly ? 'Your quoted price (PKR)' : 'Your Quoted Price (PKR) *',
             style: TextStyle(
               color: const Color(0xFF0A0A0A),
               fontSize: data.sp(14).clamp(13.0, 14.0),
@@ -563,8 +471,8 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
             padding: EdgeInsets.symmetric(horizontal: data.sx(12)),
             child: TextField(
               controller: _quoteController,
-              readOnly: widget.readOnly,
-              showCursor: !widget.readOnly,
+              readOnly: readOnly,
+              showCursor: !readOnly,
               keyboardType: TextInputType.number,
               onChanged: (_) => setState(() {}),
               style: TextStyle(
@@ -616,8 +524,8 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
             ),
             child: TextField(
               controller: _proposalController,
-              readOnly: widget.readOnly,
-              showCursor: !widget.readOnly,
+              readOnly: readOnly,
+              showCursor: !readOnly,
               maxLines: null,
               expands: true,
               onChanged: (_) => setState(() {}),
@@ -628,7 +536,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
               ),
               decoration: InputDecoration(
                 border: InputBorder.none,
-                hintText: widget.readOnly
+                hintText: readOnly
                     ? null
                     : 'Describe your approach, materials to be used, quality assurance, '
                           'warranty details, and any other relevant information...',
@@ -640,7 +548,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
               ),
             ),
           ),
-          if (!widget.readOnly) ...[
+          if (!readOnly) ...[
             SizedBox(height: data.sy(8)),
             Text(
               '${_proposalController.text.characters.length} characters (Min 50 recommended)',
@@ -669,7 +577,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
           _comparisonRow(
             data,
             'Customer Budget:',
-            'PKR ${_formatPkr(widget.customerBudget)}',
+            'PKR ${_formatPkr(context.read<FabricatorSubmitBidCubit>().state.context?.customerBudgetPkr ?? widget.customerBudget)}',
           ),
           SizedBox(height: data.sy(4)),
           _comparisonRow(
@@ -834,7 +742,12 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
     );
   }
 
-  Widget _buildSubmitButton(ResponsivePageData data) {
+  Widget _buildSubmitButton(
+    BuildContext context,
+    ResponsivePageData data, {
+    required int customerBudget,
+    required bool submitting,
+  }) {
     return SizedBox(
       width: double.infinity,
       height: data.sy(48).clamp(46.0, 50.0),
@@ -847,32 +760,39 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
           color: Colors.transparent,
           child: InkWell(
             borderRadius: BorderRadius.circular(data.sr(12)),
-            onTap: () async {
-              try {
-                await _submitBid();
-                if (!mounted) return;
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(const SnackBar(content: Text('Bid submitted.')));
-                Navigator.of(context).pop();
-              } catch (e) {
-                if (!mounted) return;
-                ScaffoldMessenger.of(
-                  context,
-                ).showSnackBar(SnackBar(content: Text(e.toString())));
-              }
-            },
+            onTap: submitting
+                ? null
+                : () async {
+                    await context.read<FabricatorSubmitBidCubit>().submit(
+                      projectId: widget.projectId,
+                      customerBudget: customerBudget,
+                      quotationAmount: _quotedPrice,
+                      proposalText: _proposalController.text.trim(),
+                    );
+                  },
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  Icons.send_outlined,
-                  size: data.sr(16),
-                  color: Colors.white,
-                ),
-                SizedBox(width: data.sx(10)),
+                if (submitting) ...[
+                  SizedBox(
+                    width: data.sr(16),
+                    height: data.sr(16),
+                    child: const CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Colors.white,
+                    ),
+                  ),
+                  SizedBox(width: data.sx(10)),
+                ] else ...[
+                  Icon(
+                    Icons.send_outlined,
+                    size: data.sr(16),
+                    color: Colors.white,
+                  ),
+                  SizedBox(width: data.sx(10)),
+                ],
                 Text(
-                  'Submit Bid to Customer',
+                  submitting ? 'Submitting...' : 'Submit Bid to Customer',
                   style: TextStyle(
                     color: Colors.white,
                     fontSize: data.sp(14).clamp(13.0, 14.0),
