@@ -207,11 +207,6 @@ function isActiveForGallery(fields) {
   return !status || status === "active";
 }
 
-function isVisibleToWebsite(targetApps) {
-  if (!Array.isArray(targetApps) || targetApps.length === 0) return true;
-  return targetApps.includes("website") || targetApps.includes("homeowner");
-}
-
 function readDocUpdatedAtMs(doc) {
   const ts = doc?.fields?.updatedAt?.timestampValue;
   if (typeof ts === "string") {

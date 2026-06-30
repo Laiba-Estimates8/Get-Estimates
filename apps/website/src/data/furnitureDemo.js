@@ -51,7 +51,7 @@ export const DINING_PRODUCTS = [
   { cat: "Chair, living room", title: "Green chair vintage style", price: "$39.99" },
   { cat: "Chair, living room", title: "Rustic chair", price: "$39.99" },
   { cat: "Bedroom", title: "Modern Bed", price: "$39.99" },
-  { cat: "Plate, dinning", title: 'Double Line 10.5" Dinner Plate, Cobalt Blue', price: "$39.99" },
+  { cat: "Plate, dining", title: 'Double Line 10.5" Dinner Plate, Cobalt Blue', price: "$39.99" },
   { cat: "Cutting Board", title: "Joyce Chen Bamboo Cutting Board", price: "$39.99" },
   { cat: "Round Plate", title: '10 Strawberry Street Simply White 10.5" Round Dinner Plate, Set of 6', price: "$39.99" },
 ];
@@ -134,9 +134,9 @@ export const BATHROOM = [
 ];
 
 export const STAFF_PICK = [
-  { title: "Console Tables", image: "/cat-entryway.png" },
-  { title: "Throw Pillows & Blankets", image: "/cat-home-decor.png" },
-  { title: "Lamps, Chandeliers", image: "/cat-accent.png" },
+  { title: "Doors & Gate", image: "/home-doors-gate.jpg" },
+  { title: "Furnishing", image: "/home-furnishing.jpg" },
+  { title: "Marble & Tiles", image: "/home-marble-tiles.jpg" },
 ];
 
 export const INSPIRATION_FILTERS = [
@@ -160,7 +160,7 @@ export const INSPIRATION_GALLERY = [
     categoryLabel: "Living Room Furniture",
     description:
       "A calm lounge composition with rounded seating, pale wood, and low contrast styling.",
-    image: "/cat-living-room.png",
+    image: "/home-furnishing.jpg",
     height: "tall",
   },
   {
@@ -172,7 +172,7 @@ export const INSPIRATION_GALLERY = [
     categoryLabel: "Bedroom Furniture",
     description:
       "Balanced symmetry, upholstered textures, and concealed storage give the room a polished finish.",
-    image: "/cat-bedroom.png",
+    image: "/home-wardrobe-panels.jpg",
     height: "medium",
   },
   {
@@ -184,7 +184,7 @@ export const INSPIRATION_GALLERY = [
     categoryLabel: "Dining Room Furniture",
     description:
       "A warm dining setup with curved chairs, matte ceramics, and room to gather comfortably.",
-    image: "/cat-dining-room.png",
+    image: "/home-space-designer.jpg",
     height: "medium",
   },
   {
@@ -196,7 +196,7 @@ export const INSPIRATION_GALLERY = [
     categoryLabel: "Office Furniture",
     description:
       "A work zone that stays visually quiet through integrated shelving and a grounded palette.",
-    image: "/cat-office.png",
+    image: "/home-wardrobe-panels.jpg",
     height: "short",
   },
   {
@@ -208,7 +208,7 @@ export const INSPIRATION_GALLERY = [
     categoryLabel: "Outdoor Furniture",
     description:
       "Weather-ready pieces, layered planting, and soft ambient lighting create an effortless retreat.",
-    image: "/cat-outdoor.png",
+    image: "/home-railings-grills.jpg",
     height: "tall",
   },
   {
@@ -220,7 +220,7 @@ export const INSPIRATION_GALLERY = [
     categoryLabel: "Entryway Furniture",
     description:
       "A narrow but hardworking setup that keeps shoes, bags, and clutter from taking over the door.",
-    image: "/cat-entryway.png",
+    image: "/home-doors-gate.jpg",
     height: "short",
   },
   {
@@ -232,7 +232,7 @@ export const INSPIRATION_GALLERY = [
     categoryLabel: "Vintage Furniture",
     description:
       "A layered composition of heritage finishes, tactile upholstery, and statement accent forms.",
-    image: "/cat-vintage.png",
+    image: "/home-architecture.jpg",
     height: "medium",
   },
   {
@@ -244,7 +244,7 @@ export const INSPIRATION_GALLERY = [
     categoryLabel: "Home Decor",
     description:
       "Books, ceramics, art, and lighting are styled with enough rhythm to feel curated, not crowded.",
-    image: "/cat-home-decor.png",
+    image: "/home-furnishing.jpg",
     height: "short",
   },
   {
@@ -256,7 +256,7 @@ export const INSPIRATION_GALLERY = [
     categoryLabel: "Accessories",
     description:
       "Trays, books, and vessels are grouped with just enough contrast to add interest and calm.",
-    image: "/cat-accessories.png",
+    image: "/home-marble-tiles.jpg",
     height: "short",
   },
   {
@@ -268,7 +268,7 @@ export const INSPIRATION_GALLERY = [
     categoryLabel: "Kids Furniture",
     description:
       "Rounded silhouettes, open bins, and durable finishes make the room flexible for everyday use.",
-    image: "/cat-kids.png",
+    image: "/home-space-designer.jpg",
     height: "medium",
   },
   {
@@ -280,7 +280,7 @@ export const INSPIRATION_GALLERY = [
     categoryLabel: "Accent Furniture",
     description:
       "A single sculptural piece becomes the visual anchor through proportion, material, and placement.",
-    image: "/cat-accent.png",
+    image: "/home-ceilings.jpg",
     height: "medium",
   },
   {
@@ -292,7 +292,7 @@ export const INSPIRATION_GALLERY = [
     categoryLabel: "Miscellaneous",
     description:
       "For those in-between corners, modular storage and soft lighting create a usable, finished zone.",
-    image: "/cat-misc.png",
+    image: "/home-space-designer.jpg",
     height: "short",
   },
 ];
@@ -322,22 +322,22 @@ export const BLOG_POSTS = [
   {
     tag: "Style, trending",
     title: "Living Room Inspiration: 10 Stunning Sofa Styles to Transform Your Space",
-    image: "/cat-living-room.png",
+    image: "/home-furnishing.jpg",
     cta: "Learn more",
     featured: true,
   },
   {
     tag: "Home Decor",
     title: "How to Choose the Perfect Dining Table for Your Home",
-    image: "/cat-dining-room.png",
+    image: "/home-space-designer.jpg",
     featured: false,
   },
 ];
 
 export const FOOTER = {
   collections: "Modern Farmhouse Mid-century modern Rustic Traditional California Casual Coastal",
-  topSelling: "Living Room Dinning Room Bed Room Kid’s Furniture Home Decor",
+  topSelling: "Living Room Dining Room Bedroom Kids Furniture Home Decor",
   quickLinks: "Home About Us Shop Blog Contact",
-  support: "Help Center Terms of Services FAQ’S Refund Policy",
-  copyright: "© Copyright, Get Estimated 2026.",
+  support: "Help Center Terms of Services FAQs Refund Policy",
+  copyright: "Copyright, Get Estimates 2026.",
 };

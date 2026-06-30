@@ -25,9 +25,9 @@ export function useScrollRevealProgress(options = {}) {
     sync();
     mq.addEventListener("change", sync);
     return () => mq.removeEventListener("change", sync);
-  }, [easing]);
+  }, []);
 
-  const tick = useCallback(() => {
+  const tick = useCallback(function animate() {
     frameRef.current = 0;
 
     const next = targetProgressRef.current;
@@ -44,8 +44,8 @@ export function useScrollRevealProgress(options = {}) {
     progressRef.current = eased;
     setProgress(eased);
 
-    frameRef.current = requestAnimationFrame(tick);
-  }, []);
+    frameRef.current = requestAnimationFrame(animate);
+  }, [easing]);
 
   const compute = useCallback(() => {
     const el = ref.current;

@@ -8,6 +8,7 @@ import { PrivacyPolicy } from "./legal/PrivacyPolicy";
 import { TermsConditions } from "./legal/TermsConditions";
 import { QrPortalPage } from "./QrPortalPage";
 import { ChatWidget } from "./chat/ChatWidget";
+import { setSeo } from "../lib/seo";
 
 export function AppRouter() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
@@ -21,10 +22,55 @@ export function AppRouter() {
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
 
+  useEffect(() => {
+    const seoByPath = {
+      "/privacy-policy": {
+        title: "Privacy Policy | Get Estimates",
+        description: "Learn how Get Estimates collects, uses, protects, and manages information submitted through the website.",
+      },
+      "/terms-conditions": {
+        title: "Terms and Conditions | Get Estimates",
+        description: "Review the terms for using Get Estimates, requesting estimates, browsing inspiration, and contacting support.",
+      },
+      "/faqs": {
+        title: "FAQs | Home Estimates, Delivery & Design Help | Get Estimates",
+        description: "Find answers about estimates, furniture categories, live inspiration gallery, delivery, installation, and support.",
+      },
+      "/qr-portal": {
+        title: "QR Portal | Get Estimates Login and Signup",
+        description: "Access Get Estimates login and signup QR codes for quick mobile scanning.",
+        robots: "noindex,follow",
+      },
+    };
+
+    const seo = seoByPath[currentPath];
+    if (seo) {
+      setSeo({
+        ...seo,
+        path: currentPath,
+        image: "/home-furnishing.jpg",
+      });
+    }
+  }, [currentPath]);
+
   // Handle navigation
   const navigate = (path) => {
-    window.history.pushState({}, '', path);
+    window.history.pushState({}, "", path);
     setCurrentPath(window.location.pathname);
+
+    const hash = path.includes("#") ? path.split("#")[1] : "";
+    if (hash) {
+      requestAnimationFrame(() => {
+        const target = document.getElementById(hash);
+        if (target) {
+          target.scrollIntoView({ behavior: "smooth", block: "start" });
+          return;
+        }
+        window.scrollTo(0, 0);
+      });
+      return;
+    }
+
     window.scrollTo(0, 0);
   };
 
@@ -33,7 +79,7 @@ export function AppRouter() {
     const handleLinkClick = (e) => {
       const link = e.target.closest?.("a");
       const href = link?.getAttribute("href");
-      if (href && href.startsWith("/")) {
+      if (href && href.startsWith("/") && !link.target) {
         e.preventDefault();
         navigate(href);
       }

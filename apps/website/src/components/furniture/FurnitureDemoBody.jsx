@@ -6,6 +6,7 @@ import { StaffPickSection } from "./StaffPickSection";
 import { BlogSection } from "./BlogSection";
 import { FinalCtaSection } from "./FinalCtaSection";
 import { ContactSection } from "./ContactSection";
+import { FaqSection } from "./FaqSection";
 import { FOOTER, TESTIMONIALS } from "../../data/furnitureDemo";
 
 export function FurnitureDemoBody() {
@@ -63,6 +64,7 @@ export function FurnitureDemoBody() {
 
       <BlogSection />
 
+      <FaqSection />
 
       <footer className="est-furn-footer" id="footer">
         <div className="est-furn-footer__inner">

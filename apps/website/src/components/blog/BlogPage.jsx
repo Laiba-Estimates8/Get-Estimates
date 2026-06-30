@@ -1,11 +1,12 @@
 import { useEffect, useState } from "react";
 import { FOOTER } from "../../data/furnitureDemo";
+import { setSeo } from "../../lib/seo";
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
 const FEATURED_STORY = {
   id: "featured-calm-living-room",
   badge: "Editor's pick",
-  image: "/hero-living-room.png",
+  image: "/home-furnishing.jpg",
   tag: "Living room",
   title: "How to build a calm, elevated living room with just a few thoughtful pieces",
   excerpt:
@@ -22,7 +23,7 @@ const STORIES = [
   {
     id: "sofa-styling-checklist",
     topic: "Living room",
-    image: "/cat-living-room.png",
+    image: "/home-furnishing.jpg",
     tag: "Living room",
     title: "The sofa styling checklist that makes a room feel complete",
     excerpt:
@@ -38,7 +39,7 @@ const STORIES = [
   {
     id: "bedroom-feel-expensive",
     topic: "Bedroom",
-    image: "/cat-bedroom.png",
+    image: "/home-wardrobe-panels.jpg",
     tag: "Bedroom",
     title: "How to make a bedroom feel expensive without overfilling it",
     excerpt: "Pick a quiet palette, keep the furniture low and balanced, and let the textiles do the softening.",
@@ -52,7 +53,7 @@ const STORIES = [
   {
     id: "dining-lighting-rules",
     topic: "Dining room",
-    image: "/cat-dining-room.png",
+    image: "/home-space-designer.jpg",
     tag: "Dining room",
     title: "Dining room lighting rules that instantly make the space feel polished",
     excerpt: "A few practical spacing rules can make even a simple table setup look styled and welcoming.",
@@ -66,7 +67,7 @@ const STORIES = [
   {
     id: "small-home-office-focus",
     topic: "Office",
-    image: "/cat-office.png",
+    image: "/home-wardrobe-panels.jpg",
     tag: "Office",
     title: "Designing a small home office that stays focused and comfortable",
     excerpt: "Choose a desk, chair, and storage rhythm that keeps the room productive but still relaxed.",
@@ -80,7 +81,7 @@ const STORIES = [
   {
     id: "outdoor-furniture-real-life",
     topic: "Outdoor",
-    image: "/cat-outdoor.png",
+    image: "/home-railings-grills.jpg",
     tag: "Outdoor",
     title: "Outdoor furniture that can handle real life and still look refined",
     excerpt: "The best outdoor setups balance durability, maintenance, and a softer residential feel.",
@@ -94,7 +95,7 @@ const STORIES = [
   {
     id: "entryway-storage-light-focal",
     topic: "Entryway",
-    image: "/cat-entryway.png",
+    image: "/home-doors-gate.jpg",
     tag: "Entryway",
     title: "A calmer entryway starts with storage, light, and one strong focal point",
     excerpt: "A console, a mirror, and the right accents can make the whole home feel more organized.",
@@ -114,7 +115,14 @@ export function BlogPage() {
   const [commentForm, setCommentForm] = useState({ name: "", email: "", comment: "" });
 
   useEffect(() => {
-    document.title = "Blog | Get Estimates";
+    setSeo({
+      title: "Interior Design Blog | Furniture Styling Tips | Get Estimates",
+      description:
+        "Read practical furniture styling tips, room design ideas, lighting rules, storage advice, and home inspiration from Get Estimates.",
+      path: "/blog",
+      image: "/home-furnishing.jpg",
+      type: "blog",
+    });
     window.scrollTo(0, 0);
   }, []);
 
@@ -217,7 +225,7 @@ export function BlogPage() {
           <div className="blog-page__banner-inner">
             <div className="blog-page__banner-copy">
               <p className="blog-page__banner-kicker">{FEATURED_STORY.badge}</p>
-              <h2 className="blog-page__banner-title">{FEATURED_STORY.title}</h2>
+              <h1 className="blog-page__banner-title">{FEATURED_STORY.title}</h1>
               <p className="blog-page__banner-text">{FEATURED_STORY.excerpt}</p>
               <div className="blog-page__banner-actions">
                 <a href="#stories" className="blog-page__cta blog-page__cta--solid">

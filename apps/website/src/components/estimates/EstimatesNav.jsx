@@ -4,8 +4,9 @@ const GALLERY_SEARCH_EVENT = "get-estimates:gallery-search";
 const LINKS = [
   { href: "#hero",     label: "Home" },
   { href: "#ways",     label: "About" },
-  { href: "#popular",  label: "Inspiration Gallery" },
+  { href: "/inspiration-gallery", label: "Inspiration Gallery", isRoute: true },
   { href: "/blog",     label: "Blog", isRoute: true },
+  { href: "#faqs",     label: "FAQs" },
   { href: "#contact",  label: "Contact" },
 ];
 
@@ -25,7 +26,7 @@ function isLinkActive(link, currentPath) {
   }
 
   if (currentPath === "/inspiration-gallery" || currentPath === "/inspiration-gallery/details") {
-    return link.href === "#popular";
+    return link.href === "/inspiration-gallery";
   }
 
   if (link.isRoute) {

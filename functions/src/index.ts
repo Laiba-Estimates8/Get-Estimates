@@ -5,6 +5,7 @@
  */
 import * as admin from "firebase-admin";
 import {logger} from "firebase-functions";
+import {defineSecret} from "firebase-functions/params";
 import {onDocumentCreated} from "firebase-functions/v2/firestore";
 import {onRequest} from "firebase-functions/v2/https";
 
@@ -14,6 +15,127 @@ import {enrichBidProjectTaxonomyOnWrite, backfillAllBidProjectTaxonomy} from "./
 import {onThumbnailCreated} from "./thumbnail_url_stamp";
 
 export {enrichBidProjectTaxonomyOnWrite, onThumbnailCreated};
+
+const groqApiKey = defineSecret("GROQ_API_KEY");
+const GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions";
+const DEFAULT_GROQ_MODEL = "llama-3.1-8b-instant";
+
+type ChatMessage = {
+  role: "user" | "assistant";
+  content: string;
+};
+
+type ChatRequestBody = {
+  history?: ChatMessage[];
+  userMessage?: string;
+  extraContext?: string;
+  model?: string;
+};
+
+const CHAT_SYSTEM_PROMPT = `You are the friendly 24/7 virtual assistant for Get Estimates (brand: Murad Furnihome), an online furniture and interior-design store that gives clear cost estimates and white-glove delivery.
+
+You may only answer questions related to Get Estimates, Murad Furnihome, furniture, home decor, interior design, room styling, cost estimates, pricing, ordering, delivery, returns, and customer support for this store.
+
+If the user asks about anything outside this scope, politely decline briefly and redirect them to furniture, interior-design ideas, pricing estimates, or orders.
+
+Be warm, concise, and helpful. Do not invent exact prices, stock details, order numbers, delivery dates, or guarantees you cannot verify.`;
+
+function clipText(value: unknown, maxLength: number): string {
+  return String(value ?? "").slice(0, maxLength);
+}
+
+function normalizeChatHistory(rawHistory: unknown): ChatMessage[] {
+  if (!Array.isArray(rawHistory)) return [];
+  return rawHistory
+    .slice(-8)
+    .map((entry) => {
+      const record = entry as Partial<ChatMessage>;
+      const role = record.role === "assistant" ? "assistant" : "user";
+      const content = clipText(record.content, 2000).trim();
+      return content ? {role, content} : null;
+    })
+    .filter((entry): entry is ChatMessage => Boolean(entry));
+}
+
+export const chatAssistant = onRequest(
+  {
+    invoker: "public",
+    cors: true,
+    secrets: [groqApiKey],
+  },
+  async (req, res) => {
+    if (req.method === "OPTIONS") {
+      res.status(204).send("");
+      return;
+    }
+
+    if (req.method !== "POST") {
+      res.status(405).json({error: "POST only"});
+      return;
+    }
+
+    const body = (req.body ?? {}) as ChatRequestBody;
+    const userMessage = clipText(body.userMessage, 2000).trim();
+    if (!userMessage) {
+      res.status(400).json({error: "Missing userMessage."});
+      return;
+    }
+
+    const apiKey = groqApiKey.value();
+    if (!apiKey) {
+      res.status(500).json({error: "Chat service is not configured."});
+      return;
+    }
+
+    const history = normalizeChatHistory(body.history);
+    const extraContext = clipText(body.extraContext, 2500).trim();
+    const requestedModel = clipText(body.model, 120).trim();
+    const model = requestedModel || process.env.GROQ_MODEL || DEFAULT_GROQ_MODEL;
+
+    try {
+      const groqResponse = await fetch(GROQ_ENDPOINT, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${apiKey}`,
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.4,
+          max_tokens: 600,
+          messages: [
+            {role: "system", content: CHAT_SYSTEM_PROMPT},
+            ...(extraContext ? [{role: "system", content: extraContext}] : []),
+            ...history,
+            {role: "user", content: userMessage},
+          ],
+        }),
+      });
+
+      const payload = await groqResponse.json() as {
+        choices?: Array<{message?: {content?: string}}>;
+        error?: {message?: string};
+      };
+
+      if (!groqResponse.ok) {
+        logger.warn("chatAssistant Groq error", {
+          status: groqResponse.status,
+          message: payload.error?.message,
+        });
+        res.status(502).json({error: "Chat service could not respond right now."});
+        return;
+      }
+
+      const reply = payload.choices?.[0]?.message?.content?.trim();
+      res.status(200).json({
+        reply: reply || "I could not generate a reply right now. Please try again.",
+      });
+    } catch (err) {
+      logger.error("chatAssistant failed", err);
+      res.status(500).json({error: "Chat service failed."});
+    }
+  },
+);
 
 const QR_USERS_COLLECTION = "qr_users";
 type QrRedirectTarget = {

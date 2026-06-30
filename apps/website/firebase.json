@@ -9,6 +9,10 @@
     ],
     "rewrites": [
       {
+        "source": "api/chat",
+        "function": "chatAssistant"
+      },
+      {
         "source": "**",
         "destination": "/index.html"
       }

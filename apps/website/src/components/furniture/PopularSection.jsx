@@ -2,15 +2,15 @@ import { POPULAR_CATEGORIES } from "../../data/furnitureDemo";
 import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 
 const CATEGORY_IMAGE_MAP = {
-  "Doors & Gate": "/cat-entryway.png",
-  Windows: "/cat-bedroom.png",
-  "Railings & Grills": "/cat-outdoor.png",
-  "Wardrobe & Panels": "/cat-office.png",
-  "Space Designer": "/cat-misc.png",
-  Ceilings: "/cat-dining-room.png",
-  Architecture: "/cat-living-room.png",
-  Furnishing: "/cat-home-decor.png",
-  "Marble & Tiles": "/cat-accent.png",
+  "Doors & Gate": "/home-doors-gate.jpg",
+  Windows: "/home-windows.jpg",
+  "Railings & Grills": "/home-railings-grills.jpg",
+  "Wardrobe & Panels": "/home-wardrobe-panels.jpg",
+  "Space Designer": "/home-space-designer.jpg",
+  Ceilings: "/home-ceilings.jpg",
+  Architecture: "/home-architecture.jpg",
+  Furnishing: "/home-furnishing.jpg",
+  "Marble & Tiles": "/home-marble-tiles.jpg",
 };
 
 const CATEGORY_ROUTE_MAP = {
@@ -61,7 +61,7 @@ export function PopularSection() {
           </div>
           <div className="est-cats__grid">
             {POPULAR_CATEGORIES.map((c) => {
-              const image = CATEGORY_IMAGE_MAP[c.name] ?? "/cat-living-room.png";
+              const image = CATEGORY_IMAGE_MAP[c.name] ?? "/home-architecture.jpg";
 
               return (
                 <a
