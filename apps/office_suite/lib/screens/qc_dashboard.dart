@@ -1,5 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:office_suite/features/fabricator_verification/domain/entities/fabricator_verification_record.dart';
+import 'package:office_suite/features/fabricator_verification/fabricator_verification_feature.dart';
+import 'package:office_suite/features/fabricator_verification/presentation/cubit/fabricator_verification_list_cubit.dart';
+import 'package:office_suite/features/fabricator_verification/presentation/cubit/fabricator_verification_list_state.dart';
+import 'package:office_suite/modules/vendors/screens/vendors_screen.dart';
 import 'package:office_suite/widgets/role_dashboard_with_modules.dart';
 import 'package:office_suite/services/vendors_service.dart';
 import 'package:office_suite/services/vetting_requests_service.dart';
@@ -38,169 +44,221 @@ class _QCHomeView extends StatelessWidget {
     final fabricatorService = VendorsService();
     final vettingService = VettingRequestsService();
 
-    return StreamBuilder<QuerySnapshot>(
-      stream: fabricatorService.getVendorsStream(),
-      builder: (context, fabSnap) {
-        final fabs = fabSnap.hasData
-            ? fabSnap.data!.docs
-                .map((d) => FabricatorModel.fromFirestore(d))
-                .toList()
-            : <FabricatorModel>[];
+    return BlocProvider(
+      create: (_) => FabricatorVerificationFeature.createListCubit(),
+      child: BlocListener<FabricatorVerificationListCubit, FabricatorVerificationListState>(
+        listenWhen: (previous, current) =>
+            previous.errorMessage != current.errorMessage &&
+            current.errorMessage != null,
+        listener: (context, state) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              content: Text(state.errorMessage!),
+              backgroundColor: AppColors.error,
+            ),
+          );
+        },
+        child:
+            BlocBuilder<
+              FabricatorVerificationListCubit,
+              FabricatorVerificationListState
+            >(
+              builder: (context, state) {
+                final records = state.items;
+                final pending = records.where((item) => item.isPending).length;
+                final approved = records
+                    .where((item) => item.isApproved)
+                    .length;
+                final rejected = records
+                    .where((item) => item.isRejected)
+                    .length;
 
-        final pending = fabs
-            .where((f) => f.kycStatus == FabricatorKycStatus.pending)
-            .length;
-        final approved = fabs
-            .where((f) => f.kycStatus == FabricatorKycStatus.approved)
-            .length;
-        final rejected = fabs
-            .where((f) => f.kycStatus == FabricatorKycStatus.rejected)
-            .length;
-
-        return SingleChildScrollView(
-          padding: EdgeInsets.all(adaptivePagePadding(context)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ── KYC Stats ──────────────────────────────────────────────
-              FadeSlideIn(
-                child: Row(
-                  children: [
-                    _QCStat(
-                        label: 'Pending KYC',
-                        value: '$pending',
-                        color: AppColors.warning),
-                    const SizedBox(width: 10),
-                    _QCStat(
-                        label: 'Approved',
-                        value: '$approved',
-                        color: AppColors.success),
-                    const SizedBox(width: 10),
-                    _QCStat(
-                        label: 'Rejected',
-                        value: '$rejected',
-                        color: AppColors.error),
-                    const SizedBox(width: 10),
-                    _QCStat(
-                        label: 'Total',
-                        value: '${fabs.length}',
-                        color: AppColors.primary),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 20),
-
-              // ── Fabricator KYC section ─────────────────────────────────
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 60),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Fabricator KYC Management', style: AppText.h3),
-                    FilledButton.icon(
-                      onPressed: () =>
-                          _showCreateFabricator(context, fabricatorService),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('Add Fabricator'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
+                return SingleChildScrollView(
+                  padding: EdgeInsets.all(adaptivePagePadding(context)),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      // ── KYC Stats ──────────────────────────────────────────────
+                      FadeSlideIn(
+                        child: Row(
+                          children: [
+                            _QCStat(
+                              label: 'Pending KYC',
+                              value: '$pending',
+                              color: AppColors.warning,
+                            ),
+                            const SizedBox(width: 10),
+                            _QCStat(
+                              label: 'Approved',
+                              value: '$approved',
+                              color: AppColors.success,
+                            ),
+                            const SizedBox(width: 10),
+                            _QCStat(
+                              label: 'Rejected',
+                              value: '$rejected',
+                              color: AppColors.error,
+                            ),
+                            const SizedBox(width: 10),
+                            _QCStat(
+                              label: 'Total',
+                              value: '${records.length}',
+                              color: AppColors.primary,
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              if (fabs.isEmpty)
-                FadeSlideIn(
-                  delay: const Duration(milliseconds: 80),
-                  child: HoverCard(
-                    padding: const EdgeInsets.all(24),
-                    child: Center(
-                      child: Column(
-                        children: [
-                          const Icon(Icons.precision_manufacturing_outlined,
-                              size: 40, color: AppColors.textHint),
-                          const SizedBox(height: 8),
-                          Text('No fabricators yet.',
-                              style: AppText.body
-                                  .copyWith(color: AppColors.textSecondary)),
-                        ],
+                      const SizedBox(height: 20),
+
+                      // ── Fabricator KYC section ─────────────────────────────────
+                      FadeSlideIn(
+                        delay: const Duration(milliseconds: 60),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text(
+                              'Fabricator KYC Management',
+                              style: AppText.h3,
+                            ),
+                            FilledButton.icon(
+                              onPressed: () => _showCreateFabricator(
+                                context,
+                                fabricatorService,
+                              ),
+                              icon: const Icon(Icons.add, size: 18),
+                              label: const Text('Add Fabricator'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
                       ),
-                    ),
+                      const SizedBox(height: 10),
+                      if (state.isLoading)
+                        const Padding(
+                          padding: EdgeInsets.symmetric(vertical: 32),
+                          child: Center(child: CircularProgressIndicator()),
+                        )
+                      else if (records.isEmpty)
+                        FadeSlideIn(
+                          delay: const Duration(milliseconds: 80),
+                          child: HoverCard(
+                            padding: const EdgeInsets.all(24),
+                            child: Center(
+                              child: Column(
+                                children: [
+                                  const Icon(
+                                    Icons.precision_manufacturing_outlined,
+                                    size: 40,
+                                    color: AppColors.textHint,
+                                  ),
+                                  const SizedBox(height: 8),
+                                  Text(
+                                    'No fabricator verification records yet.',
+                                    style: AppText.body.copyWith(
+                                      color: AppColors.textSecondary,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        )
+                      else
+                        ...records.asMap().entries.map(
+                          (e) => FadeSlideIn(
+                            delay: Duration(milliseconds: 80 + e.key * 40),
+                            child: _FabricatorKYCCard(
+                              record: e.value,
+                              isBusy: state.actionUid == e.value.uid,
+                            ),
+                          ),
+                        ),
+
+                      const SizedBox(height: 24),
+
+                      // ── Vetting Requests section ────────────────────────────────
+                      FadeSlideIn(
+                        delay: const Duration(milliseconds: 200),
+                        child: Row(
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                          children: [
+                            Text('Vetting Requests', style: AppText.h3),
+                            FilledButton.icon(
+                              onPressed: () => _createVettingRequest(
+                                context,
+                                vettingService,
+                              ),
+                              icon: const Icon(Icons.add, size: 18),
+                              label: const Text('New Request'),
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.primary,
+                                foregroundColor: Colors.white,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 10,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(10),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(height: 10),
+                      StreamBuilder<QuerySnapshot>(
+                        stream: vettingService.getVettingRequestsStream(),
+                        builder: (context, vSnap) {
+                          final reqs = vSnap.hasData
+                              ? vSnap.data!.docs
+                                    .map(
+                                      (d) =>
+                                          VettingRequestModel.fromFirestore(d),
+                                    )
+                                    .toList()
+                              : <VettingRequestModel>[];
+
+                          if (reqs.isEmpty) {
+                            return HoverCard(
+                              padding: const EdgeInsets.all(24),
+                              child: Center(
+                                child: Text(
+                                  'No vetting requests yet.',
+                                  style: AppText.body.copyWith(
+                                    color: AppColors.textSecondary,
+                                  ),
+                                ),
+                              ),
+                            );
+                          }
+                          return Column(
+                            children: reqs
+                                .map(
+                                  (r) => _VettingRow(
+                                    req: r,
+                                    service: vettingService,
+                                  ),
+                                )
+                                .toList(),
+                          );
+                        },
+                      ),
+                    ],
                   ),
-                )
-              else
-                ...fabs.asMap().entries.map((e) => FadeSlideIn(
-                      delay: Duration(milliseconds: 80 + e.key * 40),
-                      child: _FabricatorKYCCard(
-                        fabricator: e.value,
-                        service: fabricatorService,
-                      ),
-                    )),
-
-              const SizedBox(height: 24),
-
-              // ── Vetting Requests section ────────────────────────────────
-              FadeSlideIn(
-                delay: const Duration(milliseconds: 200),
-                child: Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('Vetting Requests', style: AppText.h3),
-                    FilledButton.icon(
-                      onPressed: () =>
-                          _createVettingRequest(context, vettingService),
-                      icon: const Icon(Icons.add, size: 18),
-                      label: const Text('New Request'),
-                      style: FilledButton.styleFrom(
-                        backgroundColor: AppColors.primary,
-                        foregroundColor: Colors.white,
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 14, vertical: 10),
-                        shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(10)),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 10),
-              StreamBuilder<QuerySnapshot>(
-                stream: vettingService.getVettingRequestsStream(),
-                builder: (context, vSnap) {
-                  final reqs = vSnap.hasData
-                      ? vSnap.data!.docs
-                          .map((d) => VettingRequestModel.fromFirestore(d))
-                          .toList()
-                      : <VettingRequestModel>[];
-
-                  if (reqs.isEmpty) {
-                    return HoverCard(
-                      padding: const EdgeInsets.all(24),
-                      child: Center(
-                        child: Text('No vetting requests yet.',
-                            style: AppText.body
-                                .copyWith(color: AppColors.textSecondary)),
-                      ),
-                    );
-                  }
-                  return Column(
-                    children: reqs
-                        .map(
-                            (r) => _VettingRow(req: r, service: vettingService))
-                        .toList(),
-                  );
-                },
-              ),
-            ],
-          ),
-        );
-      },
+                );
+              },
+            ),
+      ),
     );
   }
 
@@ -231,12 +289,17 @@ class _QCHomeView extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.precision_manufacturing_outlined,
-                        color: Colors.white, size: 20),
+                    const Icon(
+                      Icons.precision_manufacturing_outlined,
+                      color: Colors.white,
+                      size: 20,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
-                      child: Text('Register Fabricator',
-                          style: AppText.h3.copyWith(color: Colors.white)),
+                      child: Text(
+                        'Register Fabricator',
+                        style: AppText.h3.copyWith(color: Colors.white),
+                      ),
                     ),
                     IconButton(
                       icon: const Icon(Icons.close, color: Colors.white70),
@@ -252,46 +315,52 @@ class _QCHomeView extends StatelessWidget {
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _QCField(
-                          ctrl: bizName,
-                          label: 'Business Name *',
-                          icon: Icons.business_outlined),
+                        ctrl: bizName,
+                        label: 'Business Name *',
+                        icon: Icons.business_outlined,
+                      ),
                       const SizedBox(height: 12),
                       _QCField(
-                          ctrl: owner,
-                          label: 'Owner Name',
-                          icon: Icons.person_outline),
+                        ctrl: owner,
+                        label: 'Owner Name',
+                        icon: Icons.person_outline,
+                      ),
                       const SizedBox(height: 12),
                       _QCField(
-                          ctrl: address,
-                          label: 'Business Address',
-                          icon: Icons.location_on_outlined,
-                          lines: 2),
+                        ctrl: address,
+                        label: 'Business Address',
+                        icon: Icons.location_on_outlined,
+                        lines: 2,
+                      ),
                       const SizedBox(height: 12),
                       Row(
                         children: [
                           Expanded(
                             child: _QCField(
-                                ctrl: phone,
-                                label: 'Phone',
-                                icon: Icons.phone_outlined,
-                                keyboard: TextInputType.phone),
+                              ctrl: phone,
+                              label: 'Phone',
+                              icon: Icons.phone_outlined,
+                              keyboard: TextInputType.phone,
+                            ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
                             child: _QCField(
-                                ctrl: email,
-                                label: 'Email',
-                                icon: Icons.email_outlined,
-                                keyboard: TextInputType.emailAddress),
+                              ctrl: email,
+                              label: 'Email',
+                              icon: Icons.email_outlined,
+                              keyboard: TextInputType.emailAddress,
+                            ),
                           ),
                         ],
                       ),
                       const SizedBox(height: 12),
                       _QCField(
-                          ctrl: share,
-                          label: 'Agreed Share %',
-                          icon: Icons.percent,
-                          keyboard: TextInputType.number),
+                        ctrl: share,
+                        label: 'Agreed Share %',
+                        icon: Icons.percent,
+                        keyboard: TextInputType.number,
+                      ),
                       const SizedBox(height: 20),
                       FilledButton(
                         onPressed: () async {
@@ -312,19 +381,21 @@ class _QCHomeView extends StatelessWidget {
                               businessAddress: address.text.trim().isEmpty
                                   ? null
                                   : address.text.trim(),
-                              agreedSharePercent:
-                                  double.tryParse(share.text.trim()),
+                              agreedSharePercent: double.tryParse(
+                                share.text.trim(),
+                              ),
                               createdAt: DateTime.now(),
                               updatedAt: DateTime.now(),
                             ),
                           );
                           if (context.mounted) {
                             Navigator.pop(ctx);
-                            ScaffoldMessenger.of(context)
-                                .showSnackBar(const SnackBar(
-                              content: Text('Fabricator profile created'),
-                              backgroundColor: AppColors.success,
-                            ));
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              const SnackBar(
+                                content: Text('Fabricator profile created'),
+                                backgroundColor: AppColors.success,
+                              ),
+                            );
                           }
                         },
                         style: FilledButton.styleFrom(
@@ -332,7 +403,8 @@ class _QCHomeView extends StatelessWidget {
                           foregroundColor: Colors.white,
                           minimumSize: const Size.fromHeight(46),
                           shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(10)),
+                            borderRadius: BorderRadius.circular(10),
+                          ),
                         ),
                         child: const Text('Create Profile'),
                       ),
@@ -348,7 +420,9 @@ class _QCHomeView extends StatelessWidget {
   }
 
   void _createVettingRequest(
-      BuildContext context, VettingRequestsService service) {
+    BuildContext context,
+    VettingRequestsService service,
+  ) {
     final ctrl = TextEditingController();
     showDialog<void>(
       context: context,
@@ -364,17 +438,21 @@ class _QCHomeView extends StatelessWidget {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () async {
-              await service.createVettingRequest(VettingRequestModel(
-                id: '',
-                leadId: ctrl.text.trim(),
-                status: 'Pending',
-                createdAt: DateTime.now(),
-                createdBy: 'qc',
-              ));
+              await service.createVettingRequest(
+                VettingRequestModel(
+                  id: '',
+                  leadId: ctrl.text.trim(),
+                  status: 'Pending',
+                  createdAt: DateTime.now(),
+                  createdBy: 'qc',
+                ),
+              );
               if (context.mounted) Navigator.pop(ctx);
             },
             child: const Text('Create'),
@@ -388,22 +466,19 @@ class _QCHomeView extends StatelessWidget {
 // ─── Fabricator KYC Card ──────────────────────────────────────────────────────
 
 class _FabricatorKYCCard extends StatelessWidget {
-  const _FabricatorKYCCard({
-    required this.fabricator,
-    required this.service,
-  });
-  final FabricatorModel fabricator;
-  final VendorsService service;
+  const _FabricatorKYCCard({required this.record, required this.isBusy});
+  final FabricatorVerificationRecord record;
+  final bool isBusy;
 
   Color _kycColor(String s) {
-    if (s == FabricatorKycStatus.approved) return AppColors.success;
-    if (s == FabricatorKycStatus.rejected) return AppColors.error;
+    if (s == 'approved') return AppColors.success;
+    if (s == 'rejected') return AppColors.error;
     return AppColors.warning;
   }
 
   @override
   Widget build(BuildContext context) {
-    final color = _kycColor(fabricator.kycStatus);
+    final color = _kycColor(record.verificationStatus);
 
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
@@ -418,35 +493,47 @@ class _FabricatorKYCCard extends StatelessWidget {
                 color: color.withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(11),
               ),
-              child: Icon(Icons.precision_manufacturing_outlined,
-                  color: color, size: 20),
+              child: Icon(
+                Icons.precision_manufacturing_outlined,
+                color: color,
+                size: 20,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(fabricator.businessName,
-                      style:
-                          AppText.body.copyWith(fontWeight: FontWeight.w700)),
-                  if (fabricator.ownerName != null)
-                    Text(fabricator.ownerName!, style: AppText.bodySmall),
+                  Text(
+                    record.businessName,
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w700),
+                  ),
+                  if (record.ownerName.isNotEmpty)
+                    Text(record.ownerName, style: AppText.bodySmall),
                   Row(
                     children: [
-                      if (fabricator.phone != null)
-                        Text(fabricator.phone!,
-                            style: AppText.bodySmall
-                                .copyWith(color: AppColors.textHint)),
-                      if (fabricator.phone != null && fabricator.email != null)
-                        Text(' • ',
-                            style: AppText.bodySmall
-                                .copyWith(color: AppColors.textHint)),
-                      if (fabricator.email != null)
+                      if (record.phone.isNotEmpty)
+                        Text(
+                          record.phone,
+                          style: AppText.bodySmall.copyWith(
+                            color: AppColors.textHint,
+                          ),
+                        ),
+                      if (record.phone.isNotEmpty &&
+                          record.fabricatedWorkCategoryCode.isNotEmpty)
+                        Text(
+                          ' • ',
+                          style: AppText.bodySmall.copyWith(
+                            color: AppColors.textHint,
+                          ),
+                        ),
+                      if (record.fabricatedWorkCategoryCode.isNotEmpty)
                         Expanded(
                           child: Text(
-                            fabricator.email!,
-                            style: AppText.bodySmall
-                                .copyWith(color: AppColors.textHint),
+                            record.fabricatedWorkCategoryCode,
+                            style: AppText.bodySmall.copyWith(
+                              color: AppColors.textHint,
+                            ),
                             overflow: TextOverflow.ellipsis,
                           ),
                         ),
@@ -454,28 +541,53 @@ class _FabricatorKYCCard extends StatelessWidget {
                   ),
                   const SizedBox(height: 4),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 2,
+                    ),
                     decoration: BoxDecoration(
                       color: color.withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Text(fabricator.kycStatus,
-                        style: TextStyle(
-                            color: color,
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700)),
+                    child: Text(
+                      record.displayVerificationStatus,
+                      style: TextStyle(
+                        color: color,
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
                   ),
                 ],
               ),
             ),
-            if (fabricator.kycStatus == FabricatorKycStatus.pending) ...[
+            _QCActionBtn(
+              icon: Icons.visibility_outlined,
+              color: AppColors.primary,
+              tooltip: 'View in vendors screen',
+              onTap: () {
+                Navigator.of(context).push(
+                  MaterialPageRoute<void>(
+                    builder: (_) => const VendorsScreen(),
+                  ),
+                );
+              },
+            ),
+            if (record.isPending) ...[
+              const SizedBox(width: 6),
               _QCActionBtn(
-                icon: Icons.check_circle_outline,
+                icon: isBusy
+                    ? Icons.hourglass_top_rounded
+                    : Icons.check_circle_outline,
                 color: AppColors.success,
                 tooltip: 'Approve KYC',
                 onTap: () async {
-                  await service.verifyVendor(fabricator.id);
+                  await context.read<FabricatorVerificationListCubit>().approve(
+                    record.uid,
+                    FabricatorVerificationFeature.currentReviewerContext(
+                      role: 'qc',
+                    ),
+                  );
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
@@ -488,11 +600,18 @@ class _FabricatorKYCCard extends StatelessWidget {
               ),
               const SizedBox(width: 6),
               _QCActionBtn(
-                icon: Icons.cancel_outlined,
+                icon: isBusy
+                    ? Icons.hourglass_top_rounded
+                    : Icons.cancel_outlined,
                 color: AppColors.error,
                 tooltip: 'Reject KYC',
                 onTap: () async {
-                  await service.rejectVendor(fabricator.id);
+                  await context.read<FabricatorVerificationListCubit>().reject(
+                    record.uid,
+                    FabricatorVerificationFeature.currentReviewerContext(
+                      role: 'qc',
+                    ),
+                  );
                   if (context.mounted) {
                     ScaffoldMessenger.of(context).showSnackBar(
                       const SnackBar(
@@ -572,19 +691,25 @@ class _VettingRow extends StatelessWidget {
                 color: _color(req.status).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(9),
               ),
-              child: Icon(Icons.fact_check_outlined,
-                  color: _color(req.status), size: 18),
+              child: Icon(
+                Icons.fact_check_outlined,
+                color: _color(req.status),
+                size: 18,
+              ),
             ),
             const SizedBox(width: 12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(req.leadId ?? 'Request ${req.id}',
-                      style:
-                          AppText.body.copyWith(fontWeight: FontWeight.w600)),
-                  Text(req.assignedToEmail ?? 'Unassigned',
-                      style: AppText.bodySmall),
+                  Text(
+                    req.leadId ?? 'Request ${req.id}',
+                    style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+                  ),
+                  Text(
+                    req.assignedToEmail ?? 'Unassigned',
+                    style: AppText.bodySmall,
+                  ),
                 ],
               ),
             ),
@@ -596,17 +721,22 @@ class _VettingRow extends StatelessWidget {
                     onTap: () => _assignDialog(context),
                   )
                 : Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 3,
+                    ),
                     decoration: BoxDecoration(
                       color: _color(req.status).withValues(alpha: 0.1),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Text(req.status,
-                        style: TextStyle(
-                            color: _color(req.status),
-                            fontWeight: FontWeight.w700,
-                            fontSize: 11)),
+                    child: Text(
+                      req.status,
+                      style: TextStyle(
+                        color: _color(req.status),
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11,
+                      ),
+                    ),
                   ),
           ],
         ),
@@ -630,12 +760,17 @@ class _VettingRow extends StatelessWidget {
         ),
         actions: [
           TextButton(
-              onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+            onPressed: () => Navigator.pop(ctx),
+            child: const Text('Cancel'),
+          ),
           FilledButton(
             style: FilledButton.styleFrom(backgroundColor: AppColors.primary),
             onPressed: () async {
               await service.assignVettingRequest(
-                  req.id, ctrl.text.trim(), ctrl.text.trim());
+                req.id,
+                ctrl.text.trim(),
+                ctrl.text.trim(),
+              );
               if (context.mounted) Navigator.pop(ctx);
             },
             child: const Text('Assign'),
@@ -649,8 +784,11 @@ class _VettingRow extends StatelessWidget {
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 class _QCStat extends StatelessWidget {
-  const _QCStat(
-      {required this.label, required this.value, required this.color});
+  const _QCStat({
+    required this.label,
+    required this.value,
+    required this.color,
+  });
   final String label, value;
   final Color color;
 
@@ -661,9 +799,14 @@ class _QCStat extends StatelessWidget {
         padding: const EdgeInsets.symmetric(vertical: 14),
         child: Column(
           children: [
-            Text(value,
-                style: TextStyle(
-                    fontSize: 28, fontWeight: FontWeight.w800, color: color)),
+            Text(
+              value,
+              style: TextStyle(
+                fontSize: 28,
+                fontWeight: FontWeight.w800,
+                color: color,
+              ),
+            ),
             const SizedBox(height: 2),
             Text(label, style: AppText.bodySmall, textAlign: TextAlign.center),
           ],
@@ -692,9 +835,13 @@ class _QCField extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text(label,
-            style: AppText.bodySmall.copyWith(
-                color: AppColors.textSecondary, fontWeight: FontWeight.w600)),
+        Text(
+          label,
+          style: AppText.bodySmall.copyWith(
+            color: AppColors.textSecondary,
+            fontWeight: FontWeight.w600,
+          ),
+        ),
         const SizedBox(height: 5),
         TextField(
           controller: ctrl,
@@ -704,8 +851,10 @@ class _QCField extends StatelessWidget {
             prefixIcon: Icon(icon, size: 18, color: AppColors.textSecondary),
             filled: true,
             fillColor: AppColors.background,
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 14,
+              vertical: 12,
+            ),
             border: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
               borderSide: const BorderSide(color: AppColors.border),
@@ -716,8 +865,10 @@ class _QCField extends StatelessWidget {
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(10),
-              borderSide:
-                  const BorderSide(color: AppColors.primary, width: 1.5),
+              borderSide: const BorderSide(
+                color: AppColors.primary,
+                width: 1.5,
+              ),
             ),
           ),
         ),
