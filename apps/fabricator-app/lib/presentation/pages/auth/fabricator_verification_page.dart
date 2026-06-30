@@ -18,6 +18,11 @@ class _FabricatorVerificationPageState
     extends State<FabricatorVerificationPage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+  static const List<String> _workCategoryOptions = <String>[
+    'FWC-1',
+    'FWC-2',
+    'FWC-3',
+  ];
 
   final TextEditingController _companyNameController = TextEditingController();
   final TextEditingController _companyPersonController =
@@ -28,6 +33,7 @@ class _FabricatorVerificationPageState
       TextEditingController();
   final TextEditingController _businessLocationController =
       TextEditingController();
+  String? _selectedWorkCategory;
 
   static const int _maxLicenseBytes = 5 * 1024 * 1024;
   final ImagePicker _imagePicker = ImagePicker();
@@ -58,6 +64,7 @@ class _FabricatorVerificationPageState
       _companyNameController.text.trim().isNotEmpty &&
       _companyPersonController.text.trim().isNotEmpty &&
       _ntnController.text.trim().isNotEmpty &&
+      (_selectedWorkCategory?.trim().isNotEmpty ?? false) &&
       _contactNameController.text.trim().isNotEmpty &&
       _contactMobileController.text.trim().isNotEmpty &&
       _businessLocationController.text.trim().isNotEmpty &&
@@ -120,6 +127,7 @@ class _FabricatorVerificationPageState
           companyName: _companyNameController.text.trim(),
           companyPersonName: _companyPersonController.text.trim(),
           ntnNumber: _ntnController.text.trim(),
+          fabricatedWorkCategoryCode: _selectedWorkCategory!.trim(),
           contactPersonName: _contactNameController.text.trim(),
           contactPersonMobileNumber: _contactMobileController.text.trim(),
           businessLocation: _businessLocationController.text.trim(),
@@ -131,6 +139,7 @@ class _FabricatorVerificationPageState
         companyName: _companyNameController.text,
         companyPersonName: _companyPersonController.text,
         ntnNumber: _ntnController.text,
+        fabricatedWorkCategoryCode: _selectedWorkCategory!,
         contactPersonName: _contactNameController.text,
         contactPersonMobile: _contactMobileController.text,
         businessLocation: _businessLocationController.text,
@@ -298,6 +307,23 @@ class _FabricatorVerificationPageState
                             borderColor: borderColor,
                           ),
                           SizedBox(height: data.sy(14)),
+                          _VerificationDropdownField(
+                            data: data,
+                            label: 'Fabricated Work Category *',
+                            hintText: 'Select fabricated work category',
+                            value: _selectedWorkCategory,
+                            options: _workCategoryOptions,
+                            fillColor: fieldFill,
+                            borderColor: borderColor,
+                            onChanged: _isSubmitting
+                                ? null
+                                : (value) {
+                                    setState(() {
+                                      _selectedWorkCategory = value;
+                                    });
+                                  },
+                          ),
+                          SizedBox(height: data.sy(14)),
                           _VerificationField(
                             data: data,
                             label: 'Contact Person Name *',
@@ -459,6 +485,98 @@ class _FabricatorVerificationPageState
           ],
         );
       },
+    );
+  }
+}
+
+class _VerificationDropdownField extends StatelessWidget {
+  const _VerificationDropdownField({
+    required this.data,
+    required this.label,
+    required this.hintText,
+    required this.value,
+    required this.options,
+    required this.fillColor,
+    required this.borderColor,
+    required this.onChanged,
+  });
+
+  final ResponsivePageData data;
+  final String label;
+  final String hintText;
+  final String? value;
+  final List<String> options;
+  final Color fillColor;
+  final Color borderColor;
+  final ValueChanged<String?>? onChanged;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          label,
+          style: TextStyle(
+            color: AppColors.textFor(context),
+            fontWeight: FontWeight.w600,
+            fontSize: data.sp(11).clamp(10.0, 11.5),
+          ),
+        ),
+        SizedBox(height: data.sy(6)),
+        DropdownButtonFormField<String>(
+          initialValue: value,
+          onChanged: onChanged,
+          isExpanded: true,
+          icon: const Icon(Icons.keyboard_arrow_down_rounded),
+          dropdownColor: fillColor,
+          decoration: InputDecoration(
+            isDense: true,
+            filled: true,
+            fillColor: fillColor,
+            hintText: hintText,
+            hintStyle: TextStyle(
+              color: AppColors.mutedFor(context),
+              fontWeight: FontWeight.w400,
+              fontSize: data.sp(12).clamp(11.0, 12.5),
+            ),
+            contentPadding: EdgeInsets.symmetric(
+              horizontal: data.sx(14),
+              vertical: data.sy(13),
+            ),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(data.sr(12)),
+              borderSide: BorderSide(color: borderColor),
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(data.sr(12)),
+              borderSide: BorderSide(color: borderColor),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(data.sr(12)),
+              borderSide: const BorderSide(
+                color: Color(0xFF4C8F70),
+                width: 1.2,
+              ),
+            ),
+          ),
+          items: options
+              .map(
+                (option) => DropdownMenuItem<String>(
+                  value: option,
+                  child: Text(
+                    option,
+                    style: TextStyle(
+                      color: AppColors.textFor(context),
+                      fontWeight: FontWeight.w500,
+                      fontSize: data.sp(12).clamp(11.0, 12.5),
+                    ),
+                  ),
+                ),
+              )
+              .toList(growable: false),
+        ),
+      ],
     );
   }
 }
