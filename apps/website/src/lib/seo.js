@@ -197,7 +197,7 @@ export function getGalleryItemListStructuredData(items) {
     "@context": "https://schema.org",
     "@type": "ItemList",
     name: "Get Estimates Inspiration Gallery",
-    itemListElement: items.slice(0, 24).map((item, index) => ({
+    itemListElement: items.map((item, index) => ({
       "@type": "ListItem",
       position: index + 1,
       url: absoluteUrl(`/inspiration-gallery/details?id=${encodeURIComponent(item.documentId ?? item.id)}`),

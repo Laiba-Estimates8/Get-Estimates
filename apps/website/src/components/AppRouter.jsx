@@ -8,7 +8,7 @@ import { PrivacyPolicy } from "./legal/PrivacyPolicy";
 import { TermsConditions } from "./legal/TermsConditions";
 import { QrPortalPage } from "./QrPortalPage";
 import { ChatWidget } from "./chat/ChatWidget";
-import { HOME_FAQS } from "./furniture/FaqSection";
+import { HOME_FAQS } from "../data/homeFaqs";
 import { getBreadcrumbStructuredData, getFaqStructuredData, setSeo } from "../lib/seo";
 
 export function AppRouter() {
