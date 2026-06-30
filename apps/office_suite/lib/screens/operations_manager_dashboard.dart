@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:office_suite/features/fabricator_verification/domain/entities/fabricator_verification_record.dart';
+import 'package:office_suite/features/fabricator_verification/fabricator_verification_feature.dart';
 import 'package:office_suite/widgets/role_dashboard_with_modules.dart';
 import 'package:office_suite/widgets/animated_card.dart';
 import 'package:office_suite/theme/app_theme.dart';
@@ -47,84 +49,101 @@ class _OpsHomeView extends StatelessWidget {
         children: [
           // ── Header ──────────────────────────────────────────────────
           FadeSlideIn(
-            child: LayoutBuilder(builder: (context, constraints) {
-              final compact = constraints.maxWidth < 700;
-              final info = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text('Pipeline Overview',
-                      style: AppText.h2.copyWith(fontWeight: FontWeight.w700)),
-                  const SizedBox(height: 2),
-                  Text('Live data across all collections',
-                      style: AppText.bodySmall),
-                ],
-              );
-              final action = _HoverButton(
-                label: 'New Employee',
-                icon: Icons.person_add_outlined,
-                onTap: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(builder: (_) => const CreateUserScreen()),
-                ),
-              );
-              if (compact) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final compact = constraints.maxWidth < 700;
+                final info = Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    info,
-                    const SizedBox(height: 10),
+                    Text(
+                      'Pipeline Overview',
+                      style: AppText.h2.copyWith(fontWeight: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Live data across all collections',
+                      style: AppText.bodySmall,
+                    ),
+                  ],
+                );
+                final action = _HoverButton(
+                  label: 'New Employee',
+                  icon: Icons.person_add_outlined,
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const CreateUserScreen()),
+                  ),
+                );
+                if (compact) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [info, const SizedBox(height: 10), action],
+                  );
+                }
+                return Row(
+                  children: [
+                    Expanded(child: info),
                     action,
                   ],
                 );
-              }
-              return Row(children: [Expanded(child: info), action]);
-            }),
+              },
+            ),
           ),
           const SizedBox(height: 20),
 
           // ── Stat cards row 1 ────────────────────────────────────────
           FadeSlideIn(
             delay: const Duration(milliseconds: 60),
-            child: _StatRow(children: [
-              _LiveStatCard(
+            child: _StatRow(
+              children: [
+                _LiveStatCard(
                   title: 'Leads',
                   icon: Icons.person_search_outlined,
                   color: AppColors.primary,
-                  stream: LeadsService().getLeadsStream()),
-              _LiveStatCard(
+                  stream: LeadsService().getLeadsStream(),
+                ),
+                _LiveStatCard(
                   title: 'Tasks',
                   icon: Icons.task_alt_outlined,
                   color: const Color(0xFF0F766E),
-                  stream: TasksService().getTasksStream()),
-              _LiveStatCard(
+                  stream: TasksService().getTasksStream(),
+                ),
+                _LiveStatCard(
                   title: 'Fabricators',
                   icon: Icons.precision_manufacturing_outlined,
                   color: const Color(0xFF1D4ED8),
-                  stream: VendorsService().getVendorsStream()),
-            ]),
+                  stream: VendorsService().getVendorsStream(),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
 
           // ── Stat cards row 2 ────────────────────────────────────────
           FadeSlideIn(
             delay: const Duration(milliseconds: 100),
-            child: _StatRow(children: [
-              _LiveStatCard(
+            child: _StatRow(
+              children: [
+                _LiveStatCard(
                   title: 'Vetting Reqs',
                   icon: Icons.fact_check_outlined,
                   color: AppColors.warning,
-                  stream: VettingRequestsService().getVettingRequestsStream()),
-              _LiveStatCard(
+                  stream: VettingRequestsService().getVettingRequestsStream(),
+                ),
+                _LiveStatCard(
                   title: 'Tickets',
                   icon: Icons.support_agent,
                   color: const Color(0xFFBE185D),
-                  stream: TicketsService().getTicketsStream()),
-              _LiveStatCard(
+                  stream: TicketsService().getTicketsStream(),
+                ),
+                _LiveStatCard(
                   title: 'Employees',
                   icon: Icons.people_outline,
                   color: const Color(0xFF6D28D9),
-                  stream: UserManagementService().getOfficeStaffStream()),
-            ]),
+                  stream: UserManagementService().getOfficeStaffStream(),
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 24),
 
@@ -209,34 +228,10 @@ class _OpsHomeView extends StatelessWidget {
           // QC — fabricator KYC breakdown
           FadeSlideIn(
             delay: const Duration(milliseconds: 200),
-            child: _LiveDeptCard(
+            child: _LiveVerificationDeptCard(
               dept: 'QC — Fabricator KYC',
               icon: Icons.precision_manufacturing_outlined,
               color: const Color(0xFF7C3AED),
-              stream: VendorsService().getVendorsStream(),
-              toDocs: _docsFromQuerySnapshot,
-              buildDetail: (docs) {
-                final total = docs.length;
-                final approved = docs
-                    .where((d) => (d.data() as Map)['kycStatus'] == 'Approved')
-                    .length;
-                final pending = docs
-                    .where((d) => (d.data() as Map)['kycStatus'] == 'Pending')
-                    .length;
-                return '$total fabricators  •  $approved approved  •  $pending pending KYC';
-              },
-              buildStatus: (docs) {
-                final pending = docs
-                    .where((d) => (d.data() as Map)['kycStatus'] == 'Pending')
-                    .length;
-                return pending > 0 ? '$pending awaiting KYC' : 'All approved';
-              },
-              buildStatusColor: (docs) {
-                final pending = docs
-                    .where((d) => (d.data() as Map)['kycStatus'] == 'Pending')
-                    .length;
-                return pending > 0 ? Colors.orange : AppColors.success;
-              },
             ),
           ),
 
@@ -287,13 +282,11 @@ class _OpsHomeView extends StatelessWidget {
               stream: TicketsService().getTicketsStream(),
               toDocs: _docsFromQuerySnapshot,
               buildDetail: (docs) {
-                String sk(dynamic d) => TicketModel.normalizeStatusKey(
-                    (d.data() as Map)['status']);
+                String sk(dynamic d) =>
+                    TicketModel.normalizeStatusKey((d.data() as Map)['status']);
                 final total = docs.length;
-                final open =
-                    docs.where((d) => sk(d) == 'open').length;
-                final inProg =
-                    docs.where((d) => sk(d) == 'pending').length;
+                final open = docs.where((d) => sk(d) == 'open').length;
+                final inProg = docs.where((d) => sk(d) == 'pending').length;
                 final resolved = docs.where((d) {
                   final key = sk(d);
                   return key == 'resolved' || key == 'closed';
@@ -302,20 +295,18 @@ class _OpsHomeView extends StatelessWidget {
                     '$resolved resolved/closed';
               },
               buildStatus: (docs) {
-                String sk(dynamic d) => TicketModel.normalizeStatusKey(
-                    (d.data() as Map)['status']);
+                String sk(dynamic d) =>
+                    TicketModel.normalizeStatusKey((d.data() as Map)['status']);
                 final attn = docs
-                    .where((d) =>
-                        sk(d) == 'open' || sk(d) == 'pending')
+                    .where((d) => sk(d) == 'open' || sk(d) == 'pending')
                     .length;
                 return attn > 0 ? '$attn needing attention' : 'All resolved';
               },
               buildStatusColor: (docs) {
-                String sk(dynamic d) => TicketModel.normalizeStatusKey(
-                    (d.data() as Map)['status']);
+                String sk(dynamic d) =>
+                    TicketModel.normalizeStatusKey((d.data() as Map)['status']);
                 final attn = docs
-                    .where((d) =>
-                        sk(d) == 'open' || sk(d) == 'pending')
+                    .where((d) => sk(d) == 'open' || sk(d) == 'pending')
                     .length;
                 return attn > 0 ? Colors.purple : AppColors.success;
               },
@@ -353,6 +344,72 @@ class _OpsHomeView extends StatelessWidget {
           const SizedBox(height: 24),
         ],
       ),
+    );
+  }
+}
+
+class _LiveVerificationDeptCard extends StatelessWidget {
+  const _LiveVerificationDeptCard({
+    required this.dept,
+    required this.icon,
+    required this.color,
+  });
+
+  final String dept;
+  final IconData icon;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return StreamBuilder<List<FabricatorVerificationRecord>>(
+      stream: FabricatorVerificationFeature.watchRecords(),
+      builder: (context, snapshot) {
+        final records = snapshot.data ?? const <FabricatorVerificationRecord>[];
+        final total = records.length;
+        final approved = records.where((item) => item.isApproved).length;
+        final pending = records.where((item) => item.isPending).length;
+        final detail =
+            '$total fabricators  •  $approved approved  •  $pending pending KYC';
+        final statusLabel = pending > 0
+            ? '$pending awaiting KYC'
+            : 'All approved';
+        final statusColor = pending > 0 ? Colors.orange : AppColors.success;
+
+        return Card(
+          margin: const EdgeInsets.only(bottom: 8),
+          child: ListTile(
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 4,
+            ),
+            leading: CircleAvatar(
+              radius: 18,
+              backgroundColor: color.withValues(alpha: 0.12),
+              child: Icon(icon, color: color, size: 18),
+            ),
+            title: Text(
+              dept,
+              style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+            ),
+            subtitle: Text(detail, style: AppText.label),
+            trailing: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: statusColor.withValues(alpha: 0.12),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Text(
+                statusLabel,
+                style: TextStyle(
+                  color: statusColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 }
@@ -407,8 +464,7 @@ List<QueryDocumentSnapshot<Map<String, dynamic>>> _docsFromQuerySnapshot(
 
 List<QueryDocumentSnapshot<Map<String, dynamic>>> _docsFromAttendanceList(
   dynamic data,
-) =>
-    data as List<QueryDocumentSnapshot<Map<String, dynamic>>>;
+) => data as List<QueryDocumentSnapshot<Map<String, dynamic>>>;
 
 // ── Live department status card ───────────────────────────────────────────────
 
@@ -428,21 +484,22 @@ class _LiveDeptCard extends StatelessWidget {
   final Color color;
   final Stream<dynamic> stream;
   final List<QueryDocumentSnapshot<Map<String, dynamic>>> Function(dynamic)
-      toDocs;
+  toDocs;
   final String Function(List<QueryDocumentSnapshot<Map<String, dynamic>>>)
-      buildDetail;
+  buildDetail;
   final String Function(List<QueryDocumentSnapshot<Map<String, dynamic>>>)
-      buildStatus;
+  buildStatus;
   final Color Function(List<QueryDocumentSnapshot<Map<String, dynamic>>>)
-      buildStatusColor;
+  buildStatusColor;
 
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<dynamic>(
       stream: stream,
       builder: (context, snap) {
-        final docs =
-            snap.hasData ? toDocs(snap.data) : <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+        final docs = snap.hasData
+            ? toDocs(snap.data)
+            : <QueryDocumentSnapshot<Map<String, dynamic>>>[];
         final detail = buildDetail(docs);
         final statusLabel = buildStatus(docs);
         final statusColor = buildStatusColor(docs);
@@ -450,15 +507,19 @@ class _LiveDeptCard extends StatelessWidget {
         return Card(
           margin: const EdgeInsets.only(bottom: 8),
           child: ListTile(
-            contentPadding:
-                const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+            contentPadding: const EdgeInsets.symmetric(
+              horizontal: 16,
+              vertical: 4,
+            ),
             leading: CircleAvatar(
               radius: 18,
               backgroundColor: color.withValues(alpha: 0.12),
               child: Icon(icon, color: color, size: 18),
             ),
-            title: Text(dept,
-                style: AppText.body.copyWith(fontWeight: FontWeight.w600)),
+            title: Text(
+              dept,
+              style: AppText.body.copyWith(fontWeight: FontWeight.w600),
+            ),
             subtitle: Text(detail, style: AppText.label),
             trailing: Container(
               padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -466,11 +527,14 @@ class _LiveDeptCard extends StatelessWidget {
                 color: statusColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Text(statusLabel,
-                  style: TextStyle(
-                      color: statusColor,
-                      fontSize: 11,
-                      fontWeight: FontWeight.bold)),
+              child: Text(
+                statusLabel,
+                style: TextStyle(
+                  color: statusColor,
+                  fontSize: 11,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
             ),
           ),
         );
@@ -515,9 +579,10 @@ class _HoverButtonState extends State<_HoverButton> {
             boxShadow: _hovered
                 ? [
                     BoxShadow(
-                        color: AppColors.primary.withValues(alpha: 0.3),
-                        blurRadius: 12,
-                        offset: const Offset(0, 4))
+                      color: AppColors.primary.withValues(alpha: 0.3),
+                      blurRadius: 12,
+                      offset: const Offset(0, 4),
+                    ),
                   ]
                 : [],
           ),
@@ -526,11 +591,14 @@ class _HoverButtonState extends State<_HoverButton> {
             children: [
               Icon(widget.icon, color: Colors.white, size: 15),
               const SizedBox(width: 7),
-              Text(widget.label,
-                  style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600)),
+              Text(
+                widget.label,
+                style: const TextStyle(
+                  color: Colors.white,
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
             ],
           ),
         ),

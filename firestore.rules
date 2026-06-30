@@ -329,7 +329,7 @@ service cloud.firestore {
         request.auth.uid == uid ||
         isProjectAdminUid() ||
         isOfficeSuperAdmin() ||
-        hasAnyRole(['operationsmanager', 'admin', 'hr'])
+        hasAnyRole(['operationsmanager', 'admin', 'hr', 'qc'])
       );
       allow delete: if isAdminIncludingProjectUid() ||
         isOfficeSuperAdmin() ||
@@ -519,6 +519,7 @@ service cloud.firestore {
       );
       allow create, update: if isSignedIn() && (
         isAdminOrSupport() ||
+        hasAnyRole(['operationsmanager', 'admin', 'qc']) ||
         isOwnFabricatorDoc(fabricatorId)
       );
       allow delete: if isSignedIn() && isAdminOrSupport();
@@ -532,6 +533,7 @@ service cloud.firestore {
       );
       allow create, update: if isSignedIn() && (
         isAdminOrSupport() ||
+        hasAnyRole(['operationsmanager', 'admin', 'qc']) ||
         isOwnFabricatorDoc(verificationId)
       );
       allow delete: if isSignedIn() && isAdminOrSupport();
