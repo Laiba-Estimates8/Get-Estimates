@@ -1,10 +1,10 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/data/services/fabricator_verification_service.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
-import 'package:path/path.dart' as p;
 
 class FabricatorVerificationPage extends StatefulWidget {
   const FabricatorVerificationPage({super.key});
@@ -33,7 +33,14 @@ class _FabricatorVerificationPageState
   final ImagePicker _imagePicker = ImagePicker();
   String _companyLicenseLabel = 'JPG, PNG (Max 5MB)';
   bool _isPickingLicense = false;
+  bool _isSubmitting = false;
   XFile? _selectedCompanyLicense;
+
+  @override
+  void initState() {
+    super.initState();
+    _contactMobileController.text = SignUpFlow.instance.phoneNumber ?? '';
+  }
 
   @override
   void dispose() {
@@ -47,6 +54,7 @@ class _FabricatorVerificationPageState
   }
 
   bool get _canSubmit =>
+      !_isSubmitting &&
       _companyNameController.text.trim().isNotEmpty &&
       _companyPersonController.text.trim().isNotEmpty &&
       _ntnController.text.trim().isNotEmpty &&
@@ -64,19 +72,17 @@ class _FabricatorVerificationPageState
         imageQuality: 100,
       );
       if (!mounted || picked == null) return;
-      final extension = p.extension(picked.path).replaceFirst('.', '').toLowerCase();
-      final isAllowed = extension == 'jpg' ||
-          extension == 'jpeg' ||
-          extension == 'png';
+      final extension = picked.path.split('.').last.toLowerCase();
+      final isAllowed =
+          extension == 'jpg' || extension == 'jpeg' || extension == 'png';
       if (!isAllowed) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Please select a JPG or PNG image.'),
-          ),
+          const SnackBar(content: Text('Please select a JPG or PNG image.')),
         );
         return;
       }
       final bytes = await picked.length();
+      if (!mounted) return;
       if (bytes > _maxLicenseBytes) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -104,25 +110,53 @@ class _FabricatorVerificationPageState
   }
 
   Future<void> _submitVerification() async {
-    SignUpFlow.instance.submitFabricatorVerification(
-      companyName: _companyNameController.text,
-      companyPersonName: _companyPersonController.text,
-      ntnNumber: _ntnController.text,
-      contactPersonName: _contactNameController.text,
-      contactPersonMobile: _contactMobileController.text,
-      businessLocation: _businessLocationController.text,
-      companyLicenseLabel: _companyLicenseLabel,
-    );
-    if (!mounted) return;
-    await showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (context) => const _AdminApprovalDialog(),
-    );
-    if (!mounted) return;
-    Navigator.of(
-      context,
-    ).pushNamedAndRemoveUntil(AppRouter.loginSignupSixSignIn, (_) => false);
+    final selectedLicense = _selectedCompanyLicense;
+    if (!_canSubmit || selectedLicense == null) return;
+
+    setState(() => _isSubmitting = true);
+    try {
+      await FabricatorVerificationService.instance.submitVerification(
+        FabricatorVerificationSubmission(
+          companyName: _companyNameController.text.trim(),
+          companyPersonName: _companyPersonController.text.trim(),
+          ntnNumber: _ntnController.text.trim(),
+          contactPersonName: _contactNameController.text.trim(),
+          contactPersonMobileNumber: _contactMobileController.text.trim(),
+          businessLocation: _businessLocationController.text.trim(),
+          licenseFilePath: selectedLicense.path,
+          licenseFileName: selectedLicense.name,
+        ),
+      );
+      SignUpFlow.instance.submitFabricatorVerification(
+        companyName: _companyNameController.text,
+        companyPersonName: _companyPersonController.text,
+        ntnNumber: _ntnController.text,
+        contactPersonName: _contactNameController.text,
+        contactPersonMobile: _contactMobileController.text,
+        businessLocation: _businessLocationController.text,
+        companyLicenseLabel: _companyLicenseLabel,
+      );
+      if (!mounted) return;
+      await showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (context) => const _AdminApprovalDialog(),
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        AppRouter.fabricatorApprovalPending,
+        (_) => false,
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('Verification could not be submitted: $e')),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isSubmitting = false);
+      }
+    }
   }
 
   @override
@@ -302,7 +336,7 @@ class _FabricatorVerificationPageState
                           ),
                           SizedBox(height: data.sy(6)),
                           InkWell(
-                            onTap: _pickCompanyLicense,
+                            onTap: _isSubmitting ? null : _pickCompanyLicense,
                             borderRadius: BorderRadius.circular(data.sr(14)),
                             child: Container(
                               width: double.infinity,
@@ -312,7 +346,9 @@ class _FabricatorVerificationPageState
                               ),
                               decoration: BoxDecoration(
                                 color: const Color(0xFFF6FBF8),
-                                borderRadius: BorderRadius.circular(data.sr(14)),
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(14),
+                                ),
                                 border: Border.all(color: borderColor),
                               ),
                               child: Column(
@@ -384,14 +420,23 @@ class _FabricatorVerificationPageState
                             borderRadius: BorderRadius.circular(data.sr(10)),
                             onTap: _canSubmit ? _submitVerification : null,
                             child: Center(
-                              child: Text(
-                                'Submit',
-                                style: TextStyle(
-                                  color: Colors.white,
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: data.sp(14).clamp(13.0, 14.0),
-                                ),
-                              ),
+                              child: _isSubmitting
+                                  ? const SizedBox(
+                                      width: 22,
+                                      height: 22,
+                                      child: CircularProgressIndicator(
+                                        color: Colors.white,
+                                        strokeWidth: 2.5,
+                                      ),
+                                    )
+                                  : Text(
+                                      'Submit',
+                                      style: TextStyle(
+                                        color: Colors.white,
+                                        fontWeight: FontWeight.w600,
+                                        fontSize: data.sp(14).clamp(13.0, 14.0),
+                                      ),
+                                    ),
                             ),
                           ),
                         ),
@@ -530,7 +575,7 @@ class _AdminApprovalDialog extends StatelessWidget {
             ),
             const SizedBox(height: 10),
             const Text(
-              'Your request has been received and is currently waiting for admin confirmation. Please check back later or wait for a notification once it\'s approved.',
+              'Your request has been submitted successfully and is now waiting for admin approval.',
               textAlign: TextAlign.center,
               style: TextStyle(
                 color: Color(0xFF6A7282),

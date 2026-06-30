@@ -85,7 +85,12 @@ service firebase.storage {
       allow write: if isSignedIn() && request.auth.uid == uid;
     }
 
-    // Fabricator license/KYC documents uploaded by admin panel.
+    // Fabricator license/KYC documents uploaded by the fabricator app or admin.
+    match /fabricators/licenses/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow write: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+    }
+
     match /fabricators/{allPaths=**} {
       allow read: if isSignedIn() && isAdminOrSupport();
       allow write: if isSignedIn() && isAdminOrSupport();

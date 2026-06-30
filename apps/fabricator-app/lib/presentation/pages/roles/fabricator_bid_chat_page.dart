@@ -105,15 +105,15 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
           .doc(_vendorId)
           .collection('messages')
           .add({
-        'senderId': uid,
-        'text': text,
-        'createdAt': FieldValue.serverTimestamp(),
-      });
+            'senderId': uid,
+            'text': text,
+            'createdAt': FieldValue.serverTimestamp(),
+          });
     } catch (e) {
       if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('Could not send: $e')),
-        );
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(SnackBar(content: Text('Could not send: $e')));
       }
     }
   }
@@ -147,7 +147,10 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
         }
 
         return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: FirebaseFirestore.instance.collection('fabricators').doc(uid).snapshots(),
+          stream: FirebaseFirestore.instance
+              .collection('users')
+              .doc(uid)
+              .snapshots(),
           builder: (context, userSnap) {
             if (userSnap.hasData &&
                 !isAllowedFabricatorUser(userSnap.data?.data())) {
@@ -155,13 +158,12 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
                 context: context,
                 data: data,
                 title: 'This conversation is not available.',
-                message:
-                    'This chat is available for Fabricator accounts only.',
+                message: 'This chat is available for Fabricator accounts only.',
                 mutedText: mutedText,
               );
             }
 
-        if (_bidProjectId.isEmpty || _vendorId.isEmpty) {
+            if (_bidProjectId.isEmpty || _vendorId.isEmpty) {
               return _buildBidChatAccessGate(
                 context: context,
                 data: data,
@@ -191,16 +193,17 @@ class _FabricatorBidChatPageState extends State<FabricatorBidChatPage> {
                       final rawText = (m['text'] ?? '').toString();
                       final b64 = (m['imageBase64'] ?? '').toString();
                       final isImage =
-                          (m['messageType'] ?? '').toString() == _msgTypeImage &&
-                              b64.isNotEmpty;
+                          (m['messageType'] ?? '').toString() ==
+                              _msgTypeImage &&
+                          b64.isNotEmpty;
                       Uint8List? imageBytes;
                       if (isImage) {
                         try {
                           imageBytes = base64Decode(b64);
                         } catch (_) {}
                       }
-                      final hideCaption = isImage &&
-                          rawText.trim() == _photoPlaceholder;
+                      final hideCaption =
+                          isImage && rawText.trim() == _photoPlaceholder;
                       final textForBubble = hideCaption ? '' : rawText;
                       final isMe = senderId == uid;
                       return Padding(
@@ -492,12 +495,7 @@ Widget _buildBidChatAccessGate({
 }) {
   return Column(
     children: [
-      _buildBidChatHeader(
-        context,
-        data,
-        title,
-        fallbackRoute: fallbackRoute,
-      ),
+      _buildBidChatHeader(context, data, title, fallbackRoute: fallbackRoute),
       Expanded(
         child: Center(
           child: Padding(

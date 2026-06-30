@@ -75,14 +75,17 @@ class FabricatorMessagesPage extends StatelessWidget {
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       builder: (context, data) {
         return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream:
-              FirebaseFirestore.instance.collection('fabricators').doc(uid).snapshots(),
+          stream: FirebaseFirestore.instance
+              .collection('users')
+              .doc(uid)
+              .snapshots(),
           builder: (context, userSnap) {
             final userData = userSnap.data?.data();
             if (userSnap.hasData && !isAllowedFabricatorUser(userData)) {
               return _FabricatorAccessDenied(
                 data: data,
-                message: 'This screen is available for Fabricator accounts only.',
+                message:
+                    'This screen is available for Fabricator accounts only.',
               );
             }
 
@@ -90,8 +93,8 @@ class FabricatorMessagesPage extends StatelessWidget {
                 .collection('support_threads')
                 .doc(fabricatorSupportThreadDocId(uid))
                 .snapshots();
-            final myBidsStream =
-                FabricatorBidProjectsRepository.instance.watchMyBidProjectCards();
+            final myBidsStream = FabricatorBidProjectsRepository.instance
+                .watchMyBidProjectCards();
 
             return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
               stream: supportThreadStream,
@@ -107,7 +110,8 @@ class FabricatorMessagesPage extends StatelessWidget {
                   onTap: () => Navigator.of(context).pushNamed(
                     AppRouter.fabricatorLiveChat,
                     arguments: {
-                      AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorMessages,
+                      AppRouter.fabricatorPopRouteKey:
+                          AppRouter.fabricatorMessages,
                       'mode': 'support',
                     },
                   ),
@@ -122,9 +126,7 @@ class FabricatorMessagesPage extends StatelessWidget {
                     final hasSupport = (supportSnap.data?.data() != null);
                     final threads = <_MessagesThread>[
                       supportThread,
-                      ..._bidsToMessages(
-                        realBidThreads,
-                      ).map(
+                      ..._bidsToMessages(realBidThreads).map(
                         (thread) => thread.copyWith(
                           onTap: () {
                             final peer = thread.sender.trim().isNotEmpty
@@ -141,7 +143,9 @@ class FabricatorMessagesPage extends StatelessWidget {
                     ];
 
                     final shouldShowDummy =
-                        _showDummyRowsForVerification && !hasBids && !hasSupport;
+                        _showDummyRowsForVerification &&
+                        !hasBids &&
+                        !hasSupport;
                     if (shouldShowDummy) {
                       threads.addAll(
                         _dummyThreadsForVerification(
@@ -174,8 +178,10 @@ class FabricatorMessagesPage extends StatelessWidget {
                                 itemCount: threads.length,
                                 separatorBuilder: (_, _) =>
                                     SizedBox(height: data.sy(16)),
-                                itemBuilder: (context, index) =>
-                                    _MessageCard(data: data, item: threads[index]),
+                                itemBuilder: (context, index) => _MessageCard(
+                                  data: data,
+                                  item: threads[index],
+                                ),
                               ),
                             ),
                           ],
@@ -214,15 +220,17 @@ class FabricatorMessagesPage extends StatelessWidget {
           Navigator.of(context).pop();
           return;
         }
-        Navigator.of(context).pushReplacementNamed(
-          popRoute ?? AppRouter.fabricatorProfile,
-        );
+        Navigator.of(
+          context,
+        ).pushReplacementNamed(popRoute ?? AppRouter.fabricatorProfile);
       },
     );
   }
 }
 
-List<_MessagesThread> _bidsToMessages(List<FabricatorProjectCardData> projects) {
+List<_MessagesThread> _bidsToMessages(
+  List<FabricatorProjectCardData> projects,
+) {
   return projects
       .map(
         (project) => _MessagesThread(
@@ -279,7 +287,9 @@ List<_MessagesThread> _dummyThreadsForVerification(
       onTap: () {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
-            content: Text('Demo row: replace with real chat thread for production.'),
+            content: Text(
+              'Demo row: replace with real chat thread for production.',
+            ),
           ),
         );
       },
@@ -436,10 +446,7 @@ class _MessageCard extends StatelessWidget {
 }
 
 class _FabricatorAccessDenied extends StatelessWidget {
-  const _FabricatorAccessDenied({
-    required this.data,
-    required this.message,
-  });
+  const _FabricatorAccessDenied({required this.data, required this.message});
 
   final ResponsivePageData data;
   final String message;
@@ -453,12 +460,7 @@ class _FabricatorAccessDenied extends StatelessWidget {
     return FabricatorStackedRouteWithBottomChrome(
       backdrop: AppColors.pageBackground(context),
       main: Padding(
-        padding: EdgeInsets.fromLTRB(
-          data.sx(16),
-          data.sy(59),
-          data.sx(16),
-          0,
-        ),
+        padding: EdgeInsets.fromLTRB(data.sx(16), data.sy(59), data.sx(16), 0),
         child: Center(
           child: Text(
             message,

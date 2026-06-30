@@ -43,7 +43,6 @@ import 'package:app/presentation/pages/roles/fabricator_submit_bid_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_messages_page.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 class AppRouter {
@@ -125,7 +124,6 @@ class AppRouter {
     fabricatorNotifications: fabricatorNotification,
   };
 
-  /// Push: new page fades in. Pop: same animation in reverse (fades out).
   static const _transitionDuration = Duration(milliseconds: 280);
 
   static int _intFromRouteArgs(dynamic value, {required int fallback}) {
@@ -175,13 +173,7 @@ class AppRouter {
 
     switch (routeName) {
       case splash:
-        final isSignedInForSplash = FirebaseAuth.instance.currentUser != null;
-        return _buildRoute(
-          child: isSignedInForSplash
-              ? const FabricatorInterfacePage()
-              : const SplashPage(),
-          settings: settings,
-        );
+        return _buildRoute(child: const SplashPage(), settings: settings);
       case onboardingTwo:
         return _buildRoute(
           child: const OnboardingPageTwo(),
@@ -310,8 +302,10 @@ class AppRouter {
             heightText: RouteArgs.string(args, 'height') ?? '0',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
             flowLabel: RouteArgs.string(args, 'flowLabel'),
-            materialPricePerSqft:
-                RouteArgs.doubleValue(args, 'materialPricePerSqft'),
+            materialPricePerSqft: RouteArgs.doubleValue(
+              args,
+              'materialPricePerSqft',
+            ),
             productId: RouteArgs.string(args, 'productId'),
             estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
             estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
@@ -323,16 +317,17 @@ class AppRouter {
         final args = RouteArgs.fromObject(settings.arguments);
         return _buildRoute(
           child: FabricatorMainGateEstimatePage(
-            estimateName:
-                RouteArgs.string(args, 'estimateName') ?? 'Main Gate',
+            estimateName: RouteArgs.string(args, 'estimateName') ?? 'Main Gate',
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',
-            pillarOption: RouteArgs.string(args, 'pillarOption') ??
-                'Without MS Pillar',
+            pillarOption:
+                RouteArgs.string(args, 'pillarOption') ?? 'Without MS Pillar',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
             flowLabel: RouteArgs.string(args, 'flowLabel'),
-            materialPricePerSqft:
-                RouteArgs.doubleValue(args, 'materialPricePerSqft'),
+            materialPricePerSqft: RouteArgs.doubleValue(
+              args,
+              'materialPricePerSqft',
+            ),
             folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
           ),
           settings: settings,
@@ -365,26 +360,37 @@ class AppRouter {
           settings: settings,
         );
       case fabricatorWindowEstimateSummary:
-        final args = RouteArgs.fromObject(settings.arguments);
+        final summaryArgs = RouteArgs.fromObject(settings.arguments);
         return _buildRoute(
           child: FabricatorWindowEstimateSummaryPage(
-            designId: RouteArgs.string(args, 'designId') ?? 'window-design',
-            title: RouteArgs.string(args, 'title') ?? 'Window Design',
-            windowEstimates: RouteArgs.list(args, 'windowEstimates'),
-            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-            materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
-            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
+            designId:
+                RouteArgs.string(summaryArgs, 'designId') ?? 'window-design',
+            title: RouteArgs.string(summaryArgs, 'title') ?? 'Window Design',
+            windowEstimates: RouteArgs.list(summaryArgs, 'windowEstimates'),
+            previewImageAsset: RouteArgs.string(
+              summaryArgs,
+              'previewImageAsset',
+            ),
+            materialType:
+                RouteArgs.string(summaryArgs, 'materialType') ?? 'UPVC',
+            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(
+              summaryArgs,
+            ),
           ),
           settings: settings,
         );
       case fabricatorEstimatePreview:
-        final args = RouteArgs.fromObject(settings.arguments);
+        final previewArgs = RouteArgs.fromObject(settings.arguments);
         return _buildRoute(
           child: FabricatorEstimatePreviewPage(
-            designId: RouteArgs.string(args, 'designId') ?? 'window-design',
-            title: RouteArgs.string(args, 'title') ?? 'Window Estimate',
-            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-            dateText: RouteArgs.string(args, 'dateText'),
+            designId:
+                RouteArgs.string(previewArgs, 'designId') ?? 'window-design',
+            title: RouteArgs.string(previewArgs, 'title') ?? 'Window Estimate',
+            previewImageAsset: RouteArgs.string(
+              previewArgs,
+              'previewImageAsset',
+            ),
+            dateText: RouteArgs.string(previewArgs, 'dateText'),
           ),
           settings: settings,
         );
