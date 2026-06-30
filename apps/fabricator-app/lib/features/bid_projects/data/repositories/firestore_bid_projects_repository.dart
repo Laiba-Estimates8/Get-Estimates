@@ -170,7 +170,30 @@ class FirestoreFabricatorBidProjectsRepository
     }
   }
 
+  String _tradeTypeFromFabricatedWorkCategory(String categoryCode) {
+    switch (categoryCode.trim()) {
+      case 'FWC-1':
+        return 'iron_steel';
+      case 'FWC-2':
+        return 'aluminum_upvc';
+      case 'FWC-3':
+        return 'ceilings';
+      default:
+        return '';
+    }
+  }
+
   String _normalizedTradeTypeFromData(Map<String, dynamic> data) {
+    final fabricatedWorkCategoryCode =
+        (data['fabricatedWorkCategoryCode'] ?? data['workCategoryCode'] ?? '')
+            .toString()
+            .trim();
+    final fabricatedCategoryTrade = _tradeTypeFromFabricatedWorkCategory(
+      fabricatedWorkCategoryCode,
+    );
+    if (fabricatedCategoryTrade.isNotEmpty) {
+      return fabricatedCategoryTrade;
+    }
     final fabricatorType = (data['fabricatorType'] ?? '').toString().trim();
     if (fabricatorType == 'iron_steel' ||
         fabricatorType == 'aluminum_upvc' ||

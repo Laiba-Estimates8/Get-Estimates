@@ -9,6 +9,7 @@ class FabricatorVerificationSubmission {
     required this.companyName,
     required this.companyPersonName,
     required this.ntnNumber,
+    required this.fabricatedWorkCategoryCode,
     required this.contactPersonName,
     required this.contactPersonMobileNumber,
     required this.businessLocation,
@@ -19,6 +20,7 @@ class FabricatorVerificationSubmission {
   final String companyName;
   final String companyPersonName;
   final String ntnNumber;
+  final String fabricatedWorkCategoryCode;
   final String contactPersonName;
   final String contactPersonMobileNumber;
   final String businessLocation;
@@ -42,6 +44,19 @@ class FabricatorVerificationService {
   static final FabricatorVerificationService instance =
       FabricatorVerificationService();
 
+  String _fabricatorTypeFromFabricatedWorkCategory(String code) {
+    switch (code.trim()) {
+      case 'FWC-1':
+        return 'iron_steel';
+      case 'FWC-2':
+        return 'aluminum_upvc';
+      case 'FWC-3':
+        return 'ceilings';
+      default:
+        return '';
+    }
+  }
+
   Future<Map<String, String>> _uploadLicense({
     required String uid,
     required FabricatorVerificationSubmission submission,
@@ -53,7 +68,8 @@ class FabricatorVerificationService {
     final safeName = submission.licenseFileName
         .replaceAll(RegExp(r'[^\w.\-]+'), '_')
         .trim();
-    final storagePath = 'fabricators/licenses/$uid/${DateTime.now().millisecondsSinceEpoch}-$safeName';
+    final storagePath =
+        'fabricators/licenses/$uid/${DateTime.now().millisecondsSinceEpoch}-$safeName';
     final ref = _storage.ref().child(storagePath);
     final metadata = SettableMetadata(
       contentType: safeName.toLowerCase().endsWith('.png')
@@ -77,6 +93,11 @@ class FabricatorVerificationService {
     final license = await _uploadLicense(uid: uid, submission: submission);
     final now = FieldValue.serverTimestamp();
     final normalizedPhone = submission.contactPersonMobileNumber.trim();
+    final fabricatedWorkCategoryCode = submission.fabricatedWorkCategoryCode
+        .trim();
+    final mappedFabricatorType = _fabricatorTypeFromFabricatedWorkCategory(
+      fabricatedWorkCategoryCode,
+    );
 
     final fabricatorPayload = <String, dynamic>{
       'uid': uid,
@@ -85,6 +106,12 @@ class FabricatorVerificationService {
       'ownerName': submission.companyPersonName.trim(),
       'companyPersonName': submission.companyPersonName.trim(),
       'ntnNumber': submission.ntnNumber.trim(),
+      'fabricatedWorkCategoryCode': fabricatedWorkCategoryCode,
+      'fabricatedWorkCategoryLabel': fabricatedWorkCategoryCode,
+      'workCategoryCode': fabricatedWorkCategoryCode,
+      'workCategoryLabel': fabricatedWorkCategoryCode,
+      if (mappedFabricatorType.isNotEmpty)
+        'fabricatorType': mappedFabricatorType,
       'contactPersonName': submission.contactPersonName.trim(),
       'phone': normalizedPhone,
       'contactPersonMobileNumber': normalizedPhone,
@@ -109,6 +136,12 @@ class FabricatorVerificationService {
       'companyName': submission.companyName.trim(),
       'companyPersonName': submission.companyPersonName.trim(),
       'ntnNumber': submission.ntnNumber.trim(),
+      'fabricatedWorkCategoryCode': fabricatedWorkCategoryCode,
+      'fabricatedWorkCategoryLabel': fabricatedWorkCategoryCode,
+      'workCategoryCode': fabricatedWorkCategoryCode,
+      'workCategoryLabel': fabricatedWorkCategoryCode,
+      if (mappedFabricatorType.isNotEmpty)
+        'fabricatorType': mappedFabricatorType,
       'contactPersonName': submission.contactPersonName.trim(),
       'contactPersonMobileNumber': normalizedPhone,
       'businessLocation': submission.businessLocation.trim(),
@@ -128,25 +161,23 @@ class FabricatorVerificationService {
         .doc(uid);
     final userRef = _firestore.collection('users').doc(uid);
 
-    batch.set(
-      fabricatorRef,
-      {
-        ...fabricatorPayload,
-        'createdAt': now,
-      },
-      SetOptions(merge: true),
-    );
+    batch.set(fabricatorRef, {
+      ...fabricatorPayload,
+      'createdAt': now,
+    }, SetOptions(merge: true));
     batch.set(verificationRef, verificationPayload, SetOptions(merge: true));
-    batch.set(
-      userRef,
-      {
-        'role': 'fabricator',
-        'accountStatus': 'verification_pending',
-        'verificationStatus': 'pending',
-        'updatedAt': now,
-      },
-      SetOptions(merge: true),
-    );
+    batch.set(userRef, {
+      'role': 'fabricator',
+      'accountStatus': 'verification_pending',
+      'verificationStatus': 'pending',
+      'fabricatedWorkCategoryCode': fabricatedWorkCategoryCode,
+      'fabricatedWorkCategoryLabel': fabricatedWorkCategoryCode,
+      'workCategoryCode': fabricatedWorkCategoryCode,
+      'workCategoryLabel': fabricatedWorkCategoryCode,
+      if (mappedFabricatorType.isNotEmpty)
+        'fabricatorType': mappedFabricatorType,
+      'updatedAt': now,
+    }, SetOptions(merge: true));
 
     await batch.commit();
   }

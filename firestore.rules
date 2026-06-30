@@ -228,13 +228,30 @@ service cloud.firestore {
         categoryId == 'ceilings' ? 'ceilings' : '';
     }
 
+    function tradeTypeFromFabricatedWorkCategoryCode(code) {
+      return code == 'FWC-1' ? 'iron_steel' :
+        code == 'FWC-2' ? 'aluminum_upvc' :
+        code == 'FWC-3' ? 'ceilings' : '';
+    }
+
     /// Three trades on `users/{uid}.fabricatorType` (or legacy `categoryId`).
     function fabricatorTradeTypeFromUser() {
+      let fabricatedWorkCategoryCode =
+        userDoc().data.fabricatedWorkCategoryCode is string
+          ? userDoc().data.fabricatedWorkCategoryCode
+          : (
+            userDoc().data.workCategoryCode is string
+              ? userDoc().data.workCategoryCode
+              : ''
+          );
+      let fabricatedWorkCategoryTrade =
+        tradeTypeFromFabricatedWorkCategoryCode(fabricatedWorkCategoryCode);
       let ft = userDoc().data.fabricatorType;
-      return isFabricatorTradeType(ft) ? ft :
+      return fabricatedWorkCategoryTrade != '' ? fabricatedWorkCategoryTrade :
+        (isFabricatorTradeType(ft) ? ft :
         tradeTypeFromLegacyCategoryId(
           userDoc().data.categoryId is string ? userDoc().data.categoryId : ''
-        );
+        ));
     }
 
     function fabricatorTradeTypeFromProject(project) {
