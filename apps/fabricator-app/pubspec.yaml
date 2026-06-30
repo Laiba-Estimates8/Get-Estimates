@@ -46,6 +46,7 @@ dependencies:
   firebase_messaging: ^16.1.2
   firebase_crashlytics: ^5.0.8
   firebase_analytics: ^12.4.3
+  flutter_bloc: ^9.1.1
   flutter_screenutil: ^5.9.3
   intl: ^0.20.2
   lottie: ^3.3.2

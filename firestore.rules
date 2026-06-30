@@ -206,6 +206,10 @@ service cloud.firestore {
       return hasRole('fabricator');
     }
 
+    function isHomeownerAppUser() {
+      return hasRole('homeowner');
+    }
+
     function isOwnFabricatorDoc(docId) {
       return isSignedIn() && request.auth.uid == docId;
     }
@@ -271,6 +275,20 @@ service cloud.firestore {
         isOfficeBidStaff() ||
         project.homeownerId == request.auth.uid ||
         (isFabricatorAppUser() && fabricatorCanAccessBidTaxonomy(project));
+    }
+
+    function bidProjectDoc(projectId) {
+      return get(/databases/$(database)/documents/bid_projects/$(projectId));
+    }
+
+    function responseChangedKeysAreHomeownerDecisionOnly() {
+      return request.resource.data.diff(resource.data).changedKeys().hasOnly([
+        'status',
+        'homeownerDecision',
+        'homeownerDecisionAt',
+        'homeownerDecisionVendorId',
+        'updatedAt'
+      ]);
     }
 
     // User profiles
@@ -350,6 +368,8 @@ service cloud.firestore {
       // Homeowners post projects; fabricators read listings matching their category/sub-category.
       allow read: if isSignedIn() && canReadBidProject(resource.data);
       allow create: if isSignedIn() &&
+        isHomeownerAppUser() &&
+        request.resource.data.homeownerId == request.auth.uid &&
         !request.resource.data.keys().hasAny([
           'fabricatorType',
           'fabricatorTypeLabel',
@@ -382,34 +402,54 @@ service cloud.firestore {
         allow read: if isSignedIn() && (
           isAdminOrSupport() ||
           isOfficeBidStaff() ||
-          get(/databases/$(database)/documents/bid_projects/$(projectId)).data.homeownerId == request.auth.uid ||
+          bidProjectDoc(projectId).data.homeownerId == request.auth.uid ||
           resource.data.vendorId == request.auth.uid ||
           (
             isFabricatorAppUser() &&
             fabricatorCanAccessBidTaxonomy(
-              get(/databases/$(database)/documents/bid_projects/$(projectId)).data
+              bidProjectDoc(projectId).data
             )
           )
         );
         allow create: if isSignedIn() &&
+          isFabricatorAppUser() &&
+          responseId == request.auth.uid &&
           request.resource.data.vendorId == request.auth.uid &&
+          bidProjectDoc(projectId).data.homeownerId != request.auth.uid &&
           fabricatorCanAccessBidTaxonomy(
-            get(/databases/$(database)/documents/bid_projects/$(projectId)).data
+            bidProjectDoc(projectId).data
           );
         allow update, delete: if isSignedIn() && (
           isAdminOrSupport() ||
           isOfficeBidStaff() ||
-          resource.data.vendorId == request.auth.uid
+          resource.data.vendorId == request.auth.uid ||
+          (
+            bidProjectDoc(projectId).data.homeownerId == request.auth.uid &&
+            responseChangedKeysAreHomeownerDecisionOnly()
+          )
         );
       }
 
       //1:1 chat between listing homeowner and a fabricator (vendorId = fabricator uid).
       match /vendor_chats/{vendorId} {
+        allow read: if isSignedIn() && (
+          isAdminOrSupport() ||
+          isOfficeBidStaff() ||
+          bidProjectDoc(projectId).data.homeownerId == request.auth.uid ||
+          vendorId == request.auth.uid
+        );
+        allow create, update: if isSignedIn() && (
+          isAdminOrSupport() ||
+          isOfficeBidStaff() ||
+          bidProjectDoc(projectId).data.homeownerId == request.auth.uid ||
+          vendorId == request.auth.uid
+        );
+        allow delete: if false;
         match /messages/{messageId} {
           allow read: if isSignedIn() && (
             isAdminOrSupport() ||
             isOfficeBidStaff() ||
-            get(/databases/$(database)/documents/bid_projects/$(projectId)).data.homeownerId == request.auth.uid ||
+            bidProjectDoc(projectId).data.homeownerId == request.auth.uid ||
             vendorId == request.auth.uid
           );
           allow create: if isSignedIn() &&
@@ -431,7 +471,7 @@ service cloud.firestore {
               (
                 request.resource.data.senderId == request.auth.uid &&
                 (
-                  get(/databases/$(database)/documents/bid_projects/$(projectId)).data.homeownerId == request.auth.uid ||
+                  bidProjectDoc(projectId).data.homeownerId == request.auth.uid ||
                   vendorId == request.auth.uid
                 )
               )

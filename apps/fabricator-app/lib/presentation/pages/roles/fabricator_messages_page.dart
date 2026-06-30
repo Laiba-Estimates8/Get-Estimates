@@ -1,10 +1,10 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
-import 'package:app/core/fabricator/fabricator_bid_projects_repository.dart';
-import 'package:app/core/fabricator/fabricator_project_feed.dart';
 import 'package:app/core/fabricator/fabricator_access.dart';
 import 'package:app/core/fabricator/fabricator_support_thread.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart';
+import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -18,7 +18,6 @@ class FabricatorMessagesPage extends StatelessWidget {
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
-  static const _showDummyRowsForVerification = true;
 
   @override
   Widget build(BuildContext context) {
@@ -93,8 +92,9 @@ class FabricatorMessagesPage extends StatelessWidget {
                 .collection('support_threads')
                 .doc(fabricatorSupportThreadDocId(uid))
                 .snapshots();
-            final myBidsStream = FabricatorBidProjectsRepository.instance
-                .watchMyBidProjectCards();
+            final myBidsStream = FirestoreFabricatorBidProjectsRepository
+                .instance
+                .watchBidThreads();
 
             return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
               stream: supportThreadStream,
@@ -117,13 +117,11 @@ class FabricatorMessagesPage extends StatelessWidget {
                   ),
                 );
 
-                return StreamBuilder<List<FabricatorProjectCardData>>(
+                return StreamBuilder<List<FabricatorBidThreadSummary>>(
                   stream: myBidsStream,
                   builder: (context, bidsSnap) {
                     final realBidThreads =
-                        bidsSnap.data ?? const <FabricatorProjectCardData>[];
-                    final hasBids = realBidThreads.isNotEmpty;
-                    final hasSupport = (supportSnap.data?.data() != null);
+                        bidsSnap.data ?? const <FabricatorBidThreadSummary>[];
                     final threads = <_MessagesThread>[
                       supportThread,
                       ..._bidsToMessages(realBidThreads).map(
@@ -141,19 +139,6 @@ class FabricatorMessagesPage extends StatelessWidget {
                         ),
                       ),
                     ];
-
-                    final shouldShowDummy =
-                        _showDummyRowsForVerification &&
-                        !hasBids &&
-                        !hasSupport;
-                    if (shouldShowDummy) {
-                      threads.addAll(
-                        _dummyThreadsForVerification(
-                          context,
-                          fallbackBidId: supportSnap.data?.id,
-                        ),
-                      );
-                    }
 
                     return FabricatorStackedRouteWithBottomChrome(
                       backdrop: AppColors.pageBackground(context),
@@ -229,74 +214,29 @@ class FabricatorMessagesPage extends StatelessWidget {
 }
 
 List<_MessagesThread> _bidsToMessages(
-  List<FabricatorProjectCardData> projects,
+  List<FabricatorBidThreadSummary> projects,
 ) {
   return projects
       .map(
         (project) => _MessagesThread(
-          title: 'Project Chat · ${project.title}',
-          sender: project.customerName?.trim().isNotEmpty == true
-              ? project.customerName!.trim()
-              : project.location,
-          preview: project.estimatesText.isNotEmpty
-              ? project.estimatesText
+          title: 'Project Chat · ${project.projectTitle}',
+          sender: project.peerTitle.trim().isNotEmpty
+              ? project.peerTitle.trim()
+              : 'Customer',
+          preview: project.preview.isNotEmpty
+              ? project.preview
               : 'Tap to open conversation',
-          time: project.postedAgoText ?? project.dateText,
+          time: _threadTimeLabel(project.lastMessageAt),
           unread: false,
           unreadCount: 0,
-          routeBidProjectId: project.designId,
-          routePeerName: project.customerName?.trim().isNotEmpty == true
-              ? project.customerName!.trim()
+          routeBidProjectId: project.bidProjectId,
+          routePeerName: project.peerTitle.trim().isNotEmpty
+              ? project.peerTitle.trim()
               : 'Customer',
           onTap: () {},
         ),
       )
       .toList(growable: false);
-}
-
-List<_MessagesThread> _dummyThreadsForVerification(
-  BuildContext context, {
-  String? fallbackBidId,
-}) {
-  final peer = fallbackBidId ?? 'demo_bid_project';
-  return [
-    _MessagesThread(
-      title: 'Project Chat · Main Gate',
-      sender: 'Ali - Demo Vendor',
-      preview: 'Sure, I can send updated measurements by this evening.',
-      time: '2 min ago',
-      unread: true,
-      unreadCount: 3,
-      onTap: () {
-        openFabricatorBidVendorChat(
-          context,
-          bidProjectId: peer.isNotEmpty ? peer : 'demo_project_id',
-          peerTitle: 'Ali - Demo Vendor',
-        );
-      },
-      routeBidProjectId: peer,
-      routePeerName: 'Ali - Demo Vendor',
-    ),
-    _MessagesThread(
-      title: 'Customer #A-1021',
-      sender: 'Nadia - Demo',
-      preview: 'Can you share a progress photo once installation starts?',
-      time: '1 hr ago',
-      unread: true,
-      unreadCount: 1,
-      onTap: () {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text(
-              'Demo row: replace with real chat thread for production.',
-            ),
-          ),
-        );
-      },
-      routeBidProjectId: null,
-      routePeerName: 'Nadia - Demo',
-    ),
-  ];
 }
 
 String _supportPreview(Map<String, dynamic>? data) {
@@ -315,6 +255,16 @@ String _timeLabel(dynamic createdAt) {
     return DateFormat.jm().format(createdAt.toLocal());
   }
   return '';
+}
+
+String _threadTimeLabel(DateTime? createdAt) {
+  if (createdAt == null) return '';
+  final diff = DateTime.now().difference(createdAt);
+  if (diff.inMinutes < 1) return 'Now';
+  if (diff.inHours < 1) return '${diff.inMinutes}m';
+  if (diff.inHours < 24) return '${diff.inHours}h';
+  if (diff.inDays < 7) return '${diff.inDays}d';
+  return DateFormat.MMMd().format(createdAt);
 }
 
 class _MessageCard extends StatelessWidget {

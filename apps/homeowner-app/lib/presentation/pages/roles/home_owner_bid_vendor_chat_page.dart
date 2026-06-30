@@ -8,6 +8,8 @@ import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart';
+import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_estimate_price_card.dart'
     show bidProjectEstimatedAmountPkr;
 import 'package:app/presentation/widgets/app_message_popup.dart';
@@ -40,8 +42,8 @@ class _HomeOwnerBidVendorChatPageState
   final TextEditingController _controller = TextEditingController();
   final ScrollController _scroll = ScrollController();
 
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _sub;
-  List<QueryDocumentSnapshot<Map<String, dynamic>>> _messages = [];
+  StreamSubscription<List<HomeownerBidChatMessage>>? _sub;
+  List<HomeownerBidChatMessage> _messages = [];
 
   bool _routeParsed = false;
   bool _primed = false;
@@ -79,38 +81,30 @@ class _HomeOwnerBidVendorChatPageState
 
   void _attachListener() {
     if (_bidProjectId.isEmpty || _vendorId.isEmpty) return;
-    final q = FirebaseFirestore.instance
-        .collection('bid_projects')
-        .doc(_bidProjectId)
-        .collection('vendor_chats')
-        .doc(_vendorId)
-        .collection('messages')
-        .orderBy('createdAt', descending: false);
-
-    _sub = q.snapshots().listen((snap) {
-      if (!_primed) {
-        _primed = true;
-        setState(() => _messages = snap.docs);
-        _scrollToBottom();
-        _syncAckReadThrough();
-        return;
-      }
-      final myUid = FirebaseAuth.instance.currentUser?.uid;
-      for (final c in snap.docChanges) {
-        if (c.type != DocumentChangeType.added) continue;
-        final payload = c.doc.data();
-        final sender = payload?['senderId']?.toString();
-        if (sender == _vendorId &&
-            myUid != null &&
-            myUid.isNotEmpty &&
-            myUid != _vendorId) {
-          unawaited(BidChatIncomingFeedback.play());
-        }
-      }
-      setState(() => _messages = snap.docs);
-      _scrollToBottom();
-      _syncAckReadThrough();
-    });
+    _sub = FirestoreHomeownerBidProjectsRepository.instance
+        .watchBidChatMessages(bidProjectId: _bidProjectId, vendorId: _vendorId)
+        .listen((messages) {
+          if (!_primed) {
+            _primed = true;
+            setState(() => _messages = messages);
+            _scrollToBottom();
+            _syncAckReadThrough();
+            return;
+          }
+          final myUid = FirebaseAuth.instance.currentUser?.uid;
+          for (final message in messages.skip(_messages.length)) {
+            final sender = message.senderId;
+            if (sender == _vendorId &&
+                myUid != null &&
+                myUid.isNotEmpty &&
+                myUid != _vendorId) {
+              unawaited(BidChatIncomingFeedback.play());
+            }
+          }
+          setState(() => _messages = messages);
+          _scrollToBottom();
+          _syncAckReadThrough();
+        });
   }
 
   void _scrollToBottom() {
@@ -136,17 +130,11 @@ class _HomeOwnerBidVendorChatPageState
     _controller.clear();
     setState(() {});
     try {
-      await FirebaseFirestore.instance
-          .collection('bid_projects')
-          .doc(_bidProjectId)
-          .collection('vendor_chats')
-          .doc(_vendorId)
-          .collection('messages')
-          .add({
-            'senderId': uid,
-            'text': text,
-            'createdAt': FieldValue.serverTimestamp(),
-          });
+      await FirestoreHomeownerBidProjectsRepository.instance.sendBidChatMessage(
+        bidProjectId: _bidProjectId,
+        vendorId: _vendorId,
+        text: text,
+      );
     } catch (e, stackTrace) {
       await reportAppError(
         screenName: 'HomeOwnerBidVendorChatPage',
@@ -208,20 +196,14 @@ class _HomeOwnerBidVendorChatPageState
         );
         return;
       }
-      await FirebaseFirestore.instance
-          .collection('bid_projects')
-          .doc(_bidProjectId)
-          .collection('vendor_chats')
-          .doc(_vendorId)
-          .collection('messages')
-          .add({
-            'senderId': uid,
-            'text': kBidChatImagePlaceholderText,
-            'messageType': kBidChatMessageTypeImage,
-            'imageMime': 'image/jpeg',
-            'imageBase64': b64,
-            'createdAt': FieldValue.serverTimestamp(),
-          });
+      await FirestoreHomeownerBidProjectsRepository.instance.sendBidChatMessage(
+        bidProjectId: _bidProjectId,
+        vendorId: _vendorId,
+        text: kBidChatImagePlaceholderText,
+        messageType: kBidChatMessageTypeImage,
+        imageMime: 'image/jpeg',
+        imageBase64: b64,
+      );
     } catch (e, stackTrace) {
       await reportAppError(
         screenName: 'HomeOwnerBidVendorChatPage',
@@ -248,9 +230,9 @@ class _HomeOwnerBidVendorChatPageState
     }
   }
 
-  String _timeLabel(dynamic createdAt) {
-    if (createdAt is! Timestamp) return '';
-    return DateFormat.jm().format(createdAt.toDate());
+  String _timeLabel(DateTime? createdAt) {
+    if (createdAt == null) return '';
+    return DateFormat.jm().format(createdAt);
   }
 
   QueryDocumentSnapshot<Map<String, dynamic>>? _latestResponseDoc(
@@ -623,16 +605,12 @@ class _HomeOwnerBidVendorChatPageState
                                     ),
                                     itemCount: _messages.length,
                                     itemBuilder: (context, i) {
-                                      final doc = _messages[i];
-                                      final m = doc.data();
-                                      final senderId = (m['senderId'] ?? '')
-                                          .toString();
-                                      final rawText = (m['text'] ?? '')
-                                          .toString();
-                                      final b64 = (m['imageBase64'] ?? '')
-                                          .toString();
+                                      final message = _messages[i];
+                                      final senderId = message.senderId;
+                                      final rawText = message.text;
+                                      final b64 = message.imageBase64;
                                       final isImage =
-                                          (m['messageType'] ?? '').toString() ==
+                                          message.messageType ==
                                               kBidChatMessageTypeImage &&
                                           b64.isNotEmpty;
                                       Uint8List? imageBytes;
@@ -663,7 +641,7 @@ class _HomeOwnerBidVendorChatPageState
                                                     : textForBubble,
                                                 imageBytes: imageBytes,
                                                 time: _timeLabel(
-                                                  m['createdAt'],
+                                                  message.createdAt,
                                                 ),
                                               )
                                             : _leftBubble(
@@ -673,7 +651,7 @@ class _HomeOwnerBidVendorChatPageState
                                                 showAvatar: true,
                                                 showName: showName,
                                                 time: _timeLabel(
-                                                  m['createdAt'],
+                                                  message.createdAt,
                                                 ),
                                               ),
                                       );
