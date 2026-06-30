@@ -62,6 +62,17 @@ service firebase.storage {
       );
     }
 
+    function isAllowedFabricatorLicenseContentType() {
+      return request.resource != null &&
+        request.resource.contentType is string &&
+        request.resource.contentType in ['image/jpeg', 'image/png'];
+    }
+
+    function isAllowedFabricatorLicenseSize() {
+      return request.resource != null &&
+        request.resource.size < 5 * 1024 * 1024;
+    }
+
     // MAG department catalog scope for homeowner/admin-panel category + gallery work.
     function isMagCatalogStaff() {
       return isSignedIn() && userExists() && officeRoleKey() in ['mag', 'magmanager'];
@@ -85,7 +96,19 @@ service firebase.storage {
       allow write: if isSignedIn() && request.auth.uid == uid;
     }
 
-    // Fabricator license/KYC documents uploaded by admin panel.
+    // Fabricator license/KYC documents uploaded by the fabricator app or admin.
+    match /fabricators/licenses/{uid}/{allPaths=**} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
+      allow write: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (
+          request.auth.uid == uid &&
+          isAllowedFabricatorLicenseContentType() &&
+          isAllowedFabricatorLicenseSize()
+        )
+      );
+    }
+
     match /fabricators/{allPaths=**} {
       allow read: if isSignedIn() && isAdminOrSupport();
       allow write: if isSignedIn() && isAdminOrSupport();

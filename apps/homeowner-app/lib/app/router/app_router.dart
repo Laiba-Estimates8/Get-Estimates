@@ -52,6 +52,7 @@ import 'package:app/presentation/pages/roles/home_owner_bid_vendor_chat_page.dar
 import 'package:app/presentation/pages/roles/home_owner_fabricator_profile_page.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
+import 'package:app/core/home_owner/home_owner_saved_tab.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:flutter/foundation.dart';
@@ -185,7 +186,10 @@ class AppRouter {
         if (!kDebugMode) {
           return _buildRoute(child: const SplashPage(), settings: settings);
         }
-        return _buildRoute(child: const TestWatermarkScreen(), settings: settings);
+        return _buildRoute(
+          child: const TestWatermarkScreen(),
+          settings: settings,
+        );
       case onboardingTwo:
         return _buildRoute(
           child: const OnboardingPageTwo(),
@@ -532,6 +536,9 @@ class AppRouter {
             highlightEstimateId: RouteArgs.string(
               estArgs,
               kHomeOwnerEstimateHighlightIdArg,
+            ),
+            initialSavedTab: parseHomeOwnerSavedTab(
+              RouteArgs.string(estArgs, kHomeOwnerSavedTabArg),
             ),
           ),
           settings: settings,

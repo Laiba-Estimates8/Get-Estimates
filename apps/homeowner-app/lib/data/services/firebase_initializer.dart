@@ -51,37 +51,6 @@ Future<void> _firebaseInitializeWithRetry() async {
   }
 }
 
-// Future<void> _activateAppCheck() async {
-//   if (kDebugMode && !_kEnableDebugAppCheck) {
-//     appDebugLog(
-//       '[FirebaseInitializer] App Check skipped in debug. '
-//       'Pass --dart-define=ENABLE_DEBUG_APP_CHECK=true to re-enable it.',
-//     );
-//     return;
-//   }
-
-//   try {
-//     await FirebaseAppCheck.instance.activate(
-//       providerAndroid: kDebugMode
-//           ? const AndroidDebugProvider()
-//           : const AndroidPlayIntegrityProvider(),
-//       providerApple: const AppleDeviceCheckProvider(),
-//     );
-
-//     appDebugLog('[FirebaseInitializer] App Check activated.');
-//   } catch (e, st) {
-//     appDebugLog('[FirebaseInitializer] App Check activation failed: $e');
-//     appDebugStack(stackTrace: st);
-//     await _reportMonitoringError(
-//       'Firebase App Check activation failed',
-//       error: e,
-//       stackTrace: st,
-//       severity: ErrorSeverity.high,
-//       errorType: 'FirebaseAppCheckActivationError',
-//     );
-//   }
-// }
-
 bool _isBenignNetworkImageFlutterError(FlutterErrorDetails details) {
   if (_isBenignNetworkAsyncError(details.exception)) return true;
   final summaryLower = details.summary.toString().toLowerCase();
@@ -144,7 +113,6 @@ class FirebaseInitializer {
     if (_coreInitialized) return;
     try {
       await _firebaseInitializeWithRetry();
-      // await _activateAppCheck();
       _coreInitialized = true;
     } catch (e, st) {
       appDebugLog(
@@ -177,9 +145,6 @@ class FirebaseInitializer {
     if (!_coreInitialized) return;
     if (_servicesInitialized) return;
     _servicesInitialized = true;
-
-    // App Check is now activated in initializeCore() before runApp()
-    // so it's ready immediately when Firebase services need it.
 
     // Android phone auth: never set [appVerificationDisabledForTesting] to true for real numbers.
     // That mode is for Firebase test phone numbers only.

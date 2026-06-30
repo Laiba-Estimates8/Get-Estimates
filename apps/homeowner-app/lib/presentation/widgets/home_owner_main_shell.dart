@@ -1,4 +1,5 @@
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
+import 'package:app/core/home_owner/home_owner_saved_tab.dart';
 import 'package:app/core/home_owner/home_tab_reselect_scroll.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
@@ -24,6 +25,7 @@ class HomeOwnerMainShell extends StatefulWidget {
     super.key,
     this.initialTabIndex = 0,
     this.highlightEstimateId,
+    this.initialSavedTab = HomeOwnerSavedTab.estimates,
   });
 
   /// 0 = Home, 1 = Saved, 2 = Projects, 3 = Profile
@@ -32,6 +34,7 @@ class HomeOwnerMainShell extends StatefulWidget {
   /// When opening the Saved tab from a notification, scroll/pulse this row
   /// (Firestore `saved_estimates` doc id or `designId` / `{uid}_{designId}`).
   final String? highlightEstimateId;
+  final HomeOwnerSavedTab initialSavedTab;
 
   @override
   State<HomeOwnerMainShell> createState() => HomeOwnerMainShellState();
@@ -50,11 +53,13 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
   static const _tab3Key = PageStorageKey('homeowner_shell_tab3');
 
   late int _selectedIndex;
+  late HomeOwnerSavedTab _savedPrimaryTab;
 
   @override
   void initState() {
     super.initState();
     _selectedIndex = widget.initialTabIndex.clamp(0, 3);
+    _savedPrimaryTab = widget.initialSavedTab;
     logFirstFrameAfterPaint(runtimeType);
   }
 
@@ -73,6 +78,14 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
       return;
     }
     selectTab(index);
+  }
+
+  @override
+  void showHomeOwnerSavedTab(HomeOwnerSavedTab tab) {
+    setState(() {
+      _savedPrimaryTab = tab;
+      _selectedIndex = 1;
+    });
   }
 
   HomeOwnerNavTab get _activeTab => HomeOwnerNavTab.values[_selectedIndex];
@@ -99,6 +112,7 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
         HomeOwnerEstimatesPage(
           key: _tab1Key,
           highlightEstimateId: widget.highlightEstimateId,
+          initialPrimaryTab: _savedPrimaryTab,
         ),
         const HomeOwnerProjectsPage(key: _tab2Key),
         const HomeOwnerProfilePage(key: _tab3Key),
@@ -126,8 +140,8 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
               Positioned.fill(child: _buildTabStack()),
               Positioned(
                 right: data.sx(20).clamp(16.0, 28.0),
-                bottom: data.homeOwnerShellNavOverlayHeight(context) +
-                    data.sy(14),
+                bottom:
+                    data.homeOwnerShellNavOverlayHeight(context) + data.sy(14),
                 child: HomeOwnerFloatingCartButton(data: data),
               ),
               Positioned(

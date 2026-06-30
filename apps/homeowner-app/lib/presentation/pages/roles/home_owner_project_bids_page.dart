@@ -2,6 +2,12 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart';
+import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
+import 'package:app/features/bid_projects/domain/usecases/accept_bid_usecase.dart';
+import 'package:app/features/bid_projects/domain/usecases/reject_bid_usecase.dart';
+import 'package:app/features/bid_projects/domain/usecases/watch_bid_project_view_usecase.dart';
+import 'package:app/features/bid_projects/presentation/cubit/homeowner_bid_project_bids_cubit.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_marketplace_estimate_price_card.dart';
@@ -12,113 +18,7 @@ import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:intl/intl.dart';
-
-int _bidResponseInt(dynamic v) {
-  if (v is int) return v;
-  if (v is num) return v.round();
-  return int.tryParse('$v') ?? 0;
-}
-
-Future<void> _commitHomeownerBidAcceptance({
-  required BuildContext context,
-  required String bidProjectId,
-  required _BidData bid,
-}) async {
-  if (bid.responseDocId.isEmpty || bid.vendorId.isEmpty) return;
-  try {
-    await FirebaseFirestore.instance.runTransaction((tx) async {
-      final ref =
-          FirebaseFirestore.instance.collection('bid_projects').doc(bidProjectId);
-      final snap = await tx.get(ref);
-      if (!snap.exists) {
-        throw StateError('Project not found.');
-      }
-      final cur = (snap.data()?['acceptedResponseId'] ?? '').toString().trim();
-      if (cur.isNotEmpty) {
-        throw StateError('already_accepted');
-      }
-      tx.update(ref, {
-        'status': 'Closed',
-        'acceptedResponseId': bid.responseDocId,
-        'acceptedAt': FieldValue.serverTimestamp(),
-        'acceptedVendorId': bid.vendorId,
-        'acceptedVendorName': bid.bidderName,
-        'acceptedCompanyName': bid.companyName,
-        'acceptedQuotationAmount': bid.quotationAmount,
-        'acceptedProposalText': bid.proposal,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
-    });
-    if (context.mounted) {
-      await AppMessagePopup.show(
-        context,
-        message: 'Bid accepted. This listing is now closed.',
-      );
-    }
-  } catch (e) {
-    if (!context.mounted) return;
-    final msg = e is StateError && e.message == 'already_accepted'
-        ? 'A bid was already accepted for this project.'
-        : 'Could not accept bid: $e';
-    await AppMessagePopup.show(context, message: msg, isError: true);
-  }
-}
-
-Future<void> _commitHomeownerBidRejection({
-  required BuildContext context,
-  required String bidProjectId,
-  required _BidData bid,
-}) async {
-  if (bid.responseDocId.isEmpty) return;
-  try {
-    await FirebaseFirestore.instance
-        .collection('bid_projects')
-        .doc(bidProjectId)
-        .collection('responses')
-        .doc(bid.responseDocId)
-        .set({
-      'homeownerDecision': 'rejected',
-      'homeownerDecisionAt': FieldValue.serverTimestamp(),
-      'homeownerDecisionVendorId': bid.vendorId,
-    }, SetOptions(merge: true));
-    if (context.mounted) {
-      await AppMessagePopup.show(
-        context,
-        message: 'Bid rejected. You can continue reviewing other proposals.',
-      );
-    }
-  } catch (e) {
-    if (!context.mounted) return;
-    await AppMessagePopup.show(
-      context,
-      message: 'Could not reject bid: $e',
-      isError: true,
-    );
-  }
-}
-
-String _bidSubmittedLabel(dynamic createdAt) {
-  if (createdAt is! Timestamp) return 'Submitted';
-  final t = createdAt.toDate();
-  final diff = DateTime.now().difference(t);
-  if (diff.inMinutes < 1) return 'Submitted just now';
-  if (diff.inHours < 1) return 'Submitted ${diff.inMinutes} min ago';
-  if (diff.inHours < 24) return 'Submitted ${diff.inHours} hr ago';
-  if (diff.inDays < 14) return 'Submitted ${diff.inDays} days ago';
-  return 'Submitted on ${DateFormat.yMMMd().format(t)}';
-}
-
-String _bidStatusPillLabel(dynamic createdAt) {
-  if (createdAt is! Timestamp) return 'New';
-  final t = createdAt.toDate();
-  final diff = DateTime.now().difference(t);
-  if (diff.inMinutes < 1) return 'Just now';
-  if (diff.inHours < 1) return '${diff.inMinutes}m ago';
-  if (diff.inHours < 24) return '${diff.inHours}h ago';
-  if (diff.inDays < 7) return '${diff.inDays}d ago';
-  return DateFormat.MMMd().format(t);
-}
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 class HomeOwnerProjectBidsPage extends StatelessWidget {
   const HomeOwnerProjectBidsPage({super.key});
@@ -126,15 +26,15 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
-  static final _pkrFmt = NumberFormat('#,##0', 'en_PK');
-
   @override
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return ResponsivePage(
       designWidth: _designWidth,
       designHeight: _designHeight,
-      backgroundColor: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
+      backgroundColor: isDark
+          ? AppColors.darkBackground
+          : const Color(0xFFF0F5F3),
       statusBarForegroundColor: isDark ? Colors.white : Colors.black,
       resizeToAvoidBottomInset: false,
       builder: (context, data) {
@@ -149,34 +49,55 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
           16.0,
           72.0,
         );
-        final bidProjectId =
-            RouteArgs.string(RouteArgs.fromContext(context), 'bidProjectId');
-        return HomeOwnerStackedRouteWithBottomChrome(
-          data: data,
-          backdrop: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
-          main: Padding(
-            padding: EdgeInsets.fromLTRB(
-              horizontalInset,
-              data.sy(59),
-              horizontalInset,
-              0,
-            ),
-            child: Column(
-              children: [
-                _buildTopBar(context, data),
-                SizedBox(height: data.sy(16)),
-                Expanded(
-                  child: _buildBody(context, data, bidProjectId),
-                ),
-              ],
-            ),
-          ),
-          bottom: HomeOwnerBottomNav(
+        final bidProjectId = RouteArgs.string(
+          RouteArgs.fromContext(context),
+          'bidProjectId',
+        );
+        return BlocProvider(
+          create: (_) {
+            final cubit = HomeownerBidProjectBidsCubit(
+              WatchBidProjectViewUseCase(
+                FirestoreHomeownerBidProjectsRepository.instance,
+              ),
+              AcceptBidUseCase(
+                FirestoreHomeownerBidProjectsRepository.instance,
+              ),
+              RejectBidUseCase(
+                FirestoreHomeownerBidProjectsRepository.instance,
+              ),
+            );
+            if (bidProjectId != null && bidProjectId.isNotEmpty) {
+              cubit.start(bidProjectId);
+            }
+            return cubit;
+          },
+          child: HomeOwnerStackedRouteWithBottomChrome(
             data: data,
-            activeTab: HomeOwnerNavTab.projects,
-            useViewPaddingBottomInset: true,
-            onTabSelected: (i) =>
-                HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+            backdrop: isDark
+                ? AppColors.darkBackground
+                : const Color(0xFFF0F5F3),
+            main: Padding(
+              padding: EdgeInsets.fromLTRB(
+                horizontalInset,
+                data.sy(59),
+                horizontalInset,
+                0,
+              ),
+              child: Column(
+                children: [
+                  _buildTopBar(context, data),
+                  SizedBox(height: data.sy(16)),
+                  Expanded(child: _buildBody(context, data, bidProjectId)),
+                ],
+              ),
+            ),
+            bottom: HomeOwnerBottomNav(
+              data: data,
+              activeTab: HomeOwnerNavTab.projects,
+              useViewPaddingBottomInset: true,
+              onTabSelected: (i) =>
+                  HomeOwnerBottomNav.navigateToDashboardTab(context, i),
+            ),
           ),
         );
       },
@@ -218,54 +139,48 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
       );
     }
 
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('bid_projects')
-          .doc(bidProjectId)
-          .snapshots(),
-      builder: (context, projectSnap) {
-        if (projectSnap.hasError) {
-          return Center(
-            child: Padding(
-              padding: EdgeInsets.all(data.sx(16)),
-              child: Text(
-                'Could not load this project.\n${projectSnap.error}',
-                textAlign: TextAlign.center,
-              ),
-            ),
-          );
+    return BlocConsumer<
+      HomeownerBidProjectBidsCubit,
+      HomeownerBidProjectBidsState
+    >(
+      listener: (context, state) async {
+        final message = state.flashMessage;
+        if (message != null && message.isNotEmpty) {
+          await AppMessagePopup.show(context, message: message);
+          if (context.mounted) {
+            context
+                .read<HomeownerBidProjectBidsCubit>()
+                .clearTransientMessages();
+          }
+          return;
         }
-        if (projectSnap.connectionState == ConnectionState.waiting &&
-            !projectSnap.hasData) {
+        final error = state.error;
+        if (error != null && error.isNotEmpty) {
+          await AppMessagePopup.show(context, message: error, isError: true);
+          if (context.mounted) {
+            context
+                .read<HomeownerBidProjectBidsCubit>()
+                .clearTransientMessages();
+          }
+        }
+      },
+      builder: (context, state) {
+        if (state.loading && state.view == null) {
           return const Center(
-            child: CircularProgressIndicator(
-              color: Color(0xFF4C8F70),
-            ),
+            child: CircularProgressIndicator(color: Color(0xFF4C8F70)),
           );
         }
-        final doc = projectSnap.data;
-        if (doc == null || !doc.exists) {
+        if (state.view == null) {
           return Center(
             child: Text(
-              'This listing could not be found.',
+              state.error?.isNotEmpty == true
+                  ? 'Could not load this project.'
+                  : 'This listing could not be found.',
               textAlign: TextAlign.center,
               style: TextStyle(
-                color: isDark ? AppColors.darkMutedText : const Color(0xFF8C95A3),
-                fontSize: data.sp(14).clamp(12.0, 14.0),
-                fontWeight: FontWeight.w500,
-              ),
-            ),
-          );
-        }
-        final d = doc.data() ?? {};
-        final ownerId = d['homeownerId']?.toString();
-        if (ownerId != null && ownerId.isNotEmpty && ownerId != uid) {
-          return Center(
-            child: Text(
-              'You do not have access to this project.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: isDark ? AppColors.darkMutedText : const Color(0xFF8C95A3),
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFF8C95A3),
                 fontSize: data.sp(14).clamp(12.0, 14.0),
                 fontWeight: FontWeight.w500,
               ),
@@ -273,13 +188,27 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
           );
         }
 
-        final scope = (d['scope'] ?? '').toString();
-        final payload = bidProjectEstimatePayload(d);
-        final amountPkr = bidProjectEstimatedAmountPkr(d);
-        final designId = (d['designId'] ?? '').toString();
-        final homeownerId = (d['homeownerId'] ?? uid).toString();
-        final acceptedResponseId =
-            (d['acceptedResponseId'] ?? '').toString().trim();
+        final view = state.view!;
+        if (view.project.homeownerId.isNotEmpty &&
+            view.project.homeownerId != uid) {
+          return Center(
+            child: Text(
+              'You do not have access to this project.',
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                color: isDark
+                    ? AppColors.darkMutedText
+                    : const Color(0xFF8C95A3),
+                fontSize: data.sp(14).clamp(12.0, 14.0),
+                fontWeight: FontWeight.w500,
+              ),
+            ),
+          );
+        }
+
+        final project = view.project;
+        final responses = view.responses;
+        final payload = bidProjectEstimatePayload(project.projectData);
 
         return ListView(
           physics: const ClampingScrollPhysics(),
@@ -290,107 +219,51 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
           children: [
             HomeOwnerMarketplaceEstimatePriceCard(
               data: data,
-              scope: scope,
+              scope: project.scope,
               estimatePayload: payload,
-              estimatedAmountByApp: amountPkr,
-              designId: designId,
-              homeownerId: homeownerId,
+              estimatedAmountByApp: project.estimatedAmountPkr,
+              designId: project.designId,
+              homeownerId: project.homeownerId,
             ),
             SizedBox(height: data.sy(16)),
-            StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
-              stream: FirebaseFirestore.instance
-                  .collection('bid_projects')
-                  .doc(bidProjectId)
-                  .collection('responses')
-                  .snapshots(),
-              builder: (context, rSnap) {
-                if (rSnap.hasError) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildReceivedBidsHeader(context, data, 0),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                _buildReceivedBidsHeader(context, data, responses.length),
+                SizedBox(height: data.sy(12)),
+                if (responses.isEmpty)
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: data.sy(16)),
+                    child: Text(
+                      'No fabricator bids yet. When vendors submit proposals on your listing, they will appear here.',
+                      textAlign: TextAlign.left,
+                      style: TextStyle(
+                        color: isDark
+                            ? AppColors.darkMutedText
+                            : const Color(0xFF8C95A3),
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        fontWeight: FontWeight.w500,
+                        height: 1.35,
+                      ),
+                    ),
+                  )
+                else ...[
+                  for (var i = 0; i < responses.length; i++) ...[
+                    _buildBidCard(
+                      context,
+                      data,
+                      bidProjectId,
+                      project.acceptedResponseId,
+                      _BidData.fromEntity(responses[i]),
+                      isMutating: state.mutating,
+                    ),
+                    if (i != responses.length - 1)
                       SizedBox(height: data.sy(12)),
-                      Text(
-                        'Could not load bids.\n${rSnap.error}',
-                        style: TextStyle(
-                          color: isDark ? AppColors.darkMutedText : const Color(0xFF8C95A3),
-                          fontSize: data.sp(13).clamp(12.0, 13.0),
-                        ),
-                      ),
-                      SizedBox(height: data.sy(16)),
-                      _buildNoteCard(context, data),
-                    ],
-                  );
-                }
-                if (rSnap.connectionState == ConnectionState.waiting &&
-                    rSnap.data == null) {
-                  return Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _buildReceivedBidsHeader(context, data, 0),
-                      SizedBox(height: data.sy(24)),
-                      const Center(
-                        child: CircularProgressIndicator(
-                          color: Color(0xFF4C8F70),
-                        ),
-                      ),
-                      SizedBox(height: data.sy(16)),
-                      _buildNoteCard(context, data),
-                    ],
-                  );
-                }
-                final docs =
-                    List<QueryDocumentSnapshot<Map<String, dynamic>>>.from(
-                  rSnap.data?.docs ?? [],
-                );
-                docs.sort((a, b) {
-                  final at = a.data()['createdAt'];
-                  final bt = b.data()['createdAt'];
-                  if (at is Timestamp && bt is Timestamp) {
-                    return bt.compareTo(at);
-                  }
-                  return 0;
-                });
-                final n = docs.length;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _buildReceivedBidsHeader(context, data, n),
-                    SizedBox(height: data.sy(12)),
-                    if (n == 0)
-                      Padding(
-                        padding: EdgeInsets.symmetric(vertical: data.sy(16)),
-                        child: Text(
-                          'No fabricator bids yet. When vendors submit proposals '
-                          'on your listing, they will appear here.',
-                          textAlign: TextAlign.left,
-                          style: TextStyle(
-                            color: isDark ? AppColors.darkMutedText : const Color(0xFF8C95A3),
-                            fontSize: data.sp(14).clamp(12.0, 14.0),
-                            fontWeight: FontWeight.w500,
-                            height: 1.35,
-                          ),
-                        ),
-                      )
-                    else
-                      ...[
-                        for (var i = 0; i < docs.length; i++) ...[
-                          _buildBidCard(
-                            context,
-                            data,
-                            bidProjectId,
-                            acceptedResponseId,
-                            _BidData.fromFirestore(docs[i], _pkrFmt),
-                          ),
-                          if (i != docs.length - 1)
-                            SizedBox(height: data.sy(12)),
-                        ],
-                      ],
-                    SizedBox(height: data.sy(16)),
-                    _buildNoteCard(context, data),
                   ],
-                );
-              },
+                ],
+                SizedBox(height: data.sy(16)),
+                _buildNoteCard(context, data),
+              ],
             ),
           ],
         );
@@ -453,18 +326,20 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
     ResponsivePageData data,
     String bidProjectId,
     String acceptedResponseId,
-    _BidData bid,
-  ) {
+    _BidData bid, {
+    required bool isMutating,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isThisAccepted =
-        acceptedResponseId.isNotEmpty && acceptedResponseId == bid.responseDocId;
+        acceptedResponseId.isNotEmpty &&
+        acceptedResponseId == bid.responseDocId;
     final anyAccepted = acceptedResponseId.isNotEmpty;
     final isRejected = bid.isRejected;
     final statusLabel = isThisAccepted
         ? 'Accepted'
         : isRejected
-            ? 'Rejected'
-            : bid.submittedShortText;
+        ? 'Rejected'
+        : bid.submittedShortText;
     return Container(
       width: double.infinity,
       padding: EdgeInsets.all(data.sx(20)),
@@ -554,8 +429,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                                       'View Profile',
                                       style: TextStyle(
                                         color: AppColors.primaryGrStart,
-                                        fontSize:
-                                            data.sp(12).clamp(11.0, 12.0),
+                                        fontSize: data.sp(12).clamp(11.0, 12.0),
                                         fontWeight: FontWeight.w700,
                                       ),
                                     ),
@@ -744,9 +618,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
           SizedBox(height: data.sy(10)),
           Divider(
             height: 1,
-            color: isDark
-                ? AppColors.darkBorder
-                : const Color(0xFFF3F4F6),
+            color: isDark ? AppColors.darkBorder : const Color(0xFFF3F4F6),
             thickness: 0.8,
           ),
           SizedBox(height: data.sy(10)),
@@ -836,35 +708,40 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                         color: Colors.transparent,
                         child: InkWell(
                           borderRadius: BorderRadius.circular(data.sr(8)),
-                          onTap: () async {
-                            final ok = await showDialog<bool>(
-                              context: context,
-                              builder: (ctx) => AlertDialog(
-                                title: const Text('Accept this bid?'),
-                                content: const Text(
-                                  'Your marketplace listing will close and other '
-                                  'fabricators will no longer be able to bid.',
-                                ),
-                                actions: [
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(ctx, false),
-                                    child: const Text('Cancel'),
-                                  ),
-                                  TextButton(
-                                    onPressed: () => Navigator.pop(ctx, true),
-                                    child: const Text('Accept'),
-                                  ),
-                                ],
-                              ),
-                            );
-                            if (ok == true && context.mounted) {
-                              await _commitHomeownerBidAcceptance(
-                                context: context,
-                                bidProjectId: bidProjectId,
-                                bid: bid,
-                              );
-                            }
-                          },
+                          onTap: isMutating
+                              ? null
+                              : () async {
+                                  final ok = await showDialog<bool>(
+                                    context: context,
+                                    builder: (ctx) => AlertDialog(
+                                      title: const Text('Accept this bid?'),
+                                      content: const Text(
+                                        'Your marketplace listing will close and other '
+                                        'fabricators will no longer be able to bid.',
+                                      ),
+                                      actions: [
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(ctx, false),
+                                          child: const Text('Cancel'),
+                                        ),
+                                        TextButton(
+                                          onPressed: () =>
+                                              Navigator.pop(ctx, true),
+                                          child: const Text('Accept'),
+                                        ),
+                                      ],
+                                    ),
+                                  );
+                                  if (ok == true && context.mounted) {
+                                    await context
+                                        .read<HomeownerBidProjectBidsCubit>()
+                                        .acceptBid(
+                                          bidProjectId: bidProjectId,
+                                          response: bid.source,
+                                        );
+                                  }
+                                },
                           child: Center(
                             child: Row(
                               mainAxisSize: MainAxisSize.min,
@@ -879,8 +756,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                                   'Accept Bid',
                                   style: TextStyle(
                                     color: Colors.white,
-                                    fontSize:
-                                        data.sp(14).clamp(12.0, 14.0),
+                                    fontSize: data.sp(14).clamp(12.0, 14.0),
                                     fontWeight: FontWeight.w500,
                                   ),
                                 ),
@@ -903,35 +779,39 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
                           borderRadius: BorderRadius.circular(data.sr(8)),
                         ),
                       ),
-                      onPressed: () async {
-                        final ok = await showDialog<bool>(
-                          context: context,
-                          builder: (ctx) => AlertDialog(
-                            title: const Text('Reject this bid?'),
-                            content: const Text(
-                              'This bid will be marked as rejected on your list. '
-                              'You can still review and accept other proposals.',
-                            ),
-                            actions: [
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, false),
-                                child: const Text('Cancel'),
-                              ),
-                              TextButton(
-                                onPressed: () => Navigator.pop(ctx, true),
-                                child: const Text('Reject'),
-                              ),
-                            ],
-                          ),
-                        );
-                        if (ok == true && context.mounted) {
-                          await _commitHomeownerBidRejection(
-                            context: context,
-                            bidProjectId: bidProjectId,
-                            bid: bid,
-                          );
-                        }
-                      },
+                      onPressed: isMutating
+                          ? null
+                          : () async {
+                              final ok = await showDialog<bool>(
+                                context: context,
+                                builder: (ctx) => AlertDialog(
+                                  title: const Text('Reject this bid?'),
+                                  content: const Text(
+                                    'This bid will be marked as rejected on your list. '
+                                    'You can still review and accept other proposals.',
+                                  ),
+                                  actions: [
+                                    TextButton(
+                                      onPressed: () =>
+                                          Navigator.pop(ctx, false),
+                                      child: const Text('Cancel'),
+                                    ),
+                                    TextButton(
+                                      onPressed: () => Navigator.pop(ctx, true),
+                                      child: const Text('Reject'),
+                                    ),
+                                  ],
+                                ),
+                              );
+                              if (ok == true && context.mounted) {
+                                await context
+                                    .read<HomeownerBidProjectBidsCubit>()
+                                    .rejectBid(
+                                      bidProjectId: bidProjectId,
+                                      response: bid.source,
+                                    );
+                              }
+                            },
                       child: Text(
                         'Reject Bid',
                         style: TextStyle(
@@ -961,13 +841,13 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
     final chipColor = isAccepted
         ? const Color(0xFF4C8F70)
         : isRejected
-            ? const Color(0xFFD92D20)
-            : const Color(0xFFE17100);
+        ? const Color(0xFFD92D20)
+        : const Color(0xFFE17100);
     final chipBg = isAccepted
         ? const Color(0x1A4C8F70)
         : isRejected
-            ? const Color(0x1AD92D20)
-            : const Color(0x19E17100);
+        ? const Color(0x1AD92D20)
+        : const Color(0x19E17100);
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: data.sx(10),
@@ -1088,6 +968,7 @@ class HomeOwnerProjectBidsPage extends StatelessWidget {
 
 class _BidData {
   _BidData({
+    required this.source,
     required this.responseDocId,
     required this.quotationAmount,
     required this.vendorId,
@@ -1105,83 +986,28 @@ class _BidData {
     required this.isRejected,
   });
 
-  factory _BidData.fromFirestore(
-    QueryDocumentSnapshot<Map<String, dynamic>> doc,
-    NumberFormat pkrFmt,
-  ) {
-    final m = doc.data();
-    final vendorId = (m['vendorId'] ?? '').toString().trim();
-    final vendorName = (m['vendorName'] ?? '').toString().trim();
-    final name = vendorName.isNotEmpty ? vendorName : 'Fabricator';
-    final company = (m['companyName'] ??
-            m['businessName'] ??
-            m['vendorCompany'] ??
-            '')
-        .toString()
-        .trim();
-    final companyLine = company.isNotEmpty ? company : '—';
-    final avatarUrl = (m['photoUrl'] ??
-            m['photoURL'] ??
-            m['profileImageUrl'] ??
-            m['profileImage'] ??
-            m['avatarUrl'] ??
-            m['imageUrl'] ??
-            '')
-        .toString()
-        .trim();
-
-    final customerBudget = _bidResponseInt(m['customerBudget']);
-    final quote = _bidResponseInt(m['quotationAmount']);
-
-    final savedDiff = m['differenceValue'];
-    final savedPct = m['differencePercent'];
-    final diffVal = savedDiff is num
-        ? savedDiff.round()
-        : (quote - customerBudget);
-    final diffPct = savedPct is num
-        ? savedPct.toDouble()
-        : (customerBudget == 0
-            ? 0.0
-            : (diffVal / customerBudget) * 100);
-
-    final underOrAtBudget = quote <= customerBudget;
-    final diffColor =
-        underOrAtBudget ? const Color(0xFF00A63E) : const Color(0xFFC2410C);
-
-    final diffText =
-        '${pkrFmt.format(diffVal)} PKR (${diffPct.toStringAsFixed(1)}%)';
-
-    final rawProposal = (m['proposalText'] ?? '').toString().trim();
-    final proposalText = rawProposal.isNotEmpty
-        ? rawProposal
-        : 'No proposal description was provided.';
-
-    final verified = m['verifiedFabricator'] == true ||
-        m['isVerified'] == true ||
-        m['verified'] == true;
-    final isRejected =
-        (m['homeownerDecision'] ?? '').toString().trim().toLowerCase() ==
-            'rejected';
-
+  factory _BidData.fromEntity(HomeownerBidResponse response) {
     return _BidData(
-      responseDocId: doc.id,
-      quotationAmount: quote,
-      vendorId: vendorId,
-      bidderName: name,
-      companyName: companyLine,
-      avatarUrl: avatarUrl,
-      yourBudget: 'PKR ${pkrFmt.format(customerBudget)}',
-      quotedPrice: 'PKR ${pkrFmt.format(quote)}',
-      differenceText: diffText,
-      differenceColor: diffColor,
-      proposal: proposalText,
-      submittedText: _bidSubmittedLabel(m['createdAt']),
-      submittedShortText: _bidStatusPillLabel(m['createdAt']),
-      showVerifiedBadge: verified,
-      isRejected: isRejected,
+      source: response,
+      responseDocId: response.responseDocId,
+      quotationAmount: response.quotationAmount,
+      vendorId: response.vendorId,
+      bidderName: response.bidderName,
+      companyName: response.companyName,
+      avatarUrl: response.avatarUrl,
+      yourBudget: response.customerBudgetLabel,
+      quotedPrice: response.quotedPriceLabel,
+      differenceText: response.differenceText,
+      differenceColor: response.differenceColor,
+      proposal: response.proposal,
+      submittedText: response.submittedText,
+      submittedShortText: response.submittedShortText,
+      showVerifiedBadge: response.showVerifiedBadge,
+      isRejected: response.isRejected,
     );
   }
 
+  final HomeownerBidResponse source;
   final String responseDocId;
   final int quotationAmount;
   final String vendorId;
@@ -1200,10 +1026,7 @@ class _BidData {
 }
 
 class _BidFabricatorAvatar extends StatelessWidget {
-  const _BidFabricatorAvatar({
-    required this.data,
-    required this.bid,
-  });
+  const _BidFabricatorAvatar({required this.data, required this.bid});
 
   final ResponsivePageData data;
   final _BidData bid;
@@ -1244,7 +1067,9 @@ class _BidFabricatorAvatar extends StatelessWidget {
                   fit: BoxFit.cover,
                   width: data.sr(54),
                   height: data.sr(54),
-                  placeholder: _avatarFallback(_initialsForName(bid.bidderName)),
+                  placeholder: _avatarFallback(
+                    _initialsForName(bid.bidderName),
+                  ),
                 )
               : _avatarFallback(_initialsForName(bid.bidderName)),
         );
@@ -1292,6 +1117,3 @@ class _BidFabricatorAvatar extends StatelessWidget {
         .toUpperCase();
   }
 }
-
-
-

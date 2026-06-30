@@ -7,7 +7,6 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
 import 'package:app/core/fabricator/fabricator_bid_projects_repository.dart';
 import 'package:app/core/fabricator/fabricator_project_feed.dart';
-import 'package:app/core/fabricator/fabricator_submitted_bids_store.dart';
 import 'package:app/core/fabricator/inspiration_gallery_active_query.dart';
 import 'package:app/core/fabricator/inspiration_repository.dart';
 import 'package:app/core/fabricator/saved_projects_store.dart';
@@ -736,9 +735,7 @@ class _HeroTopIconsWithScrollState extends State<_HeroTopIconsWithScroll> {
                   data: data,
                   displayName: widget.profileDisplayName,
                   alpha: 1.0,
-                  onOpenProfile: () => Navigator.of(
-                    context,
-                  ).pushNamed(
+                  onOpenProfile: () => Navigator.of(context).pushNamed(
                     AppRouter.fabricatorProfile,
                     arguments: {
                       AppRouter.fabricatorProfilePopRouteKey:
@@ -1367,93 +1364,87 @@ class _ActiveProjectsSection extends StatelessWidget {
       builder: (context, fsSnap) {
         final firestoreBids =
             fsSnap.data ?? const <FabricatorProjectCardData>[];
-        return ValueListenableBuilder<List<FabricatorProjectCardData>>(
-          valueListenable:
-              FabricatorSubmittedBidsStore.instance.projectsListenable,
-          builder: (context, submittedFromBid, _) {
-            return ValueListenableBuilder<List<SavedProjectEntry>>(
-              valueListenable: SavedProjectsStore.instance.projectsListenable,
-              builder: (context, savedProjects, _) {
-                final mergedProjects = buildFabricatorProjectFeed(
-                  savedProjects,
-                  submittedFromBid,
-                  firestoreBids,
-                );
-                final allActiveProjects = mergedProjects
-                    .where(isFabricatorProjectActive)
-                    .toList();
-                final activeProjects = allActiveProjects.take(4).toList();
+        return ValueListenableBuilder<List<SavedProjectEntry>>(
+          valueListenable: SavedProjectsStore.instance.projectsListenable,
+          builder: (context, savedProjects, _) {
+            final mergedProjects = buildFabricatorProjectFeed(
+              savedProjects,
+              const <FabricatorProjectCardData>[],
+              firestoreBids,
+            );
+            final allActiveProjects = mergedProjects
+                .where(isFabricatorProjectActive)
+                .toList();
+            final activeProjects = allActiveProjects.take(4).toList();
 
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+            return Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
                   children: [
-                    Row(
-                      children: [
-                        Text(
-                          'My Projects',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w600,
-                            fontSize: data.sp(18).clamp(14.0, 18.0),
-                          color: AppColors.textFor(context),
-                          ),
-                        ),
-                        const Spacer(),
-                        Text(
-                          '${allActiveProjects.length} Active',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w400,
-                            fontSize: data.sp(11).clamp(9.0, 11.0),
-                            color: AppColors.mutedFor(context),
-                          ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: data.sy(8)),
-                    if (activeProjects.isEmpty)
-                      Padding(
-                        padding: EdgeInsets.only(
-                          top: data.sy(4),
-                          bottom: data.sy(4),
-                        ),
-                        child: Text(
-                          'No Active Projects',
-                          style: TextStyle(
-                            fontWeight: FontWeight.w400,
-                            fontSize: data.sp(14).clamp(12.0, 14.0),
-                            color: AppColors.mutedFor(context),
-                          ),
-                        ),
-                      )
-                    else
-                      ListView.separated(
-                        shrinkWrap: true,
-                        physics: const NeverScrollableScrollPhysics(),
-                        itemCount: activeProjects.length,
-                        separatorBuilder: (context, index) =>
-                            SizedBox(height: data.sy(10).clamp(8.0, 14.0)),
-                        itemBuilder: (context, index) {
-                          final item = activeProjects[index];
-                          return FabricatorMyProjectCard(
-                            data: data,
-                            item: item,
-                            statusLabel: 'Active',
-                            showChat: true,
-                            compact: true,
-                            onChatTap: () => openFabricatorBidVendorChat(
-                              context,
-                              bidProjectId: item.designId,
-                              peerTitle:
-                                  (item.customerName != null &&
-                                      item.customerName!.trim().isNotEmpty)
-                                  ? item.customerName!
-                                  : item.title,
-                            ),
-                          );
-                        },
+                    Text(
+                      'My Projects',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w600,
+                        fontSize: data.sp(18).clamp(14.0, 18.0),
+                        color: AppColors.textFor(context),
                       ),
+                    ),
+                    const Spacer(),
+                    Text(
+                      '${allActiveProjects.length} Active',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w400,
+                        fontSize: data.sp(11).clamp(9.0, 11.0),
+                        color: AppColors.mutedFor(context),
+                      ),
+                    ),
                   ],
-                );
-              },
+                ),
+                SizedBox(height: data.sy(8)),
+                if (activeProjects.isEmpty)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: data.sy(4),
+                      bottom: data.sy(4),
+                    ),
+                    child: Text(
+                      'No Active Projects',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w400,
+                        fontSize: data.sp(14).clamp(12.0, 14.0),
+                        color: AppColors.mutedFor(context),
+                      ),
+                    ),
+                  )
+                else
+                  ListView.separated(
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    itemCount: activeProjects.length,
+                    separatorBuilder: (context, index) =>
+                        SizedBox(height: data.sy(10).clamp(8.0, 14.0)),
+                    itemBuilder: (context, index) {
+                      final item = activeProjects[index];
+                      return FabricatorMyProjectCard(
+                        data: data,
+                        item: item,
+                        statusLabel: 'Active',
+                        showChat: true,
+                        compact: true,
+                        onChatTap: () => openFabricatorBidVendorChat(
+                          context,
+                          bidProjectId: item.designId,
+                          peerTitle:
+                              (item.customerName != null &&
+                                  item.customerName!.trim().isNotEmpty)
+                              ? item.customerName!
+                              : item.title,
+                        ),
+                      );
+                    },
+                  ),
+              ],
             );
           },
         );
@@ -1973,9 +1964,7 @@ class _HeaderIcons extends StatelessWidget {
               gradient: hasUnreadNotifications
                   ? AppColors.primaryGrGradient
                   : null,
-              color: hasUnreadNotifications
-                  ? null
-                  : actionFill,
+              color: hasUnreadNotifications ? null : actionFill,
               shape: BoxShape.circle,
               border: hasUnreadNotifications
                   ? null

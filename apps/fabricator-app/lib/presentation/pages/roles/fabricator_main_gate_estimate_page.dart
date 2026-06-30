@@ -5,7 +5,6 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/presentation/widgets/app_success_feedback.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:app/data/services/marketplace_bid_service.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -54,8 +53,7 @@ class _FabricatorMainGateEstimatePageState
     final length = _parseDimension(widget.lengthText);
     final height = _parseDimension(widget.heightText);
     final areaSqft = length * height;
-    final ratePerSqft =
-        widget.materialPricePerSqft ?? _defaultPricePerSqft;
+    final ratePerSqft = widget.materialPricePerSqft ?? _defaultPricePerSqft;
     final total = (areaSqft * ratePerSqft);
 
     return ResponsivePage(
@@ -70,17 +68,20 @@ class _FabricatorMainGateEstimatePageState
             children: [
               Positioned.fill(child: _buildHeroBackground(data)),
               SingleChildScrollView(
-                padding: EdgeInsets.fromLTRB(
-                  data.sx(16),
-                  data.sy(59),
-                  data.sx(16),
-                  0,
-                ).add(
-                  FabricatorStackedNavLayout.scrollBottomOnly(
-                    context,
-                    data,
-                  ),
-                ).add(EdgeInsets.only(bottom: data.sy(20))),
+                padding:
+                    EdgeInsets.fromLTRB(
+                          data.sx(16),
+                          data.sy(59),
+                          data.sx(16),
+                          0,
+                        )
+                        .add(
+                          FabricatorStackedNavLayout.scrollBottomOnly(
+                            context,
+                            data,
+                          ),
+                        )
+                        .add(EdgeInsets.only(bottom: data.sy(20))),
                 child: Column(
                   children: [
                     _buildTopBar(data),
@@ -215,7 +216,8 @@ class _FabricatorMainGateEstimatePageState
       ),
       child: ClipRRect(
         borderRadius: BorderRadius.circular(data.sr(24)),
-        child: widget.previewImageAsset != null &&
+        child:
+            widget.previewImageAsset != null &&
                 widget.previewImageAsset!.startsWith('http')
             ? Image.network(
                 widget.previewImageAsset!,
@@ -603,9 +605,9 @@ class _FabricatorMainGateEstimatePageState
           'createdAt': FieldValue.serverTimestamp(),
         };
         EstimateFolderIcons.putFolderIconId(payload, widget.folderIconId);
-        await FirebaseFirestore.instance.collection('saved_estimates').add(
-              payload,
-            );
+        await FirebaseFirestore.instance
+            .collection('saved_estimates')
+            .add(payload);
 
         await FirebaseFirestore.instance.collection('notifications').add({
           'userId': user.uid,
@@ -624,10 +626,7 @@ class _FabricatorMainGateEstimatePageState
   Future<void> _saveEstimate() async {
     await _saveEstimateToFirebaseAndLocal();
     if (!mounted) return;
-    await AppSuccessFeedback.show(
-      context,
-      'Estimate saved successfully.',
-    );
+    await AppSuccessFeedback.show(context, 'Estimate saved successfully.');
   }
 
   Future<void> _downloadAndShare() async {
@@ -649,22 +648,32 @@ class _FabricatorMainGateEstimatePageState
           return pw.Column(
             crossAxisAlignment: pw.CrossAxisAlignment.start,
             children: [
-              pw.Text('Estimate: $title',
-                  style: pw.TextStyle(
-                      fontSize: 24, fontWeight: pw.FontWeight.bold)),
+              pw.Text(
+                'Estimate: $title',
+                style: pw.TextStyle(
+                  fontSize: 24,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
               pw.SizedBox(height: 20),
-              pw.Text('Type: $flowLabel',
-                  style: const pw.TextStyle(fontSize: 18)),
+              pw.Text(
+                'Type: $flowLabel',
+                style: const pw.TextStyle(fontSize: 18),
+              ),
               pw.SizedBox(height: 10),
               pw.Text(
-                  'Dimensions: ${widget.lengthText} x ${widget.heightText}'),
+                'Dimensions: ${widget.lengthText} x ${widget.heightText}',
+              ),
               pw.Text('Area: ${areaSqft.toStringAsFixed(2)} sq. inches'),
               pw.Text('Pillar Option: ${widget.pillarOption}'),
               pw.SizedBox(height: 20),
               pw.Text(
-                  'Total Price: PKR. ${NumberFormat('#,##0.00').format(total)}',
-                  style: pw.TextStyle(
-                      fontSize: 20, fontWeight: pw.FontWeight.bold)),
+                'Total Price: PKR. ${NumberFormat('#,##0.00').format(total)}',
+                style: pw.TextStyle(
+                  fontSize: 20,
+                  fontWeight: pw.FontWeight.bold,
+                ),
+              ),
             ],
           );
         },
@@ -672,7 +681,9 @@ class _FabricatorMainGateEstimatePageState
     );
 
     await Printing.sharePdf(
-        bytes: await doc.save(), filename: '${title.replaceAll(' ', '_')}_estimate.pdf');
+      bytes: await doc.save(),
+      filename: '${title.replaceAll(' ', '_')}_estimate.pdf',
+    );
   }
 
   Future<void> _postInMarketplace() async {
@@ -683,13 +694,6 @@ class _FabricatorMainGateEstimatePageState
     final title = widget.estimateName.trim().isEmpty
         ? flowLabel
         : widget.estimateName.trim();
-    final length = _parseDimension(widget.lengthText);
-    final height = _parseDimension(widget.heightText);
-    final areaSqft = length * height;
-    final ratePerSqft =
-        widget.materialPricePerSqft ?? _defaultPricePerSqft;
-    final total = (areaSqft * ratePerSqft);
-
     SavedProjectsStore.instance.saveProject(
       designId: '$normalizedFlow-estimate',
       title: title,
@@ -711,32 +715,10 @@ class _FabricatorMainGateEstimatePageState
       }
     }
 
-    try {
-      await MarketplaceBidService().postBidProject(
-        scope: 'main_gate',
-        projectTitle: title,
-        designId: '$normalizedFlow-estimate',
-        estimatedAmountByApp: total.round(),
-        estimatePayload: {
-          'flowLabel': flowLabel,
-          'lengthText': widget.lengthText,
-          'heightText': widget.heightText,
-          'pillarOption': widget.pillarOption,
-          if (widget.materialPricePerSqft != null)
-            'usedGalleryMaterialRate': true,
-        },
-      );
-      if (!mounted) return;
-      await AppSuccessFeedback.show(
-        context,
-        'Posted in marketplace.',
-      );
-    } catch (e) {
-      if (!mounted) return;
-      ScaffoldMessenger.of(
-        context,
-      ).showSnackBar(SnackBar(content: Text('Failed to post: $e')));
-    }
+    if (!mounted) return;
+    await AppSuccessFeedback.show(
+      context,
+      'Saved to your projects. Marketplace bid listings are posted from the homeowner app only.',
+    );
   }
 }
-

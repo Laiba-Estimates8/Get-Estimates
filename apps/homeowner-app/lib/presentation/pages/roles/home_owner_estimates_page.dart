@@ -1,12 +1,13 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/design_wishlist.dart';
+import 'package:app/core/home_owner/home_owner_saved_tab.dart';
 import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/saved_estimate_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
+import 'package:app/presentation/widgets/home_owner_saved_preview_grid.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -18,10 +19,15 @@ import 'package:flutter/material.dart';
 enum _EstimatesPrimaryTab { estimates, designs, assets }
 
 class HomeOwnerEstimatesPage extends StatefulWidget {
-  const HomeOwnerEstimatesPage({super.key, this.highlightEstimateId});
+  const HomeOwnerEstimatesPage({
+    super.key,
+    this.highlightEstimateId,
+    this.initialPrimaryTab = HomeOwnerSavedTab.estimates,
+  });
 
   /// Firestore doc id, `designId`, or `{uid}_{designId}` from notification routing.
   final String? highlightEstimateId;
+  final HomeOwnerSavedTab initialPrimaryTab;
 
   @override
   State<HomeOwnerEstimatesPage> createState() => _HomeOwnerEstimatesPageState();
@@ -177,6 +183,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
   @override
   void initState() {
     super.initState();
+    _tab = _primaryTabFor(widget.initialPrimaryTab);
     DesignWishlist.instance.savedDesignsListenable.addListener(
       _onWishlistChanged,
     );
@@ -192,6 +199,13 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
     if (widget.highlightEstimateId != oldWidget.highlightEstimateId) {
       _scheduledHighlightScrollFor = null;
       _pulseRowIndex = null;
+    }
+    if (widget.initialPrimaryTab != oldWidget.initialPrimaryTab) {
+      _tab = _primaryTabFor(widget.initialPrimaryTab);
+      if (_tab != _EstimatesPrimaryTab.estimates) {
+        _pulseRowIndex = null;
+        _scheduledHighlightScrollFor = null;
+      }
     }
   }
 
@@ -216,6 +230,14 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
         _scheduledHighlightScrollFor = null;
       }
     });
+  }
+
+  _EstimatesPrimaryTab _primaryTabFor(HomeOwnerSavedTab tab) {
+    return switch (tab) {
+      HomeOwnerSavedTab.designs => _EstimatesPrimaryTab.designs,
+      HomeOwnerSavedTab.assets => _EstimatesPrimaryTab.assets,
+      HomeOwnerSavedTab.estimates => _EstimatesPrimaryTab.estimates,
+    };
   }
 
   String get _topBarTitle => switch (_tab) {
@@ -308,7 +330,7 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
             .value
             .entries
             .map(
-              (e) => _DesignData(
+              (e) => HomeOwnerSavedDesignItem(
                 designId: e.key,
                 title: e.value.title,
                 previewImageUrl: e.value.previewImageUrl,
@@ -319,42 +341,43 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
         final filteredDesigns = wishlistDesigns
             .where((item) => item.title.toLowerCase().contains(normalizedQuery))
             .toList();
-        final purchasedAssets = PurchasedAssetsStore
-            .instance
-            .assetsListenable
-            .value
-            .values
-            .map(
-              (asset) => _AssetData(
-                productId: asset.productId,
-                title: asset.title,
-                subtitle: asset.subtitle,
-                previewImageUrl: asset.previewImageUrl,
-                purchasedAtMs: asset.purchasedAtMs ?? 0,
-                remainingLabel: purchasedAssetTerm2RemainingLabel(asset),
-              ),
-            )
-            .toList()
-          ..sort((a, b) => b.purchasedAtMs.compareTo(a.purchasedAtMs));
+        final purchasedAssets =
+            PurchasedAssetsStore.instance.assetsListenable.value.values
+                .map(
+                  (asset) => HomeOwnerSavedAssetItem(
+                    productId: asset.productId,
+                    title: asset.title,
+                    subtitle: asset.subtitle,
+                    previewImageUrl: asset.previewImageUrl,
+                    remainingLabel: purchasedAssetTerm2RemainingLabel(asset),
+                  ),
+                )
+                .toList()
+              ..sort((a, b) {
+                final aMeta = PurchasedAssetsStore.instance.metaFor(
+                  a.productId,
+                );
+                final bMeta = PurchasedAssetsStore.instance.metaFor(
+                  b.productId,
+                );
+                return (bMeta?.purchasedAtMs ?? 0).compareTo(
+                  aMeta?.purchasedAtMs ?? 0,
+                );
+              });
         final filteredAssets = purchasedAssets
             .where(
               (item) =>
                   item.title.toLowerCase().contains(normalizedQuery) ||
                   item.subtitle.toLowerCase().contains(normalizedQuery) ||
-                  (item.remainingLabel ?? '')
-                      .toLowerCase()
-                      .contains(normalizedQuery),
+                  (item.remainingLabel ?? '').toLowerCase().contains(
+                    normalizedQuery,
+                  ),
             )
             .toList();
         return Stack(
           children: [
             Padding(
-              padding: EdgeInsets.fromLTRB(
-                0,
-                data.sy(59),
-                0,
-                0,
-              ),
+              padding: EdgeInsets.fromLTRB(0, data.sy(59), 0, 0),
               child: Column(
                 children: [
                   Padding(
@@ -454,18 +477,39 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                     ? 'No saved assets yet'
                                     : 'No matching results',
                               )
-                            : _AssetsGrid(
-                                data: data,
-                                items: filteredAssets,
-                                bottomInset: shellNavPad,
+                            : SingleChildScrollView(
+                                physics: const ClampingScrollPhysics(),
+                                clipBehavior: Clip.none,
+                                padding: EdgeInsets.fromLTRB(
+                                  homeOwnerTabletInset(data),
+                                  data.sy(4),
+                                  homeOwnerTabletInset(data),
+                                  shellNavPad + data.sy(10),
+                                ),
+                                child: HomeOwnerSavedAssetGrid(
+                                  data: data,
+                                  items: filteredAssets,
+                                  onItemTap: _openSavedAsset,
+                                ),
                               ),
                       _EstimatesPrimaryTab.designs =>
                         filteredDesigns.isEmpty
                             ? _EmptyState(data: data)
-                            : _DesignsGrid(
-                                data: data,
-                                items: filteredDesigns,
-                                bottomInset: shellNavPad,
+                            : SingleChildScrollView(
+                                physics: const ClampingScrollPhysics(),
+                                clipBehavior: Clip.none,
+                                padding: EdgeInsets.fromLTRB(
+                                  homeOwnerTabletInset(data),
+                                  data.sy(4),
+                                  homeOwnerTabletInset(data),
+                                  shellNavPad + data.sy(10),
+                                ),
+                                child: HomeOwnerSavedDesignGrid(
+                                  data: data,
+                                  items: filteredDesigns,
+                                  onItemTap: _openSavedDesign,
+                                  onFavoriteTap: _toggleSavedDesign,
+                                ),
                               ),
                       _EstimatesPrimaryTab.estimates => StreamBuilder<User?>(
                         stream: FirebaseAuth.instance.authStateChanges(),
@@ -588,9 +632,8 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                       onView: () =>
                                           Navigator.of(context).pushNamed(
                                             savedEstimateDetailRoute(doc),
-                                            arguments: savedEstimateOpenArguments(
-                                              doc,
-                                            ),
+                                            arguments:
+                                                savedEstimateOpenArguments(doc),
                                           ),
                                     );
                                   },
@@ -822,317 +865,48 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
           shell.selectHomeOwnerMainTab(0);
           return;
         }
-        Navigator.of(context).pushReplacementNamed(AppRouter.homeOwnerInterface);
+        Navigator.of(
+          context,
+        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
       },
     );
   }
-}
 
-class _DesignsGrid extends StatelessWidget {
-  const _DesignsGrid({
-    required this.data,
-    required this.items,
-    required this.bottomInset,
-  });
-
-  final ResponsivePageData data;
-  final List<_DesignData> items;
-  final double bottomInset;
-
-  @override
-  Widget build(BuildContext context) {
-    final leftItems = <_DesignData>[];
-    final rightItems = <_DesignData>[];
-    for (int i = 0; i < items.length; i++) {
-      if (i.isEven) {
-        leftItems.add(items[i]);
-      } else {
-        rightItems.add(items[i]);
-      }
-    }
-    return SingleChildScrollView(
-      physics: const ClampingScrollPhysics(),
-      clipBehavior: Clip.none,
-      padding: EdgeInsets.fromLTRB(
-        homeOwnerTabletInset(data),
-        data.sy(4),
-        homeOwnerTabletInset(data),
-        bottomInset + data.sy(10),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              children: List.generate(leftItems.length, (index) {
-                return Padding(
-                  padding: EdgeInsets.only(
-                    bottom: index == leftItems.length - 1 ? 0 : data.sy(12),
-                  ),
-                  child: _DesignCard(
-                    data: data,
-                    item: leftItems[index],
-                  ),
-                );
-              }),
-            ),
-          ),
-          SizedBox(width: data.sx(12)),
-          Expanded(
-            child: Column(
-              children: List.generate(rightItems.length, (index) {
-                return Padding(
-                  padding: EdgeInsets.only(
-                    bottom: index == rightItems.length - 1 ? 0 : data.sy(12),
-                  ),
-                  child: _DesignCard(
-                    data: data,
-                    item: rightItems[index],
-                  ),
-                );
-              }),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AssetsGrid extends StatelessWidget {
-  const _AssetsGrid({
-    required this.data,
-    required this.items,
-    required this.bottomInset,
-  });
-
-  final ResponsivePageData data;
-  final List<_AssetData> items;
-  final double bottomInset;
-
-  @override
-  Widget build(BuildContext context) {
-    final leftItems = <_AssetData>[];
-    final rightItems = <_AssetData>[];
-    for (int i = 0; i < items.length; i++) {
-      if (i.isEven) {
-        leftItems.add(items[i]);
-      } else {
-        rightItems.add(items[i]);
-      }
-    }
-    return SingleChildScrollView(
-      physics: const ClampingScrollPhysics(),
-      clipBehavior: Clip.none,
-      padding: EdgeInsets.fromLTRB(
-        homeOwnerTabletInset(data),
-        data.sy(4),
-        homeOwnerTabletInset(data),
-        bottomInset + data.sy(10),
-      ),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Expanded(
-            child: Column(
-              children: List.generate(leftItems.length, (index) {
-                return Padding(
-                  padding: EdgeInsets.only(
-                    bottom: index == leftItems.length - 1 ? 0 : data.sy(12),
-                  ),
-                  child: _AssetCard(
-                    data: data,
-                    item: leftItems[index],
-                  ),
-                );
-              }),
-            ),
-          ),
-          SizedBox(width: data.sx(12)),
-          Expanded(
-            child: Column(
-              children: List.generate(rightItems.length, (index) {
-                return Padding(
-                  padding: EdgeInsets.only(
-                    bottom: index == rightItems.length - 1 ? 0 : data.sy(12),
-                  ),
-                  child: _AssetCard(
-                    data: data,
-                    item: rightItems[index],
-                  ),
-                );
-              }),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _AssetCard extends StatelessWidget {
-  const _AssetCard({
-    required this.data,
-    required this.item,
-  });
-
-  final ResponsivePageData data;
-  final _AssetData item;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+  void _openSavedDesign(HomeOwnerSavedDesignItem item) {
     final url = item.previewImageUrl.trim();
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          Navigator.of(context).pushNamed(
-            AppRouter.homeOwnerInspirationProductDetails,
-            arguments: {
-              'designId': item.productId,
-              'title': item.title,
-              'previewImageUrl': url.isEmpty ? null : url,
-              'productId': item.productId,
-              'hideProductActions': true,
-            },
-          );
-        },
-        borderRadius: BorderRadius.circular(data.sr(12)),
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: Ink(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(data.sr(12)),
-              color: isDark
-                  ? AppColors.darkSurfaceElevated
-                  : const Color(0xFFE5E7EB),
-            ),
-            child: ClipRRect(
-            borderRadius: BorderRadius.circular(data.sr(12)),
-            child: Stack(
-              fit: StackFit.expand,
-              children: [
-                if (url.isNotEmpty)
-                  FirestoreImage(
-                    uri: url,
-                    fit: BoxFit.cover,
-                    placeholder: ColoredBox(
-                      color: isDark
-                          ? AppColors.darkSurfaceElevated
-                          : const Color(0xFFE5E7EB),
-                    ),
-                  )
-                else
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      image: DecorationImage(
-                        image: AssetImage(
-                          'assets/images/home_owner_estimate_slide_a.png',
-                        ),
-                        fit: BoxFit.cover,
-                      ),
-                    ),
-                  ),
-                const DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: Alignment.topCenter,
-                      end: Alignment.bottomCenter,
-                      colors: [Color(0x0022141E), Color(0x6612141E)],
-                      stops: [0.55, 1.0],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: data.sx(8),
-                  right: data.sx(8),
-                  bottom: data.sy(8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        item.title,
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.w600,
-                          fontSize: data.sp(12).clamp(11.0, 13.0),
-                          height: 1.2,
-                          shadows: const [
-                            Shadow(
-                              color: Color(0x99000000),
-                              blurRadius: 6,
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (item.remainingLabel != null) ...[
-                        SizedBox(height: data.sy(2)),
-                        Text(
-                          item.remainingLabel!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: const Color(0xFF86EFAC),
-                            fontWeight: FontWeight.w600,
-                            fontSize: data.sp(10).clamp(9.0, 11.0),
-                            height: 1.2,
-                            shadows: const [
-                              Shadow(
-                                color: Color(0x99000000),
-                                blurRadius: 6,
-                              ),
-                            ],
-                          ),
-                        ),
-                      ] else if (item.subtitle.trim().isNotEmpty) ...[
-                        SizedBox(height: data.sy(2)),
-                        Text(
-                          item.subtitle,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            color: const Color(0xFFE5E7EB),
-                            fontSize: data.sp(10).clamp(9.0, 11.0),
-                            height: 1.2,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                Positioned(
-                  top: data.sy(6),
-                  right: data.sx(6),
-                  child: Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: data.sx(8),
-                      vertical: data.sy(3),
-                    ),
-                    decoration: BoxDecoration(
-                      color: AppColors.primaryGrStart.withValues(alpha: 0.92),
-                      borderRadius: BorderRadius.circular(data.sr(999)),
-                    ),
-                    child: Text(
-                      'Owned',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w600,
-                        fontSize: data.sp(10).clamp(9.0, 11.0),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
-        ),
-      ),
+    Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerInspirationProductDetails,
+      arguments: {
+        'designId': item.designId,
+        'title': item.title,
+        'previewImageUrl': url.isEmpty ? null : url,
+        if (item.productId != null && item.productId!.trim().isNotEmpty)
+          'productId': item.productId,
+        'hideProductActions': true,
+      },
+    );
+  }
+
+  void _toggleSavedDesign(HomeOwnerSavedDesignItem item) {
+    DesignWishlist.instance.toggle(
+      designId: item.designId,
+      title: item.title,
+      previewImageUrl: item.previewImageUrl.trim(),
+      productId: item.productId,
+    );
+  }
+
+  void _openSavedAsset(HomeOwnerSavedAssetItem item) {
+    final url = item.previewImageUrl.trim();
+    Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerInspirationProductDetails,
+      arguments: {
+        'designId': item.productId,
+        'title': item.title,
+        'previewImageUrl': url.isEmpty ? null : url,
+        'productId': item.productId,
+        'hideProductActions': true,
+      },
     );
   }
 }
@@ -1153,118 +927,6 @@ class _EmptyState extends StatelessWidget {
           color: isDark ? AppColors.darkMutedText : const Color(0xFF8C95A3),
           fontSize: data.sp(14).clamp(12.0, 14.0),
           fontWeight: FontWeight.w500,
-        ),
-      ),
-    );
-  }
-}
-
-class _DesignCard extends StatelessWidget {
-  const _DesignCard({
-    required this.data,
-    required this.item,
-  });
-
-  final ResponsivePageData data;
-  final _DesignData item;
-
-  @override
-  Widget build(BuildContext context) {
-    final isDark = Theme.of(context).brightness == Brightness.dark;
-    final url = item.previewImageUrl.trim();
-    return Material(
-      color: Colors.transparent,
-      child: InkWell(
-        onTap: () {
-          Navigator.of(context).pushNamed(
-            AppRouter.homeOwnerInspirationProductDetails,
-            arguments: {
-              'designId': item.designId,
-              'title': item.title,
-              'previewImageUrl': url.isEmpty ? null : url,
-              if (item.productId != null && item.productId!.trim().isNotEmpty)
-                'productId': item.productId,
-              'hideProductActions': true,
-            },
-          );
-        },
-        borderRadius: BorderRadius.circular(data.sr(12)),
-        child: AspectRatio(
-          aspectRatio: 1,
-          child: Ink(
-            width: double.infinity,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(data.sr(12)),
-              color: isDark
-                  ? AppColors.darkSurfaceElevated
-                  : const Color(0xFFE5E7EB),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(data.sr(12)),
-              child: Stack(
-                fit: StackFit.expand,
-                children: [
-                  if (url.isNotEmpty)
-                    FirestoreImage(
-                      uri: url,
-                      fit: BoxFit.cover,
-                      placeholder: ColoredBox(
-                        color: isDark
-                            ? AppColors.darkSurfaceElevated
-                            : const Color(0xFFE5E7EB),
-                      ),
-                    )
-                  else
-                    const DecoratedBox(
-                      decoration: BoxDecoration(
-                        image: DecorationImage(
-                          image: AssetImage(
-                            'assets/images/home_owner_estimate_slide_a.png',
-                          ),
-                          fit: BoxFit.cover,
-                        ),
-                      ),
-                    ),
-                  const DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [Color(0x0022141E), Color(0x4D22141E)],
-                        stops: [0.65, 1.0],
-                      ),
-                    ),
-                  ),
-                  Positioned(
-                    top: data.sy(6),
-                    right: data.sx(6),
-                    child: Material(
-                      color: Colors.transparent,
-                      child: InkWell(
-                        onTap: () {
-                          DesignWishlist.instance.toggle(
-                            designId: item.designId,
-                            title: item.title,
-                            previewImageUrl: url,
-                            productId: item.productId,
-                          );
-                        },
-                        customBorder: const CircleBorder(),
-                        child: Padding(
-                          padding: EdgeInsets.all(data.sr(4)),
-                          child: Icon(
-                            Icons.favorite,
-                            color: const Color(0xFFE74C5B),
-                            size: data.sr(22).clamp(20.0, 24.0),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
         ),
       ),
     );
@@ -1397,7 +1059,9 @@ class _EstimateCardState extends State<_EstimateCard>
     final cardSurface = isDark ? AppColors.darkSurface : Colors.white;
     final cardBorder = isDark ? AppColors.darkBorder : const Color(0xFFE5E7EB);
     final titleColor = isDark ? AppColors.darkText : const Color(0xFF4A5565);
-    final dateColor = isDark ? AppColors.darkMutedText : const Color(0xFF6A7282);
+    final dateColor = isDark
+        ? AppColors.darkMutedText
+        : const Color(0xFF6A7282);
 
     Widget cardBody() {
       return Row(
@@ -1521,36 +1185,4 @@ class _EstimateData {
   final String title;
   final String dateText;
   final String folderIconId;
-}
-
-class _DesignData {
-  const _DesignData({
-    required this.designId,
-    required this.title,
-    this.previewImageUrl = '',
-    this.productId,
-  });
-
-  final String designId;
-  final String title;
-  final String previewImageUrl;
-  final String? productId;
-}
-
-class _AssetData {
-  const _AssetData({
-    required this.productId,
-    required this.title,
-    this.subtitle = '',
-    this.previewImageUrl = '',
-    this.purchasedAtMs = 0,
-    this.remainingLabel,
-  });
-
-  final String productId;
-  final String title;
-  final String subtitle;
-  final String previewImageUrl;
-  final int purchasedAtMs;
-  final String? remainingLabel;
 }
