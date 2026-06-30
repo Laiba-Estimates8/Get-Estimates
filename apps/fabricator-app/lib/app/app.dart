@@ -3,7 +3,6 @@ import 'package:app/core/l10n/app_locale_controller.dart';
 import 'package:app/core/l10n/app_localizations.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 
@@ -36,33 +35,24 @@ class MyApp extends StatelessWidget {
         return ValueListenableBuilder<ThemeMode>(
           valueListenable: AppThemeController.instance.themeModeNotifier,
           builder: (context, themeMode, child) {
-            return StreamBuilder<User?>(
-              stream: FirebaseAuth.instance.authStateChanges(),
-              builder: (context, snapshot) {
-                final hasSession = snapshot.data != null;
-                return MaterialApp(
-                  key: ValueKey('app-${hasSession ? snapshot.data?.uid : 'guest'}'),
-                  debugShowCheckedModeBanner: false,
-                  locale: selectedLocale,
-                  themeMode: themeMode,
-                  scrollBehavior: const _NoStretchScrollBehavior(),
-                  onGenerateTitle: (context) =>
-                      AppLocalizations.of(context).appTitle,
-                  theme: AppTheme.lightTheme,
-                  darkTheme: AppTheme.darkTheme,
-                  localizationsDelegates: const [
-                    AppLocalizationsDelegate(),
-                    GlobalMaterialLocalizations.delegate,
-                    GlobalWidgetsLocalizations.delegate,
-                    GlobalCupertinoLocalizations.delegate,
-                  ],
-                  supportedLocales: AppLocalizations.supportedLocales,
-                  initialRoute: hasSession
-                      ? AppRouter.fabricatorInterface
-                      : AppRouter.splash,
-                  onGenerateRoute: AppRouter.onGenerateRoute,
-                );
-              },
+            return MaterialApp(
+              debugShowCheckedModeBanner: false,
+              locale: selectedLocale,
+              themeMode: themeMode,
+              scrollBehavior: const _NoStretchScrollBehavior(),
+              onGenerateTitle: (context) =>
+                  AppLocalizations.of(context).appTitle,
+              theme: AppTheme.lightTheme,
+              darkTheme: AppTheme.darkTheme,
+              localizationsDelegates: const [
+                AppLocalizationsDelegate(),
+                GlobalMaterialLocalizations.delegate,
+                GlobalWidgetsLocalizations.delegate,
+                GlobalCupertinoLocalizations.delegate,
+              ],
+              supportedLocales: AppLocalizations.supportedLocales,
+              initialRoute: AppRouter.splash,
+              onGenerateRoute: AppRouter.onGenerateRoute,
             );
           },
         );

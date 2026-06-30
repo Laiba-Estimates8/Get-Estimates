@@ -1,0 +1,32 @@
+import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
+
+abstract class FabricatorBidProjectsRepositoryContract {
+  Stream<List<FabricatorBidProjectListing>> watchOpenBidListings();
+
+  Future<FabricatorBidProjectContext> loadBidProjectContext(String projectId);
+
+  Future<void> submitBid({
+    required String projectId,
+    required int customerBudget,
+    required int quotationAmount,
+    required String proposalText,
+  });
+
+  Stream<List<FabricatorSubmittedBidProject>> watchMySubmittedBids();
+
+  Stream<List<FabricatorBidThreadSummary>> watchBidThreads();
+
+  Stream<List<BidChatMessage>> watchBidChatMessages({
+    required String bidProjectId,
+    required String vendorId,
+  });
+
+  Future<void> sendBidChatMessage({
+    required String bidProjectId,
+    required String vendorId,
+    required String text,
+    String messageType,
+    String imageBase64,
+    String imageMime,
+  });
+}

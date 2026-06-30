@@ -105,8 +105,6 @@ dependencies {
     // phone / reCAPTCHA mitigations; aligns transitive FlutterFire artifacts on this module.
     implementation(platform("com.google.firebase:firebase-bom:33.6.0"))
     implementation("com.google.firebase:firebase-auth")
-    // Required for App Check Play Integrity attestation (phone auth silent verification on Play builds).
-    implementation("com.google.firebase:firebase-appcheck-playintegrity")
 }
 
 // Flutter writes release APKs under <project>/build/app/outputs/flutter-apk/ (not android/app/build).

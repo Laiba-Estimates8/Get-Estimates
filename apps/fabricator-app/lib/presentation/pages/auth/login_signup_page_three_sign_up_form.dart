@@ -421,6 +421,9 @@ class _LoginSignupPageThreeSignUpFormState
                                           context,
                                         ).pushReplacementNamed(
                                           AppRouter.loginSignupFourPhoneNumber,
+                                          arguments: const {
+                                            'flow': 'phone-signup',
+                                          },
                                         );
                                       }
                                     : null,

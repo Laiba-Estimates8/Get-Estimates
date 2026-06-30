@@ -1,0 +1,6 @@
+interface:
+  display_name: "GetEstimates Master Rules"
+  short_description: "Repo delivery and Flutter migration rules"
+  default_prompt: "Use $getestimates-master-rules to apply GetEstimates delivery, changelog, and architecture standards."
+policy:
+  allow_implicit_invocation: true

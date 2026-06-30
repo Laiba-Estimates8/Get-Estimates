@@ -1,7 +1,11 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
+import 'package:app/core/fabricator/fabricator_user_state_repository.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
@@ -18,28 +22,78 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
+  final AuthenticationRepository _authRepository =
+      AuthenticationRepository.instance;
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final _phoneFormatter = _PakistanPhoneFormatter();
   bool _obscurePassword = true;
   bool _hasAcceptedTerms = true;
+  bool _isLoading = false;
+  String _errorMessage = '';
 
-  String _routeForSelectedRole() {
-    if (SignUpFlow.instance.selectedRole == UserRole.fabricator &&
-        SignUpFlow.instance.isAwaitingFabricatorApproval) {
-      return AppRouter.fabricatorApprovalPending;
-    }
-    if (SignUpFlow.instance.selectedRole == UserRole.fabricator) {
-      return AppRouter.fabricatorVerification;
-    }
-    return AppRouter.fabricatorInterface;
-  }
+  bool get _canLogin =>
+      _hasAcceptedTerms &&
+      !_isLoading &&
+      _phoneController.text.replaceAll(RegExp(r'\D'), '').length == 10 &&
+      _passwordController.text.trim().isNotEmpty;
 
   @override
   void dispose() {
     _phoneController.dispose();
     _passwordController.dispose();
     super.dispose();
+  }
+
+  Future<void> _signIn() async {
+    if (!_canLogin) return;
+    setState(() {
+      _isLoading = true;
+      _errorMessage = '';
+    });
+    try {
+      final localPhone = _phoneController.text.replaceAll(RegExp(r'\D'), '');
+      await _authRepository.signInWithPhonePassword(
+        tenDigitLocalPhone: localPhone,
+        password: _passwordController.text.trim(),
+      );
+      await LocalStorageService.instance.setIsLoggedIn(true);
+      if (!mounted) return;
+      final route = await FabricatorUserStateRepository.instance
+          .routeForCurrentUser();
+      if (!mounted) return;
+      Navigator.of(context).pushNamedAndRemoveUntil(route, (_) => false);
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = _friendlyAuthError(e);
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _errorMessage = 'Could not sign in right now. Please try again.';
+      });
+    }
+  }
+
+  String _friendlyAuthError(FirebaseAuthException e) {
+    switch (e.code) {
+      case 'invalid-credential':
+      case 'wrong-password':
+      case 'invalid-email':
+      case 'user-not-found':
+        return 'Incorrect phone number or password.';
+      case 'too-many-requests':
+        return 'Too many attempts. Please try again shortly.';
+      case 'network-request-failed':
+        return 'Network error. Please check your connection and retry.';
+      default:
+        return e.message?.trim().isNotEmpty == true
+            ? e.message!.trim()
+            : 'Could not sign in right now. Please try again.';
+    }
   }
 
   @override
@@ -63,22 +117,20 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
         final cardBorder = AppColors.borderFor(context);
         final titleColor = AppColors.textFor(context);
         final secondaryColor = AppColors.mutedFor(context);
-        final canLogin = _hasAcceptedTerms;
         final keyboardInset = MediaQuery.viewInsetsOf(context).bottom;
-        // Move content up by the full keyboard height so the sign-in card stays visible.
         final keyboardShift = keyboardInset;
         final topBlockTop = (data.sy(89) - (keyboardShift * 0.55)).clamp(
           8.0,
           98.0,
         );
         final topBlockHeight = data.sy(190).clamp(150.0, 190.0);
-        final desiredCardHeight = data.sy(380).clamp(325.0, 420.0);
+        final desiredCardHeight = data.sy(400).clamp(340.0, 440.0);
         final cardTopMin = topBlockTop + topBlockHeight + data.sy(16);
         const cardBottomGap = 24.0;
         final cardHeight = data.fitHeight(
           preferredHeight: desiredCardHeight,
           top: cardTopMin,
-          minHeight: 260.0,
+          minHeight: 280.0,
           bottomSpacing: cardBottomGap,
         );
         final cardTop = data.fitTop(
@@ -169,7 +221,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                     ),
                     SizedBox(height: data.sy(3)),
                     Text(
-                      'Please enter your details to Log in and\naccess to your dashboard.',
+                      'Enter your phone number and password to access your fabricator dashboard.',
                       textAlign: TextAlign.center,
                       style: TextStyle(
                         color: const Color(0xFFE6E6E6),
@@ -241,8 +293,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                           },
                                           child: Text(
                                             'Sign Up',
-                                          style: TextStyle(
-                                            color: const Color(0xFF2F7C5C),
+                                            style: TextStyle(
+                                              color: const Color(0xFF2F7C5C),
                                               fontWeight: FontWeight.w500,
                                               fontSize: data
                                                   .sy(14)
@@ -262,12 +314,13 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                   hint: '300-0000-000',
                                   controller: _phoneController,
                                   prefixText: '+92',
-                                  prefixIcon: null,
                                   keyboardType: TextInputType.phone,
                                   inputFormatters: <TextInputFormatter>[
                                     FilteringTextInputFormatter.digitsOnly,
                                     _phoneFormatter,
                                   ],
+                                  onChanged: (_) =>
+                                      setState(() => _errorMessage = ''),
                                 ),
                                 SizedBox(height: data.sy(25)),
                                 _SignInInputField(
@@ -275,7 +328,6 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                   label: 'Password',
                                   hint: '',
                                   controller: _passwordController,
-                                  prefixIcon: null,
                                   prefixSvg: _SignInInputField.passwordSvg,
                                   obscureText: _obscurePassword,
                                   obscuringCharacter: '*',
@@ -287,7 +339,23 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                       _obscurePassword = !_obscurePassword;
                                     });
                                   },
+                                  onChanged: (_) =>
+                                      setState(() => _errorMessage = ''),
                                 ),
+                                if (_errorMessage.isNotEmpty) ...[
+                                  SizedBox(height: data.sy(12)),
+                                  Align(
+                                    alignment: Alignment.centerLeft,
+                                    child: Text(
+                                      _errorMessage,
+                                      style: TextStyle(
+                                        color: const Color(0xFFD13E3E),
+                                        fontWeight: FontWeight.w500,
+                                        fontSize: data.sy(11).clamp(9.0, 11.0),
+                                      ),
+                                    ),
+                                  ),
+                                ],
                                 SizedBox(height: data.sy(25)),
                                 Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,7 +418,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                               gradient: LinearGradient(
                                 begin: Alignment.centerLeft,
                                 end: Alignment.centerRight,
-                                colors: canLogin
+                                colors: _canLogin
                                     ? const [
                                         Color(0xFF4C8F70),
                                         Color(0xFF3A7057),
@@ -364,48 +432,35 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                             ),
                             child: Material(
                               color: Colors.transparent,
-                                child: InkWell(
-                                  borderRadius: BorderRadius.circular(
+                              child: InkWell(
+                                borderRadius: BorderRadius.circular(
                                   data.sy(14),
                                 ),
-                                onTap: canLogin
-                                    ? () => Navigator.of(context)
-                                          .pushReplacementNamed(
-                                            _routeForSelectedRole(),
-                                          )
-                                    : null,
+                                onTap: _canLogin ? _signIn : null,
                                 child: Center(
-                                  child: Text(
-                                    'Log in',
-                                    style: TextStyle(
-                                      color: canLogin
-                                          ? const Color(0xFFF0F5F3)
-                                          : const Color(0xFFDCE5E1),
-                                      fontWeight: FontWeight.w600,
-                                      fontSize: data.sy(14).clamp(12.0, 14.0),
-                                    ),
-                                  ),
+                                  child: _isLoading
+                                      ? const SizedBox(
+                                          width: 22,
+                                          height: 22,
+                                          child: CircularProgressIndicator(
+                                            color: Colors.white,
+                                            strokeWidth: 2.5,
+                                          ),
+                                        )
+                                      : Text(
+                                          'Log in',
+                                          style: TextStyle(
+                                            color: _canLogin
+                                                ? const Color(0xFFF0F5F3)
+                                                : const Color(0xFFDCE5E1),
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: data
+                                                .sy(14)
+                                                .clamp(12.0, 14.0),
+                                          ),
+                                        ),
                                 ),
                               ),
-                            ),
-                          ),
-                        ),
-                        SizedBox(height: data.sy(16).clamp(10.0, 16.0)),
-                        GestureDetector(
-                          onTap: () {
-                            Navigator.of(
-                              context,
-                            ).pushNamed(AppRouter.resetPassword);
-                          },
-                          child: Text(
-                            'Forgot password?',
-                            style: TextStyle(
-                              color: const Color(0xFF2F7C5C),
-                              fontWeight: FontWeight.w600,
-                              fontSize: data.sy(12).clamp(10.0, 12.0),
-                              height: 16 / 12,
-                              decoration: TextDecoration.underline,
-                              decorationColor: const Color(0xFF2F7C5C),
                             ),
                           ),
                         ),
@@ -468,7 +523,6 @@ class _MiniToggle extends StatelessWidget {
   }
 }
 
-// ignore: unused_element_parameter
 class _SignInInputField extends StatelessWidget {
   const _SignInInputField({
     required this.data,
@@ -476,23 +530,20 @@ class _SignInInputField extends StatelessWidget {
     required this.hint,
     required this.controller,
     this.prefixText,
-
     this.prefixSvg,
-    // ignore: unused_element_parameter
-    this.prefixIcon,
     this.suffixIcon,
     this.onSuffixTap,
     this.keyboardType,
     this.inputFormatters,
     this.obscureText = false,
     this.obscuringCharacter = '•',
+    this.onChanged,
   });
 
   final ResponsivePageData data;
   final String label;
   final String hint;
   final TextEditingController controller;
-  final IconData? prefixIcon;
   final String? prefixText;
   final String? prefixSvg;
   final IconData? suffixIcon;
@@ -501,6 +552,7 @@ class _SignInInputField extends StatelessWidget {
   final List<TextInputFormatter>? inputFormatters;
   final bool obscureText;
   final String obscuringCharacter;
+  final ValueChanged<String>? onChanged;
 
   static const passwordSvg =
       '''<svg xmlns="http://www.w3.org/2000/svg" width="200" height="200" viewBox="0 0 24 24"><path fill="#979797" d="m10.758 11.828l7.849-7.849l1.414 1.414l-1.414 1.414l2.474 2.475l-1.414 1.415l-2.475-2.475l-1.414 1.414l2.121 2.121l-1.414 1.414l-2.121-2.12l-2.192 2.191a5.002 5.002 0 0 1-7.708 6.293a5 5 0 0 1 6.294-7.707Zm-.637 6.293A3 3 0 1 0 5.88 13.88a3 3 0 0 0 4.242 4.242Z"/></svg>''';
@@ -557,11 +609,7 @@ class _SignInInputField extends StatelessWidget {
                   size: data.sy(16).clamp(12.0, 16.0),
                 ),
                 SizedBox(width: data.sx(8)),
-                Container(
-                  width: 1,
-                  height: data.sy(18),
-                  color: dividerColor,
-                ),
+                Container(width: 1, height: data.sy(18), color: dividerColor),
                 SizedBox(width: data.sx(10)),
               ] else if (prefixSvg != null) ...[
                 SizedBox(
@@ -574,13 +622,6 @@ class _SignInInputField extends StatelessWidget {
                   ),
                 ),
                 SizedBox(width: data.sx(10)),
-              ] else if (prefixIcon != null) ...[
-                Icon(
-                  prefixIcon,
-                  size: data.sy(16).clamp(12.0, 16.0),
-                  color: iconColor,
-                ),
-                SizedBox(width: data.sx(10)),
               ],
               Expanded(
                 child: TextField(
@@ -589,6 +630,7 @@ class _SignInInputField extends StatelessWidget {
                   inputFormatters: inputFormatters,
                   obscureText: obscureText,
                   obscuringCharacter: obscuringCharacter,
+                  onChanged: onChanged,
                   cursorColor: AppColors.primaryGrStart,
                   style: TextStyle(
                     color: fieldColor,

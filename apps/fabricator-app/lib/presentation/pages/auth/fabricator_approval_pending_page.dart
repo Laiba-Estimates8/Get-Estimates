@@ -1,5 +1,4 @@
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -108,16 +107,6 @@ class FabricatorApprovalPendingPage extends StatelessWidget {
                     ),
                   ),
                   SizedBox(height: data.sy(10)),
-                  TextButton(
-                    onPressed: () {
-                      SignUpFlow.instance.markFabricatorApproved();
-                      Navigator.of(context).pushNamedAndRemoveUntil(
-                        AppRouter.loginSignupSixSignIn,
-                        (_) => false,
-                      );
-                    },
-                    child: const Text('Demo: Mark Approved'),
-                  ),
                 ],
               ),
             ),

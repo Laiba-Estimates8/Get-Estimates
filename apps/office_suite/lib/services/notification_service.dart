@@ -3,6 +3,8 @@ import 'dart:async';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:office_suite/constants/module_nav.dart';
+import 'package:office_suite/features/fabricator_verification/domain/entities/fabricator_verification_record.dart';
+import 'package:office_suite/features/fabricator_verification/fabricator_verification_feature.dart';
 import 'package:office_suite/services/user_management_service.dart';
 
 class AppNotificationItem {
@@ -65,7 +67,9 @@ class NotificationService {
     late StreamController<List<AppNotificationItem>> controller;
     final subs = <StreamSubscription<List<AppNotificationItem>>>[];
     final partials = List<List<AppNotificationItem>>.filled(
-        sources.length, const <AppNotificationItem>[]);
+      sources.length,
+      const <AppNotificationItem>[],
+    );
 
     void emit() {
       final merged = <AppNotificationItem>[];
@@ -83,18 +87,20 @@ class NotificationService {
       onListen: () {
         for (var i = 0; i < sources.length; i++) {
           final idx = i;
-          subs.add(sources[idx].stream.listen(
-            (items) {
-              partials[idx] = items;
-              emit();
-            },
-            onError: (Object err, StackTrace st) {
-              // Treat a failing source as empty so one query never disables
-              // the whole notification feed.
-              partials[idx] = const [];
-              emit();
-            },
-          ));
+          subs.add(
+            sources[idx].stream.listen(
+              (items) {
+                partials[idx] = items;
+                emit();
+              },
+              onError: (Object err, StackTrace st) {
+                // Treat a failing source as empty so one query never disables
+                // the whole notification feed.
+                partials[idx] = const [];
+                emit();
+              },
+            ),
+          );
         }
       },
       onCancel: () async {
@@ -150,138 +156,135 @@ class NotificationService {
   // ---------------------------------------------------------------------------
 
   List<_NotificationSource> _forCommandRoles() => [
-        _snapshotSource(
-          _db.collection('leads').where('status', isEqualTo: 'New').snapshots(),
-          (snap) => snap.docs.isEmpty
-              ? const []
-              : [
-                  AppNotificationItem(
-                    title: 'New leads need assignment',
-                    message:
-                        '${snap.docs.length} new leads are waiting in pipeline.',
-                    icon: Icons.person_search_outlined,
-                    color: const Color(0xFF0EA5E9),
-                    targetRoute: routeLeads,
-                  )
-                ],
-        ),
-        _snapshotSource(
-          _db
-              .collection('tasks')
-              .where('status', isEqualTo: 'Pending')
-              .snapshots(),
-          (snap) => snap.docs.isEmpty
-              ? const []
-              : [
-                  AppNotificationItem(
-                    title: 'Pending tasks',
-                    message:
-                        '${snap.docs.length} tasks are still pending completion.',
-                    icon: Icons.task_alt_outlined,
-                    color: const Color(0xFF16A34A),
-                    targetRoute: routeTasks,
-                  )
-                ],
-        ),
-        _snapshotSource(
-          _db
-              .collection('tickets')
-              .where('status', whereIn: ['Open', 'In Progress']).snapshots(),
-          (snap) => snap.docs.isEmpty
-              ? const []
-              : [
-                  AppNotificationItem(
-                    title: 'Customer tickets open',
-                    message:
-                        '${snap.docs.length} support tickets require follow-up.',
-                    icon: Icons.support_agent_outlined,
-                    color: const Color(0xFFDB2777),
-                    targetRoute: routeTickets,
-                  )
-                ],
-        ),
-        _snapshotSource(
-          _db
-              .collection('vetting_requests')
-              .where('status', isEqualTo: 'Pending')
-              .snapshots(),
-          (snap) => snap.docs.isEmpty
-              ? const []
-              : [
-                  AppNotificationItem(
-                    title: 'Vetting requests waiting',
-                    message:
-                        '${snap.docs.length} requests need a vetting officer.',
-                    icon: Icons.fact_check_outlined,
-                    color: const Color(0xFFEA580C),
-                    targetRoute: routeVettingRequests,
-                  )
-                ],
-        ),
-        _snapshotSource(
-          _db.collection('bid_projects').snapshots(),
-          (snap) {
-            if (snap.docs.isEmpty) return const [];
-            return [
+    _snapshotSource(
+      _db.collection('leads').where('status', isEqualTo: 'New').snapshots(),
+      (snap) => snap.docs.isEmpty
+          ? const []
+          : [
               AppNotificationItem(
-                title: 'Live homeowner bids',
-                message: '${snap.docs.length} active bid project(s) on the '
-                    'Bid Eye board.',
-                icon: Icons.visibility_outlined,
+                title: 'New leads need assignment',
+                message:
+                    '${snap.docs.length} new leads are waiting in pipeline.',
+                icon: Icons.person_search_outlined,
                 color: const Color(0xFF0EA5E9),
-                targetRoute: routeBidEye,
+                targetRoute: routeLeads,
               ),
-            ];
-          },
+            ],
+    ),
+    _snapshotSource(
+      _db.collection('tasks').where('status', isEqualTo: 'Pending').snapshots(),
+      (snap) => snap.docs.isEmpty
+          ? const []
+          : [
+              AppNotificationItem(
+                title: 'Pending tasks',
+                message:
+                    '${snap.docs.length} tasks are still pending completion.',
+                icon: Icons.task_alt_outlined,
+                color: const Color(0xFF16A34A),
+                targetRoute: routeTasks,
+              ),
+            ],
+    ),
+    _snapshotSource(
+      _db
+          .collection('tickets')
+          .where('status', whereIn: ['Open', 'In Progress'])
+          .snapshots(),
+      (snap) => snap.docs.isEmpty
+          ? const []
+          : [
+              AppNotificationItem(
+                title: 'Customer tickets open',
+                message:
+                    '${snap.docs.length} support tickets require follow-up.',
+                icon: Icons.support_agent_outlined,
+                color: const Color(0xFFDB2777),
+                targetRoute: routeTickets,
+              ),
+            ],
+    ),
+    _snapshotSource(
+      _db
+          .collection('vetting_requests')
+          .where('status', isEqualTo: 'Pending')
+          .snapshots(),
+      (snap) => snap.docs.isEmpty
+          ? const []
+          : [
+              AppNotificationItem(
+                title: 'Vetting requests waiting',
+                message: '${snap.docs.length} requests need a vetting officer.',
+                icon: Icons.fact_check_outlined,
+                color: const Color(0xFFEA580C),
+                targetRoute: routeVettingRequests,
+              ),
+            ],
+    ),
+    _snapshotSource(_db.collection('bid_projects').snapshots(), (snap) {
+      if (snap.docs.isEmpty) return const [];
+      return [
+        AppNotificationItem(
+          title: 'Live homeowner bids',
+          message:
+              '${snap.docs.length} active bid project(s) on the '
+              'Bid Eye board.',
+          icon: Icons.visibility_outlined,
+          color: const Color(0xFF0EA5E9),
+          targetRoute: routeBidEye,
         ),
       ];
+    }),
+  ];
 
   List<_NotificationSource> _forSalesAndMAG() => [
-        _snapshotSource(
-          _db.collection('leads').snapshots(),
-          (snap) {
-            final newLeads = snap.docs
-                .where((d) => (d.data()['status'] ?? '').toString() == 'New')
-                .length;
-            final assigned = snap.docs
-                .where((d) => (d.data()['status'] ?? '').toString() == 'Assigned')
-                .length;
-            final inProgress = snap.docs
-                .where(
-                    (d) => (d.data()['status'] ?? '').toString() == 'In Progress')
-                .length;
-            final items = <AppNotificationItem>[];
-            if (newLeads > 0) {
-              items.add(AppNotificationItem(
-                title: 'New leads uploaded',
-                message: '$newLeads new leads are available for assignment.',
-                icon: Icons.trending_up_rounded,
-                color: const Color(0xFF0284C7),
-                targetRoute: routeLeads,
-              ));
-            }
-            if (assigned > 0) {
-              items.add(AppNotificationItem(
-                title: 'Assigned leads',
-                message: '$assigned leads are assigned to FSE.',
-                icon: Icons.assignment_ind_outlined,
-                color: const Color(0xFF7C3AED),
-                targetRoute: routeLeads,
-              ));
-            }
-            if (inProgress > 0) {
-              items.add(AppNotificationItem(
-                title: 'Active field visits',
-                message: '$inProgress leads are in progress with FSE.',
-                icon: Icons.engineering_outlined,
-                color: const Color(0xFF0F766E),
-                targetRoute: routeLeads,
-              ));
-            }
-            return items;
-          },
-        ),
-      ];
+    _snapshotSource(_db.collection('leads').snapshots(), (snap) {
+      final newLeads = snap.docs
+          .where((d) => (d.data()['status'] ?? '').toString() == 'New')
+          .length;
+      final assigned = snap.docs
+          .where((d) => (d.data()['status'] ?? '').toString() == 'Assigned')
+          .length;
+      final inProgress = snap.docs
+          .where((d) => (d.data()['status'] ?? '').toString() == 'In Progress')
+          .length;
+      final items = <AppNotificationItem>[];
+      if (newLeads > 0) {
+        items.add(
+          AppNotificationItem(
+            title: 'New leads uploaded',
+            message: '$newLeads new leads are available for assignment.',
+            icon: Icons.trending_up_rounded,
+            color: const Color(0xFF0284C7),
+            targetRoute: routeLeads,
+          ),
+        );
+      }
+      if (assigned > 0) {
+        items.add(
+          AppNotificationItem(
+            title: 'Assigned leads',
+            message: '$assigned leads are assigned to FSE.',
+            icon: Icons.assignment_ind_outlined,
+            color: const Color(0xFF7C3AED),
+            targetRoute: routeLeads,
+          ),
+        );
+      }
+      if (inProgress > 0) {
+        items.add(
+          AppNotificationItem(
+            title: 'Active field visits',
+            message: '$inProgress leads are in progress with FSE.',
+            icon: Icons.engineering_outlined,
+            color: const Color(0xFF0F766E),
+            targetRoute: routeLeads,
+          ),
+        );
+      }
+      return items;
+    }),
+  ];
 
   List<_NotificationSource> _forFSE(String? userId) {
     if (userId == null || userId.isEmpty) return const [];
@@ -297,7 +300,9 @@ class NotificationService {
               .where((d) => (d.data()['status'] ?? '').toString() == 'Pending')
               .length;
           final inProgress = snap.docs
-              .where((d) => (d.data()['status'] ?? '').toString() == 'In Progress')
+              .where(
+                (d) => (d.data()['status'] ?? '').toString() == 'In Progress',
+              )
               .length;
           final noAttachment = snap.docs.where((d) {
             final data = d.data();
@@ -306,31 +311,37 @@ class NotificationService {
             return status == 'Completed' && attachment.isEmpty;
           }).length;
           if (pending > 0) {
-            items.add(AppNotificationItem(
-              title: 'Assigned tasks pending',
-              message: '$pending tasks are waiting for your first update.',
-              icon: Icons.assignment_late_outlined,
-              color: const Color(0xFFD97706),
-              targetRoute: routeTasks,
-            ));
+            items.add(
+              AppNotificationItem(
+                title: 'Assigned tasks pending',
+                message: '$pending tasks are waiting for your first update.',
+                icon: Icons.assignment_late_outlined,
+                color: const Color(0xFFD97706),
+                targetRoute: routeTasks,
+              ),
+            );
           }
           if (inProgress > 0) {
-            items.add(AppNotificationItem(
-              title: 'Continue in-progress tasks',
-              message: '$inProgress tasks are currently in progress.',
-              icon: Icons.engineering_outlined,
-              color: const Color(0xFF2563EB),
-              targetRoute: routeTasks,
-            ));
+            items.add(
+              AppNotificationItem(
+                title: 'Continue in-progress tasks',
+                message: '$inProgress tasks are currently in progress.',
+                icon: Icons.engineering_outlined,
+                color: const Color(0xFF2563EB),
+                targetRoute: routeTasks,
+              ),
+            );
           }
           if (noAttachment > 0) {
-            items.add(AppNotificationItem(
-              title: 'Upload task evidence',
-              message: '$noAttachment completed tasks have no attachment.',
-              icon: Icons.attachment_outlined,
-              color: const Color(0xFF9333EA),
-              targetRoute: routeTasks,
-            ));
+            items.add(
+              AppNotificationItem(
+                title: 'Upload task evidence',
+                message: '$noAttachment completed tasks have no attachment.',
+                icon: Icons.attachment_outlined,
+                color: const Color(0xFF9333EA),
+                targetRoute: routeTasks,
+              ),
+            );
           }
           return items;
         },
@@ -339,78 +350,79 @@ class NotificationService {
   }
 
   List<_NotificationSource> _forQC() => [
-        _snapshotSource(
-          _db
-              .collection('fabricators')
-              .where('kycStatus', isEqualTo: 'Pending')
-              .snapshots(),
-          (snap) => snap.docs.isEmpty
-              ? const []
-              : [
-                  AppNotificationItem(
-                    title: 'Fabricator KYC queue',
-                    message:
-                        '${snap.docs.length} fabricators are waiting for KYC approval.',
-                    icon: Icons.precision_manufacturing_outlined,
-                    color: const Color(0xFF7C3AED),
-                    targetRoute: routeVendors,
-                  )
-                ],
-        ),
-        _snapshotSource(
-          _db
-              .collection('vetting_forms')
-              .where(
-                'createdAt',
-                isGreaterThanOrEqualTo: Timestamp.fromDate(
-                  DateTime.now().subtract(const Duration(days: 7)),
+    _streamSource<List<FabricatorVerificationRecord>>(
+      FabricatorVerificationFeature.watchRecords(),
+      (records) {
+        final pending = records.where((item) => item.isPending).length;
+        return pending == 0
+            ? const []
+            : [
+                AppNotificationItem(
+                  title: 'Fabricator KYC queue',
+                  message: '$pending fabricators are waiting for KYC approval.',
+                  icon: Icons.precision_manufacturing_outlined,
+                  color: const Color(0xFF7C3AED),
+                  targetRoute: routeVendors,
                 ),
-              )
-              .snapshots(),
-          (snap) => snap.docs.isEmpty
-              ? const []
-              : [
-                  AppNotificationItem(
-                    title: 'New vetting submissions',
-                    message: '${snap.docs.length} vetting form(s) submitted '
-                        'in the last 7 days — open Submissions to review.',
-                    icon: Icons.checklist_rounded,
-                    color: const Color(0xFF0EA5E9),
-                    targetRoute: routeVettingSubmissions,
-                  )
-                ],
-        ),
-      ];
+              ];
+      },
+    ),
+    _snapshotSource(
+      _db
+          .collection('vetting_forms')
+          .where(
+            'createdAt',
+            isGreaterThanOrEqualTo: Timestamp.fromDate(
+              DateTime.now().subtract(const Duration(days: 7)),
+            ),
+          )
+          .snapshots(),
+      (snap) => snap.docs.isEmpty
+          ? const []
+          : [
+              AppNotificationItem(
+                title: 'New vetting submissions',
+                message:
+                    '${snap.docs.length} vetting form(s) submitted '
+                    'in the last 7 days — open Submissions to review.',
+                icon: Icons.checklist_rounded,
+                color: const Color(0xFF0EA5E9),
+                targetRoute: routeVettingSubmissions,
+              ),
+            ],
+    ),
+  ];
 
   List<_NotificationSource> _forFinance() => [
-        _snapshotSource(
-          _db
-              .collection('finance_transactions')
-              .where('paymentStatus', isEqualTo: 'Due')
-              .snapshots(),
-          (snap) {
-            if (snap.docs.isEmpty) return const [];
-            final total = snap.docs.fold<double>(0, (acc, d) {
-              final amount = (d.data()['amount'] as num?)?.toDouble() ?? 0;
-              return acc + amount;
-            });
-            return [
-              AppNotificationItem(
-                title: 'Outstanding payments',
-                message: '${snap.docs.length} transaction(s) marked Due — '
-                    'PKR ${total.toStringAsFixed(0)} outstanding.',
-                icon: Icons.payments_outlined,
-                color: const Color(0xFFD97706),
-                targetRoute: routeFinancePayments,
-              ),
-            ];
-          },
-        ),
-        // Salary log completeness needs two collections; we live-listen to
-        // salary_logs for the current month and join in active employees on
-        // each emit.
-        _salaryLogsCompletenessSource(),
-      ];
+    _snapshotSource(
+      _db
+          .collection('finance_transactions')
+          .where('paymentStatus', isEqualTo: 'Due')
+          .snapshots(),
+      (snap) {
+        if (snap.docs.isEmpty) return const [];
+        final total = snap.docs.fold<double>(0, (acc, d) {
+          final amount = (d.data()['amount'] as num?)?.toDouble() ?? 0;
+          return acc + amount;
+        });
+        return [
+          AppNotificationItem(
+            title: 'Outstanding payments',
+            message:
+                '${snap.docs.length} transaction(s) marked Due — '
+                'PKR ${total.toStringAsFixed(0)} outstanding.',
+            icon: Icons.payments_outlined,
+            color: const Color(0xFFD97706),
+            targetRoute: routeFinancePayments,
+          ),
+        ];
+      },
+    ),
+    // Salary log completeness needs two collections; we live-listen to
+    // salary_logs for the current month and join in active employees on
+    // each emit.
+    _salaryLogsCompletenessSource(),
+  ];
 
   _NotificationSource _salaryLogsCompletenessSource() {
     final now = DateTime.now();
@@ -421,30 +433,31 @@ class NotificationService {
           .where('month', isEqualTo: monthKey)
           .snapshots()
           .asyncMap((snap) async {
-        try {
-          final users = await _db
-              .collection('users')
-              .where('role', whereIn: kOfficeStaffRoles.toList())
-              .get();
-          final activeEmployees = users.docs
-              .where((d) => (d.data()['isActive'] as bool?) != false)
-              .length;
-          final missing = activeEmployees - snap.docs.length;
-          if (missing <= 0) return const <AppNotificationItem>[];
-          return [
-            AppNotificationItem(
-              title: 'Salary logs incomplete for $monthKey',
-              message: '$missing employee(s) still need a salary log entry '
-                  'for this month.',
-              icon: Icons.receipt_long_outlined,
-              color: const Color(0xFF2563EB),
-              targetRoute: routeSalaryLogs,
-            ),
-          ];
-        } catch (_) {
-          return const <AppNotificationItem>[];
-        }
-      }),
+            try {
+              final users = await _db
+                  .collection('users')
+                  .where('role', whereIn: kOfficeStaffRoles.toList())
+                  .get();
+              final activeEmployees = users.docs
+                  .where((d) => (d.data()['isActive'] as bool?) != false)
+                  .length;
+              final missing = activeEmployees - snap.docs.length;
+              if (missing <= 0) return const <AppNotificationItem>[];
+              return [
+                AppNotificationItem(
+                  title: 'Salary logs incomplete for $monthKey',
+                  message:
+                      '$missing employee(s) still need a salary log entry '
+                      'for this month.',
+                  icon: Icons.receipt_long_outlined,
+                  color: const Color(0xFF2563EB),
+                  targetRoute: routeSalaryLogs,
+                ),
+              ];
+            } catch (_) {
+              return const <AppNotificationItem>[];
+            }
+          }),
     );
   }
 
@@ -454,92 +467,99 @@ class NotificationService {
       q = q.where('assignedTo', isEqualTo: userId);
     }
     return [
-      _snapshotSource(
-        q.snapshots(),
-        (snap) {
-          final items = <AppNotificationItem>[];
-          final pending = snap.docs
-              .where((d) => (d.data()['status'] ?? '').toString() == 'Pending')
-              .length;
-          final inProgress = snap.docs
-              .where((d) => (d.data()['status'] ?? '').toString() == 'In Progress')
-              .length;
-          if (pending > 0) {
-            items.add(AppNotificationItem(
+      _snapshotSource(q.snapshots(), (snap) {
+        final items = <AppNotificationItem>[];
+        final pending = snap.docs
+            .where((d) => (d.data()['status'] ?? '').toString() == 'Pending')
+            .length;
+        final inProgress = snap.docs
+            .where(
+              (d) => (d.data()['status'] ?? '').toString() == 'In Progress',
+            )
+            .length;
+        if (pending > 0) {
+          items.add(
+            AppNotificationItem(
               title: 'New vetting requests',
               message: '$pending requests are waiting to be started.',
               icon: Icons.fact_check_outlined,
               color: const Color(0xFFEA580C),
               targetRoute: routeVettingRequests,
-            ));
-          }
-          if (inProgress > 0) {
-            items.add(AppNotificationItem(
+            ),
+          );
+        }
+        if (inProgress > 0) {
+          items.add(
+            AppNotificationItem(
               title: 'Complete active inspections',
               message: '$inProgress inspections are currently in progress.',
               icon: Icons.rule_folder_outlined,
               color: const Color(0xFF0284C7),
               targetRoute: routeVettingRequests,
-            ));
-          }
-          return items;
-        },
-      ),
+            ),
+          );
+        }
+        return items;
+      }),
     ];
   }
 
   List<_NotificationSource> _forCX() => [
-        _snapshotSource(
-          _db
-              .collection('tickets')
-              .where('status', whereIn: ['Open', 'In Progress']).snapshots(),
-          (snap) {
-            final items = <AppNotificationItem>[];
-            final open = snap.docs
-                .where((d) => (d.data()['status'] ?? '').toString() == 'Open')
-                .length;
-            final inProgress = snap.docs
-                .where(
-                    (d) => (d.data()['status'] ?? '').toString() == 'In Progress')
-                .length;
-            if (open > 0) {
-              items.add(AppNotificationItem(
-                title: 'New customer tickets',
-                message: '$open tickets are waiting for first response.',
-                icon: Icons.mark_chat_unread_outlined,
-                color: const Color(0xFFDB2777),
-                targetRoute: routeTickets,
-              ));
-            }
-            if (inProgress > 0) {
-              items.add(AppNotificationItem(
-                title: 'Follow up in-progress tickets',
-                message: '$inProgress tickets require response updates.',
-                icon: Icons.support_agent_outlined,
-                color: const Color(0xFF0F766E),
-                targetRoute: routeTickets,
-              ));
-            }
-            return items;
-          },
-        ),
-        _snapshotSource(
-          _db.collection('bid_projects').snapshots(),
-          (snap) {
-            if (snap.docs.isEmpty) return const [];
-            return [
-              AppNotificationItem(
-                title: 'Live homeowner bids',
-                message: '${snap.docs.length} active bid project(s) — '
-                    'check Bid Eye to assist homeowners.',
-                icon: Icons.visibility_outlined,
-                color: const Color(0xFF0EA5E9),
-                targetRoute: routeBidEye,
-              ),
-            ];
-          },
+    _snapshotSource(
+      _db
+          .collection('tickets')
+          .where('status', whereIn: ['Open', 'In Progress'])
+          .snapshots(),
+      (snap) {
+        final items = <AppNotificationItem>[];
+        final open = snap.docs
+            .where((d) => (d.data()['status'] ?? '').toString() == 'Open')
+            .length;
+        final inProgress = snap.docs
+            .where(
+              (d) => (d.data()['status'] ?? '').toString() == 'In Progress',
+            )
+            .length;
+        if (open > 0) {
+          items.add(
+            AppNotificationItem(
+              title: 'New customer tickets',
+              message: '$open tickets are waiting for first response.',
+              icon: Icons.mark_chat_unread_outlined,
+              color: const Color(0xFFDB2777),
+              targetRoute: routeTickets,
+            ),
+          );
+        }
+        if (inProgress > 0) {
+          items.add(
+            AppNotificationItem(
+              title: 'Follow up in-progress tickets',
+              message: '$inProgress tickets require response updates.',
+              icon: Icons.support_agent_outlined,
+              color: const Color(0xFF0F766E),
+              targetRoute: routeTickets,
+            ),
+          );
+        }
+        return items;
+      },
+    ),
+    _snapshotSource(_db.collection('bid_projects').snapshots(), (snap) {
+      if (snap.docs.isEmpty) return const [];
+      return [
+        AppNotificationItem(
+          title: 'Live homeowner bids',
+          message:
+              '${snap.docs.length} active bid project(s) — '
+              'check Bid Eye to assist homeowners.',
+          icon: Icons.visibility_outlined,
+          color: const Color(0xFF0EA5E9),
+          targetRoute: routeBidEye,
         ),
       ];
+    }),
+  ];
 
   List<_NotificationSource> _forHR() {
     final now = DateTime.now();
@@ -553,45 +573,49 @@ class NotificationService {
             .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
             .snapshots()
             .asyncMap((snap) async {
-          try {
-            final users = await _db
-                .collection('users')
-                .where('role', whereIn: kOfficeStaffRoles.toList())
-                .get();
-            final activeEmployees = users.docs
-                .where((d) => (d.data()['isActive'] as bool?) != false)
-                .length;
-            final checkedIn = snap.docs.length;
-            final absentLikely = activeEmployees - checkedIn;
-            final leaveCount = snap.docs.where((d) {
-              final s = (d.data()['status'] ?? '').toString();
-              return s == 'Leave';
-            }).length;
-            final items = <AppNotificationItem>[];
-            if (absentLikely > 0) {
-              items.add(AppNotificationItem(
-                title: 'Attendance follow-up',
-                message:
-                    '$absentLikely employees have not checked in yet today.',
-                icon: Icons.event_busy_outlined,
-                color: const Color(0xFFD97706),
-                targetRoute: routeAttendance,
-              ));
-            }
-            if (leaveCount > 0) {
-              items.add(AppNotificationItem(
-                title: 'Leave records today',
-                message: '$leaveCount employees are marked on leave.',
-                icon: Icons.beach_access_outlined,
-                color: const Color(0xFF0EA5E9),
-                targetRoute: routeAttendance,
-              ));
-            }
-            return items;
-          } catch (_) {
-            return const <AppNotificationItem>[];
-          }
-        }),
+              try {
+                final users = await _db
+                    .collection('users')
+                    .where('role', whereIn: kOfficeStaffRoles.toList())
+                    .get();
+                final activeEmployees = users.docs
+                    .where((d) => (d.data()['isActive'] as bool?) != false)
+                    .length;
+                final checkedIn = snap.docs.length;
+                final absentLikely = activeEmployees - checkedIn;
+                final leaveCount = snap.docs.where((d) {
+                  final s = (d.data()['status'] ?? '').toString();
+                  return s == 'Leave';
+                }).length;
+                final items = <AppNotificationItem>[];
+                if (absentLikely > 0) {
+                  items.add(
+                    AppNotificationItem(
+                      title: 'Attendance follow-up',
+                      message:
+                          '$absentLikely employees have not checked in yet today.',
+                      icon: Icons.event_busy_outlined,
+                      color: const Color(0xFFD97706),
+                      targetRoute: routeAttendance,
+                    ),
+                  );
+                }
+                if (leaveCount > 0) {
+                  items.add(
+                    AppNotificationItem(
+                      title: 'Leave records today',
+                      message: '$leaveCount employees are marked on leave.',
+                      icon: Icons.beach_access_outlined,
+                      color: const Color(0xFF0EA5E9),
+                      targetRoute: routeAttendance,
+                    ),
+                  );
+                }
+                return items;
+              } catch (_) {
+                return const <AppNotificationItem>[];
+              }
+            }),
       ),
     ];
   }
@@ -633,8 +657,10 @@ class NotificationService {
   }) {
     if (role == 'hr') {
       return _snapshotSource(
-        _db.collection('hr_threads').where('status',
-            whereIn: ['open', 'claimed']).snapshots(),
+        _db
+            .collection('hr_threads')
+            .where('status', whereIn: ['open', 'claimed'])
+            .snapshots(),
         (snap) {
           final hrUnread = snap.docs.fold<int>(0, (acc, d) {
             final data = d.data();
@@ -658,7 +684,8 @@ class NotificationService {
       _db
           .collection('hr_threads')
           .where('requesterId', isEqualTo: userId)
-          .where('status', whereIn: ['open', 'claimed']).snapshots(),
+          .where('status', whereIn: ['open', 'claimed'])
+          .snapshots(),
       (snap) {
         final requesterUnread = snap.docs.fold<int>(0, (acc, d) {
           final data = d.data();
@@ -685,7 +712,16 @@ class NotificationService {
   _NotificationSource _snapshotSource(
     Stream<QuerySnapshot<Map<String, dynamic>>> stream,
     List<AppNotificationItem> Function(QuerySnapshot<Map<String, dynamic>>)
-        mapper,
+    mapper,
+  ) {
+    return _NotificationSource(
+      stream: stream.map(mapper).handleError((Object _) => const []),
+    );
+  }
+
+  _NotificationSource _streamSource<T>(
+    Stream<T> stream,
+    List<AppNotificationItem> Function(T) mapper,
   ) {
     return _NotificationSource(
       stream: stream.map(mapper).handleError((Object _) => const []),
@@ -693,14 +729,14 @@ class NotificationService {
   }
 
   List<AppNotificationItem> _emptyAllClear() => const [
-        AppNotificationItem(
-          title: 'All clear',
-          message: 'No pending workflow alerts right now.',
-          icon: Icons.notifications_none_rounded,
-          color: Color(0xFF6B7280),
-          targetRoute: null,
-        ),
-      ];
+    AppNotificationItem(
+      title: 'All clear',
+      message: 'No pending workflow alerts right now.',
+      icon: Icons.notifications_none_rounded,
+      color: Color(0xFF6B7280),
+      targetRoute: null,
+    ),
+  ];
 }
 
 class _NotificationSource {

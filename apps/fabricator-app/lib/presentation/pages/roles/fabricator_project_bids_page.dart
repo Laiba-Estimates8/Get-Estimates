@@ -1,14 +1,21 @@
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
-import 'package:app/core/fabricator/fabricator_bid_projects_repository.dart';
+import 'package:app/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart';
+import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
+import 'package:app/features/bid_projects/domain/usecases/watch_open_bid_listings_usecase.dart';
+import 'package:app/features/bid_projects/presentation/cubit/fabricator_bid_feed_cubit.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-void _openSubmitBidFromListing(BuildContext context, FabricatorOpenBidListing l) {
+void _openSubmitBidFromListing(
+  BuildContext context,
+  FabricatorBidProjectListing l,
+) {
   Navigator.of(context).pushNamed(
     AppRouter.fabricatorSubmitBid,
     arguments: {
@@ -24,147 +31,115 @@ class FabricatorProjectBidsPage extends StatelessWidget {
 
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
-  static final List<FabricatorOpenBidListing> _demoOpenBids = [
-    FabricatorOpenBidListing(
-      bidProjectId: 'demo-bid-001',
-      title: 'Sliding Window Renovation',
-      customerName: 'Ayesha Khan',
-      daysLeftText: '3 days left',
-      windowsText: '6 windows',
-      sizeText: '120 × 90',
-      tags: ['Windows', 'Aluminum', 'Double Glazed'],
-      budgetText: 'PKR 185,000',
-      customerBudgetPkr: 185000,
-      postedAgoText: '2h ago',
-    ),
-    FabricatorOpenBidListing(
-      bidProjectId: 'demo-bid-002',
-      title: 'Bay Window Repair',
-      customerName: 'Irfan Habib',
-      daysLeftText: 'Last day',
-      windowsText: '2 windows',
-      sizeText: '85 × 70',
-      tags: ['Repair', 'PVC'],
-      budgetText: 'PKR 78,500',
-      customerBudgetPkr: 78500,
-      postedAgoText: '4h ago',
-    ),
-    FabricatorOpenBidListing(
-      bidProjectId: 'demo-bid-003',
-      title: 'Curtain Wall Add-on',
-      customerName: 'Farah Ali',
-      daysLeftText: '7 days left',
-      windowsText: '12 windows',
-      sizeText: '200 × 110',
-      tags: ['Glass', 'Exterior'],
-      budgetText: 'PKR 420,000',
-      customerBudgetPkr: 420000,
-      postedAgoText: '1d ago',
-    ),
-  ];
 
   @override
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
-    return ResponsivePage(
-      designWidth: _designWidth,
-      designHeight: _designHeight,
-      backgroundColor: AppColors.pageBackground(context),
-      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
-      builder: (context, data) {
-        return FabricatorStackedRouteWithBottomChrome(
-          backdrop: AppColors.pageBackground(context),
-          main: Padding(
-            padding: EdgeInsets.fromLTRB(
-              data.sx(16),
-              data.sy(59),
-              data.sx(16),
-              0,
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildTopBar(context, data),
-                SizedBox(height: data.sy(14)),
-                _buildSearchBar(context, data),
-                SizedBox(height: data.sy(20)),
-                Expanded(
-                  child: StreamBuilder<List<FabricatorOpenBidListing>>(
-                    stream: FabricatorBidProjectsRepository.instance
-                        .watchOpenBidListings(),
-                    builder: (context, snap) {
-                      if (snap.hasError) {
-                        return Center(
-                          child: Text(
-                            'Could not load listings.\n${snap.error}',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: AppColors.mutedFor(context),
-                              fontSize: data.sp(14).clamp(13.0, 14.0),
-                            ),
-                          ),
-                        );
-                      }
-                      if (snap.connectionState == ConnectionState.waiting &&
-                          !snap.hasData) {
-                        return const Center(
-                          child: CircularProgressIndicator(),
-                        );
-                      }
-                      final listings = snap.data ?? const [];
-                      final hasData = listings.isNotEmpty;
-                      final listToShow =
-                          hasData ? listings : _demoOpenBids;
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            hasData
-                                ? '${listings.length} live customer requests'
-                                : '${listToShow.length} sample customer requests',
-                            style: TextStyle(
-                              color: AppColors.mutedFor(context),
-                              fontSize: data.sp(14).clamp(13.0, 14.0),
-                              fontWeight: FontWeight.w400,
-                              height: 20 / 14,
-                            ),
-                          ),
-                          SizedBox(height: data.sy(14)),
-                          Expanded(
-                            child: !hasData && snap.connectionState == ConnectionState.waiting
-                                ? const Center(child: CircularProgressIndicator())
-                                : ListView.separated(
+    return BlocProvider(
+      create: (_) => FabricatorBidFeedCubit(
+        WatchOpenBidListingsUseCase(
+          FirestoreFabricatorBidProjectsRepository.instance,
+        ),
+      )..start(),
+      child: ResponsivePage(
+        designWidth: _designWidth,
+        designHeight: _designHeight,
+        backgroundColor: AppColors.pageBackground(context),
+        statusBarForegroundColor: isDark ? Colors.white : Colors.black,
+        builder: (context, data) {
+          return FabricatorStackedRouteWithBottomChrome(
+            backdrop: AppColors.pageBackground(context),
+            main: Padding(
+              padding: EdgeInsets.fromLTRB(
+                data.sx(16),
+                data.sy(59),
+                data.sx(16),
+                0,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildTopBar(context, data),
+                  SizedBox(height: data.sy(14)),
+                  _buildSearchBar(context, data),
+                  SizedBox(height: data.sy(20)),
+                  Expanded(
+                    child:
+                        BlocBuilder<
+                          FabricatorBidFeedCubit,
+                          FabricatorBidFeedState
+                        >(
+                          builder: (context, state) {
+                            if (state.loading && state.listings.isEmpty) {
+                              return const Center(
+                                child: CircularProgressIndicator(),
+                              );
+                            }
+                            if (state.error != null && state.listings.isEmpty) {
+                              return Center(
+                                child: Text(
+                                  'Could not load listings.\n${state.error}',
+                                  textAlign: TextAlign.center,
+                                  style: TextStyle(
+                                    color: AppColors.mutedFor(context),
+                                    fontSize: data.sp(14).clamp(13.0, 14.0),
+                                  ),
+                                ),
+                              );
+                            }
+                            final listings = state.listings;
+                            if (listings.isEmpty) {
+                              return _BidsEmptyState(data: data);
+                            }
+                            return Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text(
+                                  '${listings.length} live customer requests',
+                                  style: TextStyle(
+                                    color: AppColors.mutedFor(context),
+                                    fontSize: data.sp(14).clamp(13.0, 14.0),
+                                    fontWeight: FontWeight.w400,
+                                    height: 20 / 14,
+                                  ),
+                                ),
+                                SizedBox(height: data.sy(14)),
+                                Expanded(
+                                  child: ListView.separated(
                                     physics: const ClampingScrollPhysics(),
                                     padding:
                                         FabricatorStackedNavLayout.scrollBottomOnly(
-                                      context,
-                                      data,
-                                    ).add(EdgeInsets.only(bottom: data.sy(12))),
-                                    itemCount: listToShow.length,
+                                          context,
+                                          data,
+                                        ).add(
+                                          EdgeInsets.only(bottom: data.sy(12)),
+                                        ),
+                                    itemCount: listings.length,
                                     separatorBuilder: (_, index) =>
                                         SizedBox(height: data.sy(14)),
                                     itemBuilder: (context, index) {
                                       return _BiddableEstimateCard(
                                         data: data,
-                                        listing: listToShow[index],
+                                        listing: listings[index],
                                       );
                                     },
                                   ),
-                          ),
-                        ],
-                      );
-                    },
+                                ),
+                              ],
+                            );
+                          },
+                        ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
-          ),
-          bottom: FabricatorBottomNav(
-            data: data,
-            activeTab: FabricatorNavTab.bids,
-          ),
-        );
-      },
+            bottom: FabricatorBottomNav(
+              data: data,
+              activeTab: FabricatorNavTab.bids,
+            ),
+          );
+        },
+      ),
     );
   }
 
@@ -290,7 +265,7 @@ class _BiddableEstimateCard extends StatelessWidget {
   const _BiddableEstimateCard({required this.data, required this.listing});
 
   final ResponsivePageData data;
-  final FabricatorOpenBidListing listing;
+  final FabricatorBidProjectListing listing;
 
   @override
   Widget build(BuildContext context) {
@@ -434,11 +409,7 @@ class _BiddableEstimateCard extends StatelessWidget {
             ),
           ),
           SizedBox(height: data.sy(10)),
-          Divider(
-            height: 1,
-            color: divider,
-            thickness: 0.8,
-          ),
+          Divider(height: 1, color: divider, thickness: 0.8),
           SizedBox(height: data.sy(10)),
           Row(
             crossAxisAlignment: CrossAxisAlignment.end,

@@ -3,19 +3,23 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/home_owner/design_wishlist.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/home_tab_reselect_scroll.dart';
 import 'package:app/core/home_owner/home_owner_category_map.dart';
+import 'package:app/core/home_owner/home_owner_saved_tab.dart';
 import 'package:app/core/home_owner/inspiration_gallery_active_query.dart';
 import 'package:app/core/home_owner/inspiration_repository.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
 import 'package:app/core/home_owner/saved_estimate_navigation.dart';
+import 'package:app/core/home_owner/user_purchased_assets_store.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/home_owner_nav_bar_metrics.dart';
+import 'package:app/presentation/widgets/home_owner_saved_preview_grid.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
@@ -334,6 +338,20 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
       _tryAttachScrollBusyListener();
     });
     HomeTabReselectScroll.registerHandler(_onHomeTabReselected);
+    PurchasedAssetsStore.instance.assetsListenable.addListener(
+      _onPurchasedAssetsChanged,
+    );
+    DesignWishlist.instance.savedDesignsListenable.addListener(
+      _onWishlistChanged,
+    );
+  }
+
+  void _onWishlistChanged() {
+    if (mounted) setState(() {});
+  }
+
+  void _onPurchasedAssetsChanged() {
+    if (mounted) setState(() {});
   }
 
   void _onHomeTabReselected() {
@@ -575,6 +593,12 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     _homeListIsScrolling.dispose();
     _heavyFadeAnimation.dispose();
     _heavyFadeController.dispose();
+    PurchasedAssetsStore.instance.assetsListenable.removeListener(
+      _onPurchasedAssetsChanged,
+    );
+    DesignWishlist.instance.savedDesignsListenable.removeListener(
+      _onWishlistChanged,
+    );
     _authSub?.cancel();
     _estimatesSub?.cancel();
     _userProfileSub?.cancel();
@@ -709,14 +733,26 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
             ),
           ),
         ),
-        if (_heavyBodyMounted)
+        if (_heavyBodyMounted) ...[
           ..._savedEstimatesSlivers(context, hPad, bottomInset, sep).map(
             (sliver) => SliverFadeTransition(
               opacity: _heavyFadeAnimation,
               sliver: sliver,
             ),
-          )
-        else
+          ),
+          ..._savedDesignsSlivers(context, hPad, bottomInset, sep).map(
+            (sliver) => SliverFadeTransition(
+              opacity: _heavyFadeAnimation,
+              sliver: sliver,
+            ),
+          ),
+          ..._savedAssetsSlivers(context, hPad, bottomInset, sep).map(
+            (sliver) => SliverFadeTransition(
+              opacity: _heavyFadeAnimation,
+              sliver: sliver,
+            ),
+          ),
+        ] else
           SliverToBoxAdapter(child: SizedBox(height: data.sy(12))),
       ],
     );
@@ -729,11 +765,17 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     double sep,
   ) {
     final data = widget.data;
+    final sectionBottomInset = data.sy(8);
 
     if (_uid == null) {
       return [
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(hPad, data.sy(14), hPad, bottomInset),
+          padding: EdgeInsets.fromLTRB(
+            hPad,
+            data.sy(14),
+            hPad,
+            sectionBottomInset,
+          ),
           sliver: SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -773,7 +815,12 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     if (_estimatesWaiting) {
       return [
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(hPad, data.sy(14), hPad, bottomInset),
+          padding: EdgeInsets.fromLTRB(
+            hPad,
+            data.sy(14),
+            hPad,
+            sectionBottomInset,
+          ),
           sliver: SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -811,7 +858,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
     }
 
     final sorted = _sortedEstimates;
-    final previewEstimates = sorted.length <= 3
+    final latestEstimates = sorted.length <= 3
         ? sorted
         : sorted.take(3).toList(growable: false);
 
@@ -832,12 +879,8 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
             ),
             const Spacer(),
             TextButton(
-              onPressed: () {
-                final host = tryReadHomeOwnerDashboardShellHost(context);
-                if (host != null) {
-                  host.selectHomeOwnerMainTab(1);
-                }
-              },
+              onPressed: () =>
+                  _openSavedTab(context, HomeOwnerSavedTab.estimates),
               style: TextButton.styleFrom(
                 padding: EdgeInsets.zero,
                 minimumSize: Size.zero,
@@ -860,10 +903,15 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
       ],
     );
 
-    if (previewEstimates.isEmpty) {
+    if (latestEstimates.isEmpty) {
       return [
         SliverPadding(
-          padding: EdgeInsets.fromLTRB(hPad, data.sy(14), hPad, bottomInset),
+          padding: EdgeInsets.fromLTRB(
+            hPad,
+            data.sy(14),
+            hPad,
+            sectionBottomInset,
+          ),
           sliver: SliverToBoxAdapter(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -892,7 +940,7 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
         sliver: SliverToBoxAdapter(child: header),
       ),
       SliverPadding(
-        padding: EdgeInsets.fromLTRB(hPad, 0, hPad, bottomInset),
+        padding: EdgeInsets.fromLTRB(hPad, 0, hPad, sectionBottomInset),
         sliver: SliverList(
           delegate: SliverChildBuilderDelegate(
             (context, index) {
@@ -902,12 +950,262 @@ class _HomeOwnerDashboardScrollState extends State<_HomeOwnerDashboardScroll>
               final docIndex = index ~/ 2;
               return _EstimateListTile(
                 data: data,
-                document: previewEstimates[docIndex],
+                document: latestEstimates[docIndex],
               );
             },
-            childCount: previewEstimates.length * 2 - 1,
+            childCount: latestEstimates.length * 2 - 1,
             addAutomaticKeepAlives: false,
             addRepaintBoundaries: true,
+          ),
+        ),
+      ),
+    ];
+  }
+
+  Widget _buildSavedSectionHeader(
+    BuildContext context,
+    ResponsivePageData data, {
+    required String title,
+    required HomeOwnerSavedTab tab,
+    double topPadding = 0,
+  }) {
+    return Padding(
+      padding: EdgeInsets.only(top: topPadding),
+      child: Row(
+        children: [
+          Text(
+            title,
+            style: TextStyle(
+              fontWeight: FontWeight.w600,
+              fontSize: data.sp(18).clamp(14.0, 18.0),
+              color: Theme.of(context).brightness == Brightness.dark
+                  ? AppColors.darkText
+                  : const Color(0xFF101010),
+            ),
+          ),
+          const Spacer(),
+          TextButton(
+            onPressed: () => _openSavedTab(context, tab),
+            style: TextButton.styleFrom(
+              padding: EdgeInsets.zero,
+              minimumSize: Size.zero,
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+              foregroundColor: Theme.of(context).brightness == Brightness.dark
+                  ? AppColors.darkMutedText
+                  : const Color(0xFF4C8F70),
+            ),
+            child: Text(
+              'Show more',
+              style: TextStyle(
+                fontWeight: FontWeight.w500,
+                fontSize: data.sp(11).clamp(9.0, 11.0),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openSavedTab(BuildContext context, HomeOwnerSavedTab tab) {
+    final host = tryReadHomeOwnerDashboardShellHost(context);
+    if (host != null) {
+      host.showHomeOwnerSavedTab(tab);
+      return;
+    }
+    Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerEstimates,
+      arguments: {kHomeOwnerSavedTabArg: tab.name},
+    );
+  }
+
+  void _openSavedDesign(BuildContext context, HomeOwnerSavedDesignItem item) {
+    final url = item.previewImageUrl.trim();
+    Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerInspirationProductDetails,
+      arguments: {
+        'designId': item.designId,
+        'title': item.title,
+        'previewImageUrl': url.isEmpty ? null : url,
+        if (item.productId != null && item.productId!.trim().isNotEmpty)
+          'productId': item.productId,
+        'hideProductActions': true,
+      },
+    );
+  }
+
+  void _toggleSavedDesign(HomeOwnerSavedDesignItem item) {
+    DesignWishlist.instance.toggle(
+      designId: item.designId,
+      title: item.title,
+      previewImageUrl: item.previewImageUrl.trim(),
+      productId: item.productId,
+    );
+  }
+
+  void _openSavedAsset(BuildContext context, HomeOwnerSavedAssetItem item) {
+    final url = item.previewImageUrl.trim();
+    Navigator.of(context).pushNamed(
+      AppRouter.homeOwnerInspirationProductDetails,
+      arguments: {
+        'designId': item.productId,
+        'title': item.title,
+        'previewImageUrl': url.isEmpty ? null : url,
+        'productId': item.productId,
+        'hideProductActions': true,
+      },
+    );
+  }
+
+  List<Widget> _savedDesignsSlivers(
+    BuildContext context,
+    double hPad,
+    double bottomInset,
+    double sep,
+  ) {
+    final data = widget.data;
+    final allDesigns = DesignWishlist
+        .instance
+        .savedDesignsListenable
+        .value
+        .entries
+        .map(
+          (entry) => HomeOwnerSavedDesignItem(
+            designId: entry.key,
+            title: entry.value.title,
+            previewImageUrl: entry.value.previewImageUrl,
+            productId: entry.value.productId,
+          ),
+        )
+        .toList(growable: false);
+    final latestDesigns = allDesigns.reversed.take(4).toList(growable: false);
+
+    final header = _buildSavedSectionHeader(
+      context,
+      data,
+      title: 'My Designs',
+      tab: HomeOwnerSavedTab.designs,
+      topPadding: data.sy(18),
+    );
+
+    if (latestDesigns.isEmpty) {
+      return [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 0),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                header,
+                SizedBox(height: data.sy(8)),
+                Text(
+                  'No saved designs yet.',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w400,
+                    fontSize: data.sp(12).clamp(11.0, 12.0),
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF6B6B6B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ];
+    }
+
+    return [
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 0),
+        sliver: SliverToBoxAdapter(child: header),
+      ),
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(hPad, data.sy(10), hPad, 0),
+        sliver: SliverToBoxAdapter(
+          child: HomeOwnerSavedDesignGrid(
+            data: data,
+            items: latestDesigns,
+            onItemTap: (item) => _openSavedDesign(context, item),
+            onFavoriteTap: _toggleSavedDesign,
+          ),
+        ),
+      ),
+    ];
+  }
+
+  List<Widget> _savedAssetsSlivers(
+    BuildContext context,
+    double hPad,
+    double bottomInset,
+    double sep,
+  ) {
+    final data = widget.data;
+    final latestAssets =
+        PurchasedAssetsStore.instance.assetsListenable.value.values.toList()
+          ..sort(
+            (a, b) => (b.purchasedAtMs ?? 0).compareTo(a.purchasedAtMs ?? 0),
+          );
+    final previewAssets = latestAssets
+        .take(4)
+        .map(
+          (asset) => HomeOwnerSavedAssetItem(
+            productId: asset.productId,
+            title: asset.title,
+            subtitle: asset.subtitle,
+            previewImageUrl: asset.previewImageUrl,
+            remainingLabel: purchasedAssetTerm2RemainingLabel(asset),
+          ),
+        )
+        .toList(growable: false);
+
+    final header = _buildSavedSectionHeader(
+      context,
+      data,
+      title: 'My Assets',
+      tab: HomeOwnerSavedTab.assets,
+      topPadding: data.sy(18),
+    );
+
+    if (previewAssets.isEmpty) {
+      return [
+        SliverPadding(
+          padding: EdgeInsets.fromLTRB(hPad, 0, hPad, bottomInset),
+          sliver: SliverToBoxAdapter(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                header,
+                SizedBox(height: data.sy(8)),
+                Text(
+                  'No saved assets yet.',
+                  style: TextStyle(
+                    fontWeight: FontWeight.w400,
+                    fontSize: data.sp(12).clamp(11.0, 12.0),
+                    color: Theme.of(context).brightness == Brightness.dark
+                        ? AppColors.darkMutedText
+                        : const Color(0xFF6B6B6B),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ];
+    }
+
+    return [
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(hPad, 0, hPad, 0),
+        sliver: SliverToBoxAdapter(child: header),
+      ),
+      SliverPadding(
+        padding: EdgeInsets.fromLTRB(hPad, data.sy(10), hPad, bottomInset),
+        sliver: SliverToBoxAdapter(
+          child: HomeOwnerSavedAssetGrid(
+            data: data,
+            items: previewAssets,
+            onItemTap: (item) => _openSavedAsset(context, item),
           ),
         ),
       ),
