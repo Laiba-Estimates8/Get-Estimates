@@ -11,6 +11,7 @@ class MessagingService {
   final FirebaseStorage _storage = FirebaseStorage.instance;
 
   static const int maxMediaBytes = 10 * 1024 * 1024; // 10MB
+  static const int _roleChunkSize = 10;
 
   static const Set<String> _blockedPeerRoles = {'hr', 'superadmin', 'admin'};
 
@@ -51,6 +52,20 @@ class MessagingService {
     return staffOnly.contains(canonicalRole(role));
   }
 
+  List<List<String>> _officeRoleChunks() {
+    final roles = kOfficeStaffRoles.toList(growable: false);
+    final chunks = <List<String>>[];
+    for (var i = 0; i < roles.length; i += _roleChunkSize) {
+      chunks.add(
+        roles.sublist(
+          i,
+          (i + _roleChunkSize).clamp(0, roles.length),
+        ),
+      );
+    }
+    return chunks;
+  }
+
   /// Office staff matching [query] by name, email, or employee ID (partial).
   Future<List<Map<String, dynamic>>> searchEmployeesForMessaging({
     required String query,
@@ -64,31 +79,53 @@ class MessagingService {
     AppLogger.firestore(
       'searchEmployeesForMessaging query=$q excludeUid=$excludeUid viewerRole=$viewerRole',
     );
-    final snap = await _db
-        .collection('users')
-        .where('role', whereIn: kOfficeStaffRoles.toList())
-        .get();
     AppLogger.firestore(
-      'searchEmployeesForMessaging result docs=${snap.docs.length}',
+      'users query start path=users roleChunks=${_officeRoleChunks()}',
     );
+    try {
+      final matches = <Map<String, dynamic>>[];
+      final seenUserIds = <String>{};
+      for (final chunk in _officeRoleChunks()) {
+        AppLogger.firestore(
+          'users query chunk start roles=$chunk query=$q excludeUid=$excludeUid',
+        );
+        final snap = await _db
+            .collection('users')
+            .where('role', whereIn: chunk)
+            .get();
+        AppLogger.firestore(
+          'users query chunk result roles=$chunk docs=${snap.docs.length}',
+        );
 
-    final matches = <Map<String, dynamic>>[];
-    for (final doc in snap.docs) {
-      if (doc.id == excludeUid) continue;
-      final data = doc.data();
-      final row = <String, dynamic>{'uid': doc.id, ...data};
-      if (!canMessageUser(row, viewerRole: viewerRole)) continue;
-      if (!_employeeMatchesQuery(data, q)) continue;
-      matches.add(row);
+        for (final doc in snap.docs) {
+          if (doc.id == excludeUid || !seenUserIds.add(doc.id)) continue;
+          final data = doc.data();
+          final row = <String, dynamic>{'uid': doc.id, ...data};
+          if (!canMessageUser(row, viewerRole: viewerRole)) continue;
+          if (!_employeeMatchesQuery(data, q)) continue;
+          matches.add(row);
+        }
+      }
+
+      matches.sort(
+        (a, b) => _employeeDisplayName(
+          a,
+        ).toLowerCase().compareTo(_employeeDisplayName(b).toLowerCase()),
+      );
+      final trimmed = matches.length <= limit ? matches : matches.sublist(0, limit);
+      AppLogger.messaging(
+        'searchEmployeesForMessaging success query=$q results=${trimmed.length}',
+      );
+      return trimmed;
+    } catch (error, stackTrace) {
+      AppLogger.messaging(
+        'searchEmployeesForMessaging error query=$q excludeUid=$excludeUid error=$error',
+      );
+      AppLogger.firestore(
+        'users query error for messaging search stack=$stackTrace',
+      );
+      rethrow;
     }
-
-    matches.sort(
-      (a, b) => _employeeDisplayName(
-        a,
-      ).toLowerCase().compareTo(_employeeDisplayName(b).toLowerCase()),
-    );
-    if (matches.length <= limit) return matches;
-    return matches.sublist(0, limit);
   }
 
   static bool _employeeMatchesQuery(Map<String, dynamic> data, String q) {
@@ -109,6 +146,9 @@ class MessagingService {
 
   Stream<List<ChatThreadModel>> streamEmployeeThreadsForUser(String uid) {
     AppLogger.messaging('streamEmployeeThreadsForUser subscribe uid=$uid');
+    AppLogger.firestore(
+      'chat_threads query start participants arrayContains uid=$uid',
+    );
     return _employeeThreads
         .where('participants', arrayContains: uid)
         .snapshots()
@@ -129,16 +169,42 @@ class MessagingService {
             'streamEmployeeThreadsForUser uid=$uid docs=${snap.docs.length} visible=${list.length}',
           );
           return list;
+        }).handleError((error, stackTrace) {
+          AppLogger.messaging(
+            'streamEmployeeThreadsForUser error uid=$uid error=$error',
+          );
+          AppLogger.firestore(
+            'chat_threads query error uid=$uid stack=$stackTrace',
+          );
         });
   }
 
   Stream<List<ChatMessageModel>> streamEmployeeMessages(String threadId) {
+    AppLogger.messaging(
+      'streamEmployeeMessages subscribe threadId=$threadId',
+    );
+    AppLogger.firestore(
+      'chat_threads/$threadId/messages query start orderBy=createdAt',
+    );
     return _employeeThreads
         .doc(threadId)
         .collection('messages')
         .orderBy('createdAt')
         .snapshots()
-        .map((snap) => snap.docs.map(ChatMessageModel.fromFirestore).toList());
+        .map((snap) {
+          final list = snap.docs.map(ChatMessageModel.fromFirestore).toList();
+          AppLogger.messaging(
+            'streamEmployeeMessages threadId=$threadId docs=${snap.docs.length}',
+          );
+          return list;
+        }).handleError((error, stackTrace) {
+          AppLogger.messaging(
+            'streamEmployeeMessages error threadId=$threadId error=$error',
+          );
+          AppLogger.firestore(
+            'chat_threads/$threadId/messages stream error stack=$stackTrace',
+          );
+        });
   }
 
   Future<String> getOrCreateEmployeeThread({
@@ -177,16 +243,6 @@ class MessagingService {
     }
 
     final docRef = _employeeThreads.doc(key);
-    final existing = await docRef.get();
-    if (existing.exists) {
-      AppLogger.firestore('chat_threads/$key exists already');
-      await _unhideEmployeeThreadForUser(
-        threadId: docRef.id,
-        userId: currentUserId,
-      );
-      return docRef.id;
-    }
-
     final now = FieldValue.serverTimestamp();
     await docRef.set({
       'threadType': 'employee',
@@ -198,7 +254,13 @@ class MessagingService {
       'createdAt': now,
       'updatedAt': now,
     });
-    AppLogger.firestore('chat_threads/$key created participants=[$currentUserId,$peerUserId]');
+    AppLogger.firestore(
+      'chat_threads/$key created participants=[$currentUserId,$peerUserId]',
+    );
+    await _unhideEmployeeThreadForUser(
+      threadId: docRef.id,
+      userId: currentUserId,
+    );
     return docRef.id;
   }
 
@@ -210,21 +272,40 @@ class MessagingService {
   }) async {
     final message = text.trim();
     if (message.isEmpty) return;
-    final threadRef = _employeeThreads.doc(threadId);
-    await threadRef.collection('messages').add({
-      'senderId': senderId,
-      'senderRole': canonicalRole(senderRole),
-      'messageType': 'text',
-      'text': message,
-      'seenBy': [senderId],
-      'seenAt': FieldValue.serverTimestamp(),
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    await _bumpEmployeeUnread(
-      threadId: threadId,
-      senderId: senderId,
-      lastMessage: message,
+    AppLogger.messaging(
+      'sendEmployeeText threadId=$threadId senderId=$senderId senderRole=$senderRole length=${message.length}',
     );
+    final threadRef = _employeeThreads.doc(threadId);
+    try {
+      await threadRef.collection('messages').add({
+        'senderId': senderId,
+        'senderRole': canonicalRole(senderRole),
+        'messageType': 'text',
+        'text': message,
+        'seenBy': [senderId],
+        'seenAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      AppLogger.messaging(
+        'sendEmployeeText message write success threadId=$threadId senderId=$senderId',
+      );
+      await _bumpEmployeeUnread(
+        threadId: threadId,
+        senderId: senderId,
+        lastMessage: message,
+      );
+      AppLogger.messaging(
+        'sendEmployeeText unread update success threadId=$threadId senderId=$senderId',
+      );
+    } catch (error, stackTrace) {
+      AppLogger.messaging(
+        'sendEmployeeText error threadId=$threadId senderId=$senderId error=$error',
+      );
+      AppLogger.firestore(
+        'chat_threads/$threadId sendEmployeeText stack=$stackTrace',
+      );
+      rethrow;
+    }
   }
 
   Future<void> sendEmployeeMedia({
@@ -245,22 +326,42 @@ class MessagingService {
     await ref.putData(bytes, SettableMetadata(contentType: mimeType));
     final url = await ref.getDownloadURL();
 
-    final threadRef = _employeeThreads.doc(threadId);
-    await threadRef.collection('messages').add({
-      'senderId': senderId,
-      'senderRole': canonicalRole(senderRole),
-      'messageType': mimeType.startsWith('video/') ? 'video' : 'image',
-      'mediaUrl': url,
-      'mediaMime': mimeType,
-      'seenBy': [senderId],
-      'seenAt': FieldValue.serverTimestamp(),
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    await _bumpEmployeeUnread(
-      threadId: threadId,
-      senderId: senderId,
-      lastMessage: mimeType.startsWith('video/') ? '[Video]' : '[Image]',
+    AppLogger.messaging(
+      'sendEmployeeMedia threadId=$threadId senderId=$senderId senderRole=$senderRole '
+      'fileName=$fileName mimeType=$mimeType bytes=${bytes.length}',
     );
+    final threadRef = _employeeThreads.doc(threadId);
+    try {
+      await threadRef.collection('messages').add({
+        'senderId': senderId,
+        'senderRole': canonicalRole(senderRole),
+        'messageType': mimeType.startsWith('video/') ? 'video' : 'image',
+        'mediaUrl': url,
+        'mediaMime': mimeType,
+        'seenBy': [senderId],
+        'seenAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      AppLogger.messaging(
+        'sendEmployeeMedia message write success threadId=$threadId senderId=$senderId',
+      );
+      await _bumpEmployeeUnread(
+        threadId: threadId,
+        senderId: senderId,
+        lastMessage: mimeType.startsWith('video/') ? '[Video]' : '[Image]',
+      );
+      AppLogger.messaging(
+        'sendEmployeeMedia unread update success threadId=$threadId senderId=$senderId',
+      );
+    } catch (error, stackTrace) {
+      AppLogger.messaging(
+        'sendEmployeeMedia error threadId=$threadId senderId=$senderId error=$error',
+      );
+      AppLogger.firestore(
+        'chat_threads/$threadId sendEmployeeMedia stack=$stackTrace',
+      );
+      rethrow;
+    }
   }
 
   Future<void> toggleEmployeeThreadStar({
@@ -287,17 +388,33 @@ class MessagingService {
   Stream<List<ChatThreadModel>> streamHrThreadsForRequester(
     String requesterId,
   ) {
+    AppLogger.hr('streamHrThreadsForRequester subscribe requesterId=$requesterId');
+    AppLogger.firestore(
+      'hr_threads query start requesterId=$requesterId',
+    );
     return _hrThreads
         .where('requesterId', isEqualTo: requesterId)
         .snapshots()
         .map((snap) {
           final list = snap.docs.map(ChatThreadModel.fromFirestore).toList();
           list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+          AppLogger.hr(
+            'streamHrThreadsForRequester requesterId=$requesterId docs=${snap.docs.length}',
+          );
           return list;
+        }).handleError((error, stackTrace) {
+          AppLogger.hr(
+            'streamHrThreadsForRequester error requesterId=$requesterId error=$error',
+          );
+          AppLogger.firestore(
+            'hr_threads requester stream error stack=$stackTrace',
+          );
         });
   }
 
   Stream<List<ChatThreadModel>> streamHrInboxForHr(String hrId) {
+    AppLogger.hr('streamHrInboxForHr subscribe hrId=$hrId');
+    AppLogger.firestore('hr_threads inbox query start hrId=$hrId');
     return _hrThreads.snapshots().map((snap) {
       final all = snap.docs.map(ChatThreadModel.fromFirestore);
       final filtered = all
@@ -308,17 +425,38 @@ class MessagingService {
           )
           .toList();
       filtered.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+      AppLogger.hr(
+        'streamHrInboxForHr hrId=$hrId docs=${snap.docs.length} visible=${filtered.length}',
+      );
       return filtered;
+    }).handleError((error, stackTrace) {
+      AppLogger.hr('streamHrInboxForHr error hrId=$hrId error=$error');
+      AppLogger.firestore('hr_threads inbox stream error hrId=$hrId stack=$stackTrace');
     });
   }
 
   Stream<List<ChatMessageModel>> streamHrMessages(String threadId) {
+    AppLogger.hr('streamHrMessages subscribe threadId=$threadId');
+    AppLogger.firestore(
+      'hr_threads/$threadId/messages query start orderBy=createdAt',
+    );
     return _hrThreads
         .doc(threadId)
         .collection('messages')
         .orderBy('createdAt')
         .snapshots()
-        .map((snap) => snap.docs.map(ChatMessageModel.fromFirestore).toList());
+        .map((snap) {
+          final list = snap.docs.map(ChatMessageModel.fromFirestore).toList();
+          AppLogger.hr(
+            'streamHrMessages threadId=$threadId docs=${snap.docs.length}',
+          );
+          return list;
+        }).handleError((error, stackTrace) {
+          AppLogger.hr('streamHrMessages error threadId=$threadId error=$error');
+          AppLogger.firestore(
+            'hr_threads/$threadId/messages stream error stack=$stackTrace',
+          );
+        });
   }
 
   Future<String> createHrThread({
@@ -359,6 +497,31 @@ class MessagingService {
       'createdAt': FieldValue.serverTimestamp(),
     });
     AppLogger.firestore('hr_threads/${thread.id} created');
+    try {
+      AppLogger.firestore('hr_threads/${thread.id} post-create requester get start');
+      final threadSnap = await thread.get(const GetOptions(source: Source.server));
+      AppLogger.firestore(
+        'hr_threads/${thread.id} post-create requester get exists=${threadSnap.exists}',
+      );
+      AppLogger.firestore(
+        'hr_threads/${thread.id}/messages post-create requester query start limit=5',
+      );
+      final msgSnap = await thread
+          .collection('messages')
+          .orderBy('createdAt')
+          .limit(5)
+          .get(const GetOptions(source: Source.server));
+      AppLogger.firestore(
+        'hr_threads/${thread.id}/messages post-create requester query docs=${msgSnap.docs.length}',
+      );
+    } catch (error, stackTrace) {
+      AppLogger.hr(
+        'createHrThread post-create verification error threadId=${thread.id} requesterId=$requesterId error=$error',
+      );
+      AppLogger.firestore(
+        'hr_threads/${thread.id} post-create verification stack=$stackTrace',
+      );
+    }
     return thread.id;
   }
 
@@ -424,23 +587,46 @@ class MessagingService {
       'sendHrText threadId=$threadId senderId=$senderId senderRole=$senderRole length=${message.length}',
     );
     final ref = _hrThreads.doc(threadId);
-    final snap = await ref.get();
-    final status = (snap.data()?['status'] ?? '').toString();
-    if (status == 'closed') throw 'Thread is closed.';
-    await ref.collection('messages').add({
-      'senderId': senderId,
-      'senderRole': canonicalRole(senderRole),
-      'messageType': 'text',
-      'text': message,
-      'seenBy': [senderId],
-      'seenAt': FieldValue.serverTimestamp(),
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    await _bumpHrUnread(
-      threadId: threadId,
-      senderRole: canonicalRole(senderRole),
-      lastMessage: message,
-    );
+    try {
+      final snap = await ref.get();
+      final status = (snap.data()?['status'] ?? '').toString();
+      AppLogger.hr(
+        'sendHrText thread status threadId=$threadId status=$status exists=${snap.exists}',
+      );
+      if (status == 'closed') throw 'Thread is closed.';
+      await ref.collection('messages').add({
+        'senderId': senderId,
+        'senderRole': canonicalRole(senderRole),
+        'messageType': 'text',
+        'text': message,
+        'seenBy': [senderId],
+        'seenAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      AppLogger.hr(
+        'sendHrText message write success threadId=$threadId senderId=$senderId',
+      );
+      await _bumpHrUnread(
+        threadId: threadId,
+        senderRole: canonicalRole(senderRole),
+        lastMessage: message,
+      );
+      AppLogger.hr(
+        'sendHrText unread update success threadId=$threadId senderId=$senderId',
+      );
+      await _verifyHrThreadReadable(
+        threadId: threadId,
+        contextLabel: 'sendHrText',
+      );
+    } catch (error, stackTrace) {
+      AppLogger.hr(
+        'sendHrText error threadId=$threadId senderId=$senderId error=$error',
+      );
+      AppLogger.firestore(
+        'hr_threads/$threadId sendHrText stack=$stackTrace',
+      );
+      rethrow;
+    }
   }
 
   Future<void> sendHrMedia({
@@ -459,32 +645,55 @@ class MessagingService {
       'fileName=$fileName mimeType=$mimeType bytes=${bytes.length}',
     );
     final ref = _hrThreads.doc(threadId);
-    final snap = await ref.get();
-    final status = (snap.data()?['status'] ?? '').toString();
-    if (status == 'closed') throw 'Thread is closed.';
+    try {
+      final snap = await ref.get();
+      final status = (snap.data()?['status'] ?? '').toString();
+      AppLogger.hr(
+        'sendHrMedia thread status threadId=$threadId status=$status exists=${snap.exists}',
+      );
+      if (status == 'closed') throw 'Thread is closed.';
 
-    final folder = mimeType.startsWith('video/') ? 'videos' : 'images';
-    final path =
-        'chat_media/hr/$threadId/$folder/${DateTime.now().millisecondsSinceEpoch}_$fileName';
-    final storageRef = _storage.ref(path);
-    await storageRef.putData(bytes, SettableMetadata(contentType: mimeType));
-    final url = await storageRef.getDownloadURL();
+      final folder = mimeType.startsWith('video/') ? 'videos' : 'images';
+      final path =
+          'chat_media/hr/$threadId/$folder/${DateTime.now().millisecondsSinceEpoch}_$fileName';
+      final storageRef = _storage.ref(path);
+      await storageRef.putData(bytes, SettableMetadata(contentType: mimeType));
+      final url = await storageRef.getDownloadURL();
 
-    await ref.collection('messages').add({
-      'senderId': senderId,
-      'senderRole': canonicalRole(senderRole),
-      'messageType': mimeType.startsWith('video/') ? 'video' : 'image',
-      'mediaUrl': url,
-      'mediaMime': mimeType,
-      'seenBy': [senderId],
-      'seenAt': FieldValue.serverTimestamp(),
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    await _bumpHrUnread(
-      threadId: threadId,
-      senderRole: canonicalRole(senderRole),
-      lastMessage: mimeType.startsWith('video/') ? '[Video]' : '[Image]',
-    );
+      await ref.collection('messages').add({
+        'senderId': senderId,
+        'senderRole': canonicalRole(senderRole),
+        'messageType': mimeType.startsWith('video/') ? 'video' : 'image',
+        'mediaUrl': url,
+        'mediaMime': mimeType,
+        'seenBy': [senderId],
+        'seenAt': FieldValue.serverTimestamp(),
+        'createdAt': FieldValue.serverTimestamp(),
+      });
+      AppLogger.hr(
+        'sendHrMedia message write success threadId=$threadId senderId=$senderId',
+      );
+      await _bumpHrUnread(
+        threadId: threadId,
+        senderRole: canonicalRole(senderRole),
+        lastMessage: mimeType.startsWith('video/') ? '[Video]' : '[Image]',
+      );
+      AppLogger.hr(
+        'sendHrMedia unread update success threadId=$threadId senderId=$senderId',
+      );
+      await _verifyHrThreadReadable(
+        threadId: threadId,
+        contextLabel: 'sendHrMedia',
+      );
+    } catch (error, stackTrace) {
+      AppLogger.hr(
+        'sendHrMedia error threadId=$threadId senderId=$senderId error=$error',
+      );
+      AppLogger.firestore(
+        'hr_threads/$threadId sendHrMedia stack=$stackTrace',
+      );
+      rethrow;
+    }
   }
 
   Future<void> markEmployeeThreadRead({
@@ -582,27 +791,72 @@ class MessagingService {
     required String lastMessage,
   }) async {
     final ref = _hrThreads.doc(threadId);
-    await _db.runTransaction((tx) async {
-      final snap = await tx.get(ref);
-      final data = snap.data();
-      if (data == null) return;
-      var unreadRequester = (data['unreadRequester'] as num?)?.toInt() ?? 0;
-      var unreadHr = (data['unreadHr'] as num?)?.toInt() ?? 0;
+    try {
+      await _db.runTransaction((tx) async {
+        final snap = await tx.get(ref);
+        final data = snap.data();
+        if (data == null) return;
+        var unreadRequester = (data['unreadRequester'] as num?)?.toInt() ?? 0;
+        var unreadHr = (data['unreadHr'] as num?)?.toInt() ?? 0;
 
-      final isHrSender = canonicalRole(senderRole) == 'hr';
-      if (isHrSender) {
-        unreadRequester += 1;
-        unreadHr = 0;
-      } else {
-        unreadHr += 1;
-        unreadRequester = 0;
-      }
-      tx.update(ref, {
-        'lastMessage': lastMessage,
-        'unreadRequester': unreadRequester,
-        'unreadHr': unreadHr,
-        'updatedAt': FieldValue.serverTimestamp(),
+        final isHrSender = canonicalRole(senderRole) == 'hr';
+        if (isHrSender) {
+          unreadRequester += 1;
+          unreadHr = 0;
+        } else {
+          unreadHr += 1;
+          unreadRequester = 0;
+        }
+        tx.update(ref, {
+          'lastMessage': lastMessage,
+          'unreadRequester': unreadRequester,
+          'unreadHr': unreadHr,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
       });
-    });
+      AppLogger.hr(
+        '_bumpHrUnread success threadId=$threadId senderRole=$senderRole lastMessage=$lastMessage',
+      );
+    } catch (error, stackTrace) {
+      AppLogger.hr(
+        '_bumpHrUnread error threadId=$threadId senderRole=$senderRole error=$error',
+      );
+      AppLogger.firestore(
+        'hr_threads/$threadId unread update stack=$stackTrace',
+      );
+      rethrow;
+    }
+  }
+
+  Future<void> _verifyHrThreadReadable({
+    required String threadId,
+    required String contextLabel,
+  }) async {
+    final ref = _hrThreads.doc(threadId);
+    try {
+      AppLogger.firestore(
+        'hr_threads/$threadId verify start context=$contextLabel',
+      );
+      final threadSnap = await ref.get(const GetOptions(source: Source.server));
+      AppLogger.firestore(
+        'hr_threads/$threadId verify thread exists=${threadSnap.exists} context=$contextLabel',
+      );
+      final messageSnap = await ref
+          .collection('messages')
+          .orderBy('createdAt')
+          .limit(5)
+          .get(const GetOptions(source: Source.server));
+      AppLogger.firestore(
+        'hr_threads/$threadId verify messages docs=${messageSnap.docs.length} context=$contextLabel',
+      );
+    } catch (error, stackTrace) {
+      AppLogger.hr(
+        '_verifyHrThreadReadable error threadId=$threadId context=$contextLabel error=$error',
+      );
+      AppLogger.firestore(
+        'hr_threads/$threadId verify stack context=$contextLabel stack=$stackTrace',
+      );
+      rethrow;
+    }
   }
 }

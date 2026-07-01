@@ -267,6 +267,9 @@ class _HrReachScreenState extends State<HrReachScreen>
 
   @override
   Widget build(BuildContext context) {
+    AppLogger.page(
+      'hr_reach_screen_build role=${widget.role} uid=$_uid selectedThread=${_selected?.id} isHr=$_isHr',
+    );
     return StreamBuilder<Object?>(
       stream: _auth.authStateChanges,
       builder: (context, authSnap) {
@@ -387,13 +390,26 @@ class _HrReachScreenState extends State<HrReachScreen>
               stream: stream,
               builder: (context, snap) {
                 if (snap.hasError) {
+                  AppLogger.hr(
+                    'HrReachScreen thread column stream error uid=$_uid role=${widget.role} error=${snap.error}',
+                  );
                   return Center(
                     child: Text('Error: ${snap.error}',
                         style:
                             AppText.bodySmall.copyWith(color: AppColors.error)),
                   );
                 }
+                if (snap.connectionState == ConnectionState.waiting &&
+                    !snap.hasData) {
+                  AppLogger.hr(
+                    'HrReachScreen thread column waiting uid=$_uid role=${widget.role} isHr=$_isHr tab=${_tabCtrl.index}',
+                  );
+                  return const Center(child: CircularProgressIndicator());
+                }
                 final all = snap.data ?? const <ChatThreadModel>[];
+                AppLogger.hr(
+                  'HrReachScreen thread column snapshot uid=$_uid role=${widget.role} docs=${all.length} isHr=$_isHr tab=${_tabCtrl.index}',
+                );
 
                 List<ChatThreadModel> tabData(int i) {
                   if (_isHr) {
@@ -581,7 +597,24 @@ class _HrReachScreenState extends State<HrReachScreen>
             child: StreamBuilder<List<ChatMessageModel>>(
               stream: _messaging.streamHrMessages(thread.id),
               builder: (context, snap) {
+                if (snap.hasError) {
+                  AppLogger.hr(
+                    'HrReachScreen message stream error threadId=${thread.id} uid=$_uid role=${widget.role} error=${snap.error}',
+                  );
+                  return Center(
+                    child: Text(
+                      'Messages are unavailable: ${snap.error}',
+                      style: AppText.bodySmall.copyWith(
+                        color: AppColors.error,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
                 final messages = snap.data ?? const <ChatMessageModel>[];
+                AppLogger.hr(
+                  'HrReachScreen message snapshot threadId=${thread.id} uid=$_uid docs=${messages.length}',
+                );
                 if (messages.isEmpty) {
                   return Center(
                     child: Column(

@@ -849,9 +849,9 @@ class AttendanceService {
 
       if (pointerDocId != null) {
         try {
-          _log(
-            'streamTodayDisplayRecord pointer doc start uid=$userId doc=$pointerDocId',
-          );
+          // _log(
+          //   'streamTodayDisplayRecord pointer doc start uid=$userId doc=$pointerDocId',
+          // );
           final pointerDoc = await _db.collection(_col).doc(pointerDocId).get();
           if (pointerDoc.exists) {
             _log(
@@ -859,17 +859,17 @@ class AttendanceService {
             );
             return pointerDoc;
           }
-          _log(
-            'streamTodayDisplayRecord pointer doc missing uid=$userId doc=$pointerDocId',
-          );
+          // _log(
+          //   'streamTodayDisplayRecord pointer doc missing uid=$userId doc=$pointerDocId',
+          // );
         } catch (error, stackTrace) {
-          _log(
-            'streamTodayDisplayRecord pointer doc failed uid=$userId doc=$pointerDocId error=$error',
-          );
-          AppLogger.attendance(
-            'streamTodayDisplayRecord pointer doc stack uid=$userId doc=$pointerDocId '
-            'error=$error stack=$stackTrace',
-          );
+          // _log(
+          //   'streamTodayDisplayRecord pointer doc failed uid=$userId doc=$pointerDocId error=$error',
+          // );
+          // AppLogger.attendance(
+          //   'streamTodayDisplayRecord pointer doc stack uid=$userId doc=$pointerDocId '
+          //   'error=$error stack=$stackTrace',
+          // );
         }
       }
 

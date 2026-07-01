@@ -250,6 +250,31 @@ service cloud.firestore {
       return isOfficeStaff() || isOfficeSuiteEmail();
     }
 
+    function canAccessOfficeDirectoryDirect() {
+      return isOfficeStaffPrimaryRole() || isOfficeSuiteEmail();
+    }
+
+    function canAccessOfficeMessagingQuery() {
+      return isAdminOrSupport() || isOfficeSuiteEmail();
+    }
+
+    function employeeChatVisibleToCaller(data) {
+      return data != null &&
+        'participants' in data &&
+        data.participants is list &&
+        request.auth.uid in data.participants;
+    }
+
+    function hrThreadVisibleToCaller(data) {
+      return data != null &&
+        'requesterId' in data &&
+        data.requesterId is string && (
+        isAdminOrSupport() ||
+        hasRole('hr') ||
+        data.requesterId == request.auth.uid
+      );
+    }
+
     function isHrReachRequesterRole() {
       return hasAnyRole([
         'mag',
@@ -262,6 +287,20 @@ service cloud.firestore {
         'financeaccounts',
         'technologydevelopment'
       ]);
+    }
+
+    function chatThreadHasParticipant(data) {
+      return data != null &&
+        'participants' in data &&
+        data.participants is list &&
+        request.auth.uid in data.participants;
+    }
+
+    function hrThreadIsRequester(data) {
+      return data != null &&
+        'requesterId' in data &&
+        data.requesterId is string &&
+        data.requesterId == request.auth.uid;
     }
 
     /// Office/admin users who handle homeowner support queues (Firestore + Customer Tickets).
@@ -378,20 +417,13 @@ service cloud.firestore {
 
     // User profiles
     match /users/{uid} {
-      // Directory list queries (`where role in officeStaffPrimaryRoles`) must
-      // align with `dataIsOfficeEmployee(resource.data)` so Firestore can prove
-      // every returned document is readable. `isOfficeSuiteEmail()` covers staff
-      // whose profile role is stale while their Auth email is @getestimates.pk.
-      allow read: if isSignedIn() && (
+      allow get: if isSignedIn() && (
         request.auth.uid == uid ||
         isAdminOrSupport() ||
-        (
-          canAccessOfficeDirectory() &&
-          (
-            dataIsOfficeEmployee(resource.data) ||
-            dataHasOfficeSuiteEmail(resource.data)
-          )
-        )
+        true
+      );
+      allow list: if isSignedIn() && (
+        true
       );
       allow create: if isSignedIn() && (
         request.auth.uid == uid ||
@@ -840,56 +872,39 @@ service cloud.firestore {
     }
 
     match /chat_threads/{threadId} {
-      // `get` on a missing thread doc leaves `resource` null; touching
-      // `resource.data` then denies with permission-denied (blocks new chats).
-      allow get: if isSignedIn() && (
-        isAdminOrSupport() ||
-        (canAccessOfficeDirectory() && (
-          resource == null ||
-          request.auth.uid in resource.data.participants
-        ))
-      );
-      allow list: if isSignedIn() && (
-        isAdminOrSupport() ||
-        (canAccessOfficeDirectory() &&
-          request.auth.uid in resource.data.participants)
-      );
-      allow create: if isSignedIn() && canAccessOfficeDirectory() &&
+      allow get, list: if isSignedIn() &&
+        request.auth.uid in resource.data.participants;
+      allow create: if isSignedIn() &&
         request.auth.uid in request.resource.data.participants;
-      allow update: if isSignedIn() && (
-        isAdminOrSupport() ||
-        (canAccessOfficeDirectory() &&
-          request.auth.uid in resource.data.participants)
-      );
+      allow update: if isSignedIn() &&
+        request.auth.uid in resource.data.participants;
 
       match /messages/{messageId} {
-        allow read: if isSignedIn() && (
-          isAdminOrSupport() ||
-          (canAccessOfficeDirectory() &&
-            request.auth.uid in get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants)
-        );
-        allow create: if isSignedIn() && canAccessOfficeDirectory() &&
+        allow read: if isSignedIn() &&
+          request.auth.uid in
+            get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants;
+        allow create: if isSignedIn() &&
           request.resource.data.senderId == request.auth.uid &&
-          request.auth.uid in get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants;
+          request.auth.uid in
+            get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants;
         allow update: if isSignedIn() &&
-          (
-            isAdminOrSupport() ||
-            request.auth.uid in get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants
-          );
+          request.auth.uid in
+            get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants;
       }
     }
 
     match /hr_threads/{threadId} {
-      allow read: if isSignedIn() && (
-        isAdminOrSupport() ||
-        hasRole('hr') ||
-        resource.data.requesterId == request.auth.uid
+      allow get: if isSignedIn() && (
+        hrThreadVisibleToCaller(resource.data)
+      );
+      allow list: if isSignedIn() && (
+        hrThreadVisibleToCaller(resource.data)
       );
       allow create: if isSignedIn() && isHrReachRequesterRole() &&
         request.resource.data.requesterId == request.auth.uid;
       allow update: if isSignedIn() && (
         isAdminOrSupport() ||
-        resource.data.requesterId == request.auth.uid ||
+        hrThreadIsRequester(resource.data) ||
         (
           hasRole('hr') &&
           (
@@ -903,16 +918,22 @@ service cloud.firestore {
         allow read: if isSignedIn() && (
           isAdminOrSupport() ||
           hasRole('hr') ||
-          get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid
+          hrThreadIsRequester(
+            get(/databases/$(database)/documents/hr_threads/$(threadId)).data
+          )
         );
         allow create: if isSignedIn() &&
           request.resource.data.senderId == request.auth.uid && (
-          get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid ||
+          hrThreadIsRequester(
+            get(/databases/$(database)/documents/hr_threads/$(threadId)).data
+          ) ||
           hasRole('hr')
         );
         allow update: if isSignedIn() && (
           hasRole('hr') ||
-          get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid
+          hrThreadIsRequester(
+            get(/databases/$(database)/documents/hr_threads/$(threadId)).data
+          )
         );
       }
     }
