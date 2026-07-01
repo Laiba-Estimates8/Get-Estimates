@@ -1636,7 +1636,149 @@ function inspirationGalleryDocImageRefs(data) {
   const urls = Array.isArray(data.imageUrls)
     ? data.imageUrls.map((u) => String(u ?? "").trim()).filter(Boolean)
     : [];
-  return mergeImageReferenceLists(hero ? [hero] : [], urls);
+  const galleryUrls = Array.isArray(data.galleryImageUrls)
+    ? data.galleryImageUrls.map((u) => String(u ?? "").trim()).filter(Boolean)
+    : [];
+  return mergeImageReferenceLists(hero ? [hero] : [], [...urls, ...galleryUrls]);
+}
+
+function normalizedDraftImageRoleText(data, ref, url) {
+  const roleParts = [];
+  if (ref && typeof ref === "object") {
+    for (const key of ["role", "type", "view", "slot", "name", "fileName", "filename", "originalName", "storagePath"]) {
+      roleParts.push(ref[key]);
+    }
+  }
+  roleParts.push(url);
+
+  const imageRoles =
+    data && typeof data === "object" && data.imageRoles && typeof data.imageRoles === "object"
+      ? data.imageRoles
+      : {};
+  const lowerUrl = String(url ?? "").toLowerCase();
+  const decodedUrl = (() => {
+    try {
+      return decodeURIComponent(lowerUrl);
+    } catch {
+      return lowerUrl;
+    }
+  })();
+
+  for (const [rawName, rawRole] of Object.entries(imageRoles)) {
+    const name = String(rawName ?? "").trim();
+    const safeName = name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const lowerName = name.toLowerCase();
+    const lowerSafeName = safeName.toLowerCase();
+    if (
+      (lowerName && (decodedUrl.includes(lowerName) || lowerUrl.includes(lowerName))) ||
+      (lowerSafeName && (decodedUrl.includes(lowerSafeName) || lowerUrl.includes(lowerSafeName)))
+    ) {
+      roleParts.push(rawRole, name);
+    }
+  }
+
+  return roleParts.map((part) => String(part ?? "").toLowerCase()).join(" ");
+}
+
+function draftImageMainPriority(data, ref, url) {
+  const text = normalizedDraftImageRoleText(data, ref, url);
+  if (
+    text.includes("main_view") ||
+    text.includes("main-image") ||
+    text.includes("main_image") ||
+    text.includes("main image")
+  ) {
+    return 0;
+  }
+
+  const roleParts = [];
+  if (ref && typeof ref === "object") {
+    for (const key of ["role", "type", "view", "slot", "name", "fileName", "filename", "originalName"]) {
+      roleParts.push(ref[key]);
+    }
+  }
+
+  const imageRoles =
+    data && typeof data === "object" && data.imageRoles && typeof data.imageRoles === "object"
+      ? data.imageRoles
+      : {};
+  const lowerUrl = String(url ?? "").toLowerCase();
+  const decodedUrl = (() => {
+    try {
+      return decodeURIComponent(lowerUrl);
+    } catch {
+      return lowerUrl;
+    }
+  })();
+
+  for (const [rawName, rawRole] of Object.entries(imageRoles)) {
+    const name = String(rawName ?? "").trim();
+    const safeName = name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const lowerName = name.toLowerCase();
+    const lowerSafeName = safeName.toLowerCase();
+    if (
+      (lowerName && (decodedUrl.includes(lowerName) || lowerUrl.includes(lowerName))) ||
+      (lowerSafeName && (decodedUrl.includes(lowerSafeName) || lowerUrl.includes(lowerSafeName)))
+    ) {
+      roleParts.push(rawRole, name);
+    }
+  }
+
+  const hasPlainMain = roleParts.some((part) => {
+    const raw = String(part ?? "").trim().toLowerCase();
+    if (!raw) return false;
+    const base = raw.split(/[\\/]/).pop()?.replace(/\.[a-z0-9]+$/i, "") ?? raw;
+    return base === "main" || raw === "main";
+  });
+
+  return hasPlainMain ? 1 : 2;
+}
+
+function orderedDraftImageUrlsFromDoc(data) {
+  if (!data || typeof data !== "object") return [];
+  const candidates = [];
+  const add = (value, ref = null) => {
+    const url = String(value ?? "").trim();
+    if (!url) return;
+    candidates.push({ url, ref });
+  };
+
+  if (Array.isArray(data.images)) {
+    for (const img of data.images) {
+      if (img && typeof img === "object") {
+        add(img.url ?? img.imageUrl ?? img.imageCode ?? "", img);
+      } else {
+        add(img, img);
+      }
+    }
+  }
+  for (const key of ["imageUrls", "galleryImageUrls"]) {
+    if (Array.isArray(data[key])) {
+      for (const url of data[key]) add(url);
+    }
+  }
+  for (const key of ["imageUrl", "primaryImageUrl", "thumbnailUrl"]) {
+    add(data[key]);
+  }
+  for (const url of inspirationGalleryDocImageRefs(data)) {
+    add(url);
+  }
+
+  const seen = new Set();
+  const unique = [];
+  for (const candidate of candidates) {
+    if (seen.has(candidate.url)) continue;
+    seen.add(candidate.url);
+    unique.push(candidate);
+  }
+
+  unique.sort((a, b) => {
+    const aPriority = draftImageMainPriority(data, a.ref, a.url);
+    const bPriority = draftImageMainPriority(data, b.ref, b.url);
+    return aPriority - bPriority;
+  });
+
+  return unique.map((candidate) => candidate.url);
 }
 
 /**
@@ -1699,24 +1841,8 @@ export async function listProductDrafts(maxItems = 500) {
     const data = d.data();
     const updatedAtMs = typeof data.updatedAt?.toMillis === "function" ? data.updatedAt.toMillis() : 0;
  
-    const directImages = Array.isArray(data.images)
-      ? data.images.map((img) => img?.url).filter(Boolean)
-      : [];
-    const directImageUrls = Array.isArray(data.imageUrls)
-      ? data.imageUrls.filter(Boolean)
-      : [];
-    const galleryImageUrls =
-      directImages.length > 0
-        ? directImages
-        : directImageUrls.length > 0
-          ? directImageUrls
-          : inspirationGalleryDocImageRefs(data);
- 
-    const primaryImg =
-      galleryImageUrls[0] ??
-      data.primaryImageUrl ??
-      data.thumbnailUrl ??
-      inspirationGalleryPrimaryImageUrlFromDoc(data);
+    const galleryImageUrls = orderedDraftImageUrlsFromDoc(data);
+    const primaryImg = galleryImageUrls[0] ?? "";
  
     return {
       id: `product_drafts:${d.id}`,
@@ -2177,16 +2303,25 @@ export async function publishProductDraft(itemId, options = {}) {
   const approverMeta = currentAdminActorMeta();
   const description = String(draftData.description ?? draftData.descriptionText ?? "").trim();
   const tags = Array.isArray(draftData.tags) ? draftData.tags : draftData.tag ? [draftData.tag] : [];
-  const imageUrls = Array.isArray(draftData.imageUrls)
-    ? draftData.imageUrls.map((url) => String(url ?? "").trim()).filter(Boolean)
-    : [];
-  const primaryImageUrl =
-    imageUrls[0] ||
-    String(draftData.imageUrl ?? draftData.primaryImageUrl ?? draftData.thumbnailUrl ?? "").trim();
+  const imageUrls = orderedDraftImageUrlsFromDoc(draftData);
+  const primaryImageUrl = imageUrls[0] || "";
+  const isArchitectureDraft =
+    String(draftData.categoryId ?? "").trim().toLowerCase() === "architecture" ||
+    String(draftData.category ?? draftData.categoryLabel ?? "").trim().toLowerCase() === "architecture";
+  const publishImages = Array.isArray(draftData.images)
+    ? draftData.images.map((img) => {
+        if (!img || typeof img !== "object" || isArchitectureDraft) return img;
+        const { architectureImageKind, lockedUntilPurchase, ...rest } = img;
+        void architectureImageKind;
+        void lockedUntilPurchase;
+        return rest;
+      })
+    : draftData.images;
 
   // Move to inspiration_gallery with active status
   const publishData = {
     ...draftData,
+    ...(Array.isArray(publishImages) ? { images: publishImages } : {}),
     tag: draftData.tag || tags[0] || "",
     tags,
     description,
@@ -2194,7 +2329,7 @@ export async function publishProductDraft(itemId, options = {}) {
     imageCode: "",
     imageUrl: primaryImageUrl,
     thumbnailUrl: primaryImageUrl,
-    ...(imageUrls.length ? { imageUrls } : {}),
+    ...(imageUrls.length ? { imageUrls, galleryImageUrls: imageUrls } : {}),
     status: "active",
     approvedBy: approverMeta.createdBy,
     approvedByUid: approverMeta.createdByUid,
@@ -2204,6 +2339,13 @@ export async function publishProductDraft(itemId, options = {}) {
     publishedAt: serverTimestamp(),
     updatedAt: serverTimestamp(),
   };
+
+  if (!isArchitectureDraft) {
+    delete publishData.architectureImageKinds;
+    delete publishData.architectureLayoutLocked;
+    delete publishData.architectureImageKind;
+    delete publishData.lockedUntilPurchase;
+  }
 
   // Add to inspiration_gallery
   await addDoc(collection(db, INSPIRATION_GALLERY_COLLECTION), publishData);

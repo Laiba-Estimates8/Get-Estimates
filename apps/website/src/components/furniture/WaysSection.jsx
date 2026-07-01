@@ -5,45 +5,52 @@ const WAYS_CARDS = [
     key: "living",
     variant: "work",
     tag: "Living spaces",
-    title: "Curate your living room from scratch",
-    desc: "Upload room photos, set your budget, and get tailored furniture suggestions that feel cohesive from sofa to lighting.",
-    link: "Explore living room",
-    rows: ["med", "long", "short", "med"],
-    note: "3 layouts matched",
-    stat: "From $1,240",
+    eyebrow: "Room design",
+    title: "Plan a living room that feels finished",
+    desc: "Browse sofa layouts, coffee tables, lighting, storage, and soft furnishing ideas before requesting an estimate.",
+    link: "Explore living room ideas",
+    href: "/inspiration-gallery?category=space_designer&subcategory=living_room",
+    image: "/subcategories/living-room.jpg",
+    alt: "Modern living room design inspiration with sofa, coffee table, and warm natural light",
+    note: "Live inspiration",
+    stat: "Estimate-ready ideas",
+    metrics: ["Sofas", "Tables", "Lighting"],
   },
   {
     key: "bedroom",
     variant: "rooms",
     tag: "Bedroom refresh",
-    title: "Build a calmer, better styled retreat",
-    desc: "Compare bed frames, wardrobes, side tables, and soft furnishings in one elegant flow before you commit.",
-    link: "Shop bedroom",
-    rows: ["short", "long", "med", "short"],
-    note: "Free designer review",
-    stat: "2 day estimate",
+    eyebrow: "Bedroom design",
+    title: "Shape a calmer bedroom with confidence",
+    desc: "Compare wardrobes, bed frames, bedside storage, wall finishes, and warm layered textures in one place.",
+    link: "Explore bedroom ideas",
+    href: "/inspiration-gallery?category=space_designer&subcategory=bedroom",
+    image: "/subcategories/bedroom.jpg",
+    alt: "Cozy bedroom design inspiration with upholstered bed, wardrobes, and warm lighting",
+    note: "Styled references",
+    stat: "Wardrobe-ready",
+    metrics: ["Beds", "Wardrobes", "Side tables"],
   },
 ];
 
-function WaysMock({ card }) {
+function WaysVisual({ card }) {
   return (
-    <div className="est-ways-card__mock" aria-hidden="true">
-      <div className="est-ways-card__mock-bar">
-        <div className="est-ways-card__mock-dot" />
-        <div className="est-ways-card__mock-dot" />
-        <div className="est-ways-card__mock-dot" />
-      </div>
-      <div className="est-ways-card__mock-body">
-        {card.rows.map((row, i) => (
-          <div
-            key={`${card.key}-${row}-${i}`}
-            className={`est-ways-card__mock-line est-ways-card__mock-line--${row}${i === 2 ? " est-ways-card__mock-line--brand" : ""}`}
-          />
-        ))}
-        <div className={`est-ways-card__mock-thumb est-ways-card__mock-thumb--${card.key}`} />
-      </div>
+    <div className="est-ways-card__visual-inner">
+      <img
+        className="est-ways-card__image"
+        src={card.image}
+        alt={card.alt}
+        loading="lazy"
+        draggable="false"
+      />
+      <div className="est-ways-card__shade" aria-hidden="true" />
       <div className="est-ways-card__badge est-ways-card__badge--top">{card.note}</div>
       <div className="est-ways-card__badge est-ways-card__badge--bottom">{card.stat}</div>
+      <div className="est-ways-card__metrics" aria-label={`${card.title} focus areas`}>
+        {card.metrics.map((metric) => (
+          <span key={metric}>{metric}</span>
+        ))}
+      </div>
     </div>
   );
 }
@@ -63,14 +70,13 @@ export function WaysSection() {
     <section ref={outerRef} className="est-ways" id="ways" aria-labelledby="est-ways-title">
       <div className="est-ways__motion" style={motionStyle}>
         <div className="est-ways__head">
-        <p className="est-ways__kicker">Everything for your home</p>
-        <h2 id="est-ways-title" className="est-ways__title">
-          Ways to use Get Estimates
-        </h2>
-        <p className="est-ways__sub">
-          From browsing inspiration to booking delivery, we cover every step of
-          making your home feel more considered.
-        </p>
+          <p className="est-ways__kicker">Everything for your home</p>
+          <h2 id="est-ways-title" className="est-ways__title">
+            Design ideas that move straight into estimates
+          </h2>
+          <p className="est-ways__sub">
+            Explore room-specific inspiration, compare materials and layouts, then open the matching gallery collection when you are ready to plan.
+          </p>
         </div>
 
         <div className="est-ways__cards">
@@ -80,15 +86,16 @@ export function WaysSection() {
               className={`est-ways-card est-ways-card--${card.variant}`}
             >
               <div className="est-ways-card__visual">
-                <WaysMock card={card} />
+                <WaysVisual card={card} />
               </div>
 
               <div className="est-ways-card__body">
+                <span className="est-ways-card__eyebrow">{card.eyebrow}</span>
                 <p className="est-ways-card__tag">{card.tag}</p>
                 <h3 className="est-ways-card__title">{card.title}</h3>
                 <p className="est-ways-card__desc">{card.desc}</p>
-                <a href="#popular" className="est-ways-card__link">
-                  {card.link} <span aria-hidden="true">→</span>
+                <a href={card.href} className="est-ways-card__link">
+                  {card.link} <span aria-hidden="true">-&gt;</span>
                 </a>
               </div>
             </article>

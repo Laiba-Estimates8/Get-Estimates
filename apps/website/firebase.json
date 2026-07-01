@@ -2,6 +2,8 @@
   "hosting": {
     "site": "get-estimates-website",
     "public": "dist",
+    "cleanUrls": true,
+    "trailingSlash": false,
     "ignore": [
       "firebase.json",
       "**/.*",
@@ -19,8 +21,21 @@
     ],
     "headers": [
       {
-        "source": "index.html",
+        "source": "**/*.html",
         "headers": [
+          {
+            "key": "Cache-Control",
+            "value": "no-cache, no-store, must-revalidate"
+          }
+        ]
+      },
+      {
+        "source": "/qr-portal",
+        "headers": [
+          {
+            "key": "X-Robots-Tag",
+            "value": "noindex, follow"
+          },
           {
             "key": "Cache-Control",
             "value": "no-cache, no-store, must-revalidate"
@@ -46,7 +61,7 @@
         ]
       },
       {
-        "source": "**/*.{xml,txt}",
+        "source": "**/*.{xml,txt,webmanifest,json}",
         "headers": [
           {
             "key": "Cache-Control",

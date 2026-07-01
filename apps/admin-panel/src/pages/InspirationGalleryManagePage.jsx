@@ -587,7 +587,14 @@ function GalleryEditDraggableThumbnails({
           <span className="pointer-events-none absolute left-1 top-1 z-10 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
             {i + 1}
           </span>
-          <img src={u} alt="" className="h-full w-full object-cover" draggable={false} loading="lazy" decoding="async" />
+          <img
+            src={u}
+            alt=""
+            className="h-full w-full bg-white object-contain"
+            draggable={false}
+            loading="lazy"
+            decoding="async"
+          />
           {typeof onDelete === "function" ? (
             <button
               type="button"
@@ -635,7 +642,7 @@ function GalleryEditDraggableThumbnails({
           style={{ left: dragGhost.x, top: dragGhost.y }}
           aria-hidden
         >
-          <img src={urls[dragIndex]} alt="" className="h-full w-full object-cover" draggable={false} />
+          <img src={urls[dragIndex]} alt="" className="h-full w-full bg-white object-contain" draggable={false} />
         </div>
       ) : null}
     </div>
@@ -1601,6 +1608,13 @@ function InspirationGalleryManagePage() {
             <article
               key={row.id}
               className="group overflow-hidden rounded-2xl border border-[var(--admin-border)] bg-white shadow-sm ring-1 ring-black/[0.04] transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:ring-[var(--admin-accent)]/15"
+              style={{
+                backgroundColor: "#ffffff",
+                filter: "none",
+                opacity: 1,
+                mixBlendMode: "normal",
+                isolation: "isolate",
+              }}
             >
               <div className="relative">
                 <label
@@ -1620,6 +1634,13 @@ function InspirationGalleryManagePage() {
                 <button
                   type="button"
                   className="relative flex aspect-[1/1] w-full shrink-0 items-center justify-center overflow-hidden bg-white text-left outline-none ring-inset ring-transparent transition hover:ring-2 hover:ring-[var(--admin-accent)]/25 focus-visible:ring-2 focus-visible:ring-[var(--admin-accent)]/40 disabled:cursor-not-allowed disabled:opacity-90 enabled:cursor-zoom-in"
+                  style={{
+                    backgroundColor: "#ffffff",
+                    filter: "none",
+                    opacity: 1,
+                    mixBlendMode: "normal",
+                    isolation: "isolate",
+                  }}
                   onClick={() => {
                     const urls =
                       Array.isArray(row.galleryImageUrls) && row.galleryImageUrls.length > 0
@@ -1639,7 +1660,14 @@ function InspirationGalleryManagePage() {
                       src={row.galleryImageUrls?.[0] || row.imageUrl || row.thumbnailUrl}
                       alt=""
                       className="block max-h-full max-w-full object-contain object-center"
-                      style={{ filter: "none", opacity: 1, mixBlendMode: "normal" }}
+                      style={{
+                        backgroundColor: "#ffffff",
+                        filter: "none",
+                        opacity: 1,
+                        mixBlendMode: "normal",
+                        isolation: "isolate",
+                        colorScheme: "light",
+                      }}
                       loading={index < 8 ? "eager" : "lazy"}
                       decoding="async"
                       fetchPriority={index < 4 ? "high" : "auto"}
@@ -1671,10 +1699,20 @@ function InspirationGalleryManagePage() {
                 </button>
               </div>
               <div className="flex flex-col gap-2 p-4">
-                <h3 className="m-0 text-[15px] font-semibold leading-snug text-[var(--admin-text)]">{row.title || "Untitled"}</h3>
-                <p className="muted small m-0">
+                <h3
+                  className="m-0 line-clamp-2 text-[15px] font-semibold leading-snug text-[var(--admin-text)]"
+                  title={row.title || "Untitled"}
+                >
+                  {row.title || "Untitled"}
+                </h3>
+                <p className="muted small m-0 line-clamp-1" title={[row.category, row.subCategory].filter(Boolean).join(" · ") || "No category"}>
                   {[row.category, row.subCategory].filter(Boolean).join(" · ") || "—"}
                 </p>
+                {row.description ? (
+                  <p className="m-0 line-clamp-2 text-xs leading-relaxed text-[var(--admin-text-muted)]" title={row.description}>
+                    {row.description}
+                  </p>
+                ) : null}
                 <p className="muted text-[11px] m-0">
                   Uploaded by: <span className="text-[var(--admin-text)]">{row.createdByEmail || row.createdBy || "—"}</span>
                 </p>
@@ -2020,7 +2058,8 @@ function InspirationGalleryManagePage() {
                         <img
                           src={replacePreviewUrl}
                           alt=""
-                          className="h-28 w-28 rounded-[10px] border border-[var(--admin-border)] object-cover shadow-sm"
+                          className="h-28 w-28 rounded-[10px] border border-[var(--admin-border)] bg-white object-contain shadow-sm"
+                          style={{ filter: "none", opacity: 1, mixBlendMode: "normal" }}
                         />
                       ) : null}
                     </div>
@@ -2289,15 +2328,32 @@ function InspirationGalleryManagePage() {
               <PreviewLensIcon />
             </div>
             {lightbox.urls[lightbox.index] ? (
-              <img
-                key={inspirationLightboxSlideKey(lightbox.urls, lightbox.index)}
-                src={lightbox.urls[lightbox.index]}
-                alt={lightbox.title || ""}
-                loading="eager"
-                decoding="async"
-                className="max-h-[min(72vh,820px)] w-auto max-w-full rounded-2xl object-contain shadow-2xl ring-1 ring-white/10"
-                style={{ filter: "none", opacity: 1, mixBlendMode: "normal" }}
-              />
+              <div
+                className="max-h-[min(72vh,820px)] max-w-full overflow-hidden rounded-2xl bg-white shadow-2xl ring-1 ring-white/20"
+                style={{
+                  backgroundColor: "#ffffff",
+                  filter: "none",
+                  opacity: 1,
+                  mixBlendMode: "normal",
+                  isolation: "isolate",
+                }}
+              >
+                <img
+                  key={inspirationLightboxSlideKey(lightbox.urls, lightbox.index)}
+                  src={lightbox.urls[lightbox.index]}
+                  alt={lightbox.title || ""}
+                  loading="eager"
+                  decoding="async"
+                  className="block max-h-[min(72vh,820px)] w-auto max-w-full object-contain"
+                  style={{
+                    backgroundColor: "#ffffff",
+                    filter: "none",
+                    opacity: 1,
+                    mixBlendMode: "normal",
+                    colorScheme: "light",
+                  }}
+                />
+              </div>
             ) : null}
             {lightbox.urls.length > 1 ? (
               <>
