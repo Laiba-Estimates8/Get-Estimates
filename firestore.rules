@@ -425,6 +425,26 @@ service cloud.firestore {
         (docId == 'home_owner_categories' && isMagCatalogStaff());
     }
 
+    // Shared category taxonomy rows consumed by admin uploads and estimate flows.
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update, delete: if
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        isMagCatalogStaff();
+    }
+
+    // Public website lead capture. Client apps may submit but cannot read back submissions.
+    match /contact_submissions/{submissionId} {
+      allow create: if true;
+      allow read, update, delete: if false;
+    }
+
+    match /newsletter_subscribers/{subscriberId} {
+      allow create: if true;
+      allow read, update, delete: if false;
+    }
+
     // Bids visibility for involved users + admin/support.
     match /bids/{bidId} {
       allow read: if isSignedIn() && (
@@ -665,6 +685,12 @@ service cloud.firestore {
         resource.data.targetUserId == request.auth.uid
       );
       allow delete: if isAdminOrSupport();
+    }
+
+    // Admin-panel queue for password reset links sent over SMS.
+    match /password_reset_sms_requests/{requestId} {
+      allow create: if isSignedIn() && isAdminOrSupport();
+      allow read, update, delete: if false;
     }
 
     // Admin: social profile links, UTM / campaign URLs, notes (Social Media Tracking module).
@@ -944,6 +970,21 @@ service cloud.firestore {
         isAdminOrSupport() ||
         isOfficeSuperAdmin() ||
         hasAnyRole(['operationsmanager', 'admin', 'financeaccounts'])
+      );
+    }
+
+    // Office Suite project share receipts and outbound email queue.
+    match /project_receipts/{docId} {
+      allow read, create, update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+    }
+
+    match /receipt_email_queue/{docId} {
+      allow read, create, update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff()
       );
     }
 
