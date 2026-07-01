@@ -21,7 +21,7 @@
     "platforms": {
       "dart": {
         "lib/firebase_options.dart": {
-          "projectId": "crm-system-ke",
+          "projectId": "get-estimates-pk",
           "configurations": {
             "web": "1:704772540359:web:fa142fdba454c912957be2"
           }
