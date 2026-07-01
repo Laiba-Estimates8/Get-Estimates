@@ -294,16 +294,23 @@ service cloud.firestore {
         request.auth.token.email != null &&
         request.auth.token.email is string &&
         (
+          request.auth.token.email.lower() == 'ayesha.hr@getestimates.pk' ||
           request.auth.token.email.lower().matches('.*\\.hr@getestimates\\.pk$') ||
           request.auth.token.email.lower() == 'hr@getestimates.pk'
         );
     }
 
+    function isHrInboxStaffUid() {
+      return isSignedIn() &&
+        request.auth.uid in [
+          'MFTrDAJKY9VyO14bjYaVp0U6k7i1'
+        ];
+    }
+
     function isHrInboxStaffDirect() {
       return isSignedIn() && (
-        isAdminOrSupport() ||
-        isHrInboxStaffEmail() ||
-        userRole() == 'hr'
+        isHrInboxStaffUid() ||
+        isHrInboxStaffEmail()
       );
     }
 
@@ -925,8 +932,7 @@ service cloud.firestore {
 
     match /hr_threads/{threadId} {
       function canAccessHrInboxDirect() {
-        return isHrInboxStaffDirect() ||
-          (isSignedIn() && roleInListIgnoreCase('hr', userRolesList()));
+        return isHrInboxStaffDirect();
       }
 
       allow get: if isSignedIn() && (

@@ -32,6 +32,11 @@ class _HrReachScreenState extends State<HrReachScreen>
   late TabController _tabCtrl;
   final _dateFmt = DateFormat('d MMM');
   final _timeFmt = DateFormat('hh:mm a');
+  String _streamUid = '';
+  Stream<List<ChatThreadModel>>? _openHrStream;
+  Stream<List<ChatThreadModel>>? _assignedHrStream;
+  Stream<List<ChatThreadModel>>? _closedHrStream;
+  Stream<List<ChatThreadModel>>? _requesterStream;
 
   String get _uid => _auth.currentUser?.uid ?? '';
   bool get _isHr => widget.role.trim().toLowerCase() == 'hr';
@@ -77,6 +82,19 @@ class _HrReachScreenState extends State<HrReachScreen>
       'HrReachScreen tab changed uid=$_uid role=${widget.role} isHr=$_isHr tab=${_tabCtrl.index}',
     );
     setState(() {});
+  }
+
+  void _ensureInboxStreams() {
+    final uid = _uid.trim();
+    if (uid.isEmpty || _streamUid == uid) return;
+    _streamUid = uid;
+    AppLogger.hr(
+      'HrReachScreen init streams uid=$uid role=${widget.role} isHr=$_isHr',
+    );
+    _openHrStream = _messaging.streamOpenHrInboxForHr(uid);
+    _assignedHrStream = _messaging.streamAssignedHrThreadsForHr(uid);
+    _closedHrStream = _messaging.streamClosedHrThreadsForHr(uid);
+    _requesterStream = _messaging.streamHrThreadsForRequester(uid);
   }
 
   // ── Actions ──────────────────────────────────────────────────────────────
@@ -353,6 +371,7 @@ class _HrReachScreenState extends State<HrReachScreen>
   // ── Thread column ─────────────────────────────────────────────────────────
 
   Widget _buildThreadColumn() {
+    _ensureInboxStreams();
     final selectedTab = _tabCtrl.index;
     final streamLabel = _isHr
         ? switch (selectedTab) {
@@ -368,12 +387,12 @@ class _HrReachScreenState extends State<HrReachScreen>
     );
     final stream = _isHr
         ? switch (selectedTab) {
-            0 => _messaging.streamOpenHrInboxForHr(_uid),
-            1 => _messaging.streamAssignedHrThreadsForHr(_uid),
-            2 => _messaging.streamClosedHrThreadsForHr(_uid),
-            _ => _messaging.streamOpenHrInboxForHr(_uid),
+            0 => _openHrStream ?? _messaging.streamOpenHrInboxForHr(_uid),
+            1 => _assignedHrStream ?? _messaging.streamAssignedHrThreadsForHr(_uid),
+            2 => _closedHrStream ?? _messaging.streamClosedHrThreadsForHr(_uid),
+            _ => _openHrStream ?? _messaging.streamOpenHrInboxForHr(_uid),
           }
-        : _messaging.streamHrThreadsForRequester(_uid);
+        : _requesterStream ?? _messaging.streamHrThreadsForRequester(_uid);
 
     return Container(
       color: kMsgBg,
