@@ -10,6 +10,22 @@ import 'package:video_player/video_player.dart';
 const kMsgBg = Color(0xFFEDF2F7);
 const kInputBg = Color(0xFFF0F2F5);
 
+Future<Map<String, dynamic>?> loadMessagingUserByUid(String uid) async {
+  final users = FirebaseFirestore.instance.collection('users');
+
+  final byUid = await users.where('uid', isEqualTo: uid).limit(1).get();
+  if (byUid.docs.isNotEmpty) {
+    return byUid.docs.first.data();
+  }
+
+  final byDocId = await users.where(FieldPath.documentId, isEqualTo: uid).limit(1).get();
+  if (byDocId.docs.isNotEmpty) {
+    return byDocId.docs.first.data();
+  }
+
+  return null;
+}
+
 // ─── Chat header ──────────────────────────────────────────────────────────────
 
 class ChatHeader extends StatelessWidget {
@@ -269,13 +285,10 @@ class MessageBubble extends StatelessWidget {
 
     Widget peerAvatar() {
       if (peerId != null) {
-        return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          future: FirebaseFirestore.instance
-              .collection('users')
-              .doc(peerId!)
-              .get(),
+        return FutureBuilder<Map<String, dynamic>?>(
+          future: loadMessagingUserByUid(peerId!),
           builder: (context, snap) {
-            final user = snap.data?.data();
+            final user = snap.data;
             final name = resolveName(user, peerId!);
             final role = (user?['role'] ?? '').toString();
             final color = peerAvatarColor ?? roleColor(role);

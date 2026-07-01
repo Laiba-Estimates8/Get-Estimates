@@ -5,10 +5,8 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:office_suite/services/auth_service.dart';
-import 'package:office_suite/services/messaging_service.dart';
 import 'package:office_suite/services/notification_service.dart';
 import 'package:office_suite/services/user_management_service.dart';
-import 'package:office_suite/services/message_beep_player.dart';
 import 'package:office_suite/services/notification_sound.dart';
 import 'package:office_suite/services/attendance_service.dart';
 import 'package:office_suite/models/chat_models.dart';
@@ -1125,167 +1123,26 @@ class _HeaderMessageButton extends StatefulWidget {
 }
 
 class _HeaderMessageButtonState extends State<_HeaderMessageButton> {
-  final LayerLink _layerLink = LayerLink();
-  OverlayEntry? _dropdownOverlay;
-  int? _previousUnreadTotal;
-
-  bool get _isOpen => _dropdownOverlay != null;
-
-  void _hideDropdown() {
-    _dropdownOverlay?.remove();
-    _dropdownOverlay = null;
-  }
-
-  @override
-  void dispose() {
-    _hideDropdown();
-    super.dispose();
-  }
-
-  void _showDropdown(List<ChatThreadModel> visibleThreads, String userId) {
-    _dropdownOverlay = OverlayEntry(
-      builder: (context) => Positioned.fill(
-        child: Stack(
-          children: [
-            GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: _hideDropdown,
-              child: const SizedBox.expand(),
-            ),
-            CompositedTransformFollower(
-              link: _layerLink,
-              showWhenUnlinked: false,
-              targetAnchor: Alignment.bottomRight,
-              followerAnchor: Alignment.topRight,
-              offset: const Offset(0, 8),
-              child: Material(
-                color: Colors.transparent,
-                child: _MessagesDropdownCard(
-                  role: widget.role,
-                  currentUserId: userId,
-                  threads: visibleThreads,
-                  onTapThread: (_) {
-                    _hideDropdown();
-                    widget.onMessageTap?.call(routeMessaging);
-                  },
-                  onShowMore: () {
-                    _hideDropdown();
-                    widget.onMessageTap?.call(routeMessaging);
-                  },
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-    Overlay.of(context).insert(_dropdownOverlay!);
-  }
-
-  Future<void> _showMobileMessagesSheet(
-    BuildContext context,
-    List<ChatThreadModel> visibleThreads,
-    String userId,
-  ) async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (_) => SafeArea(
-        child: FractionallySizedBox(
-          heightFactor: 0.72,
-          widthFactor: 1,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(10, 0, 10, 10),
-            child: Material(
-              color: Colors.transparent,
-              child: _MessagesDropdownCard(
-                role: widget.role,
-                currentUserId: userId,
-                threads: visibleThreads,
-                onTapThread: (_) {
-                  Navigator.pop(context);
-                  widget.onMessageTap?.call(routeMessaging);
-                },
-                onShowMore: () {
-                  Navigator.pop(context);
-                  widget.onMessageTap?.call(routeMessaging);
-                },
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final userId = AuthService().currentUser?.uid;
     if (userId == null || userId.isEmpty) {
       return const Icon(Icons.chat_bubble_outline_rounded, size: 20);
     }
-    return StreamBuilder<List<ChatThreadModel>>(
-      stream: MessagingService().streamEmployeeThreadsForUser(userId),
-      builder: (context, snap) {
-        final allThreads = snap.data ?? const <ChatThreadModel>[];
-        final visibleThreads = allThreads.take(5).toList();
-        final unreadTotal = allThreads.fold<int>(
-          0,
-          (acc, t) => acc + (t.unreadCounts[userId] ?? 0),
+    return IconButton(
+      tooltip: 'Messages',
+      onPressed: () {
+        AppLogger.nav(
+          'header_messages_open route=$routeMessaging role=${widget.role} uid=$userId',
         );
-        if (_previousUnreadTotal != null &&
-            unreadTotal > _previousUnreadTotal!) {
-          playMessageBeep();
-        }
-        _previousUnreadTotal = unreadTotal;
-        final hasMessageAlert = visibleThreads.any(
-          (t) => (t.unreadCounts[userId] ?? 0) > 0,
-        );
-
-        return CompositedTransformTarget(
-          link: _layerLink,
-          child: IconButton(
-            tooltip: 'Messages',
-            onPressed: () {
-              final width = MediaQuery.of(context).size.width;
-              final useResponsiveSheet = width < 1280;
-              if (useResponsiveSheet) {
-                _showMobileMessagesSheet(context, visibleThreads, userId);
-                return;
-              }
-              if (_isOpen) {
-                _hideDropdown();
-                return;
-              }
-              _showDropdown(visibleThreads, userId);
-            },
-            icon: Stack(
-              clipBehavior: Clip.none,
-              children: [
-                const Icon(Icons.chat_bubble_outline_rounded, size: 20),
-                if (hasMessageAlert)
-                  Positioned(
-                    right: -1,
-                    top: -1,
-                    child: Container(
-                      width: 8,
-                      height: 8,
-                      decoration: const BoxDecoration(
-                        color: AppColors.error,
-                        shape: BoxShape.circle,
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
+        widget.onMessageTap?.call(routeMessaging);
       },
+      icon: const Icon(Icons.chat_bubble_outline_rounded, size: 20),
     );
   }
 }
 
+// ignore: unused_element
 class _MessagesDropdownCard extends StatelessWidget {
   const _MessagesDropdownCard({
     required this.role,
