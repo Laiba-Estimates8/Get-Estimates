@@ -158,7 +158,9 @@ async function uploadToStorage(buffer, destPath, mimetype) {
  */
 function classifyRole(filename) {
   const n = filename.toLowerCase();
+  const base = n.split(/[\\/]/).pop()?.replace(/\.[a-z0-9]+$/i, "") || n;
   if (n.includes("main_view")    || n.includes("main_image"))    return "main_image";
+  if (base === "main")                                             return "main_image";
   if (n.includes("catalogue")    || n.includes("catalog"))       return "catalogue_image";
   if (n.includes("working_draw") || n.includes("drawing"))       return "working_drawing";
   if (n.includes("front_view"))                                  return "front_view";
@@ -419,6 +421,7 @@ app.post(
       }
 
       const uploadedUrls = [];
+      const uploadedImages = [];
       const imageRoles   = { ...(existingData.imageRoles || {}) };
       const baseStoragePath = existingData.storagePath
         || `product_drafts/${docId}`;
@@ -430,6 +433,7 @@ app.post(
         const role        = classifyRole(file.originalname);
 
         uploadedUrls.push(url);
+        uploadedImages.push({ url, role, originalName: file.originalname, storagePath: destPath });
         imageRoles[file.originalname] = role;
 
         console.log(`  📷 Uploaded: ${safeName} (${role})`);
@@ -438,16 +442,16 @@ app.post(
       // Merge with existing gallery
       const existingGallery = Array.isArray(existingData.galleryImageUrls)
         ? existingData.galleryImageUrls : [];
-      const mergedGallery = [...new Set([...existingGallery, ...uploadedUrls])];
+      const mainUploaded = uploadedImages.find((image) => image.role === "main_image");
+      const mainUrl = mainUploaded?.url || "";
+      const mergedGallery = [...new Set([mainUrl, ...existingGallery, ...uploadedUrls].filter(Boolean))];
 
-      // Main image: prefer role = main_image, else first URL
-      const mainEntry = Object.entries(imageRoles).find(([, r]) => r === "main_image");
-      const mainUrl   = mainEntry
-        ? uploadedUrls[Object.keys(imageRoles).indexOf(mainEntry[0])] || uploadedUrls[0]
-        : uploadedUrls[0];
+      // Main image: prefer files named main_view/main_image, else preserve existing card image.
+      const nextImageUrl = mainUrl || existingData.imageUrl || uploadedUrls[0] || "";
 
       await docRef.update({
-        imageUrl:         existingData.imageUrl || mainUrl || "",
+        imageUrl:         nextImageUrl,
+        imageUrls:        mergedGallery,
         galleryImageUrls: mergedGallery,
         imageRoles,
         updatedAt:        admin.firestore.FieldValue.serverTimestamp(),

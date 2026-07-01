@@ -15,9 +15,15 @@ const GALLERY_FIELD_MASKS = [
   "image",
   "src",
   "previewUrl",
+  "primaryImageUrl",
+  "mainImageUrl",
+  "mainViewUrl",
+  "main_view",
+  "galleryImageUrls",
   "imageUrls",
   "imageCodes",
   "images",
+  "imageRoles",
   "title",
   "name",
   "description",
@@ -135,8 +141,78 @@ function isResizedThumbnailUri(value) {
   );
 }
 
+function imageUriFromRef(ref) {
+  if (!ref || typeof ref !== "object") return "";
+  return normalizeGsUrl(
+    (ref.imageCode ?? ref.url ?? ref.imageUrl ?? ref.src ?? ref.previewUrl ?? "").toString().trim(),
+  );
+}
+
+function decodeLower(value) {
+  const lower = String(value ?? "").toLowerCase();
+  try {
+    return decodeURIComponent(lower);
+  } catch {
+    return lower;
+  }
+}
+
+function imageRolePriority(fields, ref, uri) {
+  const roleParts = [];
+
+  if (ref && typeof ref === "object") {
+    for (const key of ["role", "type", "view", "slot", "name", "fileName", "filename", "originalName", "label"]) {
+      roleParts.push(ref[key]);
+    }
+  }
+
+  const imageRoles = fields.imageRoles && typeof fields.imageRoles === "object" ? fields.imageRoles : {};
+  const lowerUri = String(uri ?? "").toLowerCase();
+  const decodedUri = decodeLower(uri);
+
+  for (const [rawName, rawRole] of Object.entries(imageRoles)) {
+    const name = String(rawName ?? "").trim();
+    const safeName = name.replace(/[^a-zA-Z0-9._-]/g, "_");
+    const lowerName = name.toLowerCase();
+    const lowerSafeName = safeName.toLowerCase();
+    if (
+      (lowerName && (decodedUri.includes(lowerName) || lowerUri.includes(lowerName))) ||
+      (lowerSafeName && (decodedUri.includes(lowerSafeName) || lowerUri.includes(lowerSafeName)))
+    ) {
+      roleParts.push(rawRole, name);
+    }
+  }
+
+  const roleText = roleParts.map((part) => String(part ?? "").toLowerCase()).join(" ");
+  const uriText = decodedUri || lowerUri;
+  const combinedText = `${roleText} ${uriText}`;
+
+  if (
+    combinedText.includes("main_view") ||
+    combinedText.includes("main-view") ||
+    combinedText.includes("main_image") ||
+    combinedText.includes("main-image") ||
+    combinedText.includes("main image")
+  ) {
+    return 0;
+  }
+
+  const hasPlainMain = roleParts.some((part) => {
+    const raw = String(part ?? "").trim().toLowerCase();
+    if (!raw) return false;
+    const base = raw.split(/[\\/]/).pop()?.replace(/\.[a-z0-9]+$/i, "") ?? raw;
+    return base === "main" || raw === "main";
+  });
+
+  return hasPlainMain ? 1 : 2;
+}
+
 function resolvePrimaryImageUri(fields) {
   for (const key of [
+    "mainViewUrl",
+    "main_view",
+    "mainImageUrl",
+    "primaryImageUrl",
     "imageCode",
     "imageUrl",
     "photoUrl",
@@ -153,29 +229,61 @@ function resolvePrimaryImageUri(fields) {
 }
 
 function collectImageUris(fields) {
-  const nestedImages = Array.isArray(fields.images)
-    ? fields.images
-        .map((item) => {
-          if (!item || typeof item !== "object") return "";
-          return normalizeGsUrl((item.imageCode ?? item.url ?? "").toString().trim());
-        })
-        .filter(Boolean)
-    : [];
+  const candidates = [];
+  const add = (value, ref = null) => {
+    const uri = normalizeGsUrl(value?.toString().trim());
+    if (uri) candidates.push({ uri, ref });
+  };
 
-  const extras = [
-    ...readStringList(fields.imageUrls).map(normalizeGsUrl),
-    ...readStringList(fields.imageCodes).map(normalizeGsUrl),
-    ...nestedImages,
-  ].filter(Boolean);
+  for (const key of ["imageUrls", "galleryImageUrls", "imageCodes"]) {
+    readStringList(fields[key]).forEach((uri) => add(uri));
+  }
+
+  if (Array.isArray(fields.images)) {
+    fields.images.forEach((item) => {
+      if (item && typeof item === "object") {
+        add(imageUriFromRef(item), item);
+      } else {
+        add(item, item);
+      }
+    });
+  }
+
+  const sortedCandidates = candidates
+    .map((candidate, index) => ({
+      ...candidate,
+      index,
+      priority: imageRolePriority(fields, candidate.ref, candidate.uri),
+    }))
+    .sort((left, right) => left.priority - right.priority || left.index - right.index);
 
   const primary = resolvePrimaryImageUri(fields);
   const out = [];
 
-  for (const value of extras) {
-    if (!out.includes(value)) out.push(value);
+  for (const { uri } of sortedCandidates) {
+    if (!out.includes(uri)) out.push(uri);
   }
 
   if (primary && !out.includes(primary) && (out.length === 0 || !isResizedThumbnailUri(primary))) {
+    const primaryPriority = imageRolePriority(fields, null, primary);
+    const firstPriority = out.length > 0 ? imageRolePriority(fields, null, out[0]) : 2;
+    if (out.length === 0 || primaryPriority < firstPriority) {
+      out.unshift(primary);
+    } else {
+      out.push(primary);
+    }
+  }
+
+  if (primary && out.includes(primary)) {
+    const primaryPriority = imageRolePriority(fields, null, primary);
+    const firstPriority = out.length > 0 ? imageRolePriority(fields, null, out[0]) : 2;
+    if (primaryPriority < firstPriority) {
+      out.splice(out.indexOf(primary), 1);
+      out.unshift(primary);
+    }
+  }
+
+  if (primary && out.length === 0) {
     out.unshift(primary);
   }
 
@@ -186,8 +294,8 @@ function heroAndFallbackForGalleryTile(fields, galleryImageUrls) {
   const thumbnail = normalizeGsUrl(fields.thumbnailUrl?.toString().trim());
   const fullSize = galleryImageUrls[0] ?? resolvePrimaryImageUri(fields);
 
-  if (thumbnail && fullSize && thumbnail !== fullSize) {
-    return { displayUri: thumbnail, fallbackUri: fullSize };
+  if (fullSize && thumbnail && thumbnail !== fullSize) {
+    return { displayUri: fullSize, fallbackUri: thumbnail };
   }
 
   return { displayUri: fullSize, fallbackUri: "" };
@@ -327,32 +435,13 @@ function heightFromIndex(index) {
   return cycle[index % cycle.length];
 }
 
-function dedupeGalleryItemsByImage(items) {
+function dedupeGalleryItemsByDocument(items) {
   const seen = new Set();
   return items.filter((item) => {
-    const imageKey = item.imageUrl?.toString().trim();
-    if (!imageKey || seen.has(imageKey)) return false;
-    seen.add(imageKey);
+    const documentKey = (item.documentId ?? item.id)?.toString().trim();
+    if (!documentKey || seen.has(documentKey)) return false;
+    seen.add(documentKey);
     return true;
-  });
-}
-
-function expandGalleryImages(items) {
-  return items.flatMap((item) => {
-    const imageUrls = [
-      item.imageUrl,
-      ...(item.galleryImageUrls ?? []),
-    ].filter(Boolean);
-    const uniqueImageUrls = [...new Set(imageUrls)];
-
-    return uniqueImageUrls.map((imageUrl, imageIndex) => ({
-      ...item,
-      id: imageIndex === 0 ? item.id : item.id + "__image-" + (imageIndex + 1),
-      documentId: item.documentId ?? item.id,
-      imageUrl,
-      fallbackImageUrl: imageIndex === 0 ? item.fallbackImageUrl : "",
-      height: heightFromIndex(imageIndex),
-    }));
   });
 }
 
@@ -512,7 +601,8 @@ async function loadInspirationGallery() {
 
   // 1. Fetch every `inspiration_gallery` and `products` page with no hard cap.
   // 2. Sort newest-first by updatedAt.
-  // 3. Expand every image URL into a gallery card and remove duplicate image URLs.
+  // 3. Keep each Firestore document as one gallery card; details pages still
+  //    receive the document's full image list for the carousel.
   const [galleryDocs, productDocs] = await Promise.all([
     fetchActiveGalleryDocuments(projectId, apiKey),
     fetchActiveProductDocuments(projectId, apiKey).catch(() => []),
@@ -529,10 +619,10 @@ async function loadInspirationGallery() {
     .filter(Boolean)
     .filter((item) => Boolean(item.imageUrl));
 
-  const visibleItems = dedupeGalleryItemsByImage(expandGalleryImages([
+  const visibleItems = dedupeGalleryItemsByDocument([
     ...galleryItems,
     ...productItems,
-  ]));
+  ]);
 
   const interleaved = interleaveByCategory(
     visibleItems,

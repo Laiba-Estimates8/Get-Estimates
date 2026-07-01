@@ -7,6 +7,7 @@ import {
 import {
   getBreadcrumbStructuredData,
   getCreativeWorkStructuredData,
+  getWebPageStructuredData,
   setSeo,
 } from "../../lib/seo";
 import { EstimatesNav } from "../estimates/EstimatesNav";
@@ -93,6 +94,7 @@ export function InspirationProductDetailsPage() {
       image,
       type: "article",
       robots: displayItem ? "index,follow" : "noindex,follow",
+      keywords: detailTags,
       structuredData: [
         getBreadcrumbStructuredData([
           { name: "Home", path: "/" },
@@ -101,6 +103,13 @@ export function InspirationProductDetailsPage() {
         ]),
         ...(displayItem
           ? [
+              getWebPageStructuredData({
+                title,
+                description,
+                path,
+                image,
+                type: "ItemPage",
+              }),
               getCreativeWorkStructuredData({
                 title: displayItem.title,
                 description: detailDescription,
