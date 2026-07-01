@@ -54,107 +54,126 @@ class _HrReachScreenState extends State<HrReachScreen>
   Future<void> _newHrRequest() async {
     AppLogger.hr('HrReachScreen new request dialog uid=$_uid role=${widget.role}');
     final ctrl = TextEditingController();
+    var submitting = false;
     await showDialog<void>(
       context: context,
-      builder: (ctx) => Dialog(
-        backgroundColor: Colors.transparent,
-        insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 480),
-          child: Container(
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 16, 8, 0),
-                  child: Row(
-                    children: [
-                      const Expanded(
-                          child: Text('Reach HR', style: AppText.h2)),
-                      IconButton(
-                          icon: const Icon(Icons.close),
-                          onPressed: () => Navigator.pop(ctx)),
-                    ],
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setDialogState) => Dialog(
+          backgroundColor: Colors.transparent,
+          insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 40),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 480),
+            child: Container(
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(20),
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 16, 8, 0),
+                    child: Row(
+                      children: [
+                        const Expanded(
+                            child: Text('Reach HR', style: AppText.h2)),
+                        IconButton(
+                            icon: const Icon(Icons.close),
+                            onPressed: submitting ? null : () => Navigator.pop(ctx)),
+                      ],
+                    ),
                   ),
-                ),
-                const Divider(height: 1),
-                Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(12),
-                        decoration: BoxDecoration(
-                          color: _kHrColor.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                              color: _kHrColor.withValues(alpha: 0.2)),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.support_agent_outlined,
-                                color: _kHrColor, size: 20),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Text(
-                                'Your request will be seen by the HR team and assigned to an HR representative.',
-                                style: AppText.bodySmall
-                                    .copyWith(color: _kHrColor),
+                  const Divider(height: 1),
+                  Padding(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        Container(
+                          padding: const EdgeInsets.all(12),
+                          decoration: BoxDecoration(
+                            color: _kHrColor.withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(
+                                color: _kHrColor.withValues(alpha: 0.2)),
+                          ),
+                          child: Row(
+                            children: [
+                              Icon(Icons.support_agent_outlined,
+                                  color: _kHrColor, size: 20),
+                              const SizedBox(width: 10),
+                              Expanded(
+                                child: Text(
+                                  'Your request will be seen by the HR team and assigned to an HR representative.',
+                                  style: AppText.bodySmall
+                                      .copyWith(color: _kHrColor),
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      TextField(
-                        controller: ctrl,
-                        maxLines: 5,
-                        decoration: const InputDecoration(
-                          labelText: 'Your Message',
-                          hintText: 'Describe your HR request…',
-                          alignLabelWithHint: true,
+                        const SizedBox(height: 14),
+                        TextField(
+                          controller: ctrl,
+                          maxLines: 5,
+                          enabled: !submitting,
+                          decoration: const InputDecoration(
+                            labelText: 'Your Message',
+                            hintText: 'Describe your HR request…',
+                            alignLabelWithHint: true,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 14),
-                      FilledButton.icon(
-                        onPressed: () async {
-                          final text = ctrl.text.trim();
-                          if (text.isEmpty) return;
-                          try {
-                            AppLogger.firestore('users/$_uid get for HR request creator name');
-                            final user = await FirebaseFirestore.instance
-                                .collection('users')
-                                .doc(_uid)
-                                .get();
-                            await _messaging.createHrThread(
-                              requesterId: _uid,
-                              requesterRole: widget.role,
-                              requesterName:
-                                  (user.data()?['name'] ?? _uid).toString(),
-                              firstMessage: text,
-                            );
-                            if (ctx.mounted) Navigator.pop(ctx);
-                          } catch (e) {
-                            if (ctx.mounted) {
-                              ScaffoldMessenger.of(ctx)
-                                  .showSnackBar(SnackBar(content: Text('$e')));
-                            }
-                          }
-                        },
-                        icon: const Icon(Icons.send_rounded, size: 16),
-                        label: const Text('Submit Request'),
-                        style:
-                            FilledButton.styleFrom(backgroundColor: _kHrColor),
-                      ),
-                    ],
+                        const SizedBox(height: 14),
+                        FilledButton.icon(
+                          onPressed: submitting
+                              ? null
+                              : () async {
+                                  final text = ctrl.text.trim();
+                                  if (text.isEmpty) return;
+                                  setDialogState(() => submitting = true);
+                                  try {
+                                    AppLogger.firestore('users/$_uid get for HR request creator name');
+                                    final user = await FirebaseFirestore.instance
+                                        .collection('users')
+                                        .doc(_uid)
+                                        .get();
+                                    await _messaging.createHrThread(
+                                      requesterId: _uid,
+                                      requesterRole: widget.role,
+                                      requesterName:
+                                          (user.data()?['name'] ?? _uid).toString(),
+                                      firstMessage: text,
+                                    );
+                                    if (ctx.mounted) Navigator.pop(ctx);
+                                  } catch (e) {
+                                    if (ctx.mounted) {
+                                      ScaffoldMessenger.of(ctx)
+                                          .showSnackBar(SnackBar(content: Text('$e')));
+                                    }
+                                    if (ctx.mounted) {
+                                      setDialogState(() => submitting = false);
+                                    }
+                                  }
+                                },
+                          icon: submitting
+                              ? const SizedBox(
+                                  width: 16,
+                                  height: 16,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : const Icon(Icons.send_rounded, size: 16),
+                          label: Text(submitting ? 'Submitting…' : 'Submit Request'),
+                          style:
+                              FilledButton.styleFrom(backgroundColor: _kHrColor),
+                        ),
+                      ],
+                    ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

@@ -894,17 +894,16 @@ service cloud.firestore {
     }
 
     match /hr_threads/{threadId} {
-      allow get: if isSignedIn() && (
-        hrThreadVisibleToCaller(resource.data)
-      );
-      allow list: if isSignedIn() && (
-        hrThreadVisibleToCaller(resource.data)
+      allow get, list: if isSignedIn() && (
+        resource.data.requesterId == request.auth.uid ||
+        isAdminOrSupport() ||
+        hasRole('hr')
       );
       allow create: if isSignedIn() && isHrReachRequesterRole() &&
         request.resource.data.requesterId == request.auth.uid;
       allow update: if isSignedIn() && (
         isAdminOrSupport() ||
-        hrThreadIsRequester(resource.data) ||
+        resource.data.requesterId == request.auth.uid ||
         (
           hasRole('hr') &&
           (
@@ -918,22 +917,16 @@ service cloud.firestore {
         allow read: if isSignedIn() && (
           isAdminOrSupport() ||
           hasRole('hr') ||
-          hrThreadIsRequester(
-            get(/databases/$(database)/documents/hr_threads/$(threadId)).data
-          )
+          get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid
         );
         allow create: if isSignedIn() &&
           request.resource.data.senderId == request.auth.uid && (
-          hrThreadIsRequester(
-            get(/databases/$(database)/documents/hr_threads/$(threadId)).data
-          ) ||
+          get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid ||
           hasRole('hr')
         );
         allow update: if isSignedIn() && (
           hasRole('hr') ||
-          hrThreadIsRequester(
-            get(/databases/$(database)/documents/hr_threads/$(threadId)).data
-          )
+          get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid
         );
       }
     }
