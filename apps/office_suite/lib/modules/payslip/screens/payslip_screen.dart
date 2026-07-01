@@ -2,8 +2,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
+import 'package:office_suite/core/debug/app_logger.dart';
 import 'package:office_suite/models/attendance_model.dart';
-import 'package:office_suite/services/user_management_service.dart';
+import 'package:office_suite/services/hr_payroll_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/utils/salary_calculation.dart';
@@ -16,7 +17,7 @@ class PayslipScreen extends StatefulWidget {
 }
 
 class _PayslipScreenState extends State<PayslipScreen> {
-  final _db = FirebaseFirestore.instance;
+  final HrPayrollService _payrollService = HrPayrollService();
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
 
   DateTime get _startOfMonth => DateTime(_month.year, _month.month, 1);
@@ -79,21 +80,16 @@ class _PayslipScreenState extends State<PayslipScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final usersStream = _db
-        .collection('users')
-        .where('role', whereIn: kOfficeStaffRoles.toList())
-        .snapshots();
-    final attendanceStream = _db
-        .collection('attendance')
-        .where('checkIn',
-            isGreaterThanOrEqualTo: Timestamp.fromDate(_startOfMonth))
-        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(_endOfMonth))
-        .snapshots();
-    final salaryLogsStream = _db
-        .collection('salary_logs')
-        .where('month', isEqualTo: _monthKey)
-        .snapshots();
-    final officeTimingStream = _db.collection('office_timing').snapshots();
+    AppLogger.page(
+      'payslip_screen_build monthKey=$_monthKey range=$_startOfMonth..$_endOfMonth',
+    );
+    final usersStream = _payrollService.streamOfficeStaffUsers();
+    final attendanceStream = _payrollService.streamAttendanceForRange(
+      start: _startOfMonth,
+      end: _endOfMonth,
+    );
+    final salaryLogsStream = _payrollService.streamSalaryLogsForMonth(_monthKey);
+    final officeTimingStream = _payrollService.streamOfficeTiming();
 
     return SingleChildScrollView(
       padding: EdgeInsets.all(adaptivePagePadding(context)),
@@ -134,54 +130,88 @@ class _PayslipScreenState extends State<PayslipScreen> {
             stream: usersStream,
             builder: (context, usersSnap) {
               if (usersSnap.connectionState == ConnectionState.waiting) {
+                AppLogger.hr('PayslipScreen users waiting monthKey=$_monthKey');
                 return const Center(child: CircularProgressIndicator());
               }
               if (usersSnap.hasError) {
+                AppLogger.hr(
+                  'PayslipScreen users error monthKey=$_monthKey error=${usersSnap.error}',
+                );
                 return _ErrorCard(message: usersSnap.error.toString());
               }
               final users = usersSnap.data?.docs ?? const [];
+              AppLogger.hr(
+                'PayslipScreen users snapshot monthKey=$_monthKey docs=${users.length}',
+              );
 
               return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: attendanceStream,
                 builder: (context, attendanceSnap) {
                   if (attendanceSnap.connectionState ==
                       ConnectionState.waiting) {
+                    AppLogger.hr(
+                      'PayslipScreen attendance waiting monthKey=$_monthKey',
+                    );
                     return const Center(child: CircularProgressIndicator());
                   }
                   if (attendanceSnap.hasError) {
+                    AppLogger.hr(
+                      'PayslipScreen attendance error monthKey=$_monthKey error=${attendanceSnap.error}',
+                    );
                     return _ErrorCard(message: attendanceSnap.error.toString());
                   }
                   final attendanceDocs = attendanceSnap.data?.docs ?? const [];
+                  AppLogger.hr(
+                    'PayslipScreen attendance snapshot monthKey=$_monthKey docs=${attendanceDocs.length}',
+                  );
 
                   return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                     stream: officeTimingStream,
                     builder: (context, officeSnap) {
                       if (officeSnap.connectionState ==
                           ConnectionState.waiting) {
+                        AppLogger.hr(
+                          'PayslipScreen officeTiming waiting monthKey=$_monthKey',
+                        );
                         return const Center(child: CircularProgressIndicator());
                       }
                       if (officeSnap.hasError) {
+                        AppLogger.hr(
+                          'PayslipScreen officeTiming error monthKey=$_monthKey error=${officeSnap.error}',
+                        );
                         return _ErrorCard(message: officeSnap.error.toString());
                       }
                       final officeByRole = <String, Map<String, dynamic>>{};
                       for (final d in officeSnap.data?.docs ?? const []) {
                         officeByRole[d.id] = d.data();
                       }
+                      AppLogger.hr(
+                        'PayslipScreen officeTiming snapshot monthKey=$_monthKey docs=${officeByRole.length}',
+                      );
 
                       return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                         stream: salaryLogsStream,
                         builder: (context, logsSnap) {
                           if (logsSnap.connectionState ==
                               ConnectionState.waiting) {
+                            AppLogger.hr(
+                              'PayslipScreen salaryLogs waiting monthKey=$_monthKey',
+                            );
                             return const Center(
                                 child: CircularProgressIndicator());
                           }
                           if (logsSnap.hasError) {
+                            AppLogger.hr(
+                              'PayslipScreen salaryLogs error monthKey=$_monthKey error=${logsSnap.error}',
+                            );
                             return _ErrorCard(
                                 message: logsSnap.error.toString());
                           }
 
                           final logs = logsSnap.data?.docs ?? const [];
+                          AppLogger.hr(
+                            'PayslipScreen salaryLogs snapshot monthKey=$_monthKey docs=${logs.length}',
+                          );
                           final logsByUserId = <String, Map<String, dynamic>>{};
                           for (final doc in logs) {
                             final data = doc.data();
@@ -213,8 +243,15 @@ class _PayslipScreenState extends State<PayslipScreen> {
                                   .toLowerCase();
                               return an.compareTo(bn);
                             });
+                          AppLogger.hr(
+                            'PayslipScreen computed rows monthKey=$_monthKey users=${rows.length} '
+                            'attendanceUsers=${attendanceByUser.length} savedLogs=${logsByUserId.length}',
+                          );
 
                           if (rows.isEmpty) {
+                            AppLogger.hr(
+                              'PayslipScreen empty state monthKey=$_monthKey',
+                            );
                             return const Card(
                               child: Padding(
                                 padding: EdgeInsets.all(20),
@@ -331,6 +368,9 @@ class _PayslipScreenState extends State<PayslipScreen> {
                               ),
                             );
                           }
+                          AppLogger.hr(
+                            'PayslipScreen slips built monthKey=$_monthKey count=${slips.length}',
+                          );
 
                           return Card(
                             child: Padding(
@@ -359,6 +399,10 @@ class _PayslipScreenState extends State<PayslipScreen> {
   }
 
   Future<void> _openSlipDialog(_PayslipRowData d) async {
+    AppLogger.hr(
+      'PayslipScreen openSlipDialog userId=${d.userId} employeeId=${d.employeeId} '
+      'month=${d.month} netPay=${d.netPay}',
+    );
     final money = NumberFormat('#,##0');
     await showDialog<void>(
       context: context,

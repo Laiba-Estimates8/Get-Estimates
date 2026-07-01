@@ -36,17 +36,47 @@ class _HrReachScreenState extends State<HrReachScreen>
   String get _uid => _auth.currentUser?.uid ?? '';
   bool get _isHr => widget.role.trim().toLowerCase() == 'hr';
 
+  ChatThreadModel? _threadById(
+    List<ChatThreadModel> threads,
+    String? threadId,
+  ) {
+    if (threadId == null || threadId.isEmpty) return null;
+    for (final thread in threads) {
+      if (thread.id == threadId) return thread;
+    }
+    return null;
+  }
+
+  bool _threadStateChanged(ChatThreadModel current, ChatThreadModel latest) {
+    return current.assignedHrId != latest.assignedHrId ||
+        current.assignedHrName != latest.assignedHrName ||
+        current.status != latest.status ||
+        current.lastMessage != latest.lastMessage ||
+        current.unreadHr != latest.unreadHr ||
+        current.unreadRequester != latest.unreadRequester;
+  }
+
   @override
   void initState() {
     super.initState();
     _tabCtrl = TabController(length: _isHr ? 3 : 2, vsync: this);
+    _tabCtrl.addListener(_handleTabChanged);
   }
 
   @override
   void dispose() {
+    _tabCtrl.removeListener(_handleTabChanged);
     _tabCtrl.dispose();
     _messageCtrl.dispose();
     super.dispose();
+  }
+
+  void _handleTabChanged() {
+    if (!mounted || _tabCtrl.indexIsChanging) return;
+    AppLogger.hr(
+      'HrReachScreen tab changed uid=$_uid role=${widget.role} isHr=$_isHr tab=${_tabCtrl.index}',
+    );
+    setState(() {});
   }
 
   // ── Actions ──────────────────────────────────────────────────────────────
@@ -183,6 +213,9 @@ class _HrReachScreenState extends State<HrReachScreen>
 
   Future<void> _claim(ChatThreadModel thread) async {
     try {
+      AppLogger.hr(
+        'HrReachScreen claim start threadId=${thread.id} uid=$_uid status=${thread.status} assignedHrId=${thread.assignedHrId}',
+      );
       AppLogger.firestore('users/$_uid get for HR claim name threadId=${thread.id}');
       final user =
           await FirebaseFirestore.instance.collection('users').doc(_uid).get();
@@ -197,6 +230,9 @@ class _HrReachScreenState extends State<HrReachScreen>
 
   Future<void> _close(ChatThreadModel thread) async {
     try {
+      AppLogger.hr(
+        'HrReachScreen close start threadId=${thread.id} uid=$_uid assignedHrId=${thread.assignedHrId} status=${thread.status}',
+      );
       await _messaging.closeHrThread(threadId: thread.id, hrId: _uid);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
@@ -317,8 +353,26 @@ class _HrReachScreenState extends State<HrReachScreen>
   // ── Thread column ─────────────────────────────────────────────────────────
 
   Widget _buildThreadColumn() {
+    final selectedTab = _tabCtrl.index;
+    final streamLabel = _isHr
+        ? switch (selectedTab) {
+            0 => 'open',
+            1 => 'assigned',
+            2 => 'closed',
+            _ => 'open',
+          }
+        : 'requester';
+    AppLogger.hr(
+      'HrReachScreen buildThreadColumn uid=$_uid role=${widget.role} isHr=$_isHr '
+      'tab=$selectedTab stream=$streamLabel selectedThread=${_selected?.id}',
+    );
     final stream = _isHr
-        ? _messaging.streamHrInboxForHr(_uid)
+        ? switch (selectedTab) {
+            0 => _messaging.streamOpenHrInboxForHr(_uid),
+            1 => _messaging.streamAssignedHrThreadsForHr(_uid),
+            2 => _messaging.streamClosedHrThreadsForHr(_uid),
+            _ => _messaging.streamOpenHrInboxForHr(_uid),
+          }
         : _messaging.streamHrThreadsForRequester(_uid);
 
     return Container(
@@ -429,26 +483,31 @@ class _HrReachScreenState extends State<HrReachScreen>
                 AppLogger.hr(
                   'HrReachScreen thread column snapshot uid=$_uid role=${widget.role} docs=${all.length} isHr=$_isHr tab=${_tabCtrl.index}',
                 );
+                final latestSelected = _threadById(all, _selected?.id);
+                if (latestSelected != null &&
+                    _selected != null &&
+                    _threadStateChanged(_selected!, latestSelected)) {
+                  AppLogger.hr(
+                    'HrReachScreen sync selected thread threadId=${latestSelected.id} '
+                    'assignedHrId=${latestSelected.assignedHrId} '
+                    'status=${latestSelected.status} '
+                    'lastMessage=${latestSelected.lastMessage}',
+                  );
+                  WidgetsBinding.instance.addPostFrameCallback((_) {
+                    if (!mounted) return;
+                    setState(() => _selected = latestSelected);
+                  });
+                }
 
                 List<ChatThreadModel> tabData(int i) {
                   if (_isHr) {
                     switch (i) {
                       case 0:
-                        return all
-                            .where((t) =>
-                                t.status == HrThreadStatus.open &&
-                                t.assignedHrId == null)
-                            .toList();
+                        return all;
                       case 1:
-                        return all
-                            .where((t) =>
-                                t.assignedHrId == _uid &&
-                                t.status != HrThreadStatus.closed)
-                            .toList();
+                        return all;
                       case 2:
-                        return all
-                            .where((t) => t.status == HrThreadStatus.closed)
-                            .toList();
+                        return all;
                     }
                   } else {
                     switch (i) {
@@ -533,6 +592,10 @@ class _HrReachScreenState extends State<HrReachScreen>
                           onTap: claimedByOther
                               ? () {}
                               : () async {
+                                  AppLogger.hr(
+                                    'HrReachScreen thread tap threadId=${t.id} uid=$_uid tab=$idx '
+                                    'status=${t.status} assignedHrId=${t.assignedHrId} unreadHr=${t.unreadHr} unreadRequester=${t.unreadRequester}',
+                                  );
                                   setState(() => _selected = t);
                                   await _messaging.markHrThreadRead(
                                     threadId: t.id,
@@ -560,6 +623,11 @@ class _HrReachScreenState extends State<HrReachScreen>
     final isAssignedHr = _isHr && thread.assignedHrId == _uid;
     final canWrite =
         thread.status != HrThreadStatus.closed && (!_isHr || isAssignedHr);
+    AppLogger.hr(
+      'HrReachScreen chat panel threadId=${thread.id} uid=$_uid role=${widget.role} '
+      'assignedHrId=${thread.assignedHrId} isAssignedHr=$isAssignedHr '
+      'status=${thread.status} canWrite=$canWrite',
+    );
     final isCompact = AppBreakpoints.of(context) != ScreenTier.expanded;
 
     final displayName = _isHr
