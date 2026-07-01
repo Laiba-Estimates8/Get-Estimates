@@ -804,8 +804,11 @@ service cloud.firestore {
 
     // Office Suite optional external API placeholders (secrets — restricted).
     match /api_integrations/{docId} {
-      allow read, write: if isSignedIn() &&
-        (isProjectAdminUid() || isOfficeSuperAdmin());
+      allow read, write: if isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        hasRole('technologydevelopment')
+      );
     }
 
     match /chat_threads/{threadId} {

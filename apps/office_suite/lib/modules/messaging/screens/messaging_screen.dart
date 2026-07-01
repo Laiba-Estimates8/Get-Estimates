@@ -205,21 +205,34 @@ class _MessagingScreenState extends State<MessagingScreen>
 
   @override
   Widget build(BuildContext context) {
-    final compact = AppBreakpoints.of(context) != ScreenTier.expanded;
+    return StreamBuilder<Object?>(
+      stream: _auth.authStateChanges,
+      builder: (context, authSnap) {
+        if (_myUid.trim().isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
 
-    if (compact) {
-      return _selectedThread != null ? _buildChatPanel() : _buildThreadColumn();
-    }
-    return Row(
-      children: [
-        SizedBox(width: 340, child: _buildThreadColumn()),
-        const VerticalDivider(width: 1, thickness: 1),
-        Expanded(
-          child: _selectedThread == null
-              ? _EmptyConversation(onNewChat: () => _showNewChatDialog(context))
-              : _buildChatPanel(),
-        ),
-      ],
+        final compact = AppBreakpoints.of(context) != ScreenTier.expanded;
+
+        if (compact) {
+          return _selectedThread != null
+              ? _buildChatPanel()
+              : _buildThreadColumn();
+        }
+        return Row(
+          children: [
+            SizedBox(width: 340, child: _buildThreadColumn()),
+            const VerticalDivider(width: 1, thickness: 1),
+            Expanded(
+              child: _selectedThread == null
+                  ? _EmptyConversation(
+                      onNewChat: () => _showNewChatDialog(context),
+                    )
+                  : _buildChatPanel(),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -421,13 +434,9 @@ class _MessagingScreenState extends State<MessagingScreen>
     return Column(
       children: [
         // Header
-        FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          future: FirebaseFirestore.instance
-              .collection('users')
-              .doc(peerId)
-              .get(),
-          builder: (context, snap) {
-            final user = snap.data?.data();
+        _MessagingPeerTile(
+          peerId: peerId,
+          builder: (user) {
             final name = resolveName(user, peerId);
             final empId = (user?['employeeId'] ?? '').toString();
             final role = (user?['role'] ?? '').toString();
@@ -560,6 +569,31 @@ class _MessagingScreenState extends State<MessagingScreen>
   }
 }
 
+class _MessagingPeerTile extends StatelessWidget {
+  const _MessagingPeerTile({
+    required this.peerId,
+    required this.builder,
+  });
+
+  final String peerId;
+  final Widget Function(Map<String, dynamic>? user) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    if (peerId.trim().isEmpty) {
+      return builder(null);
+    }
+
+    return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+      future: FirebaseFirestore.instance.collection('users').doc(peerId).get(),
+      builder: (context, snap) {
+        if (snap.hasError) return builder(null);
+        return builder(snap.data?.data());
+      },
+    );
+  }
+}
+
 // ─── Thread list view ─────────────────────────────────────────────────────────
 
 class _ThreadListView extends StatelessWidget {
@@ -590,13 +624,9 @@ class _ThreadListView extends StatelessWidget {
         final unread = thread.unreadCounts[myUid] ?? 0;
         final selected = selectedId == thread.id;
 
-        return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          future: FirebaseFirestore.instance
-              .collection('users')
-              .doc(peerId)
-              .get(),
-          builder: (context, userSnap) {
-            final user = userSnap.data?.data();
+        return _MessagingPeerTile(
+          peerId: peerId,
+          builder: (user) {
             final name = resolveName(user, peerId);
             final role = (user?['role'] ?? '').toString();
             final preview = thread.lastMessage.isEmpty

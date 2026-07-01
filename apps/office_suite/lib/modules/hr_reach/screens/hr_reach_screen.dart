@@ -2,6 +2,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
 import 'package:office_suite/models/chat_models.dart';
+import 'package:office_suite/core/debug/app_logger.dart';
 import 'package:office_suite/services/auth_service.dart';
 import 'package:office_suite/services/messaging_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
@@ -51,6 +52,7 @@ class _HrReachScreenState extends State<HrReachScreen>
   // ── Actions ──────────────────────────────────────────────────────────────
 
   Future<void> _newHrRequest() async {
+    AppLogger.hr('HrReachScreen new request dialog uid=$_uid role=${widget.role}');
     final ctrl = TextEditingController();
     await showDialog<void>(
       context: context,
@@ -124,6 +126,7 @@ class _HrReachScreenState extends State<HrReachScreen>
                           final text = ctrl.text.trim();
                           if (text.isEmpty) return;
                           try {
+                            AppLogger.firestore('users/$_uid get for HR request creator name');
                             final user = await FirebaseFirestore.instance
                                 .collection('users')
                                 .doc(_uid)
@@ -161,6 +164,7 @@ class _HrReachScreenState extends State<HrReachScreen>
 
   Future<void> _claim(ChatThreadModel thread) async {
     try {
+      AppLogger.firestore('users/$_uid get for HR claim name threadId=${thread.id}');
       final user =
           await FirebaseFirestore.instance.collection('users').doc(_uid).get();
       final hrName = (user.data()?['name'] ?? _uid).toString();
@@ -189,6 +193,9 @@ class _HrReachScreenState extends State<HrReachScreen>
     if (thread == null || _sending) return;
     final text = _messageCtrl.text.trim();
     if (text.isEmpty) return;
+    AppLogger.hr(
+      'HrReachScreen sendText threadId=${thread.id} uid=$_uid role=${widget.role} length=${text.length}',
+    );
     setState(() => _sending = true);
     try {
       await _messaging.sendHrText(
@@ -209,6 +216,9 @@ class _HrReachScreenState extends State<HrReachScreen>
   Future<void> _sendMedia() async {
     final thread = _selected;
     if (thread == null || _sending) return;
+    AppLogger.hr(
+      'HrReachScreen pick media threadId=${thread.id} uid=$_uid role=${widget.role}',
+    );
     final pick = await FilePicker.pickFiles(
       type: FileType.custom,
       allowedExtensions: const [
@@ -257,19 +267,28 @@ class _HrReachScreenState extends State<HrReachScreen>
 
   @override
   Widget build(BuildContext context) {
-    final compact = AppBreakpoints.of(context) != ScreenTier.expanded;
+    return StreamBuilder<Object?>(
+      stream: _auth.authStateChanges,
+      builder: (context, authSnap) {
+        if (_uid.trim().isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
 
-    if (compact) {
-      return _selected != null ? _buildChatPanel() : _buildThreadColumn();
-    }
-    return Row(
-      children: [
-        SizedBox(width: 340, child: _buildThreadColumn()),
-        const VerticalDivider(width: 1, thickness: 1),
-        Expanded(
-          child: _selected == null ? _buildEmptyState() : _buildChatPanel(),
-        ),
-      ],
+        final compact = AppBreakpoints.of(context) != ScreenTier.expanded;
+
+        if (compact) {
+          return _selected != null ? _buildChatPanel() : _buildThreadColumn();
+        }
+        return Row(
+          children: [
+            SizedBox(width: 340, child: _buildThreadColumn()),
+            const VerticalDivider(width: 1, thickness: 1),
+            Expanded(
+              child: _selected == null ? _buildEmptyState() : _buildChatPanel(),
+            ),
+          ],
+        );
+      },
     );
   }
 

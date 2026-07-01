@@ -178,6 +178,18 @@ service cloud.firestore {
       ]);
     }
 
+    // Simpler direct profile-role check for rules that must stay query-friendly.
+    function isOfficeStaffDirect() {
+      return userRole() in officeStaffPrimaryRoles() ||
+        roleListHasAnyIgnoreCase(officeStaffPrimaryRoles(), userRolesList());
+    }
+
+    // Even narrower direct role check for Firestore query paths that should
+    // avoid the broader multi-role helper chain entirely.
+    function isOfficeStaffPrimaryRole() {
+      return userRole() in officeStaffPrimaryRoles();
+    }
+
     /// Office Suite sign-in emails (Firebase Auth). Used as a fallback when
     /// `users/{uid}.role` is missing or legacy-cased so `isOfficeStaff()` is
     /// false but the account is still a company employee.
@@ -222,6 +234,16 @@ service cloud.firestore {
           roleListHasAnyIgnoreCase(officeStaffPrimaryRoles(), data.roles)
         )
       );
+    }
+
+    function dataHasOfficeSuiteEmail(data) {
+      return data != null &&
+        'email' in data &&
+        data.email is string &&
+        (
+          data.email.lower().matches('.*@getestimates\\.pk$') ||
+          data.email.lower().matches('.*@crm\\.pk$')
+        );
     }
 
     function canAccessOfficeDirectory() {
@@ -363,7 +385,13 @@ service cloud.firestore {
       allow read: if isSignedIn() && (
         request.auth.uid == uid ||
         isAdminOrSupport() ||
-        (canAccessOfficeDirectory() && dataIsOfficeEmployee(resource.data))
+        (
+          canAccessOfficeDirectory() &&
+          (
+            dataIsOfficeEmployee(resource.data) ||
+            dataHasOfficeSuiteEmail(resource.data)
+          )
+        )
       );
       allow create: if isSignedIn() && (
         request.auth.uid == uid ||
@@ -804,8 +832,11 @@ service cloud.firestore {
 
     // Office Suite optional external API placeholders (secrets — restricted).
     match /api_integrations/{docId} {
-      allow read, write: if isSignedIn() &&
-        (isProjectAdminUid() || isOfficeSuperAdmin());
+      allow read, write: if isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        hasRole('technologydevelopment')
+      );
     }
 
     match /chat_threads/{threadId} {
@@ -916,24 +947,43 @@ service cloud.firestore {
     }
 
     match /attendance/{docId} {
-      allow read: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeStaff() ||
-        resource.data.userId == request.auth.uid
+      allow get: if isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuiteEmail() ||
+        isOfficeStaffPrimaryRole() ||
+        (
+          resource != null &&
+          resource.data.userId is string &&
+          resource.data.userId == request.auth.uid
+        )
+      );
+      allow list: if isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuiteEmail() ||
+        isOfficeStaffPrimaryRole()
       );
       allow create: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeStaff() ||
-        request.resource.data.userId == request.auth.uid
+        isProjectAdminUid() ||
+        isOfficeSuiteEmail() ||
+        isOfficeStaffPrimaryRole() ||
+        (
+          request.resource.data.userId is string &&
+          request.resource.data.userId == request.auth.uid
+        )
       );
       allow update: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeStaff() ||
-        (resource.data.userId == request.auth.uid &&
-          request.resource.data.userId == request.auth.uid)
+        isProjectAdminUid() ||
+        isOfficeSuiteEmail() ||
+        isOfficeStaffPrimaryRole() ||
+        (
+          resource.data.userId is string &&
+          request.resource.data.userId is string &&
+          resource.data.userId == request.auth.uid &&
+          request.resource.data.userId == request.auth.uid
+        )
       );
       allow delete: if isSignedIn() && (
-        isAdminOrSupport() ||
+        isProjectAdminUid() ||
         isOfficeSuperAdmin() ||
         hasAnyRole(['operationsmanager', 'admin', 'hr'])
       );
