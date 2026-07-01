@@ -2,6 +2,7 @@ import 'dart:typed_data';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_storage/firebase_storage.dart';
+import 'package:office_suite/core/debug/app_logger.dart';
 import 'package:office_suite/models/chat_models.dart';
 import 'package:office_suite/services/user_management_service.dart';
 
@@ -60,10 +61,16 @@ class MessagingService {
     final q = query.trim().toLowerCase();
     if (q.isEmpty) return const [];
 
+    AppLogger.firestore(
+      'searchEmployeesForMessaging query=$q excludeUid=$excludeUid viewerRole=$viewerRole',
+    );
     final snap = await _db
         .collection('users')
         .where('role', whereIn: kOfficeStaffRoles.toList())
         .get();
+    AppLogger.firestore(
+      'searchEmployeesForMessaging result docs=${snap.docs.length}',
+    );
 
     final matches = <Map<String, dynamic>>[];
     for (final doc in snap.docs) {
@@ -101,6 +108,7 @@ class MessagingService {
   }
 
   Stream<List<ChatThreadModel>> streamEmployeeThreadsForUser(String uid) {
+    AppLogger.messaging('streamEmployeeThreadsForUser subscribe uid=$uid');
     return _employeeThreads
         .where('participants', arrayContains: uid)
         .snapshots()
@@ -117,6 +125,9 @@ class MessagingService {
             }
             return b.updatedAt.compareTo(a.updatedAt);
           });
+          AppLogger.messaging(
+            'streamEmployeeThreadsForUser uid=$uid docs=${snap.docs.length} visible=${list.length}',
+          );
           return list;
         });
   }
@@ -136,6 +147,10 @@ class MessagingService {
     required String peerUserId,
     required String peerRole,
   }) async {
+    AppLogger.messaging(
+      'getOrCreateEmployeeThread currentUserId=$currentUserId peerUserId=$peerUserId '
+      'currentUserRole=$currentUserRole peerRole=$peerRole',
+    );
     if (!canMessageRole(peerRole, viewerRole: currentUserRole)) {
       throw 'Messaging to this role is not allowed.';
     }
@@ -149,6 +164,9 @@ class MessagingService {
         .where('threadKey', isEqualTo: key)
         .limit(1)
         .get();
+    AppLogger.firestore(
+      'chat_threads legacy lookup threadKey=$key currentUserId=$currentUserId docs=${legacy.docs.length}',
+    );
     if (legacy.docs.isNotEmpty) {
       final threadId = legacy.docs.first.id;
       await _unhideEmployeeThreadForUser(
@@ -161,6 +179,7 @@ class MessagingService {
     final docRef = _employeeThreads.doc(key);
     final existing = await docRef.get();
     if (existing.exists) {
+      AppLogger.firestore('chat_threads/$key exists already');
       await _unhideEmployeeThreadForUser(
         threadId: docRef.id,
         userId: currentUserId,
@@ -179,6 +198,7 @@ class MessagingService {
       'createdAt': now,
       'updatedAt': now,
     });
+    AppLogger.firestore('chat_threads/$key created participants=[$currentUserId,$peerUserId]');
     return docRef.id;
   }
 
@@ -309,6 +329,9 @@ class MessagingService {
   }) async {
     final msg = firstMessage.trim();
     if (msg.isEmpty) throw 'Message is required.';
+    AppLogger.hr(
+      'createHrThread requesterId=$requesterId requesterRole=$requesterRole requesterName=$requesterName',
+    );
     final now = FieldValue.serverTimestamp();
     final thread = await _hrThreads.add({
       'threadType': 'hr',
@@ -335,6 +358,7 @@ class MessagingService {
       'seenAt': FieldValue.serverTimestamp(),
       'createdAt': FieldValue.serverTimestamp(),
     });
+    AppLogger.firestore('hr_threads/${thread.id} created');
     return thread.id;
   }
 
@@ -343,6 +367,7 @@ class MessagingService {
     required String hrId,
     required String hrName,
   }) async {
+    AppLogger.hr('claimHrThread threadId=$threadId hrId=$hrId hrName=$hrName');
     final ref = _hrThreads.doc(threadId);
     await _db.runTransaction((tx) async {
       final snap = await tx.get(ref);
@@ -368,6 +393,7 @@ class MessagingService {
     required String threadId,
     required String hrId,
   }) async {
+    AppLogger.hr('closeHrThread threadId=$threadId hrId=$hrId');
     final ref = _hrThreads.doc(threadId);
     await _db.runTransaction((tx) async {
       final snap = await tx.get(ref);
@@ -394,6 +420,9 @@ class MessagingService {
   }) async {
     final message = text.trim();
     if (message.isEmpty) return;
+    AppLogger.hr(
+      'sendHrText threadId=$threadId senderId=$senderId senderRole=$senderRole length=${message.length}',
+    );
     final ref = _hrThreads.doc(threadId);
     final snap = await ref.get();
     final status = (snap.data()?['status'] ?? '').toString();
@@ -425,6 +454,10 @@ class MessagingService {
     if (bytes.length > maxMediaBytes) {
       throw 'File exceeds 10MB limit.';
     }
+    AppLogger.hr(
+      'sendHrMedia threadId=$threadId senderId=$senderId senderRole=$senderRole '
+      'fileName=$fileName mimeType=$mimeType bytes=${bytes.length}',
+    );
     final ref = _hrThreads.doc(threadId);
     final snap = await ref.get();
     final status = (snap.data()?['status'] ?? '').toString();

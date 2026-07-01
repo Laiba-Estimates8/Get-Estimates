@@ -17,6 +17,11 @@ import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
 import 'package:office_suite/widgets/app_logo.dart';
 import 'package:office_suite/screens/employee_profile_screen.dart';
+import 'package:office_suite/core/debug/app_logger.dart';
+
+void _attendanceUiLog(String message) {
+  AppLogger.attendance(message);
+}
 
 /// Responsive dashboard shell.
 ///
@@ -54,6 +59,11 @@ class DashboardScaffold extends StatefulWidget {
 class _DashboardScaffoldState extends State<DashboardScaffold> {
   @override
   Widget build(BuildContext context) {
+    AppLogger.page(
+      'dashboard_scaffold_build title=${widget.title} role=${widget.role} '
+      'selectedRoute=${widget.selectedRoute ?? '__home__'} '
+      'uid=${AuthService().currentUser?.uid}',
+    );
     switch (AppBreakpoints.of(context)) {
       case ScreenTier.expanded:
         return _ExpandedLayout(sidebarWidth: 240, widget: widget);
@@ -521,6 +531,10 @@ class _SidebarState extends State<_Sidebar>
                           isSelected: dashboard.selectedRoute == null,
                           onTap: () {
                             if (widget.insideDrawer) Navigator.pop(context);
+                            AppLogger.nav(
+                              'sidebar_select from=${dashboard.selectedRoute ?? '__home__'} '
+                              'to=__home__ role=${dashboard.role} uid=${user?.uid}',
+                            );
                             dashboard.onModuleSelected?.call('__home__');
                           },
                         ),
@@ -544,6 +558,10 @@ class _SidebarState extends State<_Sidebar>
                             isSelected: dashboard.selectedRoute == m.route,
                             onTap: () {
                               if (widget.insideDrawer) Navigator.pop(context);
+                              AppLogger.nav(
+                                'sidebar_select from=${dashboard.selectedRoute ?? '__home__'} '
+                                'to=${m.route} role=${dashboard.role} uid=${user?.uid}',
+                              );
                               dashboard.onModuleSelected?.call(m.route);
                             },
                           ),
@@ -677,7 +695,6 @@ class _FseWorkGate extends StatelessWidget {
 
   final String role;
   final Widget child;
-  static const Duration _shiftDuration = Duration(hours: 9);
 
   bool get _isFse => isFseRoleKey(role);
 
@@ -685,95 +702,109 @@ class _FseWorkGate extends StatelessWidget {
   Widget build(BuildContext context) {
     if (!_isFse) return child;
 
-    final uid = AuthService().currentUser?.uid;
-    if (uid == null || uid.trim().isEmpty) return child;
+    return StreamBuilder<Object?>(
+      stream: AuthService().authStateChanges,
+      builder: (context, authSnap) {
+        final uid = AuthService().currentUser?.uid;
+        _attendanceUiLog(
+          '_FseWorkGate authState=${authSnap.connectionState} uid=$uid role=$role',
+        );
+        if (uid == null || uid.trim().isEmpty) return child;
 
-    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
-      stream: AttendanceService().streamTodayRecord(uid),
-      builder: (context, snap) {
-        var unlocked = false;
-        var hasActiveShift = false;
-        var hasLocation = false;
-        final docs = snap.data ?? [];
-        final active = AttendanceService.pickTodayDisplayRecord(docs);
-        if (active != null) {
-          final data = active.data();
-          final checkIn = (data['checkIn'] as Timestamp?)?.toDate();
-          final shiftExpired =
-              checkIn != null &&
-              DateTime.now().difference(checkIn) >= _shiftDuration;
-          hasActiveShift = checkIn != null && !shiftExpired;
-          hasLocation = data['latitude'] != null && data['longitude'] != null;
-          unlocked = hasActiveShift && hasLocation;
-        }
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>?>(
+          stream: AttendanceService().streamTodayDisplayRecord(uid),
+          builder: (context, snap) {
+            var unlocked = false;
+            var hasActiveShift = false;
+            var hasLocation = false;
+            final active = snap.data;
+            _attendanceUiLog(
+              '_FseWorkGate attendanceSnapshot uid=$uid hasDoc=${active != null} '
+              'selected=${active?.id}',
+            );
+            if (active != null) {
+              final data = active.data() ?? <String, dynamic>{};
+              final checkIn = (data['checkIn'] as Timestamp?)?.toDate();
+              final checkOut = (data['checkOut'] as Timestamp?)?.toDate();
+              hasActiveShift = checkIn != null && checkOut == null;
+              hasLocation = data['latitude'] != null && data['longitude'] != null;
+              unlocked = hasActiveShift && hasLocation;
+              _attendanceUiLog(
+                '_FseWorkGate selectedDoc=${active.id} uid=$uid '
+                'hasActiveShift=$hasActiveShift hasLocation=$hasLocation unlocked=$unlocked',
+              );
+            }
 
-        if (unlocked) return child;
+            if (unlocked) return child;
 
-        return Stack(
-          children: [
-            child,
-            Positioned.fill(
-              child: AbsorbPointer(
-                absorbing: true,
-                child: BackdropFilter(
-                  filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
-                  child: Container(color: Colors.white.withValues(alpha: 0.35)),
+            return Stack(
+              children: [
+                child,
+                Positioned.fill(
+                  child: AbsorbPointer(
+                    absorbing: true,
+                    child: BackdropFilter(
+                      filter: ImageFilter.blur(sigmaX: 5, sigmaY: 5),
+                      child:
+                          Container(color: Colors.white.withValues(alpha: 0.35)),
+                    ),
+                  ),
                 ),
-              ),
-            ),
-            Center(
-              child: Container(
-                constraints: const BoxConstraints(maxWidth: 420),
-                margin: const EdgeInsets.all(20),
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 16,
-                  vertical: 14,
+                Center(
+                  child: Container(
+                    constraints: const BoxConstraints(maxWidth: 420),
+                    margin: const EdgeInsets.all(20),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 14,
+                    ),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(12),
+                      border: Border.all(color: AppColors.border),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x22000000),
+                          blurRadius: 16,
+                          offset: Offset(0, 6),
+                        ),
+                      ],
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.lock_outline_rounded,
+                          color: AppColors.error,
+                          size: 22,
+                        ),
+                        SizedBox(height: 8),
+                        Text(
+                          'Access locked for FSE',
+                          style: AppText.h3,
+                          textAlign: TextAlign.center,
+                        ),
+                        SizedBox(height: 6),
+                        Text(
+                          hasActiveShift && !hasLocation
+                              ? 'Location is missing for this shift. Tap Take Location to continue.'
+                              : 'Tap Check In and allow location to continue.',
+                          style: AppText.bodySmall,
+                          textAlign: TextAlign.center,
+                        ),
+                        SizedBox(height: 12),
+                        _FseOverlayActions(
+                          uid: uid,
+                          hasActiveShift: hasActiveShift,
+                          hasLocation: hasLocation,
+                        ),
+                      ],
+                    ),
+                  ),
                 ),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: AppColors.border),
-                  boxShadow: const [
-                    BoxShadow(
-                      color: Color(0x22000000),
-                      blurRadius: 16,
-                      offset: Offset(0, 6),
-                    ),
-                  ],
-                ),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.lock_outline_rounded,
-                      color: AppColors.error,
-                      size: 22,
-                    ),
-                    SizedBox(height: 8),
-                    Text(
-                      'Access locked for FSE',
-                      style: AppText.h3,
-                      textAlign: TextAlign.center,
-                    ),
-                    SizedBox(height: 6),
-                    Text(
-                      hasActiveShift && !hasLocation
-                          ? 'Location is missing for this shift. Tap Take Location to continue.'
-                          : 'Tap Check In and allow location to continue.',
-                      style: AppText.bodySmall,
-                      textAlign: TextAlign.center,
-                    ),
-                    SizedBox(height: 12),
-                    _FseOverlayActions(
-                      uid: uid,
-                      hasActiveShift: hasActiveShift,
-                      hasLocation: hasLocation,
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
+              ],
+            );
+          },
         );
       },
     );
@@ -1901,18 +1932,29 @@ class _DailyStatusBanner extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final uid = AuthService().currentUser?.uid;
-    if (uid == null) return const SizedBox.shrink();
+    AppLogger.page('_DailyStatusBanner build role=$role');
+    return StreamBuilder<Object?>(
+      stream: AuthService().authStateChanges,
+      builder: (context, authSnap) {
+        final uid = AuthService().currentUser?.uid;
+        _attendanceUiLog(
+          '_DailyStatusBanner authState=${authSnap.connectionState} uid=$uid role=$role',
+        );
+        if (uid == null || uid.trim().isEmpty) {
+          return const SizedBox.shrink();
+        }
 
-    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .snapshots(),
-      builder: (context, userSnap) {
-        final isFse =
-            isFseRoleKey(role) || userDocHasFseRole(userSnap.data?.data());
-        return _BannerContent(uid: uid, isFse: isFse);
+        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
+          stream: FirebaseFirestore.instance
+              .collection('users')
+              .doc(uid)
+              .snapshots(),
+          builder: (context, userSnap) {
+            final isFse =
+                isFseRoleKey(role) || userDocHasFseRole(userSnap.data?.data());
+            return _BannerContent(uid: uid, isFse: isFse);
+          },
+        );
       },
     );
   }
@@ -1922,13 +1964,18 @@ class _BannerContent extends StatelessWidget {
   const _BannerContent({required this.uid, required this.isFse});
   final String uid;
   final bool isFse;
-  static const Duration _shiftDuration = Duration(hours: 9);
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
-      stream: AttendanceService().streamTodayRecord(uid),
+    AppLogger.page('_BannerContent build uid=$uid isFse=$isFse');
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>?>(
+      stream: AttendanceService().streamTodayDisplayRecord(uid),
       builder: (context, attSnap) {
+        if (attSnap.hasError) {
+          _attendanceUiLog(
+            '_BannerContent stream error uid=$uid error=${attSnap.error}',
+          );
+        }
         // Attendance
         DateTime? checkIn;
         DateTime? checkOut;
@@ -1939,10 +1986,12 @@ class _BannerContent extends StatelessWidget {
         double? checkOutLatitude;
         double? checkOutLongitude;
 
-        final docs = attSnap.data ?? [];
-        final displayDoc = AttendanceService.pickTodayDisplayRecord(docs);
+        final displayDoc = attSnap.data;
+        _attendanceUiLog(
+          '_BannerContent uid=$uid hasDoc=${displayDoc != null} selected=${displayDoc?.id}',
+        );
         if (displayDoc != null) {
-          final doc = displayDoc.data();
+          final doc = displayDoc.data() ?? <String, dynamic>{};
           attendanceDocId = displayDoc.id;
           final cin = doc['checkIn'] as Timestamp?;
           final cout = doc['checkOut'] as Timestamp?;
@@ -1953,21 +2002,12 @@ class _BannerContent extends StatelessWidget {
           longitude = (doc['longitude'] as num?)?.toDouble();
           checkOutLatitude = (doc['checkOutLatitude'] as num?)?.toDouble();
           checkOutLongitude = (doc['checkOutLongitude'] as num?)?.toDouble();
-
-          // Reset attendance panel after 9 hours to show a fresh check-in state.
-          final shiftExpired =
-              checkIn != null &&
-              DateTime.now().difference(checkIn) >= _shiftDuration;
-          if (shiftExpired) {
-            checkIn = null;
-            checkOut = null;
-            attendanceDocId = null;
-            attStatus = 'Not Checked In';
-            latitude = null;
-            longitude = null;
-            checkOutLatitude = null;
-            checkOutLongitude = null;
-          }
+          _attendanceUiLog(
+            '_BannerContent selectedDoc=$attendanceDocId uid=$uid '
+            'status=$attStatus checkIn=$checkIn checkOut=$checkOut',
+          );
+        } else {
+          _attendanceUiLog('_BannerContent found no display doc for uid=$uid');
         }
 
         return Container(
@@ -2030,15 +2070,11 @@ class _AttendancePanel extends StatelessWidget {
       '${dt.hour > 12 ? dt.hour - 12 : (dt.hour == 0 ? 12 : dt.hour)}'
       ':${dt.minute.toString().padLeft(2, '0')} '
       '${dt.hour >= 12 ? 'PM' : 'AM'}';
-  static const Duration _shiftDuration = Duration(hours: 9);
-
   @override
   Widget build(BuildContext context) {
-    final now = DateTime.now();
     final hasCheckin = checkIn != null;
     final hasCheckout = checkOut != null;
-    final shiftExpired =
-        checkIn != null && now.difference(checkIn!) >= _shiftDuration;
+    final shiftExpired = hasCheckin && !hasCheckout;
     final hasLocation = latitude != null && longitude != null;
     final hasCheckOutLocation =
         checkOutLatitude != null && checkOutLongitude != null;
@@ -2048,6 +2084,11 @@ class _AttendancePanel extends StatelessWidget {
     final checkOutLocationText = hasCheckOutLocation
         ? '${checkOutLatitude!.toStringAsFixed(5)}, ${checkOutLongitude!.toStringAsFixed(5)}'
         : 'Location unavailable';
+    _attendanceUiLog(
+      '_AttendancePanel uid=$uid doc=$attendanceDocId status=$attStatus '
+      'hasCheckin=$hasCheckin hasCheckout=$hasCheckout shiftExpired=$shiftExpired '
+      'hasLocation=$hasLocation hasCheckOutLocation=$hasCheckOutLocation',
+    );
     Widget infoItem({
       required IconData icon,
       required String label,
@@ -2114,10 +2155,14 @@ class _AttendancePanel extends StatelessWidget {
         infoItem(
           icon: Icons.logout_outlined,
           label: 'Check-Out Time',
-          value: checkOut != null ? _fmt(checkOut!) : 'Still On Duty',
+          value: hasCheckin
+              ? (checkOut != null ? _fmt(checkOut!) : 'Still On Duty')
+              : '—',
           valueColor: checkOut != null
               ? AppColors.textPrimary
-              : AppColors.textHint,
+              : hasCheckin
+                  ? AppColors.warning
+                  : AppColors.textHint,
           valueWeight: checkOut != null ? FontWeight.w700 : FontWeight.w500,
         ),
         if (isFse) ...[
@@ -2194,10 +2239,14 @@ class _AttendancePanel extends StatelessWidget {
           child: infoItem(
             icon: Icons.logout_outlined,
             label: 'Check-Out Time',
-            value: checkOut != null ? _fmt(checkOut!) : 'Still On Duty',
+            value: hasCheckin
+                ? (checkOut != null ? _fmt(checkOut!) : 'Still On Duty')
+                : '—',
             valueColor: checkOut != null
                 ? AppColors.textPrimary
-                : AppColors.textHint,
+                : hasCheckin
+                    ? AppColors.warning
+                    : AppColors.textHint,
             valueWeight: checkOut != null ? FontWeight.w700 : FontWeight.w500,
           ),
         ),
@@ -2263,7 +2312,7 @@ class _AttendanceActionButtonsState extends State<_AttendanceActionButtons> {
   bool _loadingLocation = false;
 
   Future<void> _doCheckIn() async {
-    final canCheckIn = !widget.hasCheckin || widget.shiftExpired;
+    final canCheckIn = !widget.hasCheckin;
     if (!canCheckIn || _loadingCheckIn) return;
     setState(() => _loadingCheckIn = true);
     try {
@@ -2298,7 +2347,9 @@ class _AttendanceActionButtonsState extends State<_AttendanceActionButtons> {
     }
     setState(() => _loadingCheckOut = true);
     try {
-      if (widget.isFse) {
+      if (widget.shiftExpired) {
+        await _attendanceService.closeExpiredOpenShift(widget.uid);
+      } else if (widget.isFse) {
         await _attendanceService.checkOutFSE(
           widget.uid,
           recordId: widget.attendanceDocId,
@@ -2333,7 +2384,7 @@ class _AttendanceActionButtonsState extends State<_AttendanceActionButtons> {
     final canTakeLocation =
         widget.isFse &&
         widget.hasCheckin &&
-        !widget.shiftExpired &&
+        !widget.hasCheckout &&
         !widget.hasLocation;
     if (!canTakeLocation || _loadingLocation) return;
     setState(() => _loadingLocation = true);
@@ -2355,9 +2406,8 @@ class _AttendanceActionButtonsState extends State<_AttendanceActionButtons> {
 
   @override
   Widget build(BuildContext context) {
-    final canCheckIn = !widget.hasCheckin || widget.shiftExpired;
-    final canCheckOut =
-        widget.hasCheckin && !widget.hasCheckout && !widget.shiftExpired;
+    final canCheckIn = !widget.hasCheckin;
+    final canCheckOut = widget.hasCheckin && !widget.hasCheckout;
     final canTakeLocation =
         widget.isFse &&
         widget.hasCheckin &&

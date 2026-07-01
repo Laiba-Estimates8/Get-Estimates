@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:office_suite/core/debug/app_logger.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/widgets/dashboard_scaffold.dart';
 import 'package:office_suite/constants/module_nav.dart';
@@ -61,6 +62,7 @@ class RoleDashboardWithModules extends StatefulWidget {
     final scope =
         context.dependOnInheritedWidgetOfExactType<_RoleDashboardScope>();
     if (scope == null) return false;
+    AppLogger.nav('openModule route=$route');
     scope.onSelect(route);
     return true;
   }
@@ -88,10 +90,14 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;
     try {
+      AppLogger.firestore('users/$uid get for sidebar roles');
       final snap = await FirebaseFirestore.instance
           .collection('users')
           .doc(uid)
           .get();
+      AppLogger.firestore(
+        'users/$uid get result exists=${snap.exists} role=${widget.role}',
+      );
       if (!mounted || !snap.exists) return;
       final all = userRolesFromDoc(snap.data());
       final primary = widget.role.trim().toLowerCase();
@@ -108,6 +114,11 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
 
   Widget _buildModuleScreen(String route) {
     final role = widget.role;
+    final mergedRoles = <String>{role.trim().toLowerCase(), ..._liveExtraRoles};
+    AppLogger.page(
+      'build_module_screen route=$route role=$role mergedRoles=${mergedRoles.toList()} '
+      'uid=${FirebaseAuth.instance.currentUser?.uid}',
+    );
     switch (route) {
       case routeUsers:
         return UsersScreen(viewerRole: role);
@@ -156,6 +167,18 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
       case routeOfficeTiming:
         return const OfficeTimingScreen();
       case routeApiConnections:
+        if (!mergedRoles.any(canAccessApiConnectionsRole)) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                'API Connections is available only to Technology Development, CTO, and Super Admin accounts.',
+                textAlign: TextAlign.center,
+                style: Theme.of(context).textTheme.bodyLarge,
+              ),
+            ),
+          );
+        }
         return const ApiConnectionsScreen();
       case routePayslip:
         return const PayslipScreen();
@@ -167,6 +190,10 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
   }
 
   Widget _buildHomeView() {
+    AppLogger.page(
+      'build_home_view title=${widget.title} role=${widget.role} '
+      'selectedRoute=${_selectedRoute ?? '__home__'} uid=${FirebaseAuth.instance.currentUser?.uid}',
+    );
     if (widget.homeBuilder != null) {
       return widget.homeBuilder!(context, widget.role);
     }
@@ -237,6 +264,11 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
   }
 
   void _handleModuleSelected(String route) {
+    AppLogger.nav(
+      'module_selected from=${_selectedRoute ?? '__home__'} '
+      'to=${route == '__home__' ? '__home__' : route} '
+      'role=${widget.role} uid=${FirebaseAuth.instance.currentUser?.uid}',
+    );
     setState(() {
       _selectedRoute = (route == '__home__') ? null : route;
     });
@@ -244,6 +276,11 @@ class _RoleDashboardWithModulesState extends State<RoleDashboardWithModules> {
 
   @override
   Widget build(BuildContext context) {
+    AppLogger.page(
+      'role_dashboard_build title=${widget.title} role=${widget.role} '
+      'selectedRoute=${_selectedRoute ?? '__home__'} extraRoles=$_liveExtraRoles '
+      'uid=${FirebaseAuth.instance.currentUser?.uid}',
+    );
     return _RoleDashboardScope(
       onSelect: _handleModuleSelected,
       child: DashboardScaffold(

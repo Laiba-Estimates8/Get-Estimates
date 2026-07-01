@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:office_suite/core/debug/app_logger.dart';
 import 'package:office_suite/constants/module_nav.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/widgets/role_dashboard_with_modules.dart';
@@ -8,6 +9,7 @@ class TechnologyDevelopmentDashboard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppLogger.page('technology_development_dashboard_build');
     return RoleDashboardWithModules(
       title: 'Technology Development',
       icon: Icons.developer_mode_outlined,
@@ -29,6 +31,7 @@ class _TechnologyDevelopmentHomeView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    AppLogger.page('technology_development_home_build');
     return SingleChildScrollView(
       padding: const EdgeInsets.all(16),
       child: Column(
