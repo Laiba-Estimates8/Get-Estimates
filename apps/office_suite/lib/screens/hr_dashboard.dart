@@ -5,6 +5,7 @@ import 'package:office_suite/constants/module_nav.dart';
 import 'package:office_suite/widgets/role_dashboard_with_modules.dart';
 import 'package:office_suite/widgets/animated_card.dart';
 import 'package:office_suite/services/attendance_service.dart';
+import 'package:office_suite/services/hr_payroll_service.dart';
 import 'package:office_suite/services/leads_service.dart';
 import 'package:office_suite/services/tasks_service.dart';
 import 'package:office_suite/services/user_management_service.dart';
@@ -90,6 +91,8 @@ class _HRHomeViewState extends State<_HRHomeView> {
 class _HrInsightsGrid extends StatelessWidget {
   const _HrInsightsGrid();
 
+  static final HrPayrollService _payrollService = HrPayrollService();
+
   @override
   Widget build(BuildContext context) {
     final columns =
@@ -97,14 +100,11 @@ class _HrInsightsGrid extends StatelessWidget {
     final width = MediaQuery.of(context).size.width - 32 - ((columns - 1) * 12);
     final cardWidth = (width / columns).clamp(250.0, 420.0);
 
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('users')
-          .where('role', whereIn: kOfficeStaffRoles.toList())
-          .snapshots(),
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _payrollService.streamOfficeStaffUsers(),
       builder: (context, userSnap) {
         final users = (userSnap.data?.docs ?? const []).where((d) {
-          final data = d.data() as Map<String, dynamic>;
+          final data = d.data();
           return (data['isActive'] as bool?) ?? true;
         }).toList();
         final employeeCount = users.length;
@@ -329,6 +329,7 @@ class _CalendarAttendanceCard extends StatefulWidget {
 }
 
 class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
+  final HrPayrollService _payrollService = HrPayrollService();
   final _searchCtrl = TextEditingController();
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month, 1);
   String _search = '';
@@ -394,19 +395,16 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
     final firstWeekday =
         DateTime(_month.year, _month.month, 1).weekday; // 1 = Monday
 
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('users')
-          .where('role', whereIn: kOfficeStaffRoles.toList())
-          .snapshots(),
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _payrollService.streamOfficeStaffUsers(),
       builder: (context, usersSnap) {
         final users = (usersSnap.data?.docs ?? const [])
             .where((d) {
-              final m = d.data() as Map<String, dynamic>;
+              final m = d.data();
               return (m['isActive'] as bool?) ?? true;
             })
             .map((d) {
-              final m = d.data() as Map<String, dynamic>;
+              final m = d.data();
               final name = (m['name'] ?? m['fullName'] ?? '').toString().trim();
               return {'id': d.id, 'name': name};
             })
@@ -430,17 +428,13 @@ class _CalendarAttendanceCardState extends State<_CalendarAttendanceCard> {
                 .take(8)
                 .toList();
 
-        final attendanceQuery = FirebaseFirestore.instance
-            .collection('attendance')
-            .where('checkIn',
-                isGreaterThanOrEqualTo: Timestamp.fromDate(monthStart))
-            .where('checkIn',
-                isLessThanOrEqualTo: Timestamp.fromDate(monthEnd));
-        final stream = (_selectedUserId == null || _selectedUserId!.isEmpty)
-            ? attendanceQuery.snapshots()
-            : attendanceQuery
-                .where('userId', isEqualTo: _selectedUserId)
-                .snapshots();
+        final stream = _payrollService.streamAttendanceForRange(
+          start: monthStart,
+          end: monthEnd,
+          userId: (_selectedUserId == null || _selectedUserId!.isEmpty)
+              ? null
+              : _selectedUserId,
+        );
 
         return _InsightCardShell(
           title: 'Attendance',
@@ -751,21 +745,21 @@ class _PayrollOverviewCard extends StatelessWidget {
 class _AttendanceReportCard extends StatelessWidget {
   const _AttendanceReportCard({required this.totalEmployees});
   final int totalEmployees;
+  static final HrPayrollService _payrollService = HrPayrollService();
 
   @override
   Widget build(BuildContext context) {
     final today = DateTime.now();
     final start = DateTime(today.year, today.month, today.day);
     final end = DateTime(today.year, today.month, today.day, 23, 59, 59);
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('attendance')
-          .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(start))
-          .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(end))
-          .snapshots(),
+    return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
+      stream: _payrollService.streamAttendanceForRange(
+        start: start,
+        end: end,
+      ),
       builder: (context, snap) {
         final rows = (snap.data?.docs ?? [])
-            .map((d) => d.data() as Map<String, dynamic>)
+            .map((d) => d.data())
             .toList();
         final present = rows.where((m) {
           final s = (m['status'] ?? '').toString().toLowerCase();

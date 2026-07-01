@@ -413,26 +413,85 @@ class MessagingService {
   }
 
   Stream<List<ChatThreadModel>> streamHrInboxForHr(String hrId) {
-    AppLogger.hr('streamHrInboxForHr subscribe hrId=$hrId');
-    AppLogger.firestore('hr_threads inbox query start hrId=$hrId');
-    return _hrThreads.snapshots().map((snap) {
-      final all = snap.docs.map(ChatThreadModel.fromFirestore);
-      final filtered = all
-          .where(
-            (t) =>
-                t.status != HrThreadStatus.closed &&
-                (t.assignedHrId == null || t.assignedHrId == hrId),
-          )
-          .toList();
-      filtered.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
-      AppLogger.hr(
-        'streamHrInboxForHr hrId=$hrId docs=${snap.docs.length} visible=${filtered.length}',
-      );
-      return filtered;
-    }).handleError((error, stackTrace) {
-      AppLogger.hr('streamHrInboxForHr error hrId=$hrId error=$error');
-      AppLogger.firestore('hr_threads inbox stream error hrId=$hrId stack=$stackTrace');
-    });
+    return streamOpenHrInboxForHr(hrId);
+  }
+
+  Stream<List<ChatThreadModel>> streamOpenHrInboxForHr(String hrId) {
+    AppLogger.hr('streamOpenHrInboxForHr subscribe hrId=$hrId');
+    AppLogger.firestore(
+      'hr_threads open query start hrId=$hrId status=open',
+    );
+    return _hrThreads
+        .where('status', isEqualTo: 'open')
+        .snapshots()
+        .map((snap) {
+          final list = snap.docs.map(ChatThreadModel.fromFirestore).toList();
+          list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+          AppLogger.hr(
+            'streamOpenHrInboxForHr hrId=$hrId docs=${snap.docs.length}',
+          );
+          return list;
+        }).handleError((error, stackTrace) {
+          AppLogger.hr(
+            'streamOpenHrInboxForHr error hrId=$hrId error=$error',
+          );
+          AppLogger.firestore(
+            'hr_threads open stream error hrId=$hrId stack=$stackTrace',
+          );
+        });
+  }
+
+  Stream<List<ChatThreadModel>> streamAssignedHrThreadsForHr(String hrId) {
+    AppLogger.hr('streamAssignedHrThreadsForHr subscribe hrId=$hrId');
+    AppLogger.firestore(
+      'hr_threads assigned query start hrId=$hrId assignedHrId==$hrId',
+    );
+    return _hrThreads
+        .where('assignedHrId', isEqualTo: hrId)
+        .snapshots()
+        .map((snap) {
+          final list = snap.docs
+              .map(ChatThreadModel.fromFirestore)
+              .where((thread) => thread.status != HrThreadStatus.closed)
+              .toList();
+          list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+          AppLogger.hr(
+            'streamAssignedHrThreadsForHr hrId=$hrId docs=${snap.docs.length} visible=${list.length}',
+          );
+          return list;
+        }).handleError((error, stackTrace) {
+          AppLogger.hr(
+            'streamAssignedHrThreadsForHr error hrId=$hrId error=$error',
+          );
+          AppLogger.firestore(
+            'hr_threads assigned stream error hrId=$hrId stack=$stackTrace',
+          );
+        });
+  }
+
+  Stream<List<ChatThreadModel>> streamClosedHrThreadsForHr(String hrId) {
+    AppLogger.hr('streamClosedHrThreadsForHr subscribe hrId=$hrId');
+    AppLogger.firestore(
+      'hr_threads closed query start hrId=$hrId status=closed',
+    );
+    return _hrThreads
+        .where('status', isEqualTo: 'closed')
+        .snapshots()
+        .map((snap) {
+          final list = snap.docs.map(ChatThreadModel.fromFirestore).toList();
+          list.sort((a, b) => b.updatedAt.compareTo(a.updatedAt));
+          AppLogger.hr(
+            'streamClosedHrThreadsForHr hrId=$hrId docs=${snap.docs.length}',
+          );
+          return list;
+        }).handleError((error, stackTrace) {
+          AppLogger.hr(
+            'streamClosedHrThreadsForHr error hrId=$hrId error=$error',
+          );
+          AppLogger.firestore(
+            'hr_threads closed stream error hrId=$hrId stack=$stackTrace',
+          );
+        });
   }
 
   Stream<List<ChatMessageModel>> streamHrMessages(String threadId) {

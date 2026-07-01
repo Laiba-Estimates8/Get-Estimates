@@ -145,6 +145,7 @@ class _ProfileTab extends StatefulWidget {
 }
 
 class _ProfileTabState extends State<_ProfileTab> {
+  final UserManagementService _userService = UserManagementService();
   final _fullName = TextEditingController();
   final _phone = TextEditingController();
   final _cnic = TextEditingController();
@@ -243,10 +244,7 @@ class _ProfileTabState extends State<_ProfileTab> {
   @override
   Widget build(BuildContext context) {
     return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-      stream: FirebaseFirestore.instance
-          .collection('users')
-          .doc(widget.userId)
-          .snapshots(),
+      stream: _userService.watchUser(widget.userId),
       builder: (context, snap) {
         if (!snap.hasData) {
           return const Center(child: CircularProgressIndicator());

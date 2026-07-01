@@ -289,6 +289,36 @@ service cloud.firestore {
       ]);
     }
 
+    function isHrInboxStaffEmail() {
+      return isSignedIn() &&
+        request.auth.token.email != null &&
+        request.auth.token.email is string &&
+        (
+          request.auth.token.email.lower().matches('.*\\.hr@getestimates\\.pk$') ||
+          request.auth.token.email.lower() == 'hr@getestimates.pk'
+        );
+    }
+
+    function isHrInboxStaffDirect() {
+      return isSignedIn() && (
+        isAdminOrSupport() ||
+        isHrInboxStaffEmail() ||
+        userRole() == 'hr'
+      );
+    }
+
+    function canManageSalaryLogsDirect() {
+      return isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        userRole() in ['operationsmanager', 'admin', 'hr', 'financeaccounts'] ||
+        roleListHasAnyIgnoreCase(
+          ['operationsmanager', 'admin', 'hr', 'financeaccounts'],
+          userRolesList()
+        )
+      );
+    }
+
     function chatThreadHasParticipant(data) {
       return data != null &&
         'participants' in data &&
@@ -894,18 +924,26 @@ service cloud.firestore {
     }
 
     match /hr_threads/{threadId} {
-      allow get, list: if isSignedIn() && (
+      function canAccessHrInboxDirect() {
+        return isHrInboxStaffDirect() ||
+          (isSignedIn() && roleInListIgnoreCase('hr', userRolesList()));
+      }
+
+      allow get: if isSignedIn() && (
         resource.data.requesterId == request.auth.uid ||
-        isAdminOrSupport() ||
-        hasRole('hr')
+        canAccessHrInboxDirect()
+      );
+      allow list: if isSignedIn() && (
+        isHrInboxStaffDirect() ||
+        isHrReachRequesterRole()
       );
       allow create: if isSignedIn() && isHrReachRequesterRole() &&
         request.resource.data.requesterId == request.auth.uid;
       allow update: if isSignedIn() && (
-        isAdminOrSupport() ||
+        canAccessHrInboxDirect() ||
         resource.data.requesterId == request.auth.uid ||
         (
-          hasRole('hr') &&
+          canAccessHrInboxDirect() &&
           (
             resource.data.assignedHrId == null ||
             resource.data.assignedHrId == request.auth.uid
@@ -914,18 +952,17 @@ service cloud.firestore {
       );
 
       match /messages/{messageId} {
-        allow read: if isSignedIn() && (
-          isAdminOrSupport() ||
-          hasRole('hr') ||
+        allow get, list: if isSignedIn() && (
+          canAccessHrInboxDirect() ||
           get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid
         );
         allow create: if isSignedIn() &&
           request.resource.data.senderId == request.auth.uid && (
           get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid ||
-          hasRole('hr')
+          canAccessHrInboxDirect()
         );
         allow update: if isSignedIn() && (
-          hasRole('hr') ||
+          canAccessHrInboxDirect() ||
           get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid
         );
       }
@@ -1015,16 +1052,13 @@ service cloud.firestore {
     // Monthly salary log entries written by HR / Finance / Super Admin. Each
     // doc carries `userId` so non-managers can still query their own slip.
     match /salary_logs/{docId} {
-      allow read: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeSuperAdmin() ||
-        hasAnyRole(['operationsmanager', 'admin', 'hr', 'financeaccounts']) ||
+      allow get: if isSignedIn() && (
+        canManageSalaryLogsDirect() ||
         (resource != null && resource.data.userId == request.auth.uid)
       );
+      allow list: if canManageSalaryLogsDirect();
       allow create, update, delete: if isSignedIn() && (
-        isAdminOrSupport() ||
-        isOfficeSuperAdmin() ||
-        hasAnyRole(['operationsmanager', 'admin', 'hr', 'financeaccounts'])
+        canManageSalaryLogsDirect()
       );
     }
 
