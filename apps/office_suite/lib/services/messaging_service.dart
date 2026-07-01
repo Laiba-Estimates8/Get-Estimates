@@ -606,18 +606,38 @@ class MessagingService {
       AppLogger.hr(
         'sendHrText message write success threadId=$threadId senderId=$senderId',
       );
-      await _bumpHrUnread(
-        threadId: threadId,
-        senderRole: canonicalRole(senderRole),
-        lastMessage: message,
-      );
-      AppLogger.hr(
-        'sendHrText unread update success threadId=$threadId senderId=$senderId',
-      );
-      await _verifyHrThreadReadable(
-        threadId: threadId,
-        contextLabel: 'sendHrText',
-      );
+      var metadataSyncFailed = false;
+      try {
+        await _bumpHrUnread(
+          threadId: threadId,
+          senderRole: canonicalRole(senderRole),
+          lastMessage: message,
+        );
+        AppLogger.hr(
+          'sendHrText unread update success threadId=$threadId senderId=$senderId',
+        );
+      } catch (error) {
+        metadataSyncFailed = true;
+        AppLogger.hr(
+          'sendHrText metadata sync warning threadId=$threadId senderId=$senderId error=$error',
+        );
+      }
+      try {
+        await _verifyHrThreadReadable(
+          threadId: threadId,
+          contextLabel: 'sendHrText',
+        );
+      } catch (error) {
+        metadataSyncFailed = true;
+        AppLogger.hr(
+          'sendHrText readback warning threadId=$threadId senderId=$senderId error=$error',
+        );
+      }
+      if (metadataSyncFailed) {
+        AppLogger.hr(
+          'sendHrText completed with warning threadId=$threadId senderId=$senderId messageSaved=true',
+        );
+      }
     } catch (error, stackTrace) {
       AppLogger.hr(
         'sendHrText error threadId=$threadId senderId=$senderId error=$error',
@@ -673,18 +693,38 @@ class MessagingService {
       AppLogger.hr(
         'sendHrMedia message write success threadId=$threadId senderId=$senderId',
       );
-      await _bumpHrUnread(
-        threadId: threadId,
-        senderRole: canonicalRole(senderRole),
-        lastMessage: mimeType.startsWith('video/') ? '[Video]' : '[Image]',
-      );
-      AppLogger.hr(
-        'sendHrMedia unread update success threadId=$threadId senderId=$senderId',
-      );
-      await _verifyHrThreadReadable(
-        threadId: threadId,
-        contextLabel: 'sendHrMedia',
-      );
+      var metadataSyncFailed = false;
+      try {
+        await _bumpHrUnread(
+          threadId: threadId,
+          senderRole: canonicalRole(senderRole),
+          lastMessage: mimeType.startsWith('video/') ? '[Video]' : '[Image]',
+        );
+        AppLogger.hr(
+          'sendHrMedia unread update success threadId=$threadId senderId=$senderId',
+        );
+      } catch (error) {
+        metadataSyncFailed = true;
+        AppLogger.hr(
+          'sendHrMedia metadata sync warning threadId=$threadId senderId=$senderId error=$error',
+        );
+      }
+      try {
+        await _verifyHrThreadReadable(
+          threadId: threadId,
+          contextLabel: 'sendHrMedia',
+        );
+      } catch (error) {
+        metadataSyncFailed = true;
+        AppLogger.hr(
+          'sendHrMedia readback warning threadId=$threadId senderId=$senderId error=$error',
+        );
+      }
+      if (metadataSyncFailed) {
+        AppLogger.hr(
+          'sendHrMedia completed with warning threadId=$threadId senderId=$senderId messageSaved=true',
+        );
+      }
     } catch (error, stackTrace) {
       AppLogger.hr(
         'sendHrMedia error threadId=$threadId senderId=$senderId error=$error',
@@ -791,28 +831,16 @@ class MessagingService {
     required String lastMessage,
   }) async {
     final ref = _hrThreads.doc(threadId);
+    final isHrSender = canonicalRole(senderRole) == 'hr';
     try {
-      await _db.runTransaction((tx) async {
-        final snap = await tx.get(ref);
-        final data = snap.data();
-        if (data == null) return;
-        var unreadRequester = (data['unreadRequester'] as num?)?.toInt() ?? 0;
-        var unreadHr = (data['unreadHr'] as num?)?.toInt() ?? 0;
-
-        final isHrSender = canonicalRole(senderRole) == 'hr';
-        if (isHrSender) {
-          unreadRequester += 1;
-          unreadHr = 0;
-        } else {
-          unreadHr += 1;
-          unreadRequester = 0;
-        }
-        tx.update(ref, {
-          'lastMessage': lastMessage,
-          'unreadRequester': unreadRequester,
-          'unreadHr': unreadHr,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
+      AppLogger.firestore(
+        'hr_threads/$threadId unread update start senderRole=$senderRole mode=${isHrSender ? 'hr_to_requester' : 'requester_to_hr'}',
+      );
+      await ref.update({
+        'lastMessage': lastMessage,
+        'unreadRequester': isHrSender ? FieldValue.increment(1) : 0,
+        'unreadHr': isHrSender ? 0 : FieldValue.increment(1),
+        'updatedAt': FieldValue.serverTimestamp(),
       });
       AppLogger.hr(
         '_bumpHrUnread success threadId=$threadId senderRole=$senderRole lastMessage=$lastMessage',
