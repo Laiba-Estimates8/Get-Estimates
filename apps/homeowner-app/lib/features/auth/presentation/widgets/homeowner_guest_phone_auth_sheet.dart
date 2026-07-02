@@ -828,7 +828,9 @@ class _HomeownerGuestPhoneAuthSheetState
           ],
         ),
         const SizedBox(height: 18),
-        Container(
+       Row(
+         children: [
+           Container(
           width: 54,
           height: 54,
           decoration: BoxDecoration(
@@ -841,14 +843,17 @@ class _HomeownerGuestPhoneAuthSheetState
           ),
           child: const Icon(Icons.verified_user_rounded, color: Colors.white),
         ),
-        const SizedBox(height: 18),
-        Text(
-          title,
-          style: theme.textTheme.headlineSmall?.copyWith(
-            fontWeight: FontWeight.w700,
-            color: isDark ? AppColors.darkText : const Color(0xFF252233),
-          ),
-        ),
+        const SizedBox(width: 18),
+        
+           Text(
+              title,
+              style: theme.textTheme.headlineSmall?.copyWith(
+                fontWeight: FontWeight.w700,
+                color: isDark ? AppColors.darkText : const Color(0xFF252233),
+              ),
+            ),
+         ],
+       ),
         const SizedBox(height: 8),
         Text(
           subtitle,
@@ -896,29 +901,31 @@ class _HomeownerGuestPhoneAuthSheetState
             ),
           ),
         ),
-        const SizedBox(height: 14),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.05)
-                : const Color(0xFFF7FAF8),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : const Color(0xFFE2E8E4),
-            ),
-          ),
-          child: Text(
-            'Guests can browse freely. OTP is only required when you want to save, chat, post, or use account features.',
-            style: TextStyle(
-              color: isDark ? AppColors.darkMutedText : const Color(0xFF66707A),
-              fontWeight: FontWeight.w500,
-              height: 1.35,
-            ),
-          ),
-        ),
+        //commented for future use
+        // const SizedBox(height: 14),
+        // Container(
+        //   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        //   decoration: BoxDecoration(
+        //     color: isDark
+        //         ? Colors.white.withValues(alpha: 0.05)
+        //         : const Color(0xFFF7FAF8),
+        //     borderRadius: BorderRadius.circular(14),
+        //     border: Border.all(
+        //       color: isDark
+        //           ? Colors.white.withValues(alpha: 0.08)
+        //           : const Color(0xFFE2E8E4),
+        //     ),
+        //   ),
+        //   child: Text(
+        //     'Guests can browse freely. OTP is only required when you want to save, chat, post, or use account features.',
+        //     style: TextStyle(
+        //       color: isDark ? AppColors.darkMutedText : const Color(0xFF66707A),
+        //       fontWeight: FontWeight.w500,
+        //       height: 1.35,
+        //     ),
+        //   ),
+        // ),
+        
         const SizedBox(height: 16),
         _buildTermsRow(context),
         const SizedBox(height: 20),
@@ -1009,29 +1016,31 @@ class _HomeownerGuestPhoneAuthSheetState
               fontWeight: FontWeight.w500,
             ),
           ),
-        const SizedBox(height: 10),
-        Container(
-          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
-          decoration: BoxDecoration(
-            color: isDark
-                ? Colors.white.withValues(alpha: 0.05)
-                : const Color(0xFFF7FAF8),
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(
-              color: isDark
-                  ? Colors.white.withValues(alpha: 0.08)
-                  : const Color(0xFFE2E8E4),
-            ),
-          ),
-          child: Text(
-            'If Google opens a secure verification window during resend, complete it and return here. We will keep your place.',
-            style: TextStyle(
-              color: isDark ? AppColors.darkMutedText : const Color(0xFF66707A),
-              fontWeight: FontWeight.w500,
-              height: 1.35,
-            ),
-          ),
-        ),
+          // commented for future use
+        // const SizedBox(height: 10),
+        // Container(
+        //   padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+        //   decoration: BoxDecoration(
+        //     color: isDark
+        //         ? Colors.white.withValues(alpha: 0.05)
+        //         : const Color(0xFFF7FAF8),
+        //     borderRadius: BorderRadius.circular(14),
+        //     border: Border.all(
+        //       color: isDark
+        //           ? Colors.white.withValues(alpha: 0.08)
+        //           : const Color(0xFFE2E8E4),
+        //     ),
+        //   ),
+        //   child: Text(
+        //     'If Google opens a secure verification window during resend, complete it and return here. We will keep your place.',
+        //     style: TextStyle(
+        //       color: isDark ? AppColors.darkMutedText : const Color(0xFF66707A),
+        //       fontWeight: FontWeight.w500,
+        //       height: 1.35,
+        //     ),
+        //   ),
+        // ),
+       
         const SizedBox(height: 16),
         _buildPrimaryButton(
           label: 'Verify OTP',
