@@ -26,6 +26,15 @@ class LoginSignupPageFiveOtpVerification extends StatefulWidget {
 class _LoginSignupPageFiveOtpVerificationState
     extends State<LoginSignupPageFiveOtpVerification>
     with WidgetsBindingObserver {
+  static const String _kInitialVerificationMessage =
+      'Please wait while we confirm this app installation. '
+      'A secure verification window may open if Google needs an extra check.';
+  static const String _kExternalVerificationMessage =
+      'Complete the secure verification window, then return here. '
+      'We will send the next OTP as soon as Google responds.';
+  static const String _kReturnedVerificationMessage =
+      'Welcome back. We are still waiting for Google to finish the secure app check.';
+
   final AuthenticationRepository _authRepository =
       AuthenticationRepository.instance;
   final PhoneVerificationDialogController _verificationDialog =
@@ -102,11 +111,37 @@ class _LoginSignupPageFiveOtpVerificationState
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    if (_verificationDialog.isVerifying) {
+      if (state == AppLifecycleState.inactive ||
+          state == AppLifecycleState.paused) {
+        appDebugLog(
+          '[PhoneAuth] login_signup_five lifecycle=$state while resend verification in progress.',
+        );
+        _verificationDialog.updateVerifyingMessage(
+          message: _kExternalVerificationMessage,
+        );
+      } else if (state == AppLifecycleState.resumed) {
+        appDebugLog(
+          '[PhoneAuth] login_signup_five resumed while resend verification in progress.',
+        );
+        _verificationDialog.updateVerifyingMessage(
+          message: _kReturnedVerificationMessage,
+        );
+      }
+    }
     if (state == AppLifecycleState.resumed &&
-        mounted &&
         _verificationDialog.needsRestore) {
       unawaited(_verificationDialog.ensureVisible(context));
     }
+  }
+
+  Future<void> _showVerifyingDialog() {
+    return _verificationDialog.showVerifying(
+      context,
+      title: 'Checking your app…',
+      message: _kInitialVerificationMessage,
+    );
   }
 
   String _resolvedSignupFullName() {
@@ -244,7 +279,7 @@ class _LoginSignupPageFiveOtpVerificationState
       fullName: _resolvedSignupFullName(),
     );
     if (!mounted) return;
-    await _verificationDialog.showVerifying(context);
+    await _showVerifyingDialog();
 
     try {
       final stopwatch = Stopwatch()..start();
@@ -554,6 +589,30 @@ class _LoginSignupPageFiveOtpVerificationState
                               fontWeight: FontWeight.w400,
                               fontSize: data.sp(12).clamp(10.0, 12.0),
                               height: 1.3,
+                            ),
+                          ),
+                          SizedBox(height: data.sy(12)),
+                          Container(
+                            width: double.infinity,
+                            padding: EdgeInsets.symmetric(
+                              horizontal: data.sx(12),
+                              vertical: data.sy(10),
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(data.sr(10)),
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.16),
+                              ),
+                            ),
+                            child: Text(
+                              'If Google opens a secure verification window during resend, complete it and come back here. We will keep your place and continue automatically.',
+                              style: TextStyle(
+                                color: const Color(0xFFF4F6F5),
+                                fontWeight: FontWeight.w500,
+                                fontSize: data.sp(11.5).clamp(10.0, 11.5),
+                                height: 1.35,
+                              ),
                             ),
                           ),
                           SizedBox(height: data.sy(24)),
