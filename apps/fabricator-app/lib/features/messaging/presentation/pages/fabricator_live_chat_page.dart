@@ -1,15 +1,16 @@
-import 'package:go_router/go_router.dart';
 import 'dart:async';
 
+import 'package:app/core/di/injector.dart';
+import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/router/app_router.dart';
-import 'package:app/core/fabricator/fabricator_access.dart';
-import 'package:app/core/fabricator/fabricator_support_thread.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/messaging/domain/entities/messaging_models.dart';
+import 'package:app/features/messaging/presentation/cubit/live_chat_cubit.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 class FabricatorLiveChatPage extends StatefulWidget {
@@ -26,11 +27,6 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
   late final TextEditingController _messageController;
   late final ValueNotifier<bool> _hasInputNotifier;
 
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _messagesSub;
-  List<QueryDocumentSnapshot<Map<String, dynamic>>> _messages = [];
-  bool _primed = false;
-
-  String _threadId = '';
   String _chatTitle = 'Support';
   String? _popRoute;
 
@@ -45,45 +41,18 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    if (_threadId.isNotEmpty) return;
-    final routeArgs = ModalRoute.of(context)?.settings.arguments;
-    var mode = 'support';
-    if (routeArgs is Map) {
-      final routeMode = routeArgs['mode']?.toString().trim();
-      if (routeMode != null && routeMode.isNotEmpty) mode = routeMode;
-      final routeTitle = routeArgs['title']?.toString().trim();
-      if (routeTitle != null && routeTitle.isNotEmpty) _chatTitle = routeTitle;
-      final routePop = routeArgs[AppRouter.fabricatorPopRouteKey]
-          ?.toString()
-          .trim();
-      if (routePop != null && routePop.isNotEmpty) {
-        _popRoute = routePop;
-      }
+    final routeArgs = RouteArgs.fromContext(context);
+    final routeTitle = RouteArgs.string(routeArgs, 'title')?.trim();
+    final routePop = RouteArgs.string(
+      routeArgs,
+      AppRouter.fabricatorPopRouteKey,
+    )?.trim();
+    if (routeTitle != null && routeTitle.isNotEmpty) {
+      _chatTitle = routeTitle;
     }
-    if (mode != 'support') _chatTitle = 'Support';
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (uid == null || uid.isEmpty) return;
-    _threadId = fabricatorSupportThreadDocId(uid);
-    unawaited(fabricatorEnsureSupportThread(uid));
-    _attachMessagesListener();
-  }
-
-  void _attachMessagesListener() {
-    if (_threadId.isEmpty) return;
-    final query = FirebaseFirestore.instance
-        .collection('support_threads')
-        .doc(_threadId)
-        .collection('messages')
-        .orderBy('createdAt', descending: false);
-
-    _messagesSub = query.snapshots().listen((snap) {
-      if (!_primed) {
-        _primed = true;
-        setState(() => _messages = snap.docs);
-        return;
-      }
-      setState(() => _messages = snap.docs);
-    });
+    if (routePop != null && routePop.isNotEmpty) {
+      _popRoute = routePop;
+    }
   }
 
   void _onMessageChanged() {
@@ -95,57 +64,29 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
 
   @override
   void dispose() {
-    _messagesSub?.cancel();
     _messageController.removeListener(_onMessageChanged);
     _messageController.dispose();
     _hasInputNotifier.dispose();
     super.dispose();
   }
 
-  Future<void> _send() async {
+  Future<void> _send(BuildContext context) async {
     final text = _messageController.text.trim();
-    final uid = FirebaseAuth.instance.currentUser?.uid;
-    if (text.isEmpty || uid == null || uid.isEmpty || _threadId.isEmpty) return;
-
+    if (text.isEmpty) {
+      return;
+    }
     _messageController.clear();
     _hasInputNotifier.value = false;
-    setState(() {});
-
-    final threadRef = FirebaseFirestore.instance
-        .collection('support_threads')
-        .doc(_threadId);
-    final msgRef = threadRef.collection('messages').doc();
-    final batch = FirebaseFirestore.instance.batch();
-    batch.set(msgRef, {
-      'senderId': uid,
-      'text': text,
-      'createdAt': FieldValue.serverTimestamp(),
-    });
-    batch.set(threadRef, {
-      'lastMessage': text.length > 200 ? '${text.substring(0, 200)}…' : text,
-      'updatedAt': FieldValue.serverTimestamp(),
-      'requesterRole': 'fabricator',
-    }, SetOptions(merge: true));
-    try {
-      await batch.commit();
-    } catch (error) {
-      if (!mounted) return;
-      await AppMessagePopup.show(
-        context,
-        message: 'Could not send: $error',
-        isError: true,
-      );
-    }
+    await context.read<LiveChatCubit>().send(text);
   }
 
-  String _timeLabel(dynamic createdAt) {
-    if (createdAt is! Timestamp) return '';
-    return DateFormat.jm().format(createdAt.toDate().toLocal());
+  String _timeLabel(DateTime? createdAt) {
+    if (createdAt == null) return '';
+    return DateFormat.jm().format(createdAt.toLocal());
   }
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
     final headerIcon = Icons.support_agent_rounded;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final background = isDark
@@ -155,85 +96,98 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
         ? AppColors.darkMutedText
         : const Color(0xFF797C7B);
 
-    return ResponsivePage(
-      designWidth: _designWidth,
-      designHeight: _designHeight,
-      backgroundColor: background,
-      statusBarForegroundColor: isDark ? Colors.white : Colors.black,
-      builder: (context, data) {
-        if (uid.isEmpty) {
-          return _buildLiveChatAccessGate(
-            context: context,
-            data: data,
-            headerTitle: 'Support',
-            title: 'Sign in to contact support.',
-            messageColor: mutedText,
-            headerIcon: Icons.support_agent_rounded,
-            popRoute: _popRoute,
-          );
-        }
+    return BlocProvider(
+      create: (_) => getIt<LiveChatCubit>()..start(),
+      child: BlocListener<LiveChatCubit, LiveChatState>(
+        listener: (context, state) async {
+          final error = state.error;
+          if (error != null && error.isNotEmpty) {
+            await AppMessagePopup.show(
+              context,
+              message: error,
+              isError: true,
+            );
+          }
+        },
+        child: ResponsivePage(
+          designWidth: _designWidth,
+          designHeight: _designHeight,
+          backgroundColor: background,
+          statusBarForegroundColor: isDark ? Colors.white : Colors.black,
+          builder: (context, data) {
+            return BlocBuilder<LiveChatCubit, LiveChatState>(
+              builder: (context, state) {
+                final snapshot = state.snapshot;
+                if (state.loading && snapshot.messages.isEmpty) {
+                  return const Center(child: CircularProgressIndicator());
+                }
+                if (snapshot.availability ==
+                    MessagingAvailability.requiresSignIn) {
+                  return _buildLiveChatAccessGate(
+                    context: context,
+                    data: data,
+                    headerTitle: _chatTitle,
+                    title: 'Sign in to contact support.',
+                    messageColor: mutedText,
+                    headerIcon: headerIcon,
+                    popRoute: _popRoute,
+                  );
+                }
+                if (snapshot.availability == MessagingAvailability.forbidden) {
+                  return _buildLiveChatAccessGate(
+                    context: context,
+                    data: data,
+                    headerTitle: _chatTitle,
+                    title:
+                        'This support chat is available for Fabricator accounts only.',
+                    messageColor: mutedText,
+                    headerIcon: headerIcon,
+                    popRoute: _popRoute,
+                  );
+                }
 
-        return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          stream: FirebaseFirestore.instance
-              .collection('users')
-              .doc(uid)
-              .snapshots(),
-          builder: (context, userSnap) {
-            if (userSnap.hasData &&
-                !isAllowedFabricatorUser(userSnap.data?.data())) {
-              return _buildLiveChatAccessGate(
-                context: context,
-                data: data,
-                headerTitle: 'Support',
-                title:
-                    'This support chat is available for Fabricator accounts only.',
-                messageColor: mutedText,
-                headerIcon: Icons.support_agent_rounded,
-                popRoute: _popRoute,
-              );
-            }
-
-            return Column(
-              children: [
-                _buildHeader(context, data, _chatTitle, headerIcon),
-                Expanded(
-                  child: ListView.builder(
-                    padding: EdgeInsets.fromLTRB(
-                      data.sx(20),
-                      data.sy(16),
-                      data.sx(20),
-                      data.sy(12),
+                return Column(
+                  children: [
+                    _buildHeader(context, data, _chatTitle, headerIcon),
+                    Expanded(
+                      child: ListView.builder(
+                        padding: EdgeInsets.fromLTRB(
+                          data.sx(20),
+                          data.sy(16),
+                          data.sx(20),
+                          data.sy(12),
+                        ),
+                        itemCount: snapshot.messages.length,
+                        itemBuilder: (context, index) {
+                          final message = snapshot.messages[index];
+                          final isMe =
+                              message.senderId == snapshot.currentUserId;
+                          return Padding(
+                            padding: EdgeInsets.only(bottom: data.sy(16)),
+                            child: isMe
+                                ? _rightBubble(
+                                    data,
+                                    message.text,
+                                    _timeLabel(message.createdAt),
+                                  )
+                                : _leftSupportBubble(
+                                    context,
+                                    data,
+                                    message: message.text,
+                                    time: _timeLabel(message.createdAt),
+                                  ),
+                          );
+                        },
+                      ),
                     ),
-                    itemCount: _messages.length,
-                    itemBuilder: (context, index) {
-                      final doc = _messages[index];
-                      final message = doc.data();
-                      final senderId = (message['senderId'] ?? '').toString();
-                      final text = (message['text'] ?? '').toString();
-                      final isMe = senderId == uid;
-                      return Padding(
-                        padding: EdgeInsets.only(bottom: data.sy(16)),
-                        child: isMe
-                            ? _rightBubble(
-                                data,
-                                text,
-                                _timeLabel(message['createdAt']),
-                              )
-                            : _leftSupportBubble(
-                                data,
-                                message: text,
-                                time: _timeLabel(message['createdAt']),
-                              ),
-                      );
-                    },
-                  ),
-                ),
-                _buildComposer(data),
-              ],
+                    _buildComposer(context, data, state.sending),
+                  ],
+                );
+              },
             );
           },
-        );
-      },
+        ),
+      ),
     );
   }
 
@@ -252,7 +206,11 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
     );
   }
 
-  Widget _buildComposer(ResponsivePageData data) {
+  Widget _buildComposer(
+    BuildContext context,
+    ResponsivePageData data,
+    bool sending,
+  ) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Container(
       width: double.infinity,
@@ -289,6 +247,7 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
             Expanded(
               child: TextField(
                 controller: _messageController,
+                onSubmitted: (_) => _send(context),
                 style: TextStyle(
                   color: isDark ? AppColors.darkText : const Color(0xFF646464),
                   fontSize: data.sp(11).clamp(10.0, 12.0),
@@ -312,14 +271,20 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
               valueListenable: _hasInputNotifier,
               builder: (context, hasInput, _) {
                 return IconButton(
-                  onPressed: hasInput ? _send : null,
-                  icon: Icon(
-                    Icons.send_outlined,
-                    color: hasInput
-                        ? AppColors.primaryGrStart
-                        : const Color(0xFF797C7B),
-                    size: data.sr(20),
-                  ),
+                  onPressed: hasInput && !sending ? () => _send(context) : null,
+                  icon: sending
+                      ? SizedBox(
+                          width: data.sr(18),
+                          height: data.sr(18),
+                          child: const CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : Icon(
+                          Icons.send_outlined,
+                          color: hasInput
+                              ? AppColors.primaryGrStart
+                              : const Color(0xFF797C7B),
+                          size: data.sr(20),
+                        ),
                 );
               },
             ),
@@ -330,6 +295,7 @@ class _FabricatorLiveChatPageState extends State<FabricatorLiveChatPage> {
   }
 
   Widget _leftSupportBubble(
+    BuildContext context,
     ResponsivePageData data, {
     required String message,
     required String time,
@@ -530,9 +496,8 @@ Widget _buildLiveChatHeader({
       children: [
         InkWell(
           onTap: () {
-            final nav = Navigator.of(context);
-            if (nav.canPop()) {
-              nav.pop();
+            if (context.canPop()) {
+              context.pop();
               return;
             }
             context.goNamed(popRoute ?? AppRouter.fabricatorProfile);
@@ -577,6 +542,3 @@ Widget _buildLiveChatHeader({
     ),
   );
 }
-
-
-
