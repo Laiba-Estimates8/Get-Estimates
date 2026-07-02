@@ -6,6 +6,7 @@ import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/saved_estimate_navigation.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_saved_preview_grid.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
@@ -512,8 +513,12 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                                 ),
                               ),
                       _EstimatesPrimaryTab.estimates => StreamBuilder<User?>(
-                        stream: FirebaseAuth.instance.authStateChanges(),
-                        initialData: FirebaseAuth.instance.currentUser,
+                        stream: HomeownerAuthSessionUseCase
+                            .instance
+                            .authenticatedUserChanges,
+                        initialData: HomeownerAuthSessionUseCase
+                            .instance
+                            .authenticatedUser,
                         builder: (context, authSnap) {
                           if (authSnap.hasError) {
                             return Center(
@@ -537,7 +542,10 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                           if (authSnap.connectionState ==
                                   ConnectionState.waiting &&
                               authSnap.data == null &&
-                              FirebaseAuth.instance.currentUser == null) {
+                              HomeownerAuthSessionUseCase
+                                      .instance
+                                      .authenticatedUser ==
+                                  null) {
                             return const Center(
                               child: CircularProgressIndicator(
                                 color: Color(0xFF4C8F70),
@@ -546,7 +554,10 @@ class _HomeOwnerEstimatesPageState extends State<HomeOwnerEstimatesPage> {
                           }
                           final uid =
                               authSnap.data?.uid ??
-                              FirebaseAuth.instance.currentUser?.uid;
+                              HomeownerAuthSessionUseCase
+                                  .instance
+                                  .authenticatedUser
+                                  ?.uid;
                           if (uid == null) {
                             if (_savedEstOneShotUid != null) {
                               _savedEstOneShotUid = null;

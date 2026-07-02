@@ -7,6 +7,7 @@ import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/services/firebase_initializer.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -114,13 +115,16 @@ class _SplashPageState extends State<SplashPage>
       if (!mounted) return target;
 
       final firebaseUser = FirebaseAuth.instance.currentUser;
+      await HomeownerAuthSessionUseCase.instance.synchronizeWithCurrentUser();
       final accessState = HomeownerAuthGate.currentAccessState(
         pendingPhoneAuth: storage.getPendingPhoneAuth(),
         currentUser: firebaseUser,
       );
 
       if (!seenOnboarding) {
-        await storage.setIsLoggedIn(firebaseUser != null);
+        await storage.setIsLoggedIn(
+          HomeownerAuthSessionUseCase.instance.isAuthenticated,
+        );
         target = const _StartupTarget(route: AppRouter.onboardingTwo);
       } else {
         switch (accessState) {
@@ -132,7 +136,7 @@ class _SplashPageState extends State<SplashPage>
             break;
           case HomeownerAuthAccessState.authenticated:
             await storage.clearPendingPhoneAuth();
-            await storage.setIsLoggedIn(true);
+            await HomeownerAuthSessionUseCase.instance.markResolverAuthenticated();
             target = const _StartupTarget(route: AppRouter.homeOwnerInterface);
             break;
         }

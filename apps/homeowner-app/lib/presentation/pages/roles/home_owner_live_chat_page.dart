@@ -5,12 +5,12 @@ import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/services/app_error_monitoring.dart';
 import 'package:app/core/services/home_owner_ai_chat_client.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/firestore_image.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:error_monitoring_sdk/error_monitoring_sdk.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
@@ -67,7 +67,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
     if (mode != 'support') {
       _chatTitle = 'Support';
     }
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
     if (uid == null || uid.isEmpty) return;
     _threadId = homeownerSupportThreadDocId(uid);
     unawaited(homeownerEnsureSupportThread(uid));
@@ -83,7 +83,8 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
         .orderBy('createdAt', descending: false);
 
     _messagesSub = q.snapshots().listen((snap) {
-      final currentUid = FirebaseAuth.instance.currentUser?.uid ?? '';
+      final currentUid =
+          HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
       final hasFreshAssistantReply =
           snap.docs.isNotEmpty &&
           (snap.docs.last.data()['senderId'] ?? '').toString() != currentUid;
@@ -202,7 +203,7 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
 
   Future<void> _sendText(String rawText) async {
     final text = rawText.trim();
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
     if (text.isEmpty || uid == null || uid.isEmpty || _threadId.isEmpty) {
       return;
     }
@@ -276,7 +277,8 @@ class _HomeOwnerLiveChatPageState extends State<HomeOwnerLiveChatPage> {
 
   @override
   Widget build(BuildContext context) {
-    final uid = FirebaseAuth.instance.currentUser?.uid ?? '';
+    final uid =
+        HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid ?? '';
     final headerIcon = Icons.support_agent_rounded;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final background = isDark

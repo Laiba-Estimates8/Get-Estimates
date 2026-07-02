@@ -1,4 +1,5 @@
 import 'package:app/core/auth/otp_auth_resolution.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 
@@ -94,6 +95,10 @@ class AuthenticationRepository {
   }
 
   Future<void> _cleanupOtpOnlySessionIfNeeded() async {
+    await LocalStorageService.instance.setHasCompletedHomeownerAuthSession(
+      false,
+    );
+    await LocalStorageService.instance.setIsLoggedIn(false);
     final user = currentUser;
     if (user == null) return;
     try {
@@ -112,6 +117,14 @@ class AuthenticationRepository {
   }
 
   Future<void> signOut() {
-    return _auth.signOut();
+    return _signOutAndClearSession();
+  }
+
+  Future<void> _signOutAndClearSession() async {
+    await LocalStorageService.instance.setHasCompletedHomeownerAuthSession(
+      false,
+    );
+    await LocalStorageService.instance.setIsLoggedIn(false);
+    await _auth.signOut();
   }
 }

@@ -68,6 +68,8 @@ class LocalStorageService {
       'pendingPhoneAuth.allowProfileCompletion';
   static const String _kPendingHomeownerAuthIntent =
       'pendingHomeownerAuthIntent';
+  static const String _kHasCompletedHomeownerAuthSession =
+      'hasCompletedHomeownerAuthSession';
 
   static const Duration pendingPhoneAuthTtl = Duration(minutes: 10);
 
@@ -101,6 +103,14 @@ class LocalStorageService {
   Future<void> setIsLoggedIn(bool value) async {
     await ensureInitialized();
     await _prefs!.setBool(_kIsLoggedIn, value);
+  }
+
+  bool get hasCompletedHomeownerAuthSession =>
+      _prefs?.getBool(_kHasCompletedHomeownerAuthSession) ?? false;
+
+  Future<void> setHasCompletedHomeownerAuthSession(bool value) async {
+    await ensureInitialized();
+    await _prefs!.setBool(_kHasCompletedHomeownerAuthSession, value);
   }
 
   Future<void> savePendingPhoneAuth({

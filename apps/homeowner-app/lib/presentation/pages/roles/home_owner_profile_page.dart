@@ -6,6 +6,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
@@ -242,10 +243,10 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
         : const Color.fromRGBO(255, 255, 255, 0.85);
     final textColor = isDark ? AppColors.darkText : Colors.black;
     return StreamBuilder<DocumentSnapshot>(
-      stream: FirebaseAuth.instance.currentUser != null
+      stream: HomeownerAuthSessionUseCase.instance.authenticatedUser != null
           ? FirebaseFirestore.instance
                 .collection('users')
-                .doc(FirebaseAuth.instance.currentUser!.uid)
+                .doc(HomeownerAuthSessionUseCase.instance.authenticatedUser!.uid)
                 .snapshots()
           : null,
       builder: (context, snapshot) {
@@ -263,19 +264,25 @@ class _HomeOwnerProfilePageState extends State<HomeOwnerProfilePage> {
             phoneNumber =
                 userData['phoneNumber'] ??
                 userData['phone'] ??
-                FirebaseAuth.instance.currentUser?.phoneNumber ??
+                HomeownerAuthSessionUseCase.instance.authenticatedUser?.phoneNumber ??
                 '+00 000 0000000';
           }
         }
         if (name.isEmpty) {
-          final dn = FirebaseAuth.instance.currentUser?.displayName?.trim();
+          final dn = HomeownerAuthSessionUseCase
+              .instance
+              .authenticatedUser
+              ?.displayName
+              ?.trim();
           if (dn != null && dn.isNotEmpty) name = dn;
         }
         if (name.isEmpty) name = 'User';
 
         if (phoneNumber == '+00 000 0000000' &&
-            FirebaseAuth.instance.currentUser?.phoneNumber != null) {
-          phoneNumber = FirebaseAuth.instance.currentUser!.phoneNumber!;
+            HomeownerAuthSessionUseCase.instance.authenticatedUser?.phoneNumber !=
+                null) {
+          phoneNumber =
+              HomeownerAuthSessionUseCase.instance.authenticatedUser!.phoneNumber!;
         }
 
         String initials = '';

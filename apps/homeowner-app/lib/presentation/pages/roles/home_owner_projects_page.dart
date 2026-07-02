@@ -1,5 +1,6 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bid_project_summary_card.dart';
 import 'package:app/presentation/widgets/home_owner_dashboard_shell_host.dart';
@@ -181,8 +182,12 @@ class _HomeOwnerProjectsPageState extends State<HomeOwnerProjectsPage> {
                   SizedBox(height: data.sy(16)),
                   Expanded(
                         child: StreamBuilder<User?>(
-                          stream: FirebaseAuth.instance.authStateChanges(),
-                          initialData: FirebaseAuth.instance.currentUser,
+                          stream: HomeownerAuthSessionUseCase
+                              .instance
+                              .authenticatedUserChanges,
+                          initialData: HomeownerAuthSessionUseCase
+                              .instance
+                              .authenticatedUser,
                           builder: (context, authSnap) {
                             if (authSnap.hasError) {
                               return Padding(
