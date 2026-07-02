@@ -877,6 +877,7 @@ class _HomeownerGuestPhoneAuthSheetState
   Widget _buildHeader(BuildContext context) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
+    final isPhoneStep = _step == HomeownerGuestAuthSheetStep.phone;
     final title = switch (_step) {
       HomeownerGuestAuthSheetStep.phone => widget.title,
       HomeownerGuestAuthSheetStep.otp => 'Verify your OTP',
@@ -929,41 +930,46 @@ class _HomeownerGuestPhoneAuthSheetState
             const SizedBox(width: 36),
           ],
         ),
-        const SizedBox(height: 18),
-       Row(
-         children: [
-           Container(
-          width: 54,
-          height: 54,
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.centerLeft,
-              end: Alignment.centerRight,
-              colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+        SizedBox(height: isPhoneStep ? 14 : 18),
+        Row(
+          children: [
+            Container(
+              width: isPhoneStep ? 48 : 54,
+              height: isPhoneStep ? 48 : 54,
+              decoration: BoxDecoration(
+                gradient: const LinearGradient(
+                  begin: Alignment.centerLeft,
+                  end: Alignment.centerRight,
+                  colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
+                ),
+                borderRadius: BorderRadius.circular(isPhoneStep ? 16 : 18),
+              ),
+              child: Icon(
+                Icons.verified_user_rounded,
+                color: Colors.white,
+                size: isPhoneStep ? 22 : 24,
+              ),
             ),
-            borderRadius: BorderRadius.circular(18),
-          ),
-          child: const Icon(Icons.verified_user_rounded, color: Colors.white),
-        ),
-        const SizedBox(width: 18),
-        
-           Text(
+            SizedBox(width: isPhoneStep ? 14 : 18),
+            Text(
               title,
               style: theme.textTheme.headlineSmall?.copyWith(
                 fontWeight: FontWeight.w700,
                 color: isDark ? AppColors.darkText : const Color(0xFF252233),
               ),
             ),
-         ],
-       ),
-        const SizedBox(height: 8),
-        Text(
-          subtitle,
-          style: theme.textTheme.bodyMedium?.copyWith(
-            color: isDark ? AppColors.darkMutedText : const Color(0xFF5B6472),
-            height: 1.35,
-          ),
+          ],
         ),
+        if (!isPhoneStep) ...[
+          const SizedBox(height: 8),
+          Text(
+            subtitle,
+            style: theme.textTheme.bodyMedium?.copyWith(
+              color: isDark ? AppColors.darkMutedText : const Color(0xFF5B6472),
+              height: 1.35,
+            ),
+          ),
+        ],
       ],
     );
   }
@@ -1027,10 +1033,9 @@ class _HomeownerGuestPhoneAuthSheetState
         //     ),
         //   ),
         // ),
-        
-        const SizedBox(height: 16),
-        _buildTermsRow(context),
-        const SizedBox(height: 20),
+        const SizedBox(height: 12),
+        _buildTermsRow(context, compact: true),
+        const SizedBox(height: 14),
         _buildPrimaryButton(
           label: 'Send OTP',
           isEnabled: _canSendPhone,
@@ -1229,7 +1234,7 @@ class _HomeownerGuestPhoneAuthSheetState
     );
   }
 
-  Widget _buildTermsRow(BuildContext context) {
+  Widget _buildTermsRow(BuildContext context, {bool compact = false}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -1237,18 +1242,23 @@ class _HomeownerGuestPhoneAuthSheetState
         Checkbox(
           value: _hasAcceptedTerms,
           activeColor: const Color(0xFF4C8F70),
+          materialTapTargetSize: compact
+              ? MaterialTapTargetSize.shrinkWrap
+              : MaterialTapTargetSize.padded,
+          visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
           onChanged: (value) {
             setState(() => _hasAcceptedTerms = value ?? false);
           },
         ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.only(top: 10),
+            padding: EdgeInsets.only(top: compact ? 7 : 10),
             child: Text.rich(
               TextSpan(
                 style: TextStyle(
                   color: isDark ? AppColors.darkMutedText : const Color(0xFF5B6472),
-                  height: 1.35,
+                  height: compact ? 1.25 : 1.35,
+                  fontSize: compact ? 12.5 : null,
                 ),
                 children: [
                   const TextSpan(text: 'By continuing, you agree to our '),
@@ -1337,16 +1347,28 @@ class _HomeownerGuestPhoneAuthSheetState
         child: SafeArea(
           top: false,
           child: SingleChildScrollView(
-            padding: const EdgeInsets.fromLTRB(20, 14, 20, 20),
+            padding: EdgeInsets.fromLTRB(
+              20,
+              _step == HomeownerGuestAuthSheetStep.phone ? 12 : 14,
+              20,
+              20,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 _buildHeader(context),
-                const SizedBox(height: 20),
+                SizedBox(
+                  height: _step == HomeownerGuestAuthSheetStep.phone ? 16 : 20,
+                ),
                 Container(
                   width: double.infinity,
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 18),
+                  padding: EdgeInsets.fromLTRB(
+                    16,
+                    _step == HomeownerGuestAuthSheetStep.phone ? 14 : 16,
+                    16,
+                    _step == HomeownerGuestAuthSheetStep.phone ? 16 : 18,
+                  ),
                   decoration: BoxDecoration(
                     color: isDark ? AppColors.darkSurface : Colors.white,
                     borderRadius: BorderRadius.circular(24),
