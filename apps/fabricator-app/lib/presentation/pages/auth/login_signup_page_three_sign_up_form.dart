@@ -6,6 +6,7 @@ import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:go_router/go_router.dart';
 
 class LoginSignupPageThreeSignUpForm extends StatefulWidget {
   const LoginSignupPageThreeSignUpForm({super.key});
@@ -66,7 +67,7 @@ class _LoginSignupPageThreeSignUpFormState
       _passwordController.text == _confirmPasswordController.text;
 
   void _onSignInTap() {
-    Navigator.of(context).pushReplacementNamed(AppRouter.loginSignupSixSignIn);
+    context.goNamed(AppRouter.loginSignupSixSignIn);
   }
 
   @override
@@ -417,11 +418,9 @@ class _LoginSignupPageThreeSignUpFormState
                                         SignUpFlow.instance.setPassword(
                                           _passwordController.text,
                                         );
-                                        Navigator.of(
-                                          context,
-                                        ).pushReplacementNamed(
+                                        context.goNamed(
                                           AppRouter.loginSignupFourPhoneNumber,
-                                          arguments: const {
+                                          extra: const {
                                             'flow': 'phone-signup',
                                           },
                                         );
@@ -816,3 +815,6 @@ class _CityDropdownField extends StatelessWidget {
     );
   }
 }
+
+
+

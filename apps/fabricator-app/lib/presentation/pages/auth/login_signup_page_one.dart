@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
@@ -166,9 +167,7 @@ class LoginSignupPageOne extends StatelessWidget {
                                       SignUpFlow.instance.setRole(
                                         UserRole.fabricator,
                                       );
-                                      Navigator.of(
-                                        context,
-                                      ).pushReplacementNamed(
+                                      context.goNamed(
                                         AppRouter
                                             .loginSignupThreeSignUpForm,
                                       );
@@ -197,7 +196,7 @@ class LoginSignupPageOne extends StatelessWidget {
                               height: data.sy(50).clamp(44.0, 50.0),
                               child: OutlinedButton(
                                 onPressed: () {
-                                  Navigator.of(context).pushReplacementNamed(
+                                  context.goNamed(
                                     AppRouter.loginSignupSixSignIn,
                                   );
                                 },
@@ -349,3 +348,6 @@ class _SocialButton extends StatelessWidget {
     );
   }
 }
+
+
+

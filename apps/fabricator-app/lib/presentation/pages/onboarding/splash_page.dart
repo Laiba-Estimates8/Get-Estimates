@@ -1,15 +1,15 @@
 import 'dart:async' show unawaited;
 
+import 'package:app/app/di/injection.dart';
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/fabricator/fabricator_user_state_repository.dart';
-import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
-import 'package:app/data/services/firebase_initializer.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:app/features/authentication/domain/entities/startup_target.dart';
+import 'package:app/features/authentication/domain/usecases/resolve_startup_target_usecase.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_native_splash/flutter_native_splash.dart';
+import 'package:go_router/go_router.dart';
 
 class SplashPage extends StatefulWidget {
   const SplashPage({super.key});
@@ -28,7 +28,7 @@ class _SplashPageState extends State<SplashPage>
   static const _typingFraction = 1000.0 / 1600.0;
   static const _holdFraction = 1400.0 / 1600.0;
 
-  late final Future<_StartupTarget> _targetRoute;
+  late final Future<StartupTarget> _targetRoute;
   late final AnimationController _textController;
   late final Animation<double> _typingAnim;
   late final Animation<double> _textFadeAnim;
@@ -73,71 +73,23 @@ class _SplashPageState extends State<SplashPage>
     super.dispose();
   }
 
-  Future<_StartupTarget> _resolveTargetRoute() async {
-    var target = const _StartupTarget(route: AppRouter.onboardingTwo);
+  Future<StartupTarget> _resolveTargetRoute() async {
     try {
-      await LocalStorageService.instance.ensureInitialized();
-      final storage = LocalStorageService.instance;
-      final seenOnboarding = storage.hasSeenOnboarding;
-
-      if (seenOnboarding) {
-        await storage.clearExpiredPendingPhoneAuth();
-        final pendingPhoneAuth = storage.getPendingPhoneAuth();
-        if (pendingPhoneAuth != null) {
-          await storage.setIsLoggedIn(false);
-          return pendingPhoneAuth.hasVerificationId
-              ? _StartupTarget(
-                  route: AppRouter.loginSignupFiveOtpVerification,
-                  arguments: pendingPhoneAuth.toRouteArguments(),
-                )
-              : _StartupTarget(
-                  route: AppRouter.loginSignupFourPhoneNumber,
-                  arguments: pendingPhoneAuth.toRouteArguments(),
-                );
-        }
-      }
-
-      await FirebaseInitializer.firebaseReady.timeout(
-        const Duration(seconds: 5),
-        onTimeout: () {},
-      );
-      if (!mounted) return target;
-
-      final firebaseUser = FirebaseAuth.instance.currentUser;
-
-      if (!seenOnboarding) {
-        await storage.setIsLoggedIn(firebaseUser != null);
-        target = const _StartupTarget(route: AppRouter.onboardingTwo);
-      } else if (firebaseUser == null) {
-        await storage.setIsLoggedIn(false);
-        target = const _StartupTarget(route: AppRouter.loginSignupOne);
-      } else {
-        await storage.clearPendingPhoneAuth();
-        await storage.setIsLoggedIn(true);
-        target = _StartupTarget(
-          route: await FabricatorUserStateRepository.instance
-              .routeForCurrentUser(uid: firebaseUser.uid),
-        );
-      }
-
-      appDebugLog(
-        '[STARTUP_FLOW] Fabricator Splash: hasSeenOnboarding=$seenOnboarding '
-        'firebaseUser=${firebaseUser != null} route=${target.route}',
-      );
+      final target = await getIt<ResolveStartupTargetUseCase>().call();
+      appDebugLog('[STARTUP_FLOW] Fabricator Splash route=${target.route}');
+      return target;
     } catch (e, st) {
       appDebugLog('[STARTUP_FLOW] Fabricator Splash failed: $e');
       appDebugStack(stackTrace: st);
+      return const StartupTarget(route: AppRouter.onboardingTwo);
     }
-    return target;
   }
 
   Future<void> _startRouting() async {
     final target = await _targetRoute;
     if (!mounted) return;
     if (target.isPhoneAuthRestore) {
-      Navigator.of(
-        context,
-      ).pushReplacementNamed(target.route, arguments: target.arguments);
+      context.goNamed(target.route, extra: target.arguments);
       return;
     }
 
@@ -148,9 +100,7 @@ class _SplashPageState extends State<SplashPage>
   Future<void> _onIntroEnd() async {
     final target = await _targetRoute;
     if (!mounted) return;
-    Navigator.of(
-      context,
-    ).pushReplacementNamed(target.route, arguments: target.arguments);
+    context.goNamed(target.route, extra: target.arguments);
   }
 
   @override
@@ -239,15 +189,4 @@ class _SplashPageState extends State<SplashPage>
       ),
     );
   }
-}
-
-class _StartupTarget {
-  const _StartupTarget({required this.route, this.arguments});
-
-  final String route;
-  final Object? arguments;
-
-  bool get isPhoneAuthRestore =>
-      route == AppRouter.loginSignupFiveOtpVerification ||
-      route == AppRouter.loginSignupFourPhoneNumber;
 }

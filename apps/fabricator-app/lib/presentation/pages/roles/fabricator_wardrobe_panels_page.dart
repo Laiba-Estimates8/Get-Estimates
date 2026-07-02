@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -27,25 +28,25 @@ class _FabricatorWardrobePanelsPageState
     if (!mounted) return;
 
     if (i == 0) {
-      await Navigator.of(context).pushNamed(
+      await context.pushNamed(
         AppRouter.fabricatorSafetyGrillsStyle,
-        arguments: const {
+        extra: const {
           'flowKind': 'kitchenWardrobe',
           'flowLabel': 'Kitchen Wardrobe',
         },
       );
     } else if (i == 1) {
-      await Navigator.of(context).pushNamed(
+      await context.pushNamed(
         AppRouter.fabricatorSafetyGrillsStyle,
-        arguments: const {
+        extra: const {
           'flowKind': 'clothingWardrobe',
           'flowLabel': 'Clothing Wardrobe',
         },
       );
     } else if (i == 2) {
-      await Navigator.of(context).pushNamed(
+      await context.pushNamed(
         AppRouter.fabricatorAluminumPanels,
-        arguments: const {
+        extra: const {
           'flowKind': 'aluminumPanel',
           'flowLabel': 'Aluminum Panel',
         },
@@ -240,3 +241,5 @@ class _PanelTypeItem {
   final String svgAsset;
   final IconData fallbackIcon;
 }
+
+

@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -104,9 +105,9 @@ class _FabricatorLetsCalculateDoorsGatePageState
                         selected: i == _selectedIndex,
                         onTap: () {
                           if (i == 0) {
-                            Navigator.of(context).pushNamed(
+                            context.pushNamed(
                               AppRouter.fabricatorSafetyGrills,
-                              arguments: const {
+                              extra: const {
                                 'flowKind': 'mainGate',
                                 'flowLabel': 'Main Gate',
                               },
@@ -114,9 +115,9 @@ class _FabricatorLetsCalculateDoorsGatePageState
                             return;
                           }
                           if (i == 1) {
-                            Navigator.of(context).pushNamed(
+                            context.pushNamed(
                               AppRouter.fabricatorSafetyGrills,
-                              arguments: const {
+                              extra: const {
                                 'flowKind': 'entranceDoor',
                                 'flowLabel': 'Entrance Door',
                               },
@@ -124,9 +125,9 @@ class _FabricatorLetsCalculateDoorsGatePageState
                             return;
                           }
                           if (i == 2) {
-                            Navigator.of(context).pushNamed(
+                            context.pushNamed(
                               AppRouter.fabricatorSafetyGrillsStyle,
-                              arguments: const {
+                              extra: const {
                                 'flowKind': 'roomDoor',
                                 'flowLabel': 'Room Door',
                               },
@@ -279,3 +280,5 @@ class _NeedEstimateItem {
   final bool useFallbackOnly;
   final bool disableSvgFallback;
 }
+
+

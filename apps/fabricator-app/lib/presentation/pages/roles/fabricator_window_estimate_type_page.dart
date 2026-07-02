@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_category_map.dart';
 import 'package:app/core/navigation/route_args.dart';
@@ -593,9 +594,9 @@ class _FabricatorWindowEstimateTypePageState
               child: InkWell(
                 borderRadius: BorderRadius.circular(data.sr(12)),
                 onTap: _isDesignButtonSelected
-                    ? () => Navigator.of(context).pushNamed(
+                    ? () => context.pushNamed(
                         AppRouter.fabricatorInspirationGallery,
-                        arguments: {
+                        extra: {
                           'windowEstimates': _windowEstimatesForFlow,
                           'materialType': _materialType,
                         },
@@ -983,3 +984,5 @@ class _AutoSlidingImageRowState extends State<_AutoSlidingImageRow>
     );
   }
 }
+
+

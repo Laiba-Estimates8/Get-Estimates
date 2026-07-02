@@ -1,7 +1,7 @@
+import 'package:go_router/go_router.dart';
+import 'package:app/app/di/injection.dart';
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
-import 'package:app/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
-import 'package:app/features/bid_projects/domain/usecases/watch_open_bid_listings_usecase.dart';
 import 'package:app/features/bid_projects/presentation/cubit/fabricator_bid_feed_cubit.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/app/router/app_router.dart';
@@ -16,9 +16,9 @@ void _openSubmitBidFromListing(
   BuildContext context,
   FabricatorBidProjectListing l,
 ) {
-  Navigator.of(context).pushNamed(
+  context.pushNamed(
     AppRouter.fabricatorSubmitBid,
-    arguments: {
+    extra: {
       'projectId': l.bidProjectId,
       'customerBudget': l.customerBudgetPkr,
       'projectTitle': l.title.replaceAll('\n', ' ').trim(),
@@ -36,11 +36,7 @@ class FabricatorProjectBidsPage extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = AppColors.isDark(context);
     return BlocProvider(
-      create: (_) => FabricatorBidFeedCubit(
-        WatchOpenBidListingsUseCase(
-          FirestoreFabricatorBidProjectsRepository.instance,
-        ),
-      )..start(),
+      create: (_) => getIt<FabricatorBidFeedCubit>()..start(),
       child: ResponsivePage(
         designWidth: _designWidth,
         designHeight: _designHeight,
@@ -148,9 +144,7 @@ class FabricatorProjectBidsPage extends StatelessWidget {
       data: data,
       title: 'Bid on Estimates',
       onBack: () {
-        Navigator.of(
-          context,
-        ).pushReplacementNamed(AppRouter.fabricatorInterface);
+        context.goNamed(AppRouter.fabricatorInterface);
       },
     );
   }
@@ -566,3 +560,6 @@ class _TagChip extends StatelessWidget {
     );
   }
 }
+
+
+

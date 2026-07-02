@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -621,9 +622,9 @@ class _FabricatorAluminumPanelsPageState
                 ),
                 child: InkWell(
                   borderRadius: BorderRadius.circular(data.sr(12)),
-                  onTap: () => Navigator.of(context).pushNamed(
+                  onTap: () => context.pushNamed(
                     AppRouter.fabricatorAluminumPanelsDetails,
-                    arguments: {
+                    extra: {
                       'panelCount': _panelCount,
                       'selectedPanelIndex': _selectedPanelIndex,
                       'length': _lengthController.text.trim(),
@@ -705,3 +706,5 @@ class _ProgressStepper extends StatelessWidget {
     );
   }
 }
+
+

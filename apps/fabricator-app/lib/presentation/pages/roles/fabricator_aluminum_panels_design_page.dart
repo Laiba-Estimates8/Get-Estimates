@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
@@ -343,9 +344,9 @@ class _FabricatorAluminumPanelsDesignPageState
                 child: InkWell(
                   borderRadius: BorderRadius.circular(data.sr(12)),
                   onTap: _isDesignButtonSelected
-                      ? () => Navigator.of(context).pushNamed(
+                      ? () => context.pushNamed(
                           AppRouter.fabricatorInspirationGallery,
-                          arguments: <String, dynamic>{
+                          extra: <String, dynamic>{
                             'flowKind': 'aluminumPanel',
                             'flowLabel': 'Aluminum Panel',
                             'materialType': 'Aluminum',
@@ -540,3 +541,5 @@ class _AutoSlidingImageRowState extends State<_AutoSlidingImageRow>
     );
   }
 }
+
+

@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'dart:async' show unawaited;
 
 import 'package:app/app/router/app_router.dart';
@@ -1168,9 +1169,9 @@ class _FabricatorInspirationGalleryPageState
         flowKind == 'clothingWardrobe' ||
         flowKind == 'spaceDesigner';
 
-    Navigator.of(context).pushNamed(
+    context.pushNamed(
       AppRouter.fabricatorInspirationProductDetails,
-      arguments: {
+      extra: {
         'designId': item.id,
         'productId': item.productId,
         'title': item.title,
@@ -1612,7 +1613,7 @@ class _FabricatorInspirationGalleryPageState
           Navigator.of(context).pop();
           return;
         }
-        Navigator.of(context).pushReplacementNamed(
+        context.goNamed(
           AppRouter.fabricatorInterface,
         );
       },
@@ -1872,3 +1873,5 @@ class _GalleryItemData {
   final String productId;
   final double initialAspectRatio;
 }
+
+

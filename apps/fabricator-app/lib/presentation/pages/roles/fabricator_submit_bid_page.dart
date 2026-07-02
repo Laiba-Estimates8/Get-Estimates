@@ -1,8 +1,6 @@
+import 'package:app/app/di/injection.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/features/bid_projects/data/repositories/firestore_bid_projects_repository.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
-import 'package:app/features/bid_projects/domain/usecases/load_bid_project_context_usecase.dart';
-import 'package:app/features/bid_projects/domain/usecases/submit_bid_usecase.dart';
 import 'package:app/features/bid_projects/presentation/cubit/fabricator_submit_bid_cubit.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -121,12 +119,9 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
   @override
   Widget build(BuildContext context) {
     return BlocProvider(
-      create: (_) => FabricatorSubmitBidCubit(
-        LoadBidProjectContextUseCase(
-          FirestoreFabricatorBidProjectsRepository.instance,
-        ),
-        SubmitBidUseCase(FirestoreFabricatorBidProjectsRepository.instance),
-      )..load(projectId: widget.projectId, readOnly: widget.readOnly),
+      create: (_) =>
+          getIt<FabricatorSubmitBidCubit>()
+            ..load(projectId: widget.projectId, readOnly: widget.readOnly),
       child: ResponsivePage(
         designWidth: _designWidth,
         designHeight: _designHeight,

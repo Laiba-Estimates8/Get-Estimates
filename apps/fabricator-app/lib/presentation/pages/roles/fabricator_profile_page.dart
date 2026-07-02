@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/app_footer_version_label.dart';
 import 'package:app/core/storage/local_storage_service.dart';
@@ -57,9 +58,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     await FirebaseAuth.instance.signOut();
     await LocalStorageService.instance.setIsLoggedIn(false);
     if (!mounted) return;
-    Navigator.of(
-      context,
-    ).pushNamedAndRemoveUntil(AppRouter.loginSignupOne, (route) => false);
+    context.goNamed(AppRouter.loginSignupOne);
   }
 
   Future<void> _scheduleAccountDeletionAndSignOut() async {
@@ -103,10 +102,10 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
       }
     }
     if (popRoute != null) {
-      nav.pushReplacementNamed(popRoute);
+      context.goNamed(popRoute);
       return;
     }
-    nav.pushReplacementNamed(AppRouter.fabricatorInterface);
+    context.goNamed(AppRouter.fabricatorInterface);
   }
 
   @override
@@ -437,7 +436,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
               if (!isReadOnlyProfile)
                 InkWell(
                   onTap: () =>
-                      Navigator.of(context).pushNamed(AppRouter.fabricatorEditProfile),
+                      context.pushNamed(AppRouter.fabricatorEditProfile),
                   borderRadius: BorderRadius.circular(data.sr(8)),
                   child: Padding(
                     padding: EdgeInsets.all(data.sr(2)),
@@ -589,9 +588,9 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             title: 'FAQ',
             subtitle: 'Frequently asked questions',
             trailing: Icons.chevron_right,
-            onTap: () => Navigator.of(context).pushNamed(
+            onTap: () => context.pushNamed(
               AppRouter.fabricatorHelp,
-              arguments: {
+              extra: {
                 AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
               },
             ),
@@ -604,9 +603,9 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             title: 'Contact Support',
             subtitle: 'Get help from our team',
             trailing: Icons.chevron_right,
-            onTap: () => Navigator.of(context).pushNamed(
+            onTap: () => context.pushNamed(
               AppRouter.fabricatorLiveChat,
-              arguments: {
+              extra: {
                 AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
               },
             ),
@@ -619,9 +618,9 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             title: 'Messages',
             subtitle: 'View support conversations',
             trailing: Icons.chevron_right,
-            onTap: () => Navigator.of(context).pushNamed(
+            onTap: () => context.pushNamed(
               AppRouter.fabricatorMessages,
-              arguments: {
+              extra: {
                 AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
               },
             ),
@@ -634,9 +633,9 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             title: 'Notifications',
             subtitle: 'View all recent updates',
             trailing: Icons.chevron_right,
-            onTap: () => Navigator.of(context).pushNamed(
+            onTap: () => context.pushNamed(
               AppRouter.fabricatorNotifications,
-              arguments: {
+              extra: {
                 AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorProfile,
               },
             ),
@@ -962,3 +961,6 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     );
   }
 }
+
+
+

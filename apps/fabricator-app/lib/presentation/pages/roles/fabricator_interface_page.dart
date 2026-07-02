@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
@@ -357,9 +358,7 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
                           height: quickTabsPlaceholderHeight,
                           child: _FabricatorQuickActions(
                             data: data,
-                            onBidsTap: () => Navigator.of(
-                              context,
-                            ).pushNamed(AppRouter.fabricatorProjectBids),
+                            onBidsTap: () => context.pushNamed(AppRouter.fabricatorProjectBids),
                             onLetsCalculateTap: () => showComingSoonSheet(
                               context,
                               message:
@@ -735,9 +734,9 @@ class _HeroTopIconsWithScrollState extends State<_HeroTopIconsWithScroll> {
                   data: data,
                   displayName: widget.profileDisplayName,
                   alpha: 1.0,
-                  onOpenProfile: () => Navigator.of(context).pushNamed(
+                  onOpenProfile: () => context.pushNamed(
                     AppRouter.fabricatorProfile,
-                    arguments: {
+                    extra: {
                       AppRouter.fabricatorProfilePopRouteKey:
                           AppRouter.fabricatorInterface,
                     },
@@ -811,9 +810,9 @@ class _HeroHeaderSearchStripState extends State<_HeroHeaderSearchStrip> {
     final q = _controller.text.trim();
     _focusNode.unfocus();
     if (!mounted) return;
-    Navigator.of(context).pushNamed(
+    context.pushNamed(
       AppRouter.fabricatorInspirationGallery,
-      arguments: q.isEmpty ? null : <String, dynamic>{'searchQuery': q},
+      extra: q.isEmpty ? null : <String, dynamic>{'searchQuery': q},
     );
   }
 
@@ -1759,9 +1758,7 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
           ),
           SizedBox(height: gapBelowCarousel),
           InkWell(
-            onTap: () => Navigator.of(
-              context,
-            ).pushNamed(AppRouter.fabricatorInspirationGallery),
+            onTap: () => context.pushNamed(AppRouter.fabricatorInspirationGallery),
             borderRadius: BorderRadius.circular(data.sr(10)),
             child: Container(
               height: buttonH,
@@ -1928,9 +1925,9 @@ class _HeaderIcons extends StatelessWidget {
       mainAxisSize: MainAxisSize.min,
       children: [
         InkWell(
-          onTap: () => Navigator.of(context).pushNamed(
+          onTap: () => context.pushNamed(
             AppRouter.fabricatorLiveChat,
-            arguments: {
+            extra: {
               AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorInterface,
             },
           ),
@@ -1951,9 +1948,9 @@ class _HeaderIcons extends StatelessWidget {
         ),
         SizedBox(width: data.sx(10)),
         InkWell(
-          onTap: () => Navigator.of(context).pushNamed(
+          onTap: () => context.pushNamed(
             AppRouter.fabricatorNotification,
-            arguments: {
+            extra: {
               AppRouter.fabricatorPopRouteKey: AppRouter.fabricatorInterface,
             },
           ),
@@ -2330,3 +2327,6 @@ void showVettingPopup(BuildContext context, ResponsivePageData data) {
     },
   ).whenComplete(allowDropdownInteraction.dispose);
 }
+
+
+

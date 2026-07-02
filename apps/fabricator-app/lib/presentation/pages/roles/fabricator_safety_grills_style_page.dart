@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_category_map.dart';
 import 'package:app/core/navigation/route_args.dart';
@@ -289,9 +290,9 @@ class _FabricatorSafetyGrillsStylePageState
     required String flowKind,
     required String flowLabel,
   }) async {
-    await Navigator.of(context).pushNamed(
+    await context.pushNamed(
       AppRouter.fabricatorInspirationGallery,
-      arguments: {
+      extra: {
         'materialType': 'UPVC',
         if (flowKind == 'mainGate')
           'mainGateStyle': selectedStyle
@@ -419,3 +420,5 @@ class _ProgressStepper extends StatelessWidget {
     );
   }
 }
+
+

@@ -1,19 +1,24 @@
 import 'dart:async' show unawaited;
 
+import 'package:app/app/di/injection.dart';
 import 'package:app/app/router/app_router.dart';
-import 'package:app/core/auth/phone_auth_error_messages.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
-import 'package:app/core/fabricator/fabricator_user_state_repository.dart';
+import 'package:app/core/auth/phone_auth_error_messages.dart';
+import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/authentication/domain/usecases/complete_phone_verification_usecase.dart';
+import 'package:app/features/authentication/domain/usecases/resolve_post_auth_route_usecase.dart';
+import 'package:app/features/authentication/domain/usecases/verify_phone_number_usecase.dart';
 import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:go_router/go_router.dart';
 
 class LoginSignupPageFourPhoneNumber extends StatefulWidget {
   const LoginSignupPageFourPhoneNumber({super.key});
@@ -26,8 +31,14 @@ class LoginSignupPageFourPhoneNumber extends StatefulWidget {
 class _LoginSignupPageFourPhoneNumberState
     extends State<LoginSignupPageFourPhoneNumber>
     with WidgetsBindingObserver {
-  final AuthenticationRepository _authRepository =
-      AuthenticationRepository.instance;
+  late final VerifyPhoneNumberUseCase _verifyPhoneNumber =
+      getIt<VerifyPhoneNumberUseCase>();
+  late final CompletePhoneVerificationUseCase _completePhoneVerification =
+      getIt<CompletePhoneVerificationUseCase>();
+  late final ResolvePostAuthRouteUseCase _resolvePostAuthRoute =
+      getIt<ResolvePostAuthRouteUseCase>();
+  late final AuthenticationRepository _authRepository =
+      getIt<AuthenticationRepository>();
   final TextEditingController _phoneController = TextEditingController();
   final _phoneFormatter = _PakistanPhoneFormatter();
   final PhoneVerificationDialogController _verificationDialog =
@@ -54,14 +65,14 @@ class _LoginSignupPageFourPhoneNumberState
     super.didChangeDependencies();
     if (_routeArgsRead) return;
     _routeArgsRead = true;
-    final args = ModalRoute.of(context)?.settings.arguments;
-    if (args is Map) {
-      final flow = (args['flow'] as String?)?.trim();
+    final args = RouteArgs.fromContext(context);
+    if (args.isNotEmpty) {
+      final flow = RouteArgs.string(args, 'flow')?.trim();
       if (flow != null && flow.isNotEmpty) {
         _flowKind = flow;
       }
-      _restoredPendingPhoneAuth = args['restoredPhoneAuth'] == true;
-      final phoneNumber = args['phoneNumber'] as String?;
+      _restoredPendingPhoneAuth = RouteArgs.boolValue(args, 'restoredPhoneAuth') == true;
+      final phoneNumber = RouteArgs.string(args, 'phoneNumber');
       if (_restoredPendingPhoneAuth && phoneNumber != null) {
         _prefillPhoneNumber(phoneNumber);
         WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -129,7 +140,7 @@ class _LoginSignupPageFourPhoneNumberState
         flow: _flowKind,
         currentUser: _authRepository.currentUser,
       );
-      await _authRepository.verifyPhoneNumber(
+      await _verifyPhoneNumber(
         phoneNumber: phoneNumber,
         timeout: const Duration(seconds: 60),
         verificationCompleted: (PhoneAuthCredential credential) async {
@@ -141,7 +152,7 @@ class _LoginSignupPageFourPhoneNumberState
           try {
             final signupName = SignUpFlow.instance.fullName?.trim() ?? '';
             final nameArg = signupName.isNotEmpty ? signupName : null;
-            await _authRepository.completePhoneVerification(
+            await _completePhoneVerification(
               credential: credential,
               phoneNumber: phoneNumber,
               fullNameFromSignup: nameArg,
@@ -211,9 +222,9 @@ class _LoginSignupPageFourPhoneNumberState
             message: 'Continue with the OTP we sent to your phone.',
           );
           if (!mounted) return;
-          Navigator.of(context).pushReplacementNamed(
+          context.goNamed(
             AppRouter.loginSignupFiveOtpVerification,
-            arguments: {
+            extra: {
               'verificationId': verificationId,
               'phoneNumber': phoneNumber,
               'flow': _flowKind,
@@ -256,10 +267,9 @@ class _LoginSignupPageFourPhoneNumberState
   Future<void> _navigateAfterVerification() async {
     await LocalStorageService.instance.setIsLoggedIn(true);
     if (!mounted) return;
-    final route = await FabricatorUserStateRepository.instance
-        .routeForCurrentUser();
+    final route = await _resolvePostAuthRoute();
     if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(route);
+    context.goNamed(route);
   }
 
   Future<void> _restorePendingPhoneAuthIfReady() async {
@@ -279,9 +289,9 @@ class _LoginSignupPageFourPhoneNumberState
           message: 'Continue with the OTP we sent to your phone.',
         );
         if (!mounted) return;
-        Navigator.of(context).pushReplacementNamed(
+        context.goNamed(
           AppRouter.loginSignupFiveOtpVerification,
-          arguments: pending!.toRouteArguments(),
+          extra: pending!.toRouteArguments(),
         );
         return;
       }
@@ -598,9 +608,7 @@ class _LoginSignupPageFourPhoneNumberState
                               baseline: TextBaseline.alphabetic,
                               child: GestureDetector(
                                 onTap: () {
-                                  Navigator.of(context).pushReplacementNamed(
-                                    AppRouter.loginSignupSixSignIn,
-                                  );
+                                  context.goNamed(AppRouter.loginSignupSixSignIn);
                                 },
                                 child: Text(
                                   'Log in',

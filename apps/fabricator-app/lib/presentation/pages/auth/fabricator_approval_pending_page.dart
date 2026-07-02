@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -87,10 +88,7 @@ class FabricatorApprovalPendingPage extends StatelessWidget {
                         child: InkWell(
                           borderRadius: BorderRadius.circular(data.sr(12)),
                           onTap: () {
-                            Navigator.of(context).pushNamedAndRemoveUntil(
-                              AppRouter.loginSignupSixSignIn,
-                              (_) => false,
-                            );
+                            context.goNamed(AppRouter.loginSignupSixSignIn);
                           },
                           child: Center(
                             child: Text(
@@ -116,3 +114,5 @@ class FabricatorApprovalPendingPage extends StatelessWidget {
     );
   }
 }
+
+

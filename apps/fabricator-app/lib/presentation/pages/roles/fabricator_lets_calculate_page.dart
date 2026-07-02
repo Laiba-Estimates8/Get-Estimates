@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -109,25 +110,17 @@ class _FabricatorLetsCalculatePageState
                         onTap: () {
                           setState(() => _selectedIndex = i);
                           if (i == 0) {
-                            Navigator.of(context).pushNamed(
+                            context.pushNamed(
                               AppRouter.fabricatorLetsCalculateDoorsGate,
                             );
                           } else if (i == 1) {
-                            Navigator.of(
-                              context,
-                            ).pushNamed(AppRouter.fabricatorWindowEstimate);
+                            context.pushNamed(AppRouter.fabricatorWindowEstimate);
                           } else if (i == 2) {
-                            Navigator.of(
-                              context,
-                            ).pushNamed(AppRouter.fabricatorSafetyGrills);
+                            context.pushNamed(AppRouter.fabricatorSafetyGrills);
                           } else if (i == 3) {
-                            Navigator.of(
-                              context,
-                            ).pushNamed(AppRouter.fabricatorWardrobePanels);
+                            context.pushNamed(AppRouter.fabricatorWardrobePanels);
                           } else if (i == 4) {
-                            Navigator.of(
-                              context,
-                            ).pushNamed(AppRouter.fabricatorSpaceDesigner);
+                            context.pushNamed(AppRouter.fabricatorSpaceDesigner);
                           }
                         },
                       ),
@@ -263,3 +256,6 @@ class _NeedEstimateItem {
   final String svgAsset;
   final String? pngAsset;
 }
+
+
+

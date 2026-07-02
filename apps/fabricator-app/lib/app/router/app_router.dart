@@ -1,49 +1,51 @@
-import 'package:app/presentation/pages/onboarding/splash_page.dart';
-import 'package:app/presentation/pages/onboarding/onboarding_page_two.dart';
-import 'package:app/presentation/pages/auth/login_signup_page_one.dart';
-import 'package:app/presentation/pages/auth/login_signup_page_three_sign_up_form.dart';
-import 'package:app/presentation/pages/auth/login_signup_page_four_phone_number.dart';
-import 'package:app/presentation/pages/auth/login_signup_page_five_otp_verification.dart';
-import 'package:app/presentation/pages/auth/login_signup_page_six_sign_in.dart';
-import 'package:app/presentation/pages/auth/reset_password_page.dart';
-import 'package:app/presentation/pages/auth/change_password_page.dart';
-import 'package:app/presentation/pages/auth/fabricator_verification_page.dart';
-import 'package:app/presentation/pages/auth/fabricator_approval_pending_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_interface_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_lets_calculate_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_lets_calculate_doors_gate_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_wardrobe_panels_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_aluminum_panels_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_aluminum_panels_details_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_aluminum_panels_design_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_aluminum_panels_summary_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_space_designer_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_safety_grills_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_safety_grills_style_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_safety_grills_dimensions_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_safety_grills_estimate_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_main_gate_estimate_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_inspiration_gallery_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_inspiration_product_details_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_visualize_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_window_estimate_details_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_window_estimate_type_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_window_estimate_summary_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_estimate_preview_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_notification_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_estimates_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_projects_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_profile_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_edit_profile_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_help_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_live_chat_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_bid_chat_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_project_bids_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_submit_bid_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_messages_page.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
+import 'package:app/core/navigation/route_args_scope.dart';
+import 'package:app/presentation/pages/auth/change_password_page.dart';
+import 'package:app/presentation/pages/auth/fabricator_approval_pending_page.dart';
+import 'package:app/presentation/pages/auth/fabricator_verification_page.dart';
+import 'package:app/presentation/pages/auth/login_signup_page_five_otp_verification.dart';
+import 'package:app/presentation/pages/auth/login_signup_page_four_phone_number.dart';
+import 'package:app/presentation/pages/auth/login_signup_page_one.dart';
+import 'package:app/presentation/pages/auth/login_signup_page_six_sign_in.dart';
+import 'package:app/presentation/pages/auth/login_signup_page_three_sign_up_form.dart';
+import 'package:app/presentation/pages/auth/reset_password_page.dart';
+import 'package:app/presentation/pages/onboarding/onboarding_page_two.dart';
+import 'package:app/presentation/pages/onboarding/splash_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_aluminum_panels_design_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_aluminum_panels_details_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_aluminum_panels_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_aluminum_panels_summary_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_bid_chat_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_edit_profile_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_estimate_preview_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_estimates_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_help_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_inspiration_gallery_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_inspiration_product_details_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_interface_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_lets_calculate_doors_gate_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_lets_calculate_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_live_chat_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_main_gate_estimate_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_messages_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_notification_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_profile_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_project_bids_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_projects_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_safety_grills_dimensions_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_safety_grills_estimate_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_safety_grills_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_safety_grills_style_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_space_designer_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_submit_bid_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_visualize_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_wardrobe_panels_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_window_estimate_details_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_window_estimate_summary_page.dart';
+import 'package:app/presentation/pages/roles/fabricator_window_estimate_type_page.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class AppRouter {
   static const splash = '/';
@@ -118,184 +120,106 @@ class AppRouter {
   static const fabricatorWindowsEstimate = '/role/fabricator/windows-estimate';
   static const fabricatorSafetyGrillsHub = '/role/fabricator/safety-grills';
   static const fabricatorWardrobePanelsHub = '/role/fabricator/wardrobe-panels';
-  static final _fabricatorRouteAliases = <String, String>{
-    fabricatorWardrobePanelsHub: fabricatorWardrobePanels,
-    fabricatorSafetyGrillsHub: fabricatorSafetyGrills,
-    fabricatorNotifications: fabricatorNotification,
-  };
 
-  static const _transitionDuration = Duration(milliseconds: 280);
+  static final GlobalKey<NavigatorState> navigatorKey =
+      GlobalKey<NavigatorState>();
 
-  static int _intFromRouteArgs(dynamic value, {required int fallback}) {
-    if (value is int) return value;
-    if (value is num) return value.round();
-    if (value is String) return int.tryParse(value.trim()) ?? fallback;
-    return fallback;
-  }
-
-  static String _resolveFabricatorRouteName(String? routeName) {
-    if (routeName == null) return '';
-    return _fabricatorRouteAliases[routeName] ?? routeName;
-  }
-
-  static PageRouteBuilder<T> _buildRoute<T>({
-    required Widget child,
-    required RouteSettings settings,
-  }) {
-    return PageRouteBuilder<T>(
-      settings: settings,
-      transitionDuration: _transitionDuration,
-      reverseTransitionDuration: _transitionDuration,
-      pageBuilder: (context, animation, secondaryAnimation) => child,
-      transitionsBuilder: (context, animation, secondaryAnimation, child) {
-        final curved = CurvedAnimation(
-          parent: animation,
-          curve: Curves.easeOut,
-          reverseCurve: Curves.easeIn,
-        );
-        return FadeTransition(opacity: curved, child: child);
-      },
-    );
-  }
-
-  static PageRouteBuilder<T> buildDefaultRoute<T>({
-    required Widget child,
-    RouteSettings? settings,
-  }) {
-    return _buildRoute<T>(
-      child: child,
-      settings: settings ?? const RouteSettings(),
-    );
-  }
-
-  static Route<dynamic> onGenerateRoute(RouteSettings settings) {
-    final routeName = _resolveFabricatorRouteName(settings.name);
-
-    switch (routeName) {
-      case splash:
-        return _buildRoute(child: const SplashPage(), settings: settings);
-      case onboardingTwo:
-        return _buildRoute(
-          child: const OnboardingPageTwo(),
-          settings: settings,
-        );
-      case loginSignupOne:
-        return _buildRoute(
-          child: const LoginSignupPageOne(),
-          settings: settings,
-        );
-      case loginSignupThreeSignUpForm:
-        return _buildRoute(
-          child: const LoginSignupPageThreeSignUpForm(),
-          settings: settings,
-        );
-      case loginSignupFourPhoneNumber:
-        return _buildRoute(
-          child: const LoginSignupPageFourPhoneNumber(),
-          settings: settings,
-        );
-      case loginSignupFiveOtpVerification:
-        return _buildRoute(
-          child: const LoginSignupPageFiveOtpVerification(),
-          settings: settings,
-        );
-      case loginSignupSixSignIn:
-        return _buildRoute(
-          child: const LoginSignupPageSixSignIn(),
-          settings: settings,
-        );
-      case resetPassword:
-        return _buildRoute(
-          child: const ResetPasswordPage(),
-          settings: settings,
-        );
-      case changePassword:
-        return _buildRoute(
-          child: const ChangePasswordPage(),
-          settings: settings,
-        );
-      case fabricatorVerification:
-        return _buildRoute(
-          child: const FabricatorVerificationPage(),
-          settings: settings,
-        );
-      case fabricatorApprovalPending:
-        return _buildRoute(
-          child: const FabricatorApprovalPendingPage(),
-          settings: settings,
-        );
-      case fabricatorInterface:
-        return _buildRoute(
-          child: const FabricatorInterfacePage(),
-          settings: settings,
-        );
-      case fabricatorLetsCalculate:
-        return _buildRoute(
-          child: const FabricatorLetsCalculatePage(),
-          settings: settings,
-        );
-      case fabricatorLetsCalculateDoorsGate:
-        return _buildRoute(
-          child: const FabricatorLetsCalculateDoorsGatePage(),
-          settings: settings,
-        );
-      case fabricatorWardrobePanels:
-        return _buildRoute(
-          child: const FabricatorWardrobePanelsPage(),
-          settings: settings,
-        );
-      case fabricatorAluminumPanels:
-        return _buildRoute(
-          child: const FabricatorAluminumPanelsPage(),
-          settings: settings,
-        );
-      case fabricatorAluminumPanelsDetails:
-        return _buildRoute(
-          child: const FabricatorAluminumPanelsDetailsPage(),
-          settings: settings,
-        );
-      case fabricatorAluminumPanelsDesign:
-        return _buildRoute(
-          child: const FabricatorAluminumPanelsDesignPage(),
-          settings: settings,
-        );
-      case fabricatorAluminumPanelsSummary:
-        final args = RouteArgs.fromObject(settings.arguments);
-        return _buildRoute(
-          child: FabricatorAluminumPanelsSummaryPage(
+  static final GoRouter router = GoRouter(
+    navigatorKey: navigatorKey,
+    initialLocation: splash,
+    routes: <RouteBase>[
+      _route(path: splash, builder: (_) => const SplashPage()),
+      _route(path: onboardingTwo, builder: (_) => const OnboardingPageTwo()),
+      _route(path: loginSignupOne, builder: (_) => const LoginSignupPageOne()),
+      _route(
+        path: loginSignupThreeSignUpForm,
+        builder: (_) => const LoginSignupPageThreeSignUpForm(),
+      ),
+      _route(
+        path: loginSignupFourPhoneNumber,
+        builder: (_) => const LoginSignupPageFourPhoneNumber(),
+      ),
+      _route(
+        path: loginSignupFiveOtpVerification,
+        builder: (_) => const LoginSignupPageFiveOtpVerification(),
+      ),
+      _route(
+        path: loginSignupSixSignIn,
+        builder: (_) => const LoginSignupPageSixSignIn(),
+      ),
+      _route(path: resetPassword, builder: (_) => const ResetPasswordPage()),
+      _route(path: changePassword, builder: (_) => const ChangePasswordPage()),
+      _route(
+        path: fabricatorVerification,
+        builder: (_) => const FabricatorVerificationPage(),
+      ),
+      _route(
+        path: fabricatorApprovalPending,
+        builder: (_) => const FabricatorApprovalPendingPage(),
+      ),
+      _route(
+        path: fabricatorInterface,
+        builder: (_) => const FabricatorInterfacePage(),
+      ),
+      _route(
+        path: fabricatorLetsCalculate,
+        builder: (_) => const FabricatorLetsCalculatePage(),
+      ),
+      _route(
+        path: fabricatorLetsCalculateDoorsGate,
+        builder: (_) => const FabricatorLetsCalculateDoorsGatePage(),
+      ),
+      _route(
+        path: fabricatorWardrobePanels,
+        builder: (_) => const FabricatorWardrobePanelsPage(),
+      ),
+      _route(
+        path: fabricatorAluminumPanels,
+        builder: (_) => const FabricatorAluminumPanelsPage(),
+      ),
+      _route(
+        path: fabricatorAluminumPanelsDetails,
+        builder: (_) => const FabricatorAluminumPanelsDetailsPage(),
+      ),
+      _route(
+        path: fabricatorAluminumPanelsDesign,
+        builder: (_) => const FabricatorAluminumPanelsDesignPage(),
+      ),
+      _route(
+        path: fabricatorAluminumPanelsSummary,
+        builder: (state) {
+          final args = _args(state);
+          return FabricatorAluminumPanelsSummaryPage(
             designId:
                 RouteArgs.string(args, 'designId') ?? 'aluminum-panel-design',
             title: RouteArgs.string(args, 'title') ?? 'Aluminum Panel Design',
             previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
             flowLabel: RouteArgs.string(args, 'flowLabel') ?? 'Aluminum Panels',
             folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
-          ),
-          settings: settings,
-        );
-      case fabricatorSpaceDesigner:
-        return _buildRoute(
-          child: const FabricatorSpaceDesignerPage(),
-          settings: settings,
-        );
-      case fabricatorSafetyGrills:
-        return _buildRoute(
-          child: const FabricatorSafetyGrillsPage(),
-          settings: settings,
-        );
-      case fabricatorSafetyGrillsStyle:
-        return _buildRoute(
-          child: const FabricatorSafetyGrillsStylePage(),
-          settings: settings,
-        );
-      case fabricatorSafetyGrillsDimensions:
-        return _buildRoute(
-          child: const FabricatorSafetyGrillsDimensionsPage(),
-          settings: settings,
-        );
-      case fabricatorSafetyGrillsEstimate:
-        final args = RouteArgs.fromObject(settings.arguments);
-        return _buildRoute(
-          child: FabricatorSafetyGrillsEstimatePage(
+          );
+        },
+      ),
+      _route(
+        path: fabricatorSpaceDesigner,
+        builder: (_) => const FabricatorSpaceDesignerPage(),
+      ),
+      _route(
+        path: fabricatorSafetyGrills,
+        builder: (_) => const FabricatorSafetyGrillsPage(),
+      ),
+      _route(
+        path: fabricatorSafetyGrillsStyle,
+        builder: (_) => const FabricatorSafetyGrillsStylePage(),
+      ),
+      _route(
+        path: fabricatorSafetyGrillsDimensions,
+        builder: (_) => const FabricatorSafetyGrillsDimensionsPage(),
+      ),
+      _route(
+        path: fabricatorSafetyGrillsEstimate,
+        builder: (state) {
+          final args = _args(state);
+          return FabricatorSafetyGrillsEstimatePage(
             estimateName:
                 RouteArgs.string(args, 'estimateName') ?? 'Railings & Grills',
             lengthText: RouteArgs.string(args, 'length') ?? '0',
@@ -310,13 +234,14 @@ class AppRouter {
             estimateSessionId: RouteArgs.intValue(args, 'estimateSessionId'),
             estimateDesignId: RouteArgs.string(args, 'estimateDesignId'),
             folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
-          ),
-          settings: settings,
-        );
-      case fabricatorMainGateEstimate:
-        final args = RouteArgs.fromObject(settings.arguments);
-        return _buildRoute(
-          child: FabricatorMainGateEstimatePage(
+          );
+        },
+      ),
+      _route(
+        path: fabricatorMainGateEstimate,
+        builder: (state) {
+          final args = _args(state);
+          return FabricatorMainGateEstimatePage(
             estimateName: RouteArgs.string(args, 'estimateName') ?? 'Main Gate',
             lengthText: RouteArgs.string(args, 'length') ?? '0',
             heightText: RouteArgs.string(args, 'height') ?? '0',
@@ -329,167 +254,208 @@ class AppRouter {
               'materialPricePerSqft',
             ),
             folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
-          ),
-          settings: settings,
-        );
-      case fabricatorInspirationGallery:
-        return _buildRoute(
-          child: const FabricatorInspirationGalleryPage(),
-          settings: settings,
-        );
-      case fabricatorInspirationProductDetails:
-        return _buildRoute(
-          child: FabricatorInspirationProductDetailsPage(
-            routeArguments: RouteArgs.fromObject(settings.arguments),
-          ),
-          settings: settings,
-        );
-      case fabricatorWindowEstimate:
-        return _buildRoute(
-          child: const FabricatorWindowEstimatePage(),
-          settings: settings,
-        );
-      case fabricatorWindowEstimateDetails:
-        return _buildRoute(
-          child: const FabricatorWindowEstimateDetailsPage(),
-          settings: settings,
-        );
-      case fabricatorWindowEstimateType:
-        return _buildRoute(
-          child: const FabricatorWindowEstimateTypePage(),
-          settings: settings,
-        );
-      case fabricatorWindowEstimateSummary:
-        final summaryArgs = RouteArgs.fromObject(settings.arguments);
-        return _buildRoute(
-          child: FabricatorWindowEstimateSummaryPage(
-            designId:
-                RouteArgs.string(summaryArgs, 'designId') ?? 'window-design',
-            title: RouteArgs.string(summaryArgs, 'title') ?? 'Window Design',
-            windowEstimates: RouteArgs.list(summaryArgs, 'windowEstimates'),
-            previewImageAsset: RouteArgs.string(
-              summaryArgs,
-              'previewImageAsset',
-            ),
-            materialType:
-                RouteArgs.string(summaryArgs, 'materialType') ?? 'UPVC',
-            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(
-              summaryArgs,
-            ),
-          ),
-          settings: settings,
-        );
-      case fabricatorEstimatePreview:
-        final previewArgs = RouteArgs.fromObject(settings.arguments);
-        return _buildRoute(
-          child: FabricatorEstimatePreviewPage(
-            designId:
-                RouteArgs.string(previewArgs, 'designId') ?? 'window-design',
-            title: RouteArgs.string(previewArgs, 'title') ?? 'Window Estimate',
-            previewImageAsset: RouteArgs.string(
-              previewArgs,
-              'previewImageAsset',
-            ),
-            dateText: RouteArgs.string(previewArgs, 'dateText'),
-          ),
-          settings: settings,
-        );
-      case fabricatorNotification:
-        return _buildRoute(
-          child: const FabricatorNotificationPage(),
-          settings: settings,
-        );
-      case fabricatorMessages:
-        return _buildRoute(
-          child: const FabricatorMessagesPage(),
-          settings: settings,
-        );
-      case fabricatorEstimates:
-        return _buildRoute(
-          child: const FabricatorEstimatesPage(),
-          settings: settings,
-        );
-      case fabricatorProjects:
-        return _buildRoute(
-          child: const FabricatorProjectsPage(),
-          settings: settings,
-        );
-      case fabricatorProfile:
-        return _buildRoute(
-          child: const FabricatorProfilePage(),
-          settings: settings,
-        );
-      case fabricatorEditProfile:
-        return _buildRoute(
-          child: const FabricatorEditProfilePage(),
-          settings: settings,
-        );
-      case fabricatorHelp:
-        return _buildRoute(
-          child: const FabricatorHelpPage(),
-          settings: settings,
-        );
-      case fabricatorLiveChat:
-        return _buildRoute(
-          child: const FabricatorLiveChatPage(),
-          settings: settings,
-        );
-      case fabricatorBidChat:
-        return _buildRoute(
-          child: const FabricatorBidChatPage(),
-          settings: settings,
-        );
-      case fabricatorProjectBids:
-        return _buildRoute(
-          child: const FabricatorProjectBidsPage(),
-          settings: settings,
-        );
-      case fabricatorSubmitBid:
-        return _buildRoute(
-          child: FabricatorSubmitBidPage(
-            projectId:
-                (settings.arguments as Map?)?['projectId']?.toString() ?? '',
+          );
+        },
+      ),
+      _route(
+        path: fabricatorInspirationGallery,
+        builder: (_) => const FabricatorInspirationGalleryPage(),
+      ),
+      _route(
+        path: fabricatorInspirationProductDetails,
+        builder: (state) => FabricatorInspirationProductDetailsPage(
+          routeArguments: _args(state),
+        ),
+      ),
+      _route(
+        path: fabricatorWindowEstimate,
+        builder: (_) => const FabricatorWindowEstimatePage(),
+      ),
+      _route(
+        path: fabricatorWindowEstimateDetails,
+        builder: (_) => const FabricatorWindowEstimateDetailsPage(),
+      ),
+      _route(
+        path: fabricatorWindowEstimateType,
+        builder: (_) => const FabricatorWindowEstimateTypePage(),
+      ),
+      _route(
+        path: fabricatorWindowEstimateSummary,
+        builder: (state) {
+          final args = _args(state);
+          return FabricatorWindowEstimateSummaryPage(
+            designId: RouteArgs.string(args, 'designId') ?? 'window-design',
+            title: RouteArgs.string(args, 'title') ?? 'Window Design',
+            windowEstimates: RouteArgs.list(args, 'windowEstimates'),
+            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
+            folderIconId: EstimateFolderIcons.resolvedIdFromArgumentsMap(args),
+          );
+        },
+      ),
+      _route(
+        path: fabricatorEstimatePreview,
+        builder: (state) {
+          final args = _args(state);
+          return FabricatorEstimatePreviewPage(
+            designId: RouteArgs.string(args, 'designId') ?? 'window-design',
+            title: RouteArgs.string(args, 'title') ?? 'Window Estimate',
+            previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
+            dateText: RouteArgs.string(args, 'dateText'),
+          );
+        },
+      ),
+      _route(
+        path: fabricatorNotification,
+        builder: (_) => const FabricatorNotificationPage(),
+      ),
+      _route(
+        path: fabricatorMessages,
+        builder: (_) => const FabricatorMessagesPage(),
+      ),
+      _route(
+        path: fabricatorEstimates,
+        builder: (_) => const FabricatorEstimatesPage(),
+      ),
+      _route(
+        path: fabricatorProjects,
+        builder: (_) => const FabricatorProjectsPage(),
+      ),
+      _route(
+        path: fabricatorProfile,
+        builder: (_) => const FabricatorProfilePage(),
+      ),
+      _route(
+        path: fabricatorEditProfile,
+        builder: (_) => const FabricatorEditProfilePage(),
+      ),
+      _route(path: fabricatorHelp, builder: (_) => const FabricatorHelpPage()),
+      _route(
+        path: fabricatorLiveChat,
+        builder: (_) => const FabricatorLiveChatPage(),
+      ),
+      _route(
+        path: fabricatorBidChat,
+        builder: (_) => const FabricatorBidChatPage(),
+      ),
+      _route(
+        path: fabricatorProjectBids,
+        builder: (_) => const FabricatorProjectBidsPage(),
+      ),
+      _route(
+        path: fabricatorSubmitBid,
+        builder: (state) {
+          final args = _args(state);
+          return FabricatorSubmitBidPage(
+            projectId: (args['projectId'] ?? '').toString(),
             customerBudget: _intFromRouteArgs(
-              (settings.arguments as Map?)?['customerBudget'],
+              args['customerBudget'],
               fallback: 0,
             ),
-            projectTitle:
-                (settings.arguments as Map?)?['projectTitle']?.toString() ??
-                'Project',
-          ),
-          settings: settings,
-        );
-      case fabricatorViewSubmittedBid:
-        return _buildRoute(
-          child: FabricatorSubmitBidPage(
-            projectId:
-                (settings.arguments as Map?)?['projectId']?.toString() ?? '',
+            projectTitle: (args['projectTitle'] ?? 'Project').toString(),
+          );
+        },
+      ),
+      _route(
+        path: fabricatorViewSubmittedBid,
+        builder: (state) {
+          final args = _args(state);
+          return FabricatorSubmitBidPage(
+            projectId: (args['projectId'] ?? '').toString(),
             customerBudget: _intFromRouteArgs(
-              (settings.arguments as Map?)?['customerBudget'],
+              args['customerBudget'],
               fallback: 0,
             ),
-            projectTitle:
-                (settings.arguments as Map?)?['projectTitle']?.toString() ??
-                'Project',
+            projectTitle: (args['projectTitle'] ?? 'Project').toString(),
             readOnly: true,
-          ),
-          settings: settings,
-        );
-      case fabricatorMainGate:
-        return _buildRoute(
+          );
+        },
+      ),
+      _route(
+        path: fabricatorMainGate,
+        builder: (state) => RouteArgsScope(
+          arguments: const {'flowKind': 'mainGate', 'flowLabel': 'Main Gate'},
           child: const FabricatorSafetyGrillsPage(),
-          settings: RouteSettings(
-            name: settings.name,
-            arguments: const {'flowKind': 'mainGate', 'flowLabel': 'Main Gate'},
-          ),
+        ),
+      ),
+      _route(
+        path: fabricatorWindowsEstimate,
+        builder: (_) => const FabricatorWindowEstimatePage(),
+      ),
+      _route(
+        path: fabricatorWardrobePanelsHub,
+        builder: (_) => const FabricatorWardrobePanelsPage(),
+      ),
+      _route(
+        path: fabricatorSafetyGrillsHub,
+        builder: (_) => const FabricatorSafetyGrillsPage(),
+      ),
+      _route(
+        path: fabricatorNotifications,
+        builder: (_) => const FabricatorNotificationPage(),
+      ),
+    ],
+  );
+
+  static Map<String, dynamic> _args(GoRouterState state) {
+    return RouteArgs.fromObject(state.extra);
+  }
+
+  static int _intFromRouteArgs(dynamic value, {required int fallback}) {
+    if (value is int) return value;
+    if (value is num) return value.round();
+    if (value is String) return int.tryParse(value.trim()) ?? fallback;
+    return fallback;
+  }
+
+  static GoRoute _route({
+    required String path,
+    required Widget Function(GoRouterState state) builder,
+  }) {
+    return GoRoute(
+      path: path,
+      name: path,
+      pageBuilder: (context, state) {
+        final child = builder(state);
+        final wrappedChild = child is RouteArgsScope
+            ? child
+            : RouteArgsScope(arguments: _args(state), child: child);
+        return CustomTransitionPage<void>(
+          key: state.pageKey,
+          name: path,
+          transitionDuration: const Duration(milliseconds: 280),
+          reverseTransitionDuration: const Duration(milliseconds: 280),
+          child: wrappedChild,
+          transitionsBuilder: (context, animation, secondaryAnimation, child) {
+            final curved = CurvedAnimation(
+              parent: animation,
+              curve: Curves.easeOut,
+              reverseCurve: Curves.easeIn,
+            );
+            return FadeTransition(opacity: curved, child: child);
+          },
         );
-      case fabricatorWindowsEstimate:
-        return _buildRoute(
-          child: const FabricatorWindowEstimatePage(),
-          settings: settings,
+      },
+    );
+  }
+
+  static PageRouteBuilder<T> buildDefaultRoute<T>({
+    required Widget child,
+    RouteSettings? settings,
+  }) {
+    return PageRouteBuilder<T>(
+      settings: settings ?? const RouteSettings(),
+      transitionDuration: const Duration(milliseconds: 280),
+      reverseTransitionDuration: const Duration(milliseconds: 280),
+      pageBuilder: (context, animation, secondaryAnimation) => child,
+      transitionsBuilder: (context, animation, secondaryAnimation, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: Curves.easeOut,
+          reverseCurve: Curves.easeIn,
         );
-      default:
-        return _buildRoute(child: const SplashPage(), settings: settings);
-    }
+        return FadeTransition(opacity: curved, child: child);
+      },
+    );
   }
 }

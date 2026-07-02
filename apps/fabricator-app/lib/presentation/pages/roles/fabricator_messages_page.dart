@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
 import 'package:app/core/fabricator/fabricator_access.dart';
@@ -107,9 +108,9 @@ class FabricatorMessagesPage extends StatelessWidget {
                   time: _timeLabel(supportData?['updatedAt']),
                   unread: false,
                   unreadCount: 0,
-                  onTap: () => Navigator.of(context).pushNamed(
+                  onTap: () => context.pushNamed(
                     AppRouter.fabricatorLiveChat,
-                    arguments: {
+                    extra: {
                       AppRouter.fabricatorPopRouteKey:
                           AppRouter.fabricatorMessages,
                       'mode': 'support',
@@ -205,9 +206,7 @@ class FabricatorMessagesPage extends StatelessWidget {
           Navigator.of(context).pop();
           return;
         }
-        Navigator.of(
-          context,
-        ).pushReplacementNamed(popRoute ?? AppRouter.fabricatorProfile);
+        context.goNamed(popRoute ?? AppRouter.fabricatorProfile);
       },
     );
   }
@@ -478,3 +477,6 @@ class _MessagesThread {
     );
   }
 }
+
+
+

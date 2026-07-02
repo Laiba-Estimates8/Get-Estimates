@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/saved_estimates_store.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -582,9 +583,9 @@ class _FabricatorEstimatePreviewPageState
   }
 
   void _onEditEstimate() {
-    Navigator.of(context).pushNamed(
+    context.pushNamed(
       AppRouter.fabricatorWindowEstimateDetails,
-      arguments: {
+      extra: {
         'windowCount': _windowNames.length,
         'windowEstimates': _windowEstimatesData.isEmpty
             ? List.generate(_windowNames.length, (_) => _emptyWindowEstimate())
@@ -628,3 +629,5 @@ class _FabricatorEstimatePreviewPageState
     };
   }
 }
+
+

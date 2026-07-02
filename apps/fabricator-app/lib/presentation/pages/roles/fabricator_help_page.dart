@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/fabricator_back_title_header_row.dart';
@@ -113,9 +114,9 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
                     _buildTopBar(context, data),
                     SizedBox(height: data.sy(28)),
                     InkWell(
-                      onTap: () => Navigator.of(context).pushNamed(
+                      onTap: () => context.pushNamed(
                         AppRouter.fabricatorLiveChat,
-                        arguments: {
+                        extra: {
                           AppRouter.fabricatorPopRouteKey:
                               AppRouter.fabricatorHelp,
                         },
@@ -280,7 +281,7 @@ class _FabricatorHelpPageState extends State<FabricatorHelpPage> {
           nav.pop();
           return;
         }
-        nav.pushReplacementNamed(popRoute ?? AppRouter.fabricatorProfile);
+        context.goNamed(popRoute ?? AppRouter.fabricatorProfile);
       },
     );
   }
@@ -292,3 +293,5 @@ class _FaqItem {
   final String title;
   final String? answer;
 }
+
+

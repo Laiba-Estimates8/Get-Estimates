@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/saved_estimates_store.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
@@ -1002,9 +1003,9 @@ class _FabricatorWindowEstimateSummaryPageState
   }
 
   void _editEstimate() {
-    Navigator.of(context).pushNamed(
+    context.pushNamed(
       AppRouter.fabricatorWindowEstimateDetails,
-      arguments: {
+      extra: {
         'windowCount': _windowNames.length,
         'windowEstimates': _windowEstimatesData.isEmpty
             ? List.generate(_windowNames.length, (_) => _emptyWindowEstimate())
@@ -1033,3 +1034,5 @@ class _FabricatorWindowEstimateSummaryPageState
     Navigator.of(context).pop();
   }
 }
+
+

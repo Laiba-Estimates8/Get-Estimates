@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'dart:math' as math;
 
 import 'package:app/app/router/app_router.dart';
@@ -95,7 +96,7 @@ class FabricatorBottomNav extends StatelessWidget {
                                 !disableActiveState &&
                                 activeTab == FabricatorNavTab.home,
                             onTap: () =>
-                                Navigator.of(context).pushReplacementNamed(
+                                context.goNamed(
                                   AppRouter.fabricatorInterface,
                                 ),
                             data: data,
@@ -140,7 +141,7 @@ class FabricatorBottomNav extends StatelessWidget {
                                 !disableActiveState &&
                                 activeTab == FabricatorNavTab.bids,
                             onTap: () =>
-                                Navigator.of(context).pushReplacementNamed(
+                                context.goNamed(
                                   AppRouter.fabricatorProjectBids,
                                 ),
                             data: data,
@@ -165,7 +166,7 @@ class FabricatorBottomNav extends StatelessWidget {
                                         activeTab != FabricatorNavTab.projects),
                                 onTap: () {
                                   SavedProjectsStore.instance.clearGlow();
-                                  Navigator.of(context).pushReplacementNamed(
+                                  context.goNamed(
                                     AppRouter.fabricatorProjects,
                                   );
                                 },
@@ -192,9 +193,9 @@ class FabricatorBottomNav extends StatelessWidget {
                                       prev != AppRouter.fabricatorProfile)
                                   ? prev
                                   : AppRouter.fabricatorInterface;
-                              Navigator.of(context).pushReplacementNamed(
+                              context.goNamed(
                                 AppRouter.fabricatorProfile,
-                                arguments: {
+                                extra: {
                                   AppRouter.fabricatorProfilePopRouteKey:
                                       returnTo,
                                 },
@@ -301,3 +302,5 @@ class _BottomNavItem extends StatelessWidget {
     );
   }
 }
+
+

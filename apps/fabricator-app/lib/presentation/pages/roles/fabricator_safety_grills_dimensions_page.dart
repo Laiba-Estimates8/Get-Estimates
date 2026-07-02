@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'dart:ui';
 
 import 'package:app/app/router/app_router.dart';
@@ -726,11 +727,11 @@ class _FabricatorSafetyGrillsDimensionsPageState
                     final flowKind =
                         RouteArgs.string(args, 'flowKind') ?? 'safetyGrills';
                     final isMainGate = flowKind == 'mainGate';
-                    Navigator.of(context).pushNamed(
+                    context.pushNamed(
                       isMainGate
                           ? AppRouter.fabricatorMainGateEstimate
                           : AppRouter.fabricatorSafetyGrillsEstimate,
-                      arguments: {
+                      extra: {
                         'estimateName': _estimateNameController.text.trim(),
                         'length': _lengthController.text.trim(),
                         'height': _heightController.text.trim(),
@@ -815,3 +816,6 @@ class _FooterDot extends StatelessWidget {
     );
   }
 }
+
+
+

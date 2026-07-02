@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
@@ -487,7 +488,7 @@ class _FabricatorInspirationProductDetailsPageState
                     Navigator.of(context).pop();
                     return;
                   }
-                  Navigator.of(context).pushReplacementNamed(
+                  context.goNamed(
                     AppRouter.fabricatorInspirationGallery,
                   );
                 },
@@ -748,9 +749,9 @@ class _FabricatorInspirationProductDetailsPageState
               child: InkWell(
                 onTap: () {
                   if (w.isSafetyGrillsFlow || w.isMainGateFlow) {
-                    Navigator.of(context).pushNamed(
+                    context.pushNamed(
                       AppRouter.fabricatorSafetyGrillsDimensions,
-                      arguments: {
+                      extra: {
                         'designId': w.designId,
                         'title': w.title,
                         'previewImageAsset':
@@ -763,9 +764,9 @@ class _FabricatorInspirationProductDetailsPageState
                     return;
                   }
                   if (w.flowKind == 'aluminumPanel') {
-                    Navigator.of(context).pushNamed(
+                    context.pushNamed(
                       AppRouter.fabricatorAluminumPanelsSummary,
-                      arguments: {
+                      extra: {
                         'designId': w.designId,
                         'title': w.title,
                         'previewImageAsset': w.previewImageAsset,
@@ -774,9 +775,9 @@ class _FabricatorInspirationProductDetailsPageState
                     );
                     return;
                   }
-                  Navigator.of(context).pushNamed(
+                  context.pushNamed(
                     AppRouter.fabricatorWindowEstimateSummary,
-                    arguments: {
+                    extra: {
                       'designId': w.designId,
                       'title': w.title,
                       'windowEstimates': w.windowEstimates,
@@ -811,9 +812,7 @@ class _FabricatorInspirationProductDetailsPageState
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () => Navigator.of(
-                  context,
-                ).pushNamed(AppRouter.fabricatorWindowEstimate),
+                onTap: () => context.pushNamed(AppRouter.fabricatorWindowEstimate),
                 borderRadius: BorderRadius.circular(data.sr(12)),
                 child: Container(
                   height: data.sy(46).clamp(42.0, 46.0),
@@ -1328,3 +1327,6 @@ class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
     );
   }
 }
+
+
+

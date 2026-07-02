@@ -4,6 +4,7 @@ import 'package:app/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class FabricatorNotificationPage extends StatelessWidget {
   const FabricatorNotificationPage({super.key});
@@ -115,9 +116,7 @@ class FabricatorNotificationPage extends StatelessWidget {
           Navigator.of(context).pop();
           return;
         }
-        Navigator.of(
-          context,
-        ).pushReplacementNamed(popRoute ?? AppRouter.fabricatorInterface);
+        context.goNamed(popRoute ?? AppRouter.fabricatorInterface);
       },
     );
   }
@@ -205,3 +204,4 @@ class _NotificationItemData {
   final Color bubbleColor;
   final Color iconColor;
 }
+
