@@ -12,6 +12,7 @@ import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart';
 import 'package:app/features/auth/presentation/widgets/homeowner_guest_profile_completion_sheet.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
@@ -544,6 +545,24 @@ class _LoginSignupPageFiveOtpVerificationState
 
   @override
   Widget build(BuildContext context) {
+    if (_allowProfileCompletion) {
+      return Scaffold(
+        backgroundColor: Colors.transparent,
+        body: Align(
+          alignment: Alignment.bottomCenter,
+          child: HomeownerGuestPhoneAuthSheet(
+            hostContext: context,
+            title: 'Verify your OTP',
+            message:
+                'Enter the 6-digit code sent to your phone to continue securely.',
+            initialStep: HomeownerGuestAuthSheetStep.otp,
+            initialPhoneNumber: _phoneNumber,
+            initialVerificationId: _verificationId,
+          ),
+        ),
+      );
+    }
+
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final isSigninFlow = _flow == HomeownerOtpAuthFlow.signin;
     final maskedPhone = _phoneNumber.length > 5

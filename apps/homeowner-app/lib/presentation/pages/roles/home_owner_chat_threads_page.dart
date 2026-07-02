@@ -1,10 +1,10 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/homeowner_messaging_center.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
 import 'package:app/presentation/widgets/home_owner_mint_sheet_layout.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 /// Messages hub: support, fabricator quote chats, and project updates shortcut.
@@ -161,7 +161,7 @@ class _HomeOwnerChatThreadsPageState extends State<HomeOwnerChatThreadsPage> {
   Widget build(BuildContext context) {
     final canPop = Navigator.of(context).canPop();
     final center = HomeownerMessagingCenter.instance;
-    final uid = FirebaseAuth.instance.currentUser?.uid;
+    final uid = HomeownerAuthSessionUseCase.instance.authenticatedUser?.uid;
 
     return PopScope(
       canPop: canPop,

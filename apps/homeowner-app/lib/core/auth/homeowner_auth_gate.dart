@@ -1,7 +1,7 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/homeowner_auth_access.dart';
 import 'package:app/core/storage/local_storage_service.dart';
-import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -9,26 +9,23 @@ import 'package:flutter/material.dart';
 class HomeownerAuthGate {
   HomeownerAuthGate._();
 
-  static AuthenticationRepository get _auth =>
-      AuthenticationRepository.instance;
+  static HomeownerAuthSessionUseCase get _session =>
+      HomeownerAuthSessionUseCase.instance;
 
-  static bool get isAuthenticated => _auth.currentUser != null;
+  static bool get isAuthenticated => _session.isAuthenticated;
+
+  static User? get authenticatedUser => _session.authenticatedUser;
+
+  static Stream<User?> get authenticatedUserChanges =>
+      _session.authenticatedUserChanges;
 
   static HomeownerAuthAccessState currentAccessState({
     PendingPhoneAuthSession? pendingPhoneAuth,
     User? currentUser,
-  }) {
-    final resolvedUser = currentUser ?? _auth.currentUser;
-    if (resolvedUser != null) {
-      return HomeownerAuthAccessState.authenticated;
-    }
-    final resolvedPending =
-        pendingPhoneAuth ?? LocalStorageService.instance.getPendingPhoneAuth();
-    if (resolvedPending != null) {
-      return HomeownerAuthAccessState.pendingOtp;
-    }
-    return HomeownerAuthAccessState.guest;
-  }
+  }) => _session.currentAccessState(
+    pendingPhoneAuth: pendingPhoneAuth,
+    currentUser: currentUser,
+  );
 
   static Future<HomeownerAuthRequirementResult> requireAuth(
     BuildContext context, {
@@ -58,7 +55,7 @@ class HomeownerAuthGate {
   }
 
   static Future<void> goToGuestHome(BuildContext context) async {
-    await LocalStorageService.instance.setIsLoggedIn(false);
+    await _session.clearResolverAuthenticated();
     await LocalStorageService.instance.clearPendingHomeownerAuthIntent();
     if (!context.mounted) return;
     Navigator.of(
