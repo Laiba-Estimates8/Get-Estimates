@@ -1,9 +1,8 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/homeowner_auth_access.dart';
-import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
-import 'package:app/presentation/widgets/homeowner_auth_required_dialog.dart';
+import 'package:app/features/auth/presentation/widgets/homeowner_guest_phone_auth_sheet.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -34,40 +33,28 @@ class HomeownerAuthGate {
   static Future<HomeownerAuthRequirementResult> requireAuth(
     BuildContext context, {
     required HomeownerAuthIntent intent,
-    String title = 'Sign up or log in',
-    String message =
-        'Create an account or log in with OTP to continue this action.',
+    String title = 'Log in to continue',
+    String message = 'Enter your phone number to continue with OTP.',
   }) async {
     if (isAuthenticated) return HomeownerAuthRequirementResult.granted;
     await LocalStorageService.instance.savePendingHomeownerAuthIntent(intent);
     if (!context.mounted) return HomeownerAuthRequirementResult.dismissed;
-    final action = await showDialog<HomeownerAuthDialogAction>(
+    final result = await showModalBottomSheet<bool>(
       context: context,
-      barrierDismissible: true,
-      builder: (dialogContext) =>
-          HomeownerAuthRequiredDialog(title: title, message: message),
+      isScrollControlled: true,
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => HomeownerGuestPhoneAuthSheet(
+        hostContext: context,
+        title: title,
+        message: message,
+      ),
     );
     if (!context.mounted) return HomeownerAuthRequirementResult.dismissed;
-    if (action == null) {
+    if (result != true) {
       return HomeownerAuthRequirementResult.dismissed;
     }
-
-    final navigator = Navigator.of(context);
-    switch (action) {
-      case HomeownerAuthDialogAction.signup:
-        SignUpFlow.instance.setRole(UserRole.homeOwner);
-        navigator.pushReplacementNamed(
-          AppRouter.loginSignupThreeSignUpForm,
-          arguments: const {'flow': 'signup'},
-        );
-        return HomeownerAuthRequirementResult.launchedAuth;
-      case HomeownerAuthDialogAction.signin:
-        navigator.pushReplacementNamed(
-          AppRouter.loginSignupSixSignIn,
-          arguments: const {'flow': 'signin'},
-        );
-        return HomeownerAuthRequirementResult.launchedAuth;
-    }
+    return HomeownerAuthRequirementResult.launchedAuth;
   }
 
   static Future<void> goToGuestHome(BuildContext context) async {

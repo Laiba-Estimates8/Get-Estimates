@@ -111,7 +111,7 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
           fallbackRouteName: AppRouter.homeOwnerInterface,
         ),
         message:
-            'Browse as a guest, then sign up or log in with OTP when you want to open saved items, projects, or account tools.',
+            'Browse as a guest, then enter your phone number with OTP when you want to open saved items, projects, or account tools.',
       );
       return;
     }

@@ -179,8 +179,7 @@ class AppRouter {
     required String routeName,
     Object? arguments,
     String fallbackRouteName = homeOwnerInterface,
-    String message =
-        'Create an account or log in with OTP to open this part of the app.',
+    String message = 'Enter your phone number to continue with OTP.',
   }) {
     return HomeownerProtectedRouteGate(
       routeName: routeName,
@@ -533,7 +532,7 @@ class AppRouter {
             routeName: homeOwnerNotification,
             arguments: settings.arguments,
             message:
-                'Sign up or log in with OTP to view your homeowner notifications.',
+                'Enter your phone number to view your homeowner notifications.',
             child: const HomeOwnerNotificationPage(),
           ),
           settings: settings,
@@ -545,7 +544,7 @@ class AppRouter {
             routeName: homeOwnerEstimates,
             arguments: settings.arguments,
             message:
-                'Sign up or log in with OTP to open your saved estimates and synced items.',
+                'Enter your phone number to open your saved estimates and synced items.',
             child: HomeOwnerMainShell(
               initialTabIndex: 1,
               highlightEstimateId: RouteArgs.string(
@@ -565,7 +564,7 @@ class AppRouter {
             routeName: homeOwnerProjects,
             arguments: settings.arguments,
             message:
-                'Sign up or log in with OTP to manage your homeowner projects.',
+                'Enter your phone number to manage your homeowner projects.',
             child: const HomeOwnerMainShell(initialTabIndex: 2),
           ),
           settings: settings,
@@ -576,7 +575,7 @@ class AppRouter {
             routeName: homeOwnerProfile,
             arguments: settings.arguments,
             message:
-                'Sign up or log in with OTP to open profile, settings, and account tools.',
+                'Enter your phone number to open profile, settings, and account tools.',
             child: const HomeOwnerMainShell(initialTabIndex: 3),
           ),
           settings: settings,
@@ -606,7 +605,7 @@ class AppRouter {
             routeName: homeOwnerLiveChat,
             arguments: settings.arguments,
             message:
-                'Sign up or log in with OTP to chat with support from your account.',
+                'Enter your phone number to chat with support from your account.',
             child: const HomeOwnerLiveChatPage(),
           ),
           settings: settings,
@@ -617,7 +616,7 @@ class AppRouter {
             routeName: homeOwnerChatThreads,
             arguments: settings.arguments,
             message:
-                'Sign up or log in with OTP to open your homeowner message threads.',
+                'Enter your phone number to open your homeowner message threads.',
             child: const HomeOwnerChatThreadsPage(),
           ),
           settings: settings,
@@ -628,7 +627,7 @@ class AppRouter {
             routeName: homeOwnerProjectBids,
             arguments: settings.arguments,
             message:
-                'Sign up or log in with OTP to review bids and respond to vendors.',
+                'Enter your phone number to review bids and respond to vendors.',
             child: const HomeOwnerProjectBidsPage(),
           ),
           settings: settings,
@@ -639,7 +638,7 @@ class AppRouter {
             routeName: homeOwnerBidVendorChat,
             arguments: settings.arguments,
             message:
-                'Sign up or log in with OTP to chat with a vendor about your bid.',
+                'Enter your phone number to chat with a vendor about your bid.',
             child: const HomeOwnerBidVendorChatPage(),
           ),
           settings: settings,
@@ -658,7 +657,7 @@ class AppRouter {
           child: _protectedHomeownerRoute(
             routeName: homeOwnerCheckout,
             arguments: settings.arguments,
-            message: 'Sign up or log in with OTP to continue to checkout.',
+            message: 'Enter your phone number to continue to checkout.',
             child: const HomeOwnerCheckoutPage(),
           ),
           settings: settings,
@@ -670,7 +669,7 @@ class AppRouter {
             routeName: homeOwnerCheckoutPaymentProof,
             arguments: settings.arguments,
             message:
-                'Sign up or log in with OTP to continue payment verification.',
+                'Enter your phone number to continue payment verification.',
             child: HomeOwnerCheckoutPaymentProofPage.fromRouteArgs(proofArgs),
           ),
           settings: settings,

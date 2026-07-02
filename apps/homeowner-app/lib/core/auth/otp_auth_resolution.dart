@@ -68,15 +68,18 @@ class OtpAuthFinalizeRequest {
     required this.flow,
     required this.phoneE164,
     this.signupDraft,
+    this.allowProfileCompletion = false,
   });
 
   final HomeownerOtpAuthFlow flow;
   final String phoneE164;
   final OtpSignupDraft? signupDraft;
+  final bool allowProfileCompletion;
 
   Map<String, Object?> toMap() => {
     'flow': flow.value,
     'phoneE164': phoneE164,
     if (signupDraft != null) 'profileDraft': signupDraft!.toMap(),
+    if (allowProfileCompletion) 'allowProfileCompletion': true,
   };
 }

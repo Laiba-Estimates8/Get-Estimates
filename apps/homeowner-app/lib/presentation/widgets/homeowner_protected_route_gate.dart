@@ -10,9 +10,8 @@ class HomeownerProtectedRouteGate extends StatefulWidget {
     required this.routeName,
     this.routeArguments,
     this.fallbackRouteName = AppRouter.homeOwnerInterface,
-    this.title = 'Sign up or log in',
-    this.message =
-        'Create an account or log in with OTP to open this part of the app.',
+    this.title = 'Log in to continue',
+    this.message = 'Enter your phone number to continue with OTP.',
   });
 
   final Widget child;
