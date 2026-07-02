@@ -1,0 +1,50 @@
+class FabricatorProfile {
+  const FabricatorProfile({
+    required this.userId,
+    required this.fullName,
+    required this.phoneNumber,
+    required this.email,
+    required this.about,
+    required this.hasPasswordProvider,
+  });
+
+  final String userId;
+  final String fullName;
+  final String phoneNumber;
+  final String email;
+  final String about;
+  final bool hasPasswordProvider;
+
+  String get displayName => fullName.trim().isEmpty ? 'User' : fullName.trim();
+
+  String get displayPhoneNumber =>
+      phoneNumber.trim().isEmpty ? '+00 000 0000000' : phoneNumber.trim();
+
+  String get displayEmail {
+    final trimmed = email.trim();
+    if (trimmed.isNotEmpty) {
+      return trimmed;
+    }
+    final slug = displayName
+        .toLowerCase()
+        .replaceAll(RegExp(r'[^a-z0-9]+'), '.')
+        .replaceAll(RegExp(r'^\.+|\.+$'), '');
+    return '${slug.isEmpty ? 'user' : slug}@example.com';
+  }
+
+  String get displayAbout => about.trim().isEmpty
+      ? 'Professional fabricator available for residential and commercial projects.'
+      : about.trim();
+
+  String get initials {
+    final parts = displayName.split(RegExp(r'\s+'));
+    var value = '';
+    if (parts.isNotEmpty && parts.first.isNotEmpty) {
+      value += parts.first[0].toUpperCase();
+    }
+    if (parts.length > 1 && parts.last.isNotEmpty) {
+      value += parts.last[0].toUpperCase();
+    }
+    return value.isEmpty ? 'U' : value;
+  }
+}

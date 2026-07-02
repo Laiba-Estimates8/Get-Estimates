@@ -1,0 +1,236 @@
+import 'package:app/features/auth/data/mappers/synthetic_auth_email.dart';
+import 'package:app/features/profile/data/models/fabricator_profile_remote_model.dart';
+import 'package:app/features/profile/domain/entities/update_fabricator_profile_input.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
+
+class ProfileRemoteDataSource {
+  ProfileRemoteDataSource(this._auth, this._firestore);
+
+  final FirebaseAuth _auth;
+  final FirebaseFirestore _firestore;
+
+  Future<String> resolveCurrentUserId() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'Sign in again to continue.',
+      );
+    }
+    return user.uid;
+  }
+
+  Future<FabricatorProfileRemoteModel> loadProfile({
+    String? userId,
+    Source source = Source.serverAndCache,
+  }) async {
+    final currentUser = _auth.currentUser;
+    final targetUserId = userId ?? currentUser?.uid;
+    if (targetUserId == null || targetUserId.isEmpty) {
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'Sign in again to continue.',
+      );
+    }
+
+    User? authUser = currentUser;
+    if (currentUser != null && currentUser.uid == targetUserId) {
+      try {
+        await currentUser.reload();
+        authUser = _auth.currentUser ?? currentUser;
+      } catch (_) {}
+    } else {
+      authUser = null;
+    }
+
+    final snapshot = await _firestore
+        .collection('fabricators')
+        .doc(targetUserId)
+        .get(GetOptions(source: source));
+    return _composeProfile(
+      userId: targetUserId,
+      authUser: authUser,
+      firestoreData: snapshot.data(),
+    );
+  }
+
+  Stream<FabricatorProfileRemoteModel> watchProfile({String? userId}) async* {
+    final currentUserId = userId ?? await resolveCurrentUserId();
+    final authUser =
+        _auth.currentUser?.uid == currentUserId ? _auth.currentUser : null;
+    yield* _firestore
+        .collection('fabricators')
+        .doc(currentUserId)
+        .snapshots()
+        .map(
+          (snapshot) => _composeProfile(
+            userId: currentUserId,
+            authUser: authUser,
+            firestoreData: snapshot.data(),
+          ),
+        );
+  }
+
+  Future<void> updateCurrentProfile(UpdateFabricatorProfileInput input) async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'Sign in again to save changes.',
+      );
+    }
+
+    await user.reload();
+    var activeUser = _auth.currentUser ?? user;
+
+    if (input.wantsPasswordChange) {
+      final newPassword = input.newPassword.trim();
+      if (newPassword.length < 6) {
+        throw FirebaseAuthException(
+          code: 'weak-password',
+          message: 'New password must be at least 6 characters.',
+        );
+      }
+      if (newPassword != input.confirmPassword.trim()) {
+        throw FirebaseAuthException(
+          code: 'password-mismatch',
+          message: 'New password and confirmation do not match.',
+        );
+      }
+
+      final hasPasswordProvider = _hasPasswordProvider(activeUser);
+      if (hasPasswordProvider) {
+        if (input.currentPassword.isEmpty) {
+          throw FirebaseAuthException(
+            code: 'missing-current-password',
+            message: 'Enter your current password.',
+          );
+        }
+        var email = resolveAuthEmailForPasswordProvider(activeUser);
+        email ??= await fetchSyntheticEmailFromUserFirestore(activeUser.uid);
+        if (email == null || email.isEmpty) {
+          throw FirebaseAuthException(
+            code: 'missing-email',
+            message: 'Could not verify your account email. Try again later.',
+          );
+        }
+        final credential = EmailAuthProvider.credential(
+          email: email,
+          password: input.currentPassword,
+        );
+        await activeUser.reauthenticateWithCredential(credential);
+        await activeUser.updatePassword(newPassword);
+      } else {
+        final tenDigits = await resolveTenDigitPhoneForUser(activeUser);
+        if (tenDigits == null || tenDigits.length != 10) {
+          throw FirebaseAuthException(
+            code: 'missing-phone-number',
+            message: 'Add a verified phone number before setting a password.',
+          );
+        }
+        final syntheticEmail = syntheticEmailFromTenDigits(tenDigits);
+        if (syntheticEmail.isEmpty) {
+          throw FirebaseAuthException(
+            code: 'invalid-phone-number',
+            message: 'Invalid phone on file. Update your phone and retry.',
+          );
+        }
+        final credential = EmailAuthProvider.credential(
+          email: syntheticEmail,
+          password: newPassword,
+        );
+        await activeUser.linkWithCredential(credential);
+        await activeUser.reload();
+        activeUser = _auth.currentUser ?? activeUser;
+      }
+    }
+
+    final fullName = input.fullName.trim();
+    if (fullName.isNotEmpty) {
+      try {
+        await activeUser.updateDisplayName(fullName);
+      } catch (_) {}
+    }
+
+    final phoneNumber = input.phoneNumber.trim();
+    await _firestore.collection('fabricators').doc(activeUser.uid).set({
+      'fullName': fullName,
+      'name': fullName,
+      'phoneNumber': phoneNumber,
+      'phone': phoneNumber,
+      'updatedAt': FieldValue.serverTimestamp(),
+    }, SetOptions(merge: true));
+  }
+
+  Future<void> signOut() {
+    return _auth.signOut();
+  }
+
+  Future<void> requestCurrentAccountDeletion() async {
+    final user = _auth.currentUser;
+    if (user == null) {
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'Sign in again to continue.',
+      );
+    }
+    final scheduledFor = DateTime.now().add(const Duration(days: 7));
+    await _firestore.collection('fabricators').doc(user.uid).set({
+      'accountDeletionRequestedAt': FieldValue.serverTimestamp(),
+      'accountDeletionScheduledFor': Timestamp.fromDate(scheduledFor),
+      'accountStatus': 'pending_deletion',
+    }, SetOptions(merge: true));
+  }
+
+  FabricatorProfileRemoteModel _composeProfile({
+    required String userId,
+    required User? authUser,
+    required Map<String, dynamic>? firestoreData,
+  }) {
+    final fullName = _firstNonEmpty(
+      firestoreData?['fullName'],
+      firestoreData?['name'],
+      firestoreData?['firstName'],
+      authUser?.displayName,
+    );
+    final phoneNumber = _firstNonEmpty(
+      firestoreData?['phoneNumber'],
+      firestoreData?['phone'],
+      authUser?.phoneNumber,
+    );
+    final email = _firstNonEmpty(
+      firestoreData?['email'],
+      firestoreData?['contactEmail'],
+      authUser?.email,
+    );
+    final about = _firstNonEmpty(
+      firestoreData?['about'],
+      firestoreData?['bio'],
+      firestoreData?['description'],
+    );
+
+    return FabricatorProfileRemoteModel(
+      userId: userId,
+      fullName: fullName,
+      phoneNumber: phoneNumber,
+      email: email,
+      about: about,
+      hasPasswordProvider: authUser == null ? false : _hasPasswordProvider(authUser),
+    );
+  }
+
+  bool _hasPasswordProvider(User user) {
+    return user.providerData.any((provider) => provider.providerId == 'password');
+  }
+
+  String _firstNonEmpty(Object? first, [Object? second, Object? third, Object? fourth]) {
+    for (final candidate in [first, second, third, fourth]) {
+      final value = candidate?.toString().trim() ?? '';
+      if (value.isNotEmpty) {
+        return value;
+      }
+    }
+    return '';
+  }
+}

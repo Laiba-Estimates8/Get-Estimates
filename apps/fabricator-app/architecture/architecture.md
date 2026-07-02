@@ -164,11 +164,11 @@ lib/
     │   │       └── auth_repository.dart
     │   │
     │   ├── application/
-    │   │   └── usecases/
-    │   │       ├── request_otp_usecase.dart
-    │   │       ├── verify_otp_usecase.dart
-    │   │       ├── restore_session_usecase.dart
-    │   │       └── logout_user_usecase.dart
+    │   │   └── use_cases/
+    │   │       ├── request_otp_use_case.dart
+    │   │       ├── verify_otp_use_case.dart
+    │   │       ├── restore_session_use_case.dart
+    │   │       └── logout_user_use_case.dart
     │   │
     │   ├── data/
     │   │   ├── datasources/
@@ -396,10 +396,10 @@ class Estimate {
   final String id;
   final String customerId;
   final List<EstimateItem> items;
-  final double subtotal;
-  final double discountAmount;
-  final double taxAmount;
-  final double grandTotal;
+  final Money subtotal;
+  final Money discountAmount;
+  final Money taxAmount;
+  final Money grandTotal;
   final SyncStatus syncStatus;
 
   const Estimate({
@@ -413,6 +413,12 @@ class Estimate {
     required this.syncStatus,
   });
 }
+```
+Money Rule
+```text
+Never use double for currency.
+Use a Money value object, Decimal, or integer minor units.
+All estimate and order totals must be calculated through domain-safe money types.
 ```
 Example repository contract:
 ```dart
@@ -439,7 +445,7 @@ Repository implementation lives in data.
 5. Application Layer
 ```text
 application/
-└── usecases/
+└── use_cases/
 ```
 Application layer contains use cases/interactors.
 Use a use case when an action has:
@@ -474,24 +480,28 @@ class CreateEstimateUseCase {
 
     if (customer == null) {
       return Result.failure(
-        NotFoundFailure('Customer not found'),
+        const NotFoundFailure(
+          code: FailureCode.customerNotFound,
+        ),
       );
     }
 
     if (params.items.isEmpty) {
       return Result.failure(
-        ValidationFailure('Estimate must have at least one item'),
+        const ValidationFailure(
+          code: FailureCode.estimateMustContainItems,
+        ),
       );
     }
 
-    final subtotal = params.items.fold<double>(
-      0,
-      (total, item) => total + item.price * item.quantity,
+    final subtotal = params.items.fold<Money>(
+      Money.zero(),
+      (total, item) => total + item.total,
     );
 
-    final discountAmount = subtotal * params.discountPercent / 100;
+    final discountAmount = subtotal.percentage(params.discountPercent);
     final taxableAmount = subtotal - discountAmount;
-    final taxAmount = taxableAmount * params.taxPercent / 100;
+    final taxAmount = taxableAmount.percentage(params.taxPercent);
     final grandTotal = taxableAmount + taxAmount;
 
     final estimate = Estimate(
@@ -542,6 +552,9 @@ Rule:
 Never return raw exceptions from use cases.
 Never let the UI ignore failure states silently.
 Make success and failure handling explicit at compile time.
+Repository and use case layers return Failure codes, not final UI strings.
+Presentation maps Failure codes to localized text.
+Do not hardcode user-facing messages inside domain, application, or data layers.
 ```
 For commands that return no data, prefer `Result<Unit>` instead of spreading `Result.success(null)` everywhere.
 Example:
@@ -569,6 +582,18 @@ Future<Result<Unit>> refreshProducts() async {
     );
   }
 }
+```
+Localization Rule
+```dart
+return Result.failure(
+  const NetworkFailure(
+    code: FailureCode.productsRefreshFailed,
+  ),
+);
+```
+UI example:
+```dart
+final message = context.l10n.failureMessage(failure.code);
 ```
 ---
 6. Data Layer
@@ -726,21 +751,35 @@ class ProductRepositoryImpl implements ProductRepository {
       logger.debug('Product refresh skipped: ${e.message}');
 
       return Result.failure(
-        NetworkFailure('Could not refresh products. Showing saved data.'),
+        const NetworkFailure(
+          code: FailureCode.productsRefreshFailed,
+        ),
       );
     } on UnauthorizedException {
       return Result.failure(
-        AuthFailure('Session expired. Please login again.'),
+        const AuthFailure(
+          code: FailureCode.sessionExpired,
+        ),
       );
     } catch (e, stackTrace) {
       logger.error('Product refresh failed', e, stackTrace);
 
       return Result.failure(
-        UnknownFailure('Something went wrong while refreshing products.'),
+        const UnknownFailure(
+          code: FailureCode.unknown,
+        ),
       );
     }
   }
 }
+```
+Mapper Maintenance Rule
+```text
+DTO, LocalModel, and Entity separation is intentional and should not be collapsed.
+Accept the maintenance cost explicitly.
+Use freezed and json_serializable for DTOs and LocalModels.
+Keep mapper tests mandatory for every syncable feature.
+Add lint or CI checks so mapper changes cannot drift silently from schemas.
 ```
 ---
 8. Offline-First Rules
@@ -791,6 +830,13 @@ SyncManager pushes change when possible
 Remote success updates local record
 ↓
 Mark sync_status as synced
+```
+Reactive UI Ordering Rule
+```text
+Active UI streams must sort by stable local keys or user-facing fields.
+Do not sort active lists by remote_id, sync timestamps, or other server-generated values.
+Server reconciliation must not cause items to jump unexpectedly on screen.
+Prefer local UUID primary keys and stable domain sort fields such as estimate_date.
 ```
 ---
 9. Connectivity Rule
@@ -868,11 +914,13 @@ remote_id
 sync_status
 operation_type
 retry_count
+next_retry_at
 last_synced_at
 created_at
 updated_at
 deleted_at
 sync_error
+last_error
 idempotency_key
 ```
 Example:
@@ -903,11 +951,33 @@ refreshes remote data into local cache
 SyncManager:
 ```text
 reads sync_queue
+compacts redundant tasks before processing
 retries failed tasks
 handles backoff
 handles conflicts
 pushes local changes to remote
 marks tasks complete/failed
+```
+Sync Queue Compaction Rule
+```text
+The sync queue must compact tasks per entity before processing.
+Create + Delete for the same unsynced entity should neutralize each other and be removed locally.
+Multiple Update tasks for the same entity should be squashed into one task with the latest state.
+If a Delete exists for an entity, older pending Update tasks for that entity must be discarded.
+Do not let stale queue rows waste battery, bandwidth, or server capacity.
+```
+Conflict and Tombstone Rules
+```text
+Every syncable entity must define a conflict strategy.
+Allowed strategies:
+- server wins
+- client wins
+- latest updated_at wins
+- manual merge
+- field-level merge
+
+Deleted records must use soft delete or tombstones until remote delete is confirmed.
+Do not hard-delete locally while a pending delete still needs to sync.
 ```
 Example:
 ```dart
@@ -946,11 +1016,44 @@ class EstimateRepositoryImpl implements EstimateRepository {
       logger.error('Saving estimate failed', e, stackTrace);
 
       return Result.failure(
-        LocalDatabaseFailure('Could not save estimate.'),
+        const LocalDatabaseFailure(
+          code: FailureCode.estimateSaveFailed,
+        ),
       );
     }
   }
 }
+```
+Refresh Policy
+```text
+Refresh remote data on first screen open, pull-to-refresh, app resume when cache is stale, and when connectivity returns for pending sync.
+After successful create, update, or delete reconciliation, refresh or merge local state in a predictable way.
+Each repository may define cache staleness thresholds when needed.
+```
+Auth and Session Lifecycle Rules
+```text
+Access token lives in memory.
+Refresh token lives in secure storage.
+401 responses trigger one refresh attempt.
+If refresh fails, clear session and redirect to login.
+Logout must clear tokens, user-scoped cache, sync queue, and sensitive local data.
+Do not keep previous user data visible after logout.
+For multi-user apps, local tables must include user_id, company_id, or tenant_id, or use a separate database per logged-in user.
+```
+API Client Rules
+```text
+Every request must have timeout, error mapping, auth token injection, and request/response logging with sensitive fields redacted.
+Retry only safe or idempotent requests by default.
+Do not blindly retry create, update, or delete unless idempotency keys are used.
+Support cancellation where needed and define pagination behavior for list endpoints.
+```
+Security Rules
+```text
+Never log access tokens, refresh tokens, OTP codes, phone numbers, email addresses, or full sensitive payloads.
+Logging interceptors must redact sensitive fields.
+Secrets must not be stored in the Flutter app.
+Use secure storage for tokens.
+Use encrypted local persistence when storing sensitive customer or order data.
 ```
 ---
 11. BLoC Rules
@@ -1084,6 +1187,20 @@ class ProductListBloc extends Bloc<ProductListEvent, ProductListState> {
 }
 ```
 ---
+One-Time UI Effect Rule
+```text
+Persistent screen data belongs in state.
+One-time actions belong in UI effects handled by BlocListener.
+Examples:
+- navigation
+- snackbar
+- dialog
+- bottom sheet
+- permission request
+
+Do not model one-time effects as permanent state unless they carry a unique effect id.
+```
+---
 12. `emit.isDone` Rule
 Add this rule to your team guide:
 ```text
@@ -1134,6 +1251,13 @@ Search typing             → restartable + debounce
 Create/update/delete      → sequential
 Sync queue processing     → sequential
 Independent logging       → concurrent
+```
+Sequential Safety Rule
+```text
+Sequential event processing preserves order but does not guarantee later events are still valid.
+At the top of each sequential mutation handler, check whether current state still allows the operation.
+If the BLoC has entered a blocking failure state, drop or cancel queued follow-up mutations instead of blindly replaying them.
+Use idempotent commands where possible so retries and duplicate taps are safe.
 ```
 Examples:
 ```dart
@@ -1365,6 +1489,19 @@ Golden rule:
 ```text
 Outer layers depend inward.
 Inner layers do not know outer layers.
+```
+Architecture Enforcement
+```text
+Dependency boundaries must be enforced in CI.
+CI must fail when:
+- domain imports Flutter, Dio, database, BLoC, DTOs, or LocalModels
+- data imports presentation
+- core imports features
+- shared/domain imports Flutter
+- shared/ui imports feature code
+
+Use custom_lint, import_lint, dart_code_metrics, or a CI script.
+Architecture rules must not rely only on team discipline.
 ```
 ---
 19. Naming Rules
