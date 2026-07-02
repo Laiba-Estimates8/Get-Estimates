@@ -8,7 +8,7 @@ import 'package:office_suite/services/user_management_service.dart'
 
 class AttendanceService {
   AttendanceService({FirebaseFirestore? firestore})
-      : _db = firestore ?? FirebaseFirestore.instance;
+    : _db = firestore ?? FirebaseFirestore.instance;
 
   final FirebaseFirestore _db;
   static const _col = 'attendance';
@@ -30,20 +30,24 @@ class AttendanceService {
     AppLogger.attendance(message);
   }
 
-  static String _formatAliasList(Iterable<String> aliases) =>
-      aliases.map((value) => value.trim()).where((value) => value.isNotEmpty).join(', ');
+  static String _formatAliasList(Iterable<String> aliases) => aliases
+      .map((value) => value.trim())
+      .where((value) => value.isNotEmpty)
+      .join(', ');
 
   static String _describeDocs(
     Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
   ) {
-    return docs.map((doc) {
-      final data = doc.data();
-      final checkIn = _checkInDate(data)?.toIso8601String() ?? 'null';
-      final checkOut = _checkOutDate(data)?.toIso8601String() ?? 'null';
-      final status = data['status'] ?? 'null';
-      final userId = data['userId'] ?? 'null';
-      return '${doc.id}{userId:$userId,status:$status,checkIn:$checkIn,checkOut:$checkOut}';
-    }).join(', ');
+    return docs
+        .map((doc) {
+          final data = doc.data();
+          final checkIn = _checkInDate(data)?.toIso8601String() ?? 'null';
+          final checkOut = _checkOutDate(data)?.toIso8601String() ?? 'null';
+          final status = data['status'] ?? 'null';
+          final userId = data['userId'] ?? 'null';
+          return '${doc.id}{userId:$userId,status:$status,checkIn:$checkIn,checkOut:$checkOut}';
+        })
+        .join(', ');
   }
 
   static DateTime _startOfDay(DateTime d) => DateTime(d.year, d.month, d.day);
@@ -52,6 +56,8 @@ class AttendanceService {
   static DateTime _startOfMonth(DateTime d) => DateTime(d.year, d.month, 1);
   static DateTime _endOfMonth(DateTime d) =>
       DateTime(d.year, d.month + 1, 0, 23, 59, 59);
+  static bool _isSameCalendarDay(DateTime a, DateTime b) =>
+      a.year == b.year && a.month == b.month && a.day == b.day;
 
   static DateTime? _checkInDate(Map<String, dynamic> data) =>
       (data['checkIn'] as Timestamp?)?.toDate();
@@ -126,12 +132,23 @@ class AttendanceService {
     return open;
   }
 
+  static List<QueryDocumentSnapshot<Map<String, dynamic>>> _openRecordsForDay(
+    Iterable<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+    DateTime day,
+  ) {
+    final open = docs.where((d) {
+      final data = d.data();
+      final checkIn = _checkInDate(data);
+      return checkIn != null &&
+          _isSameCalendarDay(checkIn, day) &&
+          _isOpenRecord(data);
+    }).toList();
+    sortByCheckInDesc(open);
+    return open;
+  }
+
   Future<List<QueryDocumentSnapshot<Map<String, dynamic>>>>
-      _fetchUserRecordsInRange(
-    String userId,
-    DateTime start,
-    DateTime end,
-  ) async {
+  _fetchUserRecordsInRange(String userId, DateTime start, DateTime end) async {
     final userIds = await _resolveAttendanceUserIds(userId);
     _log(
       'Fetching attendance range for uid=$userId aliases=$userIds '
@@ -170,7 +187,9 @@ class AttendanceService {
       _log('All attendance docs for uid=$userId -> [${_describeDocs(docs)}]');
       return docs;
     } catch (error, stackTrace) {
-      _log('All attendance fetch failed for uid=$userId aliases=$userIds error=$error');
+      _log(
+        'All attendance fetch failed for uid=$userId aliases=$userIds error=$error',
+      );
       AppLogger.attendance(
         'All attendance fetch stack uid=$userId aliases=$userIds error=$error stack=$stackTrace',
       );
@@ -186,13 +205,19 @@ class AttendanceService {
     return open.isEmpty ? null : open.first;
   }
 
+  Future<QueryDocumentSnapshot<Map<String, dynamic>>?>
+  _fetchLatestOpenRecordForDay(String userId, DateTime day) async {
+    final docs = await _fetchUserRecords(userId);
+    final open = _openRecordsForDay(docs, day);
+    return open.isEmpty ? null : open.first;
+  }
+
   Future<DocumentSnapshot<Map<String, dynamic>>> _readUserDoc(String userId) {
     return _db.collection(_users).doc(userId).get();
   }
 
-  Future<DocumentSnapshot<Map<String, dynamic>>?> _readActiveAttendanceDocFromUser(
-    String userId,
-  ) async {
+  Future<DocumentSnapshot<Map<String, dynamic>>?>
+  _readActiveAttendanceDocFromUser(String userId) async {
     final userDoc = await _readUserDoc(userId);
     final userData = userDoc.data() ?? <String, dynamic>{};
     final activeDocId = _readStringField(userData, _activeAttendanceIdField);
@@ -243,7 +268,10 @@ class AttendanceService {
       'Updating active attendance pointer uid=$userId doc=${doc.id} '
       'status=${payload[_activeAttendanceStatusField]} pointerUserId=$pointerUserId',
     );
-    await _db.collection(_users).doc(userId).set(payload, SetOptions(merge: true));
+    await _db
+        .collection(_users)
+        .doc(userId)
+        .set(payload, SetOptions(merge: true));
   }
 
   Future<void> _clearActiveAttendancePointer(
@@ -298,8 +326,9 @@ class AttendanceService {
         'docs=[${_describeDocs(equalSnap.docs)}]',
       );
 
-      final whereInIds =
-          aliases.isEmpty ? <String>[userId] : aliases.take(10).toList();
+      final whereInIds = aliases.isEmpty
+          ? <String>[userId]
+          : aliases.take(10).toList();
       final whereInSnap = await _db
           .collection(_col)
           .where('userId', whereIn: whereInIds)
@@ -339,8 +368,9 @@ class AttendanceService {
       final currentUserDoc = await _db.collection(_users).doc(trimmedUid).get();
       final currentData = currentUserDoc.data() ?? <String, dynamic>{};
       final employeeId = (currentData['employeeId'] as String? ?? '').trim();
-      final email =
-          (currentData['email'] as String? ?? '').trim().toLowerCase();
+      final email = (currentData['email'] as String? ?? '')
+          .trim()
+          .toLowerCase();
       final manualAliases = _readManualAliases(currentData);
       _log(
         'Resolving attendance aliases for uid=$trimmedUid '
@@ -491,7 +521,8 @@ class AttendanceService {
       if (!enabled) {
         if (required) {
           throw StateError(
-              'Location service is off. Please enable GPS and try again.');
+            'Location service is off. Please enable GPS and try again.',
+          );
         }
         return null;
       }
@@ -500,7 +531,8 @@ class AttendanceService {
       if (perm == LocationPermission.denied) {
         perm = await Geolocator.requestPermission();
       }
-      final canAccess = perm == LocationPermission.whileInUse ||
+      final canAccess =
+          perm == LocationPermission.whileInUse ||
           perm == LocationPermission.always;
       if (!canAccess) {
         if (required) {
@@ -530,7 +562,8 @@ class AttendanceService {
       if (lat == null || lng == null) {
         if (required) {
           throw StateError(
-              'Could not read location. Please retry outdoors or with better signal.');
+            'Could not read location. Please retry outdoors or with better signal.',
+          );
         }
         return null;
       }
@@ -550,29 +583,36 @@ class AttendanceService {
     _log(
       'autoCheckIn start uid=$userId latitude=$latitude longitude=$longitude',
     );
+    final today = DateTime.now();
     final openRecord = await _fetchLatestOpenRecord(userId);
     if (openRecord != null) {
       final openData = openRecord.data();
       final openCheckIn = _checkInDate(openData);
       if (openCheckIn != null) {
+        final staleDay = !_isSameCalendarDay(openCheckIn, today);
         final expired = _shiftExpired(openCheckIn);
         _log(
           'Found open record during check-in doc=${openRecord.id} '
-          'checkIn=${openCheckIn.toIso8601String()} expired=$expired',
+          'checkIn=${openCheckIn.toIso8601String()} expired=$expired staleDay=$staleDay',
         );
-        if (!expired) {
+        if (!expired && !staleDay) {
           await _setActiveAttendancePointer(userId, openRecord);
           return openRecord.id;
         }
+        final staleCloseOut = _endOfDay(openCheckIn);
         await _db.collection(_col).doc(openRecord.id).update({
-          'checkOut': Timestamp.fromDate(openCheckIn.add(_shiftDuration)),
+          'checkOut': Timestamp.fromDate(
+            staleDay ? staleCloseOut : openCheckIn.add(_shiftDuration),
+          ),
           'status': AttendanceStatus.present,
         });
-        await _clearActiveAttendancePointer(userId, expectedDocId: openRecord.id);
+        await _clearActiveAttendancePointer(
+          userId,
+          expectedDocId: openRecord.id,
+        );
       }
     }
 
-    final today = DateTime.now();
     final start = _startOfDay(today);
     final end = _endOfDay(today);
 
@@ -637,9 +677,7 @@ class AttendanceService {
       longitude: coords?.longitude,
     );
 
-    if (recordId != null &&
-        coords != null &&
-        recordId.trim().isNotEmpty) {
+    if (recordId != null && coords != null && recordId.trim().isNotEmpty) {
       final snap = await _db.collection(_col).doc(recordId).get();
       final data = snap.data();
       if (data != null &&
@@ -656,7 +694,10 @@ class AttendanceService {
   Future<void> captureLocationForToday(String userId) async {
     final coords = await _readCurrentLocation(required: true);
 
-    final latestOpen = await _fetchLatestOpenRecord(userId);
+    final latestOpen = await _fetchLatestOpenRecordForDay(
+      userId,
+      DateTime.now(),
+    );
     if (latestOpen == null) {
       throw StateError('No active check-in found. Please check in first.');
     }
@@ -689,7 +730,10 @@ class AttendanceService {
     final pointerUserId = _readStringField(data, 'userId');
     await ref.update(update);
     if (pointerUserId != null) {
-      await _clearActiveAttendancePointer(pointerUserId, expectedDocId: recordId);
+      await _clearActiveAttendancePointer(
+        pointerUserId,
+        expectedDocId: recordId,
+      );
     }
   }
 
@@ -699,7 +743,10 @@ class AttendanceService {
     double? checkOutLongitude,
   }) async {
     _log('checkOutToday uid=$userId');
-    final latestOpen = await _fetchLatestOpenRecord(userId);
+    final latestOpen = await _fetchLatestOpenRecordForDay(
+      userId,
+      DateTime.now(),
+    );
     if (latestOpen == null) {
       _log('checkOutToday found no open record for uid=$userId');
       throw StateError('No active check-in found.');
@@ -774,7 +821,10 @@ class AttendanceService {
   }
 
   Future<void> _upsertStatus(
-      String userId, DateTime date, String status) async {
+    String userId,
+    DateTime date,
+    String status,
+  ) async {
     final start = _startOfDay(date);
     final end = _endOfDay(date);
 
@@ -806,123 +856,164 @@ class AttendanceService {
   }
 
   Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> streamTodayRecord(
-      String userId) async* {
+    String userId,
+  ) async* {
     _log('streamTodayRecord compatibility subscribe uid=$userId');
-    yield* streamTodayDisplayRecord(userId).map((doc) {
-      if (doc == null) {
-        _log('streamTodayRecord compatibility no doc uid=$userId');
-        return <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-      }
-      if (doc is QueryDocumentSnapshot<Map<String, dynamic>>) {
-        _log(
-          'streamTodayRecord compatibility returning query doc uid=$userId doc=${doc.id}',
-        );
-        return <QueryDocumentSnapshot<Map<String, dynamic>>>[doc];
-      }
-      _log(
-        'streamTodayRecord compatibility received non-query doc uid=$userId doc=${doc.id}',
-      );
-      return <QueryDocumentSnapshot<Map<String, dynamic>>>[];
-    }).handleError((error, stackTrace) {
-      _log('streamTodayRecord compatibility error uid=$userId error=$error');
-      AppLogger.attendance(
-        'streamTodayRecord compatibility stack uid=$userId error=$error stack=$stackTrace',
-      );
-    });
+    yield* streamTodayDisplayRecord(userId)
+        .map((doc) {
+          if (doc == null) {
+            _log('streamTodayRecord compatibility no doc uid=$userId');
+            return <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+          }
+          if (doc is QueryDocumentSnapshot<Map<String, dynamic>>) {
+            _log(
+              'streamTodayRecord compatibility returning query doc uid=$userId doc=${doc.id}',
+            );
+            return <QueryDocumentSnapshot<Map<String, dynamic>>>[doc];
+          }
+          _log(
+            'streamTodayRecord compatibility received non-query doc uid=$userId doc=${doc.id}',
+          );
+          return <QueryDocumentSnapshot<Map<String, dynamic>>>[];
+        })
+        .handleError((error, stackTrace) {
+          _log(
+            'streamTodayRecord compatibility error uid=$userId error=$error',
+          );
+          AppLogger.attendance(
+            'streamTodayRecord compatibility stack uid=$userId error=$error stack=$stackTrace',
+          );
+        });
   }
 
   Stream<DocumentSnapshot<Map<String, dynamic>>?> streamTodayDisplayRecord(
     String userId,
   ) async* {
-    final now = DateTime.now();
-    final start = _startOfDay(now);
-    final end = _endOfDay(now);
     final userIds = await _resolveAttendanceUserIds(userId);
     await _runAttendanceParityDiagnostics(userId, userIds);
     _log('streamTodayDisplayRecord subscribe uid=$userId aliases=$userIds');
-    yield* _db.collection(_users).doc(userId).snapshots().asyncMap((userSnap) async {
-      _log(
-        'streamTodayDisplayRecord user snapshot uid=$userId exists=${userSnap.exists} data=${userSnap.data()}',
-      );
-      final userData = userSnap.data() ?? <String, dynamic>{};
-      final pointerDocId = _readStringField(userData, _activeAttendanceIdField);
+    yield* _db
+        .collection(_users)
+        .doc(userId)
+        .snapshots()
+        .asyncMap((userSnap) async {
+          final now = DateTime.now();
+          final start = _startOfDay(now);
+          final end = _endOfDay(now);
+          _log(
+            'streamTodayDisplayRecord user snapshot uid=$userId exists=${userSnap.exists} data=${userSnap.data()}',
+          );
+          final userData = userSnap.data() ?? <String, dynamic>{};
+          final pointerDocId = _readStringField(
+            userData,
+            _activeAttendanceIdField,
+          );
 
-      if (pointerDocId != null) {
-        try {
-          // _log(
-          //   'streamTodayDisplayRecord pointer doc start uid=$userId doc=$pointerDocId',
-          // );
-          final pointerDoc = await _db.collection(_col).doc(pointerDocId).get();
-          if (pointerDoc.exists) {
-            _log(
-              'streamTodayDisplayRecord using pointer doc=$pointerDocId uid=$userId data=${pointerDoc.data()}',
-            );
-            return pointerDoc;
+          if (pointerDocId != null) {
+            try {
+              // _log(
+              //   'streamTodayDisplayRecord pointer doc start uid=$userId doc=$pointerDocId',
+              // );
+              final pointerDoc = await _db
+                  .collection(_col)
+                  .doc(pointerDocId)
+                  .get();
+              if (pointerDoc.exists) {
+                final pointerData = pointerDoc.data() ?? <String, dynamic>{};
+                final pointerCheckIn = _checkInDate(pointerData);
+                final pointerCheckOut = _checkOutDate(pointerData);
+                final isPointerToday =
+                    pointerCheckIn != null &&
+                    _isSameCalendarDay(pointerCheckIn, now);
+                final isPointerOpenToday =
+                    isPointerToday && pointerCheckOut == null;
+                final isPointerClosedToday =
+                    isPointerToday && pointerCheckOut != null;
+                if (isPointerOpenToday || isPointerClosedToday) {
+                  _log(
+                    'streamTodayDisplayRecord using pointer doc=$pointerDocId uid=$userId '
+                    'checkIn=${pointerCheckIn.toIso8601String()} checkOut=${pointerCheckOut?.toIso8601String()}',
+                  );
+                  return pointerDoc;
+                }
+                _log(
+                  'streamTodayDisplayRecord ignoring stale pointer doc=$pointerDocId uid=$userId '
+                  'checkIn=${pointerCheckIn?.toIso8601String()} checkOut=${pointerCheckOut?.toIso8601String()}',
+                );
+                await _clearActiveAttendancePointer(
+                  userId,
+                  expectedDocId: pointerDocId,
+                );
+              }
+              // _log(
+              //   'streamTodayDisplayRecord pointer doc missing uid=$userId doc=$pointerDocId',
+              // );
+            } catch (error) {
+              // _log(
+              //   'streamTodayDisplayRecord pointer doc failed uid=$userId doc=$pointerDocId error=$error',
+              // );
+              // AppLogger.attendance(
+              //   'streamTodayDisplayRecord pointer doc stack uid=$userId doc=$pointerDocId '
+              //   'error=$error stack=$stackTrace',
+              // );
+            }
           }
-          // _log(
-          //   'streamTodayDisplayRecord pointer doc missing uid=$userId doc=$pointerDocId',
-          // );
-        } catch (error, stackTrace) {
-          // _log(
-          //   'streamTodayDisplayRecord pointer doc failed uid=$userId doc=$pointerDocId error=$error',
-          // );
-          // AppLogger.attendance(
-          //   'streamTodayDisplayRecord pointer doc stack uid=$userId doc=$pointerDocId '
-          //   'error=$error stack=$stackTrace',
-          // );
-        }
-      }
 
-      try {
-        _log(
-          'streamTodayDisplayRecord whereIn fallback start uid=$userId aliases=[${_formatAliasList(userIds)}] '
-          'start=${start.toIso8601String()} end=${end.toIso8601String()}',
-        );
-        final snap = await _db
-            .collection(_col)
-            .where('userId', whereIn: userIds)
-            .get();
-        _log(
-          'streamTodayDisplayRecord fallback snapshot uid=$userId rawDocs=[${_describeDocs(snap.docs)}]',
-        );
-        final open = _openRecords(snap.docs);
-        if (open.isNotEmpty) {
-          await _setActiveAttendancePointer(userId, open.first);
-          _log(
-            'streamTodayDisplayRecord fallback selected open doc=${open.first.id} for uid=$userId',
-          );
-          return open.first;
-        }
-        final docs = filterByCheckInRange(snap.docs, start, end);
-        sortByCheckInDesc(docs);
-        if (docs.isNotEmpty) {
-          await _setActiveAttendancePointer(userId, docs.first);
-          _log(
-            'streamTodayDisplayRecord fallback selected same-day doc=${docs.first.id} for uid=$userId',
-          );
-          return docs.first;
-        }
-      } catch (error, stackTrace) {
-        _log(
-          'streamTodayDisplayRecord fallback query failed uid=$userId error=$error',
-        );
-        AppLogger.attendance(
-          'streamTodayDisplayRecord fallback query stack uid=$userId error=$error stack=$stackTrace',
-        );
-      }
+          try {
+            _log(
+              'streamTodayDisplayRecord whereIn fallback start uid=$userId aliases=[${_formatAliasList(userIds)}] '
+              'start=${start.toIso8601String()} end=${end.toIso8601String()}',
+            );
+            final snap = await _db
+                .collection(_col)
+                .where('userId', whereIn: userIds)
+                .get();
+            _log(
+              'streamTodayDisplayRecord fallback snapshot uid=$userId rawDocs=[${_describeDocs(snap.docs)}]',
+            );
+            final open = _openRecordsForDay(snap.docs, now);
+            if (open.isNotEmpty) {
+              await _setActiveAttendancePointer(userId, open.first);
+              _log(
+                'streamTodayDisplayRecord fallback selected open doc=${open.first.id} for uid=$userId',
+              );
+              return open.first;
+            }
+            final docs = filterByCheckInRange(snap.docs, start, end);
+            sortByCheckInDesc(docs);
+            if (docs.isNotEmpty) {
+              await _setActiveAttendancePointer(userId, docs.first);
+              _log(
+                'streamTodayDisplayRecord fallback selected same-day doc=${docs.first.id} for uid=$userId',
+              );
+              return docs.first;
+            }
+          } catch (error, stackTrace) {
+            _log(
+              'streamTodayDisplayRecord fallback query failed uid=$userId error=$error',
+            );
+            AppLogger.attendance(
+              'streamTodayDisplayRecord fallback query stack uid=$userId error=$error stack=$stackTrace',
+            );
+          }
 
-      _log('streamTodayDisplayRecord no display doc for uid=$userId');
-      return null;
-    }).handleError((error, stackTrace) {
-      _log('streamTodayDisplayRecord stream error uid=$userId error=$error');
-      AppLogger.attendance(
-        'streamTodayDisplayRecord stream stack uid=$userId error=$error stack=$stackTrace',
-      );
-    });
+          _log('streamTodayDisplayRecord no display doc for uid=$userId');
+          return null;
+        })
+        .handleError((error, stackTrace) {
+          _log(
+            'streamTodayDisplayRecord stream error uid=$userId error=$error',
+          );
+          AppLogger.attendance(
+            'streamTodayDisplayRecord stream stack uid=$userId error=$error stack=$stackTrace',
+          );
+        });
   }
 
   Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> streamMonth(
-      String userId, DateTime month) async* {
+    String userId,
+    DateTime month,
+  ) async* {
     final start = _startOfMonth(month);
     final end = _endOfMonth(month);
     final userIds = await _resolveAttendanceUserIds(userId);
@@ -939,7 +1030,8 @@ class AttendanceService {
             'streamMonth snapshot uid=$userId rawDocs=[${_describeDocs(snap.docs)}]',
           );
           return filterByCheckInRange(snap.docs, start, end);
-        }).handleError((error, stackTrace) {
+        })
+        .handleError((error, stackTrace) {
           _log('streamMonth stream error uid=$userId error=$error');
           AppLogger.attendance(
             'streamMonth stream stack uid=$userId error=$error stack=$stackTrace',
@@ -951,14 +1043,16 @@ class AttendanceService {
     final now = DateTime.now();
     final start = _startOfDay(now);
     final end = _endOfDay(now);
-    return _db.collection(_col).snapshots().map(
-          (snap) => filterByCheckInRange(snap.docs, start, end),
-        );
+    return _db
+        .collection(_col)
+        .snapshots()
+        .map((snap) => filterByCheckInRange(snap.docs, start, end));
   }
 
   Stream<List<QueryDocumentSnapshot<Map<String, dynamic>>>> getAttendanceStream(
-          String userId, DateTime month) =>
-      streamMonth(userId, month);
+    String userId,
+    DateTime month,
+  ) => streamMonth(userId, month);
 
   Future<List<Map<String, dynamic>>> getEmployees() async {
     final snap = await _db.collection(_users).get();
