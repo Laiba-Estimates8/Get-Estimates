@@ -1,5 +1,15 @@
 const SITE_URL = "https://get-estimates-website.web.app";
 const DEFAULT_IMAGE = "/home-furnishing.jpg";
+const BRAND_NAME = "Get Estimates";
+const BRAND_ALTERNATE_NAME = "Murad Furnihome";
+const BRAND_DESCRIPTION =
+  "Get Estimates helps homeowners browse furniture, live design inspiration, and estimate-ready home project ideas for doors, windows, wardrobes, ceilings, furnishing, marble, tiles, and room design.";
+const BRAND_EMAIL = "laiba.getestimates.pk@gmail.com";
+const SOCIAL_PROFILES = [
+  "https://www.facebook.com/getestimates.pk/",
+  "https://www.instagram.com/getestimates.pk/",
+  "https://x.com/getestimates",
+];
 
 function absoluteUrl(path = "/") {
   if (/^https?:\/\//i.test(path)) return path;
@@ -37,6 +47,7 @@ export function setSeo({
   image = DEFAULT_IMAGE,
   type = "website",
   robots = "index,follow",
+  keywords = [],
   structuredData,
 }) {
   if (typeof document === "undefined") return;
@@ -47,16 +58,42 @@ export function setSeo({
 
   upsertMeta('meta[name="description"]', { name: "description", content: description });
   upsertMeta('meta[name="robots"]', { name: "robots", content: robots });
+  upsertMeta('meta[name="googlebot"]', { name: "googlebot", content: robots });
+  upsertMeta('meta[name="author"]', { name: "author", content: BRAND_NAME });
+  upsertMeta('meta[name="application-name"]', { name: "application-name", content: BRAND_NAME });
+  upsertMeta('meta[name="apple-mobile-web-app-title"]', {
+    name: "apple-mobile-web-app-title",
+    content: BRAND_NAME,
+  });
+  upsertMeta('meta[name="format-detection"]', { name: "format-detection", content: "telephone=no" });
+  if (keywords.length > 0) {
+    upsertMeta('meta[name="keywords"]', { name: "keywords", content: keywords.join(", ") });
+  }
+  upsertMeta('meta[property="og:site_name"]', { property: "og:site_name", content: BRAND_NAME });
+  upsertMeta('meta[property="og:locale"]', { property: "og:locale", content: "en_PK" });
   upsertMeta('meta[property="og:title"]', { property: "og:title", content: title });
   upsertMeta('meta[property="og:description"]', { property: "og:description", content: description });
   upsertMeta('meta[property="og:type"]', { property: "og:type", content: type });
   upsertMeta('meta[property="og:url"]', { property: "og:url", content: canonicalUrl });
   upsertMeta('meta[property="og:image"]', { property: "og:image", content: imageUrl });
+  upsertMeta('meta[property="og:image:alt"]', { property: "og:image:alt", content: title });
   upsertMeta('meta[name="twitter:card"]', { name: "twitter:card", content: "summary_large_image" });
+  upsertMeta('meta[name="twitter:site"]', { name: "twitter:site", content: "@getestimates" });
   upsertMeta('meta[name="twitter:title"]', { name: "twitter:title", content: title });
   upsertMeta('meta[name="twitter:description"]', { name: "twitter:description", content: description });
   upsertMeta('meta[name="twitter:image"]', { name: "twitter:image", content: imageUrl });
+  upsertMeta('meta[name="twitter:image:alt"]', { name: "twitter:image:alt", content: title });
   upsertLink('link[rel="canonical"]', { rel: "canonical", href: canonicalUrl });
+  upsertLink('link[rel="alternate"][hreflang="en-PK"]', {
+    rel: "alternate",
+    hreflang: "en-PK",
+    href: canonicalUrl,
+  });
+  upsertLink('link[rel="alternate"][hreflang="x-default"]', {
+    rel: "alternate",
+    hreflang: "x-default",
+    href: canonicalUrl,
+  });
 
   const scriptId = "page-structured-data";
   document.getElementById(scriptId)?.remove();
@@ -73,8 +110,13 @@ export function getWebsiteStructuredData() {
   return {
     "@context": "https://schema.org",
     "@type": "WebSite",
-    name: "Get Estimates",
+    name: BRAND_NAME,
+    alternateName: BRAND_ALTERNATE_NAME,
     url: SITE_URL,
+    description: BRAND_DESCRIPTION,
+    publisher: {
+      "@id": `${SITE_URL}/#organization`,
+    },
     potentialAction: {
       "@type": "SearchAction",
       target: `${SITE_URL}/inspiration-gallery?q={search_term_string}`,
@@ -87,15 +129,34 @@ export function getOrganizationStructuredData() {
   return {
     "@context": "https://schema.org",
     "@type": "Organization",
-    name: "Get Estimates",
-    alternateName: "Murad Furnihome",
+    "@id": `${SITE_URL}/#organization`,
+    name: BRAND_NAME,
+    alternateName: BRAND_ALTERNATE_NAME,
     url: SITE_URL,
     logo: absoluteUrl("/logo-dark-transparent.png"),
-    sameAs: [
-      "https://www.facebook.com/getestimates.pk/",
-      "https://www.instagram.com/getestimates.pk/",
-      "https://x.com/getestimates",
-    ],
+    image: absoluteUrl(DEFAULT_IMAGE),
+    description: BRAND_DESCRIPTION,
+    email: BRAND_EMAIL,
+    sameAs: SOCIAL_PROFILES,
+  };
+}
+
+export function getWebPageStructuredData({ title, description, path = "/", image = DEFAULT_IMAGE, type = "WebPage" }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": type,
+    name: title,
+    description,
+    url: absoluteUrl(path),
+    image: absoluteUrl(image),
+    isPartOf: {
+      "@type": "WebSite",
+      name: BRAND_NAME,
+      url: SITE_URL,
+    },
+    publisher: {
+      "@id": `${SITE_URL}/#organization`,
+    },
   };
 }
 
@@ -116,20 +177,23 @@ export function getHomeServiceStructuredData() {
   return {
     "@context": "https://schema.org",
     "@type": "HomeAndConstructionBusiness",
-    name: "Get Estimates",
-    alternateName: "Murad Furnihome",
+    "@id": `${SITE_URL}/#home-services`,
+    name: BRAND_NAME,
+    alternateName: BRAND_ALTERNATE_NAME,
     url: SITE_URL,
     image: absoluteUrl(DEFAULT_IMAGE),
     logo: absoluteUrl("/logo-dark-transparent.png"),
-    description:
-      "Furniture, interior design inspiration, project estimates, delivery, and installation support for home improvement projects.",
+    description: BRAND_DESCRIPTION,
     areaServed: "Pakistan",
-    email: "laiba.getestimates.pk@gmail.com",
-    sameAs: [
-      "https://www.facebook.com/getestimates.pk/",
-      "https://www.instagram.com/getestimates.pk/",
-      "https://x.com/getestimates",
-    ],
+    email: BRAND_EMAIL,
+    sameAs: SOCIAL_PROFILES,
+    contactPoint: {
+      "@type": "ContactPoint",
+      contactType: "customer support",
+      email: BRAND_EMAIL,
+      areaServed: "PK",
+      availableLanguage: ["en"],
+    },
     makesOffer: [
       {
         "@type": "Offer",
@@ -146,6 +210,36 @@ export function getHomeServiceStructuredData() {
         },
       },
     ],
+  };
+}
+
+export function getServiceCatalogStructuredData() {
+  const services = [
+    "Doors and gates inspiration",
+    "Windows inspiration",
+    "Railings and grills inspiration",
+    "Wardrobes and panels inspiration",
+    "Ceiling design inspiration",
+    "Architecture inspiration",
+    "Furnishing inspiration",
+    "Marble and tiles inspiration",
+    "Room and space design inspiration",
+  ];
+
+  return {
+    "@context": "https://schema.org",
+    "@type": "OfferCatalog",
+    name: "Get Estimates home project categories",
+    itemListElement: services.map((name) => ({
+      "@type": "Offer",
+      itemOffered: {
+        "@type": "Service",
+        name,
+        provider: {
+          "@id": `${SITE_URL}/#organization`,
+        },
+      },
+    })),
   };
 }
 
@@ -174,14 +268,15 @@ export function getBlogStructuredData({ posts }) {
       "@type": "BlogPosting",
       headline: post.title,
       description: post.excerpt,
+      url: absoluteUrl(`/blog#${post.id}`),
       image: absoluteUrl(post.image),
       author: {
         "@type": "Organization",
-        name: "Get Estimates",
+        name: BRAND_NAME,
       },
       publisher: {
         "@type": "Organization",
-        name: "Get Estimates",
+        name: BRAND_NAME,
         logo: {
           "@type": "ImageObject",
           url: absoluteUrl("/logo-dark-transparent.png"),
@@ -207,6 +302,20 @@ export function getGalleryItemListStructuredData(items) {
   };
 }
 
+export function getGalleryCollectionStructuredData({ title, description, path, items = [] }) {
+  return {
+    "@context": "https://schema.org",
+    "@type": "CollectionPage",
+    name: title,
+    description,
+    url: absoluteUrl(path),
+    mainEntity: getGalleryItemListStructuredData(items),
+    publisher: {
+      "@id": `${SITE_URL}/#organization`,
+    },
+  };
+}
+
 export function getCreativeWorkStructuredData({ title, description, image, path, keywords = [] }) {
   return {
     "@context": "https://schema.org",
@@ -218,7 +327,7 @@ export function getCreativeWorkStructuredData({ title, description, image, path,
     keywords: keywords.join(", "),
     publisher: {
       "@type": "Organization",
-      name: "Get Estimates",
+      name: BRAND_NAME,
       logo: {
         "@type": "ImageObject",
         url: absoluteUrl("/logo-dark-transparent.png"),

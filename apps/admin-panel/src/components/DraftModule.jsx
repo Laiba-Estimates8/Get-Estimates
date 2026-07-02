@@ -17,6 +17,21 @@ function moveDraftImageOrder(list, fromIndex, toIndex) {
   return next;
 }
 
+function DraftQueueStat({ label, value, tone = "default" }) {
+  const toneClass =
+    tone === "accent"
+      ? "border-[rgba(79,150,114,0.24)] bg-[rgba(79,150,114,0.10)] text-[var(--admin-accent-strong)]"
+      : tone === "warn"
+        ? "border-amber-200 bg-amber-50 text-amber-800"
+        : "border-[var(--admin-border)] bg-white text-[var(--admin-text)]";
+  return (
+    <div className={`draft-luxury-stat min-w-0 border px-4 py-3 ${toneClass}`}>
+      <p className="m-0 text-[11px] font-semibold uppercase tracking-wide opacity-75">{label}</p>
+      <p className="m-0 mt-1 text-2xl font-black tabular-nums leading-none">{value}</p>
+    </div>
+  );
+}
+
 function DraftEditImageThumbnails({ urls, disabled, onReorder }) {
   const dragIndexRef = useRef(null);
   const pointerDragRef = useRef({ index: -1, startX: 0, startY: 0, moved: false });
@@ -128,7 +143,14 @@ function DraftEditImageThumbnails({ urls, disabled, onReorder }) {
           <span className="pointer-events-none absolute left-1 top-1 z-10 rounded bg-black/60 px-1.5 py-0.5 text-[10px] font-bold tabular-nums text-white">
             {index + 1}
           </span>
-          <img src={url} alt="" className="h-full w-full object-cover" draggable={false} loading="lazy" decoding="async" />
+          <img
+            src={url}
+            alt=""
+            className="h-full w-full bg-white object-contain"
+            draggable={false}
+            loading="lazy"
+            decoding="async"
+          />
         </div>
       ))}
       {dragIndex >= 0 && dragGhost ? (
@@ -137,7 +159,7 @@ function DraftEditImageThumbnails({ urls, disabled, onReorder }) {
           style={{ left: dragGhost.x, top: dragGhost.y }}
           aria-hidden
         >
-          <img src={urls[dragIndex]} alt="" className="h-full w-full object-cover" draggable={false} />
+          <img src={urls[dragIndex]} alt="" className="h-full w-full bg-white object-contain" draggable={false} />
         </div>
       ) : null}
     </div>
@@ -212,13 +234,23 @@ export default function DraftModule() {
         selectedCategory === "all" || item.categoryId === selectedCategory;
 
       const q = searchQuery.toLowerCase().trim();
+      const searchable = [
+        item.title,
+        item.description,
+        item.descriptionText,
+        item.category,
+        item.categoryId,
+        item.categoryLabel,
+        item.subCategory,
+        item.subCategoryId,
+        item.subCategoryLabel,
+        item.tag,
+        ...(Array.isArray(item.tags) ? item.tags : []),
+      ]
+        .map((part) => String(part ?? "").toLowerCase())
+        .join(" ");
       const matchesSearch =
-        !q ||
-        (item.title || "").toLowerCase().includes(q) ||
-        (item.descriptionText || "").toLowerCase().includes(q) ||
-        (item.categoryLabel || "").toLowerCase().includes(q) ||
-        (item.subCategoryLabel || "").toLowerCase().includes(q) ||
-        (item.tags || []).some((t) => t.toLowerCase().includes(q));
+        !q || searchable.includes(q);
 
       return matchesCategory && matchesSearch;
     });
@@ -240,6 +272,24 @@ export default function DraftModule() {
 
   const allFilteredSelected = filteredDrafts.length > 0 && filteredSelectedCount === filteredDrafts.length;
   const selectionCount = selectedDrafts.length;
+  const hasActiveFilters = searchQuery.trim() || selectedCategory !== "all";
+
+  const queueStats = useMemo(() => {
+    const withImages = items.reduce((acc, item) => acc + (item.imageUrl ? 1 : 0), 0);
+    const categorySet = new Set(
+      items
+        .map((item) => String(item.category || item.categoryId || "").trim())
+        .filter(Boolean),
+    );
+    return {
+      total: items.length,
+      visible: filteredDrafts.length,
+      selected: selectionCount,
+      withImages,
+      missingImages: Math.max(0, items.length - withImages),
+      categories: categorySet.size,
+    };
+  }, [filteredDrafts.length, items, selectionCount]);
 
   useEffect(() => {
     const el = selectAllFilteredRef.current;
@@ -498,15 +548,20 @@ export default function DraftModule() {
   return (
     <div className="space-y-6 max-w-7xl mx-auto p-4 md:p-6 text-[var(--admin-text)]">
       {/* Header section */}
-      <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4 border-b border-[var(--admin-border)] pb-5">
-        <div>
-          <h2 className="m-0 text-2xl font-bold tracking-tight text-[var(--admin-text)]">
+      <div className="draft-luxury-hero flex flex-col gap-5">
+        <div className="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
+          <div className="max-w-3xl">
+            <p className="m-0 text-[11px] font-bold uppercase tracking-[0.18em] text-[var(--admin-accent-strong)]">
+              Review queue
+            </p>
+          <h2 className="m-0 text-2xl font-black tracking-tight text-[var(--admin-text)] md:text-3xl">
             Design Drafts Portal
           </h2>
           <p className="mt-1.5 text-[15px] leading-relaxed text-[var(--admin-text-muted)]">
             Review, refine, and approve designs generated automatically from Google Drive & Groq AI uploads.
           </p>
-        </div>
+          </div>
+          <div className="flex shrink-0 justify-start md:justify-end">
         <button
           onClick={loadDrafts}
           className="btn btn-outline gap-2"
@@ -519,6 +574,15 @@ export default function DraftModule() {
           )}
           Refresh Queue
         </button>
+          </div>
+        </div>
+        <div className="grid grid-cols-2 gap-3 md:grid-cols-5">
+          <DraftQueueStat label="Total drafts" value={queueStats.total} tone="accent" />
+          <DraftQueueStat label="Visible" value={queueStats.visible} />
+          <DraftQueueStat label="Selected" value={queueStats.selected} />
+          <DraftQueueStat label="With images" value={queueStats.withImages} />
+          <DraftQueueStat label="Needs image" value={queueStats.missingImages} tone={queueStats.missingImages ? "warn" : "default"} />
+        </div>
       </div>
 
       {/* Alerts */}
@@ -536,8 +600,11 @@ export default function DraftModule() {
       )}
 
       {/* Filter and Search Bar */}
-      <div className="card grid grid-cols-1 md:grid-cols-3 gap-4 border border-[var(--admin-border)] bg-white/95 shadow-[0_8px_30px_rgba(22,34,42,0.07)] ring-1 ring-black/[0.04]">
-        <div className="relative">
+      <div className="draft-luxury-filter grid grid-cols-1 gap-4 rounded-[22px] border p-4 ring-1 ring-black/[0.025] md:grid-cols-[minmax(0,1.35fr)_minmax(220px,0.75fr)_auto]">
+        <div className="relative min-w-0">
+          <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-[var(--admin-text-muted)]">
+            Search drafts
+          </label>
           <input
             type="text"
             placeholder="Search title, description, or tags..."
@@ -546,7 +613,10 @@ export default function DraftModule() {
             className="w-full pl-4 pr-4 py-2.5 rounded-xl border border-[var(--admin-border)] bg-[var(--admin-bg-glass-strong)] text-[var(--admin-text)] text-sm focus:border-[var(--admin-accent)] outline-none transition"
           />
         </div>
-        <div>
+        <div className="min-w-0">
+          <label className="mb-1.5 block text-[11px] font-bold uppercase tracking-wide text-[var(--admin-text-muted)]">
+            Category
+          </label>
           <select
             value={selectedCategory}
             onChange={(e) => setSelectedCategory(e.target.value)}
@@ -560,13 +630,29 @@ export default function DraftModule() {
             ))}
           </select>
         </div>
-        <div className="flex items-center text-xs text-[var(--admin-text-muted)] md:justify-end">
-          Showing {filteredDrafts.length} draft design{filteredDrafts.length === 1 ? "" : "s"}
+        <div className="flex min-w-[170px] flex-col justify-end gap-2 text-xs text-[var(--admin-text-muted)] md:items-end">
+          <span>
+            Showing {filteredDrafts.length} of {items.length} draft design{items.length === 1 ? "" : "s"}
+          </span>
+          {hasActiveFilters ? (
+            <button
+              type="button"
+              className="btn btn-ghost px-3 py-1.5 text-xs"
+              onClick={() => {
+                setSearchQuery("");
+                setSelectedCategory("all");
+              }}
+            >
+              Reset filters
+            </button>
+          ) : (
+            <span>{queueStats.categories} categor{queueStats.categories === 1 ? "y" : "ies"} in queue</span>
+          )}
         </div>
       </div>
 
       {filteredDrafts.length > 0 ? (
-        <div className="mt-4 flex flex-col gap-3 border-t border-[var(--admin-border)]/80 pt-4 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
+        <div className="draft-luxury-selection mt-4 flex flex-col gap-3 rounded-2xl border px-4 py-3 sm:flex-row sm:flex-wrap sm:items-center sm:justify-between">
           <label className="flex cursor-pointer items-center gap-2 text-sm font-medium text-[var(--admin-text)]">
             <input
               ref={selectAllFilteredRef}
@@ -594,7 +680,7 @@ export default function DraftModule() {
                 </button>
               </>
             ) : (
-              <span className="text-sm text-[var(--admin-text-muted)]">Select rows for bulk publish</span>
+              <span className="text-sm text-[var(--admin-text-muted)]">Select rows for bulk publish or review cards one by one</span>
             )}
           </div>
         </div>
@@ -616,19 +702,45 @@ export default function DraftModule() {
         </div>
       ) : (
         <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
-          {filteredDrafts.map((item) => (
+          {filteredDrafts.map((item, index) => (
             <div
               key={item.id}
-              className="group flex flex-col overflow-hidden rounded-2xl border border-[var(--admin-border)] bg-white shadow-sm ring-1 ring-black/[0.04] transition-[box-shadow,transform] duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:ring-[var(--admin-accent)]/15"
+              className={[
+                "draft-luxury-card group flex flex-col overflow-hidden border bg-white ring-1 ring-black/[0.04] transition-[box-shadow,transform,border-color] duration-200 hover:-translate-y-0.5 hover:shadow-lg hover:ring-[var(--admin-accent)]/15",
+                selectedIds[item.id]
+                  ? "border-[var(--admin-accent)] shadow-[0_14px_34px_rgba(63,127,98,0.16)] ring-[rgba(63,127,98,0.24)]"
+                  : "border-[var(--admin-border)]",
+              ].filter(Boolean).join(" ")}
             >
               {/* Image Preview Container */}
-              <div className="relative aspect-[4/3] bg-gradient-to-b from-black/[0.01] to-black/[0.03] overflow-hidden border-b border-[var(--admin-border)] cursor-zoom-in" onDoubleClick={() => openPreview(item)} title="Double-click to preview">
+              <div
+                className="draft-luxury-image-frame relative flex aspect-[4/3] items-center justify-center overflow-hidden border-b border-[var(--admin-border)] bg-white p-4 cursor-zoom-in"
+                style={{
+                  backgroundColor: "#ffffff",
+                  filter: "none",
+                  opacity: 1,
+                  mixBlendMode: "normal",
+                  isolation: "isolate",
+                }}
+                onDoubleClick={() => openPreview(item)}
+                title={item.title ? `Preview ${item.title}` : "Preview draft design"}
+              >
                 {item.imageUrl ? (
                   <img
                     src={item.imageUrl}
-                    alt={item.title}
-                    className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                    loading="lazy"
+                    alt={item.title || "Draft design"}
+                    className="block h-full w-full object-contain object-center"
+                    style={{
+                      backgroundColor: "#ffffff",
+                      filter: "none",
+                      opacity: 1,
+                      mixBlendMode: "normal",
+                      isolation: "isolate",
+                      colorScheme: "light",
+                    }}
+                    loading={index < 6 ? "eager" : "lazy"}
+                    decoding="async"
+                    fetchPriority={index < 3 ? "high" : "auto"}
                   />
                 ) : (
                   <div className="w-full h-full flex items-center justify-center text-[var(--admin-text-muted)] text-sm">
@@ -639,6 +751,23 @@ export default function DraftModule() {
                 <div className="absolute top-3 left-3 bg-amber-500 text-black text-[10px] font-extrabold uppercase px-2 py-1 rounded-md tracking-wider shadow-md">
                   Draft
                 </div>
+                {Array.isArray(item.galleryImageUrls) && item.galleryImageUrls.length > 1 ? (
+                  <div className="absolute bottom-3 left-3 rounded-full bg-black/65 px-2.5 py-1 text-[11px] font-bold text-white shadow-sm">
+                    {item.galleryImageUrls.length} photos
+                  </div>
+                ) : null}
+                {item.imageUrl ? (
+                  <button
+                    type="button"
+                    className="absolute bottom-3 right-3 rounded-full border border-white/30 bg-black/65 px-3 py-1 text-[11px] font-bold text-white shadow-sm transition hover:bg-black/80"
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      openPreview(item);
+                    }}
+                  >
+                    Preview
+                  </button>
+                ) : null}
                 <label
                   className="absolute right-3 top-3 z-20 flex h-9 w-9 cursor-pointer items-center justify-center rounded-lg bg-black/50 shadow-md ring-1 ring-white/15 backdrop-blur-[2px]"
                   title="Select for bulk publish"
@@ -658,10 +787,21 @@ export default function DraftModule() {
               {/* Card Body */}
               <div className="flex-1 p-5 flex flex-col justify-between space-y-4">
                 <div className="space-y-2">
-                  <h3 className="text-lg font-bold text-[var(--admin-text)] line-clamp-1 group-hover:text-[var(--admin-accent)] transition-colors">
+                  <h3
+                    className="text-lg font-black tracking-tight text-[var(--admin-text)] line-clamp-1 group-hover:text-[var(--admin-accent-strong)] transition-colors"
+                    title={item.title || "Untitled Design"}
+                  >
                     {item.title || "Untitled Design"}
                   </h3>
-                  <p className="text-xs text-[var(--admin-text-muted)] line-clamp-3 leading-relaxed">
+                  {item.category || item.subCategory ? (
+                    <p className="m-0 text-[11px] font-bold uppercase tracking-[0.14em] text-[var(--admin-text-muted)] line-clamp-1">
+                      {[item.category, item.subCategory].filter(Boolean).join(" · ")}
+                    </p>
+                  ) : null}
+                  <p
+                    className="text-xs text-[var(--admin-text-muted)] line-clamp-3 leading-relaxed"
+                    title={item.description || "No description provided."}
+                  >
                     {item.description || "No description provided."}
                   </p>
                 </div>
@@ -672,13 +812,13 @@ export default function DraftModule() {
                     {item.tags.slice(0, 3).map((tag, idx) => (
                       <span
                         key={idx}
-                        className="text-[10px] px-2 py-0.5 bg-[var(--admin-bg-deep)] border border-[var(--admin-border)] rounded-full text-[var(--admin-text-muted)]"
+                        className="draft-luxury-chip rounded-full px-2 py-0.5 text-[10px] font-semibold"
                       >
                         #{tag}
                       </span>
                     ))}
                     {item.tags.length > 3 && (
-                      <span className="text-[10px] px-2 py-0.5 bg-[var(--admin-bg-deep)] border border-[var(--admin-border)] rounded-full text-[var(--admin-text-muted)]/60">
+                      <span className="draft-luxury-chip rounded-full px-2 py-0.5 text-[10px] font-semibold opacity-70">
                         +{item.tags.length - 3} more
                       </span>
                     )}
@@ -687,29 +827,35 @@ export default function DraftModule() {
 
                 {/* Pricing / Estimates */}
                 {item.materialPricePerSqft && (
-                  <div className="text-xs text-[var(--admin-success)] font-semibold bg-[var(--admin-accent-soft)] border border-[var(--admin-accent)]/20 p-2.5 rounded-xl flex justify-between items-center">
+                  <div className="text-xs text-[var(--admin-success)] font-semibold bg-[var(--admin-accent-soft)] border border-[var(--admin-accent)]/20 p-3 rounded-2xl flex justify-between items-center">
                     <span>Est. Rate per Sqft:</span>
                     <span className="text-[var(--admin-text)] font-bold">PKR {item.materialPricePerSqft.toLocaleString()}</span>
                   </div>
                 )}
 
                 {/* Action Buttons */}
-                <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[var(--admin-border)]">
+                <div className="grid grid-cols-3 gap-2 pt-3 border-t border-[rgba(168,135,72,0.18)]">
                   <button
+                    type="button"
                     onClick={() => handleEditClick(item)}
-                    className="py-2 text-xs font-medium bg-slate-50 hover:bg-slate-100 border border-[var(--admin-border)] rounded-xl transition text-center text-[var(--admin-text)]"
+                    className="draft-luxury-action py-2 text-xs font-semibold bg-white hover:bg-slate-50 border border-[var(--admin-border)] transition text-center text-[var(--admin-text)] shadow-sm"
+                    title={`Edit ${item.title || "draft design"}`}
                   >
                     Edit
                   </button>
                   <button
+                    type="button"
                     onClick={() => handlePublishDirect(item)}
-                    className="py-2 text-xs font-semibold bg-[var(--admin-accent)] hover:bg-[var(--admin-accent-strong)] text-white rounded-xl transition text-center shadow-sm"
+                    className="draft-luxury-action py-2 text-xs font-bold bg-[var(--admin-accent)] hover:bg-[var(--admin-accent-strong)] text-white transition text-center shadow-sm"
+                    title={`Publish ${item.title || "draft design"}`}
                   >
                     Publish
                   </button>
                   <button
+                    type="button"
                     onClick={() => handleDeleteClick(item)}
-                    className="py-2 text-xs font-medium bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 rounded-xl transition text-center"
+                    className="draft-luxury-action py-2 text-xs font-semibold bg-red-50 hover:bg-red-100 border border-red-200 text-red-700 transition text-center"
+                    title={`Delete ${item.title || "draft design"}`}
                   >
                     Delete
                   </button>
@@ -976,7 +1122,8 @@ export default function DraftModule() {
                     <img
                       src={editReplacePreviewUrl}
                       alt=""
-                      className="h-28 w-28 rounded-[10px] border border-[var(--admin-border)] object-cover shadow-sm"
+                      className="h-28 w-28 rounded-[10px] border border-[var(--admin-border)] bg-white object-contain shadow-sm"
+                      style={{ filter: "none", opacity: 1, mixBlendMode: "normal" }}
                     />
                   ) : null}
                 </div>

@@ -1,4 +1,5 @@
 const HERO_VIDEO = "/hero-video.mp4";
+const HERO_POSTER = "/home-doors-gate.jpg";
 const APP_STORE_URL = "https://apps.apple.com/";
 const GOOGLE_PLAY_URL = "https://play.google.com/store/apps";
 
@@ -14,20 +15,21 @@ export function EstimatesHero() {
           loop
           playsInline
           preload="auto"
+          poster={HERO_POSTER}
         />
         <div className="est-hero__overlay" />
       </div>
 
       <div className="est-hero__container">
         <div className="est-hero__content">
-          <h1 className="est-hero__title" data-text="Your home, beautifully furnished">
-            Your home, beautifully furnished
+          <h1 className="est-hero__title" data-text="Luxury home ideas, priced clearly">
+            Luxury home ideas, priced clearly
           </h1>
 
           <p className="est-hero__sub">
-            Discover curated collections of high-quality furniture designed to elevate
-            your home. Get instant estimates, personalized recommendations, and 
-            white-glove delivery service.
+            Discover refined doors, wardrobes, railings, rooms, ceilings, and marble
+            finishes. Build a beautiful shortlist, compare the right details, and move
+            from inspiration to a clear estimate with confidence.
           </p>
         </div>
 
@@ -52,6 +54,10 @@ export function EstimatesHero() {
                 fill="currentColor"
               />
             </svg>
+            <span className="est-hero__btn-copy">
+              <small>Download on the</small>
+              <strong>App Store</strong>
+            </span>
           </a>
           <a
             href={GOOGLE_PLAY_URL}
@@ -73,6 +79,10 @@ export function EstimatesHero() {
               <path d="M17.3 8.05 15.1 12 5.03 1.76c.45-.14.94-.09 1.35.14L17.3 8.05Z" fill="#FFAB00"/>
               <path d="M20.64 10.12c.87.49.87 1.27 0 1.76l-3.34 1.88L14.89 12l2.41-1.76 3.34-.12Z" fill="#FF5252"/>
             </svg>
+            <span className="est-hero__btn-copy">
+              <small>Get it on</small>
+              <strong>Google Play</strong>
+            </span>
           </a>
         </div>
       </div>
