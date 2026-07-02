@@ -20,6 +20,13 @@ class MarketplaceBidService {
   }) async {
     final user = _auth.currentUser;
     final uid = user?.uid ?? '';
+    if (uid.isEmpty) {
+      throw FirebaseAuthException(
+        code: 'login-required',
+        message:
+            'A verified homeowner account is required before posting a project.',
+      );
+    }
 
     String homeownerName = '';
     String homeownerPhone = '';
@@ -62,7 +69,9 @@ class MarketplaceBidService {
       'status': 'Live',
       'createdAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
-      'expiresAt': Timestamp.fromDate(DateTime.now().add(const Duration(days: 7))),
+      'expiresAt': Timestamp.fromDate(
+        DateTime.now().add(const Duration(days: 7)),
+      ),
       'source': 'homeowner_app',
       'syntheticViewCap': syntheticViewCap,
     });

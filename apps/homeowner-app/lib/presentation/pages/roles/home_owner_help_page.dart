@@ -1,4 +1,6 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/homeowner_auth_access.dart';
+import 'package:app/core/auth/homeowner_auth_gate.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/home_owner_back_title_header_row.dart';
 import 'package:app/presentation/widgets/home_owner_bottom_nav.dart';
@@ -156,9 +158,24 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                     ),
                     SizedBox(height: data.sy(10)),
                     InkWell(
-                      onTap: () => Navigator.of(
-                        context,
-                      ).pushNamed(AppRouter.homeOwnerLiveChat),
+                      onTap: () async {
+                        if (!HomeownerAuthGate.isAuthenticated) {
+                          await HomeownerAuthGate.requireAuth(
+                            context,
+                            intent: const HomeownerAuthIntent(
+                              routeName: AppRouter.homeOwnerLiveChat,
+                              fallbackRouteName: AppRouter.homeOwnerHelp,
+                            ),
+                            message:
+                                'Sign up or log in with OTP to chat with live support.',
+                          );
+                          return;
+                        }
+                        if (!context.mounted) return;
+                        Navigator.of(
+                          context,
+                        ).pushNamed(AppRouter.homeOwnerLiveChat);
+                      },
                       borderRadius: BorderRadius.circular(data.sr(14)),
                       child: Container(
                         width: double.infinity,

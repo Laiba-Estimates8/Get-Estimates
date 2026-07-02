@@ -1,5 +1,9 @@
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:flutter/material.dart';
+import 'dart:convert';
+
+import 'package:shared_preferences/shared_preferences.dart';
+
+import 'package:app/core/auth/homeowner_auth_access.dart';
 
 class PendingPhoneAuthSession {
   const PendingPhoneAuthSession({
@@ -57,6 +61,8 @@ class LocalStorageService {
       'pendingPhoneAuth.verificationId';
   static const String _kPendingPhoneAuthStartedAt =
       'pendingPhoneAuth.startedAt';
+  static const String _kPendingHomeownerAuthIntent =
+      'pendingHomeownerAuthIntent';
 
   static const Duration pendingPhoneAuthTtl = Duration(minutes: 10);
 
@@ -149,6 +155,33 @@ class LocalStorageService {
     await _prefs!.remove(_kPendingPhoneAuthCity);
     await _prefs!.remove(_kPendingPhoneAuthVerificationId);
     await _prefs!.remove(_kPendingPhoneAuthStartedAt);
+  }
+
+  Future<void> savePendingHomeownerAuthIntent(
+    HomeownerAuthIntent intent,
+  ) async {
+    await ensureInitialized();
+    await _prefs!.setString(
+      _kPendingHomeownerAuthIntent,
+      jsonEncode(intent.toJson()),
+    );
+  }
+
+  HomeownerAuthIntent? getPendingHomeownerAuthIntent() {
+    final raw = _prefs?.getString(_kPendingHomeownerAuthIntent);
+    if (raw == null || raw.isEmpty) return null;
+    try {
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map<String, dynamic>) return null;
+      return HomeownerAuthIntent.fromJson(decoded);
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<void> clearPendingHomeownerAuthIntent() async {
+    await ensureInitialized();
+    await _prefs!.remove(_kPendingHomeownerAuthIntent);
   }
 
   Future<void> clearRetiredQuickSignInFlags() async {

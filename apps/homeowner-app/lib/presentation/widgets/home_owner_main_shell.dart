@@ -1,4 +1,7 @@
 import 'package:app/core/navigation/route_to_frame_instrumentation.dart';
+import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/homeowner_auth_access.dart';
+import 'package:app/core/auth/homeowner_auth_gate.dart';
 import 'package:app/core/home_owner/home_owner_saved_tab.dart';
 import 'package:app/core/home_owner/home_tab_reselect_scroll.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
@@ -90,9 +93,26 @@ class HomeOwnerMainShellState extends State<HomeOwnerMainShell>
 
   HomeOwnerNavTab get _activeTab => HomeOwnerNavTab.values[_selectedIndex];
 
-  void _onTabSelected(int index) {
+  Future<void> _onTabSelected(int index) async {
     if (index == 0 && _selectedIndex == 0) {
       HomeTabReselectScroll.scrollHomeToTop();
+      return;
+    }
+    if (index != 0 && !HomeownerAuthGate.isAuthenticated) {
+      final targetRoute = switch (index) {
+        1 => AppRouter.homeOwnerEstimates,
+        2 => AppRouter.homeOwnerProjects,
+        _ => AppRouter.homeOwnerProfile,
+      };
+      await HomeownerAuthGate.requireAuth(
+        context,
+        intent: HomeownerAuthIntent(
+          routeName: targetRoute,
+          fallbackRouteName: AppRouter.homeOwnerInterface,
+        ),
+        message:
+            'Browse as a guest, then sign up or log in with OTP when you want to open saved items, projects, or account tools.',
+      );
       return;
     }
     if (index == 1) {

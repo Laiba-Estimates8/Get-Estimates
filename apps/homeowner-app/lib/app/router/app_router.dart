@@ -48,6 +48,7 @@ import 'package:app/presentation/pages/roles/home_owner_checkout_payment_proof_p
 import 'package:app/presentation/pages/roles/home_owner_project_bids_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_bid_vendor_chat_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_fabricator_profile_page.dart';
+import 'package:app/presentation/widgets/homeowner_protected_route_gate.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/home_owner/home_owner_notification_navigation.dart';
 import 'package:app/core/home_owner/home_owner_saved_tab.dart';
@@ -170,6 +171,23 @@ class AppRouter {
     return _buildRoute<T>(
       child: child,
       settings: settings ?? const RouteSettings(),
+    );
+  }
+
+  static Widget _protectedHomeownerRoute({
+    required Widget child,
+    required String routeName,
+    Object? arguments,
+    String fallbackRouteName = homeOwnerInterface,
+    String message =
+        'Create an account or log in with OTP to open this part of the app.',
+  }) {
+    return HomeownerProtectedRouteGate(
+      routeName: routeName,
+      routeArguments: RouteArgs.fromObject(arguments),
+      fallbackRouteName: fallbackRouteName,
+      message: message,
+      child: child,
     );
   }
 
@@ -511,37 +529,65 @@ class AppRouter {
         );
       case homeOwnerNotification:
         return _buildRoute(
-          child: const HomeOwnerNotificationPage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerNotification,
+            arguments: settings.arguments,
+            message:
+                'Sign up or log in with OTP to view your homeowner notifications.',
+            child: const HomeOwnerNotificationPage(),
+          ),
           settings: settings,
         );
       case homeOwnerEstimates:
         final estArgs = RouteArgs.fromObject(settings.arguments);
         return _buildRoute(
-          child: HomeOwnerMainShell(
-            initialTabIndex: 1,
-            highlightEstimateId: RouteArgs.string(
-              estArgs,
-              kHomeOwnerEstimateHighlightIdArg,
-            ),
-            initialSavedTab: parseHomeOwnerSavedTab(
-              RouteArgs.string(estArgs, kHomeOwnerSavedTabArg),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerEstimates,
+            arguments: settings.arguments,
+            message:
+                'Sign up or log in with OTP to open your saved estimates and synced items.',
+            child: HomeOwnerMainShell(
+              initialTabIndex: 1,
+              highlightEstimateId: RouteArgs.string(
+                estArgs,
+                kHomeOwnerEstimateHighlightIdArg,
+              ),
+              initialSavedTab: parseHomeOwnerSavedTab(
+                RouteArgs.string(estArgs, kHomeOwnerSavedTabArg),
+              ),
             ),
           ),
           settings: settings,
         );
       case homeOwnerProjects:
         return _buildRoute(
-          child: const HomeOwnerMainShell(initialTabIndex: 2),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerProjects,
+            arguments: settings.arguments,
+            message:
+                'Sign up or log in with OTP to manage your homeowner projects.',
+            child: const HomeOwnerMainShell(initialTabIndex: 2),
+          ),
           settings: settings,
         );
       case homeOwnerProfile:
         return _buildRoute(
-          child: const HomeOwnerMainShell(initialTabIndex: 3),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerProfile,
+            arguments: settings.arguments,
+            message:
+                'Sign up or log in with OTP to open profile, settings, and account tools.',
+            child: const HomeOwnerMainShell(initialTabIndex: 3),
+          ),
           settings: settings,
         );
       case homeOwnerEditProfile:
         return _buildRoute(
-          child: const HomeOwnerEditProfilePage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerEditProfile,
+            arguments: settings.arguments,
+            child: const HomeOwnerEditProfilePage(),
+          ),
           settings: settings,
         );
       case homeOwnerHelp:
@@ -556,38 +602,77 @@ class AppRouter {
         );
       case homeOwnerLiveChat:
         return _buildRoute(
-          child: const HomeOwnerLiveChatPage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerLiveChat,
+            arguments: settings.arguments,
+            message:
+                'Sign up or log in with OTP to chat with support from your account.',
+            child: const HomeOwnerLiveChatPage(),
+          ),
           settings: settings,
         );
       case homeOwnerChatThreads:
         return _buildRoute(
-          child: const HomeOwnerChatThreadsPage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerChatThreads,
+            arguments: settings.arguments,
+            message:
+                'Sign up or log in with OTP to open your homeowner message threads.',
+            child: const HomeOwnerChatThreadsPage(),
+          ),
           settings: settings,
         );
       case homeOwnerProjectBids:
         return _buildRoute(
-          child: const HomeOwnerProjectBidsPage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerProjectBids,
+            arguments: settings.arguments,
+            message:
+                'Sign up or log in with OTP to review bids and respond to vendors.',
+            child: const HomeOwnerProjectBidsPage(),
+          ),
           settings: settings,
         );
       case homeOwnerBidVendorChat:
         return _buildRoute(
-          child: const HomeOwnerBidVendorChatPage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerBidVendorChat,
+            arguments: settings.arguments,
+            message:
+                'Sign up or log in with OTP to chat with a vendor about your bid.',
+            child: const HomeOwnerBidVendorChatPage(),
+          ),
           settings: settings,
         );
       case homeOwnerFabricatorProfile:
         return _buildRoute(
-          child: const HomeOwnerFabricatorProfilePage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerFabricatorProfile,
+            arguments: settings.arguments,
+            child: const HomeOwnerFabricatorProfilePage(),
+          ),
           settings: settings,
         );
       case homeOwnerCheckout:
         return _buildRoute(
-          child: const HomeOwnerCheckoutPage(),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerCheckout,
+            arguments: settings.arguments,
+            message: 'Sign up or log in with OTP to continue to checkout.',
+            child: const HomeOwnerCheckoutPage(),
+          ),
           settings: settings,
         );
       case homeOwnerCheckoutPaymentProof:
         final proofArgs = RouteArgs.fromObject(settings.arguments);
         return _buildRoute(
-          child: HomeOwnerCheckoutPaymentProofPage.fromRouteArgs(proofArgs),
+          child: _protectedHomeownerRoute(
+            routeName: homeOwnerCheckoutPaymentProof,
+            arguments: settings.arguments,
+            message:
+                'Sign up or log in with OTP to continue payment verification.',
+            child: HomeOwnerCheckoutPaymentProofPage.fromRouteArgs(proofArgs),
+          ),
           settings: settings,
         );
       case fabricatorInterface:
