@@ -1,5 +1,19 @@
+import 'dart:async';
+
+import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/localization/app_localizations.dart';
+import 'package:app/core/result/result.dart';
+import 'package:app/features/profile/application/usecases/load_profile_usecase.dart';
+import 'package:app/features/profile/application/usecases/request_account_deletion_usecase.dart';
+import 'package:app/features/profile/application/usecases/sign_out_usecase.dart';
+import 'package:app/features/profile/application/usecases/update_profile_usecase.dart';
+import 'package:app/features/profile/application/usecases/watch_profile_usecase.dart';
+import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
+import 'package:app/features/profile/domain/entities/update_fabricator_profile_input.dart';
+import 'package:app/features/profile/domain/repositories/profile_repository.dart';
+import 'package:app/features/profile/presentation/cubit/edit_profile_cubit.dart';
+import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_edit_profile_page.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_profile_page.dart';
 import 'package:flutter/material.dart';
@@ -7,6 +21,44 @@ import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+
+class _FakeProfileRepository implements ProfileRepository {
+  static const profile = FabricatorProfile(
+    userId: 'user-1',
+    fullName: 'Ali Fabricator',
+    phoneNumber: '+923001112233',
+    email: 'ali@example.com',
+    about: 'About',
+    hasPasswordProvider: true,
+  );
+
+  @override
+  Future<Result<FabricatorProfile>> loadProfile({String? userId}) async {
+    return const Success(profile);
+  }
+
+  @override
+  Future<Result<void>> requestCurrentAccountDeletion() async {
+    return const Success<void>(null);
+  }
+
+  @override
+  Future<Result<void>> signOut() async {
+    return const Success<void>(null);
+  }
+
+  @override
+  Future<Result<void>> updateCurrentProfile(
+    UpdateFabricatorProfileInput input,
+  ) async {
+    return const Success<void>(null);
+  }
+
+  @override
+  Stream<Result<FabricatorProfile>> watchProfile({String? userId}) async* {
+    yield const Success(profile);
+  }
+}
 
 Widget _buildTestApp() {
   final router = GoRouter(
@@ -44,6 +96,44 @@ Widget _buildTestApp() {
 }
 
 void main() {
+  setUp(() async {
+    await resetDependencies();
+    final repository = _FakeProfileRepository();
+    getIt.registerLazySingleton<ProfileRepository>(() => repository);
+    getIt.registerLazySingleton<LoadProfileUseCase>(
+      () => LoadProfileUseCase(repository),
+    );
+    getIt.registerLazySingleton<WatchProfileUseCase>(
+      () => WatchProfileUseCase(repository),
+    );
+    getIt.registerLazySingleton<UpdateProfileUseCase>(
+      () => UpdateProfileUseCase(repository),
+    );
+    getIt.registerLazySingleton<SignOutUseCase>(
+      () => SignOutUseCase(repository),
+    );
+    getIt.registerLazySingleton<RequestAccountDeletionUseCase>(
+      () => RequestAccountDeletionUseCase(repository),
+    );
+    getIt.registerFactory<ProfileCubit>(
+      () => ProfileCubit(
+        getIt<WatchProfileUseCase>(),
+        getIt<SignOutUseCase>(),
+        getIt<RequestAccountDeletionUseCase>(),
+      ),
+    );
+    getIt.registerFactory<EditProfileCubit>(
+      () => EditProfileCubit(
+        getIt<LoadProfileUseCase>(),
+        getIt<UpdateProfileUseCase>(),
+      ),
+    );
+  });
+
+  tearDown(() async {
+    await resetDependencies();
+  });
+
   testWidgets('renders the fabricator profile screen', (
     WidgetTester tester,
   ) async {
