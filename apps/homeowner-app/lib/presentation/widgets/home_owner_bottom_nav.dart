@@ -64,7 +64,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
               fallbackRouteName: AppRouter.homeOwnerInterface,
             ),
             message:
-                'Sign up or log in with OTP to open your saved estimates and synced items.',
+                'Enter your phone number to open your saved estimates and synced items.',
           );
           return;
         }
@@ -80,7 +80,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
               fallbackRouteName: AppRouter.homeOwnerInterface,
             ),
             message:
-                'Sign up or log in with OTP to manage projects and marketplace activity.',
+                'Enter your phone number to manage projects and marketplace activity.',
           );
           return;
         }
@@ -96,7 +96,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
               fallbackRouteName: AppRouter.homeOwnerInterface,
             ),
             message:
-                'Sign up or log in with OTP to open profile, settings, and account tools.',
+                'Enter your phone number to open profile, settings, and account tools.',
           );
           return;
         }

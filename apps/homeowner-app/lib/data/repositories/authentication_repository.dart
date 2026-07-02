@@ -76,7 +76,10 @@ class AuthenticationRepository {
       await _auth.signInWithCustomToken(resolution.customToken!);
     }
 
-    if (!resolution.isSuccess) {
+    final shouldPreserveVerifiedPhoneSession =
+        resolution.status == OtpAuthResolutionStatus.signinNoAccount &&
+        request.allowProfileCompletion;
+    if (!resolution.isSuccess && !shouldPreserveVerifiedPhoneSession) {
       await _cleanupOtpOnlySessionIfNeeded();
     }
 
@@ -102,6 +105,10 @@ class AuthenticationRepository {
     try {
       await _auth.signOut();
     } catch (_) {}
+  }
+
+  Future<void> discardCurrentPhoneAuthSession() {
+    return _cleanupOtpOnlySessionIfNeeded();
   }
 
   Future<void> signOut() {

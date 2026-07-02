@@ -235,6 +235,7 @@ export const resolveOtpAuthResult = functions.https.onCall(async (data, context)
   const caller = ensureAuthenticatedPhoneCaller(context);
   const flowRaw = trimOrEmpty(data && data.flow);
   const flow: OtpAuthFlow = flowRaw === 'signin' ? 'signin' : 'signup';
+  const allowProfileCompletion = Boolean(data && data.allowProfileCompletion);
   const requestedPhone = normalizePhoneE164(trimOrEmpty(data && data.phoneE164));
   if (requestedPhone == null || requestedPhone !== caller.phoneE164) {
     throw new functions.https.HttpsError(
@@ -291,7 +292,9 @@ export const resolveOtpAuthResult = functions.https.onCall(async (data, context)
   }
 
   if (!indexSnap.exists || !targetUid) {
-    await cleanupTempUser(caller.uid);
+    if (!allowProfileCompletion) {
+      await cleanupTempUser(caller.uid);
+    }
     return {
       status: 'signin_no_account',
       phoneE164: caller.phoneE164,
@@ -302,7 +305,9 @@ export const resolveOtpAuthResult = functions.https.onCall(async (data, context)
   if (targetUid === caller.uid) {
     const userDoc = await db.collection('users').doc(caller.uid).get();
     if (!userDoc.exists) {
-      await cleanupTempUser(caller.uid);
+      if (!allowProfileCompletion) {
+        await cleanupTempUser(caller.uid);
+      }
       return {
         status: 'signin_no_account',
         phoneE164: caller.phoneE164,

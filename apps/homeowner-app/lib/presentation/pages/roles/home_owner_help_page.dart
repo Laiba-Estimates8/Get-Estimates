@@ -167,7 +167,7 @@ class _HomeOwnerHelpPageState extends State<HomeOwnerHelpPage> {
                               fallbackRouteName: AppRouter.homeOwnerHelp,
                             ),
                             message:
-                                'Sign up or log in with OTP to chat with live support.',
+                                'Enter your phone number to chat with live support.',
                           );
                           return;
                         }

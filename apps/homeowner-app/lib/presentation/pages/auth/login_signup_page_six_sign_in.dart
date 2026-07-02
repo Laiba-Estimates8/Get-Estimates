@@ -13,6 +13,8 @@ import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/presentation/widgets/homeowner_guest_profile_completion_sheet.dart';
+import 'package:app/features/auth/presentation/widgets/pakistan_phone_formatter.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
@@ -47,7 +49,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
   final AuthenticationRepository _authRepository =
       AuthenticationRepository.instance;
   final TextEditingController _phoneController = TextEditingController();
-  final _phoneFormatter = _PakistanPhoneFormatter();
+  final _phoneFormatter = PakistanPhoneFormatter();
   final PhoneVerificationDialogController _verificationDialog =
       PhoneVerificationDialogController();
 
@@ -55,6 +57,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
   bool _isLoading = false;
   bool _routeArgsRead = false;
   bool _restoredPendingPhoneAuth = false;
+  bool _allowProfileCompletion = false;
   String _signInError = '';
   final HomeownerOtpAuthFlow _flow = HomeownerOtpAuthFlow.signin;
 
@@ -77,6 +80,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
     final args = ModalRoute.of(context)?.settings.arguments;
     if (args is Map) {
       _restoredPendingPhoneAuth = args['restoredPhoneAuth'] == true;
+      _allowProfileCompletion = args['allowProfileCompletion'] == true;
       final phoneNumber = args['phoneNumber'] as String?;
       if (phoneNumber != null && phoneNumber.isNotEmpty) {
         _prefillPhoneNumber(phoneNumber);
@@ -86,6 +90,11 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
           if (!mounted) return;
           unawaited(_restorePendingPhoneAuthIfReady());
         });
+      }
+    } else {
+      final pending = LocalStorageService.instance.getPendingPhoneAuth();
+      if (pending != null) {
+        _allowProfileCompletion = pending.allowProfileCompletion;
       }
     }
   }
@@ -159,6 +168,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
       flow: _flow.value,
       fullName: '',
       city: '',
+      allowProfileCompletion: _allowProfileCompletion,
     );
     if (!mounted) return;
     await _showVerifyingDialog();
@@ -268,6 +278,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
         'verificationId': verificationId,
         'phoneNumber': phoneNumber,
         'flow': _flow.value,
+        if (_allowProfileCompletion) 'allowProfileCompletion': true,
       },
     );
   }
@@ -326,7 +337,11 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
 
   Future<void> _finalizeVerifiedSession() async {
     final resolution = await _authRepository.finalizeOtpAuth(
-      OtpAuthFinalizeRequest(flow: _flow, phoneE164: '+92$_rawPhone'),
+      OtpAuthFinalizeRequest(
+        flow: _flow,
+        phoneE164: '+92$_rawPhone',
+        allowProfileCompletion: _allowProfileCompletion,
+      ),
     );
     if (!mounted) return;
     switch (resolution.status) {
@@ -348,18 +363,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
         await HomeownerAuthGate.completeAuthAndResume(context);
         return;
       case OtpAuthResolutionStatus.signinNoAccount:
-        await LocalStorageService.instance.clearPendingPhoneAuth();
-        if (!mounted) return;
-        await AppMessagePopup.show(
-          context,
-          message: friendlyOtpResolutionMessage(resolution),
-          isError: true,
-        );
-        if (!mounted) return;
-        Navigator.of(context).pushReplacementNamed(
-          AppRouter.loginSignupThreeSignUpForm,
-          arguments: {'phoneNumber': '+92$_rawPhone'},
-        );
+        await _handleSigninNoAccount('+92$_rawPhone');
         return;
       case OtpAuthResolutionStatus.signupPhoneExists:
       case OtpAuthResolutionStatus.phoneConflict:
@@ -372,6 +376,76 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
   }
 
   void _showLegalDialog(String title) => showLegalDialog(context, title);
+
+  Future<void> _handleSigninNoAccount(String phoneNumber) async {
+    if (!_allowProfileCompletion) {
+      await LocalStorageService.instance.clearPendingPhoneAuth();
+      if (!mounted) return;
+      await AppMessagePopup.show(
+        context,
+        message: 'No account exists for this phone number yet.',
+        isError: true,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushReplacementNamed(
+        AppRouter.loginSignupThreeSignUpForm,
+        arguments: {'phoneNumber': phoneNumber},
+      );
+      return;
+    }
+
+    await LocalStorageService.instance.clearPendingPhoneAuth();
+    if (!mounted) return;
+    final draft = await HomeownerGuestProfileCompletionSheet.show(
+      context,
+      phoneNumber: phoneNumber,
+    );
+    if (draft == null) {
+      await _authRepository.discardCurrentPhoneAuthSession();
+      await LocalStorageService.instance.setIsLoggedIn(false);
+      if (!mounted) return;
+      Navigator.of(
+        context,
+      ).pushNamedAndRemoveUntil(AppRouter.homeOwnerInterface, (route) => false);
+      return;
+    }
+
+    final resolution = await _authRepository.finalizeOtpAuth(
+      OtpAuthFinalizeRequest(
+        flow: HomeownerOtpAuthFlow.signup,
+        phoneE164: phoneNumber,
+        signupDraft: draft,
+      ),
+    );
+    if (!mounted) return;
+    switch (resolution.status) {
+      case OtpAuthResolutionStatus.signupCreated:
+      case OtpAuthResolutionStatus.signinSuccess:
+      case OtpAuthResolutionStatus.legacyMigrationCompleted:
+        await LocalStorageService.instance.setIsLoggedIn(true);
+        if (!mounted) return;
+        unawaited(FirestoreImagePrecache.warmGalleryForSignedInUser());
+        await _showVerificationSuccess(
+          message: 'Your account has been created successfully.',
+        );
+        if (!mounted) return;
+        await HomeownerAuthGate.completeAuthAndResume(context);
+        return;
+      case OtpAuthResolutionStatus.signupPhoneExists:
+      case OtpAuthResolutionStatus.signinNoAccount:
+      case OtpAuthResolutionStatus.phoneConflict:
+      case OtpAuthResolutionStatus.legacyMigrationRequired:
+        await _authRepository.discardCurrentPhoneAuthSession();
+        await LocalStorageService.instance.setIsLoggedIn(false);
+        if (!mounted) return;
+        await AppMessagePopup.show(
+          context,
+          message: friendlyOtpResolutionMessage(resolution),
+          isError: true,
+        );
+        return;
+    }
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -997,32 +1071,5 @@ class _SignInPhoneField extends StatelessWidget {
         ),
       ],
     );
-  }
-}
-
-class _PakistanPhoneFormatter extends TextInputFormatter {
-  @override
-  TextEditingValue formatEditUpdate(
-    TextEditingValue oldValue,
-    TextEditingValue newValue,
-  ) {
-    final digits = newValue.text.replaceAll(RegExp(r'[^0-9]'), '');
-    final limited = digits.length > 10 ? digits.substring(0, 10) : digits;
-    final formatted = _format(limited);
-
-    return TextEditingValue(
-      text: formatted,
-      selection: TextSelection.collapsed(offset: formatted.length),
-      composing: TextRange.empty,
-    );
-  }
-
-  String _format(String digits) {
-    if (digits.isEmpty) return '';
-    if (digits.length <= 3) return digits;
-    if (digits.length <= 7) {
-      return '${digits.substring(0, 3)}-${digits.substring(3)}';
-    }
-    return '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
   }
 }

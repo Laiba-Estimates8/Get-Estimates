@@ -1503,10 +1503,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
         context,
         intent: _currentAuthIntent(
           message:
-              'Sign up or log in with OTP to save estimates to your homeowner account.',
+              'Enter your phone number to save estimates to your homeowner account.',
         ),
         message:
-            'Sign up or log in with OTP to save estimates to your homeowner account.',
+            'Enter your phone number to save estimates to your homeowner account.',
       );
       return;
     }
@@ -1567,10 +1567,10 @@ class _HomeOwnerWindowEstimateSummaryPageState
         context,
         intent: _currentAuthIntent(
           message:
-              'Sign up or log in with OTP to post this estimate in the marketplace.',
+              'Enter your phone number to post this estimate in the marketplace.',
         ),
         message:
-            'Sign up or log in with OTP to post this estimate in the marketplace.',
+            'Enter your phone number to post this estimate in the marketplace.',
       );
       return;
     }

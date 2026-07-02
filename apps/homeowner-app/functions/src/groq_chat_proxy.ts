@@ -1,4 +1,4 @@
-import * as functions from 'firebase-functions';
+import * as functions from 'firebase-functions/v1';
 import * as https from 'https';
 
 const GROQ_API_KEY = process.env.GROQ_API_KEY;

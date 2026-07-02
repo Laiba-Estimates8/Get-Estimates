@@ -12,6 +12,7 @@ import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/presentation/widgets/homeowner_guest_profile_completion_sheet.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -64,6 +65,7 @@ class _LoginSignupPageFiveOtpVerificationState
   bool _routeArgsRead = false;
   String _routeFullName = '';
   String _routeCity = '';
+  bool _allowProfileCompletion = false;
 
   @override
   void initState() {
@@ -81,6 +83,7 @@ class _LoginSignupPageFiveOtpVerificationState
       _verificationId = args['verificationId'] as String?;
       _phoneNumber = (args['phoneNumber'] as String?) ?? '';
       _flow = parseHomeownerOtpAuthFlow(args['flow'] as String?);
+      _allowProfileCompletion = args['allowProfileCompletion'] == true;
       final fn = args['fullName'];
       if (fn is String) {
         _routeFullName = fn.trim();
@@ -97,6 +100,7 @@ class _LoginSignupPageFiveOtpVerificationState
         _flow = parseHomeownerOtpAuthFlow(pending.flow);
         _routeFullName = pending.fullName.trim();
         _routeCity = pending.city.trim();
+        _allowProfileCompletion = pending.allowProfileCompletion;
       }
     }
     if (_routeFullName.isNotEmpty) {
@@ -221,6 +225,8 @@ class _LoginSignupPageFiveOtpVerificationState
       signupDraft: _flow == HomeownerOtpAuthFlow.signup
           ? OtpSignupDraft(fullName: fullName, city: city)
           : null,
+      allowProfileCompletion:
+          _flow == HomeownerOtpAuthFlow.signin && _allowProfileCompletion,
     );
   }
 
@@ -254,17 +260,65 @@ class _LoginSignupPageFiveOtpVerificationState
   }
 
   Future<void> _handleSigninNoAccount(OtpAuthResolution resolution) async {
-    await AppMessagePopup.show(
+    if (!_allowProfileCompletion) {
+      await AppMessagePopup.show(
+        context,
+        message: friendlyOtpResolutionMessage(resolution),
+        isError: true,
+      );
+      if (!mounted) return;
+      SignUpFlow.instance.setPhone(_phoneNumber);
+      Navigator.of(context).pushReplacementNamed(
+        AppRouter.loginSignupThreeSignUpForm,
+        arguments: {'phoneNumber': _phoneNumber},
+      );
+      return;
+    }
+
+    await LocalStorageService.instance.clearPendingPhoneAuth();
+    if (!mounted) return;
+    final draft = await HomeownerGuestProfileCompletionSheet.show(
       context,
-      message: friendlyOtpResolutionMessage(resolution),
-      isError: true,
+      phoneNumber: _phoneNumber,
+    );
+    if (draft == null) {
+      await _authRepository.discardCurrentPhoneAuthSession();
+      await LocalStorageService.instance.setIsLoggedIn(false);
+      if (!mounted) return;
+      Navigator.of(
+        context,
+      ).pushNamedAndRemoveUntil(AppRouter.homeOwnerInterface, (route) => false);
+      return;
+    }
+
+    final signupResolution = await _authRepository.finalizeOtpAuth(
+      OtpAuthFinalizeRequest(
+        flow: HomeownerOtpAuthFlow.signup,
+        phoneE164: _phoneNumber,
+        signupDraft: draft,
+      ),
     );
     if (!mounted) return;
-    SignUpFlow.instance.setPhone(_phoneNumber);
-    Navigator.of(context).pushReplacementNamed(
-      AppRouter.loginSignupThreeSignUpForm,
-      arguments: {'phoneNumber': _phoneNumber},
-    );
+    switch (signupResolution.status) {
+      case OtpAuthResolutionStatus.signupCreated:
+      case OtpAuthResolutionStatus.signinSuccess:
+      case OtpAuthResolutionStatus.legacyMigrationCompleted:
+        await _handleSuccessfulResolution(signupResolution);
+        return;
+      case OtpAuthResolutionStatus.signupPhoneExists:
+      case OtpAuthResolutionStatus.signinNoAccount:
+      case OtpAuthResolutionStatus.phoneConflict:
+      case OtpAuthResolutionStatus.legacyMigrationRequired:
+        await _authRepository.discardCurrentPhoneAuthSession();
+        await LocalStorageService.instance.setIsLoggedIn(false);
+        if (!mounted) return;
+        await AppMessagePopup.show(
+          context,
+          message: friendlyOtpResolutionMessage(signupResolution),
+          isError: true,
+        );
+        return;
+    }
   }
 
   Future<void> _finalizeVerifiedPhoneSession() async {
@@ -353,6 +407,7 @@ class _LoginSignupPageFiveOtpVerificationState
       flow: _flow.value,
       fullName: _resolvedSignupFullName(),
       city: _resolvedSignupCity(),
+      allowProfileCompletion: _allowProfileCompletion,
     );
     if (!mounted) return;
     await _showVerifyingDialog();
@@ -629,6 +684,8 @@ class _LoginSignupPageFiveOtpVerificationState
                                       arguments: {
                                         'phoneNumber': _phoneNumber,
                                         'flow': _flow.value,
+                                        if (_allowProfileCompletion)
+                                          'allowProfileCompletion': true,
                                         if (_routeFullName.isNotEmpty)
                                           'fullName': _routeFullName,
                                         if (_routeCity.isNotEmpty)

@@ -12,6 +12,7 @@ class PendingPhoneAuthSession {
     required this.fullName,
     required this.city,
     required this.startedAtMs,
+    required this.allowProfileCompletion,
     this.verificationId,
   });
 
@@ -20,6 +21,7 @@ class PendingPhoneAuthSession {
   final String fullName;
   final String city;
   final int startedAtMs;
+  final bool allowProfileCompletion;
   final String? verificationId;
 
   bool get hasVerificationId => verificationId?.isNotEmpty ?? false;
@@ -30,6 +32,7 @@ class PendingPhoneAuthSession {
       if (flow.isNotEmpty) 'flow': flow,
       if (fullName.isNotEmpty) 'fullName': fullName,
       if (city.isNotEmpty) 'city': city,
+      if (allowProfileCompletion) 'allowProfileCompletion': true,
       if (hasVerificationId) 'verificationId': verificationId,
       'restoredPhoneAuth': true,
     };
@@ -61,6 +64,8 @@ class LocalStorageService {
       'pendingPhoneAuth.verificationId';
   static const String _kPendingPhoneAuthStartedAt =
       'pendingPhoneAuth.startedAt';
+  static const String _kPendingPhoneAuthAllowProfileCompletion =
+      'pendingPhoneAuth.allowProfileCompletion';
   static const String _kPendingHomeownerAuthIntent =
       'pendingHomeownerAuthIntent';
 
@@ -103,12 +108,17 @@ class LocalStorageService {
     required String flow,
     required String fullName,
     String city = '',
+    bool allowProfileCompletion = false,
   }) async {
     await ensureInitialized();
     await _prefs!.setString(_kPendingPhoneAuthPhone, phoneNumber);
     await _prefs!.setString(_kPendingPhoneAuthFlow, flow);
     await _prefs!.setString(_kPendingPhoneAuthFullName, fullName);
     await _prefs!.setString(_kPendingPhoneAuthCity, city);
+    await _prefs!.setBool(
+      _kPendingPhoneAuthAllowProfileCompletion,
+      allowProfileCompletion,
+    );
     await _prefs!.remove(_kPendingPhoneAuthVerificationId);
     await _prefs!.setInt(
       _kPendingPhoneAuthStartedAt,
@@ -134,6 +144,8 @@ class LocalStorageService {
       flow: _prefs?.getString(_kPendingPhoneAuthFlow) ?? '',
       fullName: _prefs?.getString(_kPendingPhoneAuthFullName) ?? '',
       city: _prefs?.getString(_kPendingPhoneAuthCity) ?? '',
+      allowProfileCompletion:
+          _prefs?.getBool(_kPendingPhoneAuthAllowProfileCompletion) ?? false,
       verificationId: _prefs?.getString(_kPendingPhoneAuthVerificationId),
       startedAtMs: startedAtMs,
     );
@@ -153,6 +165,7 @@ class LocalStorageService {
     await _prefs!.remove(_kPendingPhoneAuthFlow);
     await _prefs!.remove(_kPendingPhoneAuthFullName);
     await _prefs!.remove(_kPendingPhoneAuthCity);
+    await _prefs!.remove(_kPendingPhoneAuthAllowProfileCompletion);
     await _prefs!.remove(_kPendingPhoneAuthVerificationId);
     await _prefs!.remove(_kPendingPhoneAuthStartedAt);
   }
