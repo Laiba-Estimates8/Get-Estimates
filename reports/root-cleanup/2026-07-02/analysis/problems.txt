@@ -1,0 +1,11 @@
+Problems encountered:
+1. Wrong app started: Home Owner app launched instead of Fabricator app when running in emulator.
+2. Emulator target unspecified: command may default to first connected device rather than emulator-5554.
+3. Need clear instructions/path for launching Fabricator project in workspace under apps/fabricator-app.
+4. Current instructions from user are unclear about project context vs. workspace root.
+5. No automated script exists to verify and switch to correct flavor/target app for Fabricator.
+
+Suggested next steps:
+- Run from fabricator-app directory: flutter run -d emulator-5554
+- Confirm app ID/build config corresponds to fabricator application
+- Add README section for launching each app flavor in correct emulator.
