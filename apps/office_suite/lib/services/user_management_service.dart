@@ -252,6 +252,10 @@ class UserManagementService {
   Future<DocumentSnapshot<Map<String, dynamic>>> getUser(String uid) =>
       _db.collection('users').doc(uid).get();
 
+  /// Watches a single user document by uid.
+  Stream<DocumentSnapshot<Map<String, dynamic>>> watchUser(String uid) =>
+      _db.collection('users').doc(uid).snapshots();
+
   /// Creates a new Firebase Auth user (without signing out the currently
   /// logged-in admin) and writes a document to the `users` collection.
   ///

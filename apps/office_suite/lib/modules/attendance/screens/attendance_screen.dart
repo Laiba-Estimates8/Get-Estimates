@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:office_suite/core/debug/app_logger.dart';
 import 'package:office_suite/models/attendance_model.dart';
 import 'package:office_suite/services/attendance_service.dart';
 import 'package:office_suite/services/auth_service.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
+
+void _attendanceScreenLog(String message) {
+  AppLogger.attendance(message);
+}
 
 class AttendanceScreen extends StatefulWidget {
   const AttendanceScreen({super.key, this.role});
@@ -34,6 +39,9 @@ class _AttendanceScreenState extends State<AttendanceScreen> {
   @override
   Widget build(BuildContext context) {
     final uid = _auth.currentUser?.uid;
+    AppLogger.page(
+      'attendance_screen_build role=${widget.role} uid=$uid month=$_viewMonth',
+    );
     if (uid == null) {
       return const Center(child: Text('Not signed in'));
     }
@@ -134,17 +142,25 @@ class _TodayCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
-      stream: service.streamTodayRecord(userId),
+    return StreamBuilder<DocumentSnapshot<Map<String, dynamic>>?>(
+      stream: service.streamTodayDisplayRecord(userId),
       builder: (context, snap) {
+        if (snap.hasError) {
+          _attendanceScreenLog(
+            '_TodayCard stream error uid=$userId error=${snap.error}',
+          );
+        }
         if (snap.connectionState == ConnectionState.waiting) {
           return const _CardShimmer();
         }
 
-        final docs = snap.data ?? [];
-        final display = AttendanceService.pickTodayDisplayRecord(docs);
+        final display = snap.data;
         final record =
             display != null ? AttendanceModel.fromFirestore(display) : null;
+        _attendanceScreenLog(
+          '_TodayCard uid=$userId hasDoc=${display != null} selected=${display?.id} '
+          'recordStatus=${record?.status} checkIn=${record?.checkIn} checkOut=${record?.checkOut}',
+        );
 
         final now = DateTime.now();
         final dateStr = _fmtDate(now);
@@ -301,15 +317,13 @@ class _TodayActionsState extends State<_TodayActions> {
         r.status == AttendanceStatus.absent) {
       return false;
     }
-    return _shiftExpired || r.status != AttendanceStatus.onDuty;
+    return r.status != AttendanceStatus.onDuty;
   }
 
   bool get _canCheckOut {
     final r = widget.record;
     if (r == null) return false;
-    return r.status == AttendanceStatus.onDuty &&
-        !r.isCheckedOut &&
-        !_shiftExpired;
+    return r.status == AttendanceStatus.onDuty && !r.isCheckedOut;
   }
 
   bool get _canTakeLocation {
@@ -321,6 +335,10 @@ class _TodayActionsState extends State<_TodayActions> {
 
   Future<void> _checkIn() async {
     if (!_canCheckIn || _loadingCheckIn) return;
+    _attendanceScreenLog(
+      '_TodayActions checkIn tap uid=${widget.userId} '
+      'recordId=${widget.record?.id} canCheckIn=$_canCheckIn isFse=${widget.isFSE}',
+    );
     setState(() => _loadingCheckIn = true);
     try {
       if (widget.isFSE) {
@@ -352,10 +370,17 @@ class _TodayActionsState extends State<_TodayActions> {
 
   Future<void> _checkOut() async {
     if (!_canCheckOut || _loadingCheckOut) return;
+    _attendanceScreenLog(
+      '_TodayActions checkOut tap uid=${widget.userId} '
+      'recordId=${widget.record?.id} canCheckOut=$_canCheckOut '
+      'shiftExpired=$_shiftExpired isFse=${widget.isFSE}',
+    );
     setState(() => _loadingCheckOut = true);
     try {
       final recordId = widget.record?.id;
-      if (widget.isFSE) {
+      if (_shiftExpired) {
+        await widget.service.closeExpiredOpenShift(widget.userId);
+      } else if (widget.isFSE) {
         await widget.service.checkOutFSE(
           widget.userId,
           recordId: recordId,
@@ -391,6 +416,10 @@ class _TodayActionsState extends State<_TodayActions> {
 
   Future<void> _takeLocation() async {
     if (!_canTakeLocation || _loadingLocation) return;
+    _attendanceScreenLog(
+      '_TodayActions takeLocation tap uid=${widget.userId} '
+      'recordId=${widget.record?.id} canTakeLocation=$_canTakeLocation',
+    );
     setState(() => _loadingLocation = true);
     try {
       await widget.service.captureLocationForToday(widget.userId);
@@ -626,6 +655,11 @@ class _MonthCalendar extends StatelessWidget {
     return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       stream: service.streamMonth(userId, month),
       builder: (context, snap) {
+        if (snap.hasError) {
+          _attendanceScreenLog(
+            '_MonthCalendar stream error uid=$userId month=$month error=${snap.error}',
+          );
+        }
         final records =
             (snap.data ?? []).map(AttendanceModel.fromFirestore).toList();
 
@@ -803,6 +837,11 @@ class _MonthlySummary extends StatelessWidget {
     return StreamBuilder<List<QueryDocumentSnapshot<Map<String, dynamic>>>>(
       stream: service.streamMonth(userId, month),
       builder: (context, snap) {
+        if (snap.hasError) {
+          _attendanceScreenLog(
+            '_MonthlySummary stream error uid=$userId month=$month error=${snap.error}',
+          );
+        }
         final records =
             (snap.data ?? []).map(AttendanceModel.fromFirestore).toList();
 

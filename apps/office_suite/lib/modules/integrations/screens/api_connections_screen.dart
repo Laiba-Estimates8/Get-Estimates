@@ -5,6 +5,8 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:office_suite/core/debug/app_logger.dart';
+import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 
 class ApiConnectionsScreen extends StatefulWidget {
@@ -81,6 +83,7 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
   String _realtimeType = 'none';
   String? _lastTestResult;
   String? _lastSavedAtText;
+  Set<String> _viewerRoles = const <String>{};
 
   /// Latest probe per department key (`vetting`, `bids`, …).
   final Map<String, _DeptConnectivity> _connectivity = {};
@@ -89,6 +92,7 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
   @override
   void initState() {
     super.initState();
+    unawaited(_loadViewerRoles());
     _loadConfig();
   }
 
@@ -114,9 +118,14 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
       _lastTestResult = null;
     });
     try {
+      _logFirestore('read api_integrations/$_selectedDept');
       final snap =
           await _db.collection('api_integrations').doc(_selectedDept).get();
       final data = snap.data() ?? <String, dynamic>{};
+      _logFirestore(
+        'read api_integrations/$_selectedDept result exists=${snap.exists} '
+        'enabled=${data['enabled'] == true}',
+      );
       _enabled = data['enabled'] == true;
       _authType = (data['authType'] as String?) ?? 'bearer';
       _realtimeType = (data['realtimeType'] as String?) ?? 'none';
@@ -239,19 +248,48 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
     return headers;
   }
 
+  void _logFirestore(String message) {
+    AppLogger.firestore('ApiConnections $message');
+  }
+
+  void _logHttp(String message) {
+    AppLogger.http('ApiConnections $message');
+  }
+
+  Future<void> _loadViewerRoles() async {
+    final uid = _auth.currentUser?.uid;
+    if (uid == null || uid.trim().isEmpty) return;
+    try {
+      _logFirestore('read users/$uid for viewer roles');
+      final snap = await _db.collection('users').doc(uid).get();
+      if (!mounted || !snap.exists) return;
+      _logFirestore('read users/$uid result exists=${snap.exists}');
+      setState(() => _viewerRoles = userRolesFromDoc(snap.data()).toSet());
+      unawaited(_runAllConnectivityChecks());
+    } catch (_) {
+      // Keep least-privilege mode when the directory read is unavailable.
+    }
+  }
+
+  bool get _canRunBusinessFirestoreProbe =>
+      _viewerRoles.contains('cto') || _viewerRoles.contains('superadmin');
+
   Future<_DeptConnectivity> _probeFirestorePath(String dept) async {
     final collection = _firestoreCollectionForDept(dept);
     try {
+      _logFirestore('probe collection=$collection dept=$dept');
       await _db
           .collection(collection)
           .limit(1)
           .get(const GetOptions(source: Source.server));
+      _logFirestore('probe collection=$collection dept=$dept ok');
       return _DeptConnectivity(
         ok: true,
         mode: 'firestore',
         message: 'Live data OK — reached Firestore collection $collection.',
       );
     } on FirebaseException catch (e) {
+      _logFirestore('probe collection=$collection dept=$dept error=${e.code}:${e.message}');
       return _DeptConnectivity(
         ok: false,
         mode: 'firestore',
@@ -280,10 +318,17 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
     try {
       final url = _joinUrl(baseUrl, healthPath);
       final uri = Uri.parse(url);
+      final headers = _headersFromConfigMap(data);
+      _logHttp(
+        'GET $url dept=$dept headers=${AppLogger.redactHeaders(headers)}',
+      );
       final res = await http
-          .get(uri, headers: _headersFromConfigMap(data))
+          .get(uri, headers: headers)
           .timeout(const Duration(seconds: 12));
       final ok = res.statusCode >= 200 && res.statusCode < 300;
+      _logHttp(
+        'GET $url dept=$dept status=${res.statusCode} ok=$ok bodyLength=${res.body.length}',
+      );
       return _DeptConnectivity(
         ok: ok,
         mode: 'http',
@@ -292,6 +337,7 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
             : 'HTTP health failed (${res.statusCode}) at $url',
       );
     } catch (e) {
+      _logHttp('GET baseUrl=$baseUrl dept=$dept error=$e');
       return _DeptConnectivity(
         ok: false,
         mode: 'http',
@@ -303,11 +349,16 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
   Future<_DeptConnectivity> _probeDepartmentDoc(String dept) async {
     Map<String, dynamic> data = {};
     try {
+      _logFirestore('read api_integrations/$dept from server');
       final snap = await _db
           .collection('api_integrations')
           .doc(dept)
           .get(const GetOptions(source: Source.server));
       data = snap.data() ?? {};
+      _logFirestore(
+        'read api_integrations/$dept from server result exists=${snap.exists} '
+        'enabled=${data['enabled'] == true}',
+      );
     } catch (e) {
       return _DeptConnectivity(
         ok: false,
@@ -320,6 +371,14 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
     final baseUrl = (data['baseUrl'] as String?)?.trim() ?? '';
     if (enabled && baseUrl.isNotEmpty) {
       return _probeHttpFromMap(dept, data);
+    }
+    if (!_canRunBusinessFirestoreProbe) {
+      return const _DeptConnectivity(
+        ok: true,
+        mode: 'config',
+        message:
+            'Firebase mode active. Business collection probe skipped for this role; API configuration is still editable here.',
+      );
     }
     return _probeFirestorePath(dept);
   }
@@ -402,7 +461,8 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
             ),
             Text(
               'Each row matches a department tab. Green = data path reachable; red shows the error. '
-              'External API toggle + Base URL switched departments to HTTP health; otherwise Firebase is probed.',
+              'External API toggle + Base URL switches a department to HTTP health; otherwise Firebase is checked. '
+              'Technology Development accounts use a config-only Firebase check to avoid exposing business collections.',
               style: AppText.bodySmall,
             ),
             const SizedBox(height: 12),
@@ -537,16 +597,24 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
     try {
       final url = _joinUrl(baseUrl, _healthPathCtrl.text);
       final uri = Uri.parse(url);
+      final headers = _buildRequestHeaders();
+      _logHttp(
+        'manual GET $url dept=$_selectedDept headers=${AppLogger.redactHeaders(headers)}',
+      );
       final res = await http
-          .get(uri, headers: _buildRequestHeaders())
+          .get(uri, headers: headers)
           .timeout(const Duration(seconds: 12));
       final ok = res.statusCode >= 200 && res.statusCode < 300;
+      _logHttp(
+        'manual GET $url dept=$_selectedDept status=${res.statusCode} ok=$ok bodyLength=${res.body.length}',
+      );
       setState(() {
         _lastTestResult = ok
             ? 'Connected successfully (${res.statusCode})'
             : 'Connection failed (${res.statusCode})';
       });
     } catch (e) {
+      _logHttp('manual GET baseUrl=$baseUrl dept=$_selectedDept error=$e');
       setState(() => _lastTestResult = 'Connection failed: $e');
     } finally {
       if (mounted) setState(() => _testing = false);
@@ -562,6 +630,12 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
       for (final key in template.endpointLabels.keys) {
         endpoints[key] = _endpointCtrls[key]?.text.trim() ?? '';
       }
+      _logFirestore(
+        'save api_integrations/$_selectedDept enabled=$_enabled authType=$_authType '
+        'baseUrlPresent=${_baseUrlCtrl.text.trim().isNotEmpty} '
+        'workspacePresent=${_workspaceCtrl.text.trim().isNotEmpty} '
+        'headers=${AppLogger.redactHeaders(_parseHeaders())}',
+      );
       await _db.collection('api_integrations').doc(_selectedDept).set({
         'department': _selectedDept,
         'departmentLabel': template.label,
@@ -579,6 +653,7 @@ class _ApiConnectionsScreenState extends State<ApiConnectionsScreen> {
         'updatedAt': FieldValue.serverTimestamp(),
         'updatedBy': _auth.currentUser?.uid ?? '',
       }, SetOptions(merge: true));
+      _logFirestore('save api_integrations/$_selectedDept success');
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(content: Text('${template.label} API connection saved.')),

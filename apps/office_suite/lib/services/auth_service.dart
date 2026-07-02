@@ -1,6 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/foundation.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:office_suite/core/debug/app_logger.dart';
 import 'package:office_suite/services/user_management_service.dart'
     show
         UserManagementService,
@@ -43,6 +43,9 @@ class AuthService {
     }
 
     final candidates = officeLoginEmailCandidates(raw);
+    AppLogger.auth(
+      'signInWithEmployeeId raw=$raw candidates=$candidates',
+    );
     if (candidates.isEmpty) {
       throw 'Enter a valid work email (e.g. jane@getestimates.pk or jane).';
     }
@@ -52,6 +55,7 @@ class AuthService {
 
     for (final email in candidates) {
       try {
+        AppLogger.auth('signInWithEmployeeId attempt email=$email');
         if (_isBootstrapSuperAdmin(email, trimmedPassword)) {
           return _bootstrapSuperAdminSignIn(email: email);
         }
@@ -83,6 +87,7 @@ class AuthService {
   }) async {
     final normalizedEmail = email.trim().toLowerCase();
     final trimmedPassword = password.trim();
+    AppLogger.auth('signIn email=$normalizedEmail');
 
     if (_isBootstrapSuperAdmin(normalizedEmail, trimmedPassword)) {
       return _bootstrapSuperAdminSignIn(email: normalizedEmail);
@@ -171,7 +176,7 @@ class AuthService {
         resolvedEmployeeId = generateEmployeeId('superadmin');
       }
     } catch (e) {
-      debugPrint('[AuthService] bootstrap employeeId resolve failed: $e');
+      AppLogger.auth('bootstrap employeeId resolve failed uid=$uid error=$e');
       resolvedEmployeeId = generateEmployeeId('superadmin');
     }
 
@@ -188,7 +193,7 @@ class AuthService {
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
     } catch (e) {
-      debugPrint('[AuthService] bootstrap users.set failed: $e');
+      AppLogger.auth('bootstrap users.set failed uid=$uid error=$e');
     }
 
     await _cleanupLegacyOfficeStaff(keepUid: uid);
@@ -242,10 +247,11 @@ class AuthService {
         if (ops >= 400) break;
       }
       await batch.commit();
-      debugPrint(
-          '[AuthService] removed $ops legacy / stray office-staff users docs.');
+      AppLogger.auth(
+        'cleanupLegacyOfficeStaff removed=$ops keepUid=$keepUid',
+      );
     } catch (e) {
-      debugPrint('[AuthService] legacy cleanup skipped: $e');
+      AppLogger.auth('cleanupLegacyOfficeStaff skipped keepUid=$keepUid error=$e');
     }
   }
 
