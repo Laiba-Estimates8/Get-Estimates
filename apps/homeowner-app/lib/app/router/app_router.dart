@@ -7,8 +7,6 @@ import 'package:app/presentation/pages/auth/login_signup_page_three_sign_up_form
 import 'package:app/presentation/pages/auth/login_signup_page_four_phone_number.dart';
 import 'package:app/presentation/pages/auth/login_signup_page_five_otp_verification.dart';
 import 'package:app/presentation/pages/auth/login_signup_page_six_sign_in.dart';
-import 'package:app/presentation/pages/auth/reset_password_page.dart';
-import 'package:app/presentation/pages/auth/change_password_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_interface_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_lets_calculate_page.dart';
 import 'package:app/presentation/pages/roles/home_owner_lets_calculate_doors_gate_page.dart';
@@ -69,8 +67,6 @@ class AppRouter {
   static const loginSignupFiveOtpVerification =
       '/login-signup-5-otp-verification';
   static const loginSignupSixSignIn = '/login-signup-6-sign-in';
-  static const resetPassword = '/reset-password';
-  static const changePassword = '/change-password';
   static const homeOwnerInterface = '/role/home-owner';
   static const homeOwnerLetsCalculate = '/role/home-owner/page-2';
   static const homeOwnerLetsCalculateDoorsGate =
@@ -223,16 +219,6 @@ class AppRouter {
       case loginSignupSixSignIn:
         return _buildRoute(
           child: const LoginSignupPageSixSignIn(),
-          settings: settings,
-        );
-      case resetPassword:
-        return _buildRoute(
-          child: const ResetPasswordPage(),
-          settings: settings,
-        );
-      case changePassword:
-        return _buildRoute(
-          child: const ChangePasswordPage(),
           settings: settings,
         );
       case homeOwnerInterface:

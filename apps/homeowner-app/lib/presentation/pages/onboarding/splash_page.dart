@@ -92,7 +92,9 @@ class _SplashPageState extends State<SplashPage>
                   arguments: pendingPhoneAuth.toRouteArguments(),
                 )
               : _StartupTarget(
-                  route: AppRouter.loginSignupFourPhoneNumber,
+                  route: pendingPhoneAuth.flow == 'signin'
+                      ? AppRouter.loginSignupSixSignIn
+                      : AppRouter.loginSignupFourPhoneNumber,
                   arguments: pendingPhoneAuth.toRouteArguments(),
                 );
         }
@@ -128,6 +130,8 @@ class _SplashPageState extends State<SplashPage>
           ? 'home'
           : route == AppRouter.loginSignupFiveOtpVerification
           ? 'phone-auth-otp'
+          : route == AppRouter.loginSignupSixSignIn
+          ? 'phone-auth-signin'
           : route == AppRouter.loginSignupFourPhoneNumber
           ? 'phone-auth-resume'
           : route == AppRouter.onboardingTwo
@@ -262,5 +266,6 @@ class _StartupTarget {
 
   bool get isPhoneAuthRestore =>
       route == AppRouter.loginSignupFiveOtpVerification ||
-      route == AppRouter.loginSignupFourPhoneNumber;
+      route == AppRouter.loginSignupFourPhoneNumber ||
+      route == AppRouter.loginSignupSixSignIn;
 }

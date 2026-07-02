@@ -53,9 +53,6 @@ dependencies:
   firebase_analytics: ^12.4.3
   flutter_bloc: ^9.1.1
   flutter_screenutil: ^5.9.3
-  google_sign_in: ^7.2.0
-  # 8.x hits Xcode "different definitions in different modules" with Objective-C GeneratedPluginRegistrant + Swift AppDelegate until Flutter tooling adjusts imports.
-  sign_in_with_apple: ^8.1.0
   intl: ^0.20.2
   flutter_secure_storage: ^10.2.0
   shared_preferences: ^2.5.5

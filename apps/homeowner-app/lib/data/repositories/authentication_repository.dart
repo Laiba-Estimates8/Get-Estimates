@@ -1,18 +1,6 @@
-import 'package:app/core/auth/phone_signup_profile_sync.dart';
-import 'package:app/core/auth/synthetic_auth_email.dart';
+import 'package:app/core/auth/otp_auth_resolution.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:flutter/services.dart';
-import 'package:google_sign_in/google_sign_in.dart';
-import 'package:sign_in_with_apple/sign_in_with_apple.dart';
-
-enum SocialAuthProvider { google, apple }
-
-class SocialAuthResult {
-  const SocialAuthResult({required this.user, required this.isNewUser});
-
-  final User user;
-  final bool isNewUser;
-}
+import 'package:cloud_functions/cloud_functions.dart';
 
 class AuthenticationRepository {
   AuthenticationRepository({FirebaseAuth? auth})
@@ -22,97 +10,9 @@ class AuthenticationRepository {
 
   final FirebaseAuth _auth;
 
-  static bool _googleInitialized = false;
-
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
   User? get currentUser => _auth.currentUser;
-
-  Future<UserCredential> signInWithPhonePassword({
-    required String tenDigitLocalPhone,
-    required String password,
-  }) {
-    final email = syntheticEmailFromTenDigits(tenDigitLocalPhone);
-    if (email.isEmpty) {
-      throw FirebaseAuthException(
-        code: 'invalid-phone-number',
-        message: 'Invalid phone number format.',
-      );
-    }
-    return _auth.signInWithEmailAndPassword(email: email, password: password);
-  }
-
-  Future<void> _ensureGoogleInitialized() async {
-    if (_googleInitialized) return;
-    await GoogleSignIn.instance.initialize();
-    _googleInitialized = true;
-  }
-
-  Future<SocialAuthResult?> signInWithGoogle() async {
-    try {
-      await _ensureGoogleInitialized();
-
-      final GoogleSignInAccount googleUser =
-          await GoogleSignIn.instance.authenticate();
-      final GoogleSignInAuthentication googleAuth = googleUser.authentication;
-
-      final credential = GoogleAuthProvider.credential(
-        idToken: googleAuth.idToken,
-      );
-      final result = await _auth.signInWithCredential(credential);
-      final user = result.user;
-      if (user == null) {
-        throw FirebaseAuthException(
-          code: 'user-not-found',
-          message: 'Could not complete Google sign in.',
-        );
-      }
-
-      return SocialAuthResult(
-        user: user,
-        isNewUser: result.additionalUserInfo?.isNewUser ?? false,
-      );
-    } on PlatformException catch (error) {
-      final details = '${error.code} ${error.message ?? ''}'.toLowerCase();
-      if (details.contains('developer_error') || details.contains('apiexception: 10')) {
-        throw FirebaseAuthException(
-          code: 'google-sign-in-misconfigured',
-          message: 'Google Sign-In is not configured for this build or emulator. '
-              'Add the active SHA fingerprints in Firebase, refresh google-services.json, '
-              'and test on a Google Play-enabled device or emulator.',
-        );
-      }
-      rethrow;
-    }
-  }
-
-  Future<SocialAuthResult?> signInWithApple() async {
-    final appleCredential = await SignInWithApple.getAppleIDCredential(
-      scopes: [
-        AppleIDAuthorizationScopes.email,
-        AppleIDAuthorizationScopes.fullName,
-      ],
-    );
-
-    final oauthCredential = OAuthProvider('apple.com').credential(
-      idToken: appleCredential.identityToken,
-      accessToken: appleCredential.authorizationCode,
-    );
-
-    final result = await _auth.signInWithCredential(oauthCredential);
-    final user = result.user;
-    if (user == null) {
-      throw FirebaseAuthException(
-        code: 'user-not-found',
-        message: 'Could not complete Apple sign in.',
-      );
-    }
-
-    return SocialAuthResult(
-      user: user,
-      isNewUser: result.additionalUserInfo?.isNewUser ?? false,
-    );
-  }
 
   Future<void> verifyPhoneNumber({
     required String phoneNumber,
@@ -144,45 +44,64 @@ class AuthenticationRepository {
     );
   }
 
-  Future<User> completePhoneVerification({
-    required PhoneAuthCredential credential,
-    required String phoneNumber,
-    String? fullNameFromSignup,
-    bool linkCurrentUser = false,
-    bool fallbackToSignInIfCurrentUserMissing = false,
-  }) async {
-    User? user = currentUser;
-    if (linkCurrentUser) {
-      if (user != null) {
-        await user.linkWithCredential(credential);
-        user = currentUser ?? user;
-      } else if (fallbackToSignInIfCurrentUserMissing) {
-        final result = await _auth.signInWithCredential(credential);
-        user = result.user;
-      } else {
-        throw FirebaseAuthException(
-          code: 'no-current-user',
-          message: 'Session expired.',
-        );
-      }
-    } else {
-      final result = await _auth.signInWithCredential(credential);
-      user = result.user;
-    }
-
+  Future<User> signInWithPhoneCredential(PhoneAuthCredential credential) async {
+    final result = await _auth.signInWithCredential(credential);
+    final user = result.user ?? currentUser;
     if (user == null) {
       throw FirebaseAuthException(
         code: 'user-not-found',
         message: 'Could not complete authentication.',
       );
     }
+    return user;
+  }
 
-    await mergeUserDocAfterPhoneSignIn(
-      user: user,
-      phoneNumber: phoneNumber,
-      fullNameFromSignup: fullNameFromSignup,
+  Future<OtpAuthResolution> finalizeOtpAuth(
+    OtpAuthFinalizeRequest request,
+  ) async {
+    final callable = FirebaseFunctions.instance.httpsCallable(
+      'resolveOtpAuthResult',
     );
-    return currentUser ?? user;
+    final response = await callable.call<Map<String, dynamic>>(request.toMap());
+    final data = Map<String, dynamic>.from(response.data);
+    final resolution = OtpAuthResolution(
+      status: parseOtpAuthResolutionStatus((data['status'] as String?) ?? ''),
+      phoneE164: (data['phoneE164'] as String?) ?? request.phoneE164,
+      uid: data['uid'] as String?,
+      customToken: data['customToken'] as String?,
+      message: data['message'] as String?,
+    );
+
+    if (resolution.requiresCustomToken) {
+      await _auth.signInWithCustomToken(resolution.customToken!);
+    }
+
+    if (!resolution.isSuccess) {
+      await _cleanupOtpOnlySessionIfNeeded();
+    }
+
+    final resolvedUser = currentUser;
+    if (resolution.isSuccess && resolvedUser == null) {
+      throw FirebaseAuthException(
+        code: 'user-not-found',
+        message: 'Could not restore the authenticated account.',
+      );
+    }
+    return resolution;
+  }
+
+  Future<void> _cleanupOtpOnlySessionIfNeeded() async {
+    final user = currentUser;
+    if (user == null) return;
+    try {
+      await user.reload();
+    } catch (_) {}
+    try {
+      await user.delete();
+    } catch (_) {}
+    try {
+      await _auth.signOut();
+    } catch (_) {}
   }
 
   Future<void> signOut() {

@@ -158,7 +158,7 @@ String friendlyPhoneOtpSubmitMessage(FirebaseAuthException e) {
     case 'too-many-requests':
       return 'Too many attempts. Please try again later.';
     case 'no-current-user':
-      return 'Session expired. Go back and sign in with Google or Apple again.';
+      return 'Session expired. Please restart the OTP flow and try again.';
     case 'credential-already-in-use':
       return 'This number is already on another account. Sign in with that account or use a different number.';
     case 'provider-already-linked':
