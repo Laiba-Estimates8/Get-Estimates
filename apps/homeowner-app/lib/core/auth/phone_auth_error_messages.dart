@@ -1,6 +1,7 @@
 import 'dart:developer' as developer;
 
 import 'package:app/core/utils/app_debug_log.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/foundation.dart';
@@ -113,6 +114,52 @@ void logPhoneAuthException(
     );
   }
 
+  appDebugStack(
+    label: '[PhoneAuth][$phase]',
+    stackTrace: stackTrace ?? StackTrace.current,
+    maxFrames: 25,
+  );
+}
+
+void logPhoneAuthFunctionsException(
+  String phase,
+  FirebaseFunctionsException e, {
+  StackTrace? stackTrace,
+}) {
+  final buf = StringBuffer()
+    ..writeln('[PhoneAuth][$phase] FirebaseFunctionsException')
+    ..writeln('  code: ${e.code}')
+    ..writeln('  message: ${e.message}')
+    ..writeln('  details: ${e.details}')
+    ..writeln('  toString: $e');
+
+  appDebugLog(buf.toString());
+
+  if (kDebugMode) {
+    developer.log(
+      buf.toString().trimRight(),
+      name: 'PhoneAuth',
+      error: e,
+      stackTrace: stackTrace ?? StackTrace.current,
+    );
+  }
+
+  appDebugStack(
+    label: '[PhoneAuth][$phase]',
+    stackTrace: stackTrace ?? StackTrace.current,
+    maxFrames: 25,
+  );
+}
+
+void logPhoneAuthUnexpectedError(
+  String phase,
+  Object error, {
+  StackTrace? stackTrace,
+}) {
+  appDebugLog(
+    '[PhoneAuth][$phase] unexpected error '
+    'type=${error.runtimeType} error=$error',
+  );
   appDebugStack(
     label: '[PhoneAuth][$phase]',
     stackTrace: stackTrace ?? StackTrace.current,

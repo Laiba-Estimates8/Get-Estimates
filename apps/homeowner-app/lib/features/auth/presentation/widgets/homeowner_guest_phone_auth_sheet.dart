@@ -8,6 +8,7 @@ import 'package:app/core/auth/phone_auth_error_messages.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/data/repositories/authentication_repository.dart';
 import 'package:app/features/auth/application/use_cases/homeowner_auth_session_use_case.dart';
 import 'package:app/features/auth/presentation/widgets/pakistan_phone_formatter.dart';
@@ -15,6 +16,7 @@ import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -256,6 +258,20 @@ class _HomeownerGuestPhoneAuthSheetState
     });
   }
 
+  Future<void> _focusOtpField({bool clearFirst = false}) async {
+    if (!mounted) return;
+    if (clearFirst) {
+      _otpController.clear();
+    }
+    await Future<void>.delayed(const Duration(milliseconds: 60));
+    if (!mounted) return;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      FocusScope.of(context).requestFocus(_otpFocusNode);
+      SystemChannels.textInput.invokeMethod<void>('TextInput.show');
+    });
+  }
+
   Future<void> _clearGuestAuthState() async {
     await _session.clearResolverAuthenticated();
     await LocalStorageService.instance.clearPendingPhoneAuth();
@@ -301,6 +317,12 @@ class _HomeownerGuestPhoneAuthSheetState
   Future<void> _handleSigninResolution(
     OtpAuthResolution resolution,
   ) async {
+    appDebugLog(
+      '[PhoneAuth][guest_auth_sheet] signin resolution '
+      'status=${resolution.status.name} '
+      'uid=${resolution.uid ?? "null"} '
+      'message=${resolution.message ?? "null"}',
+    );
     switch (resolution.status) {
       case OtpAuthResolutionStatus.signinSuccess:
       case OtpAuthResolutionStatus.legacyMigrationCompleted:
@@ -450,7 +472,7 @@ class _HomeownerGuestPhoneAuthSheetState
             message: 'We sent an OTP to your phone number.',
           );
           if (!mounted) return;
-          _otpFocusNode.requestFocus();
+          await _focusOtpField();
         },
         codeAutoRetrievalTimeout: (_) async {
           logPhoneAuthCallback(
@@ -504,6 +526,12 @@ class _HomeownerGuestPhoneAuthSheetState
         verificationId: verificationId,
         smsCode: _otpController.text,
       );
+      appDebugLog(
+        '[PhoneAuth][guest_auth_sheet.verifyOtp] submitting '
+        'phone=${_phoneNumber.isEmpty ? "empty" : "${_phoneNumber.substring(0, 4)}***"} '
+        'verificationIdLen=${verificationId.length} '
+        'otpLen=${_otpController.text.length}',
+      );
       await _authRepository.signInWithPhoneCredential(credential);
       final resolution = await _authRepository.finalizeOtpAuth(
         OtpAuthFinalizeRequest(
@@ -523,18 +551,45 @@ class _HomeownerGuestPhoneAuthSheetState
       );
       await _session.clearResolverAuthenticated();
       if (!mounted) return;
-      _otpController.clear();
-      _otpFocusNode.requestFocus();
       setState(() {
         _isLoading = false;
         _otpError = friendlyPhoneOtpSubmitMessage(error);
       });
-    } catch (_) {
+      await _focusOtpField(clearFirst: true);
+    } on FirebaseFunctionsException catch (error, stackTrace) {
+      appDebugLog(
+        '[PhoneAuth][guest_auth_sheet.verifyOtp] callable failure '
+        'code=${error.code} message=${error.message ?? "null"} details=${error.details}',
+      );
+      appDebugStack(
+        label: '[PhoneAuth][guest_auth_sheet.verifyOtp] callable failure',
+        stackTrace: stackTrace,
+        maxFrames: 12,
+      );
       await _session.clearResolverAuthenticated();
       if (!mounted) return;
       setState(() {
         _isLoading = false;
-        _otpError = 'Verification failed. Please try again.';
+        _otpError = error.message?.trim().isNotEmpty == true
+            ? error.message!.trim()
+            : 'Account resolution failed after OTP verification.';
+      });
+      await _focusOtpField(clearFirst: false);
+    } catch (error, stackTrace) {
+      appDebugLog(
+        '[PhoneAuth][guest_auth_sheet.verifyOtp] unexpected error '
+        'type=${error.runtimeType} error=$error',
+      );
+      appDebugStack(
+        label: '[PhoneAuth][guest_auth_sheet.verifyOtp] unexpected error',
+        stackTrace: stackTrace,
+        maxFrames: 12,
+      );
+      await _session.clearResolverAuthenticated();
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _otpError = _friendlyNonFirebaseError(error);
       });
     }
   }
@@ -612,7 +667,7 @@ class _HomeownerGuestPhoneAuthSheetState
             message: 'A new OTP has been sent.',
           );
           if (!mounted) return;
-          _otpFocusNode.requestFocus();
+          await _focusOtpField(clearFirst: true);
         },
         codeAutoRetrievalTimeout: (_) async {
           if (!mounted) return;
@@ -670,6 +725,25 @@ class _HomeownerGuestPhoneAuthSheetState
           });
           return;
       }
+    } on FirebaseFunctionsException catch (error, stackTrace) {
+      appDebugLog(
+        '[PhoneAuth][guest_auth_sheet.submitProfile] callable failure '
+        'code=${error.code} message=${error.message ?? "null"} details=${error.details}',
+      );
+      appDebugStack(
+        label: '[PhoneAuth][guest_auth_sheet.submitProfile] callable failure',
+        stackTrace: stackTrace,
+        maxFrames: 12,
+      );
+      await _authRepository.discardCurrentPhoneAuthSession();
+      await _clearGuestAuthState();
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _profileError = error.message?.trim().isNotEmpty == true
+            ? error.message!.trim()
+            : 'Could not create your account.';
+      });
     } on FirebaseAuthException catch (error) {
       await _authRepository.discardCurrentPhoneAuthSession();
       await _clearGuestAuthState();
@@ -678,7 +752,35 @@ class _HomeownerGuestPhoneAuthSheetState
         _isLoading = false;
         _profileError = error.message ?? 'Could not create your account.';
       });
+    } catch (error, stackTrace) {
+      appDebugLog(
+        '[PhoneAuth][guest_auth_sheet.submitProfile] unexpected error '
+        'type=${error.runtimeType} error=$error',
+      );
+      appDebugStack(
+        label: '[PhoneAuth][guest_auth_sheet.submitProfile] unexpected error',
+        stackTrace: stackTrace,
+        maxFrames: 12,
+      );
+      await _authRepository.discardCurrentPhoneAuthSession();
+      await _clearGuestAuthState();
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _profileError = _friendlyNonFirebaseError(error);
+      });
     }
+  }
+
+  String _friendlyNonFirebaseError(Object error) {
+    if (error is FirebaseFunctionsException) {
+      return error.message?.trim().isNotEmpty == true
+          ? error.message!.trim()
+          : 'Account resolution failed after OTP verification.';
+    }
+    return error.toString().trim().isNotEmpty
+        ? error.toString().trim()
+        : 'Verification failed. Please try again.';
   }
 
   Future<void> _cancelGuestAuthFlow() async {
@@ -778,7 +880,7 @@ class _HomeownerGuestPhoneAuthSheetState
     final title = switch (_step) {
       HomeownerGuestAuthSheetStep.phone => widget.title,
       HomeownerGuestAuthSheetStep.otp => 'Verify your OTP',
-      HomeownerGuestAuthSheetStep.profile => 'Complete your account',
+      HomeownerGuestAuthSheetStep.profile => 'Complete Profile',
     };
     final subtitle = switch (_step) {
       HomeownerGuestAuthSheetStep.phone => widget.message,
@@ -945,7 +1047,9 @@ class _HomeownerGuestPhoneAuthSheetState
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         GestureDetector(
-          onTap: () => _otpFocusNode.requestFocus(),
+          onTap: () {
+            unawaited(_focusOtpField());
+          },
           behavior: HitTestBehavior.opaque,
           child: Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -997,14 +1101,25 @@ class _HomeownerGuestPhoneAuthSheetState
             }),
           ),
         ),
-        Offstage(
-          offstage: true,
-          child: TextField(
-            controller: _otpController,
-            focusNode: _otpFocusNode,
-            autofocus: true,
-            keyboardType: TextInputType.number,
-            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+        SizedBox(
+          width: 0,
+          height: 0,
+          child: Opacity(
+            opacity: 0,
+            child: TextField(
+              controller: _otpController,
+              focusNode: _otpFocusNode,
+              autofocus: false,
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.done,
+              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+              enableInteractiveSelection: false,
+              decoration: const InputDecoration(
+                isCollapsed: true,
+                border: InputBorder.none,
+                contentPadding: EdgeInsets.zero,
+              ),
+            ),
           ),
         ),
         const SizedBox(height: 12),

@@ -19,6 +19,7 @@ import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/legal_dialog.dart';
 import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
@@ -197,8 +198,19 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
             await _finalizeVerifiedSession();
           } catch (e, st) {
             if (!mounted) return;
-            appDebugLog('[PhoneAuth] login_signup_six auto-verify failed: $e');
-            appDebugStack(stackTrace: st);
+            if (e is FirebaseFunctionsException) {
+              logPhoneAuthFunctionsException(
+                'login_signup_six.verifyPhoneNumber(verificationCompleted)',
+                e,
+                stackTrace: st,
+              );
+            } else {
+              logPhoneAuthUnexpectedError(
+                'login_signup_six.verifyPhoneNumber(verificationCompleted)',
+                e,
+                stackTrace: st,
+              );
+            }
             setState(() => _isLoading = false);
             await _showVerificationFailure();
           }
@@ -258,8 +270,19 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
     } catch (e, st) {
       if (!mounted) return;
       await LocalStorageService.instance.clearPendingPhoneAuth();
-      appDebugLog('[PhoneAuth] login_signup_six outer catch: $e');
-      appDebugStack(stackTrace: st);
+      if (e is FirebaseFunctionsException) {
+        logPhoneAuthFunctionsException(
+          'login_signup_six.verifyPhoneNumber(outerCatch)',
+          e,
+          stackTrace: st,
+        );
+      } else {
+        logPhoneAuthUnexpectedError(
+          'login_signup_six.verifyPhoneNumber(outerCatch)',
+          e,
+          stackTrace: st,
+        );
+      }
       setState(() => _isLoading = false);
       await _showVerificationFailure(
         error: e is FirebaseAuthException ? e : null,
@@ -336,6 +359,11 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
   }
 
   Future<void> _finalizeVerifiedSession() async {
+    appDebugLog(
+      '[PhoneAuth][login_signup_six_finalize] '
+      'flow=${_flow.value} phone=+92${_rawPhone.isEmpty ? "empty" : "***"} '
+      'allowProfileCompletion=$_allowProfileCompletion',
+    );
     final resolution = await _authRepository.finalizeOtpAuth(
       OtpAuthFinalizeRequest(
         flow: _flow,
@@ -344,6 +372,11 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn>
       ),
     );
     if (!mounted) return;
+    appDebugLog(
+      '[PhoneAuth][login_signup_six_finalize] '
+      'status=${resolution.status.name} uid=${resolution.uid ?? "null"} '
+      'message=${resolution.message ?? "null"}',
+    );
     switch (resolution.status) {
       case OtpAuthResolutionStatus.signinSuccess:
       case OtpAuthResolutionStatus.legacyMigrationCompleted:

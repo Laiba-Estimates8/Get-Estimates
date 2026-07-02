@@ -17,6 +17,7 @@ import 'package:app/features/auth/presentation/widgets/homeowner_guest_profile_c
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -323,6 +324,11 @@ class _LoginSignupPageFiveOtpVerificationState
   }
 
   Future<void> _finalizeVerifiedPhoneSession() async {
+    appDebugLog(
+      '[PhoneAuth][login_signup_five_finalize] '
+      'flow=${_flow.value} phone=${_phoneNumber.isEmpty ? "empty" : "${_phoneNumber.substring(0, 4)}***"} '
+      'allowProfileCompletion=$_allowProfileCompletion',
+    );
     final resolution = await _authRepository.finalizeOtpAuth(
       _buildFinalizeRequest(),
     );
@@ -366,6 +372,10 @@ class _LoginSignupPageFiveOtpVerificationState
     });
 
     try {
+      appDebugLog(
+        '[PhoneAuth][login_signup_five_verify_otp] submitting '
+        'flow=${_flow.value} verificationIdLen=${verificationId.length} otpLen=${otp.length}',
+      );
       final credential = _authRepository.createPhoneCredential(
         verificationId: verificationId,
         smsCode: otp,
@@ -383,10 +393,26 @@ class _LoginSignupPageFiveOtpVerificationState
         _isLoading = false;
         _errorMessage = friendlyPhoneOtpSubmitMessage(e);
       });
+    } on FirebaseFunctionsException catch (e, st) {
+      if (!mounted) return;
+      logPhoneAuthFunctionsException(
+        'verifyOtp(finalizeOtpAuth)',
+        e,
+        stackTrace: st,
+      );
+      setState(() {
+        _isLoading = false;
+        _errorMessage = e.message?.trim().isNotEmpty == true
+            ? e.message!.trim()
+            : 'Account resolution failed after OTP verification.';
+      });
     } catch (e, st) {
       if (!mounted) return;
-      appDebugLog('[PhoneAuth] verifyOtp(non-Firebase): $e');
-      appDebugStack(stackTrace: st);
+      logPhoneAuthUnexpectedError(
+        'verifyOtp(non-Firebase)',
+        e,
+        stackTrace: st,
+      );
       setState(() {
         _isLoading = false;
         _errorMessage = 'Verification failed. Please try again.';
@@ -445,10 +471,22 @@ class _LoginSignupPageFiveOtpVerificationState
             );
             setState(() => _isLoading = false);
             await _showVerificationFailure(error: e);
+          } on FirebaseFunctionsException catch (e, st) {
+            if (!mounted) return;
+            logPhoneAuthFunctionsException(
+              'resend.verifyPhoneNumber(verificationCompleted)',
+              e,
+              stackTrace: st,
+            );
+            setState(() => _isLoading = false);
+            await _showVerificationFailure();
           } catch (e, st) {
             if (!mounted) return;
-            appDebugLog('[PhoneAuth] resend verificationCompleted: $e');
-            appDebugStack(stackTrace: st);
+            logPhoneAuthUnexpectedError(
+              'resend.verifyPhoneNumber(verificationCompleted)',
+              e,
+              stackTrace: st,
+            );
             setState(() => _isLoading = false);
             await _showVerificationFailure();
           }
@@ -510,8 +548,19 @@ class _LoginSignupPageFiveOtpVerificationState
     } catch (e, st) {
       if (!mounted) return;
       await LocalStorageService.instance.clearPendingPhoneAuth();
-      appDebugLog('[PhoneAuth] resend verifyPhoneNumber outer catch: $e');
-      appDebugStack(stackTrace: st);
+      if (e is FirebaseFunctionsException) {
+        logPhoneAuthFunctionsException(
+          'resend.verifyPhoneNumber(outerCatch)',
+          e,
+          stackTrace: st,
+        );
+      } else {
+        logPhoneAuthUnexpectedError(
+          'resend.verifyPhoneNumber(outerCatch)',
+          e,
+          stackTrace: st,
+        );
+      }
       setState(() => _isLoading = false);
       await _showVerificationFailure(
         error: e is FirebaseAuthException ? e : null,
@@ -538,6 +587,7 @@ class _LoginSignupPageFiveOtpVerificationState
           ? null
           : () async {
               if (!mounted) return;
+              appDebugLog('[PhoneAuth][login_signup_five_show_failure] retry');
               await _resendOtp();
             },
     );
