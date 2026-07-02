@@ -1,5 +1,5 @@
-import 'package:app/app/di/injection.dart';
-import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/core/di/injection.dart';
+import 'package:app/core/services/local_storage_service.dart';
 import 'package:app/features/bid_projects/presentation/cubit/bid_chat_cubit.dart';
 import 'package:app/features/bid_projects/presentation/cubit/fabricator_bid_feed_cubit.dart';
 import 'package:flutter_test/flutter_test.dart';

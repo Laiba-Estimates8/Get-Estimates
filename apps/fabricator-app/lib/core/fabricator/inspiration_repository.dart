@@ -60,13 +60,11 @@ bool inspirationRowIsArchitectureCategory({
       matchesArchitectureValue(subCategoryId)) {
     return true;
   }
-  return allTags.any(
-    (tag) {
-      final normalized = tag.toLowerCase().trim();
-      return normalized.startsWith('exterior_plot:') ||
-          matchesArchitectureValue(normalized);
-    },
-  );
+  return allTags.any((tag) {
+    final normalized = tag.toLowerCase().trim();
+    return normalized.startsWith('exterior_plot:') ||
+        matchesArchitectureValue(normalized);
+  });
 }
 
 class InspirationRepository {
@@ -106,7 +104,8 @@ class InspirationRepository {
     return targets.contains('fabricator') || targets.contains('homeowner');
   }
 
-  static ({String displayUri, String fallbackUri}) heroAndFallbackForGalleryTile(
+  static ({String displayUri, String fallbackUri})
+  heroAndFallbackForGalleryTile(
     Map<String, dynamic> data,
     List<String> galleryUris,
   ) {
@@ -147,8 +146,7 @@ class InspirationRepository {
         final visibleToFabricator = _isVisibleToFabricator(targetApps);
         if (!visibleToFabricator) continue;
 
-        final title =
-            (data['title'] ?? data['name'] ?? '').toString().trim();
+        final title = (data['title'] ?? data['name'] ?? '').toString().trim();
         final galleryUris = collectFirestoreImageUris(data);
         final hero = heroAndFallbackForGalleryTile(data, galleryUris);
         final imageUrl = hero.displayUri;

@@ -1,4 +1,4 @@
-import 'package:app/app/router/route_payloads.dart';
+import 'package:app/core/utils/route_payloads.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {

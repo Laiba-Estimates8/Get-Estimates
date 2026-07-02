@@ -1,9 +1,9 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-import 'package:app/app/di/injection.dart';
-import 'package:app/app/router/app_router.dart';
-import 'package:app/app/router/route_payloads.dart';
+import 'package:app/core/di/injection.dart';
+import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/utils/route_payloads.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/presentation/cubit/bid_chat_cubit.dart';

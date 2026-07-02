@@ -1,5 +1,5 @@
 import 'package:go_router/go_router.dart';
-import 'package:app/app/router/app_router.dart';
+import 'package:app/core/utils/app_router.dart';
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
 import 'package:app/core/fabricator/fabricator_bid_projects_repository.dart';
 import 'package:app/core/fabricator/fabricator_project_feed.dart';

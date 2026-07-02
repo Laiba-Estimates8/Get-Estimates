@@ -27,7 +27,8 @@ export 'package:app/core/images/firestore_image_uris.dart';
     return (toPx(width), toPx(height));
   }
   if (width != null && width.isFinite && width > 0) return (toPx(width), null);
-  if (height != null && height.isFinite && height > 0) return (null, toPx(height));
+  if (height != null && height.isFinite && height > 0)
+    return (null, toPx(height));
   final size = MediaQuery.sizeOf(context);
   final maxLogical = math.min(800.0, math.max(size.width, size.height) * 0.85);
   final side = toPx(maxLogical);

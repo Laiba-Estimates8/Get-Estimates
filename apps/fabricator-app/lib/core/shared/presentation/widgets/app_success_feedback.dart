@@ -78,7 +78,9 @@ class _SuccessFeedbackDialogState extends State<_SuccessFeedbackDialog>
                     animation: _fade,
                     builder: (context, _) {
                       return ColoredBox(
-                        color: Colors.black.withValues(alpha: 0.32 * _fade.value),
+                        color: Colors.black.withValues(
+                          alpha: 0.32 * _fade.value,
+                        ),
                       );
                     },
                   ),

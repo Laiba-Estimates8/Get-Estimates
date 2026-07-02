@@ -1,11 +1,11 @@
 import 'package:go_router/go_router.dart';
-import 'package:app/app/di/injection.dart';
-import 'package:app/app/router/route_payloads.dart';
+import 'package:app/core/di/injection.dart';
+import 'package:app/core/utils/route_payloads.dart';
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/presentation/cubit/fabricator_bid_feed_cubit.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/app/router/app_router.dart';
+import 'package:app/core/utils/app_router.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/core/shared/presentation/widgets/responsive_page.dart';

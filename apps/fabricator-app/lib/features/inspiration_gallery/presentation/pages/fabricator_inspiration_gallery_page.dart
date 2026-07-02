@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'dart:async' show unawaited;
 
-import 'package:app/app/router/app_router.dart';
+import 'package:app/core/utils/app_router.dart';
 import 'package:app/core/fabricator/design_wishlist.dart';
 import 'package:app/core/fabricator/inspiration_gallery_active_query.dart';
 import 'package:app/core/fabricator/inspiration_repository.dart';

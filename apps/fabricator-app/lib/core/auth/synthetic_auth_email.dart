@@ -66,8 +66,10 @@ String? resolveAuthEmailForPasswordProvider(User user) {
 
 Future<String?> fetchSyntheticEmailFromUserFirestore(String uid) async {
   try {
-    final snap =
-        await FirebaseFirestore.instance.collection('users').doc(uid).get();
+    final snap = await FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .get();
     final data = snap.data();
     if (data == null) return null;
     var raw = (data['phoneNumber'] ?? data['phone'] ?? '')

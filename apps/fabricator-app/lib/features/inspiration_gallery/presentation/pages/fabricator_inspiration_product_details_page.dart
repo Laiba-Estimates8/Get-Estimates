@@ -2,7 +2,7 @@ import 'package:go_router/go_router.dart';
 import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
-import 'package:app/app/router/app_router.dart';
+import 'package:app/core/utils/app_router.dart';
 import 'package:app/core/fabricator/design_wishlist.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/images/firestore_image_precache.dart';

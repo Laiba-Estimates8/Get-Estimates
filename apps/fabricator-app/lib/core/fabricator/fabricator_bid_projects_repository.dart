@@ -62,9 +62,7 @@ class FabricatorBidProjectsRepository {
 
   Stream<List<FabricatorProjectCardData>> watchMyBidProjectCards() {
     return _repository.watchMySubmittedBids().map(
-      (projects) => projects
-          .map(_toCardData)
-          .toList(growable: false),
+      (projects) => projects.map(_toCardData).toList(growable: false),
     );
   }
 

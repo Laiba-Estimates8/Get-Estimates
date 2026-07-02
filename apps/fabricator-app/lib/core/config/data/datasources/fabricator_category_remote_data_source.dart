@@ -51,10 +51,7 @@ class FabricatorCategoryRemoteDataSource {
         stackTrace: stackTrace,
         severity: ErrorSeverity.high,
         errorType: 'FabricatorCategoryConfigSeedFailure',
-        customData: {
-          'collection': _collection,
-          'document': _document,
-        },
+        customData: {'collection': _collection, 'document': _document},
       );
       rethrow;
     }

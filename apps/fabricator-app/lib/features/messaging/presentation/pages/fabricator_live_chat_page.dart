@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'dart:async';
 
-import 'package:app/app/router/app_router.dart';
+import 'package:app/core/utils/app_router.dart';
 import 'package:app/core/fabricator/fabricator_access.dart';
 import 'package:app/core/fabricator/fabricator_support_thread.dart';
 import 'package:app/core/theme/app_colors.dart';
