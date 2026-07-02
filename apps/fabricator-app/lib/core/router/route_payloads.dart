@@ -1,4 +1,4 @@
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/navigation/route_args.dart';
 
 abstract class RoutePayload {
@@ -183,3 +183,4 @@ class PendingPhoneVerificationRoutePayload implements RoutePayload {
   @override
   Map<String, dynamic> toArgumentsMap() => arguments;
 }
+

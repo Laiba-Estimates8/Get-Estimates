@@ -1,5 +1,5 @@
-import 'package:app/core/di/injection.dart';
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/di/injector.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
@@ -7,7 +7,7 @@ import 'package:app/features/auth/domain/usecases/resolve_post_auth_route_usecas
 import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/set_auth_logged_in_usecase.dart';
 import 'package:app/features/auth/domain/usecases/sign_in_with_phone_password_usecase.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -714,3 +714,5 @@ class _PakistanPhoneFormatter extends TextInputFormatter {
     return '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
   }
 }
+
+

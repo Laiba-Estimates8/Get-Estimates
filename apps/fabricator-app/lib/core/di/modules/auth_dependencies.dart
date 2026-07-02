@@ -1,5 +1,5 @@
 import 'package:app/core/fabricator/fabricator_user_state_repository.dart';
-import 'package:app/core/services/local_storage_service.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/data/datasources/auth_flow_local_datasource.dart';
 import 'package:app/features/auth/data/repositories/authentication_repository.dart';
 import 'package:app/features/auth/data/repositories/auth_flow_repository_impl.dart';
@@ -124,3 +124,4 @@ void registerAuthDependencies(GetIt getIt) {
     );
   }
 }
+

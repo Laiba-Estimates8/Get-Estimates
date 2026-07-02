@@ -1,5 +1,5 @@
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 /// Anchored popup to pick an estimate row icon by stable id (tree-shake friendly).
@@ -213,3 +213,4 @@ Future<void> showEstimateFolderIconAnchorMenu({
     },
   );
 }
+

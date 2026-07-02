@@ -1,4 +1,4 @@
-import 'package:app/core/services/local_storage_service.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:flutter/material.dart';
 
 class AppThemeController {
@@ -21,3 +21,4 @@ class AppThemeController {
     await LocalStorageService.instance.setThemeMode(mode);
   }
 }
+

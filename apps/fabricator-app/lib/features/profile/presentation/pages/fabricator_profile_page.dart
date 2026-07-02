@@ -1,13 +1,13 @@
 import 'package:go_router/go_router.dart';
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/app_footer_version_label.dart';
-import 'package:app/core/services/local_storage_service.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
-import 'package:app/core/shared/presentation/widgets/app_message_popup.dart';
+import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -961,6 +961,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     );
   }
 }
+
 
 
 

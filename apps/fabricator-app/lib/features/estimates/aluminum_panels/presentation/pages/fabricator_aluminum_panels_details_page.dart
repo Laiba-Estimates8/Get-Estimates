@@ -1,10 +1,10 @@
 import 'package:go_router/go_router.dart';
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/home_owner/aluminum_glass_color_options.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 class FabricatorAluminumPanelsDetailsPage extends StatefulWidget {
@@ -834,5 +834,6 @@ class _ProgressStepper extends StatelessWidget {
     );
   }
 }
+
 
 

@@ -1,12 +1,12 @@
 import 'package:go_router/go_router.dart';
 import 'dart:async';
 
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_access.dart';
 import 'package:app/core/fabricator/fabricator_support_thread.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/shared/presentation/widgets/app_message_popup.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/app_message_popup.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -577,5 +577,6 @@ Widget _buildLiveChatHeader({
     ),
   );
 }
+
 
 

@@ -1,5 +1,5 @@
 import 'package:go_router/go_router.dart';
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
 import 'package:app/core/fabricator/fabricator_access.dart';
 import 'package:app/core/fabricator/fabricator_support_thread.dart';
@@ -8,7 +8,7 @@ import 'package:app/features/bid_projects/data/repositories/firestore_bid_projec
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -478,3 +478,4 @@ class _MessagesThread {
     );
   }
 }
+

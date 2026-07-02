@@ -1,13 +1,13 @@
 import 'package:go_router/go_router.dart';
 import 'dart:math' as math;
 
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/fabricator/saved_estimates_store.dart';
 import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/shared/presentation/widgets/app_coming_soon_sheet.dart';
+import 'package:app/shared/widgets/app_coming_soon_sheet.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_nav_bar_metrics.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -302,5 +302,6 @@ class _BottomNavItem extends StatelessWidget {
     );
   }
 }
+
 
 

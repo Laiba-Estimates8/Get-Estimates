@@ -1,6 +1,6 @@
-import 'package:app/core/utils/app_router.dart';
-import 'package:app/core/l10n/app_locale_controller.dart';
-import 'package:app/core/l10n/app_localizations.dart';
+import 'package:app/core/router/app_router.dart';
+import 'package:app/core/localization/app_locale_controller.dart';
+import 'package:app/core/localization/app_localizations.dart';
 import 'package:app/core/theme/app_theme.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:flutter/material.dart';
@@ -59,3 +59,4 @@ class MyApp extends StatelessWidget {
     );
   }
 }
+

@@ -1,6 +1,6 @@
 import 'package:go_router/go_router.dart';
-import 'package:app/core/utils/app_router.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/core/router/app_router.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -331,3 +331,4 @@ class _PakistanPhoneFormatter extends TextInputFormatter {
     return '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
   }
 }
+

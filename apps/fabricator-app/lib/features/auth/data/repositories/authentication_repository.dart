@@ -1,5 +1,5 @@
-import 'package:app/core/auth/phone_signup_profile_sync.dart';
-import 'package:app/core/auth/synthetic_auth_email.dart';
+import 'package:app/features/auth/data/datasources/phone_signup_profile_sync.dart';
+import 'package:app/features/auth/data/mappers/synthetic_auth_email.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class AuthenticationRepository {
@@ -138,3 +138,4 @@ class AuthenticationRepository {
     return _auth.signOut();
   }
 }
+

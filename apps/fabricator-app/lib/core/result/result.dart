@@ -1,4 +1,4 @@
-import 'package:app/core/error/failures.dart';
+import 'package:app/core/errors/failures.dart';
 
 sealed class Result<T> {
   const Result();
@@ -26,3 +26,4 @@ class ResultFailure<T> extends Result<T> {
 
   final Failure error;
 }
+

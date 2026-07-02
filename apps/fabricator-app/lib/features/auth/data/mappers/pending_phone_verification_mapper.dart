@@ -1,4 +1,4 @@
-import 'package:app/core/services/local_storage_service.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/data/models/pending_phone_verification_model.dart';
 import 'package:app/features/auth/domain/entities/pending_phone_verification.dart';
 
@@ -25,3 +25,4 @@ extension PendingPhoneVerificationModelMapper on PendingPhoneVerificationModel {
     );
   }
 }
+

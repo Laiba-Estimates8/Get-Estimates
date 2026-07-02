@@ -1,9 +1,9 @@
 import 'package:go_router/go_router.dart';
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 class FabricatorHelpPage extends StatefulWidget {
@@ -293,5 +293,6 @@ class _FaqItem {
   final String title;
   final String? answer;
 }
+
 
 

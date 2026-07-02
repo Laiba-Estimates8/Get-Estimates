@@ -1,8 +1,8 @@
 import 'dart:async';
 
-import 'package:app/core/di/injection.dart';
-import 'package:app/core/utils/app_router.dart';
-import 'package:app/core/auth/phone_auth_error_messages.dart';
+import 'package:app/core/di/injector.dart';
+import 'package:app/core/router/app_router.dart';
+import 'package:app/features/auth/presentation/bloc/phone_auth_error_messages.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
@@ -17,8 +17,8 @@ import 'package:app/features/auth/domain/usecases/save_pending_phone_verificatio
 import 'package:app/features/auth/domain/usecases/set_auth_logged_in_usecase.dart';
 import 'package:app/features/auth/domain/usecases/update_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/verify_phone_number_usecase.dart';
-import 'package:app/core/shared/presentation/widgets/phone_verification_status_dialog.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/phone_verification_status_dialog.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -776,3 +776,6 @@ class _LoginSignupPageFiveOtpVerificationState
     );
   }
 }
+
+
+

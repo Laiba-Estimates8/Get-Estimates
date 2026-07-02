@@ -1,10 +1,10 @@
 import 'package:go_router/go_router.dart';
 import 'dart:math' as math;
 
-import 'package:app/core/di/injection.dart';
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/di/injector.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
 import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
@@ -357,3 +357,5 @@ class _SocialButton extends StatelessWidget {
     );
   }
 }
+
+

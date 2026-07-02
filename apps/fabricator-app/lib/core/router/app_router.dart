@@ -1,8 +1,9 @@
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/navigation/route_args_scope.dart';
-import 'package:app/core/constants/route_names.dart';
-import 'package:app/core/utils/route_payloads.dart';
+import 'package:app/core/router/route_names.dart';
+import 'package:app/core/router/route_payloads.dart';
+import 'package:app/core/router/route_guards.dart';
 import 'package:app/features/auth/presentation/pages/change_password_page.dart';
 import 'package:app/features/auth/presentation/pages/fabricator_approval_pending_page.dart';
 import 'package:app/features/auth/presentation/pages/fabricator_verification_page.dart';
@@ -128,6 +129,7 @@ class AppRouter {
   static final GoRouter router = GoRouter(
     navigatorKey: navigatorKey,
     initialLocation: splash,
+    redirect: (context, state) => AppRouteGuards.redirect(state, isReady: true),
     routes: <RouteBase>[
       _route(path: splash, builder: (_) => const SplashPage()),
       _route(path: onboardingTwo, builder: (_) => const OnboardingPageTwo()),
@@ -458,3 +460,4 @@ class AppRouter {
     );
   }
 }
+

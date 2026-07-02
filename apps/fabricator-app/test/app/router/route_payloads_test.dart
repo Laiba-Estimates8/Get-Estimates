@@ -1,4 +1,4 @@
-import 'package:app/core/utils/route_payloads.dart';
+import 'package:app/core/router/route_payloads.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -30,3 +30,4 @@ void main() {
     expect(parsed.peerTitle, 'Customer');
   });
 }
+
