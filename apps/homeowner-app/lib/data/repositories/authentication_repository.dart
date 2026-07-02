@@ -1,5 +1,7 @@
+import 'package:app/core/auth/homeowner_otp_auth_flow.dart';
 import 'package:app/core/auth/otp_auth_resolution.dart';
 import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/core/utils/app_debug_log.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:cloud_functions/cloud_functions.dart';
 
@@ -46,6 +48,11 @@ class AuthenticationRepository {
   }
 
   Future<User> signInWithPhoneCredential(PhoneAuthCredential credential) async {
+    appDebugLog(
+      '[PhoneAuth][signInWithPhoneCredential] start '
+      'verificationIdLen=${credential.verificationId?.length ?? 0} '
+      'smsCodeLen=${credential.smsCode?.length ?? 0}',
+    );
     final result = await _auth.signInWithCredential(credential);
     final user = result.user ?? currentUser;
     if (user == null) {
@@ -54,17 +61,60 @@ class AuthenticationRepository {
         message: 'Could not complete authentication.',
       );
     }
+    appDebugLog(
+      '[PhoneAuth][signInWithPhoneCredential] success '
+      'uid=${user.uid} providers=${user.providerData.map((p) => p.providerId).join(",")}',
+    );
     return user;
   }
 
   Future<OtpAuthResolution> finalizeOtpAuth(
     OtpAuthFinalizeRequest request,
   ) async {
+    appDebugLog(
+      '[PhoneAuth][finalizeOtpAuth] request '
+      'flow=${request.flow.value} '
+      'phone=${_redactPhone(request.phoneE164)} '
+      'allowProfileCompletion=${request.allowProfileCompletion} '
+      'hasSignupDraft=${request.signupDraft != null} '
+      'currentUid=${currentUser?.uid ?? "null"}',
+    );
     final callable = FirebaseFunctions.instance.httpsCallable(
       'resolveOtpAuthResult',
     );
-    final response = await callable.call<Map<String, dynamic>>(request.toMap());
+    late final HttpsCallableResult<Map<String, dynamic>> response;
+    try {
+      response = await callable.call<Map<String, dynamic>>(request.toMap());
+    } on FirebaseFunctionsException catch (error, stackTrace) {
+      appDebugLog(
+        '[PhoneAuth][finalizeOtpAuth] FirebaseFunctionsException '
+        'code=${error.code} message=${error.message ?? "null"} details=${error.details}',
+      );
+      appDebugStack(
+        label: '[PhoneAuth][finalizeOtpAuth] FirebaseFunctionsException',
+        stackTrace: stackTrace,
+        maxFrames: 12,
+      );
+      rethrow;
+    } catch (error, stackTrace) {
+      appDebugLog(
+        '[PhoneAuth][finalizeOtpAuth] unexpected error '
+        'type=${error.runtimeType} error=$error',
+      );
+      appDebugStack(
+        label: '[PhoneAuth][finalizeOtpAuth] unexpected error',
+        stackTrace: stackTrace,
+        maxFrames: 12,
+      );
+      rethrow;
+    }
     final data = Map<String, dynamic>.from(response.data);
+    appDebugLog(
+      '[PhoneAuth][finalizeOtpAuth] response '
+      'status=${data['status']} uid=${data['uid']} '
+      'hasCustomToken=${(data['customToken'] as String?)?.isNotEmpty == true} '
+      'message=${data['message']}',
+    );
     final resolution = OtpAuthResolution(
       status: parseOtpAuthResolutionStatus((data['status'] as String?) ?? ''),
       phoneE164: (data['phoneE164'] as String?) ?? request.phoneE164,
@@ -74,6 +124,10 @@ class AuthenticationRepository {
     );
 
     if (resolution.requiresCustomToken) {
+      appDebugLog(
+        '[PhoneAuth][finalizeOtpAuth] signing in with custom token '
+        'targetUid=${resolution.uid ?? "unknown"}',
+      );
       await _auth.signInWithCustomToken(resolution.customToken!);
     }
 
@@ -91,6 +145,10 @@ class AuthenticationRepository {
         message: 'Could not restore the authenticated account.',
       );
     }
+    appDebugLog(
+      '[PhoneAuth][finalizeOtpAuth] completed '
+      'status=${resolution.status.name} resolvedUid=${resolvedUser?.uid ?? "null"}',
+    );
     return resolution;
   }
 
@@ -118,6 +176,12 @@ class AuthenticationRepository {
 
   Future<void> signOut() {
     return _signOutAndClearSession();
+  }
+
+  String _redactPhone(String phone) {
+    final trimmed = phone.trim();
+    if (trimmed.length <= 6) return trimmed;
+    return '${trimmed.substring(0, 4)}***${trimmed.substring(trimmed.length - 2)}';
   }
 
   Future<void> _signOutAndClearSession() async {

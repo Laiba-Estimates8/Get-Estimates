@@ -15,6 +15,7 @@ import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/presentation/widgets/app_message_popup.dart';
 import 'package:app/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -209,16 +210,21 @@ class _LoginSignupPageFourPhoneNumberState
             await _handleResolution(resolution);
           } catch (e, st) {
             if (!mounted) return;
-            appDebugLog(
-              '[PhoneAuth] verificationCompleted(signIn/link) failed: $e',
-            );
-            appDebugStack(
-              label: '[PhoneAuth] verificationCompleted',
-              stackTrace: st,
-            );
             setState(() => _isLoading = false);
             if (e is FirebaseAuthException) {
               logPhoneAuthException(
+                'verificationCompleted(auto-verify)',
+                e,
+                stackTrace: st,
+              );
+            } else if (e is FirebaseFunctionsException) {
+              logPhoneAuthFunctionsException(
+                'verificationCompleted(auto-verify)',
+                e,
+                stackTrace: st,
+              );
+            } else {
+              logPhoneAuthUnexpectedError(
                 'verificationCompleted(auto-verify)',
                 e,
                 stackTrace: st,
@@ -298,11 +304,18 @@ class _LoginSignupPageFourPhoneNumberState
           e,
           stackTrace: stackTrace,
         );
-      } else {
-        appDebugLog(
-          '[PhoneAuth] verifyPhoneNumber outer catch (non-Firebase): $e',
+      } else if (e is FirebaseFunctionsException) {
+        logPhoneAuthFunctionsException(
+          'verifyPhoneNumber(outerCatch)',
+          e,
+          stackTrace: stackTrace,
         );
-        appDebugStack(stackTrace: stackTrace);
+      } else {
+        logPhoneAuthUnexpectedError(
+          'verifyPhoneNumber(outerCatch)',
+          e,
+          stackTrace: stackTrace,
+        );
       }
       await _showVerificationFailure(
         error: e is FirebaseAuthException ? e : null,
@@ -349,6 +362,11 @@ class _LoginSignupPageFourPhoneNumberState
   }
 
   Future<void> _handleResolution(OtpAuthResolution resolution) async {
+    appDebugLog(
+      '[PhoneAuth][login_signup_four_handle_resolution] '
+      'status=${resolution.status.name} uid=${resolution.uid ?? "null"} '
+      'message=${resolution.message ?? "null"}',
+    );
     switch (resolution.status) {
       case OtpAuthResolutionStatus.signupCreated:
       case OtpAuthResolutionStatus.signinSuccess:
