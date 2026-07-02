@@ -54,6 +54,8 @@ class HomeownerGuestPhoneAuthSheet extends StatefulWidget {
     return showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,
+      isDismissible: false,
+      enableDrag: false,
       useSafeArea: true,
       backgroundColor: Colors.transparent,
       builder: (_) => HomeownerGuestPhoneAuthSheet(
@@ -783,13 +785,6 @@ class _HomeownerGuestPhoneAuthSheetState
         : 'Verification failed. Please try again.';
   }
 
-  Future<void> _cancelGuestAuthFlow() async {
-    await _authRepository.discardCurrentPhoneAuthSession();
-    await _clearGuestAuthState();
-    if (!mounted) return;
-    Navigator.of(context).pop(false);
-  }
-
   Future<void> _showVerificationFailure({FirebaseAuthException? error}) async {
     if (!mounted) return;
     await _verificationDialog.showFailure(
@@ -826,7 +821,6 @@ class _HomeownerGuestPhoneAuthSheetState
         });
         return;
       case HomeownerGuestAuthSheetStep.profile:
-        await _cancelGuestAuthFlow();
         return;
     }
   }
@@ -1342,59 +1336,69 @@ class _HomeownerGuestPhoneAuthSheetState
 
     return Padding(
       padding: EdgeInsets.only(bottom: bottomInset),
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
-        ),
-        child: SafeArea(
-          top: false,
-          child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              20,
-              _step == HomeownerGuestAuthSheetStep.phone ? 12 : 14,
-              20,
-              20,
-            ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                _buildHeader(context),
-                SizedBox(
-                  height: _step == HomeownerGuestAuthSheetStep.phone ? 12 : 14,
-                ),
-                Container(
-                  width: double.infinity,
-                  padding: EdgeInsets.fromLTRB(
-                    16,
-                    _step == HomeownerGuestAuthSheetStep.phone ? 12 : 16,
-                    16,
-                    _step == HomeownerGuestAuthSheetStep.phone ? 14 : 18,
+      child: PopScope(
+        canPop: false,
+        onPopInvokedWithResult: (didPop, _) async {
+          if (didPop) return;
+          if (_isLoading || _step == HomeownerGuestAuthSheetStep.profile) {
+            return;
+          }
+          await _handleBack();
+        },
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: isDark ? AppColors.darkBackground : const Color(0xFFF0F5F3),
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(30)),
+          ),
+          child: SafeArea(
+            top: false,
+            child: SingleChildScrollView(
+              padding: EdgeInsets.fromLTRB(
+                20,
+                _step == HomeownerGuestAuthSheetStep.phone ? 12 : 14,
+                20,
+                20,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  _buildHeader(context),
+                  SizedBox(
+                    height: _step == HomeownerGuestAuthSheetStep.phone ? 12 : 14,
                   ),
-                  decoration: BoxDecoration(
-                    color: isDark ? AppColors.darkSurface : Colors.white,
-                    borderRadius: BorderRadius.circular(24),
-                    border: Border.all(
-                      color: isDark
-                          ? AppColors.darkBorder
-                          : const Color(0xFFD7D7D7),
+                  Container(
+                    width: double.infinity,
+                    padding: EdgeInsets.fromLTRB(
+                      16,
+                      _step == HomeownerGuestAuthSheetStep.phone ? 12 : 16,
+                      16,
+                      _step == HomeownerGuestAuthSheetStep.phone ? 14 : 18,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isDark ? AppColors.darkSurface : Colors.white,
+                      borderRadius: BorderRadius.circular(24),
+                      border: Border.all(
+                        color: isDark
+                            ? AppColors.darkBorder
+                            : const Color(0xFFD7D7D7),
+                      ),
+                    ),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 180),
+                      child: switch (_step) {
+                        HomeownerGuestAuthSheetStep.phone => _buildPhoneStep(
+                          context,
+                        ),
+                        HomeownerGuestAuthSheetStep.otp => _buildOtpStep(context),
+                        HomeownerGuestAuthSheetStep.profile => _buildProfileStep(
+                          context,
+                        ),
+                      },
                     ),
                   ),
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 180),
-                    child: switch (_step) {
-                      HomeownerGuestAuthSheetStep.phone => _buildPhoneStep(
-                        context,
-                      ),
-                      HomeownerGuestAuthSheetStep.otp => _buildOtpStep(context),
-                      HomeownerGuestAuthSheetStep.profile => _buildProfileStep(
-                        context,
-                      ),
-                    },
-                  ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),
