@@ -1,7 +1,7 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/l10n/app_localizations.dart';
-import 'package:app/presentation/pages/roles/fabricator_edit_profile_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_profile_page.dart';
+import 'package:app/features/profile/presentation/pages/fabricator_edit_profile_page.dart';
+import 'package:app/features/profile/presentation/pages/fabricator_profile_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
