@@ -26,6 +26,15 @@ class LoginSignupPageFourPhoneNumber extends StatefulWidget {
 class _LoginSignupPageFourPhoneNumberState
     extends State<LoginSignupPageFourPhoneNumber>
     with WidgetsBindingObserver {
+  static const String _kInitialVerificationMessage =
+      'Please wait while we confirm this app installation. '
+      'A secure verification window may open if Google needs an extra check.';
+  static const String _kExternalVerificationMessage =
+      'Complete the secure verification window, then return here. '
+      'We will continue automatically as soon as Google responds.';
+  static const String _kReturnedVerificationMessage =
+      'Welcome back. We are still waiting for Google to finish the secure app check.';
+
   final AuthenticationRepository _authRepository =
       AuthenticationRepository.instance;
   final TextEditingController _phoneController = TextEditingController();
@@ -94,11 +103,37 @@ class _LoginSignupPageFourPhoneNumberState
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (!mounted) return;
+    if (_verificationDialog.isVerifying) {
+      if (state == AppLifecycleState.inactive ||
+          state == AppLifecycleState.paused) {
+        appDebugLog(
+          '[PhoneAuth] login_signup_four lifecycle=$state while verification in progress.',
+        );
+        _verificationDialog.updateVerifyingMessage(
+          message: _kExternalVerificationMessage,
+        );
+      } else if (state == AppLifecycleState.resumed) {
+        appDebugLog(
+          '[PhoneAuth] login_signup_four resumed while verification in progress.',
+        );
+        _verificationDialog.updateVerifyingMessage(
+          message: _kReturnedVerificationMessage,
+        );
+      }
+    }
     if (state == AppLifecycleState.resumed &&
-        mounted &&
         _verificationDialog.needsRestore) {
       unawaited(_verificationDialog.ensureVisible(context));
     }
+  }
+
+  Future<void> _showVerifyingDialog() {
+    return _verificationDialog.showVerifying(
+      context,
+      title: 'Checking your app…',
+      message: _kInitialVerificationMessage,
+    );
   }
 
   Future<void> _sendOtp() async {
@@ -115,7 +150,7 @@ class _LoginSignupPageFourPhoneNumberState
       fullName: SignUpFlow.instance.fullName ?? '',
     );
     if (!mounted) return;
-    await _verificationDialog.showVerifying(context);
+    await _showVerifyingDialog();
 
     try {
       final stopwatch = Stopwatch()..start();
@@ -267,7 +302,7 @@ class _LoginSignupPageFourPhoneNumberState
 
   Future<void> _restorePendingPhoneAuthIfReady() async {
     setState(() => _isLoading = true);
-    await _verificationDialog.showVerifying(context);
+    await _showVerifyingDialog();
     for (final delay in const [
       Duration(milliseconds: 400),
       Duration(milliseconds: 1200),
@@ -566,6 +601,38 @@ class _LoginSignupPageFourPhoneNumberState
                               ),
                             ),
                           ],
+                        ),
+                      ),
+                      SizedBox(height: data.sy(12)),
+                      Container(
+                        width: double.infinity,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: data.sx(12),
+                          vertical: data.sy(10),
+                        ),
+                        decoration: BoxDecoration(
+                          color: isDark
+                              ? Colors.white.withValues(alpha: 0.06)
+                              : const Color(0xFFF6F8F7),
+                          borderRadius: BorderRadius.circular(data.sr(10)),
+                          border: Border.all(
+                            color: isDark
+                                ? Colors.white.withValues(alpha: 0.08)
+                                : const Color(0xFFE3E8E5),
+                          ),
+                        ),
+                        child: Text(
+                          _restoredPendingPhoneAuth
+                              ? 'Continue verification from where you left off. If a secure Google window opens again, return here when it finishes.'
+                              : 'For some devices, Google may open a secure verification window before the OTP is sent. Return here afterward and we will continue automatically.',
+                          style: TextStyle(
+                            color: isDark
+                                ? AppColors.darkMutedText
+                                : const Color(0xFF65706C),
+                            fontWeight: FontWeight.w500,
+                            fontSize: data.sp(11.5).clamp(10.0, 11.5),
+                            height: 1.35,
+                          ),
                         ),
                       ),
                       SizedBox(height: data.sy(12)),
