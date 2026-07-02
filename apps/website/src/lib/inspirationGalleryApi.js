@@ -19,6 +19,14 @@ const GALLERY_FIELD_MASKS = [
   "mainImageUrl",
   "mainViewUrl",
   "main_view",
+  "markupUrl",
+  "markupImageUrl",
+  "markupImageUrls",
+  "markedImageUrl",
+  "markedImageUrls",
+  "watermarkUrl",
+  "watermarkImageUrl",
+  "markupImages",
   "galleryImageUrls",
   "imageUrls",
   "imageCodes",
@@ -145,6 +153,22 @@ function imageUriFromRef(ref) {
   if (!ref || typeof ref !== "object") return "";
   return normalizeGsUrl(
     (ref.imageCode ?? ref.url ?? ref.imageUrl ?? ref.src ?? ref.previewUrl ?? "").toString().trim(),
+  );
+}
+
+function markupUriFromRef(ref) {
+  if (!ref || typeof ref !== "object") return "";
+  return normalizeGsUrl(
+    (
+      ref.markupUrl ??
+      ref.markupImageUrl ??
+      ref.markedImageUrl ??
+      ref.watermarkUrl ??
+      ref.watermarkImageUrl ??
+      ref.overlayUrl ??
+      ref.overlayImageUrl ??
+      ""
+    ).toString().trim(),
   );
 }
 
@@ -288,6 +312,57 @@ function collectImageUris(fields) {
   }
 
   return out;
+}
+
+function collectMarkupUris(fields, imageUris = []) {
+  const directMarkup = firstNonEmpty([
+    normalizeGsUrl(fields.markupUrl?.toString().trim()),
+    normalizeGsUrl(fields.markupImageUrl?.toString().trim()),
+    normalizeGsUrl(fields.markedImageUrl?.toString().trim()),
+    normalizeGsUrl(fields.watermarkUrl?.toString().trim()),
+    normalizeGsUrl(fields.watermarkImageUrl?.toString().trim()),
+  ]);
+  const byImage = {};
+
+  if (directMarkup && imageUris[0]) {
+    byImage[imageUris[0]] = directMarkup;
+  }
+
+  const alignedMarkupUris = [
+    ...readStringList(fields.markupImageUrls),
+    ...readStringList(fields.markedImageUrls),
+  ].map(normalizeGsUrl);
+
+  alignedMarkupUris.forEach((markupUri, index) => {
+    const imageUri = imageUris[index];
+    if (markupUri && imageUri && !byImage[imageUri]) {
+      byImage[imageUri] = markupUri;
+    }
+  });
+
+  if (Array.isArray(fields.markupImages)) {
+    fields.markupImages.forEach((item, index) => {
+      if (!item || typeof item !== "object") return;
+      const baseUri = imageUriFromRef(item) || imageUris[index] || "";
+      const markupUri = markupUriFromRef(item);
+      if (baseUri && markupUri && !byImage[baseUri]) {
+        byImage[baseUri] = markupUri;
+      }
+    });
+  }
+
+  if (Array.isArray(fields.images)) {
+    fields.images.forEach((item, index) => {
+      if (!item || typeof item !== "object") return;
+      const baseUri = imageUriFromRef(item) || imageUris[index] || "";
+      const markupUri = markupUriFromRef(item);
+      if (baseUri && markupUri && !byImage[baseUri]) {
+        byImage[baseUri] = markupUri;
+      }
+    });
+  }
+
+  return byImage;
 }
 
 function heroAndFallbackForGalleryTile(fields, galleryImageUrls) {
@@ -451,6 +526,7 @@ function mapFirestoreDocument(doc, index) {
   );
 
   const galleryImageUrls = collectImageUris(fields);
+  const markupImageUrlsByImage = collectMarkupUris(fields, galleryImageUrls);
   const hero = heroAndFallbackForGalleryTile(fields, galleryImageUrls);
   if (!hero.displayUri) return null;
 
@@ -484,6 +560,7 @@ function mapFirestoreDocument(doc, index) {
     imageUrl: hero.displayUri,
     fallbackImageUrl: hero.fallbackUri,
     galleryImageUrls,
+    markupImageUrlsByImage,
     categoryId,
     categoryLabel,
     subCategoryId,
@@ -513,6 +590,7 @@ function mapProductGalleryDocument(doc, index) {
 
   const productId = doc.name?.split("/").pop() ?? `product-${index}`;
   const galleryImageUrls = collectImageUris(fields);
+  const markupImageUrlsByImage = collectMarkupUris(fields, galleryImageUrls);
   if (galleryImageUrls.length === 0) return null;
 
   const rawTags = readStringList(fields.tags);
@@ -538,6 +616,7 @@ function mapProductGalleryDocument(doc, index) {
     imageUrl: galleryImageUrls[0],
     fallbackImageUrl: "",
     galleryImageUrls,
+    markupImageUrlsByImage,
     categoryId,
     categoryLabel,
     subCategoryId,
@@ -565,6 +644,8 @@ function mapProductDocument(doc, fallbackId = "") {
     Object.entries(doc.fields ?? {}).map(([key, value]) => [key, firestoreValueToJs(value)]),
   );
 
+  const imageUrls = collectImageUris(fields);
+
   return {
     id: fallbackId || doc.name?.split("/").pop() || "",
     status: (fields.status ?? "").toString().trim(),
@@ -573,7 +654,8 @@ function mapProductDocument(doc, fallbackId = "") {
       typeof fields.materialPricePerSqft === "number" ? fields.materialPricePerSqft : null,
     description: fields.description?.toString().trim() ?? "",
     tags: normalizeTags(fields.tags),
-    imageUrls: collectImageUris(fields),
+    imageUrls,
+    markupImageUrlsByImage: collectMarkupUris(fields, imageUrls),
   };
 }
 

@@ -15,6 +15,7 @@ import {
   getWebPageStructuredData,
   setSeo,
 } from "../lib/seo";
+import { trackPageView } from "../lib/metaTracking";
 
 const KNOWN_ROUTES = new Set([
   "/",
@@ -73,6 +74,10 @@ export function AppRouter() {
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, []);
+
+  useEffect(() => {
+    trackPageView();
+  }, [currentPath]);
 
   useEffect(() => {
     const seoByPath = {

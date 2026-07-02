@@ -4,7 +4,9 @@ This folder tracks day-wise changes for `apps/admin-panel`.
 
 ## Latest Entries
 
-- [2027-06-30](./2027-06-30.md) - Introduced app-specific changelog tracking and aligned future work to the shared Flutter architecture rules.
+- [2026-07-02](./2026-07-02.md) - Prepared the admin panel for Firebase Hosting deployment; deploy is blocked pending Firebase CLI authentication.
+- [2026-07-01](./2026-07-01.md) - Improved draft image ordering, previews, and Drafts review polish in the admin panel.
+- [2026-06-30](./2026-06-30.md) - Restored admin-panel Firebase access for elevated roles and Drafts queue data.
 
 ## Rules
 

@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/website`.
 
 ## Latest Entries
 
+- [2026-07-02](./2026-07-02.md) - Added Meta Pixel and Conversion API website behavior tracking.
 - [2026-07-01](./2026-07-01.md) - Completed website SEO improvements, gallery data refinements, and FAQ layout polish.
 - [2027-06-30](./2027-06-30.md) - Introduced app-specific changelog tracking and aligned future work to the shared Flutter architecture rules.
 
