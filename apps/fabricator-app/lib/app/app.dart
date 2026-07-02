@@ -35,7 +35,7 @@ class MyApp extends StatelessWidget {
         return ValueListenableBuilder<ThemeMode>(
           valueListenable: AppThemeController.instance.themeModeNotifier,
           builder: (context, themeMode, child) {
-            return MaterialApp(
+            return MaterialApp.router(
               debugShowCheckedModeBanner: false,
               locale: selectedLocale,
               themeMode: themeMode,
@@ -44,6 +44,7 @@ class MyApp extends StatelessWidget {
                   AppLocalizations.of(context).appTitle,
               theme: AppTheme.lightTheme,
               darkTheme: AppTheme.darkTheme,
+              routerConfig: AppRouter.router,
               localizationsDelegates: const [
                 AppLocalizationsDelegate(),
                 GlobalMaterialLocalizations.delegate,
@@ -51,8 +52,6 @@ class MyApp extends StatelessWidget {
                 GlobalCupertinoLocalizations.delegate,
               ],
               supportedLocales: AppLocalizations.supportedLocales,
-              initialRoute: AppRouter.splash,
-              onGenerateRoute: AppRouter.onGenerateRoute,
             );
           },
         );

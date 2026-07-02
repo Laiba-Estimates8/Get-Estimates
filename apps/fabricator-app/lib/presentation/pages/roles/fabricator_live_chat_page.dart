@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
@@ -534,7 +535,7 @@ Widget _buildLiveChatHeader({
               nav.pop();
               return;
             }
-            nav.pushReplacementNamed(popRoute ?? AppRouter.fabricatorProfile);
+            context.goNamed(popRoute ?? AppRouter.fabricatorProfile);
           },
           borderRadius: BorderRadius.circular(data.sr(12)),
           child: Container(
@@ -576,3 +577,5 @@ Widget _buildLiveChatHeader({
     ),
   );
 }
+
+

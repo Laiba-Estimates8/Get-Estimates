@@ -2,6 +2,7 @@ import 'package:app/app/router/app_router.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:go_router/go_router.dart';
 
 class ChangePasswordPage extends StatefulWidget {
   const ChangePasswordPage({super.key});
@@ -253,9 +254,7 @@ class _ChangePasswordPageState extends State<ChangePasswordPage> {
                                     ),
                                     onTap: canConfirm
                                         ? () {
-                                            Navigator.of(
-                                              context,
-                                            ).pushReplacementNamed(
+                                            context.goNamed(
                                               AppRouter.loginSignupSixSignIn,
                                             );
                                           }
@@ -385,3 +384,4 @@ class _PasswordField extends StatelessWidget {
     );
   }
 }
+

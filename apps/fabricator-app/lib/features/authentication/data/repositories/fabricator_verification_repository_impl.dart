@@ -1,35 +1,12 @@
 import 'dart:io';
 
+import 'package:app/features/authentication/domain/entities/fabricator_verification_submission.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
-class FabricatorVerificationSubmission {
-  const FabricatorVerificationSubmission({
-    required this.companyName,
-    required this.companyPersonName,
-    required this.ntnNumber,
-    required this.fabricatedWorkCategoryCode,
-    required this.contactPersonName,
-    required this.contactPersonMobileNumber,
-    required this.businessLocation,
-    required this.licenseFilePath,
-    required this.licenseFileName,
-  });
-
-  final String companyName;
-  final String companyPersonName;
-  final String ntnNumber;
-  final String fabricatedWorkCategoryCode;
-  final String contactPersonName;
-  final String contactPersonMobileNumber;
-  final String businessLocation;
-  final String licenseFilePath;
-  final String licenseFileName;
-}
-
-class FabricatorVerificationService {
-  FabricatorVerificationService({
+class FabricatorVerificationRepositoryImpl {
+  FabricatorVerificationRepositoryImpl({
     FirebaseAuth? auth,
     FirebaseFirestore? firestore,
     FirebaseStorage? storage,
@@ -40,9 +17,6 @@ class FabricatorVerificationService {
   final FirebaseAuth _auth;
   final FirebaseFirestore _firestore;
   final FirebaseStorage _storage;
-
-  static final FabricatorVerificationService instance =
-      FabricatorVerificationService();
 
   String _fabricatorTypeFromFabricatedWorkCategory(String code) {
     switch (code.trim()) {
@@ -65,6 +39,7 @@ class FabricatorVerificationService {
     if (!await file.exists()) {
       throw StateError('Selected license file could not be found.');
     }
+
     final safeName = submission.licenseFileName
         .replaceAll(RegExp(r'[^\w.\-]+'), '_')
         .trim();
@@ -155,18 +130,17 @@ class FabricatorVerificationService {
     };
 
     final batch = _firestore.batch();
-    final fabricatorRef = _firestore.collection('fabricators').doc(uid);
-    final verificationRef = _firestore
-        .collection('fabricators_verification')
-        .doc(uid);
-    final userRef = _firestore.collection('users').doc(uid);
-
-    batch.set(fabricatorRef, {
-      ...fabricatorPayload,
-      'createdAt': now,
-    }, SetOptions(merge: true));
-    batch.set(verificationRef, verificationPayload, SetOptions(merge: true));
-    batch.set(userRef, {
+    batch.set(
+      _firestore.collection('fabricators').doc(uid),
+      {...fabricatorPayload, 'createdAt': now},
+      SetOptions(merge: true),
+    );
+    batch.set(
+      _firestore.collection('fabricators_verification').doc(uid),
+      verificationPayload,
+      SetOptions(merge: true),
+    );
+    batch.set(_firestore.collection('users').doc(uid), {
       'role': 'fabricator',
       'accountStatus': 'verification_pending',
       'verificationStatus': 'pending',

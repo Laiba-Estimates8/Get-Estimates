@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/presentation/widgets/fabricator_back_title_header_row.dart';
@@ -101,9 +102,7 @@ class _FabricatorWindowEstimatePageState
           Navigator.of(context).pop();
           return;
         }
-        Navigator.of(
-          context,
-        ).pushReplacementNamed(AppRouter.fabricatorInterface);
+        context.goNamed(AppRouter.fabricatorInterface);
       },
     );
   }
@@ -434,9 +433,9 @@ class _FabricatorWindowEstimatePageState
               child: InkWell(
                 borderRadius: BorderRadius.circular(data.sr(12)),
                 onTap: () {
-                  Navigator.of(context).pushNamed(
+                  context.pushNamed(
                     AppRouter.fabricatorWindowEstimateDetails,
-                    arguments: {
+                    extra: {
                       'windowCount': _windowCount,
                       'materialType': _selectedMaterial,
                       if (_selectedMaterial == 'Aluminum')
@@ -648,3 +647,6 @@ class _ProgressStepper extends StatelessWidget {
     );
   }
 }
+
+
+

@@ -1,18 +1,44 @@
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/l10n/app_localizations.dart';
+import 'package:app/presentation/pages/roles/fabricator_edit_profile_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_profile_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 
 Widget _buildTestApp() {
+  final router = GoRouter(
+    initialLocation: AppRouter.fabricatorProfile,
+    routes: [
+      GoRoute(
+        path: AppRouter.fabricatorProfile,
+        name: AppRouter.fabricatorProfile,
+        builder: (context, state) => const FabricatorProfilePage(),
+      ),
+      GoRoute(
+        path: AppRouter.fabricatorEditProfile,
+        name: AppRouter.fabricatorEditProfile,
+        builder: (context, state) => const FabricatorEditProfilePage(),
+      ),
+    ],
+  );
+
   return ScreenUtilInit(
     designSize: const Size(360, 690),
     minTextAdapt: true,
     splitScreenMode: true,
-    child: MaterialApp(
+    child: MaterialApp.router(
       debugShowCheckedModeBanner: false,
-      home: const FabricatorProfilePage(),
-      onGenerateRoute: AppRouter.onGenerateRoute,
+      routerConfig: router,
+      localizationsDelegates: const [
+        AppLocalizationsDelegate(),
+        GlobalMaterialLocalizations.delegate,
+        GlobalWidgetsLocalizations.delegate,
+        GlobalCupertinoLocalizations.delegate,
+      ],
+      supportedLocales: AppLocalizations.supportedLocales,
     ),
   );
 }

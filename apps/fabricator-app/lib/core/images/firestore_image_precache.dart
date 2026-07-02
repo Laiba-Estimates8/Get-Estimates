@@ -3,7 +3,7 @@ import 'package:app/core/fabricator/inspiration_repository.dart';
 import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
 import 'package:app/core/images/firestore_image_uri_resolver.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
-import 'package:app/data/services/firebase_initializer.dart';
+import 'package:app/app/bootstrap/firebase_app_bootstrap.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -41,7 +41,7 @@ class FirestoreImagePrecache {
 
   static Future<void> warmGalleryForSignedInUser({int limit = 32}) async {
     try {
-      await FirebaseInitializer.firebaseReady.timeout(
+      await FirebaseAppBootstrap.firebaseReady.timeout(
         const Duration(seconds: 5),
         onTimeout: () {},
       );

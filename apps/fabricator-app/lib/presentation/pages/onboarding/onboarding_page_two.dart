@@ -1,7 +1,8 @@
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/l10n/app_localizations.dart';
-import 'package:flutter/material.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
+import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 
 class OnboardingPageTwo extends StatefulWidget {
   const OnboardingPageTwo({super.key});
@@ -111,9 +112,7 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
                 height: data.sy(50),
                 child: ElevatedButton(
                   onPressed: () {
-                    Navigator.of(
-                      context,
-                    ).pushReplacementNamed(AppRouter.loginSignupOne);
+                    context.goNamed(AppRouter.loginSignupOne);
                   },
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white,
@@ -141,3 +140,4 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
     );
   }
 }
+

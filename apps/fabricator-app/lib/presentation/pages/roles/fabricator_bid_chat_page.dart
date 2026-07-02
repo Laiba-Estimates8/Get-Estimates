@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
@@ -537,7 +538,7 @@ Widget _buildBidChatHeader(
               nav.pop();
               return;
             }
-            nav.pushReplacementNamed(
+            context.goNamed(
               fallbackRoute ?? AppRouter.fabricatorMessages,
             );
           },
@@ -583,3 +584,5 @@ Widget _buildBidChatHeader(
     ),
   );
 }
+
+

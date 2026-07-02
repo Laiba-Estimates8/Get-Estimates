@@ -1,14 +1,16 @@
+import 'package:app/app/di/injection.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
-import 'package:app/core/fabricator/fabricator_user_state_repository.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/data/repositories/authentication_repository.dart';
+import 'package:app/features/authentication/domain/usecases/resolve_post_auth_route_usecase.dart';
+import 'package:app/features/authentication/domain/usecases/sign_in_with_phone_password_usecase.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_svg/flutter_svg.dart';
+import 'package:go_router/go_router.dart';
 
 class LoginSignupPageSixSignIn extends StatefulWidget {
   const LoginSignupPageSixSignIn({super.key});
@@ -22,8 +24,10 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
 
-  final AuthenticationRepository _authRepository =
-      AuthenticationRepository.instance;
+  late final SignInWithPhonePasswordUseCase _signInWithPhonePassword =
+      getIt<SignInWithPhonePasswordUseCase>();
+  late final ResolvePostAuthRouteUseCase _resolvePostAuthRoute =
+      getIt<ResolvePostAuthRouteUseCase>();
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final _phoneFormatter = _PakistanPhoneFormatter();
@@ -53,16 +57,15 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
     });
     try {
       final localPhone = _phoneController.text.replaceAll(RegExp(r'\D'), '');
-      await _authRepository.signInWithPhonePassword(
+      await _signInWithPhonePassword(
         tenDigitLocalPhone: localPhone,
         password: _passwordController.text.trim(),
       );
       await LocalStorageService.instance.setIsLoggedIn(true);
       if (!mounted) return;
-      final route = await FabricatorUserStateRepository.instance
-          .routeForCurrentUser();
+      final route = await _resolvePostAuthRoute();
       if (!mounted) return;
-      Navigator.of(context).pushNamedAndRemoveUntil(route, (_) => false);
+      context.goNamed(route);
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -284,11 +287,8 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                             SignUpFlow.instance.setRole(
                                               UserRole.fabricator,
                                             );
-                                            Navigator.of(
-                                              context,
-                                            ).pushReplacementNamed(
-                                              AppRouter
-                                                  .loginSignupThreeSignUpForm,
+                                            context.goNamed(
+                                              AppRouter.loginSignupThreeSignUpForm,
                                             );
                                           },
                                           child: Text(

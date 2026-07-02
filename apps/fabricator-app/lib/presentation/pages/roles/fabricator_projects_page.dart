@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
 import 'package:app/core/fabricator/fabricator_bid_projects_repository.dart';
@@ -28,7 +29,7 @@ class _FabricatorProjectsPageState extends State<FabricatorProjectsPage> {
       nav.pop();
       return;
     }
-    nav.pushReplacementNamed(AppRouter.fabricatorInterface);
+    context.goNamed(AppRouter.fabricatorInterface);
   }
 
   void _onSavedProjectsChanged() {
@@ -319,3 +320,5 @@ extension on _FabricatorProjectFilter {
     }
   }
 }
+
+

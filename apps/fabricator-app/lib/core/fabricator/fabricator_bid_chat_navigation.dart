@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_access.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -27,6 +28,7 @@ Future<void> openFabricatorBidVendorChat(
       .collection('users')
       .doc(uid)
       .get();
+  if (!context.mounted) return;
   if (!isAllowedFabricatorUser(userSnap.data())) {
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
@@ -36,12 +38,15 @@ Future<void> openFabricatorBidVendorChat(
     return;
   }
   final title = peerTitle.trim().isNotEmpty ? peerTitle.trim() : 'Chat';
-  Navigator.of(context).pushNamed(
+  if (!context.mounted) return;
+  context.pushNamed(
     AppRouter.fabricatorBidChat,
-    arguments: {
+    extra: {
       'bidProjectId': bidProjectId,
       'vendorId': uid,
       'peerTitle': title,
     },
   );
 }
+
+

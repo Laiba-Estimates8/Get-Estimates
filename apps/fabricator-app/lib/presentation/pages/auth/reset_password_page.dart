@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -173,9 +174,9 @@ class _ResetPasswordPageState extends State<ResetPasswordPage> {
                                   data.sy(14),
                                 ),
                                 onTap: () {
-                                  Navigator.of(context).pushNamed(
+                                  context.pushNamed(
                                     AppRouter.loginSignupFiveOtpVerification,
-                                    arguments: const {'flow': 'reset-password'},
+                                    extra: const {'flow': 'reset-password'},
                                   );
                                 },
                                 child: Center(
@@ -330,3 +331,5 @@ class _PakistanPhoneFormatter extends TextInputFormatter {
     return '${digits.substring(0, 3)}-${digits.substring(3, 7)}-${digits.substring(7)}';
   }
 }
+
+

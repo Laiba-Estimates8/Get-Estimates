@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -144,9 +145,9 @@ class _FabricatorSpaceDesignerPageState
                     selected: selected,
                     onTap: () {
                       setState(() => _selectedIndex = index);
-                      Navigator.of(context).pushNamed(
+                      context.pushNamed(
                         AppRouter.fabricatorInspirationGallery,
-                        arguments: {
+                        extra: {
                           'flowKind': 'spaceDesigner',
                           'flowLabel': item.label,
                         },
@@ -171,9 +172,7 @@ class _FabricatorSpaceDesignerPageState
               Navigator.of(context).pop();
               return;
             }
-            Navigator.of(
-              context,
-            ).pushReplacementNamed(AppRouter.fabricatorLetsCalculate);
+            context.goNamed(AppRouter.fabricatorLetsCalculate);
           },
           borderRadius: BorderRadius.circular(data.sr(10)),
           child: Container(
@@ -284,3 +283,6 @@ class _RoomItem {
   final Color iconColor;
   final Color iconBg;
 }
+
+
+

@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -748,9 +749,9 @@ class _FabricatorWindowEstimateDetailsPageState
                 borderRadius: BorderRadius.circular(data.sr(12)),
                 onTap: () {
                   _persistActiveDraftFromInputs();
-                  Navigator.of(context).pushNamed(
+                  context.pushNamed(
                     AppRouter.fabricatorWindowEstimateType,
-                    arguments: {
+                    extra: {
                       'windowEstimates': _windowDrafts
                           .map((draft) => draft.toJson())
                           .toList(),
@@ -1263,3 +1264,5 @@ class _ProgressStepper extends StatelessWidget {
     );
   }
 }
+
+

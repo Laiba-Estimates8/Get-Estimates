@@ -217,8 +217,8 @@ String friendlyPhoneAuthMessage(String code, String? message) {
       return 'This account has been disabled.';
     default:
       if ((message ?? '').isNotEmpty &&
-          !_looksLikeFirebaseGenericInternalFailure(message!)) {
-        final detail = message!;
+          !_looksLikeFirebaseGenericInternalFailure(message ?? '')) {
+        final detail = message ?? '';
         final short = detail.length > 280
             ? '${detail.substring(0, 277)}...'
             : detail;

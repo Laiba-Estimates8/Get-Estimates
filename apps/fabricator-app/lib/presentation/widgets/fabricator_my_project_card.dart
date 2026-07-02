@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_project_feed.dart';
 import 'package:app/core/theme/app_colors.dart';
@@ -252,9 +253,9 @@ class FabricatorMyProjectCard extends StatelessWidget {
                     color: Colors.transparent,
                     child: InkWell(
                       onTap: () {
-                        Navigator.of(context).pushNamed(
+                        context.pushNamed(
                           AppRouter.fabricatorViewSubmittedBid,
-                          arguments: {
+                          extra: {
                             'projectId': item.designId,
                             'customerBudget': item.customerBudgetPkr,
                             'projectTitle': item.title,
@@ -404,3 +405,5 @@ class _FabricatorProjectTagChip extends StatelessWidget {
     );
   }
 }
+
+

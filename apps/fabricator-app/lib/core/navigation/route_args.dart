@@ -1,4 +1,5 @@
 import 'package:flutter/widgets.dart';
+import 'package:app/core/navigation/route_args_scope.dart';
 
 /// Small helpers for safely reading named-route arguments.
 class RouteArgs {
@@ -17,6 +18,8 @@ class RouteArgs {
   }
 
   static Map<String, dynamic> fromContext(BuildContext context) {
+    final scopedArgs = RouteArgsScope.maybeOf(context);
+    if (scopedArgs != null) return scopedArgs;
     final rawArgs = ModalRoute.of(context)?.settings.arguments;
     return fromObject(rawArgs);
   }

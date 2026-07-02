@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/fabricator/design_wishlist.dart';
 import 'package:app/core/fabricator/saved_estimates_store.dart';
@@ -325,10 +326,10 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
                                         data: data,
                                         item: filteredEstimates[index],
                                         onView: () =>
-                                            Navigator.of(context).pushNamed(
+                                            context.pushNamed(
                                               AppRouter
                                                   .fabricatorEstimatePreview,
-                                              arguments: {
+                                              extra: {
                                                 'designId':
                                                     filteredEstimates[index]
                                                         .designId,
@@ -370,9 +371,7 @@ class _FabricatorEstimatesPageState extends State<FabricatorEstimatesPage> {
           Navigator.of(context).pop();
           return;
         }
-        Navigator.of(
-          context,
-        ).pushReplacementNamed(AppRouter.fabricatorInterface);
+        context.goNamed(AppRouter.fabricatorInterface);
       },
     );
   }
@@ -636,3 +635,7 @@ class _DesignData {
 
   final String title;
 }
+
+
+
+

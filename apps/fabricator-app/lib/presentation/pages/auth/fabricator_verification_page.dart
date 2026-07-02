@@ -1,10 +1,13 @@
+import 'package:app/app/di/injection.dart';
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/data/services/fabricator_verification_service.dart';
+import 'package:app/features/authentication/domain/entities/fabricator_verification_submission.dart';
+import 'package:app/features/authentication/domain/usecases/submit_fabricator_verification_usecase.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
+import 'package:go_router/go_router.dart';
 
 class FabricatorVerificationPage extends StatefulWidget {
   const FabricatorVerificationPage({super.key});
@@ -36,6 +39,8 @@ class _FabricatorVerificationPageState
   String? _selectedWorkCategory;
 
   static const int _maxLicenseBytes = 5 * 1024 * 1024;
+  late final SubmitFabricatorVerificationUseCase _submitFabricatorVerification =
+      getIt<SubmitFabricatorVerificationUseCase>();
   final ImagePicker _imagePicker = ImagePicker();
   String _companyLicenseLabel = 'JPG, PNG (Max 5MB)';
   bool _isPickingLicense = false;
@@ -122,7 +127,7 @@ class _FabricatorVerificationPageState
 
     setState(() => _isSubmitting = true);
     try {
-      await FabricatorVerificationService.instance.submitVerification(
+      await _submitFabricatorVerification(
         FabricatorVerificationSubmission(
           companyName: _companyNameController.text.trim(),
           companyPersonName: _companyPersonController.text.trim(),
@@ -152,10 +157,7 @@ class _FabricatorVerificationPageState
         builder: (context) => const _AdminApprovalDialog(),
       );
       if (!mounted) return;
-      Navigator.of(context).pushNamedAndRemoveUntil(
-        AppRouter.fabricatorApprovalPending,
-        (_) => false,
-      );
+      context.goNamed(AppRouter.fabricatorApprovalPending);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -203,10 +205,7 @@ class _FabricatorVerificationPageState
                         if (Navigator.of(context).canPop()) {
                           Navigator.of(context).pop();
                         } else {
-                          Navigator.of(context).pushNamedAndRemoveUntil(
-                            AppRouter.loginSignupSixSignIn,
-                            (_) => false,
-                          );
+                          context.goNamed(AppRouter.loginSignupSixSignIn);
                         }
                       },
                       borderRadius: BorderRadius.circular(data.sr(18)),
