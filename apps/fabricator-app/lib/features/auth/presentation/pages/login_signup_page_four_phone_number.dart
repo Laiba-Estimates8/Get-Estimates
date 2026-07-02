@@ -2,15 +2,20 @@ import 'dart:async' show unawaited;
 
 import 'package:app/core/di/injection.dart';
 import 'package:app/core/utils/app_router.dart';
-import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/auth/phone_auth_error_messages.dart';
 import 'package:app/core/navigation/route_args.dart';
-import 'package:app/core/services/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/complete_phone_verification_usecase.dart';
+import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/domain/usecases/load_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/resolve_post_auth_route_usecase.dart';
+import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/domain/usecases/save_pending_phone_verification_usecase.dart';
+import 'package:app/features/auth/domain/usecases/set_auth_logged_in_usecase.dart';
+import 'package:app/features/auth/domain/usecases/update_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/verify_phone_number_usecase.dart';
 import 'package:app/core/shared/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
@@ -35,10 +40,25 @@ class _LoginSignupPageFourPhoneNumberState
       getIt<VerifyPhoneNumberUseCase>();
   late final CompletePhoneVerificationUseCase _completePhoneVerification =
       getIt<CompletePhoneVerificationUseCase>();
+  late final LoadAuthSignUpDraftUseCase _loadDraft =
+      getIt<LoadAuthSignUpDraftUseCase>();
+  late final SaveAuthSignUpDraftUseCase _saveDraft =
+      getIt<SaveAuthSignUpDraftUseCase>();
+  late final LoadPendingPhoneVerificationUseCase _loadPendingPhoneVerification =
+      getIt<LoadPendingPhoneVerificationUseCase>();
   late final ResolvePostAuthRouteUseCase _resolvePostAuthRoute =
       getIt<ResolvePostAuthRouteUseCase>();
+  late final SavePendingPhoneVerificationUseCase _savePendingPhoneVerification =
+      getIt<SavePendingPhoneVerificationUseCase>();
+  late final ClearPendingPhoneVerificationUseCase _clearPendingPhoneVerification =
+      getIt<ClearPendingPhoneVerificationUseCase>();
+  late final SetAuthLoggedInUseCase _setLoggedIn =
+      getIt<SetAuthLoggedInUseCase>();
   late final AuthenticationRepository _authRepository =
       getIt<AuthenticationRepository>();
+  late final UpdatePendingPhoneVerificationUseCase
+  _updatePendingPhoneVerification =
+      getIt<UpdatePendingPhoneVerificationUseCase>();
   final TextEditingController _phoneController = TextEditingController();
   final _phoneFormatter = _PakistanPhoneFormatter();
   final PhoneVerificationDialogController _verificationDialog =
@@ -119,15 +139,16 @@ class _LoginSignupPageFourPhoneNumberState
   Future<void> _sendOtp() async {
     if (!_canSend) return;
 
+    FocusScope.of(context).unfocus();
     final phoneNumber = '+92$_rawDigits';
-    SignUpFlow.instance.setPhoneNumber(phoneNumber);
+    final draft = _loadDraft();
+    await _saveDraft(draft.copyWith(phoneNumber: phoneNumber));
 
     setState(() => _isLoading = true);
-    FocusScope.of(context).unfocus();
-    await LocalStorageService.instance.savePendingPhoneAuth(
+    await _savePendingPhoneVerification(
       phoneNumber: phoneNumber,
       flow: _flowKind,
-      fullName: SignUpFlow.instance.fullName ?? '',
+      fullName: draft.fullName,
     );
     if (!mounted) return;
     await _verificationDialog.showVerifying(context);
@@ -151,16 +172,16 @@ class _LoginSignupPageFourPhoneNumberState
           );
           if (!mounted) return;
           try {
-            final signupName = SignUpFlow.instance.fullName?.trim() ?? '';
+            final signupName = draft.fullName.trim();
             final nameArg = signupName.isNotEmpty ? signupName : null;
             await _completePhoneVerification(
               credential: credential,
               phoneNumber: phoneNumber,
               fullNameFromSignup: nameArg,
-              signUpPassword: SignUpFlow.instance.password,
+              signUpPassword: draft.password,
               fallbackToSignInIfCurrentUserMissing: true,
             );
-            await LocalStorageService.instance.clearPendingPhoneAuth();
+            await _clearPendingPhoneVerification();
             if (!mounted) return;
             setState(() => _isLoading = false);
             await _showVerificationSuccess(
@@ -199,7 +220,7 @@ class _LoginSignupPageFourPhoneNumberState
             );
           }
           if (!mounted) return;
-          await LocalStorageService.instance.clearPendingPhoneAuth();
+          await _clearPendingPhoneVerification();
           logPhoneAuthException(
             'fabricator.verifyPhoneNumber(verificationFailed)',
             e,
@@ -209,8 +230,7 @@ class _LoginSignupPageFourPhoneNumberState
           await _showVerificationFailure(error: e);
         },
         codeSent: (String verificationId, int? resendToken) async {
-          await LocalStorageService.instance
-              .updatePendingPhoneAuthVerificationId(verificationId);
+          await _updatePendingPhoneVerification(verificationId);
           logPhoneAuthCallback(
             'fabricator.verifyPhoneNumber(codeSent)',
             elapsedMs: stopwatch.elapsedMilliseconds,
@@ -229,7 +249,7 @@ class _LoginSignupPageFourPhoneNumberState
               'verificationId': verificationId,
               'phoneNumber': phoneNumber,
               'flow': _flowKind,
-              'fullName': SignUpFlow.instance.fullName ?? '',
+              'fullName': draft.fullName,
             },
           );
         },
@@ -247,7 +267,7 @@ class _LoginSignupPageFourPhoneNumberState
       );
     } catch (e, stackTrace) {
       if (!mounted) return;
-      await LocalStorageService.instance.clearPendingPhoneAuth();
+      await _clearPendingPhoneVerification();
       setState(() => _isLoading = false);
       if (e is FirebaseAuthException) {
         logPhoneAuthException(
@@ -266,7 +286,7 @@ class _LoginSignupPageFourPhoneNumberState
   }
 
   Future<void> _navigateAfterVerification() async {
-    await LocalStorageService.instance.setIsLoggedIn(true);
+    await _setLoggedIn(true);
     if (!mounted) return;
     final route = await _resolvePostAuthRoute();
     if (!mounted) return;
@@ -283,7 +303,7 @@ class _LoginSignupPageFourPhoneNumberState
     ]) {
       await Future<void>.delayed(delay);
       if (!mounted) return;
-      final pending = LocalStorageService.instance.getPendingPhoneAuth();
+      final pending = _loadPendingPhoneVerification();
       if (pending?.hasVerificationId ?? false) {
         setState(() => _isLoading = false);
         await _showVerificationSuccess(
@@ -330,8 +350,9 @@ class _LoginSignupPageFourPhoneNumberState
 
   @override
   Widget build(BuildContext context) {
-    final fullName = (SignUpFlow.instance.fullName?.trim().isNotEmpty ?? false)
-        ? SignUpFlow.instance.fullName!.trim()
+    final draft = _loadDraft();
+    final fullName = draft.fullName.trim().isNotEmpty
+        ? draft.fullName.trim()
         : 'Fabricator';
     return ResponsivePage(
       designWidth: _designWidth,

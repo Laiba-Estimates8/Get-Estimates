@@ -1,9 +1,11 @@
 import 'dart:math' as math;
 
+import 'package:app/core/di/injection.dart';
 import 'package:app/core/utils/app_router.dart';
-import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:go_router/go_router.dart';
@@ -18,6 +20,10 @@ class LoginSignupPageThreeSignUpForm extends StatefulWidget {
 
 class _LoginSignupPageThreeSignUpFormState
     extends State<LoginSignupPageThreeSignUpForm> {
+  late final LoadAuthSignUpDraftUseCase _loadDraft =
+      getIt<LoadAuthSignUpDraftUseCase>();
+  late final SaveAuthSignUpDraftUseCase _saveDraft =
+      getIt<SaveAuthSignUpDraftUseCase>();
   bool _hasAcceptedTerms = true;
   String? _selectedCity;
   final TextEditingController _fullNameController = TextEditingController();
@@ -65,6 +71,16 @@ class _LoginSignupPageThreeSignUpFormState
 
   bool get _passwordsMatch =>
       _passwordController.text == _confirmPasswordController.text;
+
+  @override
+  void initState() {
+    super.initState();
+    final draft = _loadDraft();
+    _fullNameController.text = draft.fullName;
+    _selectedCity = draft.city.isEmpty ? null : draft.city;
+    _passwordController.text = draft.password;
+    _confirmPasswordController.text = draft.password;
+  }
 
   void _onSignInTap() {
     context.goNamed(AppRouter.loginSignupSixSignIn);
@@ -408,16 +424,16 @@ class _LoginSignupPageThreeSignUpFormState
                                   data.sy(14),
                                 ),
                                 onTap: canProceed
-                                    ? () {
-                                        SignUpFlow.instance.setFullName(
-                                          _fullNameController.text,
+                                    ? () async {
+                                        await _saveDraft(
+                                          _loadDraft().copyWith(
+                                            fullName: _fullNameController.text
+                                                .trim(),
+                                            city: (_selectedCity ?? '').trim(),
+                                            password: _passwordController.text,
+                                          ),
                                         );
-                                        SignUpFlow.instance.setCity(
-                                          _selectedCity,
-                                        );
-                                        SignUpFlow.instance.setPassword(
-                                          _passwordController.text,
-                                        );
+                                        if (!context.mounted) return;
                                         context.goNamed(
                                           AppRouter.loginSignupFourPhoneNumber,
                                           extra: const {'flow': 'phone-signup'},

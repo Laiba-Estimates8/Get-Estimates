@@ -1,4 +1,3 @@
-import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
@@ -28,13 +27,8 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
     payload['name'] = name;
   }
 
-  final desiredAccountStatus = SignUpFlow.instance.isAwaitingFabricatorApproval
-      ? 'verification_pending'
-      : 'verification_required';
-  final desiredVerificationStatus =
-      SignUpFlow.instance.isAwaitingFabricatorApproval
-      ? 'pending'
-      : 'not_submitted';
+  const desiredAccountStatus = 'verification_required';
+  const desiredVerificationStatus = 'not_submitted';
 
   if (!existing.exists) {
     payload['createdAt'] = FieldValue.serverTimestamp();
