@@ -1,6 +1,8 @@
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/navigation/route_args_scope.dart';
+import 'package:app/app/router/route_names.dart';
+import 'package:app/app/router/route_payloads.dart';
 import 'package:app/presentation/pages/auth/change_password_page.dart';
 import 'package:app/presentation/pages/auth/fabricator_approval_pending_page.dart';
 import 'package:app/presentation/pages/auth/fabricator_verification_page.dart';
@@ -16,7 +18,6 @@ import 'package:app/presentation/pages/roles/fabricator_aluminum_panels_design_p
 import 'package:app/presentation/pages/roles/fabricator_aluminum_panels_details_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_aluminum_panels_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_aluminum_panels_summary_page.dart';
-import 'package:app/presentation/pages/roles/fabricator_bid_chat_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_edit_profile_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_estimate_preview_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_estimates_page.dart';
@@ -44,82 +45,82 @@ import 'package:app/presentation/pages/roles/fabricator_wardrobe_panels_page.dar
 import 'package:app/presentation/pages/roles/fabricator_window_estimate_details_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_window_estimate_summary_page.dart';
 import 'package:app/presentation/pages/roles/fabricator_window_estimate_type_page.dart';
+import 'package:app/features/bid_projects/presentation/pages/fabricator_bid_chat_page.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
 class AppRouter {
-  static const splash = '/';
-  static const onboardingTwo = '/onboarding-2';
-  static const loginSignupOne = '/login-signup-1';
-  static const loginSignupThreeSignUpForm = '/login-signup-3-sign-up-form';
-  static const loginSignupFourPhoneNumber = '/login-signup-4-phone-number';
+  static const splash = RouteNames.splash;
+  static const onboardingTwo = RouteNames.onboardingTwo;
+  static const loginSignupOne = RouteNames.loginSignupOne;
+  static const loginSignupThreeSignUpForm =
+      RouteNames.loginSignupThreeSignUpForm;
+  static const loginSignupFourPhoneNumber =
+      RouteNames.loginSignupFourPhoneNumber;
   static const loginSignupFiveOtpVerification =
-      '/login-signup-5-otp-verification';
-  static const loginSignupSixSignIn = '/login-signup-6-sign-in';
-  static const resetPassword = '/reset-password';
-  static const changePassword = '/change-password';
-  static const fabricatorVerification = '/fabricator-verification';
-  static const fabricatorApprovalPending = '/fabricator-approval-pending';
-  static const fabricatorInterface = '/role/fabricator';
-  static const fabricatorLetsCalculate = '/role/fabricator/page-2';
+      RouteNames.loginSignupFiveOtpVerification;
+  static const loginSignupSixSignIn = RouteNames.loginSignupSixSignIn;
+  static const resetPassword = RouteNames.resetPassword;
+  static const changePassword = RouteNames.changePassword;
+  static const fabricatorVerification = RouteNames.fabricatorVerification;
+  static const fabricatorApprovalPending = RouteNames.fabricatorApprovalPending;
+  static const fabricatorInterface = RouteNames.fabricatorInterface;
+  static const fabricatorLetsCalculate = RouteNames.fabricatorLetsCalculate;
   static const fabricatorLetsCalculateDoorsGate =
-      '/role/fabricator/page-2-doors-gate';
-  static const fabricatorWardrobePanels =
-      '/role/fabricator/page-2-wardrobe-panels';
-  static const fabricatorAluminumPanels =
-      '/role/fabricator/page-2-aluminum-panels';
+      RouteNames.fabricatorLetsCalculateDoorsGate;
+  static const fabricatorWardrobePanels = RouteNames.fabricatorWardrobePanels;
+  static const fabricatorAluminumPanels = RouteNames.fabricatorAluminumPanels;
   static const fabricatorAluminumPanelsDetails =
-      '/role/fabricator/page-2-aluminum-panels-details';
+      RouteNames.fabricatorAluminumPanelsDetails;
   static const fabricatorAluminumPanelsDesign =
-      '/role/fabricator/page-2-aluminum-panels-design';
+      RouteNames.fabricatorAluminumPanelsDesign;
   static const fabricatorAluminumPanelsSummary =
-      '/role/fabricator/page-2-aluminum-panels-summary';
-  static const fabricatorSpaceDesigner =
-      '/role/fabricator/page-2-space-designer';
-  static const fabricatorSafetyGrills = '/role/fabricator/page-2-safety-grills';
+      RouteNames.fabricatorAluminumPanelsSummary;
+  static const fabricatorSpaceDesigner = RouteNames.fabricatorSpaceDesigner;
+  static const fabricatorSafetyGrills = RouteNames.fabricatorSafetyGrills;
   static const fabricatorSafetyGrillsStyle =
-      '/role/fabricator/page-2-safety-grills-style';
+      RouteNames.fabricatorSafetyGrillsStyle;
   static const fabricatorSafetyGrillsDimensions =
-      '/role/fabricator/page-2-safety-grills-dimensions';
+      RouteNames.fabricatorSafetyGrillsDimensions;
   static const fabricatorSafetyGrillsEstimate =
-      '/role/fabricator/page-2-safety-grills-estimate';
+      RouteNames.fabricatorSafetyGrillsEstimate;
   static const fabricatorMainGateEstimate =
-      '/role/fabricator/page-2-main-gate-estimate';
+      RouteNames.fabricatorMainGateEstimate;
   static const fabricatorInspirationGallery =
-      '/role/fabricator/page-2-inspiration-gallery';
+      RouteNames.fabricatorInspirationGallery;
   static const fabricatorInspirationProductDetails =
-      '/role/fabricator/page-2-inspiration-product-details';
-  static const fabricatorWindowEstimate =
-      '/role/fabricator/page-2-window-estimate';
+      RouteNames.fabricatorInspirationProductDetails;
+  static const fabricatorWindowEstimate = RouteNames.fabricatorWindowEstimate;
   static const fabricatorWindowEstimateDetails =
-      '/role/fabricator/page-2-window-estimate-details';
+      RouteNames.fabricatorWindowEstimateDetails;
   static const fabricatorWindowEstimateType =
-      '/role/fabricator/page-2-window-estimate-type';
+      RouteNames.fabricatorWindowEstimateType;
   static const fabricatorWindowEstimateSummary =
-      '/role/fabricator/page-2-window-estimate-summary';
-  static const fabricatorEstimatePreview = '/role/fabricator/estimates/preview';
-  static const fabricatorNotification = '/role/fabricator/notification';
-  static const fabricatorNotifications = '/role/fabricator/notifications';
-  static const fabricatorMessages = '/role/fabricator/messages';
-  static const fabricatorEstimates = '/role/fabricator/estimates';
-  static const fabricatorProjects = '/role/fabricator/projects';
-  static const fabricatorProfile = '/role/fabricator/profile';
+      RouteNames.fabricatorWindowEstimateSummary;
+  static const fabricatorEstimatePreview = RouteNames.fabricatorEstimatePreview;
+  static const fabricatorNotification = RouteNames.fabricatorNotification;
+  static const fabricatorNotifications = RouteNames.fabricatorNotifications;
+  static const fabricatorMessages = RouteNames.fabricatorMessages;
+  static const fabricatorEstimates = RouteNames.fabricatorEstimates;
+  static const fabricatorProjects = RouteNames.fabricatorProjects;
+  static const fabricatorProfile = RouteNames.fabricatorProfile;
   static const String fabricatorProfilePopRouteKey = 'profilePopRoute';
   static const String fabricatorProfileUserIdKey = 'profileUserId';
   static const String fabricatorProfileReadOnlyKey = 'profileReadOnly';
   static const String fabricatorPopRouteKey = 'fabricatorPopRoute';
-  static const fabricatorEditProfile = '/role/fabricator/profile/edit';
-  static const fabricatorHelp = '/role/fabricator/help';
-  static const fabricatorLiveChat = '/role/fabricator/help/live-chat';
-  static const fabricatorBidChat = '/role/fabricator/projects/bids/chat';
-  static const fabricatorProjectBids = '/role/fabricator/projects/bids';
-  static const fabricatorSubmitBid = '/role/fabricator/projects/bids/submit';
+  static const fabricatorEditProfile = RouteNames.fabricatorEditProfile;
+  static const fabricatorHelp = RouteNames.fabricatorHelp;
+  static const fabricatorLiveChat = RouteNames.fabricatorLiveChat;
+  static const fabricatorBidChat = RouteNames.fabricatorBidChat;
+  static const fabricatorProjectBids = RouteNames.fabricatorProjectBids;
+  static const fabricatorSubmitBid = RouteNames.fabricatorSubmitBid;
   static const fabricatorViewSubmittedBid =
-      '/role/fabricator/projects/bids/view-submitted';
-  static const fabricatorMainGate = '/role/fabricator/main-gate';
-  static const fabricatorWindowsEstimate = '/role/fabricator/windows-estimate';
-  static const fabricatorSafetyGrillsHub = '/role/fabricator/safety-grills';
-  static const fabricatorWardrobePanelsHub = '/role/fabricator/wardrobe-panels';
+      RouteNames.fabricatorViewSubmittedBid;
+  static const fabricatorMainGate = RouteNames.fabricatorMainGate;
+  static const fabricatorWindowsEstimate = RouteNames.fabricatorWindowsEstimate;
+  static const fabricatorSafetyGrillsHub = RouteNames.fabricatorSafetyGrillsHub;
+  static const fabricatorWardrobePanelsHub =
+      RouteNames.fabricatorWardrobePanelsHub;
 
   static final GlobalKey<NavigatorState> navigatorKey =
       GlobalKey<NavigatorState>();
@@ -263,9 +264,14 @@ class AppRouter {
       ),
       _route(
         path: fabricatorInspirationProductDetails,
-        builder: (state) => FabricatorInspirationProductDetailsPage(
-          routeArguments: _args(state),
-        ),
+        builder: (state) {
+          final payload = InspirationProductDetailsRoutePayload.fromObject(
+            state.extra,
+          );
+          return FabricatorInspirationProductDetailsPage(
+            routeArguments: payload.toArgumentsMap(),
+          );
+        },
       ),
       _route(
         path: fabricatorWindowEstimate,
@@ -296,7 +302,7 @@ class AppRouter {
       _route(
         path: fabricatorEstimatePreview,
         builder: (state) {
-          final args = _args(state);
+          final args = RoutePayloadArgs.fromExtra(state.extra);
           return FabricatorEstimatePreviewPage(
             designId: RouteArgs.string(args, 'designId') ?? 'window-design',
             title: RouteArgs.string(args, 'title') ?? 'Window Estimate',
@@ -336,7 +342,9 @@ class AppRouter {
       ),
       _route(
         path: fabricatorBidChat,
-        builder: (_) => const FabricatorBidChatPage(),
+        builder: (state) => FabricatorBidChatPage(
+          payload: BidChatRoutePayload.fromObject(state.extra),
+        ),
       ),
       _route(
         path: fabricatorProjectBids,
@@ -345,28 +353,26 @@ class AppRouter {
       _route(
         path: fabricatorSubmitBid,
         builder: (state) {
-          final args = _args(state);
+          final payload = SubmitBidRoutePayload.fromObject(state.extra);
           return FabricatorSubmitBidPage(
-            projectId: (args['projectId'] ?? '').toString(),
-            customerBudget: _intFromRouteArgs(
-              args['customerBudget'],
-              fallback: 0,
-            ),
-            projectTitle: (args['projectTitle'] ?? 'Project').toString(),
+            projectId: payload.projectId,
+            customerBudget: payload.customerBudget,
+            projectTitle: payload.projectTitle,
+            readOnly: payload.readOnly,
           );
         },
       ),
       _route(
         path: fabricatorViewSubmittedBid,
         builder: (state) {
-          final args = _args(state);
+          final payload = SubmitBidRoutePayload.fromObject(
+            state.extra,
+            readOnly: true,
+          );
           return FabricatorSubmitBidPage(
-            projectId: (args['projectId'] ?? '').toString(),
-            customerBudget: _intFromRouteArgs(
-              args['customerBudget'],
-              fallback: 0,
-            ),
-            projectTitle: (args['projectTitle'] ?? 'Project').toString(),
+            projectId: payload.projectId,
+            customerBudget: payload.customerBudget,
+            projectTitle: payload.projectTitle,
             readOnly: true,
           );
         },
@@ -398,14 +404,7 @@ class AppRouter {
   );
 
   static Map<String, dynamic> _args(GoRouterState state) {
-    return RouteArgs.fromObject(state.extra);
-  }
-
-  static int _intFromRouteArgs(dynamic value, {required int fallback}) {
-    if (value is int) return value;
-    if (value is num) return value.round();
-    if (value is String) return int.tryParse(value.trim()) ?? fallback;
-    return fallback;
+    return RoutePayloadArgs.fromExtra(state.extra);
   }
 
   static GoRoute _route({

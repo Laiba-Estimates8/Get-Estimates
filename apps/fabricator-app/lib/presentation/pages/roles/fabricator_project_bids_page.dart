@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:app/app/di/injection.dart';
+import 'package:app/app/router/route_payloads.dart';
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/presentation/cubit/fabricator_bid_feed_cubit.dart';
@@ -18,11 +19,11 @@ void _openSubmitBidFromListing(
 ) {
   context.pushNamed(
     AppRouter.fabricatorSubmitBid,
-    extra: {
-      'projectId': l.bidProjectId,
-      'customerBudget': l.customerBudgetPkr,
-      'projectTitle': l.title.replaceAll('\n', ' ').trim(),
-    },
+    extra: SubmitBidRoutePayload(
+      projectId: l.bidProjectId,
+      customerBudget: l.customerBudgetPkr,
+      projectTitle: l.title.replaceAll('\n', ' ').trim(),
+    ),
   );
 }
 
@@ -560,6 +561,3 @@ class _TagChip extends StatelessWidget {
     );
   }
 }
-
-
-

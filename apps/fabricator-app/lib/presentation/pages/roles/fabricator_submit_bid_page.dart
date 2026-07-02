@@ -5,6 +5,7 @@ import 'package:app/features/bid_projects/presentation/cubit/fabricator_submit_b
 import 'package:app/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 
 class FabricatorSubmitBidPage extends StatefulWidget {
   const FabricatorSubmitBidPage({
@@ -222,7 +223,7 @@ class _FabricatorSubmitBidPageState extends State<FabricatorSubmitBidPage> {
       child: Row(
         children: [
           InkWell(
-            onTap: () => Navigator.of(context).pop(),
+            onTap: () => context.pop(),
             borderRadius: BorderRadius.circular(data.sr(8)),
             child: SizedBox(
               width: data.sr(24),
