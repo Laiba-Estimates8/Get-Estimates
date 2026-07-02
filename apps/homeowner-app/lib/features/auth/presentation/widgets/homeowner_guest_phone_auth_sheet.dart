@@ -930,43 +930,46 @@ class _HomeownerGuestPhoneAuthSheetState
             const SizedBox(width: 36),
           ],
         ),
-        SizedBox(height: isPhoneStep ? 14 : 18),
+        SizedBox(height: isPhoneStep ? 8 : 12),
         Row(
           children: [
             Container(
-              width: isPhoneStep ? 48 : 54,
-              height: isPhoneStep ? 48 : 54,
+              width: isPhoneStep ? 42 : 46,
+              height: isPhoneStep ? 42 : 46,
               decoration: BoxDecoration(
                 gradient: const LinearGradient(
                   begin: Alignment.centerLeft,
                   end: Alignment.centerRight,
                   colors: [Color(0xFF4C8F70), Color(0xFF3A7057)],
                 ),
-                borderRadius: BorderRadius.circular(isPhoneStep ? 16 : 18),
+                borderRadius: BorderRadius.circular(isPhoneStep ? 14 : 16),
               ),
               child: Icon(
                 Icons.verified_user_rounded,
                 color: Colors.white,
-                size: isPhoneStep ? 22 : 24,
+                size: isPhoneStep ? 20 : 21,
               ),
             ),
-            SizedBox(width: isPhoneStep ? 14 : 18),
-            Text(
-              title,
-              style: theme.textTheme.headlineSmall?.copyWith(
-                fontWeight: FontWeight.w700,
-                color: isDark ? AppColors.darkText : const Color(0xFF252233),
+            SizedBox(width: isPhoneStep ? 10 : 12),
+            Expanded(
+              child: Text(
+                title,
+                style: theme.textTheme.headlineSmall?.copyWith(
+                  fontWeight: FontWeight.w700,
+                  fontSize: isPhoneStep ? 22 : 23,
+                  color: isDark ? AppColors.darkText : const Color(0xFF252233),
+                ),
               ),
             ),
           ],
         ),
         if (!isPhoneStep) ...[
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             subtitle,
             style: theme.textTheme.bodyMedium?.copyWith(
               color: isDark ? AppColors.darkMutedText : const Color(0xFF5B6472),
-              height: 1.35,
+              height: 1.3,
             ),
           ),
         ],
@@ -1359,15 +1362,15 @@ class _HomeownerGuestPhoneAuthSheetState
               children: [
                 _buildHeader(context),
                 SizedBox(
-                  height: _step == HomeownerGuestAuthSheetStep.phone ? 16 : 20,
+                  height: _step == HomeownerGuestAuthSheetStep.phone ? 12 : 14,
                 ),
                 Container(
                   width: double.infinity,
                   padding: EdgeInsets.fromLTRB(
                     16,
-                    _step == HomeownerGuestAuthSheetStep.phone ? 14 : 16,
+                    _step == HomeownerGuestAuthSheetStep.phone ? 12 : 16,
                     16,
-                    _step == HomeownerGuestAuthSheetStep.phone ? 16 : 18,
+                    _step == HomeownerGuestAuthSheetStep.phone ? 14 : 18,
                   ),
                   decoration: BoxDecoration(
                     color: isDark ? AppColors.darkSurface : Colors.white,
