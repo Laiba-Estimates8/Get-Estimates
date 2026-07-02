@@ -3,119 +3,20 @@ import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
 import 'package:app/core/router/app_router.dart';
-import 'package:app/core/fabricator/design_wishlist.dart';
-import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/inspiration_gallery/domain/entities/inspiration_product_details.dart';
+import 'package:app/features/inspiration_gallery/presentation/cubit/inspiration_product_details_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 const double _kInspProductDetailsDesignW = 375.0;
 const double _kInspProductDetailsDesignH = 812.0;
 const int _kPrecacheAllSlidesLimit = 999;
-
-@immutable
-class _FabricatorInspirationProductDetailsViewModel {
-  const _FabricatorInspirationProductDetailsViewModel({
-    required this.designId,
-    required this.title,
-    this.productId,
-    this.windowEstimates,
-    this.previewImageAsset,
-    this.previewImageUrl,
-    this.fallbackImageUrl = '',
-    this.galleryImageUrls = const <String>[],
-    this.description = '',
-    this.displayTags = const <String>[],
-    this.materialType = 'UPVC',
-    this.isSafetyGrillsFlow = false,
-    this.isMainGateFlow = false,
-    this.flowKind,
-    this.flowLabel,
-    this.hideActionButtons = false,
-    this.selectedWindowIndexForGallery = 0,
-    this.aluminumPanelCount,
-    this.aluminumSelectedPanelIndex,
-    this.aluminumLengthText,
-    this.aluminumHeightText,
-    this.aluminumPanelDrafts = const <Map<String, dynamic>>[],
-  });
-
-  final String designId;
-  final String title;
-  final String? productId;
-  final List<dynamic>? windowEstimates;
-  final String? previewImageAsset;
-  final String? previewImageUrl;
-  final String fallbackImageUrl;
-  final List<String> galleryImageUrls;
-  final String description;
-  final List<String> displayTags;
-  final String materialType;
-  final bool isSafetyGrillsFlow;
-  final bool isMainGateFlow;
-  final String? flowKind;
-  final String? flowLabel;
-  final bool hideActionButtons;
-  final int selectedWindowIndexForGallery;
-  final int? aluminumPanelCount;
-  final int? aluminumSelectedPanelIndex;
-  final String? aluminumLengthText;
-  final String? aluminumHeightText;
-  final List<Map<String, dynamic>> aluminumPanelDrafts;
-
-  factory _FabricatorInspirationProductDetailsViewModel.parse(
-    Map<String, dynamic> args,
-  ) {
-    final rawAlDrafts = args['panelDrafts'];
-    final aluminumPanelDrafts = <Map<String, dynamic>>[];
-    if (rawAlDrafts is List) {
-      for (final entry in rawAlDrafts) {
-        if (entry is Map) {
-          aluminumPanelDrafts.add(Map<String, dynamic>.from(entry));
-        }
-      }
-    }
-
-    return _FabricatorInspirationProductDetailsViewModel(
-      designId: RouteArgs.string(args, 'designId') ?? 'metallic-silver-gate',
-      title: RouteArgs.string(args, 'title') ?? 'Metallic Silver Gate',
-      productId: RouteArgs.string(args, 'productId'),
-      windowEstimates: RouteArgs.list(args, 'windowEstimates'),
-      previewImageAsset: RouteArgs.string(args, 'previewImageAsset'),
-      previewImageUrl: RouteArgs.string(args, 'previewImageUrl'),
-      fallbackImageUrl: RouteArgs.string(args, 'fallbackImageUrl') ?? '',
-      galleryImageUrls: (RouteArgs.list(args, 'galleryImageUrls') ?? const [])
-          .map((item) => item.toString().trim())
-          .where((item) => item.isNotEmpty)
-          .toList(growable: false),
-      description: RouteArgs.string(args, 'description') ?? '',
-      displayTags: (RouteArgs.list(args, 'displayTags') ?? const [])
-          .map((item) => item.toString().trim())
-          .where((item) => item.isNotEmpty)
-          .toList(growable: false),
-      materialType: RouteArgs.string(args, 'materialType') ?? 'UPVC',
-      isSafetyGrillsFlow:
-          RouteArgs.boolValue(args, 'isSafetyGrillsFlow') ?? false,
-      isMainGateFlow: RouteArgs.boolValue(args, 'isMainGateFlow') ?? false,
-      flowKind: RouteArgs.string(args, 'flowKind'),
-      flowLabel: RouteArgs.string(args, 'flowLabel'),
-      hideActionButtons:
-          RouteArgs.boolValue(args, 'hideProductActions') ?? false,
-      selectedWindowIndexForGallery:
-          RouteArgs.intValue(args, 'selectedWindowIndex') ?? 0,
-      aluminumPanelCount: RouteArgs.intValue(args, 'panelCount'),
-      aluminumSelectedPanelIndex:
-          RouteArgs.intValue(args, 'selectedPanelIndex'),
-      aluminumLengthText: RouteArgs.string(args, 'length'),
-      aluminumHeightText: RouteArgs.string(args, 'height'),
-      aluminumPanelDrafts: aluminumPanelDrafts,
-    );
-  }
-}
 
 class FabricatorInspirationProductDetailsPage extends StatefulWidget {
   const FabricatorInspirationProductDetailsPage({
@@ -132,9 +33,9 @@ class FabricatorInspirationProductDetailsPage extends StatefulWidget {
 
 class _FabricatorInspirationProductDetailsPageState
     extends State<FabricatorInspirationProductDetailsPage> {
-  _FabricatorInspirationProductDetailsViewModel? _vm;
-
-  _FabricatorInspirationProductDetailsViewModel get w => _vm!;
+  InspirationProductDetails? get _details =>
+      context.read<InspirationProductDetailsCubit>().state.details;
+  InspirationProductDetails get w => _details!;
 
   bool _isReadMoreExpanded = false;
   final PageController _imagePageController = PageController();
@@ -214,12 +115,10 @@ class _FabricatorInspirationProductDetailsPageState
 
   void _parseRouteArguments() {
     if (!mounted) return;
-    setState(() {
-      _vm = _FabricatorInspirationProductDetailsViewModel.parse(
-        widget.routeArguments,
-      );
-      _heroPreviewAspectRatio = kLandscapePreviewAspectRatio;
-    });
+    context.read<InspirationProductDetailsCubit>().initialize(
+      widget.routeArguments,
+    );
+    _heroPreviewAspectRatio = kLandscapePreviewAspectRatio;
     _syncHeroPreviewAspectRatio();
     _precacheAroundActiveImage();
     if (_galleryImages.isNotEmpty) {
@@ -275,7 +174,10 @@ class _FabricatorInspirationProductDetailsPageState
       backgroundColor: const Color(0xFFF0F5F3),
       statusBarForegroundColor: Colors.white,
       builder: (context, data) {
-        if (_vm == null) {
+        final detailsState = context
+            .watch<InspirationProductDetailsCubit>()
+            .state;
+        if (detailsState.details == null) {
           return const Scaffold(
             backgroundColor: Color(0xFFF0F5F3),
             body: Center(
@@ -290,12 +192,15 @@ class _FabricatorInspirationProductDetailsPageState
             ? data.sy(170).clamp(150.0, 190.0)
             : 0.0;
         final gapBetweenContainers = data.sy(24);
-        final responsiveNavSpacer =
-            _isReadMoreExpanded ? data.sy(8) : data.height * 0.2;
+        final responsiveNavSpacer = _isReadMoreExpanded
+            ? data.sy(8)
+            : data.height * 0.2;
         final stackedBottomInset = bottomNavHeight + data.sy(8);
         final heroHeightForLayout = _heroCarouselLogicalHeight(data);
         final viewportBottomFence =
-            stackedBottomInset + stickyActionFloaterReserve + gapBetweenContainers;
+            stackedBottomInset +
+            stickyActionFloaterReserve +
+            gapBetweenContainers;
         final chromeAboveDesc = _chromeAboveDescription(
           data,
           showTagsBeforeDescription: _visibleDisplayTags.isNotEmpty,
@@ -409,7 +314,9 @@ class _FabricatorInspirationProductDetailsPageState
               onTap: _openFullScreenGallery,
               child: PageView.builder(
                 controller: _imagePageController,
-                itemCount: _galleryImages.isNotEmpty ? _galleryImages.length : 1,
+                itemCount: _galleryImages.isNotEmpty
+                    ? _galleryImages.length
+                    : 1,
                 onPageChanged: (index) {
                   setState(() {
                     _activeImageIndex = index;
@@ -425,7 +332,8 @@ class _FabricatorInspirationProductDetailsPageState
                     return const ColoredBox(color: Color(0xFFE5E7EB));
                   }
                   final memPx =
-                      (carouselLogicalH * MediaQuery.devicePixelRatioOf(context))
+                      (carouselLogicalH *
+                              MediaQuery.devicePixelRatioOf(context))
                           .round();
                   return _FabricatorSummaryImageTile(
                     uri: _galleryImages[index],
@@ -488,9 +396,7 @@ class _FabricatorInspirationProductDetailsPageState
                     Navigator.of(context).pop();
                     return;
                   }
-                  context.goNamed(
-                    AppRouter.fabricatorInspirationGallery,
-                  );
+                  context.goNamed(AppRouter.fabricatorInspirationGallery);
                 },
                 borderRadius: BorderRadius.circular(data.sr(10)),
                 child: Container(
@@ -543,10 +449,7 @@ class _FabricatorInspirationProductDetailsPageState
     required bool showTagsBeforeDescription,
   }) {
     double chrome = data.sy(20);
-    chrome += math.max(
-      data.sp(20).clamp(16.0, 20.0) * 1.42,
-      data.sr(24),
-    );
+    chrome += math.max(data.sp(20).clamp(16.0, 20.0) * 1.42, data.sr(24));
     if (showTagsBeforeDescription) {
       chrome += data.sy(8 + 26 + 6);
     }
@@ -559,6 +462,7 @@ class _FabricatorInspirationProductDetailsPageState
     ResponsivePageData data, {
     required double expandedDescriptionViewportHeight,
   }) {
+    final detailsState = context.watch<InspirationProductDetailsCubit>().state;
     return Container(
       width: double.infinity,
       margin: EdgeInsets.only(top: data.sy(16)),
@@ -589,19 +493,14 @@ class _FabricatorInspirationProductDetailsPageState
                 ),
               ),
               InkWell(
-                onTap: () {
-                  setState(() {
-                    DesignWishlist.instance.toggle(
-                      designId: w.designId,
-                      title: w.title,
-                    );
-                  });
-                },
+                onTap: () => context
+                    .read<InspirationProductDetailsCubit>()
+                    .toggleWishlist(),
                 child: Icon(
-                  DesignWishlist.instance.isSaved(w.designId)
+                  detailsState.wishlist.isSaved(w.designId)
                       ? Icons.favorite
                       : Icons.favorite_border_rounded,
-                  color: DesignWishlist.instance.isSaved(w.designId)
+                  color: detailsState.wishlist.isSaved(w.designId)
                       ? const Color(0xFFE74C5B)
                       : const Color(0xFFD7D7D7),
                   size: data.sr(24),
@@ -614,8 +513,9 @@ class _FabricatorInspirationProductDetailsPageState
             Wrap(
               spacing: data.sx(8),
               runSpacing: data.sy(6),
-              children:
-                  _visibleDisplayTags.map((tag) => _TagChip(label: tag)).toList(),
+              children: _visibleDisplayTags
+                  .map((tag) => _TagChip(label: tag))
+                  .toList(),
             ),
           ],
           SizedBox(height: data.sy(12)),
@@ -756,8 +656,9 @@ class _FabricatorInspirationProductDetailsPageState
                         'title': w.title,
                         'previewImageAsset':
                             w.previewImageUrl ?? w.previewImageAsset,
-                        'flowKind':
-                            w.isMainGateFlow ? 'mainGate' : 'safetyGrills',
+                        'flowKind': w.isMainGateFlow
+                            ? 'mainGate'
+                            : 'safetyGrills',
                         'flowLabel': w.flowLabel,
                       },
                     );
@@ -812,7 +713,8 @@ class _FabricatorInspirationProductDetailsPageState
             child: Material(
               color: Colors.transparent,
               child: InkWell(
-                onTap: () => context.pushNamed(AppRouter.fabricatorWindowEstimate),
+                onTap: () =>
+                    context.pushNamed(AppRouter.fabricatorWindowEstimate),
                 borderRadius: BorderRadius.circular(data.sr(12)),
                 child: Container(
                   height: data.sy(46).clamp(42.0, 46.0),
@@ -1130,10 +1032,7 @@ class _FabricatorFullScreenImageGalleryState
                 children: [
                   IconButton(
                     onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(
-                      Icons.close_rounded,
-                      color: Colors.white,
-                    ),
+                    icon: const Icon(Icons.close_rounded, color: Colors.white),
                   ),
                   Expanded(
                     child: Text(
@@ -1187,18 +1086,15 @@ class _FabricatorFullScreenImageGalleryState
 }
 
 Widget _fullScreenImageLoadingPlaceholder() => const ColoredBox(
-      color: Colors.black,
-      child: Center(
-        child: SizedBox(
-          width: 34,
-          height: 34,
-          child: CircularProgressIndicator(
-            strokeWidth: 2.6,
-            color: Colors.white,
-          ),
-        ),
-      ),
-    );
+  color: Colors.black,
+  child: Center(
+    child: SizedBox(
+      width: 34,
+      height: 34,
+      child: CircularProgressIndicator(strokeWidth: 2.6, color: Colors.white),
+    ),
+  ),
+);
 
 class _FullScreenZoomImageSlide extends StatefulWidget {
   const _FullScreenZoomImageSlide({
@@ -1327,7 +1223,3 @@ class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
     );
   }
 }
-
-
-
-

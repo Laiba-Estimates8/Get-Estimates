@@ -1,0 +1,182 @@
+import 'package:app/core/errors/failures.dart';
+import 'package:app/core/result/result.dart';
+import 'package:app/features/auth/application/models/auth_navigation_result.dart';
+import 'package:app/features/auth/application/models/phone_verification_flow_result.dart';
+import 'package:app/features/auth/application/usecases/resend_phone_otp_usecase.dart';
+import 'package:app/features/auth/application/usecases/restore_pending_phone_auth_usecase.dart';
+import 'package:app/features/auth/application/usecases/start_phone_verification_usecase.dart';
+import 'package:app/features/auth/application/usecases/submit_otp_verification_usecase.dart';
+import 'package:app/features/auth/application/usecases/submit_sign_in_usecase.dart';
+import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
+import 'package:app/features/auth/domain/entities/fabricator_verification_submission.dart';
+import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/domain/usecases/submit_fabricator_verification_usecase.dart';
+import 'package:app/features/auth/presentation/cubit/auth_sign_in_cubit.dart';
+import 'package:app/features/auth/presentation/cubit/fabricator_verification_cubit.dart';
+import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart';
+import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mocktail/mocktail.dart';
+
+class _MockSubmitSignInUseCase extends Mock implements SubmitSignInUseCase {}
+
+class _MockLoadAuthSignUpDraftUseCase extends Mock
+    implements LoadAuthSignUpDraftUseCase {}
+
+class _MockStartPhoneVerificationUseCase extends Mock
+    implements StartPhoneVerificationUseCase {}
+
+class _MockRestorePendingPhoneAuthUseCase extends Mock
+    implements RestorePendingPhoneAuthUseCase {}
+
+class _MockSubmitOtpVerificationUseCase extends Mock
+    implements SubmitOtpVerificationUseCase {}
+
+class _MockResendPhoneOtpUseCase extends Mock
+    implements ResendPhoneOtpUseCase {}
+
+class _MockSubmitFabricatorVerificationUseCase extends Mock
+    implements SubmitFabricatorVerificationUseCase {}
+
+void main() {
+  setUpAll(() {
+    registerFallbackValue(const AuthSignUpDraft());
+    registerFallbackValue(
+      const FabricatorVerificationSubmission(
+        companyName: '',
+        companyPersonName: '',
+        ntnNumber: '',
+        fabricatedWorkCategoryCode: '',
+        contactPersonName: '',
+        contactPersonMobileNumber: '',
+        businessLocation: '',
+        licenseFilePath: '',
+        licenseFileName: '',
+      ),
+    );
+  });
+
+  group('AuthSignInCubit', () {
+    test('emits success navigation on completed sign-in', () async {
+      final useCase = _MockSubmitSignInUseCase();
+      when(
+        () => useCase(
+          tenDigitLocalPhone: any(named: 'tenDigitLocalPhone'),
+          password: any(named: 'password'),
+        ),
+      ).thenAnswer(
+        (_) async =>
+            const Success(AuthNavigationResult(routeName: '/fabricator-home')),
+      );
+
+      final cubit = AuthSignInCubit(useCase);
+      await cubit.signIn(tenDigitLocalPhone: '3001112233', password: 'secret');
+
+      expect(cubit.state.status, AuthSignInStatus.success);
+      expect(cubit.state.navigation?.routeName, '/fabricator-home');
+      await cubit.close();
+    });
+  });
+
+  group('PhoneEntryCubit', () {
+    test('loads draft name and emits OTP navigation after sendOtp', () async {
+      final loadDraft = _MockLoadAuthSignUpDraftUseCase();
+      final startPhoneVerification = _MockStartPhoneVerificationUseCase();
+      final restorePending = _MockRestorePendingPhoneAuthUseCase();
+      when(() => loadDraft()).thenReturn(
+        const AuthSignUpDraft(fullName: 'Ali Fabricator', password: 'secret'),
+      );
+      when(
+        () => startPhoneVerification(
+          phoneNumber: any(named: 'phoneNumber'),
+          flow: any(named: 'flow'),
+          draft: any(named: 'draft'),
+        ),
+      ).thenAnswer(
+        (_) async => const Success(
+          PhoneVerificationFlowResult(
+            message: 'Continue with the OTP we sent to your phone.',
+            navigation: AuthNavigationResult(
+              routeName: '/login-signup-5-otp-verification',
+            ),
+          ),
+        ),
+      );
+
+      final cubit = PhoneEntryCubit(
+        loadDraft,
+        startPhoneVerification,
+        restorePending,
+      );
+      cubit.initialize(flowKind: 'phone-signup');
+      await cubit.sendOtp(phoneNumber: '+923001112233');
+
+      expect(cubit.state.fullName, 'Ali Fabricator');
+      expect(cubit.state.status, PhoneEntryStatus.codeSent);
+      expect(
+        cubit.state.navigation?.routeName,
+        '/login-signup-5-otp-verification',
+      );
+      await cubit.close();
+    });
+  });
+
+  group('OtpVerificationCubit', () {
+    test('emits failure message when OTP submission fails', () async {
+      final loadDraft = _MockLoadAuthSignUpDraftUseCase();
+      final submitOtp = _MockSubmitOtpVerificationUseCase();
+      final resendOtp = _MockResendPhoneOtpUseCase();
+      when(() => loadDraft()).thenReturn(const AuthSignUpDraft(password: 'pw'));
+      when(
+        () => submitOtp(
+          verificationId: any(named: 'verificationId'),
+          smsCode: any(named: 'smsCode'),
+          phoneNumber: any(named: 'phoneNumber'),
+          draft: any(named: 'draft'),
+          fullNameOverride: any(named: 'fullNameOverride'),
+        ),
+      ).thenAnswer(
+        (_) async => const ResultFailure<AuthNavigationResult>(
+          AuthFailure('Incorrect OTP.'),
+        ),
+      );
+
+      final cubit = OtpVerificationCubit(loadDraft, submitOtp, resendOtp);
+      await cubit.verifyOtp(
+        verificationId: 'verification-id',
+        smsCode: '123456',
+        phoneNumber: '+923001112233',
+        fullNameOverride: '',
+      );
+
+      expect(cubit.state.status, OtpVerificationStatus.failure);
+      expect(cubit.state.errorMessage, 'Incorrect OTP.');
+      await cubit.close();
+    });
+  });
+
+  group('FabricatorVerificationCubit', () {
+    test('emits success after verification submission completes', () async {
+      final submitVerification = _MockSubmitFabricatorVerificationUseCase();
+      when(() => submitVerification(any())).thenAnswer((_) async {});
+
+      final cubit = FabricatorVerificationCubit(submitVerification);
+      await cubit.submit(
+        const FabricatorVerificationSubmission(
+          companyName: 'Ali Metals',
+          companyPersonName: 'Ali',
+          ntnNumber: '12345',
+          fabricatedWorkCategoryCode: 'FWC-1',
+          contactPersonName: 'Ali',
+          contactPersonMobileNumber: '+923001112233',
+          businessLocation: 'Lahore',
+          licenseFilePath: 'license.png',
+          licenseFileName: 'license.png',
+        ),
+      );
+
+      expect(cubit.state.status, FabricatorVerificationStatus.success);
+      await cubit.close();
+    });
+  });
+}

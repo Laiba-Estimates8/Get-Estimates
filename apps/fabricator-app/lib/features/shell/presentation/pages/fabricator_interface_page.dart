@@ -3,24 +3,26 @@ import 'dart:async';
 import 'dart:math';
 import 'dart:ui' as ui;
 
+import 'package:app/core/di/injector.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
 import 'package:app/core/fabricator/fabricator_bid_projects_repository.dart';
 import 'package:app/core/fabricator/fabricator_project_feed.dart';
-import 'package:app/core/fabricator/inspiration_gallery_active_query.dart';
-import 'package:app/core/fabricator/inspiration_repository.dart';
-import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/estimates/shared/domain/entities/saved_project.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/saved_projects_cubit.dart';
+import 'package:app/features/inspiration_gallery/application/usecases/load_inspiration_preview_slides_usecase.dart';
+import 'package:app/features/notifications/presentation/cubit/notifications_cubit.dart';
+import 'package:app/features/shell/presentation/cubit/fabricator_shell_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_my_project_card.dart';
 import 'package:app/shared/widgets/firestore_image.dart';
 import 'package:app/shared/widgets/app_coming_soon_sheet.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
 class FabricatorInterfacePage extends StatelessWidget {
@@ -31,40 +33,54 @@ class FabricatorInterfacePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ResponsivePage(
-      designWidth: _designWidth,
-      designHeight: _designHeight,
-      backgroundColor: AppColors.pageBackgroundAlt(context),
-      statusBarForegroundColor: Colors.white,
-      builder: (context, data) {
-        final isTablet = data.width >= 700;
-        final contentHorizontalPadding = isTablet
-            ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
-            : data.sx(32).clamp(20.0, 32.0).toDouble();
-        final expandedHeight = data.sy(286).clamp(252.0, 298.0);
-        final collapsedHeight = data.sy(148).clamp(128.0, 168.0);
+    return MultiBlocProvider(
+      providers: [
+        BlocProvider(create: (_) => getIt<FabricatorShellCubit>()..start()),
+        BlocProvider(create: (_) => getIt<NotificationsCubit>()..start()),
+      ],
+      child: ResponsivePage(
+        designWidth: _designWidth,
+        designHeight: _designHeight,
+        backgroundColor: AppColors.pageBackgroundAlt(context),
+        statusBarForegroundColor: Colors.white,
+        builder: (context, data) {
+          final shellState = context.select(
+            (FabricatorShellCubit cubit) => cubit.state,
+          );
+          final notificationsState = context.select(
+            (NotificationsCubit cubit) => cubit.state,
+          );
+          final isTablet = data.width >= 700;
+          final contentHorizontalPadding = isTablet
+              ? (data.width * 0.06).clamp(24.0, 64.0).toDouble()
+              : data.sx(32).clamp(20.0, 32.0).toDouble();
+          final expandedHeight = data.sy(286).clamp(252.0, 298.0);
+          final collapsedHeight = data.sy(148).clamp(128.0, 168.0);
 
-        return Stack(
-          children: [
-            _FabricatorDashboardScroll(
-              data: data,
-              isTablet: isTablet,
-              contentHorizontalPadding: contentHorizontalPadding,
-              expandedHeight: expandedHeight,
-              collapsedHeight: collapsedHeight,
-            ),
-            Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              child: FabricatorBottomNav(
+          return Stack(
+            children: [
+              _FabricatorDashboardScroll(
                 data: data,
-                activeTab: FabricatorNavTab.home,
+                isTablet: isTablet,
+                contentHorizontalPadding: contentHorizontalPadding,
+                expandedHeight: expandedHeight,
+                collapsedHeight: collapsedHeight,
+                profileDisplayName: shellState.snapshot.displayName,
+                hasUnreadNotifications: notificationsState.snapshot.hasUnread,
               ),
-            ),
-          ],
-        );
-      },
+              Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                child: FabricatorBottomNav(
+                  data: data,
+                  activeTab: FabricatorNavTab.home,
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
@@ -107,6 +123,8 @@ class _FabricatorDashboardScroll extends StatefulWidget {
     required this.contentHorizontalPadding,
     required this.expandedHeight,
     required this.collapsedHeight,
+    required this.profileDisplayName,
+    required this.hasUnreadNotifications,
   });
 
   final ResponsivePageData data;
@@ -114,6 +132,8 @@ class _FabricatorDashboardScroll extends StatefulWidget {
   final double contentHorizontalPadding;
   final double expandedHeight;
   final double collapsedHeight;
+  final String profileDisplayName;
+  final bool hasUnreadNotifications;
 
   @override
   State<_FabricatorDashboardScroll> createState() =>
@@ -122,13 +142,6 @@ class _FabricatorDashboardScroll extends StatefulWidget {
 
 class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
     with SingleTickerProviderStateMixin {
-  StreamSubscription<User?>? _authSub;
-  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _userProfileSub;
-  StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _notifSub;
-  String? _uid;
-  String? _userDocDisplayName;
-  bool _notifHasUnread = false;
-
   bool _heavyBodyMounted = false;
   Animation<double>? _entryRouteAnimation;
   AnimationStatusListener? _entryRouteStatusListener;
@@ -155,7 +168,6 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
       parent: _heavyFadeController,
       curve: Curves.easeOut,
     );
-    _authSub = FirebaseAuth.instance.authStateChanges().listen(_onAuthChanged);
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _mountHeavyBodyAfterEntryTransition(),
     );
@@ -212,67 +224,6 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
     anim.addStatusListener(_entryRouteStatusListener!);
   }
 
-  void _onAuthChanged(User? user) {
-    final nextUid = user?.uid;
-    if (nextUid == _uid) return;
-
-    _userProfileSub?.cancel();
-    _userProfileSub = null;
-    _notifSub?.cancel();
-    _notifSub = null;
-
-    setState(() {
-      _uid = nextUid;
-      _userDocDisplayName = user?.displayName?.trim();
-      _notifHasUnread = false;
-    });
-
-    if (nextUid == null) return;
-
-    _userProfileSub = FirebaseFirestore.instance
-        .collection('users')
-        .doc(nextUid)
-        .snapshots()
-        .listen(
-          (snap) {
-            if (!mounted) return;
-            final userData = snap.data();
-            final rawName =
-                (userData?['fullName'] ??
-                        userData?['name'] ??
-                        userData?['firstName'] ??
-                        FirebaseAuth.instance.currentUser?.displayName)
-                    ?.toString();
-            setState(() {
-              _userDocDisplayName =
-                  (rawName != null && rawName.trim().isNotEmpty)
-                  ? rawName.trim()
-                  : 'User';
-            });
-          },
-          onError: (Object e) {
-            debugPrint('Fabricator home profile listen error: $e');
-          },
-        );
-
-    _notifSub = FirebaseFirestore.instance
-        .collection('notifications')
-        .where('targetUserId', isEqualTo: nextUid)
-        .where('isRead', isEqualTo: false)
-        .limit(1)
-        .snapshots()
-        .listen(
-          (snap) {
-            if (mounted) {
-              setState(() => _notifHasUnread = snap.docs.isNotEmpty);
-            }
-          },
-          onError: (Object e) {
-            debugPrint('Fabricator home notification listen error: $e');
-          },
-        );
-  }
-
   @override
   void dispose() {
     if (_entryRouteAnimation != null && _entryRouteStatusListener != null) {
@@ -283,9 +234,6 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
         _onHomeScrollActivity,
       );
     }
-    _authSub?.cancel();
-    _userProfileSub?.cancel();
-    _notifSub?.cancel();
     _mainScrollController.removeListener(_tryAttachScrollBusyListener);
     _mainScrollController.dispose();
     _homeListIsScrolling.dispose();
@@ -318,11 +266,8 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
             minHeight: widget.collapsedHeight,
             radius: trayBottomRadius,
             data: data,
-            profileDisplayName:
-                (_userDocDisplayName == null || _userDocDisplayName!.isEmpty)
-                ? 'User'
-                : _userDocDisplayName!,
-            hasUnreadNotifications: _notifHasUnread,
+            profileDisplayName: widget.profileDisplayName,
+            hasUnreadNotifications: widget.hasUnreadNotifications,
           ),
         ),
         SliverToBoxAdapter(
@@ -358,7 +303,9 @@ class _FabricatorDashboardScrollState extends State<_FabricatorDashboardScroll>
                           height: quickTabsPlaceholderHeight,
                           child: _FabricatorQuickActions(
                             data: data,
-                            onBidsTap: () => context.pushNamed(AppRouter.fabricatorProjectBids),
+                            onBidsTap: () => context.pushNamed(
+                              AppRouter.fabricatorProjectBids,
+                            ),
                             onLetsCalculateTap: () => showComingSoonSheet(
                               context,
                               message:
@@ -1363,11 +1310,11 @@ class _ActiveProjectsSection extends StatelessWidget {
       builder: (context, fsSnap) {
         final firestoreBids =
             fsSnap.data ?? const <FabricatorProjectCardData>[];
-        return ValueListenableBuilder<List<SavedProjectEntry>>(
-          valueListenable: SavedProjectsStore.instance.projectsListenable,
-          builder: (context, savedProjects, _) {
+        return BlocBuilder<SavedProjectsCubit, SavedProjectsCubitState>(
+          bloc: getIt<SavedProjectsCubit>(),
+          builder: (context, savedState) {
             final mergedProjects = buildFabricatorProjectFeed(
-              savedProjects,
+              List<SavedProject>.from(savedState.projects),
               const <FabricatorProjectCardData>[],
               firestoreBids,
             );
@@ -1542,72 +1489,13 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
 
   Future<void> _loadRandomGallerySlides() async {
     try {
-      final sources = await fetchActiveInspirationSources();
-      final docs = [...sources.galleryDocs, ...sources.productDocs];
-      final urls = docs
-          .map((doc) => doc.data())
-          .where((data) {
-            final targetApps = data['targetApps'];
-            if (targetApps is! List) return true;
-            final normalized = targetApps
-                .map((entry) => entry.toString().trim().toLowerCase())
-                .where((entry) => entry.isNotEmpty)
-                .toSet();
-            return normalized.isEmpty ||
-                normalized.contains('fabricator') ||
-                normalized.contains('homeowner');
-          })
-          .where((data) {
-            final category = (data['category'] ?? '').toString().trim();
-            final categoryId = (data['categoryId'] ?? '').toString().trim();
-            final subCategory = (data['subCategory'] ?? '').toString().trim();
-            final subCategoryId = (data['subCategoryId'] ?? '')
-                .toString()
-                .trim();
-            final rawTags = data['tags'];
-            final singleTag = (data['tag'] ?? '').toString().trim();
-            final allTags = <String>[
-              if (rawTags is List)
-                ...rawTags
-                    .map((entry) => entry.toString().trim())
-                    .where((entry) => entry.isNotEmpty),
-              if (singleTag.isNotEmpty) singleTag,
-              if (category.isNotEmpty) category,
-              if (subCategory.isNotEmpty) subCategory,
-            ];
-            return !inspirationRowIsArchitectureCategory(
-              category: category,
-              categoryId: categoryId,
-              subCategory: subCategory,
-              subCategoryId: subCategoryId,
-              allTags: allTags,
-            );
-          })
-          .map((data) {
-            final galleryUris = collectFirestoreImageUris(data);
-            final hero = InspirationRepository.heroAndFallbackForGalleryTile(
-              data,
-              galleryUris,
-            );
-            final originalUri = galleryUris
-                .map((uri) => uri.trim())
-                .firstWhere(
-                  (uri) =>
-                      uri.isNotEmpty && !isFirestoreResizedThumbnailUri(uri),
-                  orElse: () => '',
-                );
-            if (originalUri.isNotEmpty) {
-              return originalUri;
-            }
-            final fullSizeUri = hero.fallbackUri.trim();
-            if (fullSizeUri.isNotEmpty) {
-              return fullSizeUri;
-            }
-            return hero.displayUri.trim();
-          })
-          .where((url) => url.isNotEmpty)
-          .toSet()
-          .toList();
+      final result = await getIt<LoadInspirationPreviewSlidesUseCase>().call(
+        limit: 24,
+      );
+      final urls = result.when(
+        success: (items) => items.toList(growable: false),
+        failure: (_) => const <String>[],
+      );
 
       if (!mounted) return;
       if (urls.isEmpty) {
@@ -1758,7 +1646,8 @@ class _InspirationGalleryCardState extends State<_InspirationGalleryCard>
           ),
           SizedBox(height: gapBelowCarousel),
           InkWell(
-            onTap: () => context.pushNamed(AppRouter.fabricatorInspirationGallery),
+            onTap: () =>
+                context.pushNamed(AppRouter.fabricatorInspirationGallery),
             borderRadius: BorderRadius.circular(data.sr(10)),
             child: Container(
               height: buttonH,
@@ -2327,7 +2216,3 @@ void showVettingPopup(BuildContext context, ResponsivePageData data) {
     },
   ).whenComplete(allowDropdownInteraction.dispose);
 }
-
-
-
-
