@@ -49,20 +49,11 @@ class FabricatorBidFeedCubit extends Cubit<FabricatorBidFeedState> {
     _subscription = _watchOpenBidListings().listen(
       (listings) {
         emit(
-          state.copyWith(
-            loading: false,
-            listings: listings,
-            clearError: true,
-          ),
+          state.copyWith(loading: false, listings: listings, clearError: true),
         );
       },
       onError: (Object error, StackTrace stackTrace) {
-        emit(
-          state.copyWith(
-            loading: false,
-            error: '$error',
-          ),
-        );
+        emit(state.copyWith(loading: false, error: '$error'));
       },
     );
   }

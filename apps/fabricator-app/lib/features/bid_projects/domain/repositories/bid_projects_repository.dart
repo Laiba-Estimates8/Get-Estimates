@@ -16,6 +16,12 @@ abstract class FabricatorBidProjectsRepositoryContract {
 
   Stream<List<FabricatorBidThreadSummary>> watchBidThreads();
 
+  Future<FabricatorBidChatAccess> loadBidChatAccess({
+    required String bidProjectId,
+    required String vendorId,
+    required String peerTitle,
+  });
+
   Stream<List<BidChatMessage>> watchBidChatMessages({
     required String bidProjectId,
     required String vendorId,

@@ -134,6 +134,7 @@ class FabricatorMessagesPage extends StatelessWidget {
                             openFabricatorBidVendorChat(
                               context,
                               bidProjectId: thread.routeBidProjectId!,
+                              vendorId: uid,
                               peerTitle: peer,
                             );
                           },
@@ -477,6 +478,3 @@ class _MessagesThread {
     );
   }
 }
-
-
-

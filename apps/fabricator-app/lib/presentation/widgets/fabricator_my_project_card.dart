@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:app/app/router/app_router.dart';
+import 'package:app/app/router/route_payloads.dart';
 import 'package:app/core/fabricator/fabricator_project_feed.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/presentation/widgets/responsive_page.dart';
@@ -39,7 +40,9 @@ class FabricatorMyProjectCard extends StatelessWidget {
     final surface = AppColors.surfaceFor(context);
     final border = AppColors.borderFor(context);
     final primaryText = isDark ? AppColors.darkText : const Color(0xFF4A5565);
-    final secondaryText = isDark ? AppColors.darkMutedText : const Color(0xFF6A7282);
+    final secondaryText = isDark
+        ? AppColors.darkMutedText
+        : const Color(0xFF6A7282);
     final bodyText = isDark ? AppColors.darkText : const Color(0xFF364153);
     final divider = isDark ? AppColors.darkBorder : const Color(0xFFF3F4F6);
     final pad = compact ? data.sr(12) : data.sr(16);
@@ -255,11 +258,12 @@ class FabricatorMyProjectCard extends StatelessWidget {
                       onTap: () {
                         context.pushNamed(
                           AppRouter.fabricatorViewSubmittedBid,
-                          extra: {
-                            'projectId': item.designId,
-                            'customerBudget': item.customerBudgetPkr,
-                            'projectTitle': item.title,
-                          },
+                          extra: SubmitBidRoutePayload(
+                            projectId: item.designId,
+                            customerBudget: item.customerBudgetPkr,
+                            projectTitle: item.title,
+                            readOnly: true,
+                          ),
                         );
                       },
                       borderRadius: BorderRadius.circular(data.sr(8)),
@@ -405,5 +409,3 @@ class _FabricatorProjectTagChip extends StatelessWidget {
     );
   }
 }
-
-
