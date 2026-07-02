@@ -1,29 +1,47 @@
-import { POPULAR_CATEGORIES } from "../../data/furnitureDemo";
 import { useScrollRevealProgress } from "../../hooks/useScrollRevealProgress";
 
-const CATEGORY_IMAGE_MAP = {
-  "Doors & Gate": "/home-doors-gate.jpg",
-  Windows: "/home-windows.jpg",
-  "Railings & Grills": "/home-railings-grills.jpg",
-  "Wardrobe & Panels": "/home-wardrobe-panels.jpg",
-  "Space Designer": "/home-space-designer.jpg",
-  Ceilings: "/home-ceilings.jpg",
-  Architecture: "/home-architecture.jpg",
-  Furnishing: "/home-furnishing.jpg",
-  "Marble & Tiles": "/home-marble-tiles.jpg",
-};
+const POPULAR_SUB_CATEGORIES = [
+  { name: "Main Gate", categoryId: "doors_gate", subCategoryId: "main_gate", image: "/subcategories/main-gate.jpg" },
+  { name: "Room Door", categoryId: "doors_gate", subCategoryId: "room_door", image: "/subcategories/room-door.jpg" },
+  { name: "Entrance Door", categoryId: "doors_gate", subCategoryId: "entrance_door", image: "/subcategories/entrance-door.jpg" },
+  { name: "Railings", categoryId: "railings_and_grills", subCategoryId: "railings", image: "/subcategories/railings.jpg" },
+  {
+    name: "Safety Grills",
+    categoryId: "railings_and_grills",
+    subCategoryId: "safety_grills",
+    image: "/subcategories/safety-grills.jpg",
+  },
+  {
+    name: "Kitchen Wardrobes",
+    categoryId: "wardrobe_panels",
+    subCategoryId: "kitchen_wardrobes",
+    image: "/subcategories/kitchen-wardrobes.jpg",
+  },
+  {
+    name: "Clothing Wardrobes",
+    categoryId: "wardrobe_panels",
+    subCategoryId: "clothing_wardrobes",
+    image: "/subcategories/clothing-wardrobes.jpg",
+  },
+  {
+    name: "Aluminium Panels",
+    categoryId: "wardrobe_panels",
+    subCategoryId: "aluminium_panels",
+    image: "/subcategories/aluminium-panels.jpg",
+  },
+  { name: "Kitchen", categoryId: "space_designer", subCategoryId: "kitchen", image: "/subcategories/kitchen.jpg" },
+  { name: "Living Room", categoryId: "space_designer", subCategoryId: "living_room", image: "/subcategories/living-room.jpg" },
+  { name: "Bedroom", categoryId: "space_designer", subCategoryId: "bedroom", image: "/subcategories/bedroom.jpg" },
+  { name: "Bathroom", categoryId: "marble_tiles", subCategoryId: "bathroom", image: "/subcategories/bathroom.jpg" },
+];
 
-const CATEGORY_ROUTE_MAP = {
-  "Doors & Gate": "doors_gate",
-  Windows: "windows",
-  "Railings & Grills": "railings_and_grills",
-  "Wardrobe & Panels": "wardrobe_panels",
-  "Space Designer": "space_designer",
-  Ceilings: "ceilings",
-  Architecture: "architecture",
-  Furnishing: "furnishing",
-  "Marble & Tiles": "marble_tiles",
-};
+function subCategoryHref(item) {
+  const params = new URLSearchParams({
+    category: item.categoryId,
+    subcategory: item.subCategoryId,
+  });
+  return `/inspiration-gallery?${params.toString()}`;
+}
 
 /** Slide in from the left viewport edge (use vw so offset is not limited by element width). */
 export function PopularSection() {
@@ -38,9 +56,6 @@ export function PopularSection() {
     filter: `blur(${(1 - progress) * 3.5}px)`,
   };
 
-  const getCategoryHref = (name) =>
-    `/inspiration-gallery?category=${CATEGORY_ROUTE_MAP[name] ?? "doors_gate"}`;
-
   return (
     <div ref={outerRef} className="est-cats-outer">
       <section className="est-cats" id="popular" aria-labelledby="est-furn-popular-title">
@@ -49,7 +64,7 @@ export function PopularSection() {
             <div>
               <p className="est-ways__kicker">Curated collections</p>
               <h2 id="est-furn-popular-title" className="est-cats__title">
-                Popular Categories
+                Popular Sub-Categories
               </h2>
             </div>
             <a
@@ -60,30 +75,26 @@ export function PopularSection() {
             </a>
           </div>
           <div className="est-cats__grid">
-            {POPULAR_CATEGORIES.map((c) => {
-              const image = CATEGORY_IMAGE_MAP[c.name] ?? "/home-architecture.jpg";
-
-              return (
-                <a
-                  key={c.name}
-                  href={getCategoryHref(c.name)}
-                  className="est-cat"
-                >
-                  <div className="est-cat__media" aria-hidden="true">
-                    <div className="est-cat__photo-shell">
-                      <img
-                        className="est-cat__photo"
-                        src={image}
-                        alt=""
-                        loading="lazy"
-                        draggable="false"
-                      />
-                    </div>
+            {POPULAR_SUB_CATEGORIES.map((item) => (
+              <a
+                key={item.subCategoryId}
+                href={subCategoryHref(item)}
+                className="est-cat"
+              >
+                <div className="est-cat__media" aria-hidden="true">
+                  <div className="est-cat__photo-shell">
+                    <img
+                      className="est-cat__photo"
+                      src={item.image}
+                      alt=""
+                      loading="lazy"
+                      draggable="false"
+                    />
                   </div>
-                  <span className="est-cat__name">{c.name}</span>
-                </a>
-              );
-            })}
+                </div>
+                <span className="est-cat__name">{item.name}</span>
+              </a>
+            ))}
           </div>
         </div>
       </section>

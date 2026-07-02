@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Disallow: /qr-portal
 
 Sitemap: https://get-estimates-website.web.app/sitemap.xml

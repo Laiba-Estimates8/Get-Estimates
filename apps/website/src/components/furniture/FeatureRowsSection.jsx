@@ -4,53 +4,65 @@ const FEATURE_ROWS = [
   {
     id: "browse",
     flip: false,
-    tag: "Smart shopping",
-    title: "Browse by room, style, or budget",
-    body: "Filter through curated collections using room size, material, and visual style so the shortlist already feels aligned with your home.",
-    link: "Start browsing",
+    tag: "Inspiration discovery",
+    title: "Browse real room ideas by space and finish",
+    body: "Explore living rooms, bedrooms, kitchens, wardrobes, doors, railings, marble, and ceiling ideas with filters that move you from inspiration to a focused shortlist.",
+    link: "Open inspiration gallery",
+    href: "/inspiration-gallery",
     image: "browse",
+    imageSrc: "/subcategories/living-room.jpg",
+    imageAlt: "Warm living room inspiration with modern furniture and natural light",
     chips: [
-      { pos: "tl", icon: "📐", label: "Room match", value: "12 × 15 ft living room" },
-      { pos: "br", icon: "✨", label: "Best fit", value: "Modern warm minimal" },
+      { pos: "tl", icon: "/", label: "Filter", value: "Room, style, budget" },
+      { pos: "br", icon: "+", label: "Collections", value: "Live gallery ideas" },
     ],
   },
   {
     id: "estimate",
     flip: true,
-    tag: "Instant pricing",
-    title: "Get accurate estimates before you buy",
-    body: "See item totals, delivery, installation, and setup in one place, then share the estimate with family or contractors in a single click.",
-    link: "Calculate estimate",
+    tag: "Estimate planning",
+    title: "Compare project costs before you commit",
+    body: "Shortlist the look you want, then request clearer material, delivery, installation, and setup guidance before making a purchase decision.",
+    link: "View kitchen estimates",
+    href: "/inspiration-gallery?category=space_designer&subcategory=kitchen",
     image: "estimate",
+    imageSrc: "/subcategories/kitchen.jpg",
+    imageAlt: "Modern kitchen design inspiration for estimating cabinetry and finishes",
     chips: [
-      { pos: "tl", icon: "📊", label: "Total cost", value: "$2,340 all-inclusive" },
-      { pos: "br", icon: "👥", label: "Shared with", value: "3 collaborators" },
+      { pos: "tl", icon: "$", label: "Plan", value: "Materials + install" },
+      { pos: "br", icon: "OK", label: "Before buying", value: "Compare options" },
     ],
   },
   {
     id: "design",
     flip: false,
-    tag: "Expert consultation",
-    title: "Work with professional designers",
-    body: "Book a free video call with our interior team for layout advice, styling suggestions, and practical guidance that turns options into a real plan.",
-    link: "Schedule consultation",
+    tag: "Design support",
+    title: "Turn bedroom inspiration into a styled plan",
+    body: "Use bedroom, wardrobe, lighting, and panel references to describe the finish you want, then share a clearer brief with our support team.",
+    link: "Explore bedroom design",
+    href: "/inspiration-gallery?category=space_designer&subcategory=bedroom",
     image: "design",
+    imageSrc: "/subcategories/bedroom.jpg",
+    imageAlt: "Calm bedroom design inspiration with wardrobes and warm wall finishes",
     chips: [
-      { pos: "tl", icon: "📅", label: "Next available", value: "Today, 2:00 PM" },
-      { pos: "br", icon: "⭐", label: "Designer rating", value: "4.9 / 5 stars" },
+      { pos: "tl", icon: "*", label: "Style brief", value: "Bedroom + wardrobe" },
+      { pos: "br", icon: "->", label: "Support", value: "Share clearer ideas" },
     ],
   },
   {
     id: "delivery",
     flip: true,
-    tag: "White-glove service",
-    title: "Delivered, assembled, and placed perfectly",
-    body: "Our crew handles placement, assembly, and cleanup so your space arrives finished, not half done with cardboard still on the floor.",
-    link: "Book delivery",
+    tag: "Installed finish",
+    title: "Plan doors, gates, and fixtures with install in mind",
+    body: "Review entry, gate, railing, and room-door references so your estimate conversation includes size, placement, finish, and installation needs.",
+    link: "Browse main gate ideas",
+    href: "/inspiration-gallery?category=doors_gate&subcategory=main_gate",
     image: "delivery",
+    imageSrc: "/subcategories/main-gate.jpg",
+    imageAlt: "Modern main gate and entrance inspiration for installation planning",
     chips: [
-      { pos: "tl", icon: "📦", label: "Delivery window", value: "Tomorrow, 9-12 AM" },
-      { pos: "br", icon: "🔧", label: "Assembly", value: "Included in service" },
+      { pos: "tl", icon: "[]", label: "Fit", value: "Entry + gate sizing" },
+      { pos: "br", icon: "#", label: "Install", value: "Finish-aware planning" },
     ],
   },
 ];
@@ -97,17 +109,23 @@ export function FeatureRowsSection() {
                 {feature.title}
               </h3>
               <p className="est-feat__body">{feature.body}</p>
-              <a href="#popular" className="est-feat__link">
-                {feature.link} <span aria-hidden="true">→</span>
+              <a href={feature.href} className="est-feat__link">
+                {feature.link} <span aria-hidden="true">-&gt;</span>
               </a>
             </div>
 
             <div
               className={`est-feat__visual est-feat__visual--${feature.image}`}
-              aria-hidden="true"
               style={{ transitionDelay: `${index * 120 + 100}ms` }}
             >
-              <div className="est-feat__media" />
+              <img
+                className="est-feat__image"
+                src={feature.imageSrc}
+                alt={feature.imageAlt}
+                loading="lazy"
+                draggable="false"
+              />
+              <div className="est-feat__media" aria-hidden="true" />
               {feature.chips.map((chip) => (
                 <div
                   key={`${feature.id}-${chip.pos}`}

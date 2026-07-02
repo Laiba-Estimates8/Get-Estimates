@@ -1,6 +1,11 @@
 import { useEffect, useState } from "react";
 import { FOOTER } from "../../data/furnitureDemo";
-import { getBlogStructuredData, getBreadcrumbStructuredData, setSeo } from "../../lib/seo";
+import {
+  getBlogStructuredData,
+  getBreadcrumbStructuredData,
+  getWebPageStructuredData,
+  setSeo,
+} from "../../lib/seo";
 import { EstimatesNav } from "../estimates/EstimatesNav";
 
 const FEATURED_STORY = {
@@ -108,6 +113,8 @@ const STORIES = [
   },
 ];
 
+const EDITORIAL_TOPICS = ["Living rooms", "Bedrooms", "Lighting", "Storage", "Outdoor", "Entryways"];
+
 export function BlogPage() {
   const [searchQuery, setSearchQuery] = useState("");
   const [activeStory, setActiveStory] = useState(null);
@@ -122,11 +129,27 @@ export function BlogPage() {
       path: "/blog",
       image: "/home-furnishing.jpg",
       type: "blog",
+      keywords: [
+        "interior design blog",
+        "furniture styling tips",
+        "home inspiration",
+        "living room ideas",
+        "bedroom design",
+        "home office design",
+      ],
       structuredData: [
         getBreadcrumbStructuredData([
           { name: "Home", path: "/" },
           { name: "Blog", path: "/blog" },
         ]),
+        getWebPageStructuredData({
+          title: "Interior Design Blog | Furniture Styling Tips | Get Estimates",
+          description:
+            "Read practical furniture styling tips, room design ideas, lighting rules, storage advice, and home inspiration from Get Estimates.",
+          path: "/blog",
+          image: "/home-furnishing.jpg",
+          type: "Blog",
+        }),
         getBlogStructuredData({ posts: [FEATURED_STORY, ...STORIES] }),
       ],
     });
@@ -208,8 +231,8 @@ export function BlogPage() {
         <section className="blog-page__subheader" aria-label="Blog search">
           <div className="blog-page__subheader-inner">
             <div className="blog-page__subheader-copy">
-              <p className="blog-page__subheader-kicker">Quick search</p>
-              <p className="blog-page__subheader-text">Find blog text and cost estimation ideas faster.</p>
+              <p className="blog-page__subheader-kicker">Get Estimates Journal</p>
+              <p className="blog-page__subheader-text">Luxury room ideas, styling decisions, and estimate-ready home planning notes.</p>
             </div>
             <label className="blog-page__searchbar" aria-label="Search blog stories">
               <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -241,6 +264,11 @@ export function BlogPage() {
                 <a href="#contact" className="blog-page__cta blog-page__cta--ghost">
                   Contact sales
                 </a>
+              </div>
+              <div className="blog-page__topic-strip" aria-label="Featured blog topics">
+                {EDITORIAL_TOPICS.map((topic) => (
+                  <span key={topic}>{topic}</span>
+                ))}
               </div>
             </div>
             <div className="blog-page__banner-card">

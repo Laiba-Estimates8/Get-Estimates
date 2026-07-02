@@ -9,7 +9,58 @@ import { TermsConditions } from "./legal/TermsConditions";
 import { QrPortalPage } from "./QrPortalPage";
 import { ChatWidget } from "./chat/ChatWidget";
 import { HOME_FAQS } from "../data/homeFaqs";
-import { getBreadcrumbStructuredData, getFaqStructuredData, setSeo } from "../lib/seo";
+import {
+  getBreadcrumbStructuredData,
+  getFaqStructuredData,
+  getWebPageStructuredData,
+  setSeo,
+} from "../lib/seo";
+
+const KNOWN_ROUTES = new Set([
+  "/",
+  "/privacy-policy",
+  "/terms-conditions",
+  "/faqs",
+  "/blog",
+  "/inspiration-gallery",
+  "/inspiration-gallery/details",
+  "/qr-portal",
+]);
+
+function NotFoundPage({ onBackHome }) {
+  useEffect(() => {
+    setSeo({
+      title: "Page Not Found | Get Estimates",
+      description: "This Get Estimates page could not be found. Return home to browse furniture, inspiration, and project estimates.",
+      path: "/404",
+      image: "/home-furnishing.jpg",
+      robots: "noindex,follow",
+      structuredData: getWebPageStructuredData({
+        title: "Page Not Found | Get Estimates",
+        description:
+          "This Get Estimates page could not be found. Return home to browse furniture, inspiration, and project estimates.",
+        path: "/404",
+        image: "/home-furnishing.jpg",
+      }),
+    });
+  }, []);
+
+  return (
+    <div className="estimates-page not-found-page">
+      <div className="not-found-page__inner">
+        <img src="/logo-dark-transparent.png?v=2" alt="Get Estimates" className="not-found-page__logo" />
+        <p className="not-found-page__kicker">404</p>
+        <h1 className="not-found-page__title">Page not found</h1>
+        <p className="not-found-page__text">
+          The page you opened is not available. You can return home and continue browsing inspiration, categories, and estimates.
+        </p>
+        <button type="button" className="not-found-page__button" onClick={onBackHome}>
+          Back to home
+        </button>
+      </div>
+    </div>
+  );
+}
 
 export function AppRouter() {
   const [currentPath, setCurrentPath] = useState(window.location.pathname);
@@ -28,27 +79,61 @@ export function AppRouter() {
       "/privacy-policy": {
         title: "Privacy Policy | Get Estimates",
         description: "Learn how Get Estimates collects, uses, protects, and manages information submitted through the website.",
-        structuredData: getBreadcrumbStructuredData([
-          { name: "Home", path: "/" },
-          { name: "Privacy Policy", path: "/privacy-policy" },
-        ]),
+        keywords: ["Get Estimates privacy policy", "website privacy", "home estimate data privacy"],
+        structuredData: [
+          getBreadcrumbStructuredData([
+            { name: "Home", path: "/" },
+            { name: "Privacy Policy", path: "/privacy-policy" },
+          ]),
+          getWebPageStructuredData({
+            title: "Privacy Policy | Get Estimates",
+            description:
+              "Learn how Get Estimates collects, uses, protects, and manages information submitted through the website.",
+            path: "/privacy-policy",
+            image: "/home-furnishing.jpg",
+          }),
+        ],
       },
       "/terms-conditions": {
         title: "Terms and Conditions | Get Estimates",
         description: "Review the terms for using Get Estimates, requesting estimates, browsing inspiration, and contacting support.",
-        structuredData: getBreadcrumbStructuredData([
-          { name: "Home", path: "/" },
-          { name: "Terms and Conditions", path: "/terms-conditions" },
-        ]),
+        keywords: ["Get Estimates terms", "home estimate website terms", "furniture estimate terms"],
+        structuredData: [
+          getBreadcrumbStructuredData([
+            { name: "Home", path: "/" },
+            { name: "Terms and Conditions", path: "/terms-conditions" },
+          ]),
+          getWebPageStructuredData({
+            title: "Terms and Conditions | Get Estimates",
+            description:
+              "Review the terms for using Get Estimates, requesting estimates, browsing inspiration, and contacting support.",
+            path: "/terms-conditions",
+            image: "/home-furnishing.jpg",
+          }),
+        ],
       },
       "/faqs": {
         title: "FAQs | Home Estimates, Delivery & Design Help | Get Estimates",
         description: "Find answers about estimates, furniture categories, live inspiration gallery, delivery, installation, and support.",
+        keywords: [
+          "Get Estimates FAQs",
+          "home estimate questions",
+          "furniture delivery help",
+          "design support FAQs",
+        ],
         structuredData: [
           getBreadcrumbStructuredData([
             { name: "Home", path: "/" },
             { name: "FAQs", path: "/faqs" },
           ]),
+          getWebPageStructuredData({
+            title: "FAQs | Home Estimates, Delivery & Design Help | Get Estimates",
+            description:
+              "Find answers about estimates, furniture categories, live inspiration gallery, delivery, installation, and support.",
+            path: "/faqs",
+            image: "/home-furnishing.jpg",
+            type: "FAQPage",
+          }),
           getFaqStructuredData(HOME_FAQS),
         ],
       },
@@ -193,7 +278,9 @@ export function AppRouter() {
       return <QrPortalPage />;
     
     default:
-      return <EstimatesLandingChrome />;
+      return KNOWN_ROUTES.has(currentPath)
+        ? <EstimatesLandingChrome />
+        : <NotFoundPage onBackHome={() => navigate('/')} />;
     }
   };
 
