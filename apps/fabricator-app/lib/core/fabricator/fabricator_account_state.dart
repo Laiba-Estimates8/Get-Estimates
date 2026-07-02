@@ -1,4 +1,4 @@
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/router/app_router.dart';
 
 const String kFabricatorRole = 'fabricator';
 
@@ -66,3 +66,4 @@ String routeForFabricatorUserState(Map<String, dynamic>? userData) {
   }
   return AppRouter.fabricatorVerification;
 }
+

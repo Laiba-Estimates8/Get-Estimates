@@ -1,5 +1,5 @@
-import 'package:app/core/utils/app_router.dart';
-import 'package:app/core/l10n/app_localizations.dart';
+import 'package:app/core/router/app_router.dart';
+import 'package:app/core/localization/app_localizations.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_edit_profile_page.dart';
 import 'package:app/features/profile/presentation/pages/fabricator_profile_page.dart';
 import 'package:flutter/material.dart';
@@ -69,3 +69,4 @@ void main() {
     expect(find.text('Save'), findsOneWidget);
   });
 }
+

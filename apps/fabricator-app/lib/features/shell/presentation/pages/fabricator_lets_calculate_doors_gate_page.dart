@@ -1,8 +1,8 @@
 import 'package:go_router/go_router.dart';
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_category_map.dart';
 import 'package:app/core/theme/app_colors.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -280,5 +280,6 @@ class _NeedEstimateItem {
   final bool useFallbackOnly;
   final bool disableSvgFallback;
 }
+
 
 

@@ -1,7 +1,7 @@
 import 'package:app/core/services/firebase_app_bootstrap.dart';
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_user_state_repository.dart';
-import 'package:app/core/services/local_storage_service.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/data/repositories/authentication_repository.dart';
 import 'package:app/features/auth/domain/entities/startup_target.dart';
 
@@ -67,3 +67,4 @@ class ResolveStartupTargetUseCase {
     return target;
   }
 }
+

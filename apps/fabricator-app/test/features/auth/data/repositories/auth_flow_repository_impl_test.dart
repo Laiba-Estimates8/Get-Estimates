@@ -1,4 +1,4 @@
-import 'package:app/core/services/local_storage_service.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/data/datasources/auth_flow_local_datasource.dart';
 import 'package:app/features/auth/data/repositories/auth_flow_repository_impl.dart';
 import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
@@ -72,3 +72,4 @@ void main() {
     expect(session.hasVerificationId, isTrue);
   });
 }
+

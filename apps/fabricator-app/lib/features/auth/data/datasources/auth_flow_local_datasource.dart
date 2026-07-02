@@ -1,4 +1,4 @@
-import 'package:app/core/services/local_storage_service.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/features/auth/data/models/auth_sign_up_draft_model.dart';
 import 'package:app/features/auth/data/models/pending_phone_verification_model.dart';
 
@@ -71,3 +71,4 @@ class AuthFlowLocalDataSource {
     return _localStorageService.setIsLoggedIn(value);
   }
 }
+

@@ -1,7 +1,7 @@
 import 'dart:async' show unawaited;
 
-import 'package:app/core/di/injection.dart';
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/di/injector.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/domain/entities/startup_target.dart';
@@ -190,3 +190,5 @@ class _SplashPageState extends State<SplashPage>
     );
   }
 }
+
+

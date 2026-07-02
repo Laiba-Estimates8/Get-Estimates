@@ -1,4 +1,4 @@
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 enum FabricatorBackTitleAlign { center, start, end }
@@ -139,3 +139,4 @@ class FabricatorBackTitleHeaderRow extends StatelessWidget {
     );
   }
 }
+

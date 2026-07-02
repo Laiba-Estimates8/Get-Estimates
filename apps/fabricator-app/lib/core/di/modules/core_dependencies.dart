@@ -1,4 +1,4 @@
-import 'package:app/core/services/local_storage_service.dart';
+import 'package:app/core/storage/local_storage_service.dart';
 import 'package:get_it/get_it.dart';
 
 void registerCoreDependencies(GetIt getIt) {
@@ -8,3 +8,4 @@ void registerCoreDependencies(GetIt getIt) {
     );
   }
 }
+

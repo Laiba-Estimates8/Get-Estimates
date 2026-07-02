@@ -4,7 +4,7 @@ import 'dart:math';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/fabricator/fabricator_bid_chat_navigation.dart';
 import 'package:app/core/fabricator/fabricator_bid_projects_repository.dart';
 import 'package:app/core/fabricator/fabricator_project_feed.dart';
@@ -15,9 +15,9 @@ import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_my_project_card.dart';
-import 'package:app/core/shared/presentation/widgets/firestore_image.dart';
-import 'package:app/core/shared/presentation/widgets/app_coming_soon_sheet.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
+import 'package:app/shared/widgets/app_coming_soon_sheet.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -2327,6 +2327,7 @@ void showVettingPopup(BuildContext context, ResponsivePageData data) {
     },
   ).whenComplete(allowDropdownInteraction.dispose);
 }
+
 
 
 

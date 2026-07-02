@@ -3,8 +3,8 @@ import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
-import 'package:app/core/shared/presentation/widgets/app_success_feedback.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/app_success_feedback.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -721,3 +721,4 @@ class _FabricatorSafetyGrillsEstimatePageState
     );
   }
 }
+

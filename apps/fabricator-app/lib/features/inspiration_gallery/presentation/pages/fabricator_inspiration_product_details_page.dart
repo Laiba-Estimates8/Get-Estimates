@@ -2,15 +2,15 @@ import 'package:go_router/go_router.dart';
 import 'dart:async' show unawaited;
 import 'dart:math' as math;
 
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/fabricator/design_wishlist.dart';
 import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/images/firestore_image_precache.dart';
 import 'package:app/core/images/firestore_preview_aspect_ratio.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
-import 'package:app/core/shared/presentation/widgets/firestore_image.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
 
 const double _kInspProductDetailsDesignW = 375.0;
@@ -1327,6 +1327,7 @@ class _FullScreenZoomImageSlideState extends State<_FullScreenZoomImageSlide> {
     );
   }
 }
+
 
 
 

@@ -1,6 +1,6 @@
 import 'package:go_router/go_router.dart';
-import 'package:app/core/utils/app_router.dart';
-import 'package:app/core/utils/route_payloads.dart';
+import 'package:app/core/router/app_router.dart';
+import 'package:app/core/router/route_payloads.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -29,3 +29,4 @@ Future<void> openFabricatorBidVendorChat(
     ),
   );
 }
+

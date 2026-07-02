@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'dart:async' show unawaited;
 
-import 'package:app/core/utils/app_router.dart';
+import 'package:app/core/router/app_router.dart';
 import 'package:app/core/fabricator/design_wishlist.dart';
 import 'package:app/core/fabricator/inspiration_gallery_active_query.dart';
 import 'package:app/core/fabricator/inspiration_repository.dart';
@@ -13,8 +13,8 @@ import 'package:app/core/navigation/route_args.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
-import 'package:app/core/shared/presentation/widgets/firestore_image.dart';
-import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
+import 'package:app/shared/widgets/firestore_image.dart';
+import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_staggered_grid_view/flutter_staggered_grid_view.dart';
@@ -1873,5 +1873,6 @@ class _GalleryItemData {
   final String productId;
   final double initialAspectRatio;
 }
+
 
 
