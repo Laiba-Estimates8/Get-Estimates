@@ -1,4 +1,4 @@
-import 'package:app/app/di/injection.dart';
+import 'package:app/core/di/injection.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/bid_projects/domain/entities/bid_project_models.dart';
 import 'package:app/features/bid_projects/presentation/cubit/fabricator_submit_bid_cubit.dart';

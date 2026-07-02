@@ -275,13 +275,16 @@ class _ConfirmPopupDialog extends StatelessWidget {
                         children: [
                           Expanded(
                             child: OutlinedButton(
-                              onPressed: () => Navigator.of(context).maybePop(false),
+                              onPressed: () =>
+                                  Navigator.of(context).maybePop(false),
                               style: OutlinedButton.styleFrom(
                                 foregroundColor: textColor,
                                 side: BorderSide(
                                   color: textColor.withValues(alpha: 0.18),
                                 ),
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),
@@ -292,13 +295,16 @@ class _ConfirmPopupDialog extends StatelessWidget {
                           const SizedBox(width: 12),
                           Expanded(
                             child: FilledButton(
-                              onPressed: () => Navigator.of(context).maybePop(true),
+                              onPressed: () =>
+                                  Navigator.of(context).maybePop(true),
                               style: FilledButton.styleFrom(
                                 backgroundColor: isDestructive
                                     ? Colors.red
                                     : AppColors.primaryGrStart,
                                 foregroundColor: Colors.white,
-                                padding: const EdgeInsets.symmetric(vertical: 12),
+                                padding: const EdgeInsets.symmetric(
+                                  vertical: 12,
+                                ),
                                 shape: RoundedRectangleBorder(
                                   borderRadius: BorderRadius.circular(12),
                                 ),

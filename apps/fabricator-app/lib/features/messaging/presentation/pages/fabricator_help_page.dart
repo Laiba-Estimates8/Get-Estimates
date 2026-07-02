@@ -1,5 +1,5 @@
 import 'package:go_router/go_router.dart';
-import 'package:app/app/router/app_router.dart';
+import 'package:app/core/utils/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';

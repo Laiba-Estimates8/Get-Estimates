@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
 import 'dart:math' as math;
 
-import 'package:app/app/router/app_router.dart';
+import 'package:app/core/utils/app_router.dart';
 import 'package:app/core/fabricator/saved_estimates_store.dart';
 import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';

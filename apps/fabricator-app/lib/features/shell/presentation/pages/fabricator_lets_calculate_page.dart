@@ -1,5 +1,5 @@
 import 'package:go_router/go_router.dart';
-import 'package:app/app/router/app_router.dart';
+import 'package:app/core/utils/app_router.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';

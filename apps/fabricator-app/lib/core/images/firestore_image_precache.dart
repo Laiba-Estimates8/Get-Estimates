@@ -3,7 +3,7 @@ import 'package:app/core/fabricator/inspiration_repository.dart';
 import 'package:app/core/images/firestore_data_uri_bytes_cache.dart';
 import 'package:app/core/images/firestore_image_uri_resolver.dart';
 import 'package:app/core/images/firestore_image_uris.dart';
-import 'package:app/app/bootstrap/firebase_app_bootstrap.dart';
+import 'package:app/core/services/firebase_app_bootstrap.dart';
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
@@ -101,8 +101,8 @@ class FirestoreImagePrecache {
 
     final decodeSide = context != null && context.mounted
         ? (logicalTileSize * MediaQuery.devicePixelRatioOf(context))
-            .round()
-            .clamp(64, 512)
+              .round()
+              .clamp(64, 512)
         : 540;
     await _warmNetworkDiskCache(
       networkUrls,
@@ -127,18 +127,21 @@ class FirestoreImagePrecache {
       if (!url.startsWith('http')) continue;
       count++;
       futures.add(
-        cache.downloadFile(url).then((_) {
-          if (context != null && context.mounted) {
-            precacheImage(
-              CachedNetworkImageProvider(
-                url,
-                maxWidth: decodeSide,
-                maxHeight: decodeSide,
-              ),
-              context,
-            ).catchError((_) {});
-          }
-        }).catchError((_) {}),
+        cache
+            .downloadFile(url)
+            .then((_) {
+              if (context != null && context.mounted) {
+                precacheImage(
+                  CachedNetworkImageProvider(
+                    url,
+                    maxWidth: decodeSide,
+                    maxHeight: decodeSide,
+                  ),
+                  context,
+                ).catchError((_) {});
+              }
+            })
+            .catchError((_) {}),
       );
     }
     if (futures.isNotEmpty) {

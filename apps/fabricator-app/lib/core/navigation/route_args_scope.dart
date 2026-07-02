@@ -10,7 +10,9 @@ class RouteArgsScope extends InheritedWidget {
   final Map<String, dynamic> arguments;
 
   static Map<String, dynamic>? maybeOf(BuildContext context) {
-    return context.dependOnInheritedWidgetOfExactType<RouteArgsScope>()?.arguments;
+    return context
+        .dependOnInheritedWidgetOfExactType<RouteArgsScope>()
+        ?.arguments;
   }
 
   @override

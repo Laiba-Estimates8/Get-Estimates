@@ -32,7 +32,9 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
       ? 'verification_pending'
       : 'verification_required';
   final desiredVerificationStatus =
-      SignUpFlow.instance.isAwaitingFabricatorApproval ? 'pending' : 'not_submitted';
+      SignUpFlow.instance.isAwaitingFabricatorApproval
+      ? 'pending'
+      : 'not_submitted';
 
   if (!existing.exists) {
     payload['createdAt'] = FieldValue.serverTimestamp();
@@ -44,10 +46,14 @@ Future<void> mergeFabricatorUserDocAfterPhoneSignIn({
     if (prevRole == null || prevRole.isEmpty) {
       payload['role'] = 'fabricator';
     }
-    final prevAccountStatus = (prev['accountStatus'] as String?)?.trim().toLowerCase();
-    final prevVerificationStatus =
-        (prev['verificationStatus'] as String?)?.trim().toLowerCase();
-    final isApproved = prevAccountStatus == 'active' ||
+    final prevAccountStatus = (prev['accountStatus'] as String?)
+        ?.trim()
+        .toLowerCase();
+    final prevVerificationStatus = (prev['verificationStatus'] as String?)
+        ?.trim()
+        .toLowerCase();
+    final isApproved =
+        prevAccountStatus == 'active' ||
         prevAccountStatus == 'approved' ||
         prevVerificationStatus == 'approved';
     if (!isApproved) {

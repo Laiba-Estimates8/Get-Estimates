@@ -121,17 +121,21 @@ Future<void> showEstimateFolderIconAnchorMenu({
                             shrinkWrap: true,
                             physics: const NeverScrollableScrollPhysics(),
                             itemCount: EstimateFolderIcons.pickerOptions.length,
-                            gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                              crossAxisCount: 2,
-                              crossAxisSpacing: data.sx(8),
-                              mainAxisSpacing: data.sy(8),
-                              childAspectRatio: 0.95,
-                            ),
+                            gridDelegate:
+                                SliverGridDelegateWithFixedCrossAxisCount(
+                                  crossAxisCount: 2,
+                                  crossAxisSpacing: data.sx(8),
+                                  mainAxisSpacing: data.sy(8),
+                                  childAspectRatio: 0.95,
+                                ),
                             itemBuilder: (context, index) {
-                              final opt = EstimateFolderIcons.pickerOptions[index];
+                              final opt =
+                                  EstimateFolderIcons.pickerOptions[index];
                               final selected = opt.id == selectedId;
                               return InkWell(
-                                borderRadius: BorderRadius.circular(data.sr(10)),
+                                borderRadius: BorderRadius.circular(
+                                  data.sr(10),
+                                ),
                                 onTap: () {
                                   onSelected(opt.id);
                                   Navigator.of(dialogContext).pop();
@@ -147,8 +151,9 @@ Future<void> showEstimateFolderIconAnchorMenu({
                                     color: selected
                                         ? const Color(0xFFE8EEEB)
                                         : const Color(0xFFF9FAFB),
-                                    borderRadius:
-                                        BorderRadius.circular(data.sr(10)),
+                                    borderRadius: BorderRadius.circular(
+                                      data.sr(10),
+                                    ),
                                     border: Border.all(
                                       color: selected
                                           ? const Color(0xFF4C8F70)
@@ -171,8 +176,9 @@ Future<void> showEstimateFolderIconAnchorMenu({
                                         overflow: TextOverflow.ellipsis,
                                         style: TextStyle(
                                           color: const Color(0xFF374151),
-                                          fontSize:
-                                              data.sp(11).clamp(10.0, 12.0),
+                                          fontSize: data
+                                              .sp(11)
+                                              .clamp(10.0, 12.0),
                                           fontWeight: FontWeight.w600,
                                         ),
                                       ),
@@ -184,8 +190,7 @@ Future<void> showEstimateFolderIconAnchorMenu({
                                         textAlign: TextAlign.center,
                                         style: TextStyle(
                                           color: const Color(0xFF6B7280),
-                                          fontSize:
-                                              data.sp(9).clamp(8.0, 10.0),
+                                          fontSize: data.sp(9).clamp(8.0, 10.0),
                                           height: 1.2,
                                         ),
                                       ),

@@ -62,7 +62,8 @@ class ResponsivePageData {
   double get homeOwnerBottomNavOuterHeight => fabricatorBottomNavOuterHeight;
 
   /// Scroll bottom padding when bottom nav is [Positioned] at `bottom: 0`.
-  double get stackedFabricatorNavContentBottomPad => fabricatorBottomNavOuterHeight;
+  double get stackedFabricatorNavContentBottomPad =>
+      fabricatorBottomNavOuterHeight;
 
   /// Backward-compatible alias used by older fabricator flow pages copied from the
   /// homeowner sizing model.
@@ -186,8 +187,7 @@ class ResponsivePage extends StatelessWidget {
         final padding = MediaQuery.paddingOf(context);
         final reportedBottom = math.max(viewPad.bottom, padding.bottom);
         final pctFallback = (height * 0.025).clamp(12.0, 40.0);
-        final bottomSafe =
-            reportedBottom > 1.0 ? reportedBottom : pctFallback;
+        final bottomSafe = reportedBottom > 1.0 ? reportedBottom : pctFallback;
 
         final data = ResponsivePageData(
           width: width,
@@ -238,18 +238,18 @@ class ResponsivePage extends StatelessWidget {
                         child: builder(context, data),
                       ),
                     ),
-                  if (shouldShowMockStatusBar)
-                    Positioned(
-                      top: 0,
-                      left: 0,
-                      right: 0,
-                      child: _GlobalStatusBar(
-                        height: (44 * scaleY).clamp(38.0, 48.0),
-                        backgroundColor:
-                            statusBarBackgroundColor ?? Colors.transparent,
-                        foregroundColor: resolvedForeground,
+                    if (shouldShowMockStatusBar)
+                      Positioned(
+                        top: 0,
+                        left: 0,
+                        right: 0,
+                        child: _GlobalStatusBar(
+                          height: (44 * scaleY).clamp(38.0, 48.0),
+                          backgroundColor:
+                              statusBarBackgroundColor ?? Colors.transparent,
+                          foregroundColor: resolvedForeground,
+                        ),
                       ),
-                    ),
                   ],
                 ),
               ),
@@ -360,10 +360,7 @@ class FabricatorStackedRouteWithBottomChrome extends StatelessWidget {
             left: 0,
             right: 0,
             bottom: 0,
-            child: Material(
-              type: MaterialType.transparency,
-              child: bottom,
-            ),
+            child: Material(type: MaterialType.transparency, child: bottom),
           ),
         ],
       ),

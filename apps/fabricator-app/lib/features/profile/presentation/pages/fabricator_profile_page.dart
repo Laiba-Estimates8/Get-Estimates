@@ -1,7 +1,7 @@
 import 'package:go_router/go_router.dart';
-import 'package:app/app/router/app_router.dart';
+import 'package:app/core/utils/app_router.dart';
 import 'package:app/core/app_footer_version_label.dart';
-import 'package:app/core/storage/local_storage_service.dart';
+import 'package:app/core/services/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
 import 'package:app/core/shared/presentation/widgets/app_message_popup.dart';

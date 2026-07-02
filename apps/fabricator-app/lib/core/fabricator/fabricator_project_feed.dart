@@ -14,6 +14,7 @@ class FabricatorProjectCardData {
     this.sizeText = '—',
     this.tags = const <String>[],
     this.postedAgoText,
+
     /// Customer budget in PKR from [bid_projects] (for **View Bid** / submit args).
     this.customerBudgetPkr = 0,
   });
