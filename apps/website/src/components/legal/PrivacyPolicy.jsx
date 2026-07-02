@@ -5,7 +5,7 @@ export function PrivacyPolicy() {
         <div className="legal-page__header">
           <h1 className="legal-page__title">Privacy Policy</h1>
           <p className="legal-page__subtitle">
-            Last updated: June 12, 2026
+            Last updated: July 2, 2026
           </p>
         </div>
 
@@ -39,6 +39,7 @@ export function PrivacyPolicy() {
               <li>Device information and operating system</li>
               <li>IP address and location data</li>
               <li>Website usage patterns and analytics</li>
+              <li>Page views and direct contact-button clicks</li>
               <li>Cookies and similar tracking technologies</li>
             </ul>
           </section>
@@ -61,6 +62,7 @@ export function PrivacyPolicy() {
             <p>We may share your information with:</p>
             <ul className="legal-list">
               <li><strong>Service Providers:</strong> Third-party companies that help us operate our business</li>
+              <li><strong>Analytics and Advertising Partners:</strong> Platforms such as Meta that help us understand website behavior and improve relevant marketing</li>
               <li><strong>Design Partners:</strong> Professional designers working on your project (with consent)</li>
               <li><strong>Delivery Partners:</strong> Companies handling furniture delivery and installation</li>
               <li><strong>Legal Requirements:</strong> When required by law or to protect our rights</li>
@@ -106,6 +108,11 @@ export function PrivacyPolicy() {
               We use cookies and similar tracking technologies to enhance your experience. 
               You can control cookie settings through your browser preferences. Some cookies 
               are essential for website functionality, while others help us improve our services.
+            </p>
+            <p>
+              We may use Meta Pixel to understand website behavior such as page views and direct contact-button clicks.
+              We do not use a Meta access token in the website frontend, and we are not using Meta Conversions API in
+              this website flow at this time.
             </p>
           </section>
 

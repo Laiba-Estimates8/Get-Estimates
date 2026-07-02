@@ -45,14 +45,32 @@ export function EstimatesHero() {
               className="est-hero__btn-icon"
               width="32"
               height="32"
-              viewBox="0 0 24 24"
+              viewBox="0 0 32 32"
               fill="none"
               aria-hidden="true"
             >
+              <circle cx="16" cy="16" r="14" fill="#1B8CFF" />
+              <circle cx="16" cy="16" r="14" fill="url(#appStoreIconGlow)" />
               <path
-                d="M15.18 12.71c.02 2.38 2.08 3.17 2.1 3.18-.02.06-.33 1.14-1.08 2.26-.65.97-1.33 1.94-2.39 1.96-1.04.02-1.38-.62-2.57-.62-1.19 0-1.57.6-2.55.64-1.02.04-1.79-1.03-2.45-2-.34-.49-1.21-1.73-1.24-3.33-.03-2.01 1.31-2.99 1.38-3.04.76-1.11 1.95-1.26 2.36-1.28 1-.1 1.95.67 2.55.67.6 0 1.72-.83 2.91-.71.5.02 1.89.2 2.79 1.52-.07.05-1.67.98-1.65 2.75ZM13.27 6.47c.54-.65.91-1.56.81-2.47-.78.03-1.72.52-2.28 1.17-.5.58-.94 1.5-.82 2.38.87.07 1.75-.44 2.29-1.08Z"
-                fill="currentColor"
+                d="M13.47 19.15h5.06M11.04 23.28l7.54-13.06M20.96 23.28 13.42 10.22"
+                stroke="#FFFFFF"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+                strokeLinejoin="round"
               />
+              <path
+                d="M15.04 8.7c.43-.73 1.49-.73 1.92 0M8.96 20.08h14.08"
+                stroke="#FFFFFF"
+                strokeWidth="1.9"
+                strokeLinecap="round"
+              />
+              <defs>
+                <linearGradient id="appStoreIconGlow" x1="7" y1="5" x2="24" y2="27" gradientUnits="userSpaceOnUse">
+                  <stop stopColor="#5BD1FF" />
+                  <stop offset="0.48" stopColor="#157DF3" stopOpacity="0.18" />
+                  <stop offset="1" stopColor="#064EB7" stopOpacity="0.72" />
+                </linearGradient>
+              </defs>
             </svg>
             <span className="est-hero__btn-copy">
               <small>Download on the</small>

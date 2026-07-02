@@ -139,7 +139,6 @@ export function InspirationGalleryPage() {
   const [draftSubCategoryId, setDraftSubCategoryId] = useState("");
   const [draftSelectedTags, setDraftSelectedTags] = useState([]);
   const filterMenuRef = useRef(null);
-
   useEffect(() => {
     window.scrollTo(0, 0);
   }, []);
@@ -378,12 +377,6 @@ export function InspirationGalleryPage() {
   const activeFilterLabel = filters.find((filter) => filter.id === activeFilter)?.label ?? "All";
   const hasAppliedFilters =
     activeFilter !== "all" || Boolean(searchQuery.trim()) || advancedFilterCount > 0;
-  const galleryStats = [
-    { label: "Designs", value: loading ? "..." : filteredItems.length.toLocaleString() },
-    { label: "Source", value: source === "firebase" ? "Live" : "Curated" },
-    { label: "Filter", value: activeFilterLabel },
-  ];
-
   const syncDraftFiltersFromApplied = () => {
     setDraftCategoryId(filterCategoryId);
     setDraftSubCategoryId(filterSubCategoryId);
@@ -449,14 +442,6 @@ export function InspirationGalleryPage() {
               <p className="inspiration-page__intro-text">
                 Browse by room type, search ideas faster, and save the designs you want to revisit.
               </p>
-              <div className="inspiration-page__hero-stats" aria-label="Gallery summary">
-                {galleryStats.map((stat) => (
-                  <div key={stat.label} className="inspiration-page__hero-stat">
-                    <strong>{stat.value}</strong>
-                    <span>{stat.label}</span>
-                  </div>
-                ))}
-              </div>
             </div>
             <a href="/" className="inspiration-page__back-home">
               Back to home

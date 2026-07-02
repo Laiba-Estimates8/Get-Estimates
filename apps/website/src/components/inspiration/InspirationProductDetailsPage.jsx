@@ -19,7 +19,6 @@ export function InspirationProductDetailsPage() {
   const [activeImageIndex, setActiveImageIndex] = useState(0);
   const [expanded, setExpanded] = useState(false);
   const [source, setSource] = useState("fallback");
-
   const url = useMemo(() => new URL(window.location.href), []);
   const itemId = url.searchParams.get("id") ?? "";
 
@@ -60,6 +59,11 @@ export function InspirationProductDetailsPage() {
     if (displayItem?.imageUrl) return [displayItem.imageUrl];
     return [];
   }, [displayItem, product]);
+  const activeImageUrl = images[activeImageIndex] ?? "";
+  const activeMarkupUrl =
+    product?.markupImageUrlsByImage?.[activeImageUrl] ??
+    displayItem?.markupImageUrlsByImage?.[activeImageUrl] ??
+    "";
   const detailTags = useMemo(
     () => [...new Set([
       displayItem?.categoryLabel,
@@ -169,13 +173,27 @@ export function InspirationProductDetailsPage() {
                     <>
                       <div className="inspiration-detail__hero-stage">
                         <img
-                          src={images[activeImageIndex]}
+                          src={activeImageUrl}
                           alt={displayItem.title}
                           className="inspiration-detail__hero-image"
                           draggable="false"
                           onContextMenu={preventMediaActions}
                           onDragStart={preventMediaActions}
                         />
+                        {activeMarkupUrl ? (
+                          <img
+                            src={activeMarkupUrl}
+                            alt=""
+                            className="inspiration-detail__hero-markup"
+                            draggable="false"
+                            onContextMenu={preventMediaActions}
+                            onDragStart={preventMediaActions}
+                            aria-hidden="true"
+                          />
+                        ) : null}
+                        <div className="inspiration-detail__hero-watermark" aria-hidden="true">
+                          <img src="/favicon-180.png" alt="" />
+                        </div>
                       </div>
 
                       {images.length > 1 ? (

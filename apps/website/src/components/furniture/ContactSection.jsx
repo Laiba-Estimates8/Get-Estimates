@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { submitContactLead } from "../../lib/leadFormsApi";
+import { trackMetaEvent } from "../../lib/metaTracking";
 
 const CONTACT_METHODS = [
   {
@@ -201,8 +202,20 @@ export function ContactSection() {
                   className="contact-method"
                   onClick={(event) => {
                     if (method.id === "chat") {
+                      trackMetaEvent("Contact", {
+                        contact_method: method.id,
+                        contact_label: method.title,
+                      });
                       event.preventDefault();
                       window.dispatchEvent(new Event("gechat:open"));
+                      return;
+                    }
+
+                    if (method.id === "phone" || method.id === "email") {
+                      trackMetaEvent("Contact", {
+                        contact_method: method.id,
+                        contact_label: method.title,
+                      });
                     }
                   }}
                 >
