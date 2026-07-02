@@ -4,6 +4,7 @@ This folder tracks day-wise changes for `apps/office_suite`.
 
 ## Latest Entries
 
+- [2026-07-02](./2026-07-02.md) - Fixed the attendance day rollover so yesterday's open shift no longer blocks today's check-in and check-out flow.
 - [2026-07-01](./2026-07-01.md) - Aligned Office Suite local Firebase files with the shared root Firestore and Storage rules plus production project metadata.
 - [2026-06-30](./2026-06-30.md) - Rewired fabricator approval and expanded shared Firestore multi-role compatibility for office staff using the production Firebase role model.
 - [2027-06-30](./2027-06-30.md) - Introduced app-specific changelog tracking and aligned future work to the shared Flutter architecture rules.
