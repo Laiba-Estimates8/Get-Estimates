@@ -1,9 +1,11 @@
 import 'package:app/core/di/injection.dart';
 import 'package:app/core/utils/app_router.dart';
-import 'package:app/core/auth/sign_up_flow.dart';
-import 'package:app/core/services/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/auth/domain/entities/auth_sign_up_draft.dart';
+import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/resolve_post_auth_route_usecase.dart';
+import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/domain/usecases/set_auth_logged_in_usecase.dart';
 import 'package:app/features/auth/domain/usecases/sign_in_with_phone_password_usecase.dart';
 import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
 import 'package:firebase_auth/firebase_auth.dart';
@@ -26,8 +28,14 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
 
   late final SignInWithPhonePasswordUseCase _signInWithPhonePassword =
       getIt<SignInWithPhonePasswordUseCase>();
+  late final LoadAuthSignUpDraftUseCase _loadDraft =
+      getIt<LoadAuthSignUpDraftUseCase>();
   late final ResolvePostAuthRouteUseCase _resolvePostAuthRoute =
       getIt<ResolvePostAuthRouteUseCase>();
+  late final SaveAuthSignUpDraftUseCase _saveDraft =
+      getIt<SaveAuthSignUpDraftUseCase>();
+  late final SetAuthLoggedInUseCase _setLoggedIn =
+      getIt<SetAuthLoggedInUseCase>();
   final TextEditingController _phoneController = TextEditingController();
   final TextEditingController _passwordController = TextEditingController();
   final _phoneFormatter = _PakistanPhoneFormatter();
@@ -61,7 +69,7 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
         tenDigitLocalPhone: localPhone,
         password: _passwordController.text.trim(),
       );
-      await LocalStorageService.instance.setIsLoggedIn(true);
+      await _setLoggedIn(true);
       if (!mounted) return;
       final route = await _resolvePostAuthRoute();
       if (!mounted) return;
@@ -283,10 +291,13 @@ class _LoginSignupPageSixSignInState extends State<LoginSignupPageSixSignIn> {
                                             PlaceholderAlignment.baseline,
                                         baseline: TextBaseline.alphabetic,
                                         child: GestureDetector(
-                                          onTap: () {
-                                            SignUpFlow.instance.setRole(
-                                              UserRole.fabricator,
+                                          onTap: () async {
+                                            await _saveDraft(
+                                              _loadDraft().copyWith(
+                                                role: AuthUserRole.fabricator,
+                                              ),
                                             );
+                                            if (!context.mounted) return;
                                             context.goNamed(
                                               AppRouter
                                                   .loginSignupThreeSignUpForm,

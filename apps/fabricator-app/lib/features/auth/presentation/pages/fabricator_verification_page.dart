@@ -1,8 +1,8 @@
 import 'package:app/core/di/injection.dart';
 import 'package:app/core/utils/app_router.dart';
-import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/features/auth/domain/entities/fabricator_verification_submission.dart';
+import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
 import 'package:app/features/auth/domain/usecases/submit_fabricator_verification_usecase.dart';
 import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -39,6 +39,8 @@ class _FabricatorVerificationPageState
   String? _selectedWorkCategory;
 
   static const int _maxLicenseBytes = 5 * 1024 * 1024;
+  late final LoadAuthSignUpDraftUseCase _loadDraft =
+      getIt<LoadAuthSignUpDraftUseCase>();
   late final SubmitFabricatorVerificationUseCase _submitFabricatorVerification =
       getIt<SubmitFabricatorVerificationUseCase>();
   final ImagePicker _imagePicker = ImagePicker();
@@ -50,7 +52,7 @@ class _FabricatorVerificationPageState
   @override
   void initState() {
     super.initState();
-    _contactMobileController.text = SignUpFlow.instance.phoneNumber ?? '';
+    _contactMobileController.text = _loadDraft().phoneNumber;
   }
 
   @override
@@ -139,16 +141,6 @@ class _FabricatorVerificationPageState
           licenseFilePath: selectedLicense.path,
           licenseFileName: selectedLicense.name,
         ),
-      );
-      SignUpFlow.instance.submitFabricatorVerification(
-        companyName: _companyNameController.text,
-        companyPersonName: _companyPersonController.text,
-        ntnNumber: _ntnController.text,
-        fabricatedWorkCategoryCode: _selectedWorkCategory!,
-        contactPersonName: _contactNameController.text,
-        contactPersonMobile: _contactMobileController.text,
-        businessLocation: _businessLocationController.text,
-        companyLicenseLabel: _companyLicenseLabel,
       );
       if (!mounted) return;
       await showDialog<void>(

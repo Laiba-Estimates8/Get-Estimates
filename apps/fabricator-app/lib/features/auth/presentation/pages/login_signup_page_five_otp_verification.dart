@@ -3,15 +3,19 @@ import 'dart:async';
 import 'package:app/core/di/injection.dart';
 import 'package:app/core/utils/app_router.dart';
 import 'package:app/core/auth/phone_auth_error_messages.dart';
-import 'package:app/core/auth/sign_up_flow.dart';
 import 'package:app/core/navigation/route_args.dart';
-import 'package:app/core/services/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
 import 'package:app/features/auth/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/domain/usecases/clear_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/complete_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/create_phone_credential_usecase.dart';
+import 'package:app/features/auth/domain/usecases/load_auth_sign_up_draft_usecase.dart';
+import 'package:app/features/auth/domain/usecases/load_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/resolve_post_auth_route_usecase.dart';
+import 'package:app/features/auth/domain/usecases/save_pending_phone_verification_usecase.dart';
+import 'package:app/features/auth/domain/usecases/set_auth_logged_in_usecase.dart';
+import 'package:app/features/auth/domain/usecases/update_pending_phone_verification_usecase.dart';
 import 'package:app/features/auth/domain/usecases/verify_phone_number_usecase.dart';
 import 'package:app/core/shared/presentation/widgets/phone_verification_status_dialog.dart';
 import 'package:app/core/shared/presentation/widgets/responsive_page.dart';
@@ -38,8 +42,21 @@ class _LoginSignupPageFiveOtpVerificationState
       getIt<CompletePhoneVerificationUseCase>();
   late final CreatePhoneCredentialUseCase _createPhoneCredential =
       getIt<CreatePhoneCredentialUseCase>();
+  late final LoadAuthSignUpDraftUseCase _loadDraft =
+      getIt<LoadAuthSignUpDraftUseCase>();
+  late final LoadPendingPhoneVerificationUseCase _loadPendingPhoneVerification =
+      getIt<LoadPendingPhoneVerificationUseCase>();
   late final ResolvePostAuthRouteUseCase _resolvePostAuthRoute =
       getIt<ResolvePostAuthRouteUseCase>();
+  late final SavePendingPhoneVerificationUseCase _savePendingPhoneVerification =
+      getIt<SavePendingPhoneVerificationUseCase>();
+  late final ClearPendingPhoneVerificationUseCase _clearPendingPhoneVerification =
+      getIt<ClearPendingPhoneVerificationUseCase>();
+  late final SetAuthLoggedInUseCase _setLoggedIn =
+      getIt<SetAuthLoggedInUseCase>();
+  late final UpdatePendingPhoneVerificationUseCase
+  _updatePendingPhoneVerification =
+      getIt<UpdatePendingPhoneVerificationUseCase>();
   late final VerifyPhoneNumberUseCase _verifyPhoneNumber =
       getIt<VerifyPhoneNumberUseCase>();
   final PhoneVerificationDialogController _verificationDialog =
@@ -88,7 +105,7 @@ class _LoginSignupPageFiveOtpVerificationState
         _routeFullName = fn.trim();
       }
     } else {
-      final pending = LocalStorageService.instance.getPendingPhoneAuth();
+      final pending = _loadPendingPhoneVerification();
       if (pending?.hasVerificationId ?? false) {
         _verificationId = pending!.verificationId;
         _phoneNumber = pending.phoneNumber;
@@ -124,7 +141,7 @@ class _LoginSignupPageFiveOtpVerificationState
 
   String _resolvedSignupFullName() {
     if (_routeFullName.isNotEmpty) return _routeFullName;
-    return SignUpFlow.instance.fullName?.trim() ?? '';
+    return _loadDraft().fullName.trim();
   }
 
   void _startResendTimer() {
@@ -179,12 +196,12 @@ class _LoginSignupPageFiveOtpVerificationState
       credential: credential,
       phoneNumber: _phoneNumber,
       fullNameFromSignup: nameArg,
-      signUpPassword: SignUpFlow.instance.password,
+      signUpPassword: _loadDraft().password,
     );
   }
 
   Future<void> _navigateAfterVerification() async {
-    await LocalStorageService.instance.setIsLoggedIn(true);
+    await _setLoggedIn(true);
     if (!mounted) return;
     final route = await _resolvePostAuthRoute();
     if (!mounted) return;
@@ -214,7 +231,7 @@ class _LoginSignupPageFiveOtpVerificationState
         smsCode: otp,
       );
       await _applyPhoneCredential(credential);
-      await LocalStorageService.instance.clearPendingPhoneAuth();
+      await _clearPendingPhoneVerification();
       if (!mounted) return;
       setState(() => _isLoading = false);
       await _navigateAfterVerification();
@@ -250,7 +267,7 @@ class _LoginSignupPageFiveOtpVerificationState
       _errorMessage = '';
       _isLoading = true;
     });
-    await LocalStorageService.instance.savePendingPhoneAuth(
+    await _savePendingPhoneVerification(
       phoneNumber: phone,
       flow: _flow,
       fullName: _resolvedSignupFullName(),
@@ -278,7 +295,7 @@ class _LoginSignupPageFiveOtpVerificationState
           if (!mounted) return;
           try {
             await _applyPhoneCredential(credential);
-            await LocalStorageService.instance.clearPendingPhoneAuth();
+            await _clearPendingPhoneVerification();
             if (!mounted) return;
             setState(() => _isLoading = false);
             await _showVerificationSuccess(
@@ -316,7 +333,7 @@ class _LoginSignupPageFiveOtpVerificationState
             );
           }
           if (!mounted) return;
-          await LocalStorageService.instance.clearPendingPhoneAuth();
+          await _clearPendingPhoneVerification();
           logPhoneAuthException(
             'fabricator.resend.verifyPhoneNumber(verificationFailed)',
             e,
@@ -326,8 +343,7 @@ class _LoginSignupPageFiveOtpVerificationState
           await _showVerificationFailure(error: e);
         },
         codeSent: (String verificationId, int? resendToken) async {
-          await LocalStorageService.instance
-              .updatePendingPhoneAuthVerificationId(verificationId);
+          await _updatePendingPhoneVerification(verificationId);
           logPhoneAuthCallback(
             'fabricator.resend.verifyPhoneNumber(codeSent)',
             elapsedMs: stopwatch.elapsedMilliseconds,
@@ -359,7 +375,7 @@ class _LoginSignupPageFiveOtpVerificationState
       );
     } catch (e, st) {
       if (!mounted) return;
-      await LocalStorageService.instance.clearPendingPhoneAuth();
+      await _clearPendingPhoneVerification();
       appDebugLog('[FabricatorPhoneAuth] resend outer catch: $e');
       appDebugStack(stackTrace: st);
       setState(() => _isLoading = false);
