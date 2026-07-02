@@ -1,6 +1,7 @@
 import 'dart:async' show unawaited;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/homeowner_auth_gate.dart';
 import 'package:app/core/auth/homeowner_otp_auth_flow.dart';
 import 'package:app/core/auth/otp_auth_resolution.dart';
 import 'package:app/core/auth/otp_auth_resolution_messages.dart';
@@ -364,9 +365,7 @@ class _LoginSignupPageFourPhoneNumberState
               : 'Your account has been created successfully.',
         );
         if (!mounted) return;
-        Navigator.of(
-          context,
-        ).pushReplacementNamed(AppRouter.homeOwnerInterface);
+        await HomeownerAuthGate.completeAuthAndResume(context);
         return;
       case OtpAuthResolutionStatus.signupPhoneExists:
         await LocalStorageService.instance.clearPendingPhoneAuth();

@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:app/app/router/app_router.dart';
 import 'package:app/core/auth/homeowner_otp_auth_flow.dart';
+import 'package:app/core/auth/homeowner_auth_gate.dart';
 import 'package:app/core/auth/otp_auth_resolution.dart';
 import 'package:app/core/auth/otp_auth_resolution_messages.dart';
 import 'package:app/core/auth/phone_auth_error_messages.dart';
@@ -236,7 +237,7 @@ class _LoginSignupPageFiveOtpVerificationState
               : 'Your sign-in was successful.');
     await _showVerificationSuccess(message: successMessage);
     if (!mounted) return;
-    Navigator.of(context).pushReplacementNamed(AppRouter.homeOwnerInterface);
+    await HomeownerAuthGate.completeAuthAndResume(context);
   }
 
   Future<void> _handleSignupPhoneExists(OtpAuthResolution resolution) async {

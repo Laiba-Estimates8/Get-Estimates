@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/homeowner_auth_access.dart';
+import 'package:app/core/auth/homeowner_auth_gate.dart';
 import 'package:app/core/home_owner/embedded_svg_picture.dart';
 import 'package:app/core/home_owner/saved_estimates_store.dart';
 import 'package:app/core/home_owner/saved_projects_store.dart';
@@ -44,21 +46,60 @@ class HomeOwnerBottomNav extends StatelessWidget {
   /// For screens that show this bar outside [HomeOwnerMainShell] (e.g. notifications,
   /// estimate summaries). Replaces the current route with the dashboard shell on the
   /// selected tab (same behavior as the previous in-widget navigation).
-  static void navigateToDashboardTab(BuildContext context, int index) {
+  static Future<void> navigateToDashboardTab(
+    BuildContext context,
+    int index,
+  ) async {
     final nav = Navigator.of(context);
     switch (index.clamp(0, 3)) {
       case 0:
         nav.pushReplacementNamed(AppRouter.homeOwnerInterface);
         break;
       case 1:
+        if (!HomeownerAuthGate.isAuthenticated) {
+          await HomeownerAuthGate.requireAuth(
+            context,
+            intent: const HomeownerAuthIntent(
+              routeName: AppRouter.homeOwnerEstimates,
+              fallbackRouteName: AppRouter.homeOwnerInterface,
+            ),
+            message:
+                'Sign up or log in with OTP to open your saved estimates and synced items.',
+          );
+          return;
+        }
         SavedEstimatesStore.instance.clearGlow();
         nav.pushReplacementNamed(AppRouter.homeOwnerEstimates);
         break;
       case 2:
+        if (!HomeownerAuthGate.isAuthenticated) {
+          await HomeownerAuthGate.requireAuth(
+            context,
+            intent: const HomeownerAuthIntent(
+              routeName: AppRouter.homeOwnerProjects,
+              fallbackRouteName: AppRouter.homeOwnerInterface,
+            ),
+            message:
+                'Sign up or log in with OTP to manage projects and marketplace activity.',
+          );
+          return;
+        }
         SavedProjectsStore.instance.clearGlow();
         nav.pushReplacementNamed(AppRouter.homeOwnerProjects);
         break;
       case 3:
+        if (!HomeownerAuthGate.isAuthenticated) {
+          await HomeownerAuthGate.requireAuth(
+            context,
+            intent: const HomeownerAuthIntent(
+              routeName: AppRouter.homeOwnerProfile,
+              fallbackRouteName: AppRouter.homeOwnerInterface,
+            ),
+            message:
+                'Sign up or log in with OTP to open profile, settings, and account tools.',
+          );
+          return;
+        }
         final prev = ModalRoute.of(context)?.settings.name;
         final returnTo =
             (prev != null &&
@@ -166,8 +207,7 @@ class HomeOwnerBottomNav extends StatelessWidget {
                                   showGlow:
                                       showGlow &&
                                       (disableActiveState ||
-                                          activeTab !=
-                                              HomeOwnerNavTab.saved),
+                                          activeTab != HomeOwnerNavTab.saved),
                                   onTap: () => onTabSelected(1),
                                   data: data,
                                 );

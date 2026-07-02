@@ -1,6 +1,8 @@
 import 'dart:async' show unawaited;
 
 import 'package:app/app/router/app_router.dart';
+import 'package:app/core/auth/homeowner_auth_access.dart';
+import 'package:app/core/auth/homeowner_auth_gate.dart';
 import 'package:app/core/storage/local_storage_service.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/utils/app_debug_log.dart';
@@ -112,17 +114,28 @@ class _SplashPageState extends State<SplashPage>
       if (!mounted) return target;
 
       final firebaseUser = FirebaseAuth.instance.currentUser;
+      final accessState = HomeownerAuthGate.currentAccessState(
+        pendingPhoneAuth: storage.getPendingPhoneAuth(),
+        currentUser: firebaseUser,
+      );
 
       if (!seenOnboarding) {
         await storage.setIsLoggedIn(firebaseUser != null);
         target = const _StartupTarget(route: AppRouter.onboardingTwo);
-      } else if (firebaseUser == null) {
-        await storage.setIsLoggedIn(false);
-        target = const _StartupTarget(route: AppRouter.loginSignupOne);
       } else {
-        await storage.clearPendingPhoneAuth();
-        await storage.setIsLoggedIn(true);
-        target = const _StartupTarget(route: AppRouter.homeOwnerInterface);
+        switch (accessState) {
+          case HomeownerAuthAccessState.guest:
+            await storage.setIsLoggedIn(false);
+            target = const _StartupTarget(route: AppRouter.homeOwnerInterface);
+            break;
+          case HomeownerAuthAccessState.pendingOtp:
+            break;
+          case HomeownerAuthAccessState.authenticated:
+            await storage.clearPendingPhoneAuth();
+            await storage.setIsLoggedIn(true);
+            target = const _StartupTarget(route: AppRouter.homeOwnerInterface);
+            break;
+        }
       }
 
       final route = target.route;
@@ -136,7 +149,7 @@ class _SplashPageState extends State<SplashPage>
           ? 'phone-auth-resume'
           : route == AppRouter.onboardingTwo
           ? 'onboarding'
-          : 'login';
+          : 'guest-home';
       appDebugLog(
         '[STARTUP_FLOW] SplashPage: hasSeenOnboarding=$seenOnboarding '
         'firebaseUser=${firebaseUser != null} -> $targetLabel',
