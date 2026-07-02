@@ -36,6 +36,15 @@ const String routeOfficeTiming = '/office_timing';
 const String routePayslip = '/payslip';
 const String routeDailyTasks = '/daily_tasks';
 
+const Set<String> kApiConnectionsAllowedRoles = {
+  'technologydevelopment',
+  'cto',
+  'superadmin',
+};
+
+bool canAccessApiConnectionsRole(String role) =>
+    kApiConnectionsAllowedRoles.contains(role.trim().toLowerCase());
+
 /// Returns the merged sidebar for a user who holds [roles]. Items are
 /// de-duplicated by route, preserving the order of the first occurrence so the
 /// primary role's modules appear first. Empty input falls back to the single

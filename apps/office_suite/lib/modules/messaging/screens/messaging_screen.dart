@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:file_picker/file_picker.dart';
 import 'package:flutter/material.dart';
+import 'package:office_suite/core/debug/app_logger.dart';
 import 'package:office_suite/models/chat_models.dart';
 import 'package:office_suite/services/auth_service.dart';
 import 'package:office_suite/services/messaging_service.dart';
@@ -55,6 +56,9 @@ class _MessagingScreenState extends State<MessagingScreen>
   }
 
   Future<void> _openThread(ChatThreadModel thread) async {
+    AppLogger.messaging(
+      'openThread threadId=${thread.id} myUid=$_myUid participants=${thread.participants}',
+    );
     setState(() => _selectedThread = thread);
     await _messaging.markEmployeeThreadRead(
       threadId: thread.id,
@@ -67,6 +71,9 @@ class _MessagingScreenState extends State<MessagingScreen>
     if (thread == null) return;
     final shouldStar = !thread.starredBy.contains(_myUid);
     try {
+      AppLogger.messaging(
+        'toggleSelectedThreadBookmark threadId=${thread.id} shouldStar=$shouldStar userId=$_myUid',
+      );
       await _messaging.toggleEmployeeThreadStar(
         threadId: thread.id,
         userId: _myUid,
@@ -83,6 +90,9 @@ class _MessagingScreenState extends State<MessagingScreen>
         ),
       );
     } catch (e) {
+      AppLogger.messaging(
+        'toggleSelectedThreadBookmark error threadId=${thread.id} userId=$_myUid error=$e',
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     }
@@ -116,6 +126,9 @@ class _MessagingScreenState extends State<MessagingScreen>
     if (!confirmed) return;
 
     try {
+      AppLogger.messaging(
+        'deleteSelectedThreadForMe threadId=${thread.id} userId=$_myUid',
+      );
       await _messaging.hideEmployeeThreadForUser(
         threadId: thread.id,
         userId: _myUid,
@@ -126,6 +139,9 @@ class _MessagingScreenState extends State<MessagingScreen>
         const SnackBar(content: Text('Conversation deleted from your inbox.')),
       );
     } catch (e) {
+      AppLogger.messaging(
+        'deleteSelectedThreadForMe error threadId=${thread.id} userId=$_myUid error=$e',
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     }
@@ -139,6 +155,9 @@ class _MessagingScreenState extends State<MessagingScreen>
     if (text.isEmpty) return;
     setState(() => _sending = true);
     try {
+      AppLogger.messaging(
+        'sendText threadId=${_selectedThread!.id} userId=$_myUid length=${text.length}',
+      );
       await _messaging.sendEmployeeText(
         threadId: _selectedThread!.id,
         senderId: _myUid,
@@ -147,6 +166,9 @@ class _MessagingScreenState extends State<MessagingScreen>
       );
       _messageCtrl.clear();
     } catch (e) {
+      AppLogger.messaging(
+        'sendText error threadId=${_selectedThread?.id} userId=$_myUid error=$e',
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
@@ -185,6 +207,9 @@ class _MessagingScreenState extends State<MessagingScreen>
     }
     setState(() => _sending = true);
     try {
+      AppLogger.messaging(
+        'sendMedia threadId=${_selectedThread!.id} userId=$_myUid file=${file.name} bytes=${bytes.length} mime=$mime',
+      );
       await _messaging.sendEmployeeMedia(
         threadId: _selectedThread!.id,
         senderId: _myUid,
@@ -194,6 +219,9 @@ class _MessagingScreenState extends State<MessagingScreen>
         mimeType: mime,
       );
     } catch (e) {
+      AppLogger.messaging(
+        'sendMedia error threadId=${_selectedThread?.id} userId=$_myUid error=$e',
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
@@ -205,21 +233,37 @@ class _MessagingScreenState extends State<MessagingScreen>
 
   @override
   Widget build(BuildContext context) {
-    final compact = AppBreakpoints.of(context) != ScreenTier.expanded;
+    AppLogger.page(
+      'messaging_screen_build role=${widget.role} uid=$_myUid selectedThread=${_selectedThread?.id}',
+    );
+    return StreamBuilder<Object?>(
+      stream: _auth.authStateChanges,
+      builder: (context, authSnap) {
+        if (_myUid.trim().isEmpty) {
+          return const Center(child: CircularProgressIndicator());
+        }
 
-    if (compact) {
-      return _selectedThread != null ? _buildChatPanel() : _buildThreadColumn();
-    }
-    return Row(
-      children: [
-        SizedBox(width: 340, child: _buildThreadColumn()),
-        const VerticalDivider(width: 1, thickness: 1),
-        Expanded(
-          child: _selectedThread == null
-              ? _EmptyConversation(onNewChat: () => _showNewChatDialog(context))
-              : _buildChatPanel(),
-        ),
-      ],
+        final compact = AppBreakpoints.of(context) != ScreenTier.expanded;
+
+        if (compact) {
+          return _selectedThread != null
+              ? _buildChatPanel()
+              : _buildThreadColumn();
+        }
+        return Row(
+          children: [
+            SizedBox(width: 340, child: _buildThreadColumn()),
+            const VerticalDivider(width: 1, thickness: 1),
+            Expanded(
+              child: _selectedThread == null
+                  ? _EmptyConversation(
+                      onNewChat: () => _showNewChatDialog(context),
+                    )
+                  : _buildChatPanel(),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -320,6 +364,9 @@ class _MessagingScreenState extends State<MessagingScreen>
               stream: _messaging.streamEmployeeThreadsForUser(_myUid),
               builder: (context, snap) {
                 if (snap.hasError) {
+                  AppLogger.messaging(
+                    'thread_column stream error uid=$_myUid error=${snap.error}',
+                  );
                   return Center(
                     child: Text(
                       'Error: ${snap.error}',
@@ -327,7 +374,17 @@ class _MessagingScreenState extends State<MessagingScreen>
                     ),
                   );
                 }
+                if (snap.connectionState == ConnectionState.waiting &&
+                    !snap.hasData) {
+                  AppLogger.messaging(
+                    'thread_column waiting uid=$_myUid search=$_search tab=${_tabCtrl.index}',
+                  );
+                  return const Center(child: CircularProgressIndicator());
+                }
                 var all = snap.data ?? const <ChatThreadModel>[];
+                AppLogger.messaging(
+                  'thread_column snapshot uid=$_myUid docs=${all.length} search=$_search tab=${_tabCtrl.index}',
+                );
                 final selectedId = _selectedThread?.id;
                 if (selectedId != null) {
                   ChatThreadModel? latestSelected;
@@ -364,9 +421,11 @@ class _MessagingScreenState extends State<MessagingScreen>
                     .toList();
 
                 if (all.isEmpty) {
-                  return const Center(
+                  return Center(
                     child: Text(
-                      'No conversations yet',
+                      _search.isNotEmpty
+                          ? 'No conversations match your search yet'
+                          : 'No conversations yet',
                       style: AppText.bodySmall,
                     ),
                   );
@@ -421,13 +480,9 @@ class _MessagingScreenState extends State<MessagingScreen>
     return Column(
       children: [
         // Header
-        FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          future: FirebaseFirestore.instance
-              .collection('users')
-              .doc(peerId)
-              .get(),
-          builder: (context, snap) {
-            final user = snap.data?.data();
+        _MessagingPeerTile(
+          peerId: peerId,
+          builder: (user) {
             final name = resolveName(user, peerId);
             final empId = (user?['employeeId'] ?? '').toString();
             final role = (user?['role'] ?? '').toString();
@@ -486,7 +541,24 @@ class _MessagingScreenState extends State<MessagingScreen>
             child: StreamBuilder<List<ChatMessageModel>>(
               stream: _messaging.streamEmployeeMessages(thread.id),
               builder: (context, snap) {
+                if (snap.hasError) {
+                  AppLogger.messaging(
+                    'chat_panel message stream error threadId=${thread.id} error=${snap.error}',
+                  );
+                  return Center(
+                    child: Text(
+                      'Messages are unavailable: ${snap.error}',
+                      style: AppText.bodySmall.copyWith(
+                        color: AppColors.error,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                  );
+                }
                 final messages = snap.data ?? const <ChatMessageModel>[];
+                AppLogger.messaging(
+                  'chat_panel snapshot threadId=${thread.id} messages=${messages.length}',
+                );
                 if (messages.isEmpty) {
                   return Center(
                     child: Column(
@@ -560,6 +632,41 @@ class _MessagingScreenState extends State<MessagingScreen>
   }
 }
 
+class _MessagingPeerTile extends StatelessWidget {
+  const _MessagingPeerTile({
+    required this.peerId,
+    required this.builder,
+  });
+
+  final String peerId;
+  final Widget Function(Map<String, dynamic>? user) builder;
+
+  @override
+  Widget build(BuildContext context) {
+    if (peerId.trim().isEmpty) {
+      return builder(null);
+    }
+
+    return FutureBuilder<Map<String, dynamic>?>(
+      future: loadMessagingUserByUid(peerId),
+      builder: (context, snap) {
+        if (snap.hasError) {
+          AppLogger.messaging(
+            'peer_tile lookup error peerId=$peerId error=${snap.error}',
+          );
+          return builder(null);
+        }
+        if (snap.hasData) {
+          AppLogger.messaging(
+            'peer_tile lookup result peerId=$peerId exists=${snap.data != null}',
+          );
+        }
+        return builder(snap.data);
+      },
+    );
+  }
+}
+
 // ─── Thread list view ─────────────────────────────────────────────────────────
 
 class _ThreadListView extends StatelessWidget {
@@ -590,13 +697,9 @@ class _ThreadListView extends StatelessWidget {
         final unread = thread.unreadCounts[myUid] ?? 0;
         final selected = selectedId == thread.id;
 
-        return FutureBuilder<DocumentSnapshot<Map<String, dynamic>>>(
-          future: FirebaseFirestore.instance
-              .collection('users')
-              .doc(peerId)
-              .get(),
-          builder: (context, userSnap) {
-            final user = userSnap.data?.data();
+        return _MessagingPeerTile(
+          peerId: peerId,
+          builder: (user) {
             final name = resolveName(user, peerId);
             final role = (user?['role'] ?? '').toString();
             final preview = thread.lastMessage.isEmpty
@@ -712,6 +815,9 @@ class _NewChatDialogState extends State<_NewChatDialog> {
       return;
     }
     try {
+      AppLogger.messaging(
+        'new_chat search start query=$query viewerRole=${widget.currentUserRole} myUid=${widget.myUid}',
+      );
       final list = await widget.messaging.searchEmployeesForMessaging(
         query: query,
         excludeUid: widget.myUid,
@@ -727,16 +833,25 @@ class _NewChatDialogState extends State<_NewChatDialog> {
           _targetUser = list.first;
         }
       });
+      AppLogger.messaging(
+        'new_chat search result query=$query results=${list.length} selected=${_targetUser?['uid']}',
+      );
     } catch (e) {
+      AppLogger.messaging(
+        'new_chat search error query=$query myUid=${widget.myUid} error=$e',
+      );
       if (!mounted) return;
       setState(() {
         _searching = false;
-        _lookupError = 'Search failed: $e';
+        _lookupError = 'Search failed because the employee directory could not be read. Details: $e';
       });
     }
   }
 
   void _selectEmployee(Map<String, dynamic> user) {
+    AppLogger.messaging(
+      'new_chat select employee uid=${user['uid']} role=${user['role']}',
+    );
     setState(() {
       _targetUser = user;
       _lookupError = null;
@@ -748,6 +863,9 @@ class _NewChatDialogState extends State<_NewChatDialog> {
     if (target == null || _creating) return;
     setState(() => _creating = true);
     try {
+      AppLogger.messaging(
+        'new_chat start thread targetUid=${target['uid']} targetRole=${target['role']} myUid=${widget.myUid} viewerRole=${widget.currentUserRole}',
+      );
       final threadId = await widget.messaging.getOrCreateEmployeeThread(
         currentUserId: widget.myUid,
         currentUserRole: widget.currentUserRole,
@@ -758,6 +876,9 @@ class _NewChatDialogState extends State<_NewChatDialog> {
           .collection('chat_threads')
           .doc(threadId)
           .get(const GetOptions(source: Source.server));
+      AppLogger.messaging(
+        'new_chat load created thread threadId=$threadId exists=${snap.exists}',
+      );
       if (!mounted) return;
       if (!snap.exists) {
         throw 'Chat thread was created but could not be loaded. Try again.';
@@ -766,6 +887,9 @@ class _NewChatDialogState extends State<_NewChatDialog> {
       await widget.onThreadStarted(thread);
       if (mounted) Navigator.pop(context);
     } catch (e) {
+      AppLogger.messaging(
+        'new_chat start error targetUid=${target['uid']} myUid=${widget.myUid} error=$e',
+      );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text('$e')));
     } finally {
@@ -856,39 +980,42 @@ class _NewChatDialogState extends State<_NewChatDialog> {
                                 .trim();
                             final empId = (user['employeeId'] as String? ?? '')
                                 .trim();
-                            return ListTile(
-                              dense: true,
-                              selected: selected,
-                              selectedTileColor: AppColors.primary.withValues(
-                                alpha: 0.08,
-                              ),
-                              leading: CircleAvatar(
-                                radius: 18,
-                                backgroundColor: AppColors.primary.withValues(
-                                  alpha: 0.12,
-                                ),
-                                child: Text(
-                                  name.isNotEmpty ? name[0].toUpperCase() : '?',
-                                  style: const TextStyle(
-                                    fontWeight: FontWeight.w700,
-                                    color: AppColors.primary,
+                            return Material(
+                              color: selected
+                                  ? AppColors.primary.withValues(alpha: 0.08)
+                                  : Colors.transparent,
+                              borderRadius: BorderRadius.circular(12),
+                              child: ListTile(
+                                dense: true,
+                                selected: selected,
+                                leading: CircleAvatar(
+                                  radius: 18,
+                                  backgroundColor: AppColors.primary.withValues(
+                                    alpha: 0.12,
+                                  ),
+                                  child: Text(
+                                    name.isNotEmpty ? name[0].toUpperCase() : '?',
+                                    style: const TextStyle(
+                                      fontWeight: FontWeight.w700,
+                                      color: AppColors.primary,
+                                    ),
                                   ),
                                 ),
-                              ),
-                              title: Text(
-                                name,
-                                style: AppText.body.copyWith(
-                                  fontWeight: FontWeight.w600,
+                                title: Text(
+                                  name,
+                                  style: AppText.body.copyWith(
+                                    fontWeight: FontWeight.w600,
+                                  ),
                                 ),
+                                subtitle: Text(
+                                  [
+                                    if (email.isNotEmpty) email,
+                                    if (empId.isNotEmpty) empId,
+                                  ].join(' • '),
+                                  style: AppText.label,
+                                ),
+                                onTap: () => _selectEmployee(user),
                               ),
-                              subtitle: Text(
-                                [
-                                  if (email.isNotEmpty) email,
-                                  if (empId.isNotEmpty) empId,
-                                ].join(' • '),
-                                style: AppText.label,
-                              ),
-                              onTap: () => _selectEmployee(user),
                             );
                           },
                         ),
@@ -949,10 +1076,8 @@ class _NewChatDialogState extends State<_NewChatDialog> {
                               ),
                               child: Center(
                                 child: Text(
-                                  ((_targetUser!['name'] ?? 'U')
-                                          .toString()
-                                          .isNotEmpty)
-                                      ? (_targetUser!['name'] as String)[0]
+                                  (resolveName(_targetUser, 'U').isNotEmpty)
+                                      ? resolveName(_targetUser, 'U')[0]
                                             .toUpperCase()
                                       : 'U',
                                   style: const TextStyle(

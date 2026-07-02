@@ -1,6 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+import 'package:office_suite/core/debug/app_logger.dart';
 import 'package:office_suite/models/attendance_model.dart';
+import 'package:office_suite/services/hr_payroll_service.dart';
 import 'package:office_suite/services/user_management_service.dart';
 import 'package:office_suite/theme/app_theme.dart';
 import 'package:office_suite/theme/breakpoints.dart';
@@ -17,7 +19,7 @@ class SalaryLogsScreen extends StatefulWidget {
 }
 
 class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
-  final FirebaseFirestore _db = FirebaseFirestore.instance;
+  final HrPayrollService _payrollService = HrPayrollService();
   DateTime _month = DateTime(DateTime.now().year, DateTime.now().month);
 
   bool get _canEdit {
@@ -110,21 +112,17 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final usersStream = _db
-        .collection('users')
-        .where('role', whereIn: kOfficeStaffRoles.toList())
-        .snapshots();
-    final attendanceStream = _db
-        .collection('attendance')
-        .where('checkIn',
-            isGreaterThanOrEqualTo: Timestamp.fromDate(_startOfMonth))
-        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(_endOfMonth))
-        .snapshots();
-    final salaryLogsStream = _db
-        .collection('salary_logs')
-        .where('month', isEqualTo: _monthKey)
-        .snapshots();
-    final officeTimingStream = _db.collection('office_timing').snapshots();
+    AppLogger.page(
+      'salary_logs_screen_build role=${widget.role ?? ''} monthKey=$_monthKey '
+      'range=$_startOfMonth..$_endOfMonth canEdit=$_canEdit',
+    );
+    final usersStream = _payrollService.streamOfficeStaffUsers();
+    final attendanceStream = _payrollService.streamAttendanceForRange(
+      start: _startOfMonth,
+      end: _endOfMonth,
+    );
+    final salaryLogsStream = _payrollService.streamSalaryLogsForMonth(_monthKey);
+    final officeTimingStream = _payrollService.streamOfficeTiming();
 
     return SingleChildScrollView(
       padding: EdgeInsets.all(adaptivePagePadding(context)),
@@ -145,33 +143,57 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
             stream: usersStream,
             builder: (context, usersSnap) {
               if (usersSnap.connectionState == ConnectionState.waiting) {
+                AppLogger.hr(
+                  'SalaryLogsScreen users waiting monthKey=$_monthKey',
+                );
                 return const _LoadingCard();
               }
               if (usersSnap.hasError) {
+                AppLogger.hr(
+                  'SalaryLogsScreen users error monthKey=$_monthKey error=${usersSnap.error}',
+                );
                 return _ErrorCard(message: usersSnap.error.toString());
               }
 
               final users = usersSnap.data?.docs ?? const [];
+              AppLogger.hr(
+                'SalaryLogsScreen users snapshot monthKey=$_monthKey docs=${users.length}',
+              );
               return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                 stream: attendanceStream,
                 builder: (context, attendanceSnap) {
                   if (attendanceSnap.connectionState ==
                       ConnectionState.waiting) {
+                    AppLogger.hr(
+                      'SalaryLogsScreen attendance waiting monthKey=$_monthKey',
+                    );
                     return const _LoadingCard();
                   }
                   if (attendanceSnap.hasError) {
+                    AppLogger.hr(
+                      'SalaryLogsScreen attendance error monthKey=$_monthKey error=${attendanceSnap.error}',
+                    );
                     return _ErrorCard(message: attendanceSnap.error.toString());
                   }
 
                   final attendanceDocs = attendanceSnap.data?.docs ?? const [];
+                  AppLogger.hr(
+                    'SalaryLogsScreen attendance snapshot monthKey=$_monthKey docs=${attendanceDocs.length}',
+                  );
                   return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                     stream: officeTimingStream,
                     builder: (context, officeSnap) {
                       if (officeSnap.connectionState ==
                           ConnectionState.waiting) {
+                        AppLogger.hr(
+                          'SalaryLogsScreen officeTiming waiting monthKey=$_monthKey',
+                        );
                         return const _LoadingCard();
                       }
                       if (officeSnap.hasError) {
+                        AppLogger.hr(
+                          'SalaryLogsScreen officeTiming error monthKey=$_monthKey error=${officeSnap.error}',
+                        );
                         return _ErrorCard(message: officeSnap.error.toString());
                       }
 
@@ -179,20 +201,32 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                       for (final d in officeSnap.data?.docs ?? const []) {
                         officeByRole[d.id] = d.data();
                       }
+                      AppLogger.hr(
+                        'SalaryLogsScreen officeTiming snapshot monthKey=$_monthKey docs=${officeByRole.length}',
+                      );
 
                       return StreamBuilder<QuerySnapshot<Map<String, dynamic>>>(
                         stream: salaryLogsStream,
                         builder: (context, logsSnap) {
                           if (logsSnap.connectionState ==
                               ConnectionState.waiting) {
+                            AppLogger.hr(
+                              'SalaryLogsScreen salaryLogs waiting monthKey=$_monthKey',
+                            );
                             return const _LoadingCard();
                           }
                           if (logsSnap.hasError) {
+                            AppLogger.hr(
+                              'SalaryLogsScreen salaryLogs error monthKey=$_monthKey error=${logsSnap.error}',
+                            );
                             return _ErrorCard(
                                 message: logsSnap.error.toString());
                           }
 
                           final logs = logsSnap.data?.docs ?? const [];
+                          AppLogger.hr(
+                            'SalaryLogsScreen salaryLogs snapshot monthKey=$_monthKey docs=${logs.length}',
+                          );
                           final logsByUserId = <String, Map<String, dynamic>>{};
                           for (final logDoc in logs) {
                             final data = logDoc.data();
@@ -229,8 +263,15 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                                   .toLowerCase();
                               return an.compareTo(bn);
                             });
+                          AppLogger.hr(
+                            'SalaryLogsScreen computed rows monthKey=$_monthKey activeUsers=${rows.length} '
+                            'attendanceUsers=${attendanceByUser.length} savedLogs=${logsByUserId.length}',
+                          );
 
                           if (rows.isEmpty) {
+                            AppLogger.hr(
+                              'SalaryLogsScreen empty state monthKey=$_monthKey',
+                            );
                             return const Card(
                               child: Padding(
                                 padding: EdgeInsets.all(20),
@@ -472,6 +513,10 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
     required bool canEditCommission,
     required List<Map<String, dynamic>> attendanceForMonth,
   }) async {
+    AppLogger.hr(
+      'SalaryLogsScreen openEditDialog userId=$userId userName=$userName monthKey=$monthKey role=$role '
+      'attendanceItems=${attendanceForMonth.length} canEditCommission=$canEditCommission',
+    );
     final salaryCtrl = TextEditingController(text: salary.toStringAsFixed(0));
     final commissionCtrl =
         TextEditingController(text: commission.toStringAsFixed(0));
@@ -753,29 +798,50 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
                     final c = double.tryParse(commissionCtrl.text.trim()) ?? 0;
                     final l = double.tryParse(lateFeeCtrl.text.trim()) ?? 0;
                     final a = double.tryParse(absentCtrl.text.trim()) ?? 0;
+                    AppLogger.hr(
+                      'SalaryLogsScreen save start userId=$userId monthKey=$monthKey '
+                      'salary=$s commission=${canEditCommission ? c : 0} lateFee=$l absentDeduction=$a '
+                      'pendingAttendanceUpdates=${pendingUpdates.length}',
+                    );
 
-                    final docId = '${userId}_$monthKey';
-                    await _db.collection('salary_logs').doc(docId).set({
-                      'userId': userId,
-                      'role': role,
-                      'month': monthKey,
-                      'salary': s,
-                      'commission': canEditCommission ? c : 0,
-                      'lateFee': l,
-                      'absentDeduction': a,
-                      'updatedAt': FieldValue.serverTimestamp(),
-                    }, SetOptions(merge: true));
-
-                    for (final entry in pendingUpdates.entries) {
-                      final date =
-                          DateTime(_month.year, _month.month, entry.key);
-                      await _upsertAttendanceByDate(
+                    try {
+                      await _payrollService.saveSalaryLog(
                         userId: userId,
                         role: role,
-                        date: date,
-                        status: entry.value,
+                        monthKey: monthKey,
+                        salary: s,
+                        commission: canEditCommission ? c : 0,
+                        lateFee: l,
+                        absentDeduction: a,
                       );
+
+                      for (final entry in pendingUpdates.entries) {
+                        final date =
+                            DateTime(_month.year, _month.month, entry.key);
+                        AppLogger.hr(
+                          'SalaryLogsScreen attendance patch userId=$userId monthKey=$monthKey '
+                          'day=${entry.key} status=${entry.value}',
+                        );
+                        await _payrollService.upsertAttendanceByDate(
+                          userId: userId,
+                          roleKey: _roleKey(role),
+                          date: date,
+                          status: entry.value,
+                        );
+                      }
+                    } catch (error, stackTrace) {
+                      AppLogger.hr(
+                        'SalaryLogsScreen save error userId=$userId monthKey=$monthKey error=$error',
+                      );
+                      AppLogger.firestore(
+                        'SalaryLogsScreen save stack userId=$userId monthKey=$monthKey stack=$stackTrace',
+                      );
+                      rethrow;
                     }
+                    AppLogger.hr(
+                      'SalaryLogsScreen save success userId=$userId monthKey=$monthKey '
+                      'pendingAttendanceUpdates=${pendingUpdates.length}',
+                    );
 
                     if (!ctx.mounted || !mounted) return;
                     Navigator.of(ctx).pop();
@@ -792,81 +858,6 @@ class _SalaryLogsScreenState extends State<SalaryLogsScreen> {
         );
       },
     );
-  }
-
-  Future<void> _upsertAttendanceByDate({
-    required String userId,
-    required String role,
-    required DateTime date,
-    required String status,
-  }) async {
-    final dayStart = DateTime(date.year, date.month, date.day);
-    final dayEnd = DateTime(date.year, date.month, date.day, 23, 59, 59);
-    final existing = await _db
-        .collection('attendance')
-        .where('userId', isEqualTo: userId)
-        .where('checkIn', isGreaterThanOrEqualTo: Timestamp.fromDate(dayStart))
-        .where('checkIn', isLessThanOrEqualTo: Timestamp.fromDate(dayEnd))
-        .get();
-
-    final timingDoc =
-        await _db.collection('office_timing').doc(_roleKey(role)).get();
-    var timing = timingDoc.data() ?? <String, dynamic>{};
-    if (timing.isEmpty) {
-      final fallback =
-          await _db.collection('office_timing').doc('general').get();
-      timing = fallback.data() ?? <String, dynamic>{};
-    }
-    final startHour = (timing['startHour'] as num?)?.toInt() ?? 9;
-    final startMinute = (timing['startMinute'] as num?)?.toInt() ?? 0;
-    final endHour = (timing['endHour'] as num?)?.toInt() ?? 18;
-    final endMinute = (timing['endMinute'] as num?)?.toInt() ?? 0;
-
-    Timestamp checkInTs;
-    Timestamp? checkOutTs;
-    if (status == AttendanceStatus.present) {
-      final checkIn =
-          DateTime(date.year, date.month, date.day, startHour, startMinute);
-      final checkOut =
-          DateTime(date.year, date.month, date.day, endHour, endMinute);
-      checkInTs = Timestamp.fromDate(checkIn);
-      checkOutTs = Timestamp.fromDate(checkOut);
-    } else {
-      checkInTs = Timestamp.fromDate(dayStart);
-      checkOutTs = null;
-    }
-
-    if (existing.docs.isEmpty) {
-      await _db.collection('attendance').add({
-        'userId': userId,
-        'checkIn': checkInTs,
-        'checkOut': checkOutTs,
-        'status': status,
-        'latitude': null,
-        'longitude': null,
-      });
-      return;
-    }
-
-    final docs = [...existing.docs];
-    docs.sort((a, b) {
-      final aTs = (a.data()['checkIn'] as Timestamp?)?.toDate();
-      final bTs = (b.data()['checkIn'] as Timestamp?)?.toDate();
-      if (aTs == null || bTs == null) return 0;
-      return bTs.compareTo(aTs);
-    });
-
-    await docs.first.reference.update({
-      'checkIn': checkInTs,
-      'checkOut': checkOutTs,
-      'status': status,
-    });
-
-    if (docs.length > 1) {
-      for (var i = 1; i < docs.length; i++) {
-        await docs[i].reference.delete();
-      }
-    }
   }
 
   Widget _numField({

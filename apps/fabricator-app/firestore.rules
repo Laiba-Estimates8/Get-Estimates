@@ -14,16 +14,128 @@ service cloud.firestore {
       return get(/databases/$(database)/documents/users/$(request.auth.uid));
     }
 
+    function userDocExists() {
+      return isSignedIn() &&
+        exists(/databases/$(database)/documents/users/$(request.auth.uid));
+    }
+
+    // Returns the canonical (lowercased) role for the signed-in caller, or
+    // '' if the profile/role is missing. Lowercasing keeps the rules tolerant
+    // of legacy PascalCase values like 'HR' or 'SuperAdmin' that were written
+    // before role normalization landed on the client.
     function userRole() {
-      return isSignedIn() ? userDoc().data.role : null;
+      return userDocExists() &&
+             'role' in userDoc().data &&
+             userDoc().data.role is string
+        ? userDoc().data.role.lower()
+        : '';
+    }
+
+    // Multi-role support: an Office Suite employee can be assigned several
+    // roles. The primary role (drives the home dashboard) lives in `role`;
+    // additional roles live in `roles[]`. Rules below use `hasRole(...)` /
+    // `hasAnyRole([...])` so a secondary-role module is permitted to query
+    // its data without losing the primary role's dashboard access.
+    function userRolesList() {
+      return userDocExists() &&
+             'roles' in userDoc().data &&
+             userDoc().data.roles is list
+        ? userDoc().data.roles
+        : [];
+    }
+
+    function roleMatchesPrimaryAlias(r, normalizedRole) {
+      return normalizedRole == r ||
+        (
+          r in ['superadmin', 'super_admin'] &&
+          normalizedRole in ['superadmin', 'super_admin']
+        ) ||
+        (
+          r in ['social_reporter', 'socialreporter'] &&
+          normalizedRole in ['social_reporter', 'socialreporter']
+        );
+    }
+
+    function hasRole(r) {
+      return roleMatchesPrimaryAlias(r, userRole()) ||
+        r in userRolesList() ||
+        roleInListIgnoreCase(r, userRolesList());
+    }
+
+    function hasAnyRole(roleList) {
+      return roleListHasAnyIgnoreCase(roleList, [userRole()]) ||
+        userRolesList().hasAny(roleList) ||
+        roleListHasAnyIgnoreCase(roleList, userRolesList());
+    }
+
+    // Legacy `roles[]` values may be PascalCase (e.g. "FSE"); primary `role`
+    // is always normalized to lowercase on the client.
+    function roleInListIgnoreCase(r, roles) {
+      return (
+          r in ['superadmin', 'super_admin'] &&
+          ('SuperAdmin' in roles || 'superadmin' in roles || 'super_admin' in roles)
+        ) ||
+        (r == 'cto' && ('CTO' in roles || 'cto' in roles)) ||
+        (r == 'operationsmanager' && ('OperationsManager' in roles || 'operationsmanager' in roles)) ||
+        (r == 'admin' && ('Admin' in roles || 'admin' in roles)) ||
+        (r == 'support' && ('Support' in roles || 'support' in roles)) ||
+        (
+          r in ['social_reporter', 'socialreporter'] &&
+          ('SocialReporter' in roles || 'social_reporter' in roles || 'socialreporter' in roles)
+        ) ||
+        (r == 'homeowner' && ('homeOwner' in roles || 'HomeOwner' in roles || 'homeowner' in roles)) ||
+        (r == 'fabricator' && ('Fabricator' in roles || 'fabricator' in roles)) ||
+        (r == 'user' && ('User' in roles || 'user' in roles)) ||
+        (r == 'mag' && ('MAG' in roles || 'mag' in roles || 'MagManager' in roles || 'magmanager' in roles)) ||
+        (r == 'magmanager' && ('MagManager' in roles || 'magmanager' in roles || 'MAG' in roles)) ||
+        (r == 'salesmanager' && ('SalesManager' in roles || 'salesmanager' in roles)) ||
+        (r == 'fse' && ('FSE' in roles || 'fse' in roles)) ||
+        (r == 'qc' && ('QC' in roles || 'qc' in roles)) ||
+        (r == 'vettingofficer' && ('VettingOfficer' in roles || 'vettingofficer' in roles)) ||
+        (r == 'cx' && ('CX' in roles || 'cx' in roles)) ||
+        (r == 'hr' && ('HR' in roles || 'hr' in roles)) ||
+        (r == 'financeaccounts' && ('FinanceAccounts' in roles || 'financeaccounts' in roles)) ||
+        (r == 'technologydevelopment' && ('TechnologyDevelopment' in roles || 'technologydevelopment' in roles));
+    }
+
+    function roleListHasAnyIgnoreCase(roleList, roles) {
+      return roleList.hasAny(roles) ||
+        (
+          roleList.hasAny(['superadmin', 'super_admin']) &&
+          ('SuperAdmin' in roles || 'superadmin' in roles || 'super_admin' in roles)
+        ) ||
+        (roleList.hasAny(['cto']) && ('CTO' in roles || 'cto' in roles)) ||
+        (roleList.hasAny(['fse']) && ('FSE' in roles || 'fse' in roles)) ||
+        (roleList.hasAny(['mag', 'magmanager']) && ('MAG' in roles || 'mag' in roles || 'MagManager' in roles || 'magmanager' in roles)) ||
+        (roleList.hasAny(['hr']) && ('HR' in roles || 'hr' in roles)) ||
+        (roleList.hasAny(['salesmanager']) && ('SalesManager' in roles || 'salesmanager' in roles)) ||
+        (roleList.hasAny(['qc']) && ('QC' in roles || 'qc' in roles)) ||
+        (roleList.hasAny(['vettingofficer']) && ('VettingOfficer' in roles || 'vettingofficer' in roles)) ||
+        (roleList.hasAny(['cx']) && ('CX' in roles || 'cx' in roles)) ||
+        (roleList.hasAny(['financeaccounts']) && ('FinanceAccounts' in roles || 'financeaccounts' in roles)) ||
+        (roleList.hasAny(['technologydevelopment']) && ('TechnologyDevelopment' in roles || 'technologydevelopment' in roles)) ||
+        (roleList.hasAny(['operationsmanager']) && ('OperationsManager' in roles || 'operationsmanager' in roles)) ||
+        (roleList.hasAny(['admin']) && ('Admin' in roles || 'admin' in roles)) ||
+        (roleList.hasAny(['support']) && ('Support' in roles || 'support' in roles)) ||
+        (
+          roleList.hasAny(['social_reporter', 'socialreporter']) &&
+          ('SocialReporter' in roles || 'social_reporter' in roles || 'socialreporter' in roles)
+        ) ||
+        (
+          roleList.hasAny(['homeowner']) &&
+          ('homeOwner' in roles || 'HomeOwner' in roles || 'homeowner' in roles)
+        ) ||
+        (roleList.hasAny(['fabricator']) && ('Fabricator' in roles || 'fabricator' in roles)) ||
+        (roleList.hasAny(['user']) && ('User' in roles || 'user' in roles));
     }
 
     function isAdmin() {
-      return userRole() in ['admin', 'super_admin'];
+      return hasAnyRole(['admin', 'super_admin', 'superadmin']) ||
+        hasRole('cto');
     }
 
     function isSupport() {
-      return userRole() == 'support';
+      return hasRole('support');
     }
 
     function isAdminOrSupport() {
@@ -31,35 +143,276 @@ service cloud.firestore {
     }
 
     function isSocialReporter() {
-      return userRole() == 'social_reporter';
-    }
-
-    function isAdminIncludingProjectUid() {
-      return isProjectAdminUid() || isAdmin();
+      return hasAnyRole(['social_reporter', 'socialreporter']);
     }
 
     function isEmailSuperAdmin() {
       return isSignedIn() && request.auth.token.email == 'davidfromkba@gmail.com';
     }
 
+    function isAdminIncludingProjectUid() {
+      return isProjectAdminUid() || isAdmin();
+    }
+
+    function isOfficeSuperAdmin() {
+      return hasRole('superadmin') || hasRole('cto');
+    }
+
+    // Office Suite dashboard roles (`users/{uid}.role` or `users/{uid}.roles[]`).
+    function isOfficeStaff() {
+      return hasAnyRole([
+        'superadmin',
+        'cto',
+        'operationsmanager',
+        'admin',
+        'mag',
+        'magmanager',
+        'salesmanager',
+        'fse',
+        'qc',
+        'vettingofficer',
+        'cx',
+        'hr',
+        'financeaccounts',
+        'technologydevelopment'
+      ]);
+    }
+
+    /// Office Suite sign-in emails (Firebase Auth). Used as a fallback when
+    /// `users/{uid}.role` is missing or legacy-cased so `isOfficeStaff()` is
+    /// false but the account is still a company employee.
+    function isOfficeSuiteEmail() {
+      return isSignedIn() &&
+        request.auth.token.email != null &&
+        (
+          request.auth.token.email.lower().matches('.*@getestimates\\.pk$') ||
+          request.auth.token.email.lower().matches('.*@crm\\.pk$')
+        );
+    }
+
+    function officeStaffPrimaryRoles() {
+      return [
+        'superadmin',
+        'cto',
+        'operationsmanager',
+        'admin',
+        'mag',
+        'magmanager',
+        'salesmanager',
+        'fse',
+        'qc',
+        'vettingofficer',
+        'cx',
+        'hr',
+        'financeaccounts',
+        'technologydevelopment',
+      ];
+    }
+
+    function dataIsOfficeEmployee(data) {
+      return data != null && (
+        (
+          'role' in data &&
+          data.role is string &&
+          data.role.lower() in officeStaffPrimaryRoles()
+        ) ||
+        (
+          'roles' in data &&
+          data.roles is list &&
+          roleListHasAnyIgnoreCase(officeStaffPrimaryRoles(), data.roles)
+        )
+      );
+    }
+
+    function canAccessOfficeDirectory() {
+      return isOfficeStaff() || isOfficeSuiteEmail();
+    }
+
+    function isHrReachRequesterRole() {
+      return hasAnyRole([
+        'mag',
+        'magmanager',
+        'salesmanager',
+        'fse',
+        'qc',
+        'vettingofficer',
+        'cx',
+        'financeaccounts',
+        'technologydevelopment'
+      ]);
+    }
+
+    /// Office/admin users who handle homeowner support queues (Firestore + Customer Tickets).
+    function isSupportDeskStaff() {
+      return isAdminOrSupport() ||
+        hasAnyRole(['superadmin', 'cto', 'operationsmanager', 'admin', 'cx']);
+    }
+
+    function isFabricatorAppUser() {
+      return hasRole('fabricator');
+    }
+
+    function isHomeownerAppUser() {
+      return hasRole('homeowner');
+    }
+
+    function isOwnFabricatorDoc(docId) {
+      return isSignedIn() && request.auth.uid == docId;
+    }
+
+    function isFabricatorTradeType(value) {
+      return value is string &&
+        value in ['iron_steel', 'aluminum_upvc', 'ceilings'];
+    }
+
+    function tradeTypeFromLegacyCategoryId(categoryId) {
+      return categoryId == 'safety_grills' ||
+        categoryId == 'doors_gate' ||
+        categoryId == 'railings_grills' ? 'iron_steel' :
+        categoryId == 'windows' ||
+        categoryId == 'wardrobe_panels' ? 'aluminum_upvc' :
+        categoryId == 'ceilings' ? 'ceilings' : '';
+    }
+
+    function tradeTypeFromFabricatedWorkCategoryCode(code) {
+      return code == 'FWC-1' ? 'iron_steel' :
+        code == 'FWC-2' ? 'aluminum_upvc' :
+        code == 'FWC-3' ? 'ceilings' : '';
+    }
+
+    /// Three trades on `users/{uid}.fabricatorType` (or legacy `categoryId`).
+    function fabricatorTradeTypeFromUser() {
+      let fabricatedWorkCategoryCode =
+        userDoc().data.fabricatedWorkCategoryCode is string
+          ? userDoc().data.fabricatedWorkCategoryCode
+          : (
+            userDoc().data.workCategoryCode is string
+              ? userDoc().data.workCategoryCode
+              : ''
+          );
+      let fabricatedWorkCategoryTrade =
+        tradeTypeFromFabricatedWorkCategoryCode(fabricatedWorkCategoryCode);
+      let ft = userDoc().data.fabricatorType;
+      return fabricatedWorkCategoryTrade != '' ? fabricatedWorkCategoryTrade :
+        (isFabricatorTradeType(ft) ? ft :
+        tradeTypeFromLegacyCategoryId(
+          userDoc().data.categoryId is string ? userDoc().data.categoryId : ''
+        ));
+    }
+
+    function fabricatorTradeTypeFromProject(project) {
+      let ft = project.fabricatorType;
+      return isFabricatorTradeType(ft) ? ft :
+        tradeTypeFromLegacyCategoryId(
+          project.categoryId is string ? project.categoryId : ''
+        );
+    }
+
+    function fabricatorCanAccessBidTaxonomy(project) {
+      return fabricatorTradeTypeFromUser() != '' &&
+        fabricatorTradeTypeFromUser() == fabricatorTradeTypeFromProject(project);
+    }
+
+    /// Office Suite roles that supervise the Bid Eye / Live Bids module:
+    /// run the CX intake, supervise live homeowner bids, and integrate them
+    /// with CRM workflows.
+    function isOfficeBidStaff() {
+      return hasAnyRole([
+        'superadmin',
+        'cto',
+        'operationsmanager',
+        'admin',
+        'cx',
+        'mag',
+        'magmanager'
+      ]);
+    }
+
+    // MAG department catalog scope for homeowner/admin-panel category + gallery work.
+    function isMagCatalogStaff() {
+      return hasAnyRole(['mag', 'magmanager']);
+    }
+
+    function canReadBidProject(project) {
+      return isAdminOrSupport() ||
+        isOfficeBidStaff() ||
+        project.homeownerId == request.auth.uid ||
+        (isFabricatorAppUser() && fabricatorCanAccessBidTaxonomy(project));
+    }
+
+    function bidProjectDoc(projectId) {
+      return get(/databases/$(database)/documents/bid_projects/$(projectId));
+    }
+
+    function responseChangedKeysAreHomeownerDecisionOnly() {
+      return request.resource.data.diff(resource.data).changedKeys().hasOnly([
+        'status',
+        'homeownerDecision',
+        'homeownerDecisionAt',
+        'homeownerDecisionVendorId',
+        'updatedAt'
+      ]);
+    }
+
     // User profiles
     match /users/{uid} {
-      allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
-      allow create: if isSignedIn() && request.auth.uid == uid;
-      allow update: if isSignedIn() && request.auth.uid == uid;
-      allow delete: if isAdminIncludingProjectUid();
+      // Directory list queries (`where role in officeStaffPrimaryRoles`) must
+      // align with `dataIsOfficeEmployee(resource.data)` so Firestore can prove
+      // every returned document is readable. `isOfficeSuiteEmail()` covers staff
+      // whose profile role is stale while their Auth email is @getestimates.pk.
+      allow read: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isAdminOrSupport() ||
+        (canAccessOfficeDirectory() && dataIsOfficeEmployee(resource.data))
+      );
+      allow create: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'hr'])
+      );
+      allow update: if isSignedIn() && (
+        request.auth.uid == uid ||
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'hr', 'qc'])
+      );
+      allow delete: if isAdminIncludingProjectUid() ||
+        isOfficeSuperAdmin() ||
+        hasRole('operationsmanager');
     }
 
     // Public gallery. Only admin/support can curate gallery items.
     match /inspiration_gallery/{itemId} {
       allow read: if true;
-      allow create, update, delete: if isAdminOrSupport() || isEmailSuperAdmin();
+      allow create, update, delete: if
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        isMagCatalogStaff();
     }
 
-    // Product catalog — public read for estimate flows.
+    // Product catalog (gallery-linked SKUs, material PKR/sq ft for estimates). Public read so
+    // homeowner/fabricator apps can load pricing; writes stay admin-only.
     match /products/{productId} {
       allow read: if true;
-      allow create, update, delete: if isAdminOrSupport() || isEmailSuperAdmin();
+      allow create, update, delete: if
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        isMagCatalogStaff();
+    }
+
+    // Admin design drafts pending review/publish.
+    match /product_drafts/{draftId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        isMagCatalogStaff()
+      );
+      allow create, update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        isMagCatalogStaff()
+      );
     }
 
     // App configuration documents (category map, etc).
@@ -67,7 +420,29 @@ service cloud.firestore {
       allow read: if true;
       allow create: if docId == 'home_owner_categories' &&
         !exists(/databases/$(database)/documents/app_config/$(docId));
-      allow update, delete: if isAdminOrSupport();
+      allow update, delete: if
+        isAdminOrSupport() ||
+        (docId == 'home_owner_categories' && isMagCatalogStaff());
+    }
+
+    // Shared category taxonomy rows consumed by admin uploads and estimate flows.
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update, delete: if
+        isAdminOrSupport() ||
+        isEmailSuperAdmin() ||
+        isMagCatalogStaff();
+    }
+
+    // Public website lead capture. Client apps may submit but cannot read back submissions.
+    match /contact_submissions/{submissionId} {
+      allow create: if true;
+      allow read, update, delete: if false;
+    }
+
+    match /newsletter_subscribers/{subscriberId} {
+      allow create: if true;
+      allow read, update, delete: if false;
     }
 
     // Bids visibility for involved users + admin/support.
@@ -85,29 +460,93 @@ service cloud.firestore {
       );
     }
 
-    // Bid marketplace: homeowners post; fabricators read and submit responses.
+    // Bid Eye live projects + responses.
     match /bid_projects/{projectId} {
-      allow read: if isSignedIn();
-      allow create: if isSignedIn();
+      // Homeowners post projects; fabricators read listings matching their category/sub-category.
+      allow read: if isSignedIn() && canReadBidProject(resource.data);
+      allow create: if isSignedIn() &&
+        isHomeownerAppUser() &&
+        request.resource.data.homeownerId == request.auth.uid &&
+        !request.resource.data.keys().hasAny([
+          'fabricatorType',
+          'fabricatorTypeLabel',
+          'categoryId',
+          'subCategoryId',
+          'categoryLabel',
+          'subCategoryLabel',
+          'taxonomySource',
+          'taxonomyUpdatedAt'
+        ]);
       allow update, delete: if isSignedIn() && (
         isAdminOrSupport() ||
-        resource.data.homeownerId == request.auth.uid
+        isOfficeBidStaff() ||
+        (
+          resource.data.homeownerId == request.auth.uid &&
+          !request.resource.data.diff(resource.data).changedKeys().hasAny([
+            'fabricatorType',
+            'fabricatorTypeLabel',
+            'categoryId',
+            'subCategoryId',
+            'categoryLabel',
+            'subCategoryLabel',
+            'taxonomySource',
+            'taxonomyUpdatedAt'
+          ])
+        )
       );
 
       match /responses/{responseId} {
-        allow read: if isSignedIn();
-        allow create: if isSignedIn();
+        allow read: if isSignedIn() && (
+          isAdminOrSupport() ||
+          isOfficeBidStaff() ||
+          bidProjectDoc(projectId).data.homeownerId == request.auth.uid ||
+          resource.data.vendorId == request.auth.uid ||
+          (
+            isFabricatorAppUser() &&
+            fabricatorCanAccessBidTaxonomy(
+              bidProjectDoc(projectId).data
+            )
+          )
+        );
+        allow create: if isSignedIn() &&
+          isFabricatorAppUser() &&
+          responseId == request.auth.uid &&
+          request.resource.data.vendorId == request.auth.uid &&
+          bidProjectDoc(projectId).data.homeownerId != request.auth.uid &&
+          fabricatorCanAccessBidTaxonomy(
+            bidProjectDoc(projectId).data
+          );
         allow update, delete: if isSignedIn() && (
           isAdminOrSupport() ||
-          resource.data.vendorId == request.auth.uid
+          isOfficeBidStaff() ||
+          resource.data.vendorId == request.auth.uid ||
+          (
+            bidProjectDoc(projectId).data.homeownerId == request.auth.uid &&
+            responseChangedKeysAreHomeownerDecisionOnly()
+          )
         );
       }
 
+      //1:1 chat between listing homeowner and a fabricator (vendorId = fabricator uid).
       match /vendor_chats/{vendorId} {
+        allow read: if isSignedIn() && (
+          isAdminOrSupport() ||
+          isOfficeBidStaff() ||
+          bidProjectDoc(projectId).data.homeownerId == request.auth.uid ||
+          vendorId == request.auth.uid
+        );
+        allow create, update: if isSignedIn() && (
+          isAdminOrSupport() ||
+          isOfficeBidStaff() ||
+          bidProjectDoc(projectId).data.homeownerId == request.auth.uid ||
+          vendorId == request.auth.uid
+        );
+        allow delete: if false;
         match /messages/{messageId} {
           allow read: if isSignedIn() && (
             isAdminOrSupport() ||
-            get(/databases/$(database)/documents/bid_projects/$(projectId)).data.homeownerId == request.auth.uid ||
+            isOfficeBidStaff() ||
+            bidProjectDoc(projectId).data.homeownerId == request.auth.uid ||
             vendorId == request.auth.uid
           );
           allow create: if isSignedIn() &&
@@ -129,7 +568,7 @@ service cloud.firestore {
               (
                 request.resource.data.senderId == request.auth.uid &&
                 (
-                  get(/databases/$(database)/documents/bid_projects/$(projectId)).data.homeownerId == request.auth.uid ||
+                  bidProjectDoc(projectId).data.homeownerId == request.auth.uid ||
                   vendorId == request.auth.uid
                 )
               )
@@ -139,7 +578,77 @@ service cloud.firestore {
       }
     }
 
-    // Saved estimates (fabricator flows may create notifications + saved rows).
+    // Vetting requests are reviewed in admin panel.
+    // Homeowner/office flows can still write if authenticated; admin/support can read all.
+    match /vetting_requests/{requestId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create: if isSignedIn();
+      allow update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        resource.data.createdBy == request.auth.uid ||
+        request.resource.data.createdBy == request.auth.uid
+      );
+    }
+
+    // Fabricators (KYC + vendor directory).
+    match /fabricators/{fabricatorId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff() ||
+        isOwnFabricatorDoc(fabricatorId)
+      );
+      allow create, update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        hasAnyRole(['operationsmanager', 'admin', 'qc']) ||
+        isOwnFabricatorDoc(fabricatorId)
+      );
+      allow delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /fabricators_verification/{verificationId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff() ||
+        isOwnFabricatorDoc(verificationId)
+      );
+      allow create, update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        hasAnyRole(['operationsmanager', 'admin', 'qc']) ||
+        isOwnFabricatorDoc(verificationId)
+      );
+      allow delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    // Support chat threads and messages.
+    match /support_threads/{threadId} {
+      allow create: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (
+          request.resource.data.participants is list &&
+          request.auth.uid in request.resource.data.participants
+        )
+      );
+      allow read, update: if isSignedIn() && (
+        isSupportDeskStaff() ||
+        (resource.data.participants is list &&
+          request.auth.uid in resource.data.participants)
+      );
+      allow delete: if isAdminIncludingProjectUid();
+    }
+
+    match /support_threads/{threadId}/messages/{messageId} {
+      allow read: if isSignedIn() && (
+        isSupportDeskStaff() ||
+        request.auth.uid in get(/databases/$(database)/documents/support_threads/$(threadId)).data.participants
+      );
+      allow create: if isSignedIn() && (
+        isSupportDeskStaff() ||
+        request.auth.uid in get(/databases/$(database)/documents/support_threads/$(threadId)).data.participants
+      );
+      allow update, delete: if isAdminOrSupport();
+    }
+
+    // Saved estimates — homeowners store and retrieve their own estimates.
     match /saved_estimates/{docId} {
       allow read: if isSignedIn() && (
         isAdminOrSupport() ||
@@ -159,6 +668,9 @@ service cloud.firestore {
       );
     }
 
+    // User notifications. Each user can only read/update their own notifications.
+    // Homeowners can create notifications for themselves (e.g., estimate saved).
+    // Admin/support can read and write all notifications.
     match /notifications/{notificationId} {
       allow read: if isSignedIn() && (
         isAdminOrSupport() ||
@@ -175,37 +687,69 @@ service cloud.firestore {
       allow delete: if isAdminOrSupport();
     }
 
-    // Support chat threads and messages.
-    match /support_threads/{threadId} {
+    // Admin-panel queue for password reset links sent over SMS.
+    match /password_reset_sms_requests/{requestId} {
+      allow create: if isSignedIn() && isAdminOrSupport();
+      allow read, update, delete: if false;
+    }
+
+    // Admin: social profile links, UTM / campaign URLs, notes (Social Media Tracking module).
+    match /social_media_tracking/{entryId} {
+      allow read, update, delete: if isSignedIn() && isAdminOrSupport();
       allow create: if isSignedIn() && (
         isAdminOrSupport() ||
         (
-          request.resource.data.participants is list &&
-          request.auth.uid in request.resource.data.participants
+          request.resource.data.source == 'qr_portal_auth' &&
+          request.resource.data.userId == request.auth.uid &&
+          request.resource.data.scannedById == request.auth.uid &&
+          request.resource.data.action in ['login', 'signup']
         )
       );
-      allow read, update: if isSignedIn() && (
-        isAdminOrSupport() ||
-        (resource.data.participants is list &&
-          request.auth.uid in resource.data.participants)
-      );
-      allow delete: if isAdminIncludingProjectUid();
     }
 
-    match /support_threads/{threadId}/messages/{messageId} {
+    // QR portal scan logs written by Cloud Functions and authenticated users
+    // after completing Login or Signup from the standalone portal.
+    match /qr/{entryId} {
       allow read: if isSignedIn() && (
         isAdminOrSupport() ||
-        request.auth.uid in get(/databases/$(database)/documents/support_threads/$(threadId)).data.participants
+        resource.data.userId == request.auth.uid
       );
       allow create: if isSignedIn() && (
         isAdminOrSupport() ||
-        request.auth.uid in get(/databases/$(database)/documents/support_threads/$(threadId)).data.participants
+        (
+          request.resource.data.userId == request.auth.uid &&
+          request.resource.data.action in ['login', 'signup'] &&
+          request.resource.data.source == 'qr_portal_auth'
+        )
       );
-      allow update, delete: if isAdminOrSupport();
+      allow update, delete: if isSignedIn() && isAdminOrSupport();
     }
 
-    match /social_media_tracking/{entryId} {
-      allow read, create, update, delete: if isSignedIn() && isAdminOrSupport();
+    // Public config for the standalone QR portal page. Admin/support curates
+    // the entries, public users can read them to render Login + Signup QR cards.
+    match /qr_portal/{entryId} {
+      allow read: if true;
+      allow create, update, delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    match /qr_users/{userId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        request.auth.uid == userId
+      );
+      allow create, update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        request.auth.uid == userId
+      );
+      allow delete: if isSignedIn() && isAdminOrSupport();
+
+      match /scans/{scanId} {
+        allow read: if isSignedIn() && (
+          isAdminOrSupport() ||
+          request.auth.uid == userId
+        );
+        allow create, update, delete: if isSignedIn() && isAdminOrSupport();
+      }
     }
 
     match /social_calendar_designs/{designId} {
@@ -213,7 +757,17 @@ service cloud.firestore {
     }
 
     match /social_daily_platform_links/{dateKey} {
-      allow read, create, update: if isSignedIn() && (isAdminOrSupport() || isSocialReporter());
+      allow read: if isSignedIn() && (isAdminOrSupport() || isSocialReporter());
+      allow create, update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (
+          isSocialReporter() &&
+          (
+            !('submittedByUid' in request.resource.data) ||
+            request.resource.data.submittedByUid == request.auth.uid
+          )
+        )
+      );
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
@@ -235,11 +789,268 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
-    // Office suite: vetting per-category PKR rates.
+    // Daily checklist unlock schedule after super admin approves feasibility (reporter reads own).
+    match /social_reporter_settings/{uid} {
+      allow read: if isSignedIn() && (request.auth.uid == uid || isProjectAdminUid());
+      allow write: if isProjectAdminUid();
+    }
+
+    // Office suite: vetting per-category PKR rates (e.g. system_settings/vetting_charges).
     match /system_settings/{docId} {
       allow read: if isSignedIn();
       allow create, update: if isSignedIn() && isAdminOrSupport();
       allow delete: if isSignedIn() && isAdminOrSupport();
+    }
+
+    // Office Suite optional external API placeholders (secrets — restricted).
+    match /api_integrations/{docId} {
+      allow read, write: if isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        hasRole('technologydevelopment')
+      );
+    }
+
+    match /chat_threads/{threadId} {
+      // `get` on a missing thread doc leaves `resource` null; touching
+      // `resource.data` then denies with permission-denied (blocks new chats).
+      allow get: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (canAccessOfficeDirectory() && (
+          resource == null ||
+          request.auth.uid in resource.data.participants
+        ))
+      );
+      allow list: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (canAccessOfficeDirectory() &&
+          request.auth.uid in resource.data.participants)
+      );
+      allow create: if isSignedIn() && canAccessOfficeDirectory() &&
+        request.auth.uid in request.resource.data.participants;
+      allow update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        (canAccessOfficeDirectory() &&
+          request.auth.uid in resource.data.participants)
+      );
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && (
+          isAdminOrSupport() ||
+          (canAccessOfficeDirectory() &&
+            request.auth.uid in get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants)
+        );
+        allow create: if isSignedIn() && canAccessOfficeDirectory() &&
+          request.resource.data.senderId == request.auth.uid &&
+          request.auth.uid in get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants;
+        allow update: if isSignedIn() &&
+          (
+            isAdminOrSupport() ||
+            request.auth.uid in get(/databases/$(database)/documents/chat_threads/$(threadId)).data.participants
+          );
+      }
+    }
+
+    match /hr_threads/{threadId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        hasRole('hr') ||
+        resource.data.requesterId == request.auth.uid
+      );
+      allow create: if isSignedIn() && isHrReachRequesterRole() &&
+        request.resource.data.requesterId == request.auth.uid;
+      allow update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        resource.data.requesterId == request.auth.uid ||
+        (
+          hasRole('hr') &&
+          (
+            resource.data.assignedHrId == null ||
+            resource.data.assignedHrId == request.auth.uid
+          )
+        )
+      );
+
+      match /messages/{messageId} {
+        allow read: if isSignedIn() && (
+          isAdminOrSupport() ||
+          hasRole('hr') ||
+          get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid
+        );
+        allow create: if isSignedIn() &&
+          request.resource.data.senderId == request.auth.uid && (
+          get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid ||
+          hasRole('hr')
+        );
+        allow update: if isSignedIn() && (
+          hasRole('hr') ||
+          get(/databases/$(database)/documents/hr_threads/$(threadId)).data.requesterId == request.auth.uid
+        );
+      }
+    }
+
+    // ─── Office Suite — operational collections ─────────────────────────────
+    // These are the day-to-day collections the Office Suite Flutter app reads
+    // and writes. Access is gated on `isOfficeStaff()` (any office role) for
+    // reads, and more narrowly on writers when relevant.
+
+    match /leads/{leadId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() &&
+        (isAdminOrSupport() || isOfficeStaff());
+    }
+
+    match /tasks/{taskId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() &&
+        (isAdminOrSupport() || isOfficeStaff());
+    }
+
+    match /reports/{reportId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() &&
+        (isAdminOrSupport() || isOfficeStaff());
+    }
+
+    match /tickets/{ticketId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() &&
+        (isAdminOrSupport() || isOfficeStaff());
+    }
+
+    match /attendance/{docId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff() ||
+        resource.data.userId == request.auth.uid
+      );
+      allow create: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff() ||
+        request.resource.data.userId == request.auth.uid
+      );
+      allow update: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff() ||
+        (resource.data.userId == request.auth.uid &&
+          request.resource.data.userId == request.auth.uid)
+      );
+      allow delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'hr'])
+      );
+    }
+
+    match /payroll/{docId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'hr', 'financeaccounts'])
+      );
+    }
+
+    // Monthly salary log entries written by HR / Finance / Super Admin. Each
+    // doc carries `userId` so non-managers can still query their own slip.
+    match /salary_logs/{docId} {
+      allow read: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'hr', 'financeaccounts']) ||
+        (resource != null && resource.data.userId == request.auth.uid)
+      );
+      allow create, update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'hr', 'financeaccounts'])
+      );
+    }
+
+    match /finance_transactions/{docId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'financeaccounts'])
+      );
+    }
+
+    // Office Suite project share receipts and outbound email queue.
+    match /project_receipts/{docId} {
+      allow read, create, update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+    }
+
+    match /receipt_email_queue/{docId} {
+      allow read, create, update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeStaff()
+      );
+    }
+
+    match /vetting_forms/{docId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() &&
+        (isAdminOrSupport() || isOfficeStaff());
+    }
+
+    // Fabricator projects (sub-collection used by KYC / projects module).
+    match /fabricators/{fabricatorId}/projects/{projectId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create, update, delete: if isSignedIn() &&
+        (isAdminOrSupport() || isOfficeStaff());
+    }
+
+    match /api_connections/{docId} {
+      allow read: if isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin'])
+      );
+      allow create, update, delete: if isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin'])
+      );
+    }
+
+    match /daily_tasks/{docId} {
+      allow read: if isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        hasRole('cto') ||
+        resource.data.userId == request.auth.uid
+      );
+      allow create: if isSignedIn() &&
+        hasRole('technologydevelopment') &&
+        request.resource.data.userId == request.auth.uid;
+      allow update, delete: if isSignedIn() && (
+        isProjectAdminUid() ||
+        isOfficeSuperAdmin() ||
+        hasRole('cto')
+      );
+    }
+
+    match /office_timing/{docId} {
+      allow read: if isSignedIn() && isOfficeStaff();
+      allow create, update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin', 'hr'])
+      );
+    }
+
+    match /bug_reports/{docId} {
+      allow read: if isSignedIn() && (isAdminOrSupport() || isOfficeStaff());
+      allow create: if isSignedIn();
+      allow update, delete: if isSignedIn() && (
+        isAdminOrSupport() ||
+        isOfficeSuperAdmin() ||
+        hasAnyRole(['operationsmanager', 'admin'])
+      );
     }
 
     // Default deny for any future collection until rules are defined.

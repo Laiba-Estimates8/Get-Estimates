@@ -1,0 +1,14 @@
+{
+  "projects": {
+    "default": "get-estimates-pk"
+  },
+  "targets": {
+    "get-estimates-pk": {
+      "hosting": {
+        "office-suite": [
+          "os-getestimates-pk"
+        ]
+      }
+    }
+  }
+}

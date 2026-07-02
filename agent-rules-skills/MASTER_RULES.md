@@ -11,11 +11,13 @@ Use this file as the source of truth for how agents must work inside `E:\Get-Est
 5. Write changelogs from the end-user point of view first, then add technical notes.
 6. Follow the Flutter migration standard for all app work under `apps/`.
 7. Prefer safe, incremental refactors over broad rewrites.
+8. When work touches Firebase, Firestore, Storage, or project config, step back to the repo root and review the shared Firebase files before finishing.
 
 ## Mandatory Rule Files
 
 - Changelog standard: `agent-rules-skills/getestimates-master-rules/references/change-log-rules.md`
 - Flutter architecture standard: `agent-rules-skills/getestimates-master-rules/references/flutter-architecture-rules.md`
+- Firebase shared rules workflow: `agent-rules-skills/getestimates-master-rules/references/firebase-shared-rules-workflow.md`
 - Reusable skill: `agent-rules-skills/getestimates-master-rules/SKILL.md`
 
 ## Operating Rules
@@ -26,6 +28,7 @@ Use this file as the source of truth for how agents must work inside `E:\Get-Est
 - If the work is internal only, say `No direct end-user change` and explain the expected benefit such as reliability, speed, safety, or maintainability.
 - Keep business logic out of screens and widgets.
 - Keep Firebase, API, storage, and database calls inside the data layer.
+- If Firebase files change under `apps/`, also review the root `firebase.json`, `.firebaserc`, `firestore.rules`, `firestore.indexes.json`, and `storage.rules` as the shared project source of truth.
 - Use Flutter BLoC or Cubit as the default ViewModel mechanism for new or migrated presentation flows.
 - Route feature behavior through BLoC or Cubit plus use cases, not through UI event handlers with inline logic.
 - Prefer feature-first folders under `lib/features/` for new work and touched legacy areas that can be migrated safely.
