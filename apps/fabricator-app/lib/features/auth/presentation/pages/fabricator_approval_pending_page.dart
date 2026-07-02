@@ -114,4 +114,3 @@ class FabricatorApprovalPendingPage extends StatelessWidget {
     );
   }
 }
-

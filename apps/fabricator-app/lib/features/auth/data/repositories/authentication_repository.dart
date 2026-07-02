@@ -1,8 +1,9 @@
 import 'package:app/features/auth/data/datasources/phone_signup_profile_sync.dart';
 import 'package:app/features/auth/data/mappers/synthetic_auth_email.dart';
+import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
-class AuthenticationRepository {
+class AuthenticationRepository implements AuthSessionRepository {
   AuthenticationRepository({FirebaseAuth? auth})
     : _auth = auth ?? FirebaseAuth.instance;
 
@@ -10,10 +11,13 @@ class AuthenticationRepository {
 
   final FirebaseAuth _auth;
 
+  @override
   Stream<User?> get authStateChanges => _auth.authStateChanges();
 
+  @override
   User? get currentUser => _auth.currentUser;
 
+  @override
   Future<UserCredential> signInWithPhonePassword({
     required String tenDigitLocalPhone,
     required String password,
@@ -28,6 +32,7 @@ class AuthenticationRepository {
     return _auth.signInWithEmailAndPassword(email: email, password: password);
   }
 
+  @override
   Future<void> verifyPhoneNumber({
     required String phoneNumber,
     Duration timeout = const Duration(seconds: 60),
@@ -48,6 +53,7 @@ class AuthenticationRepository {
     );
   }
 
+  @override
   PhoneAuthCredential createPhoneCredential({
     required String verificationId,
     required String smsCode,
@@ -87,6 +93,7 @@ class AuthenticationRepository {
     await user.linkWithCredential(credential);
   }
 
+  @override
   Future<User> completePhoneVerification({
     required PhoneAuthCredential credential,
     required String phoneNumber,
@@ -134,8 +141,8 @@ class AuthenticationRepository {
     return currentUser ?? user;
   }
 
+  @override
   Future<void> signOut() {
     return _auth.signOut();
   }
 }
-

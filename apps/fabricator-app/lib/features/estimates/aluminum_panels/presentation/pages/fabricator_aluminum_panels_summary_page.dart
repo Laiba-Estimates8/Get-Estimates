@@ -1,7 +1,10 @@
-import 'package:app/core/fabricator/saved_estimates_store.dart';
+import 'package:app/core/di/injector.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
-import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/estimates/shared/domain/entities/estimate_draft.dart';
+import 'package:app/features/estimates/shared/domain/entities/saved_project.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/saved_projects_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
 import 'package:flutter/material.dart';
@@ -57,17 +60,15 @@ class _FabricatorAluminumPanelsSummaryPageState
         return FabricatorStackedRouteWithBottomChrome(
           backdrop: const Color(0xFFF0F5F3),
           main: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(
-              data.sx(16),
-              data.sy(59),
-              data.sx(16),
-              0,
-            ).add(
-              FabricatorStackedNavLayout.scrollBottomOnly(
-                context,
-                data,
-              ),
-            ).add(EdgeInsets.only(bottom: data.sy(20))),
+            padding:
+                EdgeInsets.fromLTRB(data.sx(16), data.sy(59), data.sx(16), 0)
+                    .add(
+                      FabricatorStackedNavLayout.scrollBottomOnly(
+                        context,
+                        data,
+                      ),
+                    )
+                    .add(EdgeInsets.only(bottom: data.sy(20))),
             child: Column(
               children: [
                 _buildTopBar(data),
@@ -520,36 +521,43 @@ class _FabricatorAluminumPanelsSummaryPageState
   }
 
   void _saveEstimate() {
-    SavedEstimatesStore.instance.saveEstimate(
-      designId: widget.designId,
-      title: widget.title,
-      folderIconId: widget.folderIconId,
-      flowLabel: widget.flowLabel,
-      lengthText: widget.lengthText,
-      heightText: widget.heightText,
-      previewImageAsset: widget.previewImageAsset?.trim().isNotEmpty == true
-          ? widget.previewImageAsset!.trim()
-          : null,
+    getIt<SavedEstimatesCubit>().saveEstimate(
+      EstimateDraft(
+        designId: widget.designId,
+        title: widget.title,
+        folderIconId: widget.folderIconId,
+        flowLabel: widget.flowLabel,
+        lengthText: widget.lengthText,
+        heightText: widget.heightText,
+        previewImageAsset: widget.previewImageAsset?.trim().isNotEmpty == true
+            ? widget.previewImageAsset!.trim()
+            : null,
+      ),
     );
   }
 
   void _postInMarketplace() {
-    SavedEstimatesStore.instance.saveEstimate(
-      designId: widget.designId,
-      title: widget.title,
-      folderIconId: widget.folderIconId,
-      flowLabel: widget.flowLabel,
-      lengthText: widget.lengthText,
-      heightText: widget.heightText,
-      previewImageAsset: widget.previewImageAsset?.trim().isNotEmpty == true
-          ? widget.previewImageAsset!.trim()
-          : null,
+    getIt<SavedEstimatesCubit>().saveEstimate(
+      EstimateDraft(
+        designId: widget.designId,
+        title: widget.title,
+        folderIconId: widget.folderIconId,
+        flowLabel: widget.flowLabel,
+        lengthText: widget.lengthText,
+        heightText: widget.heightText,
+        previewImageAsset: widget.previewImageAsset?.trim().isNotEmpty == true
+            ? widget.previewImageAsset!.trim()
+            : null,
+      ),
       triggerGlow: false,
     );
-    SavedProjectsStore.instance.saveProject(
-      designId: widget.designId,
-      title: widget.title,
+    getIt<SavedProjectsCubit>().saveProject(
+      SavedProject(
+        designId: widget.designId,
+        title: widget.title,
+        status: 'Open',
+        windowsText: '2 windows',
+      ),
     );
   }
 }
-

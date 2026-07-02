@@ -140,4 +140,3 @@ class _OnboardingPageTwoState extends State<OnboardingPageTwo> {
     );
   }
 }
-

@@ -1,22 +1,22 @@
 import 'package:app/core/services/firebase_app_bootstrap.dart';
 import 'package:app/core/router/app_router.dart';
-import 'package:app/core/fabricator/fabricator_user_state_repository.dart';
 import 'package:app/core/storage/local_storage_service.dart';
-import 'package:app/features/auth/data/repositories/authentication_repository.dart';
 import 'package:app/features/auth/domain/entities/startup_target.dart';
+import 'package:app/features/auth/domain/repositories/auth_route_repository.dart';
+import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
 
 class ResolveStartupTargetUseCase {
   ResolveStartupTargetUseCase({
     required LocalStorageService localStorageService,
-    required AuthenticationRepository authenticationRepository,
-    required FabricatorUserStateRepository fabricatorUserStateRepository,
+    required AuthSessionRepository authenticationRepository,
+    required AuthRouteRepository authRouteRepository,
   }) : _localStorageService = localStorageService,
        _authenticationRepository = authenticationRepository,
-       _fabricatorUserStateRepository = fabricatorUserStateRepository;
+       _authRouteRepository = authRouteRepository;
 
   final LocalStorageService _localStorageService;
-  final AuthenticationRepository _authenticationRepository;
-  final FabricatorUserStateRepository _fabricatorUserStateRepository;
+  final AuthSessionRepository _authenticationRepository;
+  final AuthRouteRepository _authRouteRepository;
 
   Future<StartupTarget> call() async {
     var target = const StartupTarget(route: AppRouter.onboardingTwo);
@@ -58,7 +58,7 @@ class ResolveStartupTargetUseCase {
       await _localStorageService.clearPendingPhoneAuth();
       await _localStorageService.setIsLoggedIn(true);
       target = StartupTarget(
-        route: await _fabricatorUserStateRepository.routeForCurrentUser(
+        route: await _authRouteRepository.routeForCurrentUser(
           uid: firebaseUser.uid,
         ),
       );
@@ -67,4 +67,3 @@ class ResolveStartupTargetUseCase {
     return target;
   }
 }
-

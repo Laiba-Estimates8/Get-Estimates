@@ -1,4 +1,4 @@
-import 'package:app/core/fabricator/saved_projects_store.dart';
+import 'package:app/features/estimates/shared/domain/entities/saved_project.dart';
 
 class FabricatorProjectCardData {
   const FabricatorProjectCardData({
@@ -73,7 +73,7 @@ class FabricatorProjectCardData {
 
 /// Merges Firestore-backed bid projects, local “Bid Now” queue, and saved designs.
 List<FabricatorProjectCardData> buildFabricatorProjectFeed(
-  List<SavedProjectEntry> savedProjects,
+  List<SavedProject> savedProjects,
   List<FabricatorProjectCardData> submittedFromBid,
   List<FabricatorProjectCardData> firestoreBidProjects,
 ) {

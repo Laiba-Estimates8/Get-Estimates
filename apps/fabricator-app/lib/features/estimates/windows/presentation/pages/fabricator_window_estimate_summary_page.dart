@@ -1,9 +1,12 @@
 import 'package:go_router/go_router.dart';
+import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
-import 'package:app/core/fabricator/saved_estimates_store.dart';
 import 'package:app/core/home_owner/estimate_folder_icons.dart';
-import 'package:app/core/fabricator/saved_projects_store.dart';
 import 'package:app/core/theme/app_colors.dart';
+import 'package:app/features/estimates/shared/domain/entities/estimate_draft.dart';
+import 'package:app/features/estimates/shared/domain/entities/saved_project.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/saved_estimates_cubit.dart';
+import 'package:app/features/estimates/shared/presentation/cubit/saved_projects_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_bottom_nav.dart';
 import 'package:app/shared/widgets/app_success_feedback.dart';
 import 'package:app/shared/widgets/responsive_page.dart';
@@ -982,23 +985,41 @@ class _FabricatorWindowEstimateSummaryPageState
   }
 
   void _saveEstimate() {
-    SavedEstimatesStore.instance.saveEstimate(
-      designId: widget.designId,
-      title: widget.title,
-      folderIconId: widget.folderIconId,
+    getIt<SavedEstimatesCubit>().saveEstimate(
+      EstimateDraft(
+        designId: widget.designId,
+        title: widget.title,
+        folderIconId: widget.folderIconId,
+        flowLabel: widget.materialType,
+        previewImageAsset: widget.previewImageAsset,
+        windowEstimates: _windowEstimatesData.isEmpty
+            ? List.generate(_windowNames.length, (_) => _emptyWindowEstimate())
+            : _windowEstimatesData,
+      ),
     );
   }
 
   void _postInMarketplace() {
-    SavedEstimatesStore.instance.saveEstimate(
-      designId: widget.designId,
-      title: widget.title,
-      folderIconId: widget.folderIconId,
+    getIt<SavedEstimatesCubit>().saveEstimate(
+      EstimateDraft(
+        designId: widget.designId,
+        title: widget.title,
+        folderIconId: widget.folderIconId,
+        flowLabel: widget.materialType,
+        previewImageAsset: widget.previewImageAsset,
+        windowEstimates: _windowEstimatesData.isEmpty
+            ? List.generate(_windowNames.length, (_) => _emptyWindowEstimate())
+            : _windowEstimatesData,
+      ),
       triggerGlow: false,
     );
-    SavedProjectsStore.instance.saveProject(
-      designId: widget.designId,
-      title: widget.title,
+    getIt<SavedProjectsCubit>().saveProject(
+      SavedProject(
+        designId: widget.designId,
+        title: widget.title,
+        status: 'Open',
+        windowsText: '2 windows',
+      ),
     );
   }
 
@@ -1017,7 +1038,7 @@ class _FabricatorWindowEstimateSummaryPageState
   }
 
   Future<void> _deleteEstimate() async {
-    final deleted = SavedEstimatesStore.instance.deleteEstimateByDesignId(
+    final deleted = await getIt<SavedEstimatesCubit>().deleteEstimateByDesignId(
       widget.designId,
     );
     if (!mounted) return;
@@ -1025,15 +1046,10 @@ class _FabricatorWindowEstimateSummaryPageState
       await AppSuccessFeedback.show(context, 'Estimate deleted.');
     } else {
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Estimate not found in saved list.'),
-        ),
+        const SnackBar(content: Text('Estimate not found in saved list.')),
       );
     }
     if (!mounted) return;
     Navigator.of(context).pop();
   }
 }
-
-
-

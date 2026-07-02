@@ -1,10 +1,10 @@
-import 'package:app/features/auth/data/repositories/authentication_repository.dart';
+import 'package:app/features/auth/domain/repositories/auth_session_repository.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 class VerifyPhoneNumberUseCase {
   VerifyPhoneNumberUseCase(this._repository);
 
-  final AuthenticationRepository _repository;
+  final AuthSessionRepository _repository;
 
   Future<void> call({
     required String phoneNumber,
