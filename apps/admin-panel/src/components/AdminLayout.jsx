@@ -13,8 +13,8 @@ function displayNameFromEmail(email) {
 
 import { useMemo, useState } from "react";
 import { adminSignOut, isDemoAdminUser } from "../firebase/auth";
-import brandLogo from "../../../../assets/images/home_owner_logo.png";
-import collapsedLogo from "../../../../assets/images/ls_page_3_logo.png";
+import brandLogo from "../../../../apps/homeowner-app/assets/images/home_owner_logo.png";
+import collapsedLogo from "../../../../apps/homeowner-app/assets/images/ls_page_3_logo.png";
 import doorsGateIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_doors_gate_category_icon@3x.png";
 import windowsIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_windows_icon@3x.png";
 import railingsGrillsIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_safety_grills_icon@3x.png";
@@ -22,8 +22,8 @@ import wardrobePanelsIconPng from "../../../../apps/homeowner-app/assets/images/
 import spaceDesignerIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_space_designer_icon@3x.png";
 import ceilingsIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_ceilings_icon@3x.png";
 import architectureIconPng from "../../../../apps/homeowner-app/assets/images/home_owner_architecture_icon@3x.png";
-import homeownerVettingIconSvg from "../../../../assets/images/home_owner_floating_icon.svg?raw";
-import homeownerChatIconSvg from "../../../../assets/images/ChatIcon.svg?raw";
+import homeownerVettingIconSvg from "../../../../apps/homeowner-app/assets/images/home_owner_floating_icon.svg?raw";
+import homeownerChatIconSvg from "../../../../apps/homeowner-app/assets/images/ChatIcon.svg?raw";
 
 const PROJECT_OWNER_UID = "s2agUHKHhqgYRK8RVCRP60Axqvk2";
 
