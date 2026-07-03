@@ -5,6 +5,8 @@ import 'package:app/core/router/app_router.dart';
 import 'package:app/core/router/route_payloads.dart';
 import 'package:app/core/theme/app_colors.dart';
 import 'package:app/core/theme/app_theme_controller.dart';
+import 'package:app/features/auth/domain/entities/fabricator_auth_access_state.dart';
+import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
 import 'package:app/features/profile/domain/entities/fabricator_profile.dart';
 import 'package:app/features/profile/presentation/cubit/profile_cubit.dart';
 import 'package:app/features/shell/presentation/widgets/fabricator_back_title_header_row.dart';
@@ -25,6 +27,13 @@ class FabricatorProfilePage extends StatefulWidget {
 class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
   static const _designWidth = 375.0;
   static const _designHeight = 812.0;
+  late final Future<FabricatorAuthAccessState> _accessStateFuture;
+
+  @override
+  void initState() {
+    super.initState();
+    _accessStateFuture = FabricatorAuthGate.currentAccessState();
+  }
 
   Future<void> _confirmLogout(BuildContext context) async {
     final confirmed = await AppMessagePopup.confirm(
@@ -74,141 +83,176 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     final userId = payload.userId?.trim() ?? '';
     final isReadOnlyProfile = payload.readOnly == true || userId.isNotEmpty;
 
-    return BlocProvider(
-      create: (_) => getIt<ProfileCubit>()
-        ..initialize(userId: userId.isEmpty ? null : userId),
-      child: BlocConsumer<ProfileCubit, ProfileState>(
-        listener: (context, state) async {
-          final error = state.error;
-          if (error != null && error.isNotEmpty) {
-            await AppMessagePopup.show(
-              context,
-              message: error,
-              isError: true,
-            );
-          }
-          if (state.action == ProfileAction.signedOut && context.mounted) {
-            context.read<ProfileCubit>().clearAction();
-            context.goNamed(AppRouter.fabricatorInterface);
-          }
-        },
-        builder: (context, state) {
-          final theme = Theme.of(context);
-          final isDark = theme.brightness == Brightness.dark;
-          final dividerColor = isDark
-              ? AppColors.darkBorder.withValues(alpha: 0.9)
-              : const Color.fromRGBO(255, 255, 255, 0.7);
-          final textColor = isDark ? AppColors.darkText : Colors.black;
-          final profileGradient = isDark
-              ? const [Color(0xFF1F4535), Color(0xFF163227)]
-              : const [Color(0xFF4C8F70), Color(0xFF3A7057)];
+    return FutureBuilder<FabricatorAuthAccessState>(
+      future: _accessStateFuture,
+      builder: (context, accessSnapshot) {
+        final isLimitedUnverifiedProfile =
+            !isReadOnlyProfile &&
+            accessSnapshot.data == FabricatorAuthAccessState.verificationRequired;
 
-          return PopScope(
-            canPop: context.canPop(),
-            onPopInvokedWithResult: (didPop, result) {
-              if (!didPop) {
-                _onProfileBackPressed(context, payload);
+        return BlocProvider(
+          create: (_) => getIt<ProfileCubit>()
+            ..initialize(userId: userId.isEmpty ? null : userId),
+          child: BlocConsumer<ProfileCubit, ProfileState>(
+            listener: (context, state) async {
+              final error = state.error;
+              if (error != null && error.isNotEmpty) {
+                await AppMessagePopup.show(
+                  context,
+                  message: error,
+                  isError: true,
+                );
+              }
+              if (state.action == ProfileAction.signedOut && context.mounted) {
+                context.read<ProfileCubit>().clearAction();
+                context.goNamed(AppRouter.fabricatorInterface);
               }
             },
-            child: ResponsivePage(
-              designWidth: _designWidth,
-              designHeight: _designHeight,
-              statusBarForegroundColor: Colors.white,
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.centerLeft,
-                  end: Alignment.centerRight,
-                  colors: profileGradient,
-                ),
-              ),
-              builder: (context, data) {
-                final now = DateTime.now();
-                return Stack(
-                  children: [
-                    Positioned(
-                      top: data.sy(-8),
-                      left: 0,
-                      child: Container(
-                        width: data.width,
-                        height: data.sy(445),
-                        decoration: const BoxDecoration(
-                          gradient: LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            stops: [0.1105, 1],
-                            colors: [
-                              Color.fromRGBO(0, 0, 0, 0.5),
-                              Color.fromRGBO(0, 0, 0, 0),
+            builder: (context, state) {
+              final theme = Theme.of(context);
+              final isDark = theme.brightness == Brightness.dark;
+              final dividerColor = isDark
+                  ? AppColors.darkBorder.withValues(alpha: 0.9)
+                  : const Color.fromRGBO(255, 255, 255, 0.7);
+              final textColor = isDark ? AppColors.darkText : Colors.black;
+              final profileGradient = isDark
+                  ? const [Color(0xFF1F4535), Color(0xFF163227)]
+                  : const [Color(0xFF4C8F70), Color(0xFF3A7057)];
+
+              return PopScope(
+                canPop: context.canPop(),
+                onPopInvokedWithResult: (didPop, result) {
+                  if (!didPop) {
+                    _onProfileBackPressed(context, payload);
+                  }
+                },
+                child: ResponsivePage(
+                  designWidth: _designWidth,
+                  designHeight: _designHeight,
+                  statusBarForegroundColor: Colors.white,
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.centerLeft,
+                      end: Alignment.centerRight,
+                      colors: profileGradient,
+                    ),
+                  ),
+                  builder: (context, data) {
+                    final now = DateTime.now();
+                    return Stack(
+                      children: [
+                        Positioned(
+                          top: data.sy(-8),
+                          left: 0,
+                          child: Container(
+                            width: data.width,
+                            height: data.sy(445),
+                            decoration: const BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topCenter,
+                                end: Alignment.bottomCenter,
+                                stops: [0.1105, 1],
+                                colors: [
+                                  Color.fromRGBO(0, 0, 0, 0.5),
+                                  Color.fromRGBO(0, 0, 0, 0),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                        SingleChildScrollView(
+                          padding: EdgeInsets.fromLTRB(
+                            data.sx(16),
+                            data.sy(59),
+                            data.sx(16),
+                            data.fabricatorBottomNavOuterHeight + data.sy(20),
+                          ),
+                          child: Column(
+                            children: [
+                              _buildTopBar(
+                                context,
+                                data,
+                                isReadOnlyProfile,
+                                payload,
+                              ),
+                              SizedBox(height: data.sy(36)),
+                              _buildProfileCard(
+                                context,
+                                data,
+                                state: state,
+                                isReadOnlyProfile: isReadOnlyProfile,
+                                isLimitedUnverifiedProfile:
+                                    isLimitedUnverifiedProfile,
+                              ),
+                              if (isLimitedUnverifiedProfile) ...[
+                                SizedBox(height: data.sy(24)),
+                                _buildLimitedAccessCard(context, data),
+                              ],
+                              if (!isReadOnlyProfile &&
+                                  !isLimitedUnverifiedProfile) ...[
+                                SizedBox(height: data.sy(24)),
+                                _buildThemeCard(context, data),
+                                SizedBox(height: data.sy(24)),
+                                _buildHelpCard(context, data, dividerColor),
+                                SizedBox(height: data.sy(24)),
+                                _buildAccountCard(
+                                  context,
+                                  data,
+                                  textColor,
+                                  state,
+                                ),
+                              ] else if (!isReadOnlyProfile) ...[
+                                SizedBox(height: data.sy(24)),
+                                _buildAccountCard(
+                                  context,
+                                  data,
+                                  textColor,
+                                  state,
+                                  showDeleteAccount: false,
+                                ),
+                              ],
+                              SizedBox(height: data.sy(60)),
+                              Text(
+                                AppFooterVersionLabel.line(now),
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: data.sp(14).clamp(12.0, 14.0),
+                                  fontWeight: FontWeight.w400,
+                                ),
+                              ),
+                              Text(
+                                '© ${now.year} Get Estimates',
+                                textAlign: TextAlign.center,
+                                style: TextStyle(
+                                  color: Colors.white,
+                                  fontSize: data.sp(14).clamp(12.0, 14.0),
+                                  fontWeight: FontWeight.w400,
+                                ),
+                              ),
                             ],
                           ),
                         ),
-                      ),
-                    ),
-                    SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(
-                        data.sx(16),
-                        data.sy(59),
-                        data.sx(16),
-                        data.fabricatorBottomNavOuterHeight + data.sy(20),
-                      ),
-                      child: Column(
-                        children: [
-                          _buildTopBar(context, data, isReadOnlyProfile, payload),
-                          SizedBox(height: data.sy(36)),
-                          _buildProfileCard(
-                            context,
-                            data,
-                            state: state,
-                            isReadOnlyProfile: isReadOnlyProfile,
-                          ),
-                          if (!isReadOnlyProfile) ...[
-                            SizedBox(height: data.sy(24)),
-                            _buildThemeCard(context, data),
-                            SizedBox(height: data.sy(24)),
-                            _buildHelpCard(context, data, dividerColor),
-                            SizedBox(height: data.sy(24)),
-                            _buildAccountCard(context, data, textColor, state),
-                          ],
-                          SizedBox(height: data.sy(60)),
-                          Text(
-                            AppFooterVersionLabel.line(now),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: data.sp(14).clamp(12.0, 14.0),
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
-                          Text(
-                            '© ${now.year} Get Estimates',
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              color: Colors.white,
-                              fontSize: data.sp(14).clamp(12.0, 14.0),
-                              fontWeight: FontWeight.w400,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    Positioned(
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
-                      child: isReadOnlyProfile
-                          ? const SizedBox.shrink()
-                          : FabricatorBottomNav(
-                              data: data,
-                              activeTab: FabricatorNavTab.profile,
-                            ),
-                    ),
-                  ],
-                );
-              },
-            ),
-          );
-        },
-      ),
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          bottom: 0,
+                          child: isReadOnlyProfile
+                              ? const SizedBox.shrink()
+                              : FabricatorBottomNav(
+                                  data: data,
+                                  activeTab: FabricatorNavTab.profile,
+                                ),
+                        ),
+                      ],
+                    );
+                  },
+                ),
+              );
+            },
+          ),
+        );
+      },
     );
   }
 
@@ -231,6 +275,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     ResponsivePageData data, {
     required ProfileState state,
     required bool isReadOnlyProfile,
+    required bool isLimitedUnverifiedProfile,
   }) {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
@@ -275,6 +320,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
       textColor: textColor,
       profile: profile,
       isReadOnlyProfile: isReadOnlyProfile,
+      isLimitedUnverifiedProfile: isLimitedUnverifiedProfile,
     );
   }
 
@@ -285,6 +331,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     required Color textColor,
     required FabricatorProfile profile,
     required bool isReadOnlyProfile,
+    required bool isLimitedUnverifiedProfile,
   }) {
     return _glassCard(
       data: data,
@@ -353,7 +400,7 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
                   ],
                 ),
               ),
-              if (!isReadOnlyProfile)
+              if (!isReadOnlyProfile && !isLimitedUnverifiedProfile)
                 InkWell(
                   onTap: () => context.pushNamed(AppRouter.fabricatorEditProfile),
                   borderRadius: BorderRadius.circular(data.sr(8)),
@@ -477,6 +524,53 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     );
   }
 
+  Widget _buildLimitedAccessCard(
+    BuildContext context,
+    ResponsivePageData data,
+  ) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardColor = isDark
+        ? AppColors.darkSurface.withValues(alpha: 0.92)
+        : const Color.fromRGBO(255, 255, 255, 0.85);
+    final titleColor = isDark ? AppColors.darkText : Colors.black;
+    final bodyColor = isDark
+        ? AppColors.darkMutedText
+        : const Color(0xFF6A7282);
+    return _glassCard(
+      data: data,
+      color: cardColor,
+      padding: EdgeInsets.fromLTRB(
+        data.sx(20),
+        data.sy(18),
+        data.sx(20),
+        data.sy(18),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Verification required',
+            style: TextStyle(
+              color: titleColor,
+              fontSize: data.sp(16).clamp(14.0, 16.0),
+              fontWeight: FontWeight.w600,
+            ),
+          ),
+          SizedBox(height: data.sy(8)),
+          Text(
+            'Your profile stays available so you can review your account and log out, but full profile settings will unlock after verification is completed.',
+            style: TextStyle(
+              color: bodyColor,
+              fontSize: data.sp(13).clamp(12.0, 14.0),
+              fontWeight: FontWeight.w400,
+              height: 1.4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildHelpCard(
     BuildContext context,
     ResponsivePageData data,
@@ -568,8 +662,9 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
     BuildContext context,
     ResponsivePageData data,
     Color textColor,
-    ProfileState state,
-  ) {
+    ProfileState state, {
+    bool showDeleteAccount = true,
+  }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final cardColor = isDark
         ? AppColors.darkSurface.withValues(alpha: 0.92)
@@ -589,14 +684,15 @@ class _FabricatorProfilePageState extends State<FabricatorProfilePage> {
             enabled: !state.processing,
             onTap: () => _confirmLogout(context),
           ),
-          _simpleActionRow(
-            data: data,
-            icon: Icons.delete_outline,
-            label: 'Delete Account',
-            labelColor: Colors.red,
-            enabled: !state.processing,
-            onTap: () => _confirmDeleteAccount(context),
-          ),
+          if (showDeleteAccount)
+            _simpleActionRow(
+              data: data,
+              icon: Icons.delete_outline,
+              label: 'Delete Account',
+              labelColor: Colors.red,
+              enabled: !state.processing,
+              onTap: () => _confirmDeleteAccount(context),
+            ),
         ],
       ),
     );

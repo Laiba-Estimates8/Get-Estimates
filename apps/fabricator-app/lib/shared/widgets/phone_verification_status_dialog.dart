@@ -14,7 +14,7 @@ class PhoneVerificationDialogController extends ChangeNotifier {
   );
 
   PhoneVerificationUiState _state = PhoneVerificationUiState.idle;
-  BuildContext? _dialogContext;
+  NavigatorState? _dialogNavigator;
   bool _dialogMounted = false;
   String _title = 'Verifying your app...';
   String _message = 'Please wait while we confirm this app installation.';
@@ -91,7 +91,7 @@ class PhoneVerificationDialogController extends ChangeNotifier {
             _PhoneVerificationStatusDialog(controller: this),
       ).whenComplete(() {
         _dialogMounted = false;
-        _dialogContext = null;
+        _dialogNavigator = null;
         if (_state == PhoneVerificationUiState.idle) {
           notifyListeners();
         }
@@ -104,9 +104,9 @@ class PhoneVerificationDialogController extends ChangeNotifier {
     _state = PhoneVerificationUiState.idle;
     _onRetry = null;
     notifyListeners();
-    final dialogContext = _dialogContext;
-    if (dialogContext != null) {
-      Navigator.of(dialogContext, rootNavigator: true).pop();
+    final dialogNavigator = _dialogNavigator;
+    if (_dialogMounted && dialogNavigator != null && dialogNavigator.mounted) {
+      dialogNavigator.pop();
     }
   }
 
@@ -122,11 +122,11 @@ class PhoneVerificationDialogController extends ChangeNotifier {
     _transitionToken++;
     _state = PhoneVerificationUiState.idle;
     _onRetry = null;
-    final dialogContext = _dialogContext;
-    if (dialogContext != null) {
-      Navigator.of(dialogContext, rootNavigator: true).pop();
+    final dialogNavigator = _dialogNavigator;
+    if (_dialogMounted && dialogNavigator != null && dialogNavigator.mounted) {
+      dialogNavigator.pop();
     }
-    _dialogContext = null;
+    _dialogNavigator = null;
     _dialogMounted = false;
     dispose();
   }
@@ -141,7 +141,7 @@ class PhoneVerificationDialogController extends ChangeNotifier {
   }
 
   void attachDialogContext(BuildContext context) {
-    _dialogContext = context;
+    _dialogNavigator = Navigator.of(context, rootNavigator: true);
   }
 }
 

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:app/core/di/injector.dart';
 import 'package:app/core/router/app_router.dart';
 import 'package:app/core/storage/local_storage_service.dart';
@@ -11,6 +13,7 @@ import 'package:app/features/auth/domain/usecases/save_auth_sign_up_draft_usecas
 import 'package:app/features/auth/presentation/cubit/otp_verification_cubit.dart';
 import 'package:app/features/auth/presentation/cubit/phone_entry_cubit.dart';
 import 'package:app/features/auth/presentation/widgets/fabricator_auth_gate.dart';
+import 'package:app/features/auth/presentation/widgets/pakistan_phone_formatter.dart';
 import 'package:app/shared/widgets/app_message_popup.dart';
 import 'package:app/shared/widgets/phone_verification_status_dialog.dart';
 import 'package:flutter/gestures.dart';
@@ -69,6 +72,7 @@ class _FabricatorGuestPhoneAuthSheetState
   static const String _kInitialVerificationMessage =
       'Please wait while we confirm this app installation. A secure verification window may open if Google needs an extra check.';
   static const Duration _kSuccessDelay = Duration(milliseconds: 900);
+  static const int _kOtpLength = 6;
 
   late final PhoneEntryCubit _phoneCubit = getIt<PhoneEntryCubit>();
   late final OtpVerificationCubit _otpCubit = getIt<OtpVerificationCubit>();
@@ -87,6 +91,7 @@ class _FabricatorGuestPhoneAuthSheetState
   final FocusNode _otpFocusNode = FocusNode();
   final PhoneVerificationDialogController _verificationDialog =
       PhoneVerificationDialogController();
+  final PakistanPhoneFormatter _phoneFormatter = PakistanPhoneFormatter();
 
   FabricatorGuestAuthSheetStep _step = FabricatorGuestAuthSheetStep.phone;
   bool _hasAcceptedTerms = true;
@@ -164,11 +169,15 @@ class _FabricatorGuestPhoneAuthSheetState
       fullNameOverride: draft.fullName,
       allowGuestProfileCompletion: true,
     );
+    _otpController.addListener(_handleOtpVisualStateChanged);
+    _otpFocusNode.addListener(_handleOtpVisualStateChanged);
   }
 
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _otpController.removeListener(_handleOtpVisualStateChanged);
+    _otpFocusNode.removeListener(_handleOtpVisualStateChanged);
     _phoneController.dispose();
     _otpController.dispose();
     _fullNameController.dispose();
@@ -297,6 +306,8 @@ class _FabricatorGuestPhoneAuthSheetState
     await _verificationDialog.showSuccess(context, message: successMessage);
     await Future<void>.delayed(_kSuccessDelay);
     if (!mounted) return;
+    await _verificationDialog.dismiss();
+    if (!mounted) return;
     Navigator.of(context).pop(true);
     if (!widget.hostContext.mounted) return;
 
@@ -375,6 +386,8 @@ class _FabricatorGuestPhoneAuthSheetState
       );
       await Future<void>.delayed(_kSuccessDelay);
       if (!mounted) return;
+      await _verificationDialog.dismiss();
+      if (!mounted) return;
       Navigator.of(context).pop(true);
       if (!widget.hostContext.mounted) return;
       widget.hostContext.goNamed(
@@ -405,37 +418,72 @@ class _FabricatorGuestPhoneAuthSheetState
     });
   }
 
-  InputDecoration _inputDecoration({
+  void _handleOtpVisualStateChanged() {
+    if (!mounted) return;
+    setState(() {});
+  }
+
+  InputDecoration _sheetInputDecoration({
     required BuildContext context,
     required String label,
     String? errorText,
+    Widget? prefixIcon,
+    Widget? suffixIcon,
   }) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
+    final borderColor = isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7);
     return InputDecoration(
       labelText: label,
       errorText: errorText,
       filled: true,
-      fillColor: isDark ? AppColors.darkSurface : const Color(0xFFF8FBF9),
+      fillColor: isDark ? AppColors.darkSurface : Colors.white,
+      prefixIcon: prefixIcon,
+      suffixIcon: suffixIcon,
+      labelStyle: TextStyle(
+        color: isDark ? AppColors.darkMutedText : const Color(0xFF66707A),
+      ),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(
-          color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
-        ),
+        borderSide: BorderSide(color: borderColor),
       ),
       enabledBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
-        borderSide: BorderSide(
-          color: isDark ? AppColors.darkBorder : const Color(0xFFD7D7D7),
-        ),
+        borderSide: BorderSide(color: borderColor),
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(16),
         borderSide: const BorderSide(color: Color(0xFF4C8F70), width: 1.3),
       ),
+      errorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: Color(0xFFD13E3E)),
+      ),
+      focusedErrorBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(16),
+        borderSide: const BorderSide(color: Color(0xFFD13E3E), width: 1.3),
+      ),
     );
   }
 
-  Widget _buildTermsRow() {
+  Future<void> _focusOtpField() async {
+    if (_otpFocusNode.hasFocus) return;
+    await Future<void>.delayed(Duration.zero);
+    if (!mounted) return;
+    _otpFocusNode.requestFocus();
+  }
+
+  String _formatPhoneDigits(String rawDigits) {
+    final digits = rawDigits.replaceAll(RegExp(r'[^0-9]'), '');
+    if (digits.isEmpty) return '';
+    if (digits.length <= 3) return digits;
+    if (digits.length <= 7) {
+      return '${digits.substring(0, 3)}-${digits.substring(3)}';
+    }
+    final limited = digits.length > 10 ? digits.substring(0, 10) : digits;
+    return '${limited.substring(0, 3)}-${limited.substring(3, 7)}-${limited.substring(7)}';
+  }
+
+  Widget _buildTermsRow({bool compact = false}) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -443,8 +491,10 @@ class _FabricatorGuestPhoneAuthSheetState
         Checkbox(
           value: _hasAcceptedTerms,
           activeColor: const Color(0xFF4C8F70),
-          visualDensity: VisualDensity.compact,
-          materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+          visualDensity: compact ? VisualDensity.compact : VisualDensity.standard,
+          materialTapTargetSize: compact
+              ? MaterialTapTargetSize.shrinkWrap
+              : MaterialTapTargetSize.padded,
           onChanged: (value) {
             setState(() => _hasAcceptedTerms = value ?? false);
           },
@@ -697,10 +747,12 @@ class _FabricatorGuestPhoneAuthSheetState
                                       _hasAcceptedTerms &&
                                       !state.isBusy;
                                   if (_phoneController.text != state.phoneDigits) {
-                                    _phoneController.value = TextEditingValue(
-                                      text: state.phoneDigits,
+                                      _phoneController.value = TextEditingValue(
+                                      text: _formatPhoneDigits(state.phoneDigits),
                                       selection: TextSelection.collapsed(
-                                        offset: state.phoneDigits.length,
+                                        offset: _formatPhoneDigits(
+                                          state.phoneDigits,
+                                        ).length,
                                       ),
                                     );
                                   }
@@ -714,29 +766,40 @@ class _FabricatorGuestPhoneAuthSheetState
                                         inputFormatters: <
                                           TextInputFormatter
                                         >[
-                                          FilteringTextInputFormatter.digitsOnly,
-                                          LengthLimitingTextInputFormatter(10),
+                                          _phoneFormatter,
                                         ],
-                                        onChanged: _phoneCubit.updatePhoneInput,
-                                        decoration: _inputDecoration(
+                                        onChanged: (value) {
+                                          _phoneCubit.updatePhoneInput(
+                                            value.replaceAll(RegExp(r'\D'), ''),
+                                          );
+                                          setState(() {});
+                                        },
+                                        decoration: _sheetInputDecoration(
                                           context: context,
                                           label: 'Phone number',
+                                          prefixIcon: Padding(
+                                            padding:
+                                                const EdgeInsetsDirectional.only(
+                                                  start: 16,
+                                                  end: 10,
+                                                ),
+                                            child: Center(
+                                              widthFactor: 1,
+                                              child: Text(
+                                                '+92',
+                                                style: TextStyle(
+                                                  color: isDark
+                                                      ? AppColors.darkText
+                                                      : const Color(0xFF252233),
+                                                  fontWeight: FontWeight.w600,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
                                         ),
                                       ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        'Pakistan mobile number only. Example: 3001234567',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                              color: isDark
-                                                  ? AppColors.darkMutedText
-                                                  : const Color(0xFF6B7280),
-                                            ),
-                                      ),
                                       const SizedBox(height: 12),
-                                      _buildTermsRow(),
+                                      _buildTermsRow(compact: true),
                                       const SizedBox(height: 14),
                                       _buildPrimaryButton(
                                         label: 'Send OTP',
@@ -768,38 +831,115 @@ class _FabricatorGuestPhoneAuthSheetState
                                     key: const ValueKey('otp-step'),
                                     crossAxisAlignment: CrossAxisAlignment.stretch,
                                     children: [
-                                      TextField(
-                                        controller: _otpController,
-                                        focusNode: _otpFocusNode,
-                                        keyboardType: TextInputType.number,
-                                        autofillHints: const [
-                                          AutofillHints.oneTimeCode,
-                                        ],
-                                        inputFormatters: [
-                                          FilteringTextInputFormatter.digitsOnly,
-                                          LengthLimitingTextInputFormatter(6),
-                                        ],
-                                        onChanged: _otpCubit.updateOtpCode,
-                                        decoration: _inputDecoration(
-                                          context: context,
-                                          label: 'Enter OTP',
-                                          errorText: state.errorMessage,
+                                      GestureDetector(
+                                        onTap: () {
+                                          unawaited(_focusOtpField());
+                                        },
+                                        behavior: HitTestBehavior.opaque,
+                                        child: Row(
+                                          mainAxisAlignment:
+                                              MainAxisAlignment.spaceBetween,
+                                          children: List.generate(_kOtpLength, (
+                                            index,
+                                          ) {
+                                            final otp = _otpController.text;
+                                            final char =
+                                                index < otp.length ? otp[index] : '';
+                                            final filled = char.isNotEmpty;
+                                            final hasError =
+                                                (state.errorMessage ?? '').isNotEmpty;
+                                            final showCaret =
+                                                _otpFocusNode.hasFocus &&
+                                                index == otp.length &&
+                                                !filled;
+                                            return Container(
+                                              width: 46,
+                                              height: 54,
+                                              alignment: Alignment.center,
+                                              decoration: BoxDecoration(
+                                                color: isDark
+                                                    ? AppColors.darkSurface
+                                                    : const Color(0xFFF8FBF9),
+                                                borderRadius:
+                                                    BorderRadius.circular(14),
+                                                border: Border.all(
+                                                  color: hasError
+                                                      ? const Color(0xFFD13E3E)
+                                                      : filled
+                                                      ? const Color(0xFF4C8F70)
+                                                      : (isDark
+                                                            ? AppColors.darkBorder
+                                                            : const Color(
+                                                                0xFFD7D7D7,
+                                                              )),
+                                                ),
+                                              ),
+                                              child: char.isNotEmpty
+                                                  ? Text(
+                                                      char,
+                                                      style: TextStyle(
+                                                        color: isDark
+                                                            ? AppColors.darkText
+                                                            : const Color(
+                                                                0xFF252233,
+                                                              ),
+                                                        fontWeight:
+                                                            FontWeight.w700,
+                                                        fontSize: 20,
+                                                      ),
+                                                    )
+                                                  : showCaret
+                                                  ? Container(
+                                                      width: 2,
+                                                      height: 20,
+                                                      color: const Color(
+                                                        0xFF4C8F70,
+                                                      ),
+                                                    )
+                                                  : null,
+                                            );
+                                          }),
                                         ),
                                       ),
-                                      const SizedBox(height: 8),
-                                      Text(
-                                        'If Google opens a secure verification window during resend, complete it and come back here. We will keep your place.',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .bodySmall
-                                            ?.copyWith(
-                                              color: isDark
-                                                  ? AppColors.darkMutedText
-                                                  : const Color(0xFF6B7280),
-                                              height: 1.35,
+                                      SizedBox(
+                                        width: 0,
+                                        height: 0,
+                                        child: Opacity(
+                                          opacity: 0,
+                                          child: TextField(
+                                            controller: _otpController,
+                                            focusNode: _otpFocusNode,
+                                            autofocus: false,
+                                            keyboardType: TextInputType.number,
+                                            textInputAction: TextInputAction.done,
+                                            autofillHints: const [
+                                              AutofillHints.oneTimeCode,
+                                            ],
+                                            inputFormatters: [
+                                              FilteringTextInputFormatter
+                                                  .digitsOnly,
+                                              LengthLimitingTextInputFormatter(6),
+                                            ],
+                                            enableInteractiveSelection: false,
+                                            onChanged: _otpCubit.updateOtpCode,
+                                            decoration: const InputDecoration(
+                                              isCollapsed: true,
+                                              border: InputBorder.none,
+                                              contentPadding: EdgeInsets.zero,
                                             ),
+                                          ),
+                                        ),
                                       ),
                                       const SizedBox(height: 12),
+                                      if ((state.errorMessage ?? '').isNotEmpty)
+                                        Text(
+                                          state.errorMessage!,
+                                          style: const TextStyle(
+                                            color: Color(0xFFD13E3E),
+                                            fontWeight: FontWeight.w500,
+                                          ),
+                                        ),
+                                      const SizedBox(height: 16),
                                       _buildPrimaryButton(
                                         label: 'Verify OTP',
                                         enabled: state.canConfirm,
@@ -831,7 +971,7 @@ class _FabricatorGuestPhoneAuthSheetState
                                     textCapitalization:
                                         TextCapitalization.words,
                                     onChanged: (_) => setState(() {}),
-                                    decoration: _inputDecoration(
+                                    decoration: _sheetInputDecoration(
                                       context: context,
                                       label: 'Full name',
                                       errorText: _attemptedProfileSubmit &&
@@ -856,7 +996,7 @@ class _FabricatorGuestPhoneAuthSheetState
                                     onChanged: (value) {
                                       setState(() => _selectedCity = value);
                                     },
-                                    decoration: _inputDecoration(
+                                    decoration: _sheetInputDecoration(
                                       context: context,
                                       label: 'City',
                                       errorText: _attemptedProfileSubmit &&

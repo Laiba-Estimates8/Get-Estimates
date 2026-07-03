@@ -30,12 +30,16 @@ class FabricatorAuthGate {
     String message =
         'Enter your phone number to continue with your fabricator account.',
     bool resumeInline = false,
+    bool allowVerificationRequired = false,
   }) async {
     final accessState = await currentAccessState();
     switch (accessState) {
       case FabricatorAuthAccessState.approved:
         return FabricatorAuthRequirementResult.granted;
       case FabricatorAuthAccessState.verificationRequired:
+        if (allowVerificationRequired) {
+          return FabricatorAuthRequirementResult.granted;
+        }
         await LocalStorageService.instance.clearPendingFabricatorAuthIntent();
         if (!context.mounted) {
           return FabricatorAuthRequirementResult.blocked;
