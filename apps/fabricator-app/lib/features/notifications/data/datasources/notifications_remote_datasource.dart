@@ -14,7 +14,6 @@ class NotificationsRemoteDataSource {
   Stream<NotificationsRemoteSnapshot> watchNotifications() {
     late final StreamController<NotificationsRemoteSnapshot> controller;
     StreamSubscription<User?>? authSubscription;
-    StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? userSubscription;
     StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? targetSubscription;
     final mergedItems = <String, FabricatorNotificationRemoteModel>{};
     var activeUserId = '';
@@ -36,44 +35,27 @@ class NotificationsRemoteDataSource {
       }
     }
 
-    void replaceItems(
-      QuerySnapshot<Map<String, dynamic>> snapshot, {
-      required bool usesTargetUserId,
-    }) {
-      final prefix = usesTargetUserId ? 'target' : 'user';
-      mergedItems.removeWhere((key, _) => key.startsWith('$prefix:'));
+    void replaceItems(QuerySnapshot<Map<String, dynamic>> snapshot) {
+      mergedItems.clear();
       for (final doc in snapshot.docs) {
-        mergedItems['$prefix:${doc.id}'] = _mapDoc(doc);
+        mergedItems[doc.id] = _mapDoc(doc);
       }
       emitMerged();
     }
 
     Future<void> clearSubscriptions() async {
-      await userSubscription?.cancel();
       await targetSubscription?.cancel();
-      userSubscription = null;
       targetSubscription = null;
       mergedItems.clear();
       activeUserId = '';
     }
 
     void listenForUser(String userId) {
-      userSubscription = _firestore
-          .collection('notifications')
-          .where('userId', isEqualTo: userId)
-          .snapshots()
-          .listen(
-            (snapshot) => replaceItems(snapshot, usesTargetUserId: false),
-            onError: controller.addError,
-          );
       targetSubscription = _firestore
           .collection('notifications')
           .where('targetUserId', isEqualTo: userId)
           .snapshots()
-          .listen(
-            (snapshot) => replaceItems(snapshot, usesTargetUserId: true),
-            onError: controller.addError,
-          );
+          .listen(replaceItems, onError: controller.addError);
     }
 
     controller = StreamController<NotificationsRemoteSnapshot>.broadcast(

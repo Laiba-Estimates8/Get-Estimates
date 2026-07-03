@@ -531,35 +531,45 @@ class FirestoreFabricatorBidProjectsRepository
         return Stream.value(const <FabricatorSubmittedBidProject>[]);
       }
       return _firestore
-          .collectionGroup('responses')
-          .where('vendorId', isEqualTo: user.uid)
+          .collection('bid_projects')
+          .orderBy('createdAt', descending: true)
           .snapshots()
           .asyncMap((snapshot) async {
             final latestByProject =
-                <String, QueryDocumentSnapshot<Map<String, dynamic>>>{};
+                <String, FabricatorBidProjectResponse>{};
+            final projectById = <String, Map<String, dynamic>>{};
             for (final doc in snapshot.docs) {
-              final parent = doc.reference.parent.parent;
-              if (parent == null) continue;
-              final projectId = parent.id;
-              final previous = latestByProject[projectId];
-              if (previous == null) {
-                latestByProject[projectId] = doc;
+              final projectId = doc.id;
+              final projectData = doc.data();
+              if ((projectData['source'] ?? '').toString().trim() ==
+                  'fabricator_app') {
                 continue;
               }
-              final currentDate = bidProjectsDateTime(doc.data()['createdAt']);
-              final previousDate = bidProjectsDateTime(
-                previous.data()['createdAt'],
+              final response = await _loadExistingResponse(
+                projectId: projectId,
+                vendorUid: user.uid,
               );
+              if (response == null) {
+                continue;
+              }
+              projectById[projectId] = projectData;
+              final previous = latestByProject[projectId];
+              if (previous == null) {
+                latestByProject[projectId] = response;
+                continue;
+              }
+              final currentDate = response.createdAt;
+              final previousDate = previous.createdAt;
               if (currentDate != null &&
                   (previousDate == null || currentDate.isAfter(previousDate))) {
-                latestByProject[projectId] = doc;
+                latestByProject[projectId] = response;
               }
             }
             final cards = <FabricatorSubmittedBidProject>[];
             for (final entry in latestByProject.entries) {
               try {
-                final project = await _projectData(entry.key);
-                final response = entry.value.data();
+                final project = projectById[entry.key] ?? await _projectData(entry.key);
+                final response = entry.value;
                 final scope = (project['scope'] ?? '').toString().trim();
                 final payload = Map<String, dynamic>.from(
                   (project['estimatePayload'] as Map?)
@@ -572,15 +582,20 @@ class FirestoreFabricatorBidProjectsRepository
                     ? (project['projectTitle'] ?? '').toString().trim()
                     : (scope.isNotEmpty ? scope : 'Project');
                 final budget = fabricatorProjectCustomerBudget(project);
-                final quotation = bidProjectsInt(response['quotationAmount']);
+                final quotation = response.quotationAmount;
                 cards.add(
                   FabricatorSubmittedBidProject(
                     bidProjectId: entry.key,
                     title: title,
                     status: fabricatorBidStatusFromProject(
                       project: project,
-                      responseDocId: entry.value.id,
-                      response: response,
+                      responseDocId: response.responseDocId,
+                      response: {
+                        'homeownerDecision': response.homeownerDecision,
+                        'createdAt': response.createdAt == null
+                            ? null
+                            : Timestamp.fromDate(response.createdAt!),
+                      },
                     ),
                     location:
                         ((project['homeownerName'] ?? '').toString().trim())
@@ -605,11 +620,9 @@ class FirestoreFabricatorBidProjectsRepository
                     dateText: _postedAgo(
                       bidProjectsDateTime(project['createdAt']),
                     ),
-                    postedAgoText: _postedAgo(
-                      bidProjectsDateTime(response['createdAt']),
-                    ),
+                    postedAgoText: _postedAgo(response.createdAt),
                     customerBudgetPkr: budget,
-                    submittedAt: bidProjectsDateTime(response['createdAt']),
+                    submittedAt: response.createdAt,
                   ),
                 );
               } catch (error) {
