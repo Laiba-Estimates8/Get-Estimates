@@ -883,6 +883,11 @@ service cloud.firestore {
       allow delete: if isSignedIn() && isAdminOrSupport();
     }
 
+    match /social_content_planner_days/{dateKey} {
+      allow read, create, update: if isSignedIn() && (isAdminOrSupport() || isSocialReporter());
+      allow delete: if isSignedIn() && isAdminOrSupport();
+    }
+
     match /social_reporter_weekly/{uid}/weeks/{weekKey} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
       allow create, update: if isSignedIn() && (

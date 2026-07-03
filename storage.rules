@@ -226,6 +226,11 @@ service firebase.storage {
       allow read, write, delete: if isSignedIn() && isAdminOrSupport();
     }
 
+    match /social_content_planner/{allPaths=**} {
+      allow read, write: if isSignedIn() && (isAdminOrSupport() || hasAnyRole(['social_reporter', 'socialreporter']));
+      allow delete: if isSignedIn() && isAdminOrSupport();
+    }
+
     // Social reporter weekly/monthly PDFs (single combined PDF per report).
     match /social_reporter_compliance/{uid}/{allPaths=**} {
       allow read: if isSignedIn() && (request.auth.uid == uid || isAdminOrSupport());
